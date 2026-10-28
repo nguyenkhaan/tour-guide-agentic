@@ -69,6 +69,7 @@
 - [ ] Viết test cross-user, sửa `user_id`, hết hạn, xóa rồi tạo phiên mới và consent bị từ chối.
 - [ ] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp.
 - [ ] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
+- [ ] Đăng ký tool `memory_read` và `memory_write` dùng cùng memory service; bắt buộc owner từ JWT, kiểm expiry và yêu cầu consent trước khi ghi mục nhạy cảm.
 - [ ] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
 - [ ] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
 - [ ] Hoàn thiện procedure/`pg_cron` xóa mục hết hạn và test cùng procedure bằng clock cố định.
@@ -88,7 +89,7 @@
 
 ## PS3.1.6 — Backend/Frontend: hoàn thiện observability và trace viewer
 
-- [ ] Bảo đảm mỗi run có event node, tool, skill, model usage, violation, reviewer, approval và checkpoint khi phù hợp.
+- [ ] Bảo đảm mỗi run có event node, skill, violation, reviewer, approval, guardrail, checkpoint và lỗi; mỗi tool event có tên, quyền, tham số/kết quả đã che và thời gian; model usage có token và chi phí ước tính.
 - [ ] Bảo đảm mọi event của trip có `destination_id` và trace query có thể lọc theo trường này.
 - [ ] Cho backend tra trace theo `run_id` hoặc `trip_id`, luôn lọc đúng owner/quyền kỹ thuật.
 - [ ] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.

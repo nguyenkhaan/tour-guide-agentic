@@ -100,7 +100,7 @@
 ## PS1.2.8 — QA: eval và kiểm thử end-to-end
 
 - [ ] Chạy ít nhất 10 case P1 bằng eval runner và lưu kết quả có cấu trúc.
-- [ ] Đo schema validity, độ chính xác constraint và phát hiện mâu thuẫn.
+- [ ] Đo schema validity, độ chính xác constraint và phát hiện mâu thuẫn; độ chính xác trích ràng buộc cứng phải đạt ít nhất 90% trên bộ 15 fixture.
 - [ ] Xác nhận 100% output cuối hợp schema.
 - [ ] Xác nhận 100% case mâu thuẫn đi nhánh hỏi lại.
 - [ ] Ghi những case trích sai để xử lý trong regression, không sửa gold answer theo output của agent.
@@ -117,4 +117,5 @@
 - [ ] Draft/profile lưu được trên Supabase shared dev và bị chặn khi user A đọc trip của B.
 - [ ] Agent loop thử nghiệm dùng ít nhất hai tool, một skill và có trace từng bước.
 - [ ] Không có output sai schema được đưa sang planner.
+- [ ] UC-01 đạt ít nhất 90% độ chính xác trích ràng buộc cứng và 100% case mâu thuẫn đi nhánh hỏi lại.
 - [ ] Không có gold answer, secret hoặc vị trí chính xác xuất hiện trong prompt/trace.

@@ -34,8 +34,8 @@
 ## PS2.1.2 — Backend: hoàn thiện tool gateway
 
 - [ ] Triển khai `search_poi`, `get_poi`, `get_opening_hours` và `check_restricted_area` từ dữ liệu trong repo; mọi input bắt buộc có `destination_id`.
-- [ ] Triển khai Open-Meteo client với allowlist, timeout 10 giây, retry một lần và cache 30 phút.
-- [ ] Triển khai openrouteservice client với secret phía server, timeout 10 giây, retry một lần và cache 7 ngày.
+- [ ] Triển khai tool `get_weather_forecast` bằng Open-Meteo client với allowlist, timeout 10 giây, retry một lần và cache 30 phút.
+- [ ] Triển khai tool `get_travel_time` bằng openrouteservice client với secret phía server, timeout 10 giây, retry một lần và fallback travel matrix/cache 7 ngày.
 - [ ] Trả `unavailable` khi không có cache hợp lệ; không dùng thời tiết đẹp hoặc thời gian di chuyển giả làm fallback.
 - [ ] Kiểm miền giá trị weather và đánh dấu dữ liệu bất thường.
 - [ ] Ghi nguồn, thời điểm lấy, trạng thái cache và fallback vào output/trace.

@@ -20,6 +20,7 @@
 ## PS2.2.1 — Data: tìm nguồn và xây corpus có kiểm duyệt
 
 - [ ] Thu thập cho mỗi địa điểm ít nhất 60 tài liệu công khai có cả tiếng Việt và tiếng Anh.
+- [ ] Trong corpus mỗi địa điểm, có nguồn chính thức cho đổi tiền, phong tục/trang phục, số 113/114/115 và hotline du lịch địa phương; ghi ngày kiểm chứng như các tài liệu khác.
 - [ ] Ghi `destination_id`, `doc_id` có namespace, `poi_id`, ngôn ngữ, tiêu đề, section, URL, license và ngày lấy cho từng tài liệu.
 - [ ] Chỉ lưu phần nội dung được phép sử dụng; tài liệu license chưa rõ không được ingest.
 - [ ] Không đưa review thật, PII, vị trí người dùng, health data, secret hoặc memory riêng vào corpus.
@@ -41,6 +42,7 @@
 
 ## PS2.2.3 — Backend: retrieval và bảo vệ dữ liệu
 
+- [ ] Triển khai tool `retrieve_knowledge` có schema/quyền đọc rõ ràng, trả `doc_id`, section, URL nguồn và các filter đã dùng.
 - [ ] Loại PII, tọa độ chính xác, secret và memory nhạy cảm khỏi query trước khi gọi Gemini/Qdrant.
 - [ ] Tạo embedding query bằng cùng model, số chiều và format instruction của ingestion.
 - [ ] Query top 5, bắt buộc lọc `destination_id`, thêm `poi_id` khi biết nhưng không khóa chặt ngôn ngữ.
@@ -56,6 +58,7 @@
 - [ ] Kiểm `chunk_id`, `doc_id`, `section` và bằng chứng hỗ trợ từng khẳng định.
 - [ ] Nếu citation sai, checker lỗi hoặc bằng chứng không đủ, bỏ khẳng định hoặc trả thông báo thiếu thông tin.
 - [ ] Giữ tên riêng tiếng Việt có dấu và đáp ứng chế độ ngắn/chi tiết.
+- [ ] Với câu hỏi tình huống khẩn cấp, chỉ trả số/hotline từ nguồn chính thức và khuyến nghị liên hệ cơ quan phù hợp; không thay thế tư vấn y tế, pháp lý hoặc visa.
 - [ ] Ghi usage provider, model revision, token, latency, request ID và cost theo price card/version.
 - [ ] Thêm test citation giả, citation đúng ID nhưng sai section, no-answer, sai ngôn ngữ và `429`.
 - [ ] Tạo endpoint narration nhận `destination_id`, câu hỏi, `poi_id` tùy chọn, ngôn ngữ và chế độ độ dài.
@@ -65,8 +68,7 @@
 ## PS2.2.5 — Frontend: tích hợp giao diện thuyết minh với API thật
 
 - [ ] Cho chọn POI thủ công khi vị trí bị từ chối hoặc POI chưa rõ.
-- [ ] Chỉ xin quyền vị trí trong phiên sau khi giải thích mục đích.
-- [ ] Không ghi tọa độ chính xác vào memory hoặc trace.
+- [ ] Chỉ gọi tool `get_user_location` trong phiên sau khi giải thích mục đích và được người dùng cho phép; không ghi tọa độ chính xác vào memory hoặc trace.
 - [ ] Hiển thị câu trả lời, citation và URL nguồn trên React Native.
 - [ ] Hiển thị trạng thái không có bằng chứng, provider unavailable và retry.
 - [ ] Không làm TTS trong phạm vi bắt buộc; chỉ thêm sau khi cổng UC-03 đã đạt.

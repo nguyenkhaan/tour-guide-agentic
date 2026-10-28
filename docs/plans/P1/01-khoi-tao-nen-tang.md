@@ -40,6 +40,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 - [ ] Tạo `api/routes`, `api/dtos`, `models`, `services`, `workflows`, `tools`, `core/config` và `db.py` trong backend.
 - [ ] Tạo auth dependency đọc JWT `sub`
 - [ ] Tạo file cấu hình môi trường mẫu; chỉ ghi tên biến, không ghi secret thật.
+- [ ] Tạo `AGENTS.md` ở root, ghi nguồn sự thật trong `docs/`, quy ước repo, ranh giới an toàn và dẫn tới các lệnh D-12 sau khi được kiểm chứng.
 - [ ] Khóa dependency Python trong manifest/lockfile và xác nhận Python 3.12.
 - [ ] Thêm kiểm tra không commit `.env`, API key, token hoặc file credential.
 
@@ -92,6 +93,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 - [ ] Triển khai `search_poi` trên dữ liệu seed và `get_weather_forecast` qua HTTP; chỉ dùng mock weather trong test fault injection.
 - [ ] Tạo skill registry chỉ nạp skill trong allowlist.
 - [ ] Tạo contract đầu tiên cho `skills/itinerary-planning/` gồm khi dùng, input/output, bước làm, ràng buộc, ví dụ và final check.
+- [ ] Thêm checker cho mọi skill: đủ tên, mô tả, khi dùng, input/output, bước làm, ràng buộc, ví dụ, final check và không chứa script có thể chạy lệnh tùy ý.
 - [ ] Ghi event mỗi lần workflow gọi model, tool hoặc skill; mỗi run có `run_id` và mỗi chuyến có `trip_id`.
 - [ ] Che secret, approval token, dữ liệu sức khỏe và tọa độ chính xác trước khi ghi trace.
 - [ ] Thêm test chứng minh tool ngoài allowlist và skill ngoài allowlist bị từ chối.

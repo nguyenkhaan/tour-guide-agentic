@@ -46,7 +46,7 @@
 ## PS2.3.3 — Backend: xây incident replanning UC-04
 
 - [ ] Định nghĩa DTO cho báo sự cố, danh sách phương án, pending decision, chọn phương án và resume; owner chỉ lấy từ JWT.
-- [ ] Tạo skill `incident-replanning` có input/output, tool cho phép, giới hạn quyền và final check.
+- [ ] Tạo skill `incident-replanning` có tên, mô tả, khi dùng, input/output, các bước, tool cho phép, ràng buộc, ví dụ và final check.
 - [ ] Ghi checkpoint trước khi xử lý mưa, đóng cửa, trễ giờ, mệt hoặc sự cố khác.
 - [ ] Xác định slot bị ảnh hưởng và khóa slot đã hoàn thành.
 - [ ] Giữ booking hiện có; thay đổi booking phải đi qua approval riêng.
@@ -72,7 +72,7 @@
 
 ## PS2.3.5 — Backend: human approval cho mock booking
 
-- [ ] Định nghĩa request/response DTO cho search, hold, approval, confirm và cancel; không đưa approval token thô vào response không cần thiết.
+- [ ] Định nghĩa request/response DTO và đăng ký tool `search_availability`, `hold_booking`, `confirm_booking`, `cancel_booking` với schema/quyền tương ứng; không đưa approval token thô vào response không cần thiết.
 - [ ] Triển khai search/hold với idempotency key và thời hạn hold.
 - [ ] Trả response đủ giá, chính sách hủy, tổng chi và ngân sách còn lại để UI xác nhận.
 - [ ] Cảnh báo và yêu cầu xác nhận lại nếu giá thay đổi hoặc vượt ngân sách.

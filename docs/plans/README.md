@@ -42,6 +42,7 @@ Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có t
 | Tìm nguồn, license, source inventory                                | Bắt đầu P1.1, seed ở P1.2, đủ POI ở P2.1, đủ corpus ở P2.2 |
 | Destination registry, manifest và cô lập dữ liệu theo địa điểm      | P1.1–P1.2; kiểm đầy đủ ở P2.1–P3.2                              |
 | Agent loop ≥2 tool, ≥1 skill và trace từng bước                 | P1.1–P1.2                                                           |
+| Sáu UC được chọn và bảng phủ đủ K1–K8                            | P1.1; xác nhận lại trong báo cáo P3.2                               |
 | UC-01 và ≥10 eval case end-to-end                                   | P1.2                                                                 |
 | UC-02, weather/routing, validator và bản đồ                       | P2.1                                                                 |
 | UC-03, RAG song ngữ và citation                                     | P2.2                                                                 |

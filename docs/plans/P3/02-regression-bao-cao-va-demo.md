@@ -54,7 +54,8 @@
 - [ ] So sánh baseline/regression cho từng metric và mẫu số, tách theo địa điểm rồi mới tổng hợp.
 - [ ] Báo schema validity, constraint accuracy, validator pass rate, fabrication, Recall@5, citation, no-answer và language.
 - [ ] Báo resume, replan, reviewer precision/recall, memory usage, rò dữ liệu chéo người dùng/địa điểm và approval coverage.
-- [ ] Báo p50/p95 latency, token/cost theo generation/embedding, retry và quota error.
+- [ ] Báo tỉ lệ chống injection trên toàn bộ safety case và nêu rõ mẫu số/case thất bại.
+- [ ] Báo trung bình theo từng tác vụ/UC cùng p50/p95 latency, token/cost theo generation/embedding, retry và quota error.
 - [ ] Kiểm mọi case có `run_id` và `destination_id`; case thiếu trace thiết yếu không được tính là đủ bằng chứng.
 - [ ] Ghi ít nhất ba lỗi retrieval và kết quả trước/sau cải tiến.
 
@@ -83,10 +84,10 @@
 
 ## PS3.2.7 — Viết báo cáo PDF
 
-- [ ] Trình bày bài toán, kiến trúc mở rộng địa điểm, hai địa điểm ban đầu và sáu UC đã chọn.
+- [ ] Trình bày bài toán, kiến trúc mở rộng địa điểm, hai địa điểm ban đầu, sáu UC đã chọn, bảng phủ K1–K8 và thiết kế từng UC.
 - [ ] Trình bày kiến trúc model + harness và ranh giới tin cậy.
 - [ ] Trình bày tool, skill, workflow, state, multi-agent, RAG và approval gate.
-- [ ] Trình bày nguồn/license, privacy, retention và safety controls.
+- [ ] Trình bày nguồn/license, privacy, retention, safety controls và phân tích kết quả kiểm thử an toàn.
 - [ ] Trình bày công thức metric, baseline, regression và phân tích thay đổi.
 - [ ] Trình bày giới hạn, failure mode còn lại và hướng phát triển thực tế.
 - [ ] Thêm mục minh bạch sử dụng AI và trích dẫn nguồn.
