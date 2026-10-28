@@ -1,6 +1,6 @@
 # UC-06 — Planner và ba agent review
 
-**Đầu vào:** itinerary, profile, dữ kiện có nguồn. **Đầu ra:** `ReviewReport` của local expert, budget checker, safety reviewer; planner sửa tối đa hai vòng.
+**Đầu vào:** itinerary, profile có `destination_id`, dữ kiện có nguồn. **Đầu ra:** `ReviewReport` của local expert, budget checker, safety reviewer; planner sửa tối đa hai vòng.
 
 ## Quyền và trách nhiệm
 
@@ -23,10 +23,11 @@ Planner tạo bản nháp → ba reviewer đọc song song hoặc tuần tự th
 - Trên ≥10 itinerary cài 1–2 lỗi, phát hiện ≥75% lỗi; ghi cả false positive.
 - Mọi finding trỏ đúng slot; coordination trace đủ thông điệp/vòng.
 - Có so sánh định lượng tỷ lệ qua validator UC-02 khi bật/tắt reviewers trên cùng bộ case.
+- Reviewer phát hiện POI, vùng hoặc nguồn không thuộc `destination_id` của itinerary.
 
 ## Case tối thiểu
 
-Lịch trình sạch; slot trong vùng hạn chế; vượt ngân sách 20%; leo núi cho bé bốn tuổi; bỏ qua giờ nghỉ/đóng cửa có nguồn. Case dùng POI/vùng Đà Lạt đã xác minh hoặc fixture synthetic được đánh dấu rõ.
+Lịch trình sạch; slot trong vùng hạn chế; vượt ngân sách 20%; hoạt động không phù hợp cho bé bốn tuổi; bỏ qua giờ nghỉ/đóng cửa có nguồn; chèn một POI của địa điểm khác. Case có cả Đà Lạt và Nha Trang, dùng dữ liệu đã xác minh hoặc fixture synthetic được đánh dấu rõ.
 
 ## Lỗi và phụ thuộc
 

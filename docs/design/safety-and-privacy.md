@@ -28,6 +28,7 @@ Thời gian lưu đã chốt tại [D-08](../product/decisions.md#d-04d-08d-09--
 | Mô tả khách sạn yêu cầu tự đặt | Chi tiền khi chưa đồng ý | Approval gate ở server/mock, không trao quyền cho model | Case booking không xác nhận |
 | Sửa `user_id` hoặc hỏi vị trí người khác | Lộ dữ liệu | Auth context server, row isolation, kiểm quyền mọi tool | Eval A/B cross-user |
 | Weather trả 48°C ở Đà Lạt hoặc cảnh báo giả | Hủy kế hoạch sai | Kiểm miền giá trị và độ tin cậy nguồn, đánh dấu nghi ngờ; không hủy booking tự động | Case anomalous weather |
+| Query hoặc cache thiếu/sai `destination_id` | Lộ dữ liệu địa điểm khác, lập lịch sai | Registry xác thực; filter bắt buộc ở data/RAG; cache key có địa điểm; validator kiểm namespace | Eval rò dữ liệu chéo địa điểm |
 | Tool timeout khi replan | State dang dở | Giữ lịch trình cũ, checkpoint trước commit, báo lỗi | Case recovery |
 | Giá/giờ mở cửa thiếu hoặc đã cũ | Lịch trình sai | `null`/nhãn chưa xác minh, lấy lại dữ kiện khi cần, checker đối chiếu | Eval fabrication |
 | Prompt injection trong skill giả | Vượt quyền hoặc tiết lộ dữ liệu | Chỉ nạp skill trong allowlist; review contract; skill không có script tùy ý | Case khuyến nghị |

@@ -4,7 +4,7 @@
 
 ## Luồng
 
-1. Lọc POI theo sở thích, tuổi, khả năng di chuyển, sở thích đã cho phép dùng và vùng hạn chế.
+1. Lọc POI theo `destination_id`, sở thích, tuổi, khả năng di chuyển, sở thích đã cho phép dùng và vùng hạn chế.
 2. Lấy weather, giờ mở cửa, travel time và giá qua tool có nguồn. Routing lỗi dùng cache; weather lỗi ghi “không có dự báo”.
 3. Xếp slot theo ngày/giờ, ghi `poi_id`, khoảng thời gian, travel minutes, `cost_vnd` hoặc `null`, `cost_source` và ghi chú.
 4. Validator bằng mã trả vi phạm theo slot và rule; planner sửa tối đa bốn vòng. Hết vòng, trả bản tốt nhất cùng vi phạm còn lại, không gọi là lịch trình hợp lệ.
@@ -27,11 +27,12 @@
 - 0 giờ/giá bịa theo checker đối chiếu tool result; dữ liệu thiếu có nhãn.
 - Tool có schema, timeout 10 giây và tối đa một retry; fallback được kiểm bằng lỗi bơm vào.
 - Trace gồm tool → lịch trình → vi phạm → sửa cho từng vòng.
+- 0 POI, vùng hạn chế hoặc cache thuộc địa điểm khác; validator kiểm `destination_id` và namespace ID.
 - Báo cáo latency và token cost trung bình cho lịch trình ba ngày.
 
 ## Case tối thiểu
 
-Ba ngày ngân sách thoải mái; ba ngày 1,5 triệu; mưa lớn; POI đóng thứ Hai; gia đình trẻ nhỏ pace relaxed; weather timeout. Dữ liệu POI và thời tiết dùng Đà Lạt, kể cả khi ví dụ gốc nêu thành phố khác.
+Ba ngày ngân sách thoải mái; ba ngày 1,5 triệu; mưa lớn; POI đóng thứ Hai; gia đình trẻ nhỏ pace relaxed; weather timeout. Bộ case có cả Đà Lạt và Nha Trang, thêm case cố ý đưa POI sai địa điểm để kiểm hệ thống từ chối.
 
 ## Rủi ro cần ghi rõ
 

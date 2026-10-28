@@ -1,8 +1,8 @@
-# Lộ trình đồ án cuối kỳ 
+# Lộ trình đồ án cuối kỳ
 
-Đồ án được thực hiện qua 3 phase 
+Đồ án được thực hiện qua 3 phase trong 8 tuần.
 
-## Phase 1: Boostrap dự án (2 tuần)
+## Phase 1: Bootstrap dự án (2 tuần)
 
 - Thực hiện viết use-cases
 - Khởi tạo repo, CI, codebase ứng dụng và codebase agent
@@ -13,13 +13,13 @@
 
 - RAG có trích dẫn nguồn
 - Lưu State, dừng rồi chạy tiếp được, nén context
-- Workflow LangGraph, có bước người duyệt
-- Trên 3 usecase chạy được
+- Workflow có checkpoint và bước người duyệt
+- Trên 3 use case chạy được
 
-## Phase 3: Hoàn thiện và báo cáo (2 tuần)
+## Phase 3: Hoàn thiện và báo cáo (3 tuần)
 
 - Tập eval đầy đủ, chạy lại để so sánh
-- Tiến hành triển khai MCP hoặc multi agent
-- KIểm thử an toàn, xem được trace
-- Tất cả usecase đã chọn chạy được
-- Thực hiện viết báo cáo pdf và quay video demo dự án.
+- Triển khai multi-agent reviewer cho UC-06
+- Kiểm thử an toàn, xem được trace
+- Tất cả use case đã chọn chạy được
+- Viết báo cáo PDF và quay video demo dự án

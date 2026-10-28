@@ -5,9 +5,9 @@
 ## Luồng
 
 1. Trích điểm đến, ngày, người đi, ngân sách, sở thích, pace, ngôn ngữ và ràng buộc cứng từ lời người dùng.
-2. Chuẩn hóa thành schema; kiểm ngày 1–5, 1–6 người, điểm đến `da-lat` và các mâu thuẫn (ví dụ số ngày không khớp ngày đi/về).
+2. Chuẩn hóa thành schema; tra destination registry, kiểm ngày 1–5, 1–6 người và các mâu thuẫn (ví dụ số ngày không khớp ngày đi/về).
 3. Nếu thiếu dữ kiện cần để lập lịch hoặc có mâu thuẫn, ghi `missing_info`, chọn `ask_user` và hỏi tối đa ba câu cụ thể mỗi lượt. Không tự đoán ngày/ngân sách.
-4. Nếu điểm đến khác Đà Lạt, chọn `unsupported` kèm giải thích. Nếu đủ dữ kiện, chọn `plan`.
+4. Nếu địa điểm không có hoặc chưa bật trong registry, chọn `unsupported` kèm giải thích. Nếu đủ dữ kiện, ghi `destination_id` và chọn `plan`.
 5. Validate output; nếu model trả sai schema, sửa tối đa hai lần rồi báo lỗi rõ, không đưa object sai vào planner.
 
 ## Điều kiện chấp nhận
@@ -19,7 +19,7 @@
 
 ## Case tối thiểu
 
-Đủ dữ kiện Đà Lạt; thiếu ngày và ngân sách; số ngày mâu thuẫn; yêu cầu tiếng Anh; điểm đến Bangkok; thêm trường hợp người đi vượt 6 để kiểm giới hạn. Fixture không cấp gold constraints cho agent.
+Đủ dữ kiện Đà Lạt; đủ dữ kiện Nha Trang; thiếu ngày và ngân sách; số ngày mâu thuẫn; yêu cầu tiếng Anh; điểm đến Bangkok; thêm trường hợp người đi vượt 6 để kiểm giới hạn. Fixture không cấp gold constraints cho agent.
 
 ## Lỗi và phụ thuộc
 

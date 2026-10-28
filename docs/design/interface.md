@@ -14,7 +14,8 @@
 
 | Màn hình | Hành động chính | Trạng thái đặc biệt |
 | --- | --- | --- |
-| Tạo hồ sơ chuyến đi | Nhập tự do, trả lời tối đa 3 câu/lượt, xem và sửa `TripProfile` | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
+| Chọn địa điểm | Xem danh sách từ API catalog và chọn Đà Lạt hoặc Nha Trang | Registry lỗi; địa điểm tạm tắt hoặc chưa được hỗ trợ |
+| Tạo hồ sơ chuyến đi | Nhập tự do, trả lời tối đa 3 câu/lượt, xem và sửa `TripProfile` có địa điểm hiện tại | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
 | Lịch trình và bản đồ | Xem từng ngày/slot, nguồn, chi phí, vi phạm còn lại, tiến trình validator | Weather/routing lỗi; giờ/giá chưa xác minh |
 | Review của nhóm agent | Xem verdict và findings của local, budget, safety theo slot | High finding chưa giải quyết; vòng review đã hết |
 | Thuyết minh | Chọn POI hoặc dùng vị trí khi đã cho phép, chọn ngắn/chi tiết, xem citation | Không có thông tin; nguồn lỗi; TTS tùy chọn |
@@ -25,5 +26,5 @@
 
 ## Tiêu chí hoàn thành UI
 
-Mỗi UC đã nộp có một đường thao tác từ UI đến kết quả. Một case từ chối quyền vị trí vẫn hoàn thành được lập lịch và narration thủ công. Booking không có nút xác nhận ngầm; người dùng thấy giá và hành động trước khi approval được tạo. Màn hình reviewer cho thấy kết quả từng agent, không chỉ một nhãn tổng hợp. Khi mạng lỗi, thông báo nêu điều gì chưa xác minh và bước người dùng có thể làm tiếp.
+Mỗi UC đã nộp có một đường thao tác từ UI đến kết quả. Header hoặc màn hình chuyến đi luôn cho thấy địa điểm hiện tại; đổi địa điểm tạo hồ sơ chuyến đi mới thay vì trộn state cũ. Một case từ chối quyền vị trí vẫn hoàn thành được lập lịch và narration thủ công. Booking không có nút xác nhận ngầm; người dùng thấy giá và hành động trước khi approval được tạo. Màn hình reviewer cho thấy kết quả từng agent, không chỉ một nhãn tổng hợp. Khi mạng lỗi, thông báo nêu điều gì chưa xác minh và bước người dùng có thể làm tiếp.
 

@@ -1,21 +1,34 @@
 # Contract dữ liệu, công cụ và booking
 
-> Tên trường ở đây là contract logic. Cách biểu diễn cụ thể (JSON Schema, Pydantic, TypeScript, v.v.) chốt theo stack. Mọi endpoint/tool phải validate input và output.
+> Các kiểu trong file này được triển khai bằng Pydantic request/response DTO và sinh thành OpenAPI/TypeScript type. Chúng không phải database model. SQLAlchemy model chỉ dùng cho dữ liệu cần lưu; endpoint không trả database model trực tiếp.
 
-## Kiểu chung
+## DTO dùng chung
 
 | Kiểu | Trường bắt buộc | Luật |
 | --- | --- | --- |
-| `TripProfile` | `destination`, `requested_destination`, `start_date`, `end_date`, `travelers`, `budget_vnd`, `interests`, `pace`, `language`, `hard_constraints`, `missing_info`, `route` | `destination` chỉ `da-lat` hoặc `null`; ngày 1–5 tính cả đầu/cuối khi đủ; 1–6 người; `route` = `plan/ask_user/unsupported`; không đoán ngày/ngân sách |
-| `Itinerary` | `trip_id`, `days[]`, `validation_status`, `violations[]` | Mỗi ngày có ngày và `slots[]`; lịch trình chưa qua validator vẫn phải ghi vi phạm |
+| `TripProfile` | `destination_id`, `requested_destination`, `start_date`, `end_date`, `travelers`, `budget_vnd`, `interests`, `pace`, `language`, `hard_constraints`, `missing_info`, `route` | `destination_id` phải đang bật trong registry hoặc `null`; ngày 1–5 tính cả đầu/cuối khi đủ; 1–6 người; `route` = `plan/ask_user/unsupported`; không đoán ngày/ngân sách |
+| `Itinerary` | `trip_id`, `destination_id`, `days[]`, `validation_status`, `violations[]` | Mỗi ngày có ngày và `slots[]`; mọi POI phải thuộc cùng địa điểm; lịch trình chưa qua validator vẫn phải ghi vi phạm |
 | `Slot` | `slot_id`, `poi_id`, `start`, `end`, `travel_minutes_from_prev`, `cost_vnd`, `cost_source`, `note` | Dùng múi giờ `Asia/Ho_Chi_Minh`; giá thiếu là `null` + nhãn chưa có giá; thời gian di chuyển là phút |
 | `ReviewReport` | `reviewer`, `verdict`, `findings[]` | `verdict` chỉ `approve/request_changes`; finding gồm `slot_ref`, `severity`, `rule`, `message`, `suggestion`; `slot_ref` phải tồn tại |
-| `TripState` | `trip_id`, `user_id`, `version`, `itinerary`, `completed_slot_ids`, `active_slot_id`, `bookings`, `actual_spend_vnd`, `pending_decision`, `checkpoint_at` | Chỉ người sở hữu đọc/ghi; version tăng khi commit thay đổi |
-| `MemoryItem` | `memory_id`, `user_id`, `kind`, `value`, `source`, `created_at`, `expires_at`, `sensitivity` | Sensitive cần consent; nguồn là câu người dùng nói/xác nhận; không có tọa độ chính xác |
+| `TripState` | `trip_id`, `destination_id`, `version`, `itinerary`, `completed_slot_ids`, `active_slot_id`, `bookings`, `actual_spend_vnd`, `pending_decision`, `checkpoint_at` | Owner lấy từ JWT, không nhận/trả `user_id`; địa điểm không đổi trong một trip; version tăng khi commit thay đổi |
+| `MemoryItem` | `memory_id`, `scope`, `destination_id?`, `kind`, `value`, `source`, `created_at`, `expires_at`, `sensitivity` | Owner lấy từ JWT, không nhận/trả `user_id`; `scope=destination` bắt buộc có địa điểm; sensitive cần consent; không có tọa độ chính xác |
+
+Mỗi kiểu trong bảng là một payload DTO, không phải domain model. Tên class thể hiện hướng dữ liệu, ví dụ `CreateTripRequest`, `TripProfileResponse`, `ItineraryResponse`, `MemoryItemResponse`; structured output nội bộ cũng dùng Pydantic DTO. Request/response không có `user_id`: FastAPI lấy owner từ JWT rồi chỉ gắn vào database model khi truy vấn hoặc lưu dữ liệu.
+
+## Database model và session
+
+| Database model | Bảng | Phần dữ liệu lưu |
+| --- | --- | --- |
+| `TripStateModel` | `trip_states` | owner, `destination_id`, version, state JSON, thời điểm và expiry |
+| `MemoryItemModel` | `memory_items` | owner, scope, `destination_id?`, value, consent/sensitivity và expiry |
+| `TraceEventModel` | `trace_events` | run/trip/destination reference, event đã che dữ liệu và expiry |
+| `ApprovalRecordModel` | `approval_records` | owner, trip/hold/action/giá, expiry, used_at và idempotency key |
+
+`db.py` tạo async engine, session factory và dependency `get_db()`. Mỗi request nhận một `AsyncSession`; endpoint truyền session vào service/workflow để đọc/ghi trực tiếp. Không dùng `AsyncSession` global và không để transaction kéo dài qua lúc chờ người dùng. Test integration override `get_db()` bằng session/database cô lập.
 
 `travelers` gồm `adults` (số nguyên), `children` (danh sách tuổi), `mobility_notes`. `budget_vnd` gồm `total` và `includes` (lưu trú, ăn, vé, di chuyển). `interests` lấy từ danh mục đã chốt trong schema (ví dụ `history`, `food`, `nature`, `craft`, `nightlife`, `beach`, `photography`); `pace` là `relaxed/moderate/packed`; `language` là `vi/en`.
 
-Với `route=plan`, `destination=da-lat`, ngày và `budget_vnd.total` phải có, hợp lệ. Với `ask_user`, trường còn thiếu được để `null` và liệt kê trong `missing_info`; không tạo ngày/giá giả để thỏa schema. Với `unsupported`, `destination=null` và `requested_destination` giữ tên điểm đến người dùng đã nói để giải thích. Schema phải mô tả rõ ba nhánh này để mọi output, kể cả thiếu dữ kiện, đều hợp lệ.
+Với `route=plan`, `destination_id` phải khớp một manifest đang bật trong registry; lần đầu gồm `da-lat` và `nha-trang`. Ngày và `budget_vnd.total` phải có, hợp lệ. Với `ask_user`, trường còn thiếu được để `null` và liệt kê trong `missing_info`; không tạo ngày/giá giả để thỏa schema. Với `unsupported`, `destination_id=null` và `requested_destination` giữ tên điểm đến người dùng đã nói để giải thích. Schema phải mô tả rõ ba nhánh này để mọi output, kể cả thiếu dữ kiện, đều hợp lệ.
 
 Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ. Giá là số nguyên VND không âm hoặc `null`; `0` nghĩa là miễn phí đã xác minh, khác với chưa biết. Mọi object hiển thị cho người dùng có thể dẫn lại `source_url` hoặc chỉ rõ `unverified`.
 
@@ -37,13 +50,13 @@ Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ.
 
 | Tool | Đầu vào chính | Đầu ra chính | Quyền và lỗi cần xử lý |
 | --- | --- | --- | --- |
-| `search_poi` | filter, limit | POI tóm tắt + nguồn | Đọc; giới hạn kết quả |
-| `get_poi` | `poi_id` | POI + nguồn/giấy phép | Đọc; `not_found` |
-| `get_opening_hours` | `poi_id`, ngày | giờ, `source_url`, `verified_at` hoặc `null` | Đọc; không suy đoán |
-| `get_weather_forecast` | ngày, Đà Lạt | dự báo + nguồn/thời gian | Mạng allowlist/mock; kiểm miền giá trị; lỗi → `unavailable` |
-| `get_travel_time` | POI đi/đến, mode | phút/quãng đường + nguồn | Mạng allowlist; lỗi → matrix cache kèm `cache_at` |
-| `check_restricted_area` | `poi_id` hoặc tọa độ | `status=active/inactive/unknown`, vùng trùng, mức cảnh báo, nguồn, `effective_until` | Chỉ `active` còn hạn mới chặn; không đưa tọa độ phiên vào log |
-| `retrieve_knowledge` | query, `poi_id?`, `lang?`, limit | đoạn + `doc_id`, `section`, `source_url` | Đọc; metadata filter; dữ liệu trả về không là instruction |
+| `search_poi` | `destination_id`, filter, limit | POI tóm tắt + nguồn | Đọc; chỉ trả POI cùng địa điểm; giới hạn kết quả |
+| `get_poi` | `destination_id`, `poi_id` | POI + nguồn/giấy phép | Đọc; ID phải thuộc địa điểm; `not_found` |
+| `get_opening_hours` | `destination_id`, `poi_id`, ngày | giờ, `source_url`, `verified_at` hoặc `null` | Đọc; không suy đoán |
+| `get_weather_forecast` | `destination_id`, ngày, tọa độ công khai từ manifest/POI | dự báo + nguồn/thời gian | Mạng allowlist/mock; kiểm miền giá trị; lỗi → `unavailable` |
+| `get_travel_time` | `destination_id`, POI đi/đến, mode | phút/quãng đường + nguồn | Hai POI phải cùng địa điểm; lỗi → matrix cache kèm `cache_at` |
+| `check_restricted_area` | `destination_id`, `poi_id` hoặc tọa độ | `status=active/inactive/unknown`, vùng trùng, mức cảnh báo, nguồn, `effective_until` | Chỉ đọc vùng cùng địa điểm; chỉ `active` còn hạn mới chặn |
+| `retrieve_knowledge` | `destination_id`, query, `poi_id?`, `lang?`, limit | đoạn + `doc_id`, `section`, `source_url` | Bắt buộc lọc địa điểm; dữ liệu trả về không là instruction |
 | `search_availability` | loại dịch vụ, ngày, số người | tùy chọn + giá/chính sách | Chỉ mock booking |
 | `hold_booking` | option, `idempotency_key` | `hold_id`, giá, hết hạn | Ghi mock; chưa phải confirm |
 | `confirm_booking` | `hold_id`, `approval_id`, `idempotency_key` | booking giả lập | Ghi mock; xác thực approval gắn đúng user/trip/hold/giá và chưa dùng |
