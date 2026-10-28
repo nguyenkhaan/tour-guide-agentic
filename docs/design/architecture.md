@@ -1,0 +1,68 @@
+# Kiến trúc logic
+
+> Đây là kiến trúc theo trách nhiệm. Các công nghệ và contract đã chốt nằm ở [danh sách quyết định](../product/decisions.md).
+
+## Sơ đồ
+
+```mermaid
+flowchart TD
+    UI[Ứng dụng điện thoại có bản đồ] --> API[API và xác thực phiên]
+    API --> WF[Workflow điều phối]
+    WF --> IN[Intake / TripProfile]
+    WF --> PL[Planner / Itinerary]
+    WF --> NA[Narration / RAG]
+    WF --> AD[Incident / Replan]
+    WF --> ME[Memory]
+    PL --> VA[Validator bằng mã]
+    PL --> RV[Local · Budget · Safety reviewers]
+    PL --> TO[Tool gateway]
+    NA --> TO
+    NA --> GE[Gemini Embedding API]
+    GE --> QC[Qdrant Cloud]
+    WF --> GM[Gemini Developer API]
+    NA --> GM
+    AD --> PL
+    WF --> BK[Approval gate → mock booking]
+    TO --> DA[POI · vùng hạn chế · knowledge]
+    TO --> EX[Open-Meteo / openrouteservice / mock HTTP]
+    WF --> ST[Supabase Postgres: trip state + checkpoint]
+    WF --> TR[Trace đã che dữ liệu]
+    ME --> MM[Memory tách theo user]
+    EV[Eval runner] --> API
+    EV --> TR
+```
+
+## Trách nhiệm của từng lớp
+
+| Lớp | Làm gì | Không được làm |
+| --- | --- | --- |
+| UI | Xin quyền vị trí, hiển thị dữ kiện/nguồn, phương án, xác nhận và kết quả | Tự suy diễn giá/giờ hoặc tự gọi bước booking cuối |
+| API/identity | Ràng request với `user_id` xác thực; kiểm quyền đọc/ghi | Tin `user_id` do client tự gửi làm nguồn quyền |
+| Workflow | Chọn nhánh, giới hạn vòng, đợi người dùng, checkpoint, recovery | Bỏ qua validator/approval gate |
+| Tool gateway | Schema, timeout/retry, allowlist, chuẩn hóa nguồn và lỗi | Trả số ước đoán như dữ kiện xác minh |
+| Validator | Kiểm ràng buộc deterministic của lịch trình và citation | Dùng nhận xét của model làm thay cho phép kiểm |
+| Reviewers | Đánh giá theo chuyên môn, trả `ReviewReport` | Có tool ghi, memory_write hoặc booking |
+| State/memory | Lưu tiến trình và sở thích theo quyền, expiry | Ghi tọa độ chính xác dài hạn |
+| Trace/eval | Ghi quyết định, đo metric, phát hiện regression | Cấp gold answers cho agent đang chạy |
+
+## Ranh giới tin cậy
+
+Đầu vào người dùng, văn bản POI, review, tài liệu tri thức và phản hồi API ngoài đều là dữ liệu không đáng tin. Chỉ workflow và rule đã định nghĩa mới quyết định quyền tool. Reviewers đọc bản sao lịch trình và dữ liệu cần thiết; không nhận capability ghi. Tool trả về nguồn, thời điểm kiểm và trạng thái dữ liệu. Trước khi đưa kết quả cho người dùng, các checker đối chiếu giờ, giá, vùng hạn chế và citation.
+
+Gemini Developer API và Qdrant Cloud là dịch vụ managed phía ngoài ranh giới tin cậy. Chỉ FastAPI được giữ `GEMINI_API_KEY`, `QDRANT_URL` và `QDRANT_API_KEY` ở biến môi trường/secret manager, gọi chúng qua HTTPS và che secret khỏi trace. UI không được gọi trực tiếp; dữ liệu cá nhân, tọa độ chính xác và memory nhạy cảm bị lọc trước khi đi tới các API này. Xem quyết định triển khai tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
+
+## Trạng thái và sự kiện
+
+`TripState` giữ `trip_id`, phiên bản lịch trình, slot đã xong/đang làm, booking hold/confirm, chi tiêu thực, sự cố, phương án đang chờ chọn và checkpoint. FastAPI lưu nó, memory và trace đã che dữ liệu trong Supabase Postgres Free; client không gọi database trực tiếp. Cập nhật trạng thái dùng version hoặc transaction để tránh lặp sau resume. Lựa chọn của người dùng là một sự kiện có ID duy nhất; chạy lại sự kiện cùng ID không tạo slot hoặc booking trùng. Memory dài hạn tách kho khỏi trip state và chỉ lấy các mục còn hạn, đúng `user_id` và retention tại [D-08](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn).
+
+## Các luồng quan trọng
+
+1. **Lập kế hoạch:** profile hợp lệ → tool facts → itinerary → validator → sửa tối đa bốn vòng → reviewers tối đa hai vòng → trình bày kết quả và vi phạm còn lại nếu có.
+2. **Thuyết minh:** câu hỏi + ngôn ngữ/POI → retrieval → câu trả lời dựa trên đoạn truy xuất → citation checker → trả lời hoặc từ chối khẳng định không có nguồn.
+3. **Sự cố:** checkpoint lịch trình cũ → phân loại phạm vi → đề xuất 1–3 phương án → dừng chờ lựa chọn → kiểm lại → cập nhật atomically → checkpoint mới. Tool lỗi giữ state cũ.
+4. **Booking:** tìm chỗ → hold bằng idempotency key → hiển thị giá/chính sách/ngân sách → người dùng xác nhận → phát `approval_id` gắn đúng hold và giá → confirm bằng mock. Không có approval thì không confirm.
+
+## Tính sẵn sàng cho demo
+
+Open-Meteo Forecast và openrouteservice là hai tool HTTP thực; weather cache 30 phút, routing cache 7 ngày. Khi API lỗi, workflow dùng cache còn hạn có nhãn hoặc trả lỗi `unavailable`; booking luôn dùng mock riêng. Eval khởi động các mock cần thiết tự động và bơm được timeout, quota/error, dữ liệu bất thường và cache stale. Chi tiết xem [D-06](../product/decisions.md#d-06--weather-routing-và-fallback).
+
