@@ -4,7 +4,7 @@
 
 | ID   | Nội dung                                                                                                                            | Trạng thái             | Điều kiện để chốt                                                                                               |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| D-01 | App: React Native với TypeScript                                                                                                    | Đã chốt: React Native | Chạy tốt trên điện thoại, có bản đồ, vị trí theo quyền hệ điều hành/trình duyệt, demo ổn định   |
+| D-01 | App: React Native với TypeScript, scaffold bằng Expo.                                                                                | Đã chốt: Expo         | Chạy tốt trên điện thoại, có bản đồ, vị trí theo quyền hệ điều hành và build demo ổn định         |
 | D-02 | Ngôn ngữ và backend: Python 3.12 + FastAPI                                                                                         | Đã chốt: FastAPI      | Hỗ trợ state/checkpoint, human approval, trace, unit test và integration test                                   |
 | D-03 | Model và chính sách gọi model: Gemini Developer API, model `gemini-3.1-flash-lite`; chỉ gọi từ FastAPI.                     | Đã chốt               | Structured output, song ngữ, chi phí đo được, có giải pháp khi API lỗi; đạt cổng kiểm UC-03 bên dưới |
 | D-04 | Kho state, trip memory và user isolation: Supabase Postgres Free; FastAPI là lớp truy cập duy nhất.                             | Đã chốt               | Resume sau ngắt, tách `user_id`, xóa từng mục, expiry                                                          |
@@ -19,12 +19,16 @@
 | D-13 | Compaction: prompt budget hiệu dụng `min(12.000, 60% context window)`; compact ở 75% budget và chừa ≥2.000 token output.     | Đã chốt               | Chọn theo model/context window, đo token trước/sau, bảo toàn năm mục của UC-04                               |
 | D-14 | Mở rộng địa điểm bằng `DestinationRegistry` đọc manifest chung; lần đầu có `da-lat` và `nha-trang`.                         | Đã chốt               | Địa điểm mới không cần sửa workflow; phải đạt cổng dữ liệu và eval riêng                                      |
 | D-15 | Backend dùng Pydantic request/response DTO và SQLAlchemy database model; service/workflow nhận `AsyncSession` theo request. | Đã chốt               | Không có domain/repository layer; không dùng chung một database session giữa các request                      |
+| D-16 | Toolchain: Bun 1.3.14 làm JavaScript runtime/package manager với `bun.lock`; backend khóa Python 3.12.                      | Đã chốt               | Node.js là `N/A`; dependency mobile/backend phải được khóa trong manifest và lockfile tương ứng                |
+| D-17 | API dùng prefix `/api`; liveness tại `GET /api/health/liveness`; lỗi HTTP dùng envelope `{path, timestamp, detail}`.       | Đã chốt               | OpenAPI phải mô tả health, auth error, catalog và mapping trạng thái UI trước khi frontend tích hợp           |
 
 ## Quyết định đã xác nhận với người đặt bài
 
 - Hệ thống có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt và Nha Trang.
 - Sáu UC chính: 01, 02, 03, 04, 06, 07; mỗi người trong nhóm năm người có ít nhất một UC.
 - Booking là năng lực mock dùng chung có approval gate, không nộp UC-05 độc lập.
+- Mobile dùng Expo; JavaScript runtime/package manager là Bun 1.3.14, không khóa thêm phiên bản Node.js.
+- Mọi endpoint ứng dụng dùng prefix `/api`; endpoint liveness là `GET /api/health/liveness`.
 - Ưu tiên kỹ thuật, harness, eval và demo có thể kiểm chứng trong thời hạn hai tháng.
 - Công nghệ đã được chốt ở các dòng có trạng thái `Đã chốt`; D-12 giữ `N/A` cho đến khi có mã nguồn/manifest, không được ngầm bịa lệnh chạy. Không đưa video hoặc kịch bản quay vào tài liệu SDD kỹ thuật.
 

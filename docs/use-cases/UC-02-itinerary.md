@@ -34,7 +34,9 @@
 
 Ba ngày ngân sách thoải mái; ba ngày 1,5 triệu; mưa lớn; POI đóng thứ Hai; gia đình trẻ nhỏ pace relaxed; weather timeout. Bộ case có cả Đà Lạt và Nha Trang, thêm case cố ý đưa POI sai địa điểm để kiểm hệ thống từ chối.
 
-## Rủi ro cần ghi rõ
+## Lỗi và phụ thuộc
+
+UC phụ thuộc `TripProfile` hợp lệ từ UC-01, destination registry/manifest, dữ liệu POI cùng `destination_id`, weather/routing tool, validator bằng mã và reviewer UC-06. Weather unavailable phải ghi “không có dự báo”; routing unavailable chỉ dùng cache còn hợp lệ, nếu không có thì trả trạng thái chưa thể xác minh. Registry, manifest hoặc dữ liệu địa điểm không sẵn sàng thì trả `unavailable`, không tạo lịch trình từ địa điểm khác.
 
 Không thể chứng nhận “trong ngân sách” khi có khoản chi lớn chưa có giá; UI phải hiện trạng thái dự toán chưa đầy đủ. Cache routing cũ cũng phải hiện nguồn và thời điểm. Planner không được lấp `null` bằng suy đoán để qua validator.
 

@@ -21,17 +21,17 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.1 — Khóa quyết định trước khi scaffold
 
-- [ ] Cả nhóm duyệt phạm vi sáu UC, xác nhận hai địa điểm ban đầu là Đà Lạt và Nha Trang, chưa thêm địa điểm khác hoặc UC mở rộng.
-- [ ] Rà soát sáu file `docs/use-cases/UC-*.md`, bổ sung phần còn thiếu và xác nhận mỗi UC đã có đầu vào, đầu ra, luồng, lỗi, phụ thuộc, case tối thiểu và điều kiện chấp nhận.
-- [ ] Chốt cách scaffold React Native (Expo hoặc React Native CLI) dựa trên nhu cầu bản đồ, vị trí và khả năng build demo; ghi quyết định vào `docs/product/decisions.md`.
-- [ ] Chốt package manager và phiên bản Node.js; khóa Python ở phiên bản 3.12.
-- [ ] Xác nhận D-15: Pydantic request/response DTO, SQLAlchemy async database model và `AsyncSession` theo request; không tạo thêm lớp truy cập dữ liệu.
-- [ ] Chốt contract mock booking theo luồng hold → hiển thị giá/chính sách → tạo approval → confirm/cancel.
-- [ ] Khóa DTO/OpenAPI tối thiểu cho health và auth error; DTO của từng UC được định nghĩa tại phase triển khai endpoint tương ứng.
-- [ ] Khóa schema manifest, `destination_id` và endpoint catalog địa điểm; workflow không hard-code tên thành phố.
-- [ ] Thống nhất error envelope và danh sách trạng thái UI tối thiểu: loading, success, empty, validation error, unauthorized, conflict, unavailable.
-- [ ] Chỉ định người chịu trách nhiệm duy trì các lệnh root của D-12.
-- [ ] Cập nhật các mục chưa chốt tương ứng trong `docs/meetings/meeting-buoi-1.md`.
+- [X] Cả nhóm duyệt phạm vi sáu UC, xác nhận hai địa điểm ban đầu là Đà Lạt và Nha Trang, chưa thêm địa điểm khác hoặc UC mở rộng.
+- [X] Rà soát sáu file `docs/use-cases/UC-*.md`, bổ sung phần còn thiếu và xác nhận mỗi UC đã có đầu vào, đầu ra, luồng, lỗi, phụ thuộc, case tối thiểu và điều kiện chấp nhận.
+- [X] Chốt scaffold React Native bằng Expo dựa trên nhu cầu bản đồ, vị trí và khả năng build demo; ghi quyết định vào `docs/product/decisions.md`.
+- [X] Chốt Bun 1.3.14 làm runtime/package manager với `bun.lock`, Node.js `N/A`; khóa Python ở phiên bản 3.12.
+- [X] Xác nhận D-15: Pydantic request/response DTO, SQLAlchemy async database model và `AsyncSession` theo request; không tạo thêm lớp truy cập dữ liệu.
+- [X] Chốt contract mock booking theo luồng hold → hiển thị giá/chính sách → tạo approval → confirm/cancel.
+- [X] Khóa DTO/OpenAPI tối thiểu cho `GET /api/health/liveness` và auth error; DTO của từng UC được định nghĩa tại phase triển khai endpoint tương ứng.
+- [X] Khóa schema manifest, `destination_id` và `GET /api/destinations`; workflow không hard-code tên thành phố.
+- [X] Thống nhất error envelope `{path, timestamp, detail}` và trạng thái UI tối thiểu: `loading`, `success`, `empty`, `validation_error`, `unauthorized`, `conflict`, `unavailable`; `401` → `unauthorized`, `409` → `conflict`.
+- [X] Chỉ định Minh duy trì lệnh root backend và Khánh duy trì lệnh mobile/build của D-12 sau khi scaffold được kiểm chứng.
+- [X] Cập nhật các mục đã chốt tương ứng trong `docs/meetings/meeting-buoi-1.md`.
 
 ## PS1.1.2 — Backend: scaffold FastAPI và cấu trúc repo
 
@@ -46,7 +46,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.3 — Frontend: scaffold React Native sau API nền
 
-- [ ] Tạo `apps/mobile/` với React Native + TypeScript theo lựa chọn Expo/React Native CLI đã chốt.
+- [ ] Tạo `apps/mobile/` với React Native + TypeScript bằng Expo đã chốt.
 - [ ] Tạo navigation, theme/tokens tối thiểu, error boundary và màn hình status.
 - [ ] Sinh HTTP client từ OpenAPI và cấu hình base URL, auth header, timeout cùng error mapping.
 - [ ] Tạo thư mục generated type từ OpenAPI và cấm sửa tay bằng quy ước/CI.

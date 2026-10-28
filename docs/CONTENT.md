@@ -88,7 +88,7 @@ Mã bước dùng định dạng `PSPhaseNumber.StepNumber`, ví dụ `PS2.3.4`.
 ## Trạng thái và quy ước triển khai
 
 - Kiến trúc cho phép thêm địa điểm bằng manifest và dữ liệu có namespace; lần đầu chỉ bật Đà Lạt và Nha Trang.
-- Mobile là React Native + TypeScript; backend là Python 3.12 + FastAPI. API dùng Pydantic request/response DTO, bảng lưu trữ dùng SQLAlchemy database model.
+- Mobile là React Native + TypeScript scaffold bằng Expo, dùng Bun 1.3.14 và `bun.lock`; backend là Python 3.12 + FastAPI. API dùng Pydantic request/response DTO, bảng lưu trữ dùng SQLAlchemy database model.
 - Service/workflow nhận `AsyncSession` theo từng request và truy vấn trực tiếp; không có domain layer hoặc repository layer riêng.
 - Backend phải có endpoint hoạt động và OpenAPI trước khi mobile tích hợp. Mobile gọi API thật bằng generated client; không duy trì mock response riêng cho frontend/backend.
 - Mock chỉ dùng ở ranh giới được yêu cầu: mock booking của đề bài và fault injection cho dịch vụ ngoài. Luồng thời tiết/routing bình thường phải gọi API thật qua backend.

@@ -12,7 +12,9 @@
 
 ## 2. Chọn công nghệ cần dùng
 
-- [X] **Ứng dụng cho du khách:** Chọn PWA (web dùng tốt trên điện thoại), React Native hoặc cách khác. Phương án chọn phải có bản đồ, xin quyền vị trí đúng cách và chạy ổn định khi trình bày. Ghi vào D-01 của [danh sách quyết định](../product/decisions.md), rồi sửa [tài liệu giao diện](../design/interface.md). **Kết luận:** React Native với TypeScript.
+- [X] **Ứng dụng cho du khách:** Chọn PWA (web dùng tốt trên điện thoại), React Native hoặc cách khác. Phương án chọn phải có bản đồ, xin quyền vị trí đúng cách và chạy ổn định khi trình bày. Ghi vào D-01 của [danh sách quyết định](../product/decisions.md), rồi sửa [tài liệu giao diện](../design/interface.md). **Kết luận:** React Native với TypeScript, scaffold bằng Expo để triển khai bản đồ, quyền vị trí và build demo.
+
+- [X] **Runtime và package manager:** Khóa runtime/package manager cho mobile và phiên bản Python cho backend. **Kết luận:** Bun 1.3.14 với `bun.lock`; Node.js `N/A`; Python 3.12.
 
 - [X] **Backend và workflow:** Chọn ngôn ngữ, framework, cách lưu state/checkpoint để tắt rồi mở lại vẫn tiếp tục đúng bước. Workflow cần hỗ trợ hỏi thêm, chạy validator và chờ người dùng chọn phương án. Ghi D-02/D-04/D-15 trong [danh sách quyết định](../product/decisions.md) và [kiến trúc](../design/architecture.md). **Kết luận:** FastAPI với Pydantic request/response DTO và SQLAlchemy database model; Supabase Postgres Free cho state, memory và trace. Service/workflow dùng `AsyncSession` theo từng request để truy vấn trực tiếp; chỉ FastAPI truy cập database và state dùng version để resume không ghi đè.
 
@@ -20,6 +22,8 @@
 - [X] **Weather, routing và mock APIs:** Chọn API lấy dự báo, thời gian di chuyển và cách làm mock booking. Nêu timeout, fallback khi API lỗi và cách demo khi dịch vụ ngoài không sẵn sàng. Ghi D-06 trong [danh sách quyết định](../product/decisions.md), rồi sửa [tool contracts](../design/contracts.md). **Kết luận:** Open-Meteo Forecast API và openrouteservice Standard API qua FastAPI; timeout 10 giây, retry tối đa một lần, cache/weather-routing và mock có thể bơm lỗi.
 
 - [X] **Authentication và quyền dữ liệu:** Chọn cách xác thực `user_id` để người A không xem được lịch trình, memory hoặc trace của người B. Ghi D-09 trong [danh sách quyết định](../product/decisions.md) và kiểm với [an toàn và riêng tư](../design/safety-and-privacy.md). **Kết luận:** JWT được FastAPI xác thực; `sub` là `user_id` bất biến và server kiểm owner ở mọi đọc/ghi.
+
+- [X] **Contract API nền và trạng thái UI:** Mọi endpoint dùng prefix `/api`; liveness là `GET /api/health/liveness`; lỗi HTTP có `{path, timestamp, detail}`. Catalog `GET /api/destinations` chỉ trả manifest đang bật. UI dùng `loading`, `success`, `empty`, `validation_error`, `unauthorized`, `conflict`, `unavailable`; `401` → `unauthorized`, `409` → `conflict`.
 
 ## 3. Chốt dữ liệu và quy tắc an toàn
 
@@ -32,7 +36,7 @@
 
 ## 4. Chia việc và đặt các mốc cần đạt
 
-- [X] **Đọc sáu chức năng chính:** Mỗi người xem chức năng mình sẽ phụ trách, nói rõ đầu ra cần có, một chỗ dễ sai và cách thử xem đã làm đúng chưa. Dùng [danh sách UC](../use-cases/README.md) và [cách đánh giá](../quality/evaluation.md).
+- [X] **Đọc sáu chức năng chính:** Mỗi người xem chức năng mình sẽ phụ trách, nói rõ đầu ra cần có, một chỗ dễ sai và cách thử xem đã làm đúng chưa. Dùng [danh sách UC](../use-cases/README.md) và [cách đánh giá](../quality/evaluation.md). **Kết luận:** Sáu UC đã có đầu vào, đầu ra, luồng, lỗi/phụ thuộc, case tối thiểu và điều kiện chấp nhận; UC-02 đã chuẩn hóa mục “Lỗi và phụ thuộc”. Không mở rộng thêm UC.
 - [X] **Phân công năm người:** Mỗi người sở hữu chính ít nhất một UC. Ghi ai phụ trách workflow/harness, planner/validator, dữ liệu/RAG, state/memory/safety, UI/eval; chọn người review chéo booking và quyền riêng tư. Cập nhật D-10 trong [danh sách quyết định](../product/decisions.md) và [bảng vai trò](../product/ownership.md). **Kết quả:** Minh UC-01/harness; Thái UC-02; Nhân UC-03; An UC-04/07; Khánh UC-06/UI/eval. Minh–Thái review booking; An–Khánh review privacy.
 
   | Vai trò | Phân công |

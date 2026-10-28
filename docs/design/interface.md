@@ -10,6 +10,10 @@
 - Vị trí mặc định tắt. Nút bật giải thích việc dùng vị trí trong phiên và hiển thị trạng thái quyền; từ chối vẫn dùng được lịch trình và thuyết minh chọn POI thủ công.
 - Nội dung và các nút quan trọng dùng được bằng tiếng Việt/Anh, cỡ chữ dễ đọc, thao tác chạm rõ và có trạng thái tải/lỗi/trống.
 
+## Trạng thái UI dùng chung
+
+Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`, `empty`, `validation_error`, `unauthorized`, `conflict`, `unavailable`. Mobile map `422` thành `validation_error`, `401` thành `unauthorized`, `409` thành `conflict`, và `503`/timeout/mất kết nối thành `unavailable`. Nội dung lỗi lấy từ `detail` trong error envelope dùng chung; không tự phân tích chuỗi lỗi riêng cho từng màn hình.
+
 ## Màn hình tối thiểu
 
 | Màn hình | Hành động chính | Trạng thái đặc biệt |

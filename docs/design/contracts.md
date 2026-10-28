@@ -2,6 +2,41 @@
 
 > Các kiểu trong file này được triển khai bằng Pydantic request/response DTO và sinh thành OpenAPI/TypeScript type. Chúng không phải database model. SQLAlchemy model chỉ dùng cho dữ liệu cần lưu; endpoint không trả database model trực tiếp.
 
+## Contract API nền
+
+Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC được định nghĩa và khóa trong phase triển khai endpoint tương ứng; P1.1 chỉ khóa các contract nền dưới đây.
+
+| Method và đường dẫn | Response | Quy tắc |
+| --- | --- | --- |
+| `GET /api/health/liveness` | `LivenessResponse { status: "ok" }` | Không cần auth; chỉ chứng minh process API đang sống, không trả secret hoặc chi tiết kết nối dịch vụ ngoài |
+| `GET /api/destinations` | `DestinationCatalogResponse { items: DestinationSummary[] }` | Chỉ trả manifest đang bật; mỗi item có `destination_id`, `name_vi`, `name_en`, `timezone`, `data_version` |
+
+`DestinationManifest` tối thiểu gồm `destination_id`, `name_vi`, `name_en`, `enabled`, `timezone`, `bounds`, `schema_version`, `data_version`, `poi_path`, `restrictions_path`, `sources_path`, `corpus_path` và `travel_matrix_path`. `destination_id` dùng slug ổn định; lần đầu chỉ có `da-lat` và `nha-trang`. Workflow, tool, cache và API luôn nhận ID từ registry, không hard-code tên thành phố.
+
+## Envelope lỗi HTTP và trạng thái UI
+
+Mọi lỗi HTTP trả cùng một cấu trúc:
+
+```json
+{
+  "path": "/api/example",
+  "timestamp": "2026-10-28T10:00:00Z",
+  "detail": "Mô tả lỗi an toàn cho client"
+}
+```
+
+`path` là đường dẫn request, `timestamp` là `datetime` ISO 8601 và `detail` không chứa secret hoặc dữ liệu nhạy cảm. Auth error `401`, validation error `422`, conflict `409` và dependency unavailable `503` đều dùng envelope này.
+
+| HTTP/kết quả | Trạng thái UI |
+| --- | --- |
+| Đang chờ response | `loading` |
+| Response thành công có dữ liệu | `success` |
+| Response thành công nhưng danh sách/kết quả rỗng | `empty` |
+| `422` | `validation_error` |
+| `401` | `unauthorized` |
+| `409` | `conflict` |
+| `503`, timeout hoặc không kết nối được API | `unavailable` |
+
 ## DTO dùng chung
 
 | Kiểu | Trường bắt buộc | Luật |
@@ -32,7 +67,7 @@ Với `route=plan`, `destination_id` phải khớp một manifest đang bật tr
 
 Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ. Giá là số nguyên VND không âm hoặc `null`; `0` nghĩa là miễn phí đã xác minh, khác với chưa biết. Mọi object hiển thị cho người dùng có thể dẫn lại `source_url` hoặc chỉ rõ `unverified`.
 
-## Envelope lỗi tool
+## Envelope lỗi tool nội bộ
 
 ```json
 {
@@ -44,7 +79,7 @@ Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ.
 }
 ```
 
-`code` tối thiểu: `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`. Không dùng `0`, chuỗi rỗng hoặc thời tiết đẹp mặc định để thay lỗi. Tool mạng đặt timeout 10 giây và retry tối đa một lần cho lỗi tạm thời; tôn trọng `Retry-After` khi có. Thao tác ghi luôn dùng idempotency key.
+Envelope này dùng giữa workflow và tool, không thay thế envelope lỗi HTTP trả cho mobile. `code` tối thiểu: `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`. Không dùng `0`, chuỗi rỗng hoặc thời tiết đẹp mặc định để thay lỗi. Tool mạng đặt timeout 10 giây và retry tối đa một lần cho lỗi tạm thời; tôn trọng `Retry-After` khi có. Thao tác ghi luôn dùng idempotency key.
 
 ## Ma trận tool
 
