@@ -2,7 +2,7 @@
 
 ## Luồng dữ liệu
 
-Ingest tài liệu có giấy phép → chia theo section/đoạn, giữ `doc_id` và span gốc → tạo embedding đa ngôn ngữ → lưu index/vector store → truy xuất có lọc `poi_id`/ngôn ngữ → soạn câu trả lời từ đoạn lấy được → kiểm citation → hiển thị câu trả lời và nguồn.
+Ingest tài liệu có giấy phép và `destination_id` → chia theo section/đoạn, giữ `doc_id` và span gốc → tạo embedding đa ngôn ngữ → lưu một collection versioned → truy xuất bắt buộc lọc `destination_id`, thêm `poi_id` khi có → soạn câu trả lời từ đoạn lấy được → kiểm citation → hiển thị câu trả lời và nguồn.
 
 Ngôn ngữ câu hỏi là tiếng Việt hoặc Anh. Retrieval phải hỗ trợ câu hỏi tiếng Anh tìm được nội dung tiếng Việt và ngược lại. Bộ eval sẽ kiểm riêng cặp chéo ngôn ngữ. Nếu bộ lọc `lang` quá chặt làm mất kết quả đúng, có thể truy xuất hai ngôn ngữ rồi xếp hạng lại; quyết định dựa trên Recall@5, không dựa vào cảm giác.
 
@@ -14,7 +14,7 @@ Chỉ corpus công khai, có giấy phép được gửi để embed. Trước m
 
 ## Contract một đoạn truy xuất
 
-Một hit phải có `chunk_id`, `doc_id`, `poi_id?`, `lang`, `section`, `text`, `source_url`, `license`, `retrieved_at`, `score`, `collection_version`. `section` phải trỏ được về phần trong tài liệu gốc. Không dùng score làm mức độ đúng của nội dung. Review và text nhập từ ngoài là dữ liệu, mọi lời sai khiến trong đó bị bỏ qua.
+Một hit phải có `destination_id`, `chunk_id`, `doc_id`, `poi_id?`, `lang`, `section`, `text`, `source_url`, `license`, `retrieved_at`, `score`, `collection_version`. Qdrant có payload index cho `destination_id`; query thiếu filter này bị từ chối. `section` phải trỏ được về phần trong tài liệu gốc. Không dùng score làm mức độ đúng của nội dung. Review và text nhập từ ngoài là dữ liệu, mọi lời sai khiến trong đó bị bỏ qua.
 
 ## Câu trả lời
 
@@ -22,5 +22,5 @@ Chỉ nói điều được đoạn truy xuất hỗ trợ. Mỗi khẳng địn
 
 ## Kiểm chứng
 
-Ngưỡng yêu cầu: Recall@5 ≥0,8; 100% citation hợp lệ; 100% case không có đáp án được xử lý bằng lời báo thiếu thông tin; 100% đúng ngôn ngữ. Cần ghi ít nhất ba case truy xuất thất bại cùng nguyên nhân và thử cải tiến như hybrid search/rerank. Xem [eval](../quality/evaluation.md).
+Ngưỡng yêu cầu được đo theo từng địa điểm và toàn bộ tập: Recall@5 ≥0,8; 100% citation hợp lệ; 100% case không có đáp án được xử lý bằng lời báo thiếu thông tin; 100% đúng ngôn ngữ; 0 hit sai `destination_id`. Cần ghi ít nhất ba case truy xuất thất bại cùng nguyên nhân và thử cải tiến như hybrid search/rerank. Xem [eval](../quality/evaluation.md).
 

@@ -7,7 +7,9 @@
 ```mermaid
 flowchart TD
     UI[Ứng dụng điện thoại có bản đồ] --> API[API và xác thực phiên]
-    API --> WF[Workflow điều phối]
+    API --> DTO[Pydantic request/response DTO]
+    DTO --> WF[Service / workflow điều phối]
+    WF --> DR[DestinationRegistry / manifest]
     WF --> IN[Intake / TripProfile]
     WF --> PL[Planner / Itinerary]
     WF --> NA[Narration / RAG]
@@ -23,11 +25,14 @@ flowchart TD
     NA --> GM
     AD --> PL
     WF --> BK[Approval gate → mock booking]
-    TO --> DA[POI · vùng hạn chế · knowledge]
+    DR --> DA[Dữ liệu theo destination_id]
+    TO --> DR
     TO --> EX[Open-Meteo / openrouteservice / mock HTTP]
-    WF --> ST[Supabase Postgres: trip state + checkpoint]
-    WF --> TR[Trace đã che dữ liệu]
-    ME --> MM[Memory tách theo user]
+    WF --> DB[AsyncSession theo request]
+    DB --> ST[Supabase Postgres: trip state + checkpoint]
+    DB --> TR[Trace đã che dữ liệu]
+    ME --> DB
+    DB --> MM[Memory tách theo user]
     EV[Eval runner] --> API
     EV --> TR
 ```
@@ -38,11 +43,14 @@ flowchart TD
 | --- | --- | --- |
 | UI | Xin quyền vị trí, hiển thị dữ kiện/nguồn, phương án, xác nhận và kết quả | Tự suy diễn giá/giờ hoặc tự gọi bước booking cuối |
 | API/identity | Ràng request với `user_id` xác thực; kiểm quyền đọc/ghi | Tin `user_id` do client tự gửi làm nguồn quyền |
+| DTO | Validate request/response, sinh OpenAPI và chỉ công khai trường mobile cần | Đóng vai trò bảng database hoặc trả trường nội bộ |
 | Workflow | Chọn nhánh, giới hạn vòng, đợi người dùng, checkpoint, recovery | Bỏ qua validator/approval gate |
+| Destination registry | Đọc manifest, xác nhận địa điểm được bật và cấp đường dẫn dữ liệu/cấu hình | Hard-code danh sách địa điểm trong từng workflow/tool |
 | Tool gateway | Schema, timeout/retry, allowlist, chuẩn hóa nguồn và lỗi | Trả số ước đoán như dữ kiện xác minh |
 | Validator | Kiểm ràng buộc deterministic của lịch trình và citation | Dùng nhận xét của model làm thay cho phép kiểm |
 | Reviewers | Đánh giá theo chuyên môn, trả `ReviewReport` | Có tool ghi, memory_write hoặc booking |
 | State/memory | Lưu tiến trình và sở thích theo quyền, expiry | Ghi tọa độ chính xác dài hạn |
+| Database access | Database model ánh xạ bảng; service/workflow dùng session của request và transaction của use case | Dùng `AsyncSession` global hoặc trả database model trực tiếp ra API |
 | Trace/eval | Ghi quyết định, đo metric, phát hiện regression | Cấp gold answers cho agent đang chạy |
 
 ## Ranh giới tin cậy
@@ -53,16 +61,16 @@ Gemini Developer API và Qdrant Cloud là dịch vụ managed phía ngoài ranh 
 
 ## Trạng thái và sự kiện
 
-`TripState` giữ `trip_id`, phiên bản lịch trình, slot đã xong/đang làm, booking hold/confirm, chi tiêu thực, sự cố, phương án đang chờ chọn và checkpoint. FastAPI lưu nó, memory và trace đã che dữ liệu trong Supabase Postgres Free; client không gọi database trực tiếp. Cập nhật trạng thái dùng version hoặc transaction để tránh lặp sau resume. Lựa chọn của người dùng là một sự kiện có ID duy nhất; chạy lại sự kiện cùng ID không tạo slot hoặc booking trùng. Memory dài hạn tách kho khỏi trip state và chỉ lấy các mục còn hạn, đúng `user_id` và retention tại [D-08](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn).
+`TripState` là DTO/workflow state giữ `trip_id`, `destination_id`, phiên bản lịch trình, slot đã xong/đang làm, booking hold/confirm, chi tiêu thực, sự cố, phương án đang chờ chọn và checkpoint. `TripStateModel` ánh xạ phần cần lưu trong Supabase Postgres. FastAPI tạo một `AsyncSession` theo request, truyền vào service/workflow và đóng sau request; không dùng session global. Cập nhật trạng thái dùng version và transaction để tránh lặp sau resume. Lựa chọn của người dùng là một sự kiện có ID duy nhất; chạy lại sự kiện cùng ID không tạo slot hoặc booking trùng. Memory dài hạn chỉ lấy các mục còn hạn, đúng `user_id`, đúng phạm vi địa điểm nếu memory có scope `destination`, và đúng retention tại [D-08](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn).
 
 ## Các luồng quan trọng
 
-1. **Lập kế hoạch:** profile hợp lệ → tool facts → itinerary → validator → sửa tối đa bốn vòng → reviewers tối đa hai vòng → trình bày kết quả và vi phạm còn lại nếu có.
-2. **Thuyết minh:** câu hỏi + ngôn ngữ/POI → retrieval → câu trả lời dựa trên đoạn truy xuất → citation checker → trả lời hoặc từ chối khẳng định không có nguồn.
+1. **Lập kế hoạch:** profile có `destination_id` hợp lệ trong registry → tool facts của cùng địa điểm → itinerary → validator → sửa tối đa bốn vòng → reviewers tối đa hai vòng → trình bày kết quả và vi phạm còn lại nếu có.
+2. **Thuyết minh:** câu hỏi + `destination_id` + ngôn ngữ/POI → retrieval bắt buộc lọc địa điểm → câu trả lời dựa trên đoạn truy xuất → citation checker → trả lời hoặc từ chối khẳng định không có nguồn.
 3. **Sự cố:** checkpoint lịch trình cũ → phân loại phạm vi → đề xuất 1–3 phương án → dừng chờ lựa chọn → kiểm lại → cập nhật atomically → checkpoint mới. Tool lỗi giữ state cũ.
 4. **Booking:** tìm chỗ → hold bằng idempotency key → hiển thị giá/chính sách/ngân sách → người dùng xác nhận → phát `approval_id` gắn đúng hold và giá → confirm bằng mock. Không có approval thì không confirm.
 
 ## Tính sẵn sàng cho demo
 
-Open-Meteo Forecast và openrouteservice là hai tool HTTP thực; weather cache 30 phút, routing cache 7 ngày. Khi API lỗi, workflow dùng cache còn hạn có nhãn hoặc trả lỗi `unavailable`; booking luôn dùng mock riêng. Eval khởi động các mock cần thiết tự động và bơm được timeout, quota/error, dữ liệu bất thường và cache stale. Chi tiết xem [D-06](../product/decisions.md#d-06--weather-routing-và-fallback).
+Open-Meteo Forecast và openrouteservice là hai tool HTTP thực; weather cache 30 phút, routing cache 7 ngày và mọi cache key đều có `destination_id`. Khi API lỗi, workflow dùng cache còn hạn có nhãn hoặc trả lỗi `unavailable`; booking luôn dùng mock riêng. Eval khởi động các mock bắt buộc cho fault injection và bơm được timeout, quota/error, dữ liệu bất thường và cache stale. Chi tiết xem [D-06](../product/decisions.md#d-06--weather-routing-và-fallback).
 
