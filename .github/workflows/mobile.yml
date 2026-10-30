@@ -1,0 +1,29 @@
+name: Mobile checks
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.6"
+          python-version: "3.12"
+      - run: uv sync --locked
+        working-directory: apps/backend
+      - run: bun install --frozen-lockfile
+        working-directory: apps/mobile
+      - run: bun run api:check-generated
+        working-directory: apps/mobile
+      - run: bun run test
+        working-directory: apps/mobile
+      - run: bun run test:integration
+        working-directory: apps/mobile

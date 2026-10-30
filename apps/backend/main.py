@@ -1,1 +1,3 @@
-print('Hello world')
+from src.app import app
+
+__all__ = ["app"]

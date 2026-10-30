@@ -438,4 +438,5 @@ Temporary Items
 
 # End of https://www.toptal.com/developers/gitignore/api/python,react,reactnative
 .env
+.tools/
 guides/

@@ -1,6 +1,6 @@
 # Quyết định và giả định triển khai
 
-> File này ghi các quyết định đã chốt và điều kiện áp dụng. D-12 giữ `N/A` đến khi có manifest/scaffold thật và lệnh chạy đã được kiểm chứng từ root repo.
+> File này ghi các quyết định đã chốt và điều kiện áp dụng. D-12 được cập nhật từng phần khi manifest/scaffold thật và lệnh chạy tương ứng đã được kiểm chứng từ root repo.
 
 | ID   | Nội dung                                                                                                                            | Trạng thái             | Điều kiện để chốt                                                                                               |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -15,7 +15,7 @@
 | D-09 | Danh tính và cơ chế xác thực người dùng: JWT do FastAPI xác thực, `sub` là `user_id` bất biến                      | Đã chốt: JWT          | Cô lập A/B và quản lý quyền mà không cản trở demo                                                           |
 | D-10 | Chủ sở hữu: Minh UC-01/harness; Thái UC-02; Nhân UC-03; An UC-04/07; Khánh UC-06/UI/eval.                                      | Đã chốt               | Mỗi thành viên sở hữu ít nhất một UC; rõ chủ sở hữu harness, UI, eval                                     |
 | D-11 | Vùng nguy hiểm: 5 fixture lịch sử có nguồn chính thức, chỉ dùng eval; runtime chỉ chặn cảnh báo/vùng còn hiệu lực. | Đã chốt               | Có nguồn xác minh; tránh dựng vùng cấm thật từ ví dụ trong đề                                            |
-| D-12 | Lệnh install/dev/test/lint/eval/build                                                                                               | N/A                      | Lệnh chạy được từ root repo sau khi có manifest và scaffold thật                                             |
+| D-12 | Lệnh install/test contract hiện có: `cd apps/backend && uv sync --locked`; `cd apps/backend && uv run --locked python -m unittest discover -s tests -v`; `cd apps/mobile && bun install --frozen-lockfile`; `bun run api:check-generated`; `bun run test`; `bun run test:integration` | Một phần đã kiểm chứng | Các lệnh dev/lint/eval/build chỉ được thêm sau khi có phần triển khai tương ứng và đã chạy thành công |
 | D-13 | Compaction: prompt budget hiệu dụng `min(12.000, 60% context window)`; compact ở 75% budget và chừa ≥2.000 token output.     | Đã chốt               | Chọn theo model/context window, đo token trước/sau, bảo toàn năm mục của UC-04                               |
 | D-14 | Mở rộng địa điểm bằng `DestinationRegistry` đọc manifest chung; lần đầu có `da-lat` và `nha-trang`.                         | Đã chốt               | Địa điểm mới không cần sửa workflow; phải đạt cổng dữ liệu và eval riêng                                      |
 | D-15 | Backend dùng Pydantic request/response DTO và SQLAlchemy database model; service/workflow nhận `AsyncSession` theo request. | Đã chốt               | Không có domain/repository layer; không dùng chung một database session giữa các request                      |
@@ -30,7 +30,7 @@
 - Mobile dùng Expo; JavaScript runtime/package manager là Bun 1.3.14, không khóa thêm phiên bản Node.js.
 - Mọi endpoint ứng dụng dùng prefix `/api`; endpoint liveness là `GET /api/health/liveness`.
 - Ưu tiên kỹ thuật, harness, eval và demo có thể kiểm chứng trong thời hạn hai tháng.
-- Công nghệ đã được chốt ở các dòng có trạng thái `Đã chốt`; D-12 giữ `N/A` cho đến khi có mã nguồn/manifest, không được ngầm bịa lệnh chạy. Không đưa video hoặc kịch bản quay vào tài liệu SDD kỹ thuật.
+- Công nghệ đã được chốt ở các dòng có trạng thái `Đã chốt`; D-12 chỉ ghi các lệnh đã được chạy thành công, còn dev/lint/eval/build giữ chưa xác định đến khi có phần triển khai tương ứng. Không đưa video hoặc kịch bản quay vào tài liệu SDD kỹ thuật.
 
 ## Xử lý mâu thuẫn trong đề bài
 
