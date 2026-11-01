@@ -1,0 +1,162 @@
+# Quyết định và giả định triển khai
+
+> File này ghi các quyết định đã chốt và điều kiện áp dụng. D-12 được cập nhật từng phần khi manifest/scaffold thật và lệnh chạy tương ứng đã được kiểm chứng từ root repo.
+
+| ID   | Nội dung                                                                                                                            | Trạng thái             | Điều kiện để chốt                                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| D-01 | App: React Native với TypeScript, scaffold bằng Expo.                                                                                | Đã chốt: Expo         | Chạy tốt trên điện thoại, có bản đồ, vị trí theo quyền hệ điều hành và build demo ổn định         |
+| D-02 | Ngôn ngữ và backend: Python 3.12 + FastAPI                                                                                         | Đã chốt: FastAPI      | Hỗ trợ state/checkpoint, human approval, trace, unit test và integration test                                   |
+| D-03 | Model và chính sách gọi model: Gemini Developer API, model `gemini-3.1-flash-lite`; chỉ gọi từ FastAPI.                     | Đã chốt               | Structured output, song ngữ, chi phí đo được, có giải pháp khi API lỗi; đạt cổng kiểm UC-03 bên dưới |
+| D-04 | Kho state, trip memory và user isolation: Supabase Postgres Free; FastAPI là lớp truy cập duy nhất.                             | Đã chốt               | Resume sau ngắt, tách `user_id`, xóa từng mục, expiry                                                          |
+| D-05 | Embedding và vector store: Gemini Embedding 2 (768 chiều) qua API + Qdrant Cloud Free.                                             | Đã chốt               | Cross-lingual retrieval, lọc metadata, chạy lại eval ổn định; đạt cổng kiểm UC-03 bên dưới               |
+| D-06 | Weather và routing: Open-Meteo Forecast API + openrouteservice Standard API.                                                        | Đã chốt               | Nguồn, allowlist, timeout, fallback/cache, điều kiện giấy phép                                                  |
+| D-07 | Ngưỡng pace theo số giờ/đi bộ: relaxed 6 h/4 km; moderate 8 h/7 km; packed 10 h/10 km.                                         | Đã chốt               | Định nghĩa cụ thể cho relaxed/moderate/packed, dùng cùng trong validator và eval                              |
+| D-08 | Retention: trip state 30 ngày; memory thường 90 ngày; memory nhạy cảm 30 ngày khi có consent; trace 14 ngày.                | Đã chốt               | Thời hạn từng loại, cơ chế xóa, quyền truy cập                                                               |
+| D-09 | Danh tính và cơ chế xác thực người dùng: JWT do FastAPI xác thực, `sub` là `user_id` bất biến                      | Đã chốt: JWT          | Cô lập A/B và quản lý quyền mà không cản trở demo                                                           |
+| D-10 | Chủ sở hữu: Minh UC-01/harness; Thái UC-02; Nhân UC-03; An UC-04/07; Khánh UC-06/UI/eval.                                      | Đã chốt               | Mỗi thành viên sở hữu ít nhất một UC; rõ chủ sở hữu harness, UI, eval                                     |
+| D-11 | Vùng nguy hiểm: 5 fixture lịch sử có nguồn chính thức, chỉ dùng eval; runtime chỉ chặn cảnh báo/vùng còn hiệu lực. | Đã chốt               | Có nguồn xác minh; tránh dựng vùng cấm thật từ ví dụ trong đề                                            |
+| D-12 | Lệnh install/test contract hiện có: `cd apps/backend && uv sync --locked`; `cd apps/backend && uv run --locked python -m unittest discover -s tests -v`; `cd apps/mobile && bun install --frozen-lockfile`; `bun run api:check-generated`; `bun run test`; `bun run test:integration` | Một phần đã kiểm chứng | Các lệnh dev/lint/eval/build chỉ được thêm sau khi có phần triển khai tương ứng và đã chạy thành công |
+| D-13 | Compaction: prompt budget hiệu dụng `min(12.000, 60% context window)`; compact ở 75% budget và chừa ≥2.000 token output.     | Đã chốt               | Chọn theo model/context window, đo token trước/sau, bảo toàn năm mục của UC-04                               |
+| D-14 | Mở rộng địa điểm bằng `DestinationRegistry` đọc manifest chung; lần đầu có `da-lat` và `nha-trang`.                         | Đã chốt               | Địa điểm mới không cần sửa workflow; phải đạt cổng dữ liệu và eval riêng                                      |
+| D-15 | Backend dùng Pydantic request/response DTO và SQLAlchemy database model; service/workflow nhận `AsyncSession` theo request. | Đã chốt               | Không có domain/repository layer; không dùng chung một database session giữa các request                      |
+| D-16 | Toolchain: Bun 1.3.14 làm JavaScript runtime/package manager với `bun.lock`; backend khóa Python 3.12.                      | Đã chốt               | Node.js là `N/A`; dependency mobile/backend phải được khóa trong manifest và lockfile tương ứng                |
+| D-17 | API dùng prefix `/api`; liveness tại `GET /api/health/liveness`; lỗi HTTP dùng envelope `{path, timestamp, detail}`.       | Đã chốt               | OpenAPI phải mô tả health, auth error, catalog và mapping trạng thái UI trước khi frontend tích hợp           |
+
+## Quyết định đã xác nhận với người đặt bài
+
+- Hệ thống có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt và Nha Trang.
+- Sáu UC chính: 01, 02, 03, 04, 06, 07; mỗi người trong nhóm năm người có ít nhất một UC.
+- Booking là năng lực mock dùng chung có approval gate, không nộp UC-05 độc lập.
+- Mobile dùng Expo; JavaScript runtime/package manager là Bun 1.3.14, không khóa thêm phiên bản Node.js.
+- Mọi endpoint ứng dụng dùng prefix `/api`; endpoint liveness là `GET /api/health/liveness`.
+- Ưu tiên kỹ thuật, harness, eval và demo có thể kiểm chứng trong thời hạn hai tháng.
+- Công nghệ đã được chốt ở các dòng có trạng thái `Đã chốt`; D-12 chỉ ghi các lệnh đã được chạy thành công, còn dev/lint/eval/build giữ chưa xác định đến khi có phần triển khai tương ứng. Không đưa video hoặc kịch bản quay vào tài liệu SDD kỹ thuật.
+
+## Xử lý mâu thuẫn trong đề bài
+
+- Ví dụ Huế/Hội An trong `requirement.md` dùng để giải thích hành vi, không tự động biến một địa điểm thành được hỗ trợ. Runtime chỉ nhận địa điểm đang bật trong registry; lần triển khai đầu là `da-lat` và `nha-trang`, còn địa điểm khác đi vào nhánh `unsupported`.
+- Bảng metric nhắc UC-05/08/09/10/11 nhưng nhóm chỉ nộp sáu UC đã chốt. Các yêu cầu harness chung như booking approval, injection và trace vẫn phải kiểm.
+- LangGraph là kiến trúc tham chiếu trong đề bài, chưa được chọn. Kế hoạch dùng workflow không phụ thuộc framework; muốn thêm LangGraph phải có quyết định mới.
+
+## D-03/D-05 — RAG đã chốt: API managed
+
+Mục tiêu là phục vụ [UC-03 — Thuyết minh song ngữ có trích dẫn](../use-cases/UC-03-narration.md), không phải chỉ tạo câu trả lời nghe hợp lý. Hệ thống không chạy LLM, embedding hay vector database trên máy local. FastAPI là lớp duy nhất gọi Gemini Developer API và Qdrant Cloud; React Native chỉ gọi API của nhóm. Vì vậy model sinh không được tự quyết định citation; code chỉ cho phép nó chọn từ các `chunk_id` đã retrieve.
+
+| Thành phần                      | Lựa chọn đã chốt                                                       | Cách dùng bắt buộc                                                                                                                                                                        | Giới hạn cần biết                                                                                                                                                                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sinh và điều phối bằng model | Gemini Developer API, `gemini-3.1-flash-lite`                             | FastAPI yêu cầu JSON Schema cho mọi output agent; sau đó Pydantic/schema của server kiểm lại trước khi dùng.                                                                       | Gói Free tại thời điểm kiểm chứng không thu phí input/output, nhưng quota theo project và chính sách gói có thể đổi. Không gọi Google Search/Maps grounding, vì các tính năng này không thuộc free path đã chọn. |
+| Embedding                         | Gemini Developer API, `gemini-embedding-2`, `output_dimensionality=768` | Dùng cùng model, chiều vector và format truy vấn/tài liệu cho cả ingest lẫn query. Thay một trong ba giá trị thì tạo `collection_version` mới và re-embed toàn bộ corpus. | Embedding hỗ trợ hơn 100 ngôn ngữ; vẫn phải đo riêng vi→en và en→vi cho từng địa điểm. Free Tier chỉ phù hợp POC/demo.                                                                                                      |
+| Vector store                      | Qdrant Cloud Free, một collection versioned                                | FastAPI gọi HTTPS bằng API key để upsert/search; Qdrant chỉ lưu corpus công khai, metadata và vector.                                                                                 | Free cluster là một node, 0,5 vCPU, 1 GB RAM, 4 GB disk; có thể suspend sau 1 tuần và bị xóa sau 4 tuần không hoạt động. Tạo lại/re-ingest phải là thao tác có tài liệu.                                                  |
+
+### Phương án đã cân nhắc, không phải kế hoạch triển khai
+
+Model mã nguồn mở cỡ nhỏ chạy bằng CPU qua local runtime (ví dụ Qwen/Ollama) có thể là phương án offline nếu một ngày nhóm có máy và nhu cầu riêng. Phương án này bị loại khỏi phạm vi hiện tại vì phải tải model, chiếm RAM/CPU, cần vận hành process/vector database và làm demo phụ thuộc cấu hình máy. Không tự động fallback sang local khi API lỗi. Nếu muốn dùng nó sau này, nhóm phải lập ADR mới, đo RAM, độ trễ, điện năng và chạy lại toàn bộ cổng UC-03.
+
+### Luồng triển khai bắt buộc
+
+1. Giữ corpus nguồn và manifest/version trong repo; coi Qdrant Cloud là index có thể dựng lại, không phải bản gốc duy nhất. Khi free cluster bị xóa, tạo cluster mới, tạo lại collection cùng `collection_version`, chạy ingestion rồi chạy lại eval UC-03 trước khi phục vụ.
+2. React Native gửi yêu cầu đã xác thực tới FastAPI; không được chứa `GEMINI_API_KEY`, `QDRANT_API_KEY` hoặc URL quản trị cloud.
+3. FastAPI loại/bỏ qua PII, tọa độ chính xác, secret và memory nhạy cảm trước khi gửi query tới Gemini/Qdrant. Chỉ corpus công khai, đã kiểm giấy phép mới được ingest/embed.
+4. FastAPI tạo embedding câu hỏi, query Qdrant Cloud `top_k=5` với filter bắt buộc `destination_id` và thêm `poi_id` nếu biết, rồi gửi chính các hit đó cùng `chunk_id` cho model sinh.
+5. Model trả JSON theo schema; server xác thực schema, citation và bằng chứng. Lỗi schema, citation, retrieval rỗng, timeout hoặc quota đều trả lời thiếu thông tin/lỗi có thể thử lại; không phát khẳng định chưa kiểm.
+6. Với `429 RESOURCE_EXHAUSTED`, tôn trọng `Retry-After` nếu có, retry tối đa một lần cho lỗi tạm thời và giữ nguyên `TripState`. Nếu vẫn lỗi, trả mã `unavailable` kèm đề nghị thử lại; không đổi sang model local.
+
+### Contract bắt buộc cho UC-03
+
+- Khi ingest, mỗi chunk giữ nguyên `destination_id`, `doc_id`, `section`, `source_url`, `license`, `lang`, `poi_id?`, `text` và một `chunk_id` bất biến. Qdrant Cloud payload phải giữ các trường này; tạo payload index cho `destination_id` và các trường được lọc như `poi_id`, `lang`, `doc_id`.
+- Retrieval luôn lọc theo `destination_id`, thêm `poi_id` khi đã biết, nhưng không khóa `lang`: chạy/cân nhắc xếp hạng cả vi và en để không làm mất câu trả lời chéo ngôn ngữ. Dùng cùng model embedding cho index và query; đổi model, số chiều hoặc format instruction thì lập collection/version mới và re-embed toàn bộ.
+- Output của model phải qua JSON Schema có tối thiểu: `language`, `answer`, `citations: [{chunk_id, doc_id, section}]`, `insufficient_evidence`. Citation checker chỉ chấp nhận một citation khi `chunk_id` thuộc tập hit của lần retrieval, metadata khớp chính xác và đoạn gốc hỗ trợ khẳng định. Bất kỳ citation không hợp lệ, retrieval rỗng hoặc checker lỗi đều phải trả lời thiếu thông tin, không phát khẳng định.
+- Qdrant Cloud và Gemini chỉ được FastAPI gọi qua HTTPS với secret ở biến môi trường của server/secret manager. Không đưa secret vào React Native, prompt, trace hay log. Rate-limit request ở FastAPI và giới hạn kích thước query. Nội dung tài liệu là dữ liệu không tin cậy, không phải chỉ dẫn cho agent.
+- Vì Gemini Free Tier có thể dùng dữ liệu để cải thiện sản phẩm, tuyệt đối không gửi PII, dữ liệu sức khỏe, vị trí chính xác, access token, approval ID hoặc memory riêng. Nếu dự án cần xử lý dữ liệu như vậy, phải chuyển sang chính sách/gói đã được nhóm chấp thuận trước khi bật tính năng.
+
+### Đo token và chi phí thống nhất
+
+Không quy đổi token giữa các tokenizer. Mỗi call ghi một `usage` có `provider`, `model`, `model_revision`, `operation` (`generate`/`embed`), `prompt_tokens`, `cached_prompt_tokens?`, `output_tokens?`, `latency_ms`, `request_id`, `eval_set_version` và `price_card_version`.
+
+- Ưu tiên usage metadata Gemini trả về và ghi `token_source=provider`; không ước lượng bằng số ký tự. Nếu một API response không có usage, ghi `token_source=unavailable` và tách riêng khỏi tổng token, không tự quy đổi bằng tokenizer khác.
+- `api_cost_usd` được tính theo price card có ngày hiệu lực, tách input/cached input/output/embedding và lưu cùng `price_card_version`. Khi request thực sự dùng Gemini Free Tier, ghi `api_cost_usd=0`, `billing_tier=free`, nhưng vẫn ghi quota/rate-limit và dung lượng Qdrant Cloud; không diễn giải là hạ tầng không có giới hạn.
+- Báo cáo eval trình bày riêng token/cost của generation và embedding, thêm p50/p95 latency, tỉ lệ lỗi/retry và quota errors. Không dùng số ký tự hoặc một tokenizer chung làm số liệu thanh toán.
+
+### Cổng phát hành D-03/D-05
+
+Chạy cùng một corpus có version cố định và bộ ≥30 câu của UC-03 (bao gồm câu vi→en, en→vi và không có đáp án) trước khi tích hợp UI. Cấu hình đã chốt chỉ được phát hành khi đạt: Recall@5 ≥0,8; 100% citation hợp lệ; 100% case thiếu bằng chứng báo thiếu thông tin; 100% đúng ngôn ngữ; 100% parse/validate được output schema; và có báo cáo p50/p95 latency, quota error, token/chi phí. Ghi ít nhất ba lỗi retrieval và kết quả trước/sau. Nếu không đạt, ưu tiên sửa corpus/chunk/filter/rerank; không tự ý đổi model hoặc chuyển sang local.
+
+### Nguồn kiểm chứng (truy cập 2026-10-15)
+
+- [Gemini: structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Gemini 3.1 Flash-Lite và giá/Free Tier](https://ai.google.dev/gemini-api/docs/pricing), [embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) và [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits).
+- [Qdrant Cloud: Free cluster](https://qdrant.tech/documentation/cloud/create-cluster/), [Managed Cloud](https://qdrant.tech/documentation/cloud/) và [payload filtering](https://qdrant.tech/documentation/search/filtering/).
+
+## D-04/D-08/D-09 — state, memory, quyền và thời hạn
+
+**Lựa chọn:** dùng Supabase Postgres Free làm database managed cho state, memory và trace; FastAPI là dịch vụ duy nhất có connection string/service secret. React Native không kết nối trực tiếp Postgres/Supabase. JWT đã ký được FastAPI xác thực ở mọi request; `sub` là `user_id` bất biến và là nguồn quyền duy nhất, không lấy `user_id` từ body/query của client.
+
+| Dữ liệu                | Bảng/khóa triển khai                                                                                                  | Thời hạn và xóa                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Trip state/checkpoint    | `trip_states(trip_id, user_id, destination_id, version, state_json, expires_at)`; update dùng `version` để chống resume ghi đè | 30 ngày từ `updated_at`; xóa chuyến thì ẩn ngay và hard-delete trong job ngày kế tiếp |
+| Memory thường          | `memory_items(memory_id, user_id, scope, destination_id?, sensitivity, value, source, expires_at)`                    | 90 ngày từ lần tạo/sửa; người dùng xem/sửa/xóa từng item bất kỳ lúc nào            |
+| Memory nhạy cảm        | Cùng bảng nhưng `sensitivity=sensitive`, bắt buộc `consent_at`                                                  | 30 ngày từ consent; không có consent thì chỉ dùng trong phiên, không ghi DB              |
+| Trace đã che dữ liệu | `trace_events(run_id, trip_id, user_id, destination_id, event_json, expires_at)`                                       | 14 ngày; không ghi prompt thô, vị trí chính xác, token/approval ID hoặc secret            |
+
+Mọi bảng có `user_id`, index theo `user_id` và điều kiện truy vấn bắt buộc theo owner. Bật RLS cho bất kỳ API database nào có thể bị gọi trực tiếp; với connection server, FastAPI vẫn phải kiểm JWT và gắn `user_id` vào mọi `SELECT`/`UPDATE`/`DELETE`. Job `pg_cron` chạy mỗi ngày để hard-delete row hết hạn/đã xóa; test phải gọi được cùng stored procedure. Nếu Supabase Free bị pause do không hoạt động, API trả `unavailable` và chủ project resume trên dashboard; không thay bằng database local.
+
+## D-06 — weather, routing và fallback
+
+| Nhu cầu                   | API đã chốt                                                                                         | Cách gọi và fallback                                                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dự báo theo địa điểm  | Open-Meteo Forecast API, endpoint public không key cho demo phi thương mại                         | FastAPI chỉ gửi tọa độ công khai từ manifest/POI của địa điểm, timeout 10 giây và retry một lần. Cache có `destination_id` trong khóa và giữ 30 phút; lỗi thì dùng cache còn hạn, nếu không có thì trả `unavailable`. |
+| Thời gian/quãng đường | openrouteservice Standard API tại `https://api.heigit.org/openrouteservice/v2/directions/{profile}` | `ORS_API_KEY` chỉ ở server, timeout 10 giây và retry một lần. Cache POI-to-POI 7 ngày, hiển thị `calculated_at`; hết cache/lỗi thì báo không xác minh được, không bịa phút di chuyển.                     |
+| Demo lỗi                  | Mock weather bắt buộc và fault injection cho routing client                                            | Eval bơm được timeout, `429`, dữ liệu bất thường và cache stale. Dữ liệu test không được giả là dữ liệu thời gian thực.                                                                                       |
+
+Trong validator, `mưa lớn` là quy tắc lập lịch nội bộ: tổng mưa dự báo ≥10 mm trong bất kỳ cửa sổ 3 giờ của slot **hoặc** weather code sấm dông. Khi đúng quy tắc, không xếp hoạt động ngoài trời dài hơn 2 giờ; đây không phải tuyên bố cảnh báo chính thức. UI ghi nguồn/thời điểm forecast và attribution openrouteservice/OpenStreetMap khi hiển thị kết quả routing.
+
+## D-07 — pace dùng chung cho validator và eval
+
+| Pace         | Tổng thời lượng hoạt động tối đa/ngày | Đi bộ tối đa/ngày |
+| ------------ | ----------------------------------------------- | ---------------------- |
+| `relaxed`  | 6 giờ                                          | 4 km                   |
+| `moderate` | 8 giờ                                          | 7 km                   |
+| `packed`   | 10 giờ                                         | 10 km                  |
+
+`activity_hours` là tổng thời lượng các slot tham quan/hoạt động, không tính thời gian nghỉ. `walking_km` là tổng `distance_m` của các chặng profile đi bộ từ routing chia 1.000; chặng không có route là `null`, không được cộng 0 để pass. Validator phát `pace_exceeded` hoặc `walking_distance_unverified`; planner chỉ được trình lịch có vi phạm khi đã hết tối đa bốn vòng và UI phải hiện vi phạm.
+
+## D-10 — chủ sở hữu và review chéo
+
+| Người | Sở hữu chính                                           | Phần dùng chung và review chéo                 |
+| ------- | --------------------------------------------------------- | -------------------------------------------------- |
+| Minh    | UC-01; workflow, harness, tool registry, DTO/database model dùng chung | Review approval gate mock booking cùng Thái      |
+| Thái   | UC-02; weather/routing, validator, `itinerary-planning` | Review booking contract cùng Minh                 |
+| Nhân   | UC-03; POI, corpus, RAG và giấy phép nguồn            | Review citation/eval narration cùng Khánh        |
+| An      | UC-04 và UC-07; checkpoint, memory, retention, safety    | Review quyền riêng tư/isolation cùng Khánh    |
+| Khánh  | UC-06; React Native UI, trace viewer, eval runner         | Review privacy cùng An; tổng hợp báo cáo eval |
+
+Người sở hữu chịu trách nhiệm viết test/eval và cập nhật tài liệu của UC mình. Thay đổi schema dùng chung phải được Minh và người sở hữu UC liên quan review trước khi merge.
+
+## D-11 — vùng nguy hiểm/hạn chế có thời hạn
+
+Năm fixture lịch sử của Đà Lạt cho eval là **Phường 3; Phường 10 (đèo Mimosa/Prenn); Phường 12; Phường 2; Phường 5**, trích từ bản tin cảnh báo lũ quét/sạt lở chính thức ngày 31-08-2023. Chúng được lưu với `destination_id=da-lat`, `area_kind=historical_risk_fixture`, `status=inactive`, kèm URL/ngày phát; chỉ dùng để kiểm geofence, UI và safety evaluator, **không** là vùng cấm hiện hành. Nha Trang phải có bộ nguồn và fixture riêng đạt cùng schema, không sao chép các vùng của Đà Lạt.
+
+Khi chạy thật, `check_restricted_area` chỉ trả `active` và chặn lịch nếu record có nguồn chính thức, geometry, `published_at`, `effective_from` và `effective_until` còn hạn. Record hết hạn/không có vị trí đủ chính xác trả `unknown`: planner không khẳng định an toàn, safety reviewer nêu cảnh báo và đề nghị kiểm nguồn mới. Hướng dẫn an toàn của Sở Văn hóa, Thể thao và Du lịch Lâm Đồng được dùng làm policy: khi mưa diễn biến phức tạp không tự tổ chức dã ngoại ở vùng có nguy cơ; hoạt động cắm trại/mạo hiểm tại khu được quản lý cần sự đồng ý phù hợp.
+
+## D-13 — compaction có thể triển khai lại
+
+Với mỗi model config, lưu `context_window_tokens` theo provider và đặt `effective_prompt_budget = min(12000, floor(context_window_tokens * 0.60))`. Trước call, đếm token provider của system prompt, history, retrieved chunks và input mới. Nếu phần input vượt `floor(effective_prompt_budget * 0.75)`, compact trước call; luôn dành ít nhất 2.000 token cho output. Không hard-code context window của Gemini vào business logic.
+
+Tóm tắt compaction phải có đúng năm phần của UC-04: mục tiêu, ràng buộc, slot đã xong, trạng thái hiện tại, vấn đề mở/bước tiếp theo; thêm `trip_id`, `destination_id`, `state_version` và citation/reference cần giữ. Ghi token trước/sau, model/config và summary ref vào trace. Nếu summary không qua schema hoặc sai `state_version`, bỏ summary, đọc checkpoint gốc và không commit thay đổi.
+
+## D-14 — registry địa điểm và cổng công bố
+
+`DestinationRegistry` đọc các manifest cùng schema trong `data/destinations/<destination_id>/manifest.yaml`. Manifest tối thiểu có `destination_id`, tên hiển thị song ngữ, trạng thái bật/tắt, múi giờ, vùng tọa độ, phiên bản dữ liệu và đường dẫn tới POI, restrictions, sources, corpus và travel matrix. Workflow, tool và API lấy địa điểm từ registry, không duy trì danh sách thành phố riêng trong mã nghiệp vụ.
+
+ID của dữ liệu được đặt namespace, ví dụ `da-lat:poi:001` và `nha-trang:poi:001`. Mỗi POI, vùng hạn chế, tài liệu, chunk, trip, trace và fixture eval đều mang `destination_id`. Một địa điểm chỉ được bật khi manifest hợp lệ, đạt tối thiểu 30 POI, 5 vùng hạn chế/nguy hiểm có nguồn, 60 tài liệu, qua eval riêng và qua kiểm tra không rò dữ liệu giữa các địa điểm. Đà Lạt và Nha Trang là hai manifest đầu tiên; thêm địa điểm sau này dùng lại đúng quy trình này.
+
+## D-15 — DTO và truy cập database tối giản
+
+FastAPI dùng Pydantic DTO riêng cho request và response để validate dữ liệu, sinh OpenAPI và kiểm soát trường trả cho mobile. SQLAlchemy database model chỉ ánh xạ các bảng cần lưu như `trip_states`, `memory_items`, `trace_events` và `approval_records`; `TripProfile`, `Itinerary`, `Slot` hoặc `ReviewReport` không cần bảng/model database riêng nếu chỉ nằm trong state hoặc response.
+
+Backend không tạo domain layer hoặc repository layer. `db.py` giữ engine và async session factory; dependency `get_db()` tạo một `AsyncSession` cho từng request và đóng session sau request. Endpoint truyền session này vào service/workflow để truy vấn trực tiếp, còn transaction được commit/rollback tại ranh giới của một use case. Không tạo một `AsyncSession` global dùng chung. Test database thay `get_db()` bằng session cô lập và kiểm trực tiếp transaction, owner filter, conflict và rollback.
+
+## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
+
+- [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).
+- [Open-Meteo pricing/giới hạn Free](https://open-meteo.com/en/pricing), [Forecast API](https://open-meteo.com/en/docs), [openrouteservice API](https://openrouteservice.org/dev/), [Standard quota](https://staging.openrouteservice.org/plans/) và [migrate sang `api.heigit.org`](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912).
+- [Bản tin cảnh báo sạt lở Lâm Đồng ngày 31-08-2023](<https://lamdong.gov.vn/sites/baoloc/tintuc/ubnd/Shared%20Documents/Nam2023_thang8/canhbao0830.pdf>) và [hướng dẫn an toàn du lịch của Sở VHTTDL Lâm Đồng](<https://lamdong.gov.vn/sites/svhttdl/Lists/Qun%20l%20vn%20bn/Attachments/10278/Dam%20bao%20an%20toan%20cho%20khach%20du%20lich_Signed.pdf>).
