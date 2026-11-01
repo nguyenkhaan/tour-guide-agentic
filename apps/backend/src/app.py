@@ -1,9 +1,7 @@
 from fastapi import FastAPI
 
+from src.api.routes.health import router as health_router
+
 
 app = FastAPI()
-
-
-@app.get("/health")
-def health_check() -> str:
-    return "Cloudian 💙 Cloud"
+app.include_router(health_router, prefix="/api")

@@ -35,14 +35,14 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.2 — Backend: scaffold FastAPI và cấu trúc repo
 
-- [ ] Tạo `apps/backend/`, ứng dụng FastAPI tối thiểu và endpoint health check.
-- [ ] Tạo các thư mục `data/`, `skills/`, `mocks/`, `evals/` và `docs/traces/` theo trách nhiệm trong `docs/plans/README.md`.
-- [ ] Tạo `api/routes`, `api/dtos`, `models`, `services`, `workflows`, `tools`, `core/config` và `db.py` trong backend.
+- [X] Tạo `apps/backend/`, ứng dụng FastAPI tối thiểu và endpoint health check.
+- [X] Tạo các thư mục `data/`, `skills/`, `mocks/`, `evals/` và `docs/traces/` theo trách nhiệm trong `docs/plans/README.md`.
+- [X] Tạo `api/routes`, `api/dtos`, `models`, `services`, `workflows`, `tools`, `core/config` và `db.py` trong backend.
 - [ ] Tạo auth dependency đọc JWT `sub`
-- [ ] Tạo file cấu hình môi trường mẫu; chỉ ghi tên biến, không ghi secret thật.
-- [ ] Tạo `AGENTS.md` ở root, ghi nguồn sự thật trong `docs/`, quy ước repo, ranh giới an toàn và dẫn tới các lệnh D-12 sau khi được kiểm chứng.
-- [ ] Khóa dependency Python trong manifest/lockfile và xác nhận Python 3.12.
-- [ ] Thêm kiểm tra không commit `.env`, API key, token hoặc file credential.
+- [X] Tạo file cấu hình môi trường mẫu; chỉ ghi tên biến, không ghi secret thật.
+- [X] Tạo `AGENTS.md` ở root, ghi nguồn sự thật trong `docs/`, quy ước repo, ranh giới an toàn và dẫn tới các lệnh D-12 sau khi được kiểm chứng.
+- [X] Khóa dependency Python trong manifest/lockfile và xác nhận Python 3.12.
+- [X] Thêm kiểm tra không commit `.env`, API key, token hoặc file credential.
 
 ## PS1.1.3 — Frontend: scaffold React Native sau API nền
 
