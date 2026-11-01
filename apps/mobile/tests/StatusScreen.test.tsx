@@ -4,7 +4,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import { StatusScreen } from "../src/features/status/StatusScreen";
 
 const healthyApi = {
-  getLiveness: jest.fn().mockResolvedValue({ status: "ok" }),
+  getLiveness: jest.fn().mockResolvedValue({ status: "ok", message: "Cloudian 💙 Cloud" }),
   getSession: jest.fn().mockResolvedValue({ user_id: "local-test-user" })
 };
 
@@ -28,7 +28,7 @@ describe("StatusScreen", () => {
     render(
       <StatusScreen
         api={{
-          getLiveness: async () => ({ status: "ok" }),
+          getLiveness: async () => ({ status: "ok", message: "Cloudian 💙 Cloud" }),
           getSession: async () => {
             throw new ApiClientError("unauthorized", "Authentication required", 401);
           }

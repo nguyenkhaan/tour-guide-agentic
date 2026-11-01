@@ -27,14 +27,19 @@
       },
       "LivenessResponse": {
         "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
           "status": {
             "const": "ok",
+            "default": "ok",
             "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "status"
+          "message"
         ],
         "title": "LivenessResponse",
         "type": "object"

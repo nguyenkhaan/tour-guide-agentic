@@ -56,8 +56,11 @@ export interface components {
         };
         /** LivenessResponse */
         LivenessResponse: {
+            /** Message */
+            message: string;
             /**
              * Status
+             * @default ok
              * @constant
              */
             status: "ok";

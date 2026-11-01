@@ -85,7 +85,10 @@ afterAll(async () => {
 test("calls the local FastAPI health endpoint and maps its auth rejection", async () => {
   const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
 
-  await expect(api.getLiveness()).resolves.toEqual({ status: "ok" });
+  await expect(api.getLiveness()).resolves.toEqual({
+    status: "ok",
+    message: "Cloudian 💙 Cloud"
+  });
   await expect(api.getSession()).rejects.toMatchObject({
     kind: "unauthorized",
     status: 401,
