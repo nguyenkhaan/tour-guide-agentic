@@ -34,13 +34,22 @@ Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14
 
 Khóa Gemini/Qdrant chỉ tồn tại phía server; ứng dụng React Native không chứa hoặc gọi trực tiếp các API này. Dùng Free Tier chỉ với dữ liệu công khai đã được phép; quota và chính sách dữ liệu phải được kiểm lại khi tạo project. Xem contract RAG và cổng release tại [D-03/D-05](decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
-Chưa có mã nguồn hoặc manifest nên không có lệnh thực thi đáng tin để điền. Trong P1, sau khi tạo manifest và scaffold thật, nhóm phải bổ sung **lệnh đầy đủ có thể chạy từ root repo**:
+Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã được kiểm chứng sau đây. Các lệnh dev, lint, eval và build chỉ được bổ sung sau khi có phần triển khai tương ứng và chạy thành công:
+
+| Mục đích | Lệnh đã kiểm chứng |
+| --- | --- |
+| Cài backend | `cd apps/backend && uv sync --locked` |
+| Test backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests -v` |
+| Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
+| Kiểm contract sinh mã | `cd apps/mobile && bun run api:check-generated` |
+| Test component mobile | `cd apps/mobile && bun run test` |
+| Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
+
+Các nhóm lệnh còn lại cần chốt theo contract sau:
 
 | Mục đích | Contract cần chốt |
 | --- | --- |
-| Cài đặt | Một lệnh cài dependency và phiên bản runtime |
 | Chạy dev | Một lệnh khởi động app, backend và mock cần thiết |
-| Test | Một lệnh chạy test, exit code khác 0 khi lỗi |
 | Lint/format | Lệnh kiểm không tự che lỗi; lệnh sửa nếu có |
 | Eval | Một lệnh chạy toàn bộ eval, tự khởi động mock và xuất kết quả có cấu trúc |
 | Build | Một lệnh tạo bản build chạy được |
@@ -94,5 +103,5 @@ Test tối thiểu gồm unit cho schema/validator/permission, integration cho w
 
 ## 9. Các quyết định triển khai
 
-Xem [danh sách quyết định](decisions.md). D-12 là `N/A` cho đến khi có mã nguồn/manifest; không được bịa lệnh chạy trước thời điểm đó.
+Xem [danh sách quyết định](decisions.md). D-12 chỉ ghi các lệnh đã chạy thành công; dev/lint/eval/build vẫn chưa xác định cho đến khi phần triển khai tương ứng sẵn sàng.
 
