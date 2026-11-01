@@ -1,0 +1,41 @@
+# Backend Agent Guide
+
+This guide applies to `apps/backend/` and supplements the repository-level `AGENTS.md`.
+
+## Runtime and Commands
+
+- Use Python 3.12, `pyproject.toml`, and the committed `uv.lock`.
+- Run the API from `apps/backend/` with `uv run python main.py`.
+- Run the current backend suite with `uv run python -m unittest discover -s tests -v`.
+- These are verified component commands, not the final root-level D-12 contract. Re-run them after relevant changes.
+
+## Architecture
+
+- Application endpoints use the `/api` prefix. The documented liveness contract is `GET /api/health/liveness` returning `{ "status": "ok", "message": "Cloudian 💙 Cloud" }` without authentication.
+- Put HTTP routing and auth dependencies in `src/api/routes/`, Pydantic request/response DTOs in `src/api/dtos/`, SQLAlchemy mappings in `src/models/`, business logic in `src/services/`, orchestration in `src/workflows/`, external clients in `src/tools/`, configuration in `src/core/config/`, and session setup in `src/db.py`.
+- Use explicit API DTO names such as `CreateTripRequest` and `TripProfileResponse`. Persistence classes end in `Model`. Never return a SQLAlchemy model from an endpoint.
+- Do not add a domain or repository layer. Services and workflows receive the request-scoped `AsyncSession` and query directly.
+- `get_db()` creates and closes one `AsyncSession` per request. Never share a global session or keep a transaction open while waiting for user input.
+- Keep deterministic validation, citation checks, permission checks, and approval gates in code rather than delegating them to a model.
+
+## Authentication and Data Isolation
+
+- Validate the JWT and use `sub` as the immutable `user_id` for authorization.
+- Do not accept ownership from request bodies or query parameters. Apply owner filters to every state, memory, trace, and approval operation.
+- Validate `destination_id` through the registry and include it in database queries, RAG filters, cache keys, traces, and eval records.
+- Use versioned state updates, bounded workflow loops, transactions, and idempotency keys for write operations.
+
+## External Services and Secrets
+
+- Secrets belong only in backend environment variables or the CI secret store. Keep `.env.example` value-free.
+- External calls use an allowlist, typed input/output, a 10-second timeout, at most one transient retry, and explicit error codes such as `timeout`, `unavailable`, `invalid_data`, `permission_denied`, and `conflict`.
+- Send only public licensed corpus data to Qdrant/Gemini; remove personal data, precise coordinates, health data, tokens, and private memory first.
+- Preserve old state on tool failure. Never replace missing data with zero, an empty string, or a plausible guess.
+
+## Tests and Completion
+
+- Add unit tests for DTOs, validators, permissions, and pure logic; add integration tests for route-service-workflow-tool-state boundaries.
+- Override `get_db()` with an isolated session in database tests. Unit tests must not call shared cloud services.
+- Test authentication failure, cross-user access, cross-destination access, rollback/conflict behavior, and approval rejection where applicable.
+- For API changes, verify response DTOs, the shared error envelope, OpenAPI, and contract tests together.
+- Do not report completion without fresh test output. Run the relevant eval set when workflow, RAG, safety, or user-visible agent behavior changes.
