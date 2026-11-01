@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import { StatusScreen } from "../src/features/status/StatusScreen";
+import React from "react";
 
 const healthyApi = {
   getLiveness: jest.fn().mockResolvedValue({ status: "ok", message: "Cloudian 💙 Cloud" }),

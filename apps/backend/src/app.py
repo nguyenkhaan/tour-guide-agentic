@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
 from src.api.routes.health import router as health_router
 from src.configs.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
@@ -12,7 +11,7 @@ from src.modules.auth.auth_router import router as auth_router
 def error_payload(request: Request, detail: str) -> dict[str, str]:
     return {
         "path": request.url.path,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "detail": detail,
     }
 
