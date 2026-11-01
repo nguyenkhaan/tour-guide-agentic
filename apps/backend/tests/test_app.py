@@ -3,22 +3,35 @@ import unittest
 
 import jwt
 from fastapi.testclient import TestClient
-
-os.environ["JWT_SECRET"] = "test-only-secret"
-
 from src.app import app
 
 
-class ApiContractTests(unittest.TestCase):
+class AppTestCase(unittest.TestCase):
     def setUp(self) -> None:
         os.environ["JWT_SECRET"] = "test-only-secret-with-at-least-32-bytes"
         self.client = TestClient(app)
 
-    def test_liveness_returns_the_public_health_contract(self) -> None:
+    def test_liveness_check(self) -> None:
         response = self.client.get("/api/health/liveness")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok"})
+        self.assertEqual(
+            response.json(),
+            {"status": "ok", "message": "Cloudian 💙 Cloud"},
+        )
+
+    def test_liveness_response_is_documented_in_openapi(self) -> None:
+        schema = self.client.get("/openapi.json").json()
+        self.assertIn("/api/health/liveness", schema["paths"])
+        response_schema = (
+            schema["paths"]["/api/health/liveness"]["get"]["responses"]["200"]
+            ["content"]["application/json"]["schema"]
+        )
+
+        self.assertEqual(response_schema["$ref"], "#/components/schemas/LivenessResponse")
+
+    def test_legacy_health_route_is_not_registered(self) -> None:
+        self.assertEqual(self.client.get("/health").status_code, 404)
 
     def test_openapi_documents_the_auth_error_envelope(self) -> None:
         document = self.client.get("/openapi.json").json()

@@ -8,7 +8,7 @@ Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC đư�
 
 | Method và đường dẫn | Response | Quy tắc |
 | --- | --- | --- |
-| `GET /api/health/liveness` | `LivenessResponse { status: "ok" }` | Không cần auth; chỉ chứng minh process API đang sống, không trả secret hoặc chi tiết kết nối dịch vụ ngoài |
+| `GET /api/health/liveness` | `LivenessResponse { status: "ok", message: "Cloudian 💙 Cloud" }` | Không cần auth; chỉ chứng minh process API đang sống, không trả secret hoặc chi tiết kết nối dịch vụ ngoài |
 | `GET /api/destinations` | `DestinationCatalogResponse { items: DestinationSummary[] }` | Chỉ trả manifest đang bật; mỗi item có `destination_id`, `name_vi`, `name_en`, `timezone`, `data_version` |
 
 `DestinationManifest` tối thiểu gồm `destination_id`, `name_vi`, `name_en`, `enabled`, `timezone`, `bounds`, `schema_version`, `data_version`, `poi_path`, `restrictions_path`, `sources_path`, `corpus_path` và `travel_matrix_path`. `destination_id` dùng slug ổn định; lần đầu chỉ có `da-lat` và `nha-trang`. Workflow, tool, cache và API luôn nhận ID từ registry, không hard-code tên thành phố.
