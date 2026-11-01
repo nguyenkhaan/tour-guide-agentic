@@ -18,6 +18,12 @@ class MockServiceContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.client = TestClient(app)
 
+    def test_mock_routes_are_not_part_of_the_public_openapi_contract(self) -> None:
+        paths = self.client.get("/openapi.json").json()["paths"]
+
+        self.assertNotIn("/mock/weather/forecast", paths)
+        self.assertNotIn("/mock/booking/search", paths)
+
     def test_registry_loads_the_two_synthetic_destinations(self) -> None:
         registry = DestinationRegistry.default()
 

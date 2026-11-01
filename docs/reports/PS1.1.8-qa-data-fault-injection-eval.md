@@ -19,7 +19,7 @@
 ## Kiểm chứng
 
 Kiểm thử backend bao phủ registry, weather faults, weather tool, approval gate,
-nhãn fixture và runner. Kết quả cuối: **12 tests pass**.
+nhãn fixture, OpenAPI boundary và runner. Kết quả cuối: **15 tests pass**.
 
 Chạy test từ `apps/backend`:
 

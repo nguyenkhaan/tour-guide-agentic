@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from src.tools.destination_registry import DestinationRegistry
 
 
-router = APIRouter(prefix="/mock", tags=["local-mocks"])
+router = APIRouter(prefix="/mock", tags=["local-mocks"], include_in_schema=False)
 registry = DestinationRegistry.default()
 
 
