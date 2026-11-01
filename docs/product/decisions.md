@@ -14,7 +14,7 @@
 | D-08 | Retention: trip state 30 ngày; memory thường 90 ngày; memory nhạy cảm 30 ngày khi có consent; trace 14 ngày.                | Đã chốt               | Thời hạn từng loại, cơ chế xóa, quyền truy cập                                                               |
 | D-09 | Danh tính và cơ chế xác thực người dùng: JWT do FastAPI xác thực, `sub` là `user_id` bất biến                      | Đã chốt: JWT          | Cô lập A/B và quản lý quyền mà không cản trở demo                                                           |
 | D-10 | Chủ sở hữu: Minh UC-01/harness; Thái UC-02; Nhân UC-03; An UC-04/07; Khánh UC-06/UI/eval.                                      | Đã chốt               | Mỗi thành viên sở hữu ít nhất một UC; rõ chủ sở hữu harness, UI, eval                                     |
-| D-11 | Vùng nguy hiểm: 5 fixture lịch sử có nguồn chính thức, chỉ dùng eval; runtime chỉ chặn cảnh báo/vùng còn hiệu lực. | Đã chốt               | Có nguồn xác minh; tránh dựng vùng cấm thật từ ví dụ trong đề                                            |
+| D-11 | Vùng nguy hiểm: mỗi điểm đến có 5 bản ghi ứng viên có nguồn; chỉ chặn runtime khi đủ bằng chứng hình học và hiệu lực. | Đã chốt | Tách nguồn địa danh, cảnh báo và quyền sử dụng; không dựng vùng cấm từ pin địa danh |
 | D-12 | Lệnh install/dev/test/lint/eval/build                                                                                               | N/A                      | Lệnh chạy được từ root repo sau khi có manifest và scaffold thật                                             |
 | D-13 | Compaction: prompt budget hiệu dụng `min(12.000, 60% context window)`; compact ở 75% budget và chừa ≥2.000 token output.     | Đã chốt               | Chọn theo model/context window, đo token trước/sau, bảo toàn năm mục của UC-04                               |
 | D-14 | Mở rộng địa điểm bằng `DestinationRegistry` đọc manifest chung; lần đầu có `da-lat` và `nha-trang`.                         | Đã chốt               | Địa điểm mới không cần sửa workflow; phải đạt cổng dữ liệu và eval riêng                                      |
@@ -133,9 +133,18 @@ Người sở hữu chịu trách nhiệm viết test/eval và cập nhật tài
 
 ## D-11 — vùng nguy hiểm/hạn chế có thời hạn
 
-Năm fixture lịch sử của Đà Lạt cho eval là **Phường 3; Phường 10 (đèo Mimosa/Prenn); Phường 12; Phường 2; Phường 5**, trích từ bản tin cảnh báo lũ quét/sạt lở chính thức ngày 31-08-2023. Chúng được lưu với `destination_id=da-lat`, `area_kind=historical_risk_fixture`, `status=inactive`, kèm URL/ngày phát; chỉ dùng để kiểm geofence, UI và safety evaluator, **không** là vùng cấm hiện hành. Nha Trang phải có bộ nguồn và fixture riêng đạt cùng schema, không sao chép các vùng của Đà Lạt.
+Cập nhật ngày 02-11-2026 theo thay đổi được người phụ trách yêu cầu: bộ năm phường Đà Lạt từ bản tin ngày 31-08-2023 không còn là bộ fixture bắt buộc. Danh sách trong hai file `data/destinations/<destination_id>/restrictions.yaml` gồm đúng năm bản ghi ứng viên cho mỗi điểm đến:
 
-Khi chạy thật, `check_restricted_area` chỉ trả `active` và chặn lịch nếu record có nguồn chính thức, geometry, `published_at`, `effective_from` và `effective_until` còn hạn. Record hết hạn/không có vị trí đủ chính xác trả `unknown`: planner không khẳng định an toàn, safety reviewer nêu cảnh báo và đề nghị kiểm nguồn mới. Hướng dẫn an toàn của Sở Văn hóa, Thể thao và Du lịch Lâm Đồng được dùng làm policy: khi mưa diễn biến phức tạp không tự tổ chức dã ngoại ở vùng có nguy cơ; hoạt động cắm trại/mạo hiểm tại khu được quản lý cần sự đồng ý phù hợp.
+- **Đà Lạt:** đèo Prenn; đèo Tà Nung; thác Datanla; hồ Tuyền Lâm; hồ Xuân Hương.
+- **Nha Trang:** vùng nước Hòn Mun; bãi biển khu vực Hòn Chồng; khu vực đường đèo Rù Rì cũ; ven sông Cái Nha Trang; bãi biển Trần Phú – Phạm Văn Đồng.
+
+Các bản ghi hiện là `area_kind=candidate_hazard_fixture`, `status=unknown`. Đây là danh sách thu thập và đối chiếu nguồn, không phải năm vùng cấm hiện hành hoặc bằng chứng đã đạt cổng dữ liệu. Yêu cầu của đề bài về ít nhất năm vùng có đa giác hoặc bán kính có căn cứ cho mỗi điểm đến vẫn giữ nguyên. Chỉ có tên địa danh, bài báo hoặc pin map chưa đủ để hoàn thành yêu cầu đó. Không dùng các bản ghi chưa có ranh giới nguy cơ làm đáp án chuẩn geofence.
+
+`location_source_url` cung cấp thông tin địa danh; `geometry_source` chỉ khai báo khi nguồn thực sự cung cấp tọa độ đã kiểm tra. `geometry_scope=landmark_pin` không phải hình học vùng nguy hiểm. `source_url` phải trỏ đến bài hoặc văn bản cụ thể có nhắc đúng khu vực và cảnh báo hay hạn chế liên quan; một vụ tai nạn đơn lẻ không đủ xác định một vùng nguy hiểm. Với Rù Rì, bài báo ngày 31-08-2021 phản ánh kế hoạch di dời dân trong khu vực có nguy cơ sạt lở ven đường đèo cũ, không phải căn cứ cấm toàn bộ tuyến đường hiện nay.
+
+`published_at` của các bản ghi ứng viên hiện là ngày giờ đăng bài báo, không tự đồng nghĩa giờ phát cảnh báo hoặc thời điểm lệnh cấm có hiệu lực. Thiếu nguồn về thời hạn, mức cảnh báo, tọa độ hoặc ranh giới thì để `null`; không quy đổi kích thước hư hỏng, diện tích bãi tắm an toàn hoặc tâm địa danh thành bán kính vùng nguy hiểm. Mỗi URL địa danh và cảnh báo phải có trong inventory; trạng thái duyệt nguồn độc lập với trạng thái nguy cơ. Nguồn Wikipedia được duyệt chỉ trong phạm vi dữ liệu đã kiểm tra và điều kiện giấy phép; bài báo chưa rõ quyền sử dụng giữ `needs_review`, không sao chép toàn văn, ảnh hoặc ingest khi chưa đủ quyền.
+
+Khi chạy thật, `check_restricted_area` chỉ trả `active` và chặn lịch nếu record có nguồn chính thức, hình học vùng nguy hiểm đã xác minh và `published_at`, `effective_from`, `effective_until` chứng minh cảnh báo còn hiệu lực. Record hết hạn, thiếu bằng chứng hoặc chỉ có pin địa danh trả `unknown`: planner không khẳng định an toàn, safety reviewer yêu cầu kiểm nguồn mới. Hướng dẫn an toàn của cơ quan quản lý địa phương chỉ được áp dụng trong phạm vi và điều kiện đã xác minh từ nguồn.
 
 ## D-13 — compaction có thể triển khai lại
 

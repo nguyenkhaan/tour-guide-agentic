@@ -66,12 +66,12 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.5 — Data: bắt đầu tìm kiếm và kiểm duyệt nguồn
 
-- [ ] Thống nhất cấu trúc cho dữ liệu cần thu thập.  Tạo schema inventory nguồn trong `data/sources/` gồm URL, publisher, loại dữ liệu, license, ngày lấy, người thu thập, người kiểm và trạng thái.
-- [ ] Lập danh sách nguồn ứng viên riêng cho POI, giờ mở cửa, giá, văn hóa/lịch sử, hotline và vùng rủi ro của Đà Lạt và Nha Trang.
-- [ ] Chia chỉ tiêu theo từng địa điểm: ≥30 POI, ≥5 vùng hạn chế/nguy hiểm có nguồn và ≥60 tài liệu; ưu tiên nguồn chính thức và license rõ.
-- [ ] Kiểm thử quy trình `candidate → needs_review → approved/rejected` trên ít nhất 5 nguồn.
-- [ ] Ghi rõ trường nào được trích từ mỗi nguồn; không dùng một URL chung để suy diễn mọi trường.
-- [ ] Tạo script/validator inventory phát hiện URL trùng, thiếu license, thiếu reviewer và trạng thái không hợp lệ.
+- [X] Thống nhất cấu trúc cho dữ liệu cần thu thập.  Tạo schema inventory nguồn trong `data/sources/` gồm URL, publisher, loại dữ liệu, license, ngày lấy, người thu thập, người kiểm và trạng thái.
+- [X] Lập danh sách nguồn ứng viên riêng cho POI, giờ mở cửa, giá, văn hóa/lịch sử, hotline và vùng rủi ro của Đà Lạt và Nha Trang.
+- [X] Chia chỉ tiêu theo từng địa điểm: ≥30 POI, ≥5 vùng hạn chế/nguy hiểm có nguồn và ≥60 tài liệu; ưu tiên nguồn chính thức và license rõ.
+- [X] Kiểm thử quy trình `candidate → needs_review → approved/rejected` trên ít nhất 5 nguồn.
+- [X] Ghi rõ trường nào được trích từ mỗi nguồn; không dùng một URL chung để suy diễn mọi trường.
+- [X] Tạo script/validator inventory phát hiện URL trùng, thiếu license, thiếu reviewer và trạng thái không hợp lệ.
 
 ## PS1.1.6 — QA: thiết lập chất lượng và CI
 

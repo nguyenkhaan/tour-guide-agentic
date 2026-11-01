@@ -1,0 +1,17 @@
+destination_id: "nha-trang"
+name_vi: "Nha Trang"
+name_en: "Nha Trang"
+enabled: true
+timezone: "Asia/Ho_Chi_Minh"
+bounds:
+  north: 12.3500
+  south: 12.1500
+  east: 109.2500
+  west: 109.1000
+schema_version: "1.0.0"
+data_version: "2026.11.01"
+poi_path: "pois.yaml"
+restrictions_path: "restrictions.yaml"
+sources_path: "../../sources/inventory.yaml"
+corpus_path: "corpus/"
+travel_matrix_path: "travel_matrix.json"
