@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from src.api.routes.health import router as health_router
 from src.configs.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
+from src.modules.mocks.mock_router import router as mock_router
 
 
 def error_payload(request: Request, detail: str) -> dict[str, str]:
@@ -44,3 +45,4 @@ async def unexpected_exception_handler(request: Request, exc: Exception) -> JSON
 
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router)
+app.include_router(mock_router)

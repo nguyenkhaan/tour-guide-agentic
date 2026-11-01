@@ -1,0 +1,31 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "weather-da-lat-success-v1",
+      "destination_id": "da-lat",
+      "version": "1.0.0",
+      "synthetic": true,
+      "input": {
+        "operation": "weather",
+        "scenario": "success"
+      },
+      "expected": {
+        "outcome": "available"
+      }
+    },
+    {
+      "case_id": "weather-nha-trang-anomalous-v1",
+      "destination_id": "nha-trang",
+      "version": "1.0.0",
+      "synthetic": true,
+      "input": {
+        "operation": "weather",
+        "scenario": "anomalous"
+      },
+      "expected": {
+        "outcome": "untrusted_data"
+      }
+    }
+  ]
+}
