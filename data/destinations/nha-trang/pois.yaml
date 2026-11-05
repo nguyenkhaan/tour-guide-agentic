@@ -293,8 +293,8 @@ pois:
     name_vi: "Làng nghề Trường Sơn"
     name_en: "Truong Son Craft Village"
     category: "sightseeing"
-    lat: 12.2306
-    lon: 109.1861
+    lat: 12.2136
+    lon: 109.2005
     opening_hours: null
     opening_hours_status: "unverified"
     ticket_price_vnd: null

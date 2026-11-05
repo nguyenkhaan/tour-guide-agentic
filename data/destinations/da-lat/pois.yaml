@@ -327,8 +327,8 @@ pois:
     name_vi: "Samten Hills Dalat"
     name_en: "Samten Hills Dalat"
     category: "sightseeing"
-    lat: 11.7583
-    lon: 108.3889
+    lat: 11.6929
+    lon: 108.4239
     opening_hours: null
     opening_hours_status: "unverified"
     ticket_price_vnd: null

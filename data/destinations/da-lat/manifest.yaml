@@ -4,10 +4,10 @@ name_en: "Da Lat"
 enabled: true
 timezone: "Asia/Ho_Chi_Minh"
 bounds:
-  north: 12.0500
-  south: 11.8500
+  north: 12.1000
+  south: 11.6500
   east: 108.5500
-  west: 108.3500
+  west: 108.2000
 schema_version: "1.0.0"
 data_version: "2026.11.01"
 poi_path: "pois.yaml"

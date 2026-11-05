@@ -127,10 +127,12 @@ restrictions:
     effective_until: null
     location_source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_(%C4%90%C3%A0_L%E1%BA%A1t)"
     location_description: "Hồ nhân tạo trong khu vực trung tâm Đà Lạt, gần Vườn hoa thành phố, công viên Yersin và Quảng trường Lâm Viên. Wikipedia có các mục lịch sử, tên gọi và cảnh quan quanh hồ."
-    geometry_type: null
-    geometry_scope: null
-    geometry_source: null
-    center: null
+    geometry_type: "point"
+    geometry_scope: "landmark_pin"
+    geometry_source: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_(%C4%90%C3%A0_L%E1%BA%A1t)"
+    center:
+      lat: 11.9405
+      lon: 108.4447
     radius_meters: null
     source_url: "https://baodautu.vn/ubnd-tp-da-lat-dung-ngay-hoat-dong-du-lich-trai-phep-tren-ho-xuan-huong-d170077.html"
     source_publisher: "Báo Đầu tư"
@@ -140,4 +142,4 @@ restrictions:
     source_license: "Báo Đầu tư; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
     source_review_status: "needs_review"
     verified_at: "2026-11-02"
-    note: "Chỉ liên quan hoạt động và đơn vị được nêu trong bài tại thời điểm đó, không chứng minh cấm mọi phương tiện hoặc cấm khách đến hồ. Chưa lấy được tọa độ từ trang Wikipedia đang dùng nên center giữ null. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    note: "Chỉ liên quan hoạt động và đơn vị được nêu trong bài tại thời điểm đó, không chứng minh cấm mọi phương tiện hoặc cấm khách đến hồ. Tọa độ center lấy từ Wikipedia chỉ là mốc tham khảo địa danh (landmark_pin), không phải ranh giới nguy cơ thực địa. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."

@@ -4,9 +4,9 @@ name_en: "Nha Trang"
 enabled: true
 timezone: "Asia/Ho_Chi_Minh"
 bounds:
-  north: 12.3500
-  south: 12.1500
-  east: 109.2500
+  north: 12.6500
+  south: 12.0000
+  east: 109.3500
   west: 109.1000
 schema_version: "1.0.0"
 data_version: "2026.11.01"
