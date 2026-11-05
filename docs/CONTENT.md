@@ -93,7 +93,7 @@ Mã bước dùng định dạng `PSPhaseNumber.StepNumber`, ví dụ `PS2.3.4`.
 - Backend phải có endpoint hoạt động và OpenAPI trước khi mobile tích hợp. Mobile gọi API thật bằng generated client; không duy trì mock response riêng cho frontend/backend.
 - Mock chỉ dùng ở ranh giới được yêu cầu: mock booking của đề bài và fault injection cho dịch vụ ngoài. Luồng thời tiết/routing bình thường phải gọi API thật qua backend.
 - DTO được thêm dần theo endpoint/UC, không khóa toàn bộ contract trong một bước tập trung.
-- D-12 giữ `N/A` đến khi có manifest/scaffold thật và các lệnh root đã được chạy thành công.
+- D-12 đã ghi các lệnh cài/test backend-mobile, kiểm contract và integration test đã chạy thành công; dev/lint/eval/build chỉ được thêm sau khi có phần triển khai và được kiểm chứng.
 
 ## Quy tắc cập nhật tài liệu
 

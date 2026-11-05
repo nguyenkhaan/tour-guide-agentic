@@ -1,0 +1,20 @@
+{
+  "weather-da-lat-success-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "destination_id": "da-lat",
+      "http_status": 200,
+      "tool_status": "available"
+    }
+  },
+  "weather-nha-trang-anomalous-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "destination_id": "nha-trang",
+      "http_status": 200,
+      "tool_status": "untrusted_data"
+    }
+  }
+}
