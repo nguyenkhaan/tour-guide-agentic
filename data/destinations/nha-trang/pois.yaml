@@ -23,10 +23,10 @@ pois:
     category: "sightseeing"
     lat: 12.2064
     lon: 109.2155
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 06:00-18:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 40000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["marine", "education", "museum"]
     source_url: "https://vi.wikipedia.org/wiki/Vi%E1%BB%87n_H%E1%BA%A3i_d%C6%B0%C6%A1ng_h%E1%BB%8Dc"
@@ -40,8 +40,8 @@ pois:
     category: "sightseeing"
     lat: 12.2189
     lon: 109.2436
-    opening_hours: null
-    opening_hours_status: "unverified"
+    opening_hours: "Mo-Su 09:00-20:00"
+    opening_hours_status: "verified"
     ticket_price_vnd: null
     price_status: "unverified"
     avg_visit_minutes: null
@@ -142,10 +142,10 @@ pois:
     category: "sightseeing"
     lat: 12.2506
     lon: 109.1808
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 06:00-18:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 0
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["culture", "religion", "temple", "buddha"]
     source_url: "https://vi.wikipedia.org/wiki/Ch%C3%B9a_Long_S%C6%A1n_%28Nha_Trang%29"

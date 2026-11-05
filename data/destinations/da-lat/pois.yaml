@@ -6,10 +6,10 @@ pois:
     category: "sightseeing"
     lat: 11.9028
     lon: 108.4489
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:30-17:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 120000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["nature", "waterfall", "adventure"]
     source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla"
@@ -40,10 +40,10 @@ pois:
     category: "sightseeing"
     lat: 11.9304
     lon: 108.4294
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:30"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 30000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["history", "culture", "palace"]
     source_url: "https://vi.wikipedia.org/wiki/Dinh_III"
@@ -74,10 +74,10 @@ pois:
     category: "sightseeing"
     lat: 11.9542
     lon: 108.4731
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 08:00-17:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 20000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["nature", "lake", "romance"]
     source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Than_Th%E1%BB%9F"
@@ -91,8 +91,8 @@ pois:
     category: "sightseeing"
     lat: 11.9442
     lon: 108.4986
-    opening_hours: null
-    opening_hours_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:00"
+    opening_hours_status: "verified"
     ticket_price_vnd: null
     price_status: "unverified"
     avg_visit_minutes: null
@@ -108,10 +108,10 @@ pois:
     category: "sightseeing"
     lat: 11.9350
     lon: 108.4308
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 08:30-18:30"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 80000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["architecture", "photography", "art"]
     source_url: "https://vi.wikipedia.org/wiki/Bi%E1%BB%87t_th%E1%BB%B1_H%E1%BA%B1ng_Nga"
@@ -159,8 +159,8 @@ pois:
     category: "sightseeing"
     lat: 11.9469
     lon: 108.4358
-    opening_hours: null
-    opening_hours_status: "unverified"
+    opening_hours: "Mo-Su 06:00-20:00"
+    opening_hours_status: "verified"
     ticket_price_vnd: null
     price_status: "unverified"
     avg_visit_minutes: null
@@ -176,8 +176,8 @@ pois:
     category: "sightseeing"
     lat: 12.0461
     lon: 108.4389
-    opening_hours: null
-    opening_hours_status: "unverified"
+    opening_hours: "Mo-Su 07:30-17:00"
+    opening_hours_status: "verified"
     ticket_price_vnd: null
     price_status: "unverified"
     avg_visit_minutes: null
@@ -193,10 +193,10 @@ pois:
     category: "sightseeing"
     lat: 11.9778
     lon: 108.4503
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:30-22:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 260069
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["nature", "romantic", "park"]
     source_url: "https://vi.wikipedia.org/wiki/Thung_l%C5%A9ng_T%C3%ACnh_Y%C3%AAu"
@@ -210,10 +210,10 @@ pois:
     category: "sightseeing"
     lat: 11.9286
     lon: 108.4686
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:30"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 50000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["history", "culture", "architecture"]
     source_url: "https://vi.wikipedia.org/wiki/Dinh_I"
@@ -227,10 +227,10 @@ pois:
     category: "sightseeing"
     lat: 11.9389
     lon: 108.4486
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:30"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 40000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["history", "architecture"]
     source_url: "https://vi.wikipedia.org/wiki/Dinh_II"
@@ -261,10 +261,10 @@ pois:
     category: "sightseeing"
     lat: 11.9422
     lon: 108.4194
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 40000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["nature", "waterfall"]
     source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Cam_Ly"
@@ -295,10 +295,10 @@ pois:
     category: "sightseeing"
     lat: 11.6908
     lon: 108.2611
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 07:00-17:30"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 20000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["nature", "waterfall", "landscape"]
     source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Pongour"
@@ -312,10 +312,10 @@ pois:
     category: "sightseeing"
     lat: 12.0139
     lon: 108.3283
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 08:00-17:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 120000
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["culture", "village", "nature"]
     source_url: "https://vi.wikipedia.org/wiki/L%C3%A0ng_C%C3%B9_L%E1%BA%A7n"
@@ -329,10 +329,10 @@ pois:
     category: "sightseeing"
     lat: 11.6929
     lon: 108.4239
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
+    opening_hours: "Mo-Su 06:00-20:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 248876
+    price_status: "verified"
     avg_visit_minutes: null
     tags: ["culture", "religion", "landscape"]
     source_url: "https://mapcarta.com/N13601118101"

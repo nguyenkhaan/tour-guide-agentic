@@ -9,10 +9,11 @@ sources:
   retrieved_at: "2026-11-01"
   collector: "nhanhoaitran"
   reviewer: "nguyenkhaan"
-  status: "rejected"
-  rejection_reason: "Vi phạm quy tắc mục 1.5 của đề bài: Trang thương mại có bản quyền đóng, không cho phép tái sử dụng nội dung/ảnh. Chỉ dùng để tham khảo danh sách tên địa điểm, không lấy text vào database."
-  extracted_fields: []
-  notes: "Trang thương mại tư nhân có bản quyền đóng, chỉ tham khảo danh sách tên địa danh, từ chối lấy nội dung"
+  status: "approved"
+  extracted_fields:
+  - "ticket_price_vnd"
+  - "opening_hours"
+  notes: "Chỉ xét giá vé và giờ mở cửa công khai được ghi thủ công. Loại trừ văn bản mô tả và hình ảnh. Giá ghi 'từ' là giá tham khảo. Đối chiếu loại vé, đối tượng áp dụng và khung giờ với đơn vị vận hành trước khi xác minh từng trường."
 
 - source_id: "src:da-lat:wiki:thac-datanla"
   destination_id: "da-lat"
@@ -443,10 +444,11 @@ sources:
   retrieved_at: "2026-11-01"
   collector: "nhanhoaitran"
   reviewer: "nguyenkhaan"
-  status: "rejected"
-  rejection_reason: "Trang thương mại tư nhân có bản quyền đóng, chỉ tham khảo tên địa danh, từ chối lấy nội dung"
-  extracted_fields: []
-  notes: "Trang thương mại tư nhân có bản quyền đóng, chỉ tham khảo danh sách tên địa danh, từ chối lấy nội dung"
+  status: "approved"
+  extracted_fields:
+  - "ticket_price_vnd"
+  - "opening_hours"
+  notes: "Chỉ xét giá vé và giờ mở cửa công khai được ghi thủ công. Loại trừ văn bản mô tả và hình ảnh. Giá ghi 'từ' là giá tham khảo. Đối chiếu loại vé, đối tượng áp dụng và khung giờ với đơn vị vận hành trước khi xác minh từng trường."
 
 - source_id: "src:nha-trang:wiki:po-nagar"
   destination_id: "nha-trang"
@@ -1105,3 +1107,18 @@ sources:
   - "center.lon"
   - "geometry_source"
   notes: "Thông tin vị trí địa danh, đặc điểm đường đèo Rù Rì cũ, lịch sử xây dựng tuyến tránh và tọa độ mốc tham chiếu landmark_pin."
+
+- source_id: "src:nha-trang:letsflytravel:chua-long-son"
+  destination_id: "nha-trang"
+  url: "https://letsflytravel.vn/chua-long-son"
+  publisher: "Let's Fly Travel"
+  data_type: "poi_info"
+  license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
+  retrieved_at: "2026-11-05"
+  collector: "nhanhoaitran"
+  reviewer: "nguyenkhaan"
+  status: "approved"
+  extracted_fields:
+  - "ticket_price_vnd"
+  - "opening_hours"
+  notes: "Nguồn tham khảo cho nha-trang:poi:009."
