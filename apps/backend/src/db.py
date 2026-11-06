@@ -1,16 +1,18 @@
+import re
 import ssl
 from collections.abc import AsyncIterator
 
 from fastapi import HTTPException
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.engine.url import make_url
+from sqlalchemy.sql import text
 
-from src.configs.setting import get_settings
+from src.configs.setting import Settings, get_settings
 
 _engine: AsyncEngine | None = None
 _sessionmaker: async_sessionmaker[AsyncSession] | None = None
@@ -42,8 +44,13 @@ def normalize_database_url(raw_url: str) -> str:
     return url.set(query=query).render_as_string(hide_password=False)
 
 
-def build_connect_args(raw_url: str) -> dict[str, object]:
-    """Translate libpq-specific URL query parameters into asyncpg connect args."""
+_SCHEMA_NAME_PATTERN = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
+
+
+def build_connect_args(raw_url: str, *, schema: str | None = None) -> dict[str, object]:
+    """Translate libpq-specific URL query parameters into asyncpg connect args,
+    with optional server_settings for search_path schema isolation.
+    """
     url = make_url(raw_url)
     query = dict(url.query)
     connect_args: dict[str, object] = {}
@@ -59,6 +66,11 @@ def build_connect_args(raw_url: str) -> dict[str, object]:
 
     if query.pop("pgbouncer", None) in ("true", "1"):
         connect_args["statement_cache_size"] = _PGBouncer_STATEMENT_CACHE_SIZE
+
+    if schema is not None:
+        if not _SCHEMA_NAME_PATTERN.match(schema):
+            raise ValueError(f"Invalid schema name: {schema!r}")
+        connect_args["server_settings"] = {"search_path": f"{schema},extensions,public"}
 
     return connect_args
 
@@ -110,3 +122,47 @@ async def get_db() -> AsyncIterator[AsyncSession]:
         raise
     finally:
         await session.close()
+
+
+def _redact_db_message(msg: str, secret: str | None = None) -> str:
+    # Redact standard URL userinfo (postgresql://user:password@host)
+    cleaned = re.sub(r"://([^/@]+)@", "://[REDACTED]@", msg)
+    # Redact password / token / secret parameters
+    cleaned = re.sub(
+        r"(?i)(password|pwd|token|secret|key)=([^& \t\r\n]+)",
+        r"\1=[REDACTED]",
+        cleaned,
+    )
+    # Redact known password / secret value directly if provided
+    if secret:
+        cleaned = cleaned.replace(secret, "[REDACTED]")
+    return cleaned
+
+
+async def check_database_connection(
+    engine: AsyncEngine | None = None,
+    settings: Settings | None = None,
+) -> tuple[bool, str]:
+    cfg = settings or get_settings()
+    raw_url = cfg.database_url
+    if engine is None and not raw_url:
+        return False, "Database configuration error: DATABASE_URL is not configured"
+
+    password: str | None = None
+    if raw_url:
+        try:
+            parsed_url = make_url(raw_url)
+            password = parsed_url.password
+        except Exception:
+            pass
+
+    try:
+        target_engine = engine or get_engine()
+        async with target_engine.connect() as conn:
+            result = await conn.execute(text("SELECT 1"))
+            scalar = result.scalar()
+            return True, f"Connected successfully. Scalar result: {scalar}"
+    except Exception as exc:
+        safe_msg = _redact_db_message(str(exc), password)
+        return False, f"Database connection failed: {safe_msg}"
+
