@@ -12,6 +12,8 @@ class Settings:
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
+    qdrant_url: str | None
+    qdrant_api_key: str | None
 
 
 def get_settings() -> Settings:
@@ -27,4 +29,6 @@ def get_settings() -> Settings:
         jwt_algorithm=getenv("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=origins,
         database_url=getenv("DATABASE_URL") or None,
+        qdrant_url=getenv("QDRANT_URL") or None,
+        qdrant_api_key=getenv("QDRANT_API_KEY") or None,
     )
