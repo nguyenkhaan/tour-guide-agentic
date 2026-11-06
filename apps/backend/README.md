@@ -1,0 +1,53 @@
+# Backend
+
+FastAPI service for the Tour Guide Agent MVP (Python 3.12, SQLAlchemy async + asyncpg).
+
+## Setup
+
+```sh
+uv sync
+cp .env.example .env   # then fill DATABASE_URL and JWT_SECRET; .env is never committed
+```
+
+## Database (Supabase Postgres)
+
+The project uses a managed **Supabase Postgres** instance (PostgreSQL 15+) for state, memory, approvals, and traces (per D-04):
+
+1. Retrieve the connection string from your Supabase Dashboard: **Project Settings** → **Database** → **Connection string** (URI).
+   - Use the **Connection Pooler** (IPv4 supported).
+   - Port `5432` for session mode:
+     ```
+     DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+     ```
+   - Port `6543` for transaction mode (add `?pgbouncer=true` to disable prepared-statement caching):
+     ```
+     DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true
+     ```
+
+2. Apply the schema migrations (see `migrations/README.md`):
+   ```sh
+   export $(grep -v '^#' .env | xargs)
+   psql "$DATABASE_URL" -f migrations/0001_init.sql
+   psql "$DATABASE_URL" -f migrations/0002_supabase_rls_cron.sql
+   ```
+   *(Alternatively, execute the SQL statements in the Supabase Dashboard **SQL Editor**).*
+
+## Database Architecture
+
+- Connection is a single `DATABASE_URL` connection string (see `docs/design/database.md`).
+  `src/db.py` rewrites `postgresql://` / `postgres://` to `postgresql+asyncpg://`,
+  maps `sslmode=` to an asyncpg SSL context, and disables prepared-statement caching
+  for `pgbouncer=true` (Supabase pooler) URLs.
+- `get_db()` yields one request-scoped `AsyncSession`; services own the transaction.
+- Persistence models in `src/models/` mirror the four MVP tables: `trip_states`,
+  `memory_items`, `approval_records`, `trace_events`.
+- Schema migrations live in `migrations/` — see `migrations/README.md` for apply order.
+- The retention purge job (D-08) is scheduled on Supabase via `pg_cron` (see `migrations/0002_supabase_rls_cron.sql`),
+  and can also be executed manually via `uv run python scripts/run_retention.py` calling `purge_expired_records()`.
+
+## Commands
+
+```sh
+uv run python main.py                                   # start the API on :4000
+uv run python -m unittest discover -s tests -v          # run the backend test suite
+```

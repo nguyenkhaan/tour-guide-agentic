@@ -11,6 +11,7 @@ class Settings:
     jwt_secret: str | None
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
+    database_url: str | None
 
 
 def get_settings() -> Settings:
@@ -25,4 +26,5 @@ def get_settings() -> Settings:
         jwt_secret=getenv("JWT_SECRET"),
         jwt_algorithm=getenv("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=origins,
+        database_url=getenv("DATABASE_URL") or None,
     )
