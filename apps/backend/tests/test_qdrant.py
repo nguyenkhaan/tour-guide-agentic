@@ -41,6 +41,24 @@ class QdrantClientTestCase(unittest.TestCase):
             get_qdrant_client(settings)
         self.assertIn("QDRANT_URL is not configured", str(ctx.exception))
 
+    @patch("src.tools.qdrant.QdrantClient")
+    def test_get_qdrant_client_success(self, mock_client_cls: MagicMock) -> None:
+        settings = Settings(
+            jwt_secret=None,
+            jwt_algorithm="HS256",
+            cors_allowed_origins=(),
+            database_url=None,
+            qdrant_url="https://my-cluster.cloud.qdrant.io:6333",
+            qdrant_api_key="my-key",
+        )
+        client = get_qdrant_client(settings)
+        mock_client_cls.assert_called_once_with(
+            url="https://my-cluster.cloud.qdrant.io:6333",
+            api_key="my-key",
+            timeout=5.0,
+        )
+        self.assertEqual(client, mock_client_cls.return_value)
+
     def test_check_qdrant_connection_success(self) -> None:
         mock_client = MagicMock()
         mock_collections = MagicMock()
@@ -54,14 +72,25 @@ class QdrantClientTestCase(unittest.TestCase):
 
     def test_check_qdrant_connection_failure_redacts_secret(self) -> None:
         mock_client = MagicMock()
-        # Simulate exception that might contain secret
         mock_client.get_collections.side_effect = Exception(
-            "Connection refused to https://secret-key:cluster.qdrant.tech"
+            "Connection refused to https://user:secret-key-123@my-cluster.cloud.qdrant.io:6333 "
+            "with header api-key: secret-key-456 and ?api_key=secret-key-789"
+        )
+        settings = Settings(
+            jwt_secret=None,
+            jwt_algorithm="HS256",
+            cors_allowed_origins=(),
+            database_url=None,
+            qdrant_url="https://my-cluster.cloud.qdrant.io:6333",
+            qdrant_api_key="custom-known-key",
         )
 
-        ok, msg = check_qdrant_connection(client=mock_client)
+        ok, msg = check_qdrant_connection(client=mock_client, settings=settings)
         self.assertFalse(ok)
-        self.assertNotIn("secret-key", msg)
+        self.assertIn("my-cluster.cloud.qdrant.io:6333", msg)
+        self.assertNotIn("secret-key-123", msg)
+        self.assertNotIn("secret-key-456", msg)
+        self.assertNotIn("secret-key-789", msg)
         self.assertIn("Qdrant connection failed", msg)
 
 

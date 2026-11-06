@@ -13,15 +13,28 @@ def get_qdrant_client(settings: Settings | None = None) -> QdrantClient:
 
 
 def _redact_message(msg: str, secret: str | None = None) -> str:
+    # Redact standard URL userinfo (http://user:password@host or http://token@host)
     cleaned = re.sub(r"://([^/@]+)@", "://[REDACTED]@", msg)
-    cleaned = re.sub(r"://([^:/@]+):([^/]+)", r"://[REDACTED]:\2", cleaned)
+    # Redact API keys / tokens in query parameters
+    cleaned = re.sub(
+        r"(?i)(api[_-]?key|token|secret)=([^& \t\r\n]+)",
+        r"\1=[REDACTED]",
+        cleaned,
+    )
+    # Redact API keys / auth tokens in headers
+    cleaned = re.sub(
+        r"(?i)(api-key|authorization):\s*['\"]?([^'\", \t\r\n]+)",
+        r"\1: [REDACTED]",
+        cleaned,
+    )
+    # Redact known secret value directly if provided
     if secret:
         cleaned = cleaned.replace(secret, "[REDACTED]")
     return cleaned
 
 
 def check_qdrant_connection(
-    client: Any | None = None, settings: Settings | None = None
+    client: QdrantClient | None = None, settings: Settings | None = None
 ) -> tuple[bool, str]:
     cfg = settings or get_settings()
     if client is None:
