@@ -2,6 +2,7 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
+from scripts.check_qdrant import main as check_qdrant_main
 from src.configs.setting import Settings, get_settings
 from src.tools.qdrant import check_qdrant_connection, get_qdrant_client
 
@@ -62,6 +63,20 @@ class QdrantClientTestCase(unittest.TestCase):
         self.assertFalse(ok)
         self.assertNotIn("secret-key", msg)
         self.assertIn("Qdrant connection failed", msg)
+
+
+class QdrantCliTestCase(unittest.TestCase):
+    @patch("scripts.check_qdrant.check_qdrant_connection")
+    def test_cli_success_returns_zero(self, mock_check: MagicMock) -> None:
+        mock_check.return_value = (True, "Connected successfully. Collections: 0")
+        exit_code = check_qdrant_main()
+        self.assertEqual(exit_code, 0)
+
+    @patch("scripts.check_qdrant.check_qdrant_connection")
+    def test_cli_failure_returns_one(self, mock_check: MagicMock) -> None:
+        mock_check.return_value = (False, "Qdrant connection failed: timeout")
+        exit_code = check_qdrant_main()
+        self.assertEqual(exit_code, 1)
 
 
 if __name__ == "__main__":
