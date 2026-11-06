@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import sys
 from pathlib import Path
 
@@ -7,6 +8,12 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from src.db import get_sessionmaker
 from src.services.retention_service import PurgeSummary, purge_expired_records
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("retention")
 
 
 async def run() -> int:
@@ -20,14 +27,21 @@ async def run() -> int:
     try:
         summary: PurgeSummary = await purge_expired_records(session)
         await session.commit()
+        logger.info(
+            "retention purge completed successfully: "
+            "trips=%d memories=%d approvals=%d traces=%d",
+            summary.purged_trips,
+            summary.purged_memories,
+            summary.purged_approvals,
+            summary.purged_traces,
+        )
+        return 0
+    except Exception as exc:
+        await session.rollback()
+        logger.error("retention purge failed: %s", exc, exc_info=True)
+        return 1
     finally:
         await session.close()
-    print(
-        "retention purge done: "
-        f"trips={summary.purged_trips} memories={summary.purged_memories} "
-        f"approvals={summary.purged_approvals} traces={summary.purged_traces}"
-    )
-    return 0
 
 
 if __name__ == "__main__":
