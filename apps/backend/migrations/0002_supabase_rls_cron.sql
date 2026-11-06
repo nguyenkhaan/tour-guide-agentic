@@ -34,6 +34,8 @@ WITH CHECK (auth.uid()::text = user_id);
 -- ============================================================================
 -- 2. DAILY RETENTION PURGE AT 03:00 UTC VIA pg_cron (D-08)
 -- ============================================================================
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
 SELECT cron.schedule(
     'purge-expired-records-daily',
     '0 3 * * *',
