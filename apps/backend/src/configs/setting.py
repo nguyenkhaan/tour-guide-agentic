@@ -12,8 +12,8 @@ class Settings:
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
-    qdrant_url: str | None
-    qdrant_api_key: str | None
+    qdrant_url: str | None = None
+    qdrant_api_key: str | None = None
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
 

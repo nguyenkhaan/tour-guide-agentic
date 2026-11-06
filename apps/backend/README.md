@@ -80,6 +80,15 @@ Because free tier clusters can be suspended after 1 week of inactivity or delete
 
 ```sh
 uv run python main.py                                   # start the API on :4000
-uv run python -m unittest discover -s tests -v          # run the backend test suite
 uv run python scripts/check_qdrant.py                   # test Qdrant Cloud connection
+uv run python scripts/check_db.py                       # test Supabase connection
+
+# Run offline unit test suite (fast, <1s, 0 database calls)
+uv run python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db
+
+# Run isolated database integration tests on Supabase shared dev (schema: integration_test)
+uv run python -m unittest discover -s tests/integration -t . -p "test_*.py" -v
+
+# Setup / migrate isolated test schema and role on Supabase shared dev
+uv run python scripts/setup_test_db.py
 ```

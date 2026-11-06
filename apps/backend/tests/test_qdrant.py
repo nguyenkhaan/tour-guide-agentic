@@ -74,15 +74,17 @@ class QdrantClientTestCase(unittest.TestCase):
         mock_client = MagicMock()
         mock_client.get_collections.side_effect = Exception(
             "Connection refused to https://user:secret-key-123@my-cluster.cloud.qdrant.io:6333 "
-            "with header api-key: secret-key-456 and ?api_key=secret-key-789"
+            "with header api-key: secret-key-456, Authorization: Bearer bearer-secret-789, "
+            "and ?api_key=secret-key-999"
         )
+        redacted_value = "custom-known-key"
         settings = Settings(
             jwt_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
             qdrant_url="https://my-cluster.cloud.qdrant.io:6333",
-            qdrant_api_key="custom-known-key",
+            qdrant_api_key=redacted_value,
         )
 
         ok, msg = check_qdrant_connection(client=mock_client, settings=settings)
@@ -90,7 +92,9 @@ class QdrantClientTestCase(unittest.TestCase):
         self.assertIn("my-cluster.cloud.qdrant.io:6333", msg)
         self.assertNotIn("secret-key-123", msg)
         self.assertNotIn("secret-key-456", msg)
-        self.assertNotIn("secret-key-789", msg)
+        self.assertNotIn("bearer-secret-789", msg)
+        self.assertNotIn("secret-key-999", msg)
+        self.assertNotIn("custom-known-key", msg)
         self.assertIn("Qdrant connection failed", msg)
 
 

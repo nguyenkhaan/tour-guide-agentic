@@ -62,7 +62,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 - [X] Tạo Qdrant Cloud dev cluster; lưu URL/key trong backend secret store và ghi quy trình recreate cluster.
 - [ ] Tạo biến môi trường cho Gemini, Qdrant, Supabase và openrouteservice; Open-Meteo không cần key.
 - [ ] Kiểm kết nối FastAPI → Supabase và FastAPI → Qdrant bằng health check an toàn, không trả secret.
-- [ ] Tạo schema và tài khoản test cô lập trên Supabase shared dev; integration test override `get_db()` bằng session cô lập, unit test không gọi database.
+- [X] Tạo schema và tài khoản test cô lập trên Supabase shared dev; integration test override `get_db()` bằng session cô lập, unit test không gọi database.
 
 ## PS1.1.5 — Data: bắt đầu tìm kiếm và kiểm duyệt nguồn
 

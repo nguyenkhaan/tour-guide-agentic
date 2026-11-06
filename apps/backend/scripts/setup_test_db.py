@@ -6,6 +6,9 @@ import re
 import secrets
 import sys
 
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_ROOT))
+
 from sqlalchemy import text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -35,6 +38,59 @@ def derive_test_database_url(raw_url: str, password: str) -> str:
         test_user = "app_test_role"
 
     return url.set(username=test_user, password=password).render_as_string(hide_password=False)
+
+
+def split_sql_statements(sql: str) -> list[str]:
+    """Split SQL into individual statements, respecting dollar-quoted blocks ($$ ... $$)
+    and stripping line comments.
+    """
+    statements: list[str] = []
+    lines: list[str] = []
+    for line in sql.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("--"):
+            continue
+        lines.append(line)
+    text_content = "\n".join(lines)
+
+    current_token: list[str] = []
+    in_dollar_quote = False
+    dollar_tag = ""
+    pos = 0
+    length = len(text_content)
+
+    while pos < length:
+        if not in_dollar_quote:
+            if text_content[pos] == "$":
+                match = re.match(r"\$[a-zA-Z0-9_]*\$", text_content[pos:])
+                if match:
+                    dollar_tag = match.group(0)
+                    in_dollar_quote = True
+                    current_token.append(dollar_tag)
+                    pos += len(dollar_tag)
+                    continue
+            if text_content[pos] == ";":
+                stmt = "".join(current_token).strip()
+                if stmt:
+                    statements.append(stmt)
+                current_token = []
+                pos += 1
+                continue
+            current_token.append(text_content[pos])
+            pos += 1
+        else:
+            if text_content[pos:].startswith(dollar_tag):
+                in_dollar_quote = False
+                current_token.append(dollar_tag)
+                pos += len(dollar_tag)
+                continue
+            current_token.append(text_content[pos])
+            pos += 1
+
+    last = "".join(current_token).strip()
+    if last:
+        statements.append(last)
+    return statements
 
 
 def _read_sql_file(relative_path: str) -> str:
@@ -87,7 +143,7 @@ async def setup_test_db() -> int:
         return 1
 
     admin_engine = get_engine()
-    test_password = secrets.token_urlsafe(24)
+    test_password = secrets.token_hex(24)
     test_db_url = derive_test_database_url(raw_url, test_password)
 
     logger.info("Connecting to Supabase using admin credentials to configure test isolation...")
@@ -95,15 +151,8 @@ async def setup_test_db() -> int:
         async with admin_engine.connect() as conn:
             # 1. Execute 0003_supabase_test_isolation.sql
             migration_0003_sql = _read_sql_file("migrations/0003_supabase_test_isolation.sql")
-            # Remove line comments and split on semicolons
-            clean_migration_0003 = "\n".join(
-                line for line in migration_0003_sql.splitlines()
-                if not line.strip().startswith("--")
-            )
-            for stmt in clean_migration_0003.split(";"):
-                stmt = stmt.strip()
-                if stmt:
-                    await conn.execute(text(stmt))
+            for stmt in split_sql_statements(migration_0003_sql):
+                await conn.execute(text(stmt))
 
             # 2. Set password for app_test_role
             await conn.execute(
@@ -112,15 +161,9 @@ async def setup_test_db() -> int:
 
             # 3. Apply schema tables into integration_test by setting search_path during DDL
             migration_0001_sql = _read_sql_file("migrations/0001_init.sql")
-            clean_migration_0001 = "\n".join(
-                line for line in migration_0001_sql.splitlines()
-                if not line.strip().startswith("--")
-            )
             await conn.execute(text("SET search_path TO integration_test, extensions, public;"))
-            for stmt in clean_migration_0001.split(";"):
-                stmt = stmt.strip()
-                if stmt:
-                    await conn.execute(text(stmt))
+            for stmt in split_sql_statements(migration_0001_sql):
+                await conn.execute(text(stmt))
 
             # 4. Grant privileges on integration_test to app_test_role
             await conn.execute(text("GRANT ALL ON SCHEMA integration_test TO app_test_role;"))

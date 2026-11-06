@@ -4,7 +4,7 @@ set -euo pipefail
 
 repo_root="${1:-.}"
 file_pattern='(^|/)\.env$|(^|/)(credentials?|service[-_]?account)(\.[^/]*)?$|(^|/)[^/]*\.(pem|key|p12|pfx)$'
-secret_pattern="([[:alnum:]_]*API_KEY|[[:alnum:]_]*SECRET_KEY|[[:alnum:]_]*TOKEN)[[:space:]]*[:=][[:space:]]*[\"']?[[:alnum:]][[:alnum:]_./+:-]{7,}"
+secret_pattern="([[:alnum:]_]*API_KEY|[[:alnum:]_]*SECRET_KEY|[[:alnum:]_]*TOKEN)[[:space:]]*[:=][[:space:]]*(['\"][[:alnum:]][[:alnum:]_./+:-]{7,}['\"]|[[:alnum:]][[:alnum:]_-]{15,}[[:space:]]*$)"
 private_key_pattern='-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----'
 
 if ! command -v rg >/dev/null 2>&1; then
@@ -43,12 +43,16 @@ done
 
 if ((${#suspicious_names[@]} > 0 || ${#suspicious_contents[@]} > 0)); then
     echo "Secret scan failed."
-    for relative_path in "${suspicious_names[@]}"; do
-        echo "Suspicious credential filename: $relative_path"
-    done
-    for relative_path in "${suspicious_contents[@]}"; do
-        echo "Potential secret content: $relative_path"
-    done
+    if ((${#suspicious_names[@]} > 0)); then
+        printf "%s\n" "${suspicious_names[@]}" | sort -u | while IFS= read -r relative_path; do
+            echo "Suspicious credential filename: $relative_path"
+        done
+    fi
+    if ((${#suspicious_contents[@]} > 0)); then
+        printf "%s\n" "${suspicious_contents[@]}" | sort -u | while IFS= read -r relative_path; do
+            echo "Potential secret content: $relative_path"
+        done
+    fi
     exit 1
 fi
 

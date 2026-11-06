@@ -21,9 +21,9 @@ def _redact_message(msg: str, secret: str | None = None) -> str:
         r"\1=[REDACTED]",
         cleaned,
     )
-    # Redact API keys / auth tokens in headers
+    # Redact API keys / auth tokens in headers (including 'Bearer <token>')
     cleaned = re.sub(
-        r"(?i)(api-key|authorization):\s*['\"]?([^'\", \t\r\n]+)",
+        r"(?i)(api-key|authorization):\s*['\"]?(?:Bearer\s+)?([^'\",\s]+)['\"]?",
         r"\1: [REDACTED]",
         cleaned,
     )
