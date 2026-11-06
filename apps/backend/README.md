@@ -45,9 +45,41 @@ The project uses a managed **Supabase Postgres** instance (PostgreSQL 15+) for s
 - The retention purge job (D-08) is scheduled on Supabase via `pg_cron` (see `migrations/0002_supabase_rls_cron.sql`),
   and can also be executed manually via `uv run python scripts/run_retention.py` calling `purge_expired_records()`.
 
+## Vector Store (Qdrant Cloud)
+
+The project uses **Qdrant Cloud Free** for cross-lingual knowledge retrieval and narration with citations (UC-03, per D-05).
+FastAPI is the sole layer connecting to Qdrant Cloud via HTTPS and API key.
+
+### Configuration
+1. Retrieve cluster credentials from Qdrant Cloud Console:
+   - **Cluster URL:** `https://<cluster-id>.<region>.cloud.qdrant.io:6333`
+   - **API Key:** Under Data Access Control / API Keys.
+2. Put them in your local `.env` (never commit keys to git):
+   ```env
+   QDRANT_URL=https://<cluster-id>.<region>.cloud.qdrant.io:6333
+   QDRANT_API_KEY=<your-api-key>
+   ```
+3. Test connection safely:
+   ```sh
+   uv run python scripts/check_qdrant.py
+   ```
+
+### Cluster Recreate Runbook
+Because free tier clusters can be suspended after 1 week of inactivity or deleted after 4 weeks, Qdrant is treated as a **reproducible index**, while authoritative corpus and manifests live in repo (`data/`):
+
+1. **Create new cluster:** In Qdrant Cloud Console, create a new 1-node Free Tier cluster.
+2. **Issue API key:** Generate a cluster API key with read/write access.
+3. **Update secrets:** Update `QDRANT_URL` and `QDRANT_API_KEY` in `apps/backend/.env` and CI/Cloud secret stores.
+4. **Verify connectivity:** Run `uv run python scripts/check_qdrant.py` (ensure exit code 0).
+5. **Collection schema:** When initializing collections (Phase 2.2):
+   - Vector configuration: `size=768`, `distance=Distance.COSINE` (aligned with Gemini Embedding 2).
+   - Mandatory payload indexes: `destination_id` (keyword), `poi_id` (keyword), `lang` (keyword), `doc_id` (keyword).
+6. **Re-ingest corpus:** Run the idempotent ingestion script from `data/destinations/<destination_id>/...` and verify UC-03 eval before serving traffic.
+
 ## Commands
 
 ```sh
 uv run python main.py                                   # start the API on :4000
 uv run python -m unittest discover -s tests -v          # run the backend test suite
+uv run python scripts/check_qdrant.py                   # test Qdrant Cloud connection
 ```
