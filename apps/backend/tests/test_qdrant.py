@@ -1,7 +1,9 @@
 import os
 import unittest
+from unittest.mock import MagicMock, patch
 
-from src.configs.setting import get_settings
+from src.configs.setting import Settings, get_settings
+from src.tools.qdrant import check_qdrant_connection, get_qdrant_client
 
 
 class QdrantSettingsTestCase(unittest.TestCase):
@@ -22,6 +24,44 @@ class QdrantSettingsTestCase(unittest.TestCase):
         settings = get_settings()
         self.assertIsNone(settings.qdrant_url)
         self.assertIsNone(settings.qdrant_api_key)
+
+
+class QdrantClientTestCase(unittest.TestCase):
+    def test_get_qdrant_client_raises_when_unconfigured(self) -> None:
+        settings = Settings(
+            jwt_secret=None,
+            jwt_algorithm="HS256",
+            cors_allowed_origins=(),
+            database_url=None,
+            qdrant_url=None,
+            qdrant_api_key=None,
+        )
+        with self.assertRaises(ValueError) as ctx:
+            get_qdrant_client(settings)
+        self.assertIn("QDRANT_URL is not configured", str(ctx.exception))
+
+    def test_check_qdrant_connection_success(self) -> None:
+        mock_client = MagicMock()
+        mock_collections = MagicMock()
+        mock_collections.collections = [MagicMock(name="da-lat-v1")]
+        mock_client.get_collections.return_value = mock_collections
+
+        ok, msg = check_qdrant_connection(client=mock_client)
+        self.assertTrue(ok)
+        self.assertIn("Connected successfully", msg)
+        self.assertIn("1", msg)
+
+    def test_check_qdrant_connection_failure_redacts_secret(self) -> None:
+        mock_client = MagicMock()
+        # Simulate exception that might contain secret
+        mock_client.get_collections.side_effect = Exception(
+            "Connection refused to https://secret-key:cluster.qdrant.tech"
+        )
+
+        ok, msg = check_qdrant_connection(client=mock_client)
+        self.assertFalse(ok)
+        self.assertNotIn("secret-key", msg)
+        self.assertIn("Qdrant connection failed", msg)
 
 
 if __name__ == "__main__":

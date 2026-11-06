@@ -1,0 +1,39 @@
+import re
+from typing import Any
+
+from qdrant_client import QdrantClient
+from src.configs.setting import Settings, get_settings
+
+
+def get_qdrant_client(settings: Settings | None = None) -> QdrantClient:
+    cfg = settings or get_settings()
+    if not cfg.qdrant_url:
+        raise ValueError("QDRANT_URL is not configured")
+    return QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key, timeout=5.0)
+
+
+def _redact_message(msg: str, secret: str | None = None) -> str:
+    cleaned = re.sub(r"://([^/@]+)@", "://[REDACTED]@", msg)
+    cleaned = re.sub(r"://([^:/@]+):([^/]+)", r"://[REDACTED]:\2", cleaned)
+    if secret:
+        cleaned = cleaned.replace(secret, "[REDACTED]")
+    return cleaned
+
+
+def check_qdrant_connection(
+    client: Any | None = None, settings: Settings | None = None
+) -> tuple[bool, str]:
+    cfg = settings or get_settings()
+    if client is None:
+        try:
+            client = get_qdrant_client(cfg)
+        except ValueError as exc:
+            return False, f"Qdrant configuration error: {exc}"
+
+    try:
+        collections = client.get_collections()
+        count = len(getattr(collections, "collections", []))
+        return True, f"Connected successfully. Collections count: {count}"
+    except Exception as exc:
+        safe_msg = _redact_message(str(exc), cfg.qdrant_api_key)
+        return False, f"Qdrant connection failed: {safe_msg}"
