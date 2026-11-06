@@ -1,0 +1,510 @@
+pois:
+  - poi_id: "nha-trang:poi:001"
+    destination_id: "nha-trang"
+    name_vi: "Tháp Bà Ponagar"
+    name_en: "Po Nagar Cham Towers"
+    category: "sightseeing"
+    lat: 12.2654
+    lon: 109.1958
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["history", "culture", "cham_heritage"]
+    source_url: "https://en.wikipedia.org/wiki/Po_Nagar"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:002"
+    destination_id: "nha-trang"
+    name_vi: "Viện Hải dương học Nha Trang"
+    name_en: "Institute of Oceanography"
+    category: "sightseeing"
+    lat: 12.2064
+    lon: 109.2155
+    opening_hours: "Mo-Su 06:00-18:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 40000
+    price_status: "verified"
+    avg_visit_minutes: null
+    tags: ["marine", "education", "museum"]
+    source_url: "https://vi.wikipedia.org/wiki/Vi%E1%BB%87n_H%E1%BA%A3i_d%C6%B0%C6%A1ng_h%E1%BB%8Dc"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:003"
+    destination_id: "nha-trang"
+    name_vi: "VinWonders Nha Trang"
+    name_en: "VinWonders Nha Trang"
+    category: "sightseeing"
+    lat: 12.2189
+    lon: 109.2436
+    opening_hours: "Mo-Su 09:00-20:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["amusement_park", "entertainment", "island"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Amusement_and_mud_bath_parks"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:004"
+    destination_id: "nha-trang"
+    name_vi: "Hòn Tằm"
+    name_en: "Hon Tam Island"
+    category: "sightseeing"
+    lat: 12.1811
+    lon: 109.2439
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "island", "beach", "mud_bath"]
+    source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_T%E1%BA%B1m"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:005"
+    destination_id: "nha-trang"
+    name_vi: "Hòn Chồng"
+    name_en: "Hon Chong Promontory"
+    category: "sightseeing"
+    lat: 12.2719
+    lon: 109.2056
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "rocks", "photography"]
+    source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:006"
+    destination_id: "nha-trang"
+    name_vi: "Đảo Khỉ — Hòn Lao"
+    name_en: "Monkey Island Hon Lao"
+    category: "sightseeing"
+    lat: 12.3556
+    lon: 109.2139
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "island", "wildlife", "monkeys"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Further_afield"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:007"
+    destination_id: "nha-trang"
+    name_vi: "Hòn Miễu — đảo Trí Nguyên"
+    name_en: "Hon Mieu Island"
+    category: "sightseeing"
+    lat: 12.2150
+    lon: 109.2242
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "island", "aquarium"]
+    source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Mi%E1%BB%85u"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:008"
+    destination_id: "nha-trang"
+    name_vi: "Hòn Mun"
+    name_en: "Hon Mun Island"
+    category: "sightseeing"
+    lat: 12.1694
+    lon: 109.3039
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "island", "marine_reserve"]
+    source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Mun"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:009"
+    destination_id: "nha-trang"
+    name_vi: "Chùa Long Sơn"
+    name_en: "Long Son Pagoda"
+    category: "sightseeing"
+    lat: 12.2506
+    lon: 109.1808
+    opening_hours: "Mo-Su 06:00-18:00"
+    opening_hours_status: "verified"
+    ticket_price_vnd: 0
+    price_status: "verified"
+    avg_visit_minutes: null
+    tags: ["culture", "religion", "temple", "buddha"]
+    source_url: "https://vi.wikipedia.org/wiki/Ch%C3%B9a_Long_S%C6%A1n_%28Nha_Trang%29"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:010"
+    destination_id: "nha-trang"
+    name_vi: "Tháp Trầm Hương"
+    name_en: "Tram Huong Tower"
+    category: "sightseeing"
+    lat: 12.2403
+    lon: 109.1961
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["architecture", "landmark", "beach"]
+    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1p_Tr%E1%BA%A7m_H%C6%B0%C6%A1ng"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:011"
+    destination_id: "nha-trang"
+    name_vi: "Bãi biển Trần Phú — bãi biển Nha Trang"
+    name_en: "Tran Phu Beach"
+    category: "sightseeing"
+    lat: 12.2389
+    lon: 109.1967
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "beach", "swimming", "walking"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Beaches"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:012"
+    destination_id: "nha-trang"
+    name_vi: "Nhà thờ Núi — Nhà thờ chính tòa Kitô Vua"
+    name_en: "Christ the King Cathedral"
+    category: "sightseeing"
+    lat: 12.2475
+    lon: 109.1883
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["culture", "religion", "church", "architecture"]
+    source_url: "https://en.wikipedia.org/wiki/Christ_the_King_Cathedral,_Nha_Trang"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:013"
+    destination_id: "nha-trang"
+    name_vi: "Ga Nha Trang"
+    name_en: "Nha Trang Railway Station"
+    category: "sightseeing"
+    lat: 12.2503
+    lon: 109.1836
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["history", "railway", "architecture"]
+    source_url: "https://vi.wikipedia.org/wiki/Ga_Nha_Trang"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:014"
+    destination_id: "nha-trang"
+    name_vi: "Bãi biển Dốc Lết"
+    name_en: "Doc Let Beach"
+    category: "sightseeing"
+    lat: 12.5539
+    lon: 109.2319
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "beach", "white_sand"]
+    source_url: "https://vi.wikipedia.org/wiki/D%E1%BB%91c_L%E1%BA%BFt"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:015"
+    destination_id: "nha-trang"
+    name_vi: "Vịnh Vân Phong"
+    name_en: "Van Phong Bay"
+    category: "sightseeing"
+    lat: 12.6000
+    lon: 109.3000
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "bay", "scenery"]
+    source_url: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_V%C3%A2n_Phong"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:016"
+    destination_id: "nha-trang"
+    name_vi: "Vịnh Ninh Vân"
+    name_en: "Ninh Van Bay"
+    category: "sightseeing"
+    lat: 12.3667
+    lon: 109.2833
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "bay", "resort"]
+    source_url: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Ninh_V%C3%A2n"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:017"
+    destination_id: "nha-trang"
+    name_vi: "Bãi Dài — khu vực Cam Lâm/Cam Ranh"
+    name_en: "Bai Dai Beach"
+    category: "sightseeing"
+    lat: 12.0833
+    lon: 109.2000
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "beach", "seafood"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Beaches"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:018"
+    destination_id: "nha-trang"
+    name_vi: "Làng nghề Trường Sơn"
+    name_en: "Truong Son Craft Village"
+    category: "sightseeing"
+    lat: 12.2136
+    lon: 109.2005
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["culture", "craft", "traditional"]
+    source_url: "https://mapcarta.com/N11929829169"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:019"
+    destination_id: "nha-trang"
+    name_vi: "Khu du lịch Con Sẻ Tre"
+    name_en: "Con Se Tre Island Resort"
+    category: "sightseeing"
+    lat: 12.2100
+    lon: 109.2189
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["nature", "island", "bamboo"]
+    source_url: "https://en.wikipedia.org/wiki/Nha_Trang_%28city%29#Tourist_attractions"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:020"
+    destination_id: "nha-trang"
+    name_vi: "Sailing Club Nha Trang"
+    name_en: "Sailing Club Nha Trang"
+    category: "restaurant"
+    lat: 12.2356
+    lon: 109.1972
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "bar", "nightlife", "beach"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Eat"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:021"
+    destination_id: "nha-trang"
+    name_vi: "Lạc Cảnh"
+    name_en: "Lac Canh Beef Restaurant"
+    category: "restaurant"
+    lat: 12.2558
+    lon: 109.1931
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "bbq", "beef", "seafood"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Eat"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:022"
+    destination_id: "nha-trang"
+    name_vi: "Ẩm thực chay Bồ Đề Sao"
+    name_en: "Bo De Sao Vegetarian"
+    category: "restaurant"
+    lat: 12.2472
+    lon: 109.1906
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "vegetarian", "local_food"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Eat"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:023"
+    destination_id: "nha-trang"
+    name_vi: "Huyền Hương — Bánh Căn 37"
+    name_en: "Huyen Huong Banh Can"
+    category: "restaurant"
+    lat: 12.2486
+    lon: 109.1917
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "street_food", "specialty"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Eat"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:024"
+    destination_id: "nha-trang"
+    name_vi: "Mì Quảng 82"
+    name_en: "Mi Quang 82"
+    category: "restaurant"
+    lat: 12.2447
+    lon: 109.1889
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "noodles", "local_food"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Eat"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:025"
+    destination_id: "nha-trang"
+    name_vi: "Alpaca Coffee"
+    name_en: "Alpaca Homestyle Cafe"
+    category: "restaurant"
+    lat: 12.2389
+    lon: 109.1944
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["restaurant", "cafe", "western_food"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Coffee_shops"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:026"
+    destination_id: "nha-trang"
+    name_vi: "Novotel Nha Trang"
+    name_en: "Novotel Nha Trang"
+    category: "accommodation"
+    lat: 12.2406
+    lon: 109.1964
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["accommodation", "hotel", "beachfront"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:027"
+    destination_id: "nha-trang"
+    name_vi: "Sheraton Nha Trang Hotel & Spa"
+    name_en: "Sheraton Nha Trang"
+    category: "accommodation"
+    lat: 12.2458
+    lon: 109.1961
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["accommodation", "hotel", "luxury"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:028"
+    destination_id: "nha-trang"
+    name_vi: "Citadines Bayfront Nha Trang"
+    name_en: "Citadines Bayfront Nha Trang"
+    category: "accommodation"
+    lat: 12.2372
+    lon: 109.1969
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["accommodation", "hotel", "apartment"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:029"
+    destination_id: "nha-trang"
+    name_vi: "Nha Trang Lodge Hotel"
+    name_en: "Nha Trang Lodge Hotel"
+    category: "accommodation"
+    lat: 12.2417
+    lon: 109.1961
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["accommodation", "hotel"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
+
+  - poi_id: "nha-trang:poi:030"
+    destination_id: "nha-trang"
+    name_vi: "Viễn Đông Hotel"
+    name_en: "Vien Dong Hotel Nha Trang"
+    category: "accommodation"
+    lat: 12.2433
+    lon: 109.1947
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
+    avg_visit_minutes: null
+    tags: ["accommodation", "hotel"]
+    source_url: "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep"
+    license: "CC BY-SA 4.0"
+    verified_at: "2026-11-01"
