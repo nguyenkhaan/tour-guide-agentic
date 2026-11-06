@@ -12,6 +12,7 @@ from src.db import (
     build_connect_args,
     check_database_connection,
     get_db,
+    get_engine,
     normalize_database_url,
     reset_engine,
 )
@@ -89,6 +90,14 @@ class BuildConnectArgsTestCase(unittest.TestCase):
             settings = get_settings()
             self.assertEqual(settings.test_database_url, "postgresql://test@host/db")
             self.assertEqual(settings.test_db_schema, "custom_schema")
+
+    def test_unit_tests_run_without_calling_real_database(self) -> None:
+        # Verify that get_engine is lazy and does not initiate connection on creation
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://mock_user:mock_pass@127.0.0.1:5432/mock_db"}):
+            reset_engine()
+            engine = get_engine()
+            self.assertIsNotNone(engine)
+            reset_engine()
 
 
 class GetDbTestCase(unittest.TestCase):

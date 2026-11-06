@@ -12,10 +12,10 @@ class Settings:
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
-    test_database_url: str | None
-    test_db_schema: str
     qdrant_url: str | None
     qdrant_api_key: str | None
+    test_database_url: str | None = None
+    test_db_schema: str = "integration_test"
 
 
 def get_settings() -> Settings:
