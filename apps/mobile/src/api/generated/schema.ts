@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Destinations */
+        get: operations["get_destinations_api_destinations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health/liveness": {
         parameters: {
             query?: never;
@@ -84,6 +101,24 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** DestinationCatalogResponse */
+        DestinationCatalogResponse: {
+            /** Items */
+            items: components["schemas"]["DestinationSummary"][];
+        };
+        /** DestinationSummary */
+        DestinationSummary: {
+            /** Data Version */
+            data_version: string;
+            /** Destination Id */
+            destination_id: string;
+            /** Name En */
+            name_en: string;
+            /** Name Vi */
+            name_vi: string;
+            /** Timezone */
+            timezone: string;
         };
         /** ErrorEnvelope */
         ErrorEnvelope: {
@@ -167,6 +202,35 @@ export interface operations {
                 };
             };
             /** @description JWT verification is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_destinations_api_destinations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationCatalogResponse"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
