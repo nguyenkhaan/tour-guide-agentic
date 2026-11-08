@@ -38,7 +38,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 - [X] Tạo `apps/backend/`, ứng dụng FastAPI tối thiểu và endpoint health check.
 - [X] Tạo các thư mục `data/`, `skills/`, `mocks/`, `evals/` và `docs/traces/` theo trách nhiệm trong `docs/plans/README.md`.
 - [X] Tạo `api/routes`, `api/dtos`, `models`, `services`, `workflows`, `tools`, `core/config` và `db.py` trong backend.
-- [ ] Tạo auth dependency đọc JWT `sub`
+- [X] Tạo auth dependency đọc JWT `sub`
 - [X] Tạo file cấu hình môi trường mẫu; chỉ ghi tên biến, không ghi secret thật.
 - [X] Tạo `AGENTS.md` ở root, ghi nguồn sự thật trong `docs/`, quy ước repo, ranh giới an toàn và dẫn tới các lệnh D-12 sau khi được kiểm chứng.
 - [X] Khóa dependency Python trong manifest/lockfile và xác nhận Python 3.12.
@@ -46,13 +46,13 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.3 — Frontend: scaffold React Native sau API nền
 
-- [ ] Tạo `apps/mobile/` với React Native + TypeScript bằng Expo đã chốt.
-- [ ] Tạo navigation, theme/tokens tối thiểu, error boundary và màn hình status.
-- [ ] Sinh HTTP client từ OpenAPI và cấu hình base URL, auth header, timeout cùng error mapping.
-- [ ] Tạo thư mục generated type từ OpenAPI và cấm sửa tay bằng quy ước/CI.
-- [ ] Kết nối màn hình status với health/auth endpoint thật và hiển thị loading, unauthorized, unavailable cùng server error từ API.
-- [ ] Khóa dependency Node/mobile trong manifest/lockfile.
-- [ ] Thêm component test cho màn hình status và integration test gọi FastAPI local.
+- [X] Tạo `apps/mobile/` với React Native + TypeScript bằng Expo đã chốt.
+- [X] Tạo navigation, theme/tokens tối thiểu, error boundary và màn hình status.
+- [X] Sinh HTTP client từ OpenAPI và cấu hình base URL, auth header, timeout cùng error mapping.
+- [X] Tạo thư mục generated type từ OpenAPI và cấm sửa tay bằng quy ước/CI.
+- [X] Kết nối màn hình status với health/auth endpoint thật và hiển thị loading, unauthorized, unavailable cùng server error từ API.
+- [X] Khóa dependency Node/mobile trong manifest/lockfile.
+- [X] Thêm component test cho màn hình status và integration test gọi FastAPI local.
 
 ## PS1.1.4 — Data/Infrastructure: thiết lập database và cloud
 
@@ -79,9 +79,9 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 - [ ] Cấu hình formatter, linter, type checker và test runner cho TypeScript/React Native.
 - [ ] Tạo pipeline CI chạy kiểm tra backend, mobile và kiểm tra secret trên mọi pull request.
 - [ ] Đảm bảo CI dừng với exit code khác 0 khi một bước lint, type check hoặc test lỗi.
-- [ ] Thêm test smoke gọi health check FastAPI.
-- [ ] Thêm test smoke render màn hình status của mobile.
-- [ ] Thêm contract check sinh TypeScript type từ OpenAPI và fail khi generated file chưa được cập nhật.
+- [X] Thêm test smoke gọi health check FastAPI.
+- [X] Thêm test smoke render màn hình status của mobile.
+- [X] Thêm contract check sinh TypeScript type từ OpenAPI và fail khi generated file chưa được cập nhật.
 - [ ] Viết README root mô tả cách cài, chạy dev, test, lint, eval và build bằng lệnh thật.
 - [ ] Chạy từng lệnh từ root repo trên môi trường sạch/CI, kiểm tra khả năng chạy local, sau đó cập nhật D-12 bằng đúng lệnh đã chạy thành công.
 
@@ -100,30 +100,30 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.9 — QA/Data: tạo dịch vụ fault injection và eval
 
-- [ ] Tạo mock weather HTTP có chế độ success, timeout, `429` và dữ liệu bất thường.
-- [ ] Tạo mock booking HTTP có search, hold, confirm và cancel; confirm/cancel thiếu approval phải bị từ chối.
-- [ ] Tạo format fixture eval có `case_id`, `destination_id`, input, expected, version và cờ synthetic.
-- [ ] Tách gold answer vào phần chỉ eval runner đọc được.
-- [ ] Tạo runner tối thiểu có thể chạy một case và xuất kết quả JSON có `case_id`, `run_id`, pass/fail và latency.
-- [ ] Thêm fixture nhỏ cho cả Đà Lạt và Nha Trang để test registry/tool; mọi record phải có nguồn hoặc nhãn synthetic rõ ràng.
+- [X] Tạo mock weather HTTP có chế độ success, timeout, `429` và dữ liệu bất thường.
+- [X] Tạo mock booking HTTP có search, hold, confirm và cancel; confirm/cancel thiếu approval phải bị từ chối.
+- [X] Tạo format fixture eval có `case_id`, `destination_id`, input, expected, version và cờ synthetic.
+- [X] Tách gold answer vào phần chỉ eval runner đọc được.
+- [X] Tạo runner tối thiểu có thể chạy một case và xuất kết quả JSON có `case_id`, `run_id`, pass/fail và latency.
+- [X] Thêm fixture nhỏ cho cả Đà Lạt và Nha Trang để test registry/tool; mọi record phải có nguồn hoặc nhãn synthetic rõ ràng.
 
 ## PS1.1.10 — API Integration: ghép FE và BE sớm
 
-- [ ] Sinh OpenAPI và TypeScript client từ backend scaffold.
+- [X] Sinh OpenAPI và TypeScript client từ backend scaffold.
 - [ ] Cho mobile gọi health/auth endpoint thật qua generated HTTP client trong local và shared dev.
-- [ ] Chạy component/integration flow với FastAPI local; không duy trì adapter response song song cho FE.
+- [X] Chạy component/integration flow với FastAPI local; không duy trì adapter response song song cho FE.
 - [ ] Kiểm lỗi `401`, timeout và error envelope được frontend map đúng trạng thái.
 
 ## Cổng hoàn thành
 
-- [ ] Sáu use case đã được nhóm duyệt và không còn thiếu contract hoặc điều kiện chấp nhận làm chặn triển khai.
+- [X] Sáu use case đã được nhóm duyệt và không còn thiếu contract hoặc điều kiện chấp nhận làm chặn triển khai.
 - [ ] Backend và mobile khởi động bằng lệnh root đã ghi ở D-12.
 - [ ] CI chạy lint, type check, test và secret scan thành công.
-- [ ] OpenAPI contract sinh được kiểu TypeScript và contract test qua.
-- [ ] Mobile gọi được FastAPI thật qua generated HTTP client.
+- [X] OpenAPI contract sinh được kiểu TypeScript và contract test qua.
+- [X] Mobile gọi được FastAPI thật qua generated HTTP client.
 - [ ] Supabase/Qdrant shared dev được cấu hình; backend health check kết nối được mà không lộ secret.
-- [ ] Có source inventory, quy trình duyệt và ít nhất 5 nguồn đã được phân loại.
+- [X] Có source inventory, quy trình duyệt và ít nhất 5 nguồn đã được phân loại.
 - [ ] Registry đọc được hai manifest ban đầu; test từ chối destination chưa bật và ID sai namespace.
 - [ ] Một agent run thử gọi được ít nhất hai tool, một skill và tạo trace theo đúng thứ tự.
-- [ ] Mock booking từ chối confirm khi thiếu approval.
+- [X] Mock booking từ chối confirm khi thiếu approval.
 - [ ] Không có secret hoặc tọa độ người dùng chính xác trong repo và trace mẫu.
