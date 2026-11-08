@@ -39,18 +39,27 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Mục đích | Lệnh đã kiểm chứng |
 | --- | --- |
 | Cài backend | `cd apps/backend && uv sync --locked` |
-| Test backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests -v` |
+| Format backend | `cd apps/backend && uv run --locked ruff format --check .` (sửa: `uv run --locked ruff format .`) |
+| Lint backend | `cd apps/backend && uv run --locked ruff check .` (sửa: `uv run --locked ruff check --fix .`) |
+| Type check backend | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
+| Test unit backend | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations` |
+| Test integration backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
+| Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
+| Lint mobile | `cd apps/mobile && bun run lint` (sửa: `bun run lint:fix`) |
+| Type check mobile | `cd apps/mobile && bun run typecheck` |
 | Kiểm contract sinh mã | `cd apps/mobile && bun run api:check-generated` |
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
+| Khởi động mobile app | `cd apps/mobile && bun run start` |
+| Quét secret | `./scripts/check-secrets.sh` |
+| Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration) |
+| Khởi động đồng thời dev | `./scripts/run-dev.sh` |
 
 Các nhóm lệnh còn lại cần chốt theo contract sau:
 
 | Mục đích | Contract cần chốt |
 | --- | --- |
-| Chạy dev | Một lệnh khởi động app, backend và mock cần thiết |
-| Lint/format | Lệnh kiểm không tự che lỗi; lệnh sửa nếu có |
 | Eval | Một lệnh chạy toàn bộ eval, tự khởi động mock và xuất kết quả có cấu trúc |
 | Build | Một lệnh tạo bản build chạy được |
 

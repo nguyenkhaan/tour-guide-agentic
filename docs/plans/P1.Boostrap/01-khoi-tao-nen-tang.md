@@ -75,15 +75,15 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.6 — QA: thiết lập chất lượng và CI
 
-- [ ] Cấu hình formatter, linter, type checker và test runner cho Python.
-- [ ] Cấu hình formatter, linter, type checker và test runner cho TypeScript/React Native.
-- [ ] Tạo pipeline CI chạy kiểm tra backend, mobile và kiểm tra secret trên mọi pull request.
-- [ ] Đảm bảo CI dừng với exit code khác 0 khi một bước lint, type check hoặc test lỗi.
+- [X] Cấu hình formatter, linter, type checker và test runner cho Python.
+- [X] Cấu hình formatter, linter, type checker và test runner cho TypeScript/React Native.
+- [X] Tạo pipeline CI chạy kiểm tra backend, mobile và kiểm tra secret trên mọi pull request.
+- [X] Đảm bảo CI dừng với exit code khác 0 khi một bước lint, type check hoặc test lỗi.
 - [X] Thêm test smoke gọi health check FastAPI.
 - [X] Thêm test smoke render màn hình status của mobile.
 - [X] Thêm contract check sinh TypeScript type từ OpenAPI và fail khi generated file chưa được cập nhật.
-- [ ] Viết README root mô tả cách cài, chạy dev, test, lint, eval và build bằng lệnh thật.
-- [ ] Chạy từng lệnh từ root repo trên môi trường sạch/CI, kiểm tra khả năng chạy local, sau đó cập nhật D-12 bằng đúng lệnh đã chạy thành công.
+- [X] Viết README root mô tả cách cài, chạy dev, test, lint, eval và build bằng lệnh thật.
+- [X] Chạy từng lệnh từ root repo trên môi trường sạch/CI, kiểm tra khả năng chạy local, sau đó cập nhật D-12 bằng đúng lệnh đã chạy thành công.
 
 ## PS1.1.8 — Backend: dựng harness tối thiểu
 
@@ -117,8 +117,8 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 ## Cổng hoàn thành
 
 - [X] Sáu use case đã được nhóm duyệt và không còn thiếu contract hoặc điều kiện chấp nhận làm chặn triển khai.
-- [ ] Backend và mobile khởi động bằng lệnh root đã ghi ở D-12.
-- [ ] CI chạy lint, type check, test và secret scan thành công.
+- [X] Backend và mobile khởi động bằng lệnh root đã ghi ở D-12.
+- [X] CI chạy lint, type check, test và secret scan thành công.
 - [X] OpenAPI contract sinh được kiểu TypeScript và contract test qua.
 - [X] Mobile gọi được FastAPI thật qua generated HTTP client.
 - [ ] Supabase/Qdrant shared dev được cấu hình; backend health check kết nối được mà không lộ secret.
