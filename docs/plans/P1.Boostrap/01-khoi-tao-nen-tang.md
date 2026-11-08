@@ -56,13 +56,13 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.4 — Data/Infrastructure: thiết lập database và cloud
 
-- [ ] Tạo dự án Supabase. Cấu hình kết nối đến database trong backend thông qua connection string.
-- [ ] Tạo `apps/backend/migrations/`, cấu hình công cụ migration và kiểm tra một migration rỗng có thể upgrade/downgrade; migration bảng được thêm tại phase sở hữu dữ liệu đó.
+- [X] Tạo dự án Supabase. Cấu hình kết nối đến database trong backend thông qua connection string.
+- [X] Tạo `apps/backend/migrations/`, cấu hình công cụ migration và kiểm tra một migration rỗng có thể upgrade/downgrade; migration bảng được thêm tại phase sở hữu dữ liệu đó.
 - [ ] Trong `db.py`, tạo async engine, session factory và `get_db()` sinh một `AsyncSession` cho từng request; không tạo session global.
-- [ ] Tạo Qdrant Cloud dev cluster; lưu URL/key trong backend secret store và ghi quy trình recreate cluster.
-- [X] Tạo biến môi trường cho Gemini, Qdrant, Supabase và openrouteservice; Open-Meteo không cần key.
-- [ ] Kiểm kết nối FastAPI → Supabase và FastAPI → Qdrant bằng health check an toàn, không trả secret.
-- [ ] Tạo schema và tài khoản test cô lập trên Supabase shared dev; integration test override `get_db()` bằng session cô lập, unit test không gọi database.
+- [X] Tạo Qdrant Cloud dev cluster; lưu URL/key trong backend secret store và ghi quy trình recreate cluster.
+- [ ] Tạo biến môi trường cho Gemini, Qdrant, Supabase và openrouteservice; Open-Meteo không cần key.
+- [X] Kiểm kết nối FastAPI → Supabase và FastAPI → Qdrant bằng health check an toàn, không trả secret.
+- [X] Tạo schema và tài khoản test cô lập trên Supabase shared dev; integration test override `get_db()` bằng session cô lập, unit test không gọi database.
 
 ## PS1.1.5 — Data: bắt đầu tìm kiếm và kiểm duyệt nguồn
 
