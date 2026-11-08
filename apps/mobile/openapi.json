@@ -1,6 +1,28 @@
 {
   "components": {
     "schemas": {
+      "ComponentHealth": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ComponentHealth",
+        "type": "object"
+      },
       "ErrorEnvelope": {
         "properties": {
           "detail": {
@@ -42,6 +64,31 @@
           "message"
         ],
         "title": "LivenessResponse",
+        "type": "object"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/ComponentHealth"
+          },
+          "qdrant": {
+            "$ref": "#/components/schemas/ComponentHealth"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database",
+          "qdrant"
+        ],
+        "title": "ReadinessResponse",
         "type": "object"
       },
       "SessionResponse": {
@@ -133,6 +180,37 @@
           }
         },
         "summary": "Get Liveness",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/health/readiness": {
+      "get": {
+        "operationId": "get_readiness_api_health_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "All dependencies are healthy and ready"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "One or more dependencies are unavailable"
+          }
+        },
+        "summary": "Get Readiness",
         "tags": [
           "health"
         ]

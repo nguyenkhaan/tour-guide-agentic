@@ -1,0 +1,23 @@
+# Local development database for the backend. Not part of the deployed stack —
+# the deployed database stays Supabase Postgres (D-04). Host port 5433 is used
+# because 5432 is commonly taken by other local Postgres installations.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tour-guide-agent-db
+    environment:
+      POSTGRES_USER: tourguide
+      POSTGRES_PASSWORD: tourguide
+      POSTGRES_DB: tour_guide
+    ports:
+      - "5433:5432"
+    volumes:
+      - tour_guide_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tourguide -d tour_guide"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  tour_guide_pgdata:
