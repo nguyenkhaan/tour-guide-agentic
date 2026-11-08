@@ -11,4 +11,5 @@ echo "Khởi động Backend API trên cổng 4000..."
 echo "Khởi động Mobile Expo Bundler..."
 (cd "$REPO_ROOT/apps/mobile" && bun run start) &
 
-wait
+# Wait for the first process to exit, then trigger cleanup
+wait -n
