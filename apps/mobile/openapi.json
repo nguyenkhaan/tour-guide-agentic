@@ -3,6 +3,17 @@
     "schemas": {
       "ComponentHealth": {
         "properties": {
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -10,7 +21,8 @@
           "status": {
             "enum": [
               "ok",
-              "unavailable"
+              "unavailable",
+              "unconfigured"
             ],
             "title": "Status",
             "type": "string"
@@ -21,6 +33,51 @@
           "message"
         ],
         "title": "ComponentHealth",
+        "type": "object"
+      },
+      "DatabaseHealth": {
+        "properties": {
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "latest_migration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Migration"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "unconfigured"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "DatabaseHealth",
         "type": "object"
       },
       "ErrorEnvelope": {
@@ -68,8 +125,15 @@
       },
       "ReadinessResponse": {
         "properties": {
-          "database": {
+          "auth": {
             "$ref": "#/components/schemas/ComponentHealth"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseHealth"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
           },
           "qdrant": {
             "$ref": "#/components/schemas/ComponentHealth"
@@ -77,16 +141,29 @@
           "status": {
             "enum": [
               "ok",
+              "degraded",
               "unavailable"
             ],
             "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
             "type": "string"
           }
         },
         "required": [
           "status",
+          "timestamp",
+          "version",
+          "environment",
           "database",
-          "qdrant"
+          "qdrant",
+          "auth"
         ],
         "title": "ReadinessResponse",
         "type": "object"

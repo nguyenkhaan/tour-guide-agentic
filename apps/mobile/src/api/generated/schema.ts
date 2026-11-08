@@ -61,13 +61,29 @@ export interface components {
     schemas: {
         /** ComponentHealth */
         ComponentHealth: {
+            /** Latency Ms */
+            latency_ms?: number | null;
             /** Message */
             message: string;
             /**
              * Status
              * @enum {string}
              */
-            status: "ok" | "unavailable";
+            status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** DatabaseHealth */
+        DatabaseHealth: {
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latest Migration */
+            latest_migration?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "unavailable" | "unconfigured";
         };
         /** ErrorEnvelope */
         ErrorEnvelope: {
@@ -94,13 +110,20 @@ export interface components {
         };
         /** ReadinessResponse */
         ReadinessResponse: {
-            database: components["schemas"]["ComponentHealth"];
+            auth: components["schemas"]["ComponentHealth"];
+            database: components["schemas"]["DatabaseHealth"];
+            /** Environment */
+            environment: string;
             qdrant: components["schemas"]["ComponentHealth"];
             /**
              * Status
              * @enum {string}
              */
-            status: "ok" | "unavailable";
+            status: "ok" | "degraded" | "unavailable";
+            /** Timestamp */
+            timestamp: string;
+            /** Version */
+            version: string;
         };
         /** SessionResponse */
         SessionResponse: {

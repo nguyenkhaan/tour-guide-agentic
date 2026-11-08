@@ -16,6 +16,7 @@ class Settings:
     qdrant_api_key: str | None = None
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
+    app_env: str = "development"
 
 
 def get_settings() -> Settings:
@@ -35,4 +36,5 @@ def get_settings() -> Settings:
         test_db_schema=getenv("TEST_DB_SCHEMA", "integration_test"),
         qdrant_url=getenv("QDRANT_URL") or None,
         qdrant_api_key=getenv("QDRANT_API_KEY") or None,
+        app_env=getenv("APP_ENV") or getenv("ENVIRONMENT") or "development",
     )

@@ -9,11 +9,20 @@ class LivenessResponse(BaseModel):
 
 
 class ComponentHealth(BaseModel):
-    status: Literal["ok", "unavailable"]
+    status: Literal["ok", "unavailable", "unconfigured"]
     message: str
+    latency_ms: float | None = None
+
+
+class DatabaseHealth(ComponentHealth):
+    latest_migration: str | None = None
 
 
 class ReadinessResponse(BaseModel):
-    status: Literal["ok", "unavailable"]
-    database: ComponentHealth
+    status: Literal["ok", "degraded", "unavailable"]
+    timestamp: str
+    version: str
+    environment: str
+    database: DatabaseHealth
     qdrant: ComponentHealth
+    auth: ComponentHealth
