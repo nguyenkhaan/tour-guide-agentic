@@ -10,12 +10,12 @@
 
 ## Kế hoạch triển khai theo dependency
 
-| Luồng | Công việc | Mốc đồng bộ |
-| --- | --- | --- |
-| Backend | Intake agent, rule, endpoint, persistence và trace | Endpoint UC-01 và OpenAPI gọi được trước khi FE tích hợp |
-| Frontend | Form/chat và profile review tích hợp endpoint UC-01 đã chạy được | Generated client được sinh sau khi OpenAPI khóa |
-| Data/Infrastructure | Dữ liệu seed, nguồn được duyệt, Supabase migration và provider config | Cùng fixture ID với BE/FE/eval |
-| QA/API Integration | ≥15 fixture, contract test, E2E và trace checker | Chạy hằng ngày, không chờ cuối tuần |
+| Luồng              | Công việc                                                                   | Mốc đồng bộ                                                   |
+| ------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Backend             | Intake agent, rule, endpoint, persistence và trace                           | Endpoint UC-01 và OpenAPI gọi được trước khi FE tích hợp |
+| Frontend            | Form/chat và profile review tích hợp endpoint UC-01 đã chạy được     | Generated client được sinh sau khi OpenAPI khóa               |
+| Data/Infrastructure | Dữ liệu seed, nguồn được duyệt, Supabase migration và provider config | Cùng fixture ID với BE/FE/eval                                  |
+| QA/API Integration  | ≥15 fixture, contract test, E2E và trace checker                            | Chạy hằng ngày, không chờ cuối tuần                        |
 
 ## PS1.2.1 — Hoàn thiện DTO, schema và fixture UC-01
 
@@ -25,7 +25,6 @@
 - [ ] Viết test cho yêu cầu thiếu ngày/ngân sách và nhánh `route=ask_user`.
 - [ ] Viết test cho số ngày mâu thuẫn, nhóm quá 6 người và chuyến quá 5 ngày.
 - [ ] Viết test cho điểm đến ngoài phạm vi và nhánh `route=unsupported`.
-- [ ] Viết test registry tạm tắt một địa điểm và không làm thay đổi contract `unsupported`.
 - [ ] Viết test cho tiếng Việt, tiếng Anh và tên riêng có dấu.
 - [ ] Tạo ít nhất 15 fixture yêu cầu chuyến đi có gold constraints; chọn tối thiểu 10 case làm cổng P1.
 - [ ] Đảm bảo agent chỉ nhận input, không đọc gold constraints.
