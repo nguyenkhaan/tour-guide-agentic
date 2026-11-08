@@ -13,7 +13,9 @@ BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(beare
 
 def get_authenticated_subject(credentials: BearerCredentials) -> str:
     if credentials is None or credentials.scheme.lower() != "bearer":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
 
     settings = get_settings()
     if (
@@ -40,5 +42,7 @@ def get_authenticated_subject(credentials: BearerCredentials) -> str:
 
     subject = payload.get("sub")
     if not isinstance(subject, str) or not subject.strip():
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
     return subject

@@ -1,7 +1,7 @@
 import re
-from typing import Any
 
 from qdrant_client import QdrantClient
+
 from src.configs.setting import Settings, get_settings
 
 
@@ -9,7 +9,7 @@ def get_qdrant_client(settings: Settings | None = None) -> QdrantClient:
     cfg = settings or get_settings()
     if not cfg.qdrant_url:
         raise ValueError("QDRANT_URL is not configured")
-    return QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key, timeout=5.0)
+    return QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key, timeout=5)
 
 
 def _redact_message(msg: str, secret: str | None = None) -> str:

@@ -3,6 +3,7 @@ import unittest
 
 import jwt
 from fastapi.testclient import TestClient
+
 from src.app import app
 
 
@@ -23,10 +24,9 @@ class AppTestCase(unittest.TestCase):
     def test_liveness_response_is_documented_in_openapi(self) -> None:
         schema = self.client.get("/openapi.json").json()
         self.assertIn("/api/health/liveness", schema["paths"])
-        response_schema = (
-            schema["paths"]["/api/health/liveness"]["get"]["responses"]["200"]
-            ["content"]["application/json"]["schema"]
-        )
+        response_schema = schema["paths"]["/api/health/liveness"]["get"]["responses"]["200"][
+            "content"
+        ]["application/json"]["schema"]
 
         self.assertEqual(response_schema["$ref"], "#/components/schemas/LivenessResponse")
 

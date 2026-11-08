@@ -21,8 +21,7 @@ class MemoryItemModel(Base):
             name="ck_memory_scope",
         ),
         CheckConstraint(
-            "(sensitivity = 'normal') OR "
-            "(sensitivity = 'sensitive' AND consent_at IS NOT NULL)",
+            "(sensitivity = 'normal') OR (sensitivity = 'sensitive' AND consent_at IS NOT NULL)",
             name="ck_memory_sensitivity",
         ),
         CheckConstraint(

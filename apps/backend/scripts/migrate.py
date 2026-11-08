@@ -1,8 +1,8 @@
 import argparse
 import asyncio
 import logging
-from pathlib import Path
 import sys
+from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -26,7 +26,11 @@ async def run_async_command(args: argparse.Namespace) -> int:
 
     engine = get_engine()
     migrations_dir = BACKEND_ROOT / "migrations"
-    schema = getattr(args, "schema", None) or settings.test_db_schema if hasattr(args, "schema") else None
+    schema = (
+        getattr(args, "schema", None) or settings.test_db_schema
+        if hasattr(args, "schema")
+        else None
+    )
 
     runner = MigrationRunner(
         engine=engine,
@@ -51,7 +55,9 @@ async def run_async_command(args: argparse.Namespace) -> int:
             target = getattr(args, "target", None)
             applied = await runner.upgrade(target_version=target)
             if applied:
-                logger.info("Successfully applied %d migration(s): %s", len(applied), ", ".join(applied))
+                logger.info(
+                    "Successfully applied %d migration(s): %s", len(applied), ", ".join(applied)
+                )
             else:
                 logger.info("Database is already up to date.")
             return 0
@@ -61,7 +67,11 @@ async def run_async_command(args: argparse.Namespace) -> int:
             target = getattr(args, "target", None)
             rolled_back = await runner.downgrade(steps=steps, target_version=target)
             if rolled_back:
-                logger.info("Successfully rolled back %d migration(s): %s", len(rolled_back), ", ".join(rolled_back))
+                logger.info(
+                    "Successfully rolled back %d migration(s): %s",
+                    len(rolled_back),
+                    ", ".join(rolled_back),
+                )
             else:
                 logger.info("No migrations were rolled back.")
             return 0
@@ -85,13 +95,19 @@ def main_cli(argv: list[str] | None = None) -> int:
 
     # upgrade
     upgrade_parser = subparsers.add_parser("upgrade", help="Apply pending migrations")
-    upgrade_parser.add_argument("--target", help="Target migration version to upgrade to", default=None)
+    upgrade_parser.add_argument(
+        "--target", help="Target migration version to upgrade to", default=None
+    )
     upgrade_parser.add_argument("--schema", help="Target database schema name", default=None)
 
     # downgrade
     downgrade_parser = subparsers.add_parser("downgrade", help="Rollback applied migrations")
-    downgrade_parser.add_argument("--steps", type=int, help="Number of migrations to rollback", default=1)
-    downgrade_parser.add_argument("--target", help="Target migration version to rollback to", default=None)
+    downgrade_parser.add_argument(
+        "--steps", type=int, help="Number of migrations to rollback", default=1
+    )
+    downgrade_parser.add_argument(
+        "--target", help="Target migration version to rollback to", default=None
+    )
     downgrade_parser.add_argument("--schema", help="Target database schema name", default=None)
 
     args = parser.parse_args(argv)

@@ -1,5 +1,6 @@
-from datetime import UTC, datetime
 import time
+from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Response, status
 from sqlalchemy import text
@@ -42,7 +43,10 @@ async def _get_latest_migration() -> str | None:
     response_model=ReadinessResponse,
     responses={
         200: {"description": "All dependencies are healthy and ready"},
-        503: {"description": "One or more dependencies are unavailable", "model": ReadinessResponse},
+        503: {
+            "description": "One or more dependencies are unavailable",
+            "model": ReadinessResponse,
+        },
     },
 )
 async def get_readiness(response: Response) -> ReadinessResponse:
@@ -77,6 +81,7 @@ async def get_readiness(response: Response) -> ReadinessResponse:
 
     # 3. Auth configuration check
     jwt_secret = settings.jwt_secret
+    auth_status: Literal["ok", "unavailable", "unconfigured"]
     if not jwt_secret:
         auth_status = "unconfigured"
         auth_msg = "JWT_SECRET is not configured"
@@ -97,6 +102,7 @@ async def get_readiness(response: Response) -> ReadinessResponse:
 
     # 4. Overall status calculation
     all_ok = db_ok and qdrant_ok and auth_ok
+    overall_status: Literal["ok", "degraded", "unavailable"]
     if not all_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         if not db_ok or not qdrant_ok:

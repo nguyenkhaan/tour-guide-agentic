@@ -1,5 +1,5 @@
-from datetime import UTC, datetime
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -84,7 +84,10 @@ class RunRetentionScriptTestCase(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("scripts.run_retention.get_sessionmaker", return_value=lambda: mock_session),
-            patch("scripts.run_retention.purge_expired_records", AsyncMock(return_value=expected_summary)),
+            patch(
+                "scripts.run_retention.purge_expired_records",
+                AsyncMock(return_value=expected_summary),
+            ),
         ):
             code = await run()
 
@@ -128,7 +131,10 @@ class RunRetentionScriptTestCase(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch("scripts.run_retention.get_sessionmaker", return_value=lambda: mock_session),
-            patch("scripts.run_retention.purge_expired_records", AsyncMock(return_value=expected_summary)),
+            patch(
+                "scripts.run_retention.purge_expired_records",
+                AsyncMock(return_value=expected_summary),
+            ),
         ):
             code = await run()
 

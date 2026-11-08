@@ -1,5 +1,5 @@
-from collections.abc import AsyncIterator
 import unittest
+from collections.abc import AsyncIterator
 
 import jwt
 from sqlalchemy import text
@@ -33,7 +33,7 @@ class IsolatedSupabaseIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
         row = res.fetchone()
         if not row:
             raise RuntimeError("SAFETY ABORT: Failed to verify current database schema.")
-        schema, user = row[0], row[1]
+        schema, _user = row[0], row[1]
         if schema != self.expected_schema:
             raise RuntimeError(
                 f"SAFETY ABORT: Current schema is {schema!r}, expected {self.expected_schema!r}. "

@@ -1,14 +1,13 @@
 """Deterministic HTTP mocks for local tests and fault-injection demos."""
 
 import asyncio
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.tools.destination_registry import DestinationRegistry
-
 
 router = APIRouter(prefix="/mock", tags=["local-mocks"], include_in_schema=False)
 registry = DestinationRegistry.default()
@@ -119,7 +118,9 @@ async def booking_hold(request: HoldRequest) -> JSONResponse:
     if not supported_destination(request.destination_id):
         return error_response(404, "DESTINATION_NOT_FOUND", "Destination is not in the registry")
     if not request.option_id.startswith(f"{request.destination_id}:"):
-        return error_response(422, "DESTINATION_MISMATCH", "Option belongs to a different destination")
+        return error_response(
+            422, "DESTINATION_MISMATCH", "Option belongs to a different destination"
+        )
     return JSONResponse(
         status_code=201,
         content={
@@ -133,7 +134,9 @@ async def booking_hold(request: HoldRequest) -> JSONResponse:
 
 def approval_required(request: ApprovalRequest) -> JSONResponse | None:
     if not request.approval_id or not request.approval_id.strip():
-        return error_response(403, "APPROVAL_REQUIRED", "approval_id is required for this operation")
+        return error_response(
+            403, "APPROVAL_REQUIRED", "approval_id is required for this operation"
+        )
     return None
 
 

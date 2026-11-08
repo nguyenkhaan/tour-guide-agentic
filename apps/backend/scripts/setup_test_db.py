@@ -1,10 +1,9 @@
 import asyncio
 import logging
-import os
-from pathlib import Path
 import re
 import secrets
 import sys
+from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -108,7 +107,7 @@ def _update_env_file(test_db_url: str, schema_name: str = "integration_test") ->
         return
 
     content = env_path.read_text(encoding="utf-8")
-    
+
     # Update or append TEST_DATABASE_URL
     if re.search(r"^TEST_DATABASE_URL=.*$", content, flags=re.MULTILINE):
         content = re.sub(
@@ -168,19 +167,29 @@ async def setup_test_db() -> int:
             # 4. Grant privileges on integration_test to app_test_role
             await conn.execute(text("GRANT ALL ON SCHEMA integration_test TO app_test_role;"))
             await conn.execute(
-                text("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA integration_test TO app_test_role;")
+                text(
+                    "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA integration_test TO app_test_role;"
+                )
             )
             await conn.execute(
-                text("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA integration_test TO app_test_role;")
+                text(
+                    "GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA integration_test TO app_test_role;"
+                )
             )
             await conn.execute(
-                text("GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA integration_test TO app_test_role;")
+                text(
+                    "GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA integration_test TO app_test_role;"
+                )
             )
             await conn.execute(
-                text("ALTER DEFAULT PRIVILEGES IN SCHEMA integration_test GRANT ALL PRIVILEGES ON TABLES TO app_test_role;")
+                text(
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA integration_test GRANT ALL PRIVILEGES ON TABLES TO app_test_role;"
+                )
             )
             await conn.commit()
-            logger.info("Schema integration_test and role app_test_role successfully created and migrated.")
+            logger.info(
+                "Schema integration_test and role app_test_role successfully created and migrated."
+            )
 
         # 5. Update local .env
         _update_env_file(test_db_url, "integration_test")

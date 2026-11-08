@@ -1,14 +1,12 @@
-from datetime import UTC, datetime, timedelta
 import unittest
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from src.models import (
-    ApprovalRecordModel,
     MemoryItemModel,
-    TraceEventModel,
     TripStateModel,
 )
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
@@ -88,15 +86,23 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         # Query as user_alpha
         async with session_factory() as session:
             alpha_trips = (
-                await session.execute(
-                    select(TripStateModel).where(TripStateModel.user_id == user_alpha)
+                (
+                    await session.execute(
+                        select(TripStateModel).where(TripStateModel.user_id == user_alpha)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             alpha_memories = (
-                await session.execute(
-                    select(MemoryItemModel).where(MemoryItemModel.user_id == user_alpha)
+                (
+                    await session.execute(
+                        select(MemoryItemModel).where(MemoryItemModel.user_id == user_alpha)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
             self.assertEqual(len(alpha_trips), 1)
             self.assertEqual(alpha_trips[0].title, "Alpha Dalat Trip")
@@ -131,26 +137,34 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         async with session_factory() as session:
             # Query for nha-trang
             nha_trang_trips = (
-                await session.execute(
-                    select(TripStateModel).where(
-                        TripStateModel.user_id == user,
-                        TripStateModel.destination_id == "nha-trang",
+                (
+                    await session.execute(
+                        select(TripStateModel).where(
+                            TripStateModel.user_id == user,
+                            TripStateModel.destination_id == "nha-trang",
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
             # Zero records returned
             self.assertEqual(len(nha_trang_trips), 0)
 
             # Query for da-lat
             dalat_trips = (
-                await session.execute(
-                    select(TripStateModel).where(
-                        TripStateModel.user_id == user,
-                        TripStateModel.destination_id == "da-lat",
+                (
+                    await session.execute(
+                        select(TripStateModel).where(
+                            TripStateModel.user_id == user,
+                            TripStateModel.destination_id == "da-lat",
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             self.assertEqual(len(dalat_trips), 1)
             self.assertEqual(dalat_trips[0].destination_id, "da-lat")
 
@@ -242,9 +256,7 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         # Run retention purge with current UTC time
         async with session_factory() as session:
-            purge_res = await session.execute(
-                text("SELECT * FROM purge_expired_records(NOW());")
-            )
+            purge_res = await session.execute(text("SELECT * FROM purge_expired_records(NOW());"))
             summary = purge_res.mappings().one()
             await session.commit()
 
@@ -254,15 +266,23 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         # Verify records are gone
         async with session_factory() as session:
             trips = (
-                await session.execute(
-                    select(TripStateModel).where(TripStateModel.user_id == user)
+                (
+                    await session.execute(
+                        select(TripStateModel).where(TripStateModel.user_id == user)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             memories = (
-                await session.execute(
-                    select(MemoryItemModel).where(MemoryItemModel.user_id == user)
+                (
+                    await session.execute(
+                        select(MemoryItemModel).where(MemoryItemModel.user_id == user)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
             self.assertEqual(len(trips), 0)
             self.assertEqual(len(memories), 0)
