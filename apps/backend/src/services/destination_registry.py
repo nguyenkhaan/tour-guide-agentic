@@ -25,7 +25,13 @@ class DestinationRegistry:
             if manifest.destination_id in manifests:
                 raise ValueError("Duplicate destination_id")
             for field in ("poi_path", "restrictions_path", "sources_path", "corpus_path", "travel_matrix_path"):
-                self._resolve(path.parent, getattr(manifest, field))
+                resource = self._resolve(path.parent, getattr(manifest, field))
+                if not manifest.enabled:
+                    continue
+                if field in {"poi_path", "restrictions_path", "sources_path"} and not resource.is_file():
+                    raise ValueError(f"{field} must point to an existing file")
+                if field == "corpus_path" and not resource.is_dir():
+                    raise ValueError(f"{field} must point to an existing directory")
             manifests[manifest.destination_id] = manifest
             directories[manifest.destination_id] = path.parent
         if not manifests:

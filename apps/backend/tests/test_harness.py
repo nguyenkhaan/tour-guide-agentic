@@ -137,6 +137,35 @@ class DestinationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             DestinationRegistry(self.root / "absent")
 
+    def test_enabled_manifest_rejects_missing_or_wrong_type_resources(self):
+        path = self.root / "destinations/da-lat/manifest.yaml"
+        original = path.read_bytes()
+        for field, value in (
+            ("poi_path", "missing-pois.yaml"),
+            ("poi_path", "corpus/"),
+            ("restrictions_path", "missing-restrictions.yaml"),
+            ("sources_path", "missing-sources.yaml"),
+            ("corpus_path", "missing-corpus/"),
+            ("corpus_path", "pois.yaml"),
+        ):
+            with self.subTest(field=field, value=value):
+                path.write_bytes(original)
+                self.change_manifest(**{field: value})
+                with self.assertRaisesRegex(ValueError, field):
+                    DestinationRegistry(self.root)
+
+    def test_catalog_returns_safe_error_when_enabled_poi_file_is_missing(self):
+        self.change_manifest(poi_path="missing-pois.yaml")
+        with patch("src.api.routes.destinations.DestinationRegistry", lambda: DestinationRegistry(self.root)):
+            response = TestClient(app).get("/api/destinations")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["detail"], "Destination catalog is unavailable")
+
+    def test_current_manifests_remain_available(self):
+        registry = DestinationRegistry(self.root)
+        self.assertEqual([item.destination_id for item in registry.catalog()], ["da-lat", "nha-trang"])
+
     def test_openapi_catalog_contract(self):
         schema = app.openapi()
         responses = schema["paths"]["/api/destinations"]["get"]["responses"]

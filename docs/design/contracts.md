@@ -13,6 +13,8 @@ Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC đư�
 
 `DestinationManifest` tối thiểu gồm `destination_id`, `name_vi`, `name_en`, `enabled`, `timezone`, `bounds`, `schema_version`, `data_version`, `poi_path`, `restrictions_path`, `sources_path`, `corpus_path` và `travel_matrix_path`. `destination_id` dùng slug ổn định; lần đầu chỉ có `da-lat` và `nha-trang`. Workflow, tool, cache và API luôn nhận ID từ registry, không hard-code tên thành phố.
 
+Registry P1 kiểm tra mọi đường dẫn manifest nằm trong `data/`. Khi nạp manifest đang bật, registry yêu cầu `poi_path`, `restrictions_path` và `sources_path` trỏ tới file hiện có, còn `corpus_path` trỏ tới thư mục hiện có. Catalog trả `503` theo envelope lỗi chung nếu bước nạp thất bại. `travel_matrix_path` được kiểm tra phạm vi đường dẫn ở P1, còn file ma trận thuộc P2.1.
+
 ## Envelope lỗi HTTP và trạng thái UI
 
 Mọi lỗi HTTP trả cùng một cấu trúc:
