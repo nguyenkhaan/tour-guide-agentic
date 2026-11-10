@@ -92,3 +92,29 @@ uv run python -m unittest discover -s tests/integration -t . -p "test_*.py" -v
 # Setup / migrate isolated test schema and role on Supabase shared dev
 uv run python scripts/setup_test_db.py
 ```
+
+## Backend harness
+
+Harness P1 nằm trong `src/workflows/harness.py`. `create_harness` ở `src/workflows/harness_factory.py` nối registry, provider HTTP và trace sink cho service/workflow phía FastAPI. Truyền `RunContext` do server tạo, `AsyncSession` của request và subject đã được `get_authenticated_subject` xác thực; không truyền owner hoặc actor lấy từ body của client. Caller quản lý commit/rollback của use case.
+
+`src/services/destination_registry.py` đọc manifest thật trong `data/destinations/`. `GET /api/destinations` chỉ trả năm trường công khai của manifest đang bật; lỗi manifest trả envelope `503`. Việc catalog đọc được manifest không chứng nhận điểm đến đã vượt cổng dữ liệu/eval D-14. Registry cũ trong `src/tools/destination_registry.py` chỉ phục vụ fixture/mock và được giữ tương thích với eval hiện có.
+
+Tool gateway chỉ cấp `search_poi` và `get_weather_forecast`, có input/output schema và quyền đọc. Địa điểm phải khớp run context; POI phải đúng namespace. Giá/giờ chưa xác minh được giữ `null`. Reviewer không có booking, state-write hoặc memory-write. Nội dung bên ngoài không thể thêm quyền.
+
+Weather dùng Open-Meteo HTTPS thật, timeout 10 giây, tối đa một retry, cache 30 phút có khóa địa điểm/ngày/data version. Cache hết hạn không được dùng thay forecast. Tọa độ chỉ lấy từ bounds công khai của manifest; DTO không nhận vị trí người dùng. Ngày ngoài forecast horizon trả `unavailable`. Provider trả dữ liệu bất thường thì trả `invalid_data`. `Retry-After` quá 10 giây trả `unavailable` ngay, không retry sớm hơn thời gian provider yêu cầu.
+
+Gemini dùng model D-03, JSON Schema từ Pydantic và validate lại output trước khi trả. `GEMINI_API_KEY` chỉ đọc từ môi trường backend, gửi trong header HTTPS, không nằm trong URL/prompt/trace. Điền secret thật vào `.env` không được commit; `.env.example` không chứa secret thật. Phiên bản P1 chỉ nhận destination ID, POI ID và trạng thái weather; không nhận prompt tự do, PII, sức khỏe, memory riêng hay tọa độ. Usage lấy từ provider; thiếu usage giữ `null` và `token_source=unavailable`.
+
+Skill duy nhất được nạp là `skills/itinerary-planning/`, gồm `SKILL.md` và `contract.json`. Checker kiểm tên, mô tả, khi dùng, schema, bước làm, ràng buộc, ví dụ, final check và từ chối file script/nội dung thực thi. Skill P1 chuẩn bị POI và forecast, trả `requires_planner_validation`; chưa phải planner/validator UC-02.
+
+Mọi lần workflow gọi tool, skill hoặc model đều qua `Harness` để ghi event. Trace chỉ chứa metadata đã qua schema. Tên tool hoặc skill bị từ chối được ghi là `denied`. Cache provider dùng chung trong process và session database được cấp theo request.
+
+Repo đã có session database và migration cho bảng `trace_events`. Câu INSERT hiện tại của `DatabaseTraceSink` dùng `event_json`, còn migration dùng `payload` và yêu cầu `node` cùng `event_type` theo danh sách giá trị của bảng. Cần đồng bộ sink với schema trước khi dùng để ghi trace vào Supabase. Test hiện có dùng session giả để kiểm điều kiện chuyến đi còn hạn, khớp owner và destination, cùng thời hạn lưu trace 14 ngày. Việc ghi trace thật từ harness vào Supabase chưa được kiểm chứng.
+
+Test backend theo D-12, từ root chuyển vào `apps/backend/` rồi chạy:
+
+```powershell
+uv run --locked python -m unittest discover -s tests -v
+```
+
+Test dùng HTTP transport giả lập để bơm lỗi, không gọi cloud chung. Xem báo cáo `docs/reports/PS1.1.7-harness.md` và trace synthetic `docs/traces/PS1.1.7-harness-synthetic.jsonl`. `tzdata` được khóa vì Python Windows không có sẵn dữ liệu múi giờ IANA.

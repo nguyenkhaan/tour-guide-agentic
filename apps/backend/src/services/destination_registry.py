@@ -1,0 +1,66 @@
+from pathlib import Path
+from types import MappingProxyType
+
+import yaml
+
+from src.api.dtos.destination import DestinationManifest, DestinationSummary
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+
+
+class DestinationRegistry:
+    def __init__(self, data_root: Path = REPOSITORY_ROOT / "data") -> None:
+        self._root = data_root.resolve()
+        manifests = {}
+        directories = {}
+        for path in sorted((self._root / "destinations").glob("*/manifest.yaml")):
+            if not path.resolve().is_relative_to(self._root):
+                raise ValueError("Manifest path escapes data root")
+            manifest = DestinationManifest.model_validate(
+                yaml.safe_load(path.read_text(encoding="utf-8"))
+            )
+            if manifest.destination_id != path.parent.name:
+                raise ValueError("Manifest directory does not match destination_id")
+            if manifest.destination_id in manifests:
+                raise ValueError("Duplicate destination_id")
+            for field in ("poi_path", "restrictions_path", "sources_path", "corpus_path", "travel_matrix_path"):
+                resource = self._resolve(path.parent, getattr(manifest, field))
+                if not manifest.enabled:
+                    continue
+                if field in {"poi_path", "restrictions_path", "sources_path"} and not resource.is_file():
+                    raise ValueError(f"{field} must point to an existing file")
+                if field == "corpus_path" and not resource.is_dir():
+                    raise ValueError(f"{field} must point to an existing directory")
+            manifests[manifest.destination_id] = manifest
+            directories[manifest.destination_id] = path.parent
+        if not manifests:
+            raise ValueError("Destination manifests are unavailable")
+        self._manifests = MappingProxyType(manifests)
+        self._directories = MappingProxyType(directories)
+
+    def _resolve(self, directory: Path, value: str) -> Path:
+        path = (directory / value).resolve()
+        if not path.is_relative_to(self._root):
+            raise ValueError("Destination data path escapes data root")
+        return path
+
+    def get(self, destination_id: str) -> DestinationManifest:
+        manifest = self._manifests.get(destination_id)
+        if manifest is None or not manifest.enabled:
+            raise ValueError("Unsupported or disabled destination")
+        return manifest
+
+    def data_path(self, destination_id: str, field: str) -> Path:
+        if field not in {"poi_path", "restrictions_path", "sources_path", "corpus_path", "travel_matrix_path"}:
+            raise ValueError("Unknown destination data path")
+        manifest = self.get(destination_id)
+        return self._resolve(self._directories[destination_id], getattr(manifest, field))
+
+    def catalog(self) -> list[DestinationSummary]:
+        fields = DestinationSummary.model_fields
+        return [
+            DestinationSummary.model_validate(manifest.model_dump(include=set(fields)))
+            for manifest in self._manifests.values()
+            if manifest.enabled
+        ]

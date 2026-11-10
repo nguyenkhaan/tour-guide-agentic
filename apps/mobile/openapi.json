@@ -80,6 +80,60 @@
         "title": "DatabaseHealth",
         "type": "object"
       },
+      "DestinationCatalogResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DestinationCatalogResponse",
+        "type": "object"
+      },
+      "DestinationSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "data_version": {
+            "minLength": 1,
+            "title": "Data Version",
+            "type": "string"
+          },
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "name_en": {
+            "minLength": 1,
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_vi": {
+            "minLength": 1,
+            "title": "Name Vi",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination_id",
+          "name_vi",
+          "name_en",
+          "timezone",
+          "data_version"
+        ],
+        "title": "DestinationSummary",
+        "type": "object"
+      },
       "ErrorEnvelope": {
         "properties": {
           "detail": {
@@ -238,6 +292,37 @@
         "summary": "Get Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/destinations": {
+      "get": {
+        "operationId": "get_destinations_api_destinations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Get Destinations",
+        "tags": [
+          "destinations"
         ]
       }
     },
