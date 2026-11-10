@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RUN_INTEGRATION=false
+if [[ "${1:-}" == "--all" || "${1:-}" == "--integration" ]]; then
+    RUN_INTEGRATION=true
+fi
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+echo "=== [1/3] Quét rò rỉ Secret ==="
+./scripts/check-secrets.sh "$REPO_ROOT"
+
+echo "=== [2/3] Kiểm tra Backend ==="
+cd "$REPO_ROOT/apps/backend"
+echo "-> Ruff Format Check..."
+uv run --locked ruff format --check .
+echo "-> Ruff Lint Check..."
+uv run --locked ruff check .
+echo "-> Mypy Type Check..."
+uv run --locked mypy --explicit-package-bases src
+echo "-> Backend Unit Tests (offline)..."
+uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_harness
+
+if [ "$RUN_INTEGRATION" = true ]; then
+    echo "-> Backend Database Integration Tests..."
+    uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v
+fi
+
+echo "=== [3/3] Kiểm tra Mobile ==="
+cd "$REPO_ROOT/apps/mobile"
+echo "-> TypeScript Check..."
+bun run typecheck
+echo "-> ESLint Check..."
+bun run lint
+echo "-> OpenAPI Contract Drift Check..."
+bun run api:check-generated
+echo "-> Mobile Unit Tests..."
+bun run test
+
+if [ "$RUN_INTEGRATION" = true ]; then
+    echo "-> Mobile Integration Tests..."
+    bun run test:integration
+fi
+
+echo "✅ TOÀN BỘ CÁC BƯỚC CI ĐÃ THÀNH CÔNG!"

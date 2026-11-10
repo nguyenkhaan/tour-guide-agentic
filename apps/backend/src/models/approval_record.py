@@ -30,20 +30,14 @@ class ApprovalRecordModel(Base):
             ondelete="CASCADE",
             name="fk_approval_trip",
         ),
-        UniqueConstraint(
-            "user_id", "idempotency_key", name="uq_approval_idempotency"
-        ),
-        CheckConstraint(
-            "action IN ('confirm', 'cancel')", name="ck_approval_action"
-        ),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_approval_idempotency"),
+        CheckConstraint("action IN ('confirm', 'cancel')", name="ck_approval_action"),
         CheckConstraint(
             "(action = 'confirm' AND hold_id IS NOT NULL) OR "
             "(action = 'cancel' AND (booking_id IS NOT NULL OR hold_id IS NOT NULL))",
             name="ck_approval_target",
         ),
-        CheckConstraint(
-            "displayed_price_vnd >= 0", name="ck_approval_price_non_negative"
-        ),
+        CheckConstraint("displayed_price_vnd >= 0", name="ck_approval_price_non_negative"),
         CheckConstraint(
             "status IN ('pending', 'consumed', 'expired', 'revoked')",
             name="ck_approval_status",

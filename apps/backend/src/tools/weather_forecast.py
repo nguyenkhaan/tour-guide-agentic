@@ -8,13 +8,45 @@ from src.services.destination_registry import DestinationRegistry
 from src.tools.contracts import ToolError, WeatherHour, WeatherInput, WeatherOutput
 from src.tools.http_client import ProviderHttpClient
 
-
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
-WEATHER_CODES = frozenset({0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99})
+WEATHER_CODES = frozenset(
+    {
+        0,
+        1,
+        2,
+        3,
+        45,
+        48,
+        51,
+        53,
+        55,
+        56,
+        57,
+        61,
+        63,
+        65,
+        66,
+        67,
+        71,
+        73,
+        75,
+        77,
+        80,
+        81,
+        82,
+        85,
+        86,
+        95,
+        96,
+        99,
+    }
+)
 
 
 class WeatherForecast:
-    def __init__(self, destinations: DestinationRegistry, http: ProviderHttpClient, clock=monotonic) -> None:
+    def __init__(
+        self, destinations: DestinationRegistry, http: ProviderHttpClient, clock=monotonic
+    ) -> None:
         self._destinations = destinations
         self._http = http
         self._clock = clock
@@ -34,7 +66,10 @@ class WeatherForecast:
             return cached[1].model_copy(update={"cache_at": cached[1].fetched_at})
         bounds = destination.bounds
         payload = await self._http.request(
-            "GET", WEATHER_URL, source="open-meteo", params={
+            "GET",
+            WEATHER_URL,
+            source="open-meteo",
+            params={
                 "latitude": (bounds.north + bounds.south) / 2,
                 "longitude": (bounds.east + bounds.west) / 2,
                 "hourly": "temperature_2m,precipitation,weather_code",
@@ -46,27 +81,47 @@ class WeatherForecast:
         try:
             hourly = payload["hourly"]
             units = payload["hourly_units"]
-            if units["temperature_2m"] != "°C" or units["precipitation"] != "mm" or payload["timezone"] != destination.timezone:
+            if (
+                units["temperature_2m"] != "°C"
+                or units["precipitation"] != "mm"
+                or payload["timezone"] != destination.timezone
+            ):
                 raise ValueError("Invalid weather units or timezone")
-            arrays = [hourly[name] for name in ("time", "temperature_2m", "precipitation", "weather_code")]
+            arrays = [
+                hourly[name] for name in ("time", "temperature_2m", "precipitation", "weather_code")
+            ]
             if any(not isinstance(values, list) or len(values) != 24 for values in arrays):
                 raise ValueError("Invalid weather intervals")
             hours = []
-            for index, (time, temperature, precipitation, code) in enumerate(zip(*arrays, strict=True)):
+            for index, (time, temperature, precipitation, code) in enumerate(
+                zip(*arrays, strict=True)
+            ):
                 timestamp = datetime.fromisoformat(time)
-                expected = datetime.combine(request.date, datetime.min.time()) + timedelta(hours=index)
+                expected = datetime.combine(request.date, datetime.min.time()) + timedelta(
+                    hours=index
+                )
                 if timestamp != expected or code not in WEATHER_CODES or isinstance(code, bool):
                     raise ValueError("Invalid weather hour")
-                hours.append(WeatherHour(
-                    time=timestamp.replace(tzinfo=ZoneInfo(destination.timezone)),
-                    temperature_c=temperature, precipitation_mm=precipitation, weather_code=code,
-                ))
+                hours.append(
+                    WeatherHour(
+                        time=timestamp.replace(tzinfo=ZoneInfo(destination.timezone)),
+                        temperature_c=temperature,
+                        precipitation_mm=precipitation,
+                        weather_code=code,
+                    )
+                )
             result = WeatherOutput(
-                destination_id=request.destination_id, date=request.date,
-                fetched_at=datetime.now(UTC), hours=tuple(hours),
+                destination_id=request.destination_id,
+                date=request.date,
+                fetched_at=datetime.now(UTC),
+                hours=tuple(hours),
             )
         except (KeyError, ValueError, TypeError, ValidationError):
             raise ToolError("invalid_data", "open-meteo") from None
-        self._cache = {cache_key: value for cache_key, value in self._cache.items() if self._clock() - value[0] < 1800}
+        self._cache = {
+            cache_key: value
+            for cache_key, value in self._cache.items()
+            if self._clock() - value[0] < 1800
+        }
         self._cache[key] = (self._clock(), result)
         return result

@@ -1,14 +1,10 @@
-import asyncio
-from datetime import UTC, datetime
-from pathlib import Path
 import tempfile
 import unittest
+from datetime import datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from sqlalchemy import text
-
 from src.core.migrations import (
-    Migration,
     MigrationRunner,
     discover_migrations,
     split_sql_statements,
@@ -119,9 +115,7 @@ class MigrationRunnerLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         (self.migrations_dir / "0001_first.sql").write_text(
             "CREATE TABLE t1 (id INT);", encoding="utf-8"
         )
-        (self.migrations_dir / "0001_first.down.sql").write_text(
-            "DROP TABLE t1;", encoding="utf-8"
-        )
+        (self.migrations_dir / "0001_first.down.sql").write_text("DROP TABLE t1;", encoding="utf-8")
         (self.migrations_dir / "0002_empty.sql").write_text(
             "-- empty migration\nSELECT 1;", encoding="utf-8"
         )
@@ -218,7 +212,9 @@ class MigrationCliTestCase(unittest.TestCase):
     ) -> None:
         from scripts.migrate import main_cli
 
-        mock_get_settings.return_value.database_url = "postgresql+asyncpg://user:pass@localhost:5432/db"
+        mock_get_settings.return_value.database_url = (
+            "postgresql+asyncpg://user:pass@localhost:5432/db"
+        )
         mock_get_settings.return_value.test_db_schema = None
 
         mock_runner = MagicMock()
@@ -240,7 +236,9 @@ class MigrationCliTestCase(unittest.TestCase):
     ) -> None:
         from scripts.migrate import main_cli
 
-        mock_get_settings.return_value.database_url = "postgresql+asyncpg://user:pass@localhost:5432/db"
+        mock_get_settings.return_value.database_url = (
+            "postgresql+asyncpg://user:pass@localhost:5432/db"
+        )
         mock_get_settings.return_value.test_db_schema = None
 
         mock_runner = MagicMock()
@@ -262,7 +260,9 @@ class MigrationCliTestCase(unittest.TestCase):
     ) -> None:
         from scripts.migrate import main_cli
 
-        mock_get_settings.return_value.database_url = "postgresql+asyncpg://user:pass@localhost:5432/db"
+        mock_get_settings.return_value.database_url = (
+            "postgresql+asyncpg://user:pass@localhost:5432/db"
+        )
         mock_get_settings.return_value.test_db_schema = None
 
         mock_runner = MagicMock()

@@ -5,7 +5,6 @@ from src.api.dtos.destination import DestinationCatalogResponse
 from src.error_models import ErrorEnvelope
 from src.services.destination_registry import DestinationRegistry
 
-
 router = APIRouter(tags=["destinations"])
 
 

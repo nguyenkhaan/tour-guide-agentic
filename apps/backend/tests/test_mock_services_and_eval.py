@@ -10,7 +10,6 @@ from src.app import app
 from src.tools.destination_registry import DestinationRegistry
 from src.tools.weather_tool import WeatherTool
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -31,9 +30,7 @@ class MockServiceContractTests(unittest.TestCase):
         self.assertTrue(all(record["synthetic"] for record in registry.records))
 
     def test_weather_exposes_success_rate_limit_and_anomalous_faults(self) -> None:
-        success = self.client.get(
-            "/mock/weather/forecast", params={"destination_id": "da-lat"}
-        )
+        success = self.client.get("/mock/weather/forecast", params={"destination_id": "da-lat"})
         rate_limited = self.client.get(
             "/mock/weather/forecast",
             params={"destination_id": "da-lat", "scenario": "rate_limited"},
@@ -77,9 +74,7 @@ class MockServiceContractTests(unittest.TestCase):
         self.assertEqual(result["destination_id"], "nha-trang")
 
     def test_booking_requires_approval_to_confirm_or_cancel(self) -> None:
-        search = self.client.get(
-            "/mock/booking/search", params={"destination_id": "nha-trang"}
-        )
+        search = self.client.get("/mock/booking/search", params={"destination_id": "nha-trang"})
         option_id = search.json()["items"][0]["option_id"]
         hold = self.client.post(
             "/mock/booking/hold",
@@ -109,9 +104,7 @@ class MockServiceContractTests(unittest.TestCase):
 class EvalRunnerContractTests(unittest.TestCase):
     def test_all_public_fixture_records_are_explicitly_synthetic(self) -> None:
         fixture_document = json.loads(
-            (REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json").read_text(
-                encoding="utf-8"
-            )
+            (REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json").read_text(encoding="utf-8")
         )
         destination_document = json.loads(
             (REPOSITORY_ROOT / "evals" / "fixtures" / "destinations.json").read_text(

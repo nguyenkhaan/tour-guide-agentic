@@ -36,11 +36,7 @@ def normalize_database_url(raw_url: str) -> str:
     url = make_url(raw_url)
     if url.drivername in ("postgres", "postgresql"):
         url = url.set(drivername="postgresql+asyncpg")
-    query = {
-        key: value
-        for key, value in url.query.items()
-        if key not in ("sslmode", "pgbouncer")
-    }
+    query = {key: value for key, value in url.query.items() if key not in ("sslmode", "pgbouncer")}
     return url.set(query=query).render_as_string(hide_password=False)
 
 
@@ -80,9 +76,7 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         database_url = get_settings().database_url
         if not database_url:
-            raise RuntimeError(
-                "DATABASE_URL is not configured. Set it in the backend environment."
-            )
+            raise RuntimeError("DATABASE_URL is not configured. Set it in the backend environment.")
         _engine = create_async_engine(
             normalize_database_url(database_url),
             connect_args=build_connect_args(database_url),
@@ -165,4 +159,3 @@ async def check_database_connection(
     except Exception as exc:
         safe_msg = _redact_db_message(str(exc), password)
         return False, f"Database connection failed: {safe_msg}"
-

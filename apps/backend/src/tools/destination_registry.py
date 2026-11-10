@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "evals" / "fixtures" / "destinations.json"
 

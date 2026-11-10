@@ -1,8 +1,8 @@
+import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
-import logging
 from pathlib import Path
-import re
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -95,9 +95,8 @@ def discover_migrations(directory: Path) -> list[Migration]:
     migrations: list[Migration] = []
     for up_path in up_files:
         stem = up_path.stem
-        down_path = directory / f"{stem}.down.sql"
-        if not down_path.is_file():
-            down_path = None
+        candidate_down = directory / f"{stem}.down.sql"
+        down_path: Path | None = candidate_down if candidate_down.is_file() else None
 
         migrations.append(
             Migration(
@@ -200,7 +199,6 @@ class MigrationRunner:
         target_version: str | None = None,
     ) -> list[str]:
         migrations = discover_migrations(self.migrations_dir)
-        migrations_by_version = {m.version: m for m in migrations}
 
         rolled_back: list[str] = []
 
@@ -209,9 +207,7 @@ class MigrationRunner:
             applied = await self.get_applied_versions(conn)
 
             # Collect applied migrations in descending order of definition
-            applied_in_order = [
-                m for m in reversed(migrations) if m.version in applied
-            ]
+            applied_in_order = [m for m in reversed(migrations) if m.version in applied]
 
             to_rollback: list[Migration] = []
             if target_version is not None:

@@ -28,8 +28,7 @@ async def run() -> int:
         summary: PurgeSummary = await purge_expired_records(session)
         await session.commit()
         logger.info(
-            "retention purge completed successfully: "
-            "trips=%d memories=%d approvals=%d traces=%d",
+            "retention purge completed successfully: trips=%d memories=%d approvals=%d traces=%d",
             summary.purged_trips,
             summary.purged_memories,
             summary.purged_approvals,
