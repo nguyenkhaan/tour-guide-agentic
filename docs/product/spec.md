@@ -42,7 +42,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Format backend | `cd apps/backend && uv run --locked ruff format --check .` (sửa: `uv run --locked ruff format .`) |
 | Lint backend | `cd apps/backend && uv run --locked ruff check .` (sửa: `uv run --locked ruff check --fix .`) |
 | Type check backend | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
-| Test unit backend | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations` |
+| Test unit backend | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_harness` |
 | Test integration backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |

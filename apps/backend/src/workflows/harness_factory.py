@@ -14,7 +14,9 @@ from src.workflows.harness import Harness
 
 
 @lru_cache(maxsize=1)
-def get_harness_resources() -> tuple[DestinationRegistry, ToolRegistry, SkillRegistry, GeminiClient]:
+def get_harness_resources() -> tuple[
+    DestinationRegistry, ToolRegistry, SkillRegistry, GeminiClient
+]:
     destinations = DestinationRegistry()
     http = ProviderHttpClient()
     skills = SkillRegistry()
@@ -24,7 +26,10 @@ def get_harness_resources() -> tuple[DestinationRegistry, ToolRegistry, SkillReg
 
 
 def create_harness(
-    context: RunContext, session: AsyncSession, authenticated_subject: str, actor: Actor = "planner",
+    context: RunContext,
+    session: AsyncSession,
+    authenticated_subject: str,
+    actor: Actor = "planner",
 ) -> Harness:
     destinations, tools, skills, gemini = get_harness_resources()
     destinations.get(context.destination_id)

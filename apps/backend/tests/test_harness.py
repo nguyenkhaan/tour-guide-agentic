@@ -70,8 +70,10 @@ def make_harness(destination_id, handler, events, actor="planner"):
 
     return Harness(
         ToolRegistry(destinations, PoiSearch(destinations), weather),
-        SkillRegistry(), GeminiClient(http),
-        TraceRecorder(RunContext(trip_id=uuid4(), destination_id=destination_id), sink), actor,
+        SkillRegistry(),
+        GeminiClient(http),
+        TraceRecorder(RunContext(trip_id=uuid4(), destination_id=destination_id), sink),
+        actor,
     )
 
 
@@ -113,23 +115,35 @@ class DestinationTests(unittest.TestCase):
         self.addCleanup(app.dependency_overrides.clear)
         response = TestClient(app).get("/api/destinations")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json()["items"][0]), {"destination_id", "name_vi", "name_en", "timezone", "data_version"})
+        self.assertEqual(
+            set(response.json()["items"][0]),
+            {"destination_id", "name_vi", "name_en", "timezone", "data_version"},
+        )
 
     def test_invalid_namespace_timezone_bounds_and_escaping_paths_fail_closed(self):
         for update in (
-            {"destination_id": "other"}, {"timezone": "invalid/zone"},
+            {"destination_id": "other"},
+            {"timezone": "invalid/zone"},
             {"bounds": {"north": 0, "south": 1, "west": 0, "east": 1}},
-            {"poi_path": "../../../outside.yaml"}, {"enabled": "true"},
+            {"poi_path": "../../../outside.yaml"},
+            {"enabled": "true"},
         ):
             with self.subTest(update=update):
-                original = (self.root / "destinations/da-lat/manifest.yaml").read_text(encoding="utf-8")
+                original = (self.root / "destinations/da-lat/manifest.yaml").read_text(
+                    encoding="utf-8"
+                )
                 self.change_manifest(**update)
                 with self.assertRaises(ValueError):
                     DestinationRegistry(self.root)
-                (self.root / "destinations/da-lat/manifest.yaml").write_text(original, encoding="utf-8")
+                (self.root / "destinations/da-lat/manifest.yaml").write_text(
+                    original, encoding="utf-8"
+                )
 
     def test_missing_or_malformed_manifests_return_safe_unavailable(self):
-        with patch("src.api.routes.destinations.DestinationRegistry", side_effect=yaml.YAMLError("private-value")):
+        with patch(
+            "src.api.routes.destinations.DestinationRegistry",
+            side_effect=yaml.YAMLError("private-value"),
+        ):
             response = TestClient(app).get("/api/destinations")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
@@ -156,7 +170,10 @@ class DestinationTests(unittest.TestCase):
 
     def test_catalog_returns_safe_error_when_enabled_poi_file_is_missing(self):
         self.change_manifest(poi_path="missing-pois.yaml")
-        with patch("src.api.routes.destinations.DestinationRegistry", lambda: DestinationRegistry(self.root)):
+        with patch(
+            "src.api.routes.destinations.DestinationRegistry",
+            lambda: DestinationRegistry(self.root),
+        ):
             response = TestClient(app).get("/api/destinations")
 
         self.assertEqual(response.status_code, 503)
@@ -164,13 +181,21 @@ class DestinationTests(unittest.TestCase):
 
     def test_current_manifests_remain_available(self):
         registry = DestinationRegistry(self.root)
-        self.assertEqual([item.destination_id for item in registry.catalog()], ["da-lat", "nha-trang"])
+        self.assertEqual(
+            [item.destination_id for item in registry.catalog()], ["da-lat", "nha-trang"]
+        )
 
     def test_openapi_catalog_contract(self):
         schema = app.openapi()
         responses = schema["paths"]["/api/destinations"]["get"]["responses"]
-        self.assertEqual(responses["200"]["content"]["application/json"]["schema"]["$ref"], "#/components/schemas/DestinationCatalogResponse")
-        self.assertEqual(responses["503"]["content"]["application/json"]["schema"]["$ref"], "#/components/schemas/ErrorEnvelope")
+        self.assertEqual(
+            responses["200"]["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/DestinationCatalogResponse",
+        )
+        self.assertEqual(
+            responses["503"]["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/ErrorEnvelope",
+        )
 
 
 class PoiTests(unittest.IsolatedAsyncioTestCase):
@@ -186,14 +211,26 @@ class PoiTests(unittest.IsolatedAsyncioTestCase):
         for destination_id in ("da-lat", "nha-trang"):
             result = await search(SearchPoiInput(destination_id=destination_id, limit=2))
             self.assertLessEqual(len(result.items), 2)
-            self.assertTrue(all(item.destination_id == destination_id and item.poi_id.startswith(destination_id + ":poi:") for item in result.items))
-        self.assertEqual((await search(SearchPoiInput(destination_id="da-lat", query="no-match-xyz"))).items, ())
+            self.assertTrue(
+                all(
+                    item.destination_id == destination_id
+                    and item.poi_id.startswith(destination_id + ":poi:")
+                    for item in result.items
+                )
+            )
+        self.assertEqual(
+            (await search(SearchPoiInput(destination_id="da-lat", query="no-match-xyz"))).items, ()
+        )
         tagged = await search(SearchPoiInput(destination_id="da-lat", tags=("history",)))
         self.assertTrue(tagged.items)
         self.assertTrue(all("history" in item.tags for item in tagged.items))
 
     async def test_corrupt_cross_destination_seed_and_duplicate_ids_are_rejected(self):
-        for change in ({"destination_id": "nha-trang"}, {"poi_id": "nha-trang:poi:001"}, {"ticket_price_vnd": -1}):
+        for change in (
+            {"destination_id": "nha-trang"},
+            {"poi_id": "nha-trang:poi:001"},
+            {"ticket_price_vnd": -1},
+        ):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary) / "data"
                 shutil.copytree(REPOSITORY_ROOT / "data", root)
@@ -202,7 +239,9 @@ class PoiTests(unittest.IsolatedAsyncioTestCase):
                 document["pois"][0].update(change)
                 path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
                 with self.assertRaises(ToolError) as caught:
-                    await PoiSearch(DestinationRegistry(root))(SearchPoiInput(destination_id="da-lat"))
+                    await PoiSearch(DestinationRegistry(root))(
+                        SearchPoiInput(destination_id="da-lat")
+                    )
                 self.assertEqual(caught.exception.code, "invalid_data")
 
 
@@ -242,15 +281,26 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             sleep.assert_awaited_once_with(2)
 
     async def test_long_retry_after_returns_unavailable_without_early_retry(self):
-        handler = unittest.mock.Mock(return_value=httpx.Response(429, headers={"Retry-After": "60"}))
+        handler = unittest.mock.Mock(
+            return_value=httpx.Response(429, headers={"Retry-After": "60"})
+        )
         with self.assertRaises(ToolError):
-            await ProviderHttpClient(httpx.MockTransport(handler)).request("GET", WEATHER_URL, source="weather")
+            await ProviderHttpClient(httpx.MockTransport(handler)).request(
+                "GET", WEATHER_URL, source="weather"
+            )
         self.assertEqual(handler.call_count, 1)
 
     async def test_unallowlisted_urls_and_redirects_are_never_followed(self):
-        handler = unittest.mock.Mock(return_value=httpx.Response(302, headers={"Location": "http://localhost/private"}))
+        handler = unittest.mock.Mock(
+            return_value=httpx.Response(302, headers={"Location": "http://localhost/private"})
+        )
         http = ProviderHttpClient(httpx.MockTransport(handler))
-        for url in ("http://api.open-meteo.com/v1/forecast", "https://localhost/v1/forecast", WEATHER_URL + "?key=secret", "https://api.open-meteo.com/private"):
+        for url in (
+            "http://api.open-meteo.com/v1/forecast",
+            "https://localhost/v1/forecast",
+            WEATHER_URL + "?key=secret",
+            "https://api.open-meteo.com/private",
+        ):
             with self.assertRaises(ToolError) as caught:
                 await http.request("GET", url, source="weather")
             self.assertEqual(caught.exception.code, "permission_denied")
@@ -260,10 +310,16 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(handler.call_count, 1)
 
     async def test_nontransient_and_malformed_payload_do_not_retry(self):
-        for response in (httpx.Response(400, text="private"), httpx.Response(200, text="not-json"), httpx.Response(200, json=[])):
+        for response in (
+            httpx.Response(400, text="private"),
+            httpx.Response(200, text="not-json"),
+            httpx.Response(200, json=[]),
+        ):
             handler = unittest.mock.Mock(return_value=response)
             with self.assertRaises(ToolError):
-                await ProviderHttpClient(httpx.MockTransport(handler)).request("GET", WEATHER_URL, source="weather")
+                await ProviderHttpClient(httpx.MockTransport(handler)).request(
+                    "GET", WEATHER_URL, source="weather"
+                )
             self.assertEqual(handler.call_count, 1)
 
 
@@ -277,7 +333,11 @@ class WeatherTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.url.params["timezone"], "Asia/Ho_Chi_Minh")
             return httpx.Response(200, json=weather_payload())
 
-        weather = WeatherForecast(DestinationRegistry(), ProviderHttpClient(httpx.MockTransport(handler)), lambda: clock[0])
+        weather = WeatherForecast(
+            DestinationRegistry(),
+            ProviderHttpClient(httpx.MockTransport(handler)),
+            lambda: clock[0],
+        )
         request = WeatherInput(destination_id="da-lat", date=forecast_date())
         first = await weather(request)
         cached = await weather(request)
@@ -300,7 +360,11 @@ class WeatherTests(unittest.IsolatedAsyncioTestCase):
                 raise httpx.ReadTimeout("timeout", request=request)
             return httpx.Response(200, json=weather_payload())
 
-        weather = WeatherForecast(DestinationRegistry(), ProviderHttpClient(httpx.MockTransport(handler)), lambda: clock[0])
+        weather = WeatherForecast(
+            DestinationRegistry(),
+            ProviderHttpClient(httpx.MockTransport(handler)),
+            lambda: clock[0],
+        )
         request = WeatherInput(destination_id="da-lat", date=forecast_date())
         await weather(request)
         fail[0] = True
@@ -309,18 +373,35 @@ class WeatherTests(unittest.IsolatedAsyncioTestCase):
             await weather(request)
 
     async def test_anomalous_missing_units_duplicate_hours_and_partial_data_rejected(self):
-        for field, value in (("temperature_2m", [48] * 24), ("precipitation", [-1] * 24), ("weather_code", [True] * 24), ("weather_code", [4] * 24), ("time", ["2026-01-01T00:00"] * 24), ("temperature_2m", [22] * 23)):
+        for field, value in (
+            ("temperature_2m", [48] * 24),
+            ("precipitation", [-1] * 24),
+            ("weather_code", [True] * 24),
+            ("weather_code", [4] * 24),
+            ("time", ["2026-01-01T00:00"] * 24),
+            ("temperature_2m", [22] * 23),
+        ):
             payload = weather_payload()
             payload["hourly"][field] = value
-            weather = WeatherForecast(DestinationRegistry(), ProviderHttpClient(httpx.MockTransport(lambda request: httpx.Response(200, json=payload))))
+            weather = WeatherForecast(
+                DestinationRegistry(),
+                ProviderHttpClient(
+                    httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+                ),
+            )
             with self.subTest(field=field, value=value[0]), self.assertRaises(ToolError) as caught:
                 await weather(WeatherInput(destination_id="da-lat", date=forecast_date()))
             self.assertEqual(caught.exception.code, "invalid_data")
 
     async def test_unsupported_destinations_and_out_of_horizon_do_not_call_http(self):
         handler = unittest.mock.Mock()
-        weather = WeatherForecast(DestinationRegistry(), ProviderHttpClient(httpx.MockTransport(handler)))
-        for destination_id, day in (("other", forecast_date()), ("da-lat", forecast_date() + timedelta(days=16))):
+        weather = WeatherForecast(
+            DestinationRegistry(), ProviderHttpClient(httpx.MockTransport(handler))
+        )
+        for destination_id, day in (
+            ("other", forecast_date()),
+            ("da-lat", forecast_date() + timedelta(days=16)),
+        ):
             with self.assertRaises(ToolError):
                 await weather(WeatherInput(destination_id=destination_id, date=day))
         handler.assert_not_called()
@@ -328,7 +409,9 @@ class WeatherTests(unittest.IsolatedAsyncioTestCase):
 
 class GeminiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.facts = PublicModelInput(destination_id="da-lat", poi_ids=("da-lat:poi:001",), weather_status="available")
+        self.facts = PublicModelInput(
+            destination_id="da-lat", poi_ids=("da-lat:poi:001",), weather_status="available"
+        )
 
     async def test_schema_sent_secret_in_header_and_provider_usage_preserved(self):
         calls = []
@@ -336,28 +419,49 @@ class GeminiTests(unittest.IsolatedAsyncioTestCase):
         def handler(request):
             calls.append(request)
             body = json.loads(request.content)
-            self.assertEqual(body["generationConfig"]["responseJsonSchema"], SyntheticModelOutput.model_json_schema())
+            self.assertEqual(
+                body["generationConfig"]["responseJsonSchema"],
+                SyntheticModelOutput.model_json_schema(),
+            )
             self.assertEqual(request.headers["x-goog-api-key"], "synthetic-test-only")
             self.assertNotIn("synthetic-test-only", str(request.url) + request.content.decode())
             return httpx.Response(200, json=gemini_payload())
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "synthetic-test-only"}):
-            result = await GeminiClient(ProviderHttpClient(httpx.MockTransport(handler))).generate(self.facts, SyntheticModelOutput)
+            result = await GeminiClient(ProviderHttpClient(httpx.MockTransport(handler))).generate(
+                self.facts, SyntheticModelOutput
+            )
         self.assertTrue(result.output.ready_for_validation)
         self.assertEqual(result.input_tokens, 20)
         self.assertEqual(result.token_source, "provider")
         self.assertEqual(len(calls), 1)
 
     async def test_invalid_output_blocked_output_and_missing_usage(self):
-        for payload in (gemini_payload("not json"), gemini_payload('{"other":true}'), {"candidates": []}, {"candidates": ["unexpected"]}):
-            with self.subTest(payload=payload), patch.dict(os.environ, {"GEMINI_API_KEY": "synthetic-test-only"}):
+        for payload in (
+            gemini_payload("not json"),
+            gemini_payload('{"other":true}'),
+            {"candidates": []},
+            {"candidates": ["unexpected"]},
+        ):
+            with (
+                self.subTest(payload=payload),
+                patch.dict(os.environ, {"GEMINI_API_KEY": "synthetic-test-only"}),
+            ):
                 with self.assertRaises(ToolError) as caught:
-                    await GeminiClient(ProviderHttpClient(httpx.MockTransport(lambda request: httpx.Response(200, json=payload)))).generate(self.facts, SyntheticModelOutput)
+                    await GeminiClient(
+                        ProviderHttpClient(
+                            httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+                        )
+                    ).generate(self.facts, SyntheticModelOutput)
                 self.assertEqual(caught.exception.code, "invalid_data")
         payload = gemini_payload()
         del payload["usageMetadata"]
         with patch.dict(os.environ, {"GEMINI_API_KEY": "synthetic-test-only"}):
-            result = await GeminiClient(ProviderHttpClient(httpx.MockTransport(lambda request: httpx.Response(200, json=payload)))).generate(self.facts, SyntheticModelOutput)
+            result = await GeminiClient(
+                ProviderHttpClient(
+                    httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+                )
+            ).generate(self.facts, SyntheticModelOutput)
         self.assertIsNone(result.input_tokens)
         self.assertEqual(result.token_source, "unavailable")
 
@@ -368,11 +472,15 @@ class GeminiTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ToolError):
                 await client.generate(self.facts, SyntheticModelOutput)
         with self.assertRaises(ValidationError):
-            PublicModelInput(destination_id="da-lat", poi_ids=(), weather_status="available", health="private")
+            PublicModelInput(
+                destination_id="da-lat", poi_ids=(), weather_status="available", health="private"
+            )
         with patch.dict(os.environ, {"GEMINI_API_KEY": "synthetic-test-only"}):
             for poi_id in ("nha-trang:poi:001", "da-lat:poi:001\nprivate-health"):
                 with self.assertRaises(ToolError):
-                    await client.generate(self.facts.model_copy(update={"poi_ids": (poi_id,)}), SyntheticModelOutput)
+                    await client.generate(
+                        self.facts.model_copy(update={"poi_ids": (poi_id,)}), SyntheticModelOutput
+                    )
         handler.assert_not_called()
 
 
@@ -393,11 +501,17 @@ class SkillTests(unittest.TestCase):
                 shutil.copytree(REPOSITORY_ROOT / "skills/itinerary-planning", directory)
                 path = directory / "SKILL.md"
                 if scenario == "missing_section":
-                    path.write_text(path.read_text(encoding="utf-8").replace("## Final check", "## Missing"), encoding="utf-8")
+                    path.write_text(
+                        path.read_text(encoding="utf-8").replace("## Final check", "## Missing"),
+                        encoding="utf-8",
+                    )
                 elif scenario == "script":
                     (directory / "run.py").write_text("pass", encoding="utf-8")
                 elif scenario == "executable":
-                    path.write_text(path.read_text(encoding="utf-8") + "\n```powershell\nwhoami\n```", encoding="utf-8")
+                    path.write_text(
+                        path.read_text(encoding="utf-8") + "\n```powershell\nwhoami\n```",
+                        encoding="utf-8",
+                    )
                 else:
                     contract = json.loads((directory / "contract.json").read_text(encoding="utf-8"))
                     contract["input_schema"] = {}
@@ -414,16 +528,28 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
                 preparation, result, events = await sample_run(destination_id)
                 self.assertEqual(preparation.destination_id, destination_id)
                 self.assertTrue(result.ready_for_validation)
-                self.assertEqual([event.event_type for event in events], ["tool", "tool", "skill", "model"])
+                self.assertEqual(
+                    [event.event_type for event in events], ["tool", "tool", "skill", "model"]
+                )
                 self.assertEqual(len({event.run_id for event in events}), 1)
                 self.assertEqual(len({event.trip_id for event in events}), 1)
-                self.assertTrue(all(event.destination_id == destination_id and event.status == "success" for event in events))
+                self.assertTrue(
+                    all(
+                        event.destination_id == destination_id and event.status == "success"
+                        for event in events
+                    )
+                )
 
     async def test_unallowlisted_tool_skill_and_cross_destination_calls_denied_and_traced(self):
         events = []
         handler = unittest.mock.Mock()
         harness = make_harness("da-lat", handler, events)
-        for name, arguments in (("arbitrary-secret-command", {}), ("confirm_booking", {}), ("search_poi", {"destination_id": "nha-trang"}), ("search_poi", {"destination_id": "da-lat", "limit": 1000})):
+        for name, arguments in (
+            ("arbitrary-secret-command", {}),
+            ("confirm_booking", {}),
+            ("search_poi", {"destination_id": "nha-trang"}),
+            ("search_poi", {"destination_id": "da-lat", "limit": 1000}),
+        ):
             with self.assertRaises(ToolError):
                 await harness.call_tool(name, arguments)
         with self.assertRaises(ToolError):
@@ -451,7 +577,9 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         def handler(request):
             raise httpx.ReadTimeout("private-health-secret-11.123456", request=request)
 
-        result = await make_harness("da-lat", handler, events).call_skill("itinerary-planning", forecast_date())
+        result = await make_harness("da-lat", handler, events).call_skill(
+            "itinerary-planning", forecast_date()
+        )
         self.assertTrue(result.poi_ids)
         self.assertEqual(result.weather_status, "unavailable")
         self.assertEqual(events[1].code, "timeout")
@@ -474,7 +602,13 @@ class TracePersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_owner_destination_and_retention_bound_on_insert_without_commit(self):
         session = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(rowcount=1)))
         context = RunContext(trip_id=uuid4(), destination_id="da-lat")
-        event = TraceEvent(**context.model_dump(), duration_ms=1, event_type="tool", status="success", tool_name="search_poi")
+        event = TraceEvent(
+            **context.model_dump(),
+            duration_ms=1,
+            event_type="tool",
+            status="success",
+            tool_name="search_poi",
+        )
         await DatabaseTraceSink(session, "validated-jwt-subject")(event)
         statement, parameters = session.execute.await_args.args
         sql = str(statement)
@@ -486,7 +620,14 @@ class TracePersistenceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cross_owner_or_destination_insert_rejected(self):
         session = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(rowcount=0)))
-        event = TraceEvent(run_id=uuid4(), trip_id=uuid4(), destination_id="nha-trang", duration_ms=1, event_type="tool", status="success")
+        event = TraceEvent(
+            run_id=uuid4(),
+            trip_id=uuid4(),
+            destination_id="nha-trang",
+            duration_ms=1,
+            event_type="tool",
+            status="success",
+        )
         with self.assertRaises(ToolError) as caught:
             await DatabaseTraceSink(session, "different-owner")(event)
         self.assertEqual(caught.exception.code, "permission_denied")

@@ -7,15 +7,21 @@ import httpx
 
 from src.tools.contracts import ToolError
 
-
-ALLOWED_ENDPOINTS = frozenset({
-    ("api.open-meteo.com", "/v1/forecast"),
-    ("generativelanguage.googleapis.com", "/v1beta/models/gemini-3.1-flash-lite:generateContent"),
-})
+ALLOWED_ENDPOINTS = frozenset(
+    {
+        ("api.open-meteo.com", "/v1/forecast"),
+        (
+            "generativelanguage.googleapis.com",
+            "/v1beta/models/gemini-3.1-flash-lite:generateContent",
+        ),
+    }
+)
 
 
 class ProviderHttpClient:
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep) -> None:
+    def __init__(
+        self, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep
+    ) -> None:
         self._transport = transport
         self._sleep = sleep
 
@@ -24,7 +30,10 @@ class ProviderHttpClient:
         if (
             parsed.scheme != "https"
             or parsed.port not in (None, 443)
-            or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
             or (parsed.hostname, parsed.path) not in ALLOWED_ENDPOINTS
         ):
             raise ToolError("permission_denied", source)
@@ -42,7 +51,12 @@ class ProviderHttpClient:
                     if attempt == 0:
                         continue
                     raise ToolError("unavailable", source, True) from None
-                transient = response.status_code == 429 or response.status_code in {500, 502, 503, 504}
+                transient = response.status_code == 429 or response.status_code in {
+                    500,
+                    502,
+                    503,
+                    504,
+                }
                 if transient and attempt == 0:
                     delay = self._retry_delay(response.headers.get("Retry-After"))
                     if delay > 10:

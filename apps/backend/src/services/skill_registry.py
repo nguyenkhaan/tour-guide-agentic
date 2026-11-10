@@ -6,9 +6,17 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from src.services.destination_registry import REPOSITORY_ROOT
 from src.tools.contracts import ToolError
 
-
 SKILL_ALLOWLIST = frozenset({"itinerary-planning"})
-REQUIRED_SECTIONS = ("Description", "When to use", "Input", "Output", "Steps", "Constraints", "Examples", "Final check")
+REQUIRED_SECTIONS = (
+    "Description",
+    "When to use",
+    "Input",
+    "Output",
+    "Steps",
+    "Constraints",
+    "Examples",
+    "Final check",
+)
 
 
 class SkillContract(BaseModel):
@@ -42,7 +50,9 @@ class SkillRegistry:
         try:
             files = tuple(directory.rglob("*"))
             if {file.name for file in files} != {"SKILL.md", "contract.json"} or any(
-                not file.is_file() or file.is_symlink() or not file.resolve().is_relative_to(directory)
+                not file.is_file()
+                or file.is_symlink()
+                or not file.resolve().is_relative_to(directory)
                 for file in files
             ):
                 raise ValueError("Skill contains unreviewed files")
@@ -53,12 +63,20 @@ class SkillRegistry:
                 raise ValueError("Skill name mismatch")
             if any(f"## {section}" not in text for section in REQUIRED_SECTIONS):
                 raise ValueError("Incomplete skill contract")
-            if re.search(r"```(?:bash|sh|shell|powershell|cmd|python|javascript)|<script|subprocess|os\.system|eval\(|exec\(", text + contract_text, re.IGNORECASE):
+            if re.search(
+                r"```(?:bash|sh|shell|powershell|cmd|python|javascript)|<script|subprocess|os\.system|eval\(|exec\(",
+                text + contract_text,
+                re.IGNORECASE,
+            ):
                 raise ValueError("Executable skill content is forbidden")
             if set(contract.allowed_tools) - {"search_poi", "get_weather_forecast"}:
                 raise ValueError("Skill requests unavailable capabilities")
             for schema in (contract.input_schema, contract.output_schema):
-                if schema.get("type") != "object" or not schema.get("properties") or not schema.get("required"):
+                if (
+                    schema.get("type") != "object"
+                    or not schema.get("properties")
+                    or not schema.get("required")
+                ):
                     raise ValueError("Missing skill schema")
             return contract
         except (OSError, ValueError, IndexError, ValidationError):

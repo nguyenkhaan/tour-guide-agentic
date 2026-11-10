@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,7 +31,18 @@ class TraceEvent(BaseModel):
     node: Literal["harness"] = "harness"
     event_type: Literal["model", "tool", "skill"]
     status: Literal["success", "error"]
-    code: Literal["timeout", "unavailable", "not_found", "invalid_data", "permission_denied", "conflict", "approval_required"] | None = None
+    code: (
+        Literal[
+            "timeout",
+            "unavailable",
+            "not_found",
+            "invalid_data",
+            "permission_denied",
+            "conflict",
+            "approval_required",
+        ]
+        | None
+    ) = None
     tool_name: Literal["search_poi", "get_weather_forecast", "denied"] | None = None
     skill_name: Literal["itinerary-planning", "denied"] | None = None
     skill_version: str | None = None
@@ -68,13 +79,15 @@ class DatabaseTraceSink:
                 "AND user_id = :user_id AND destination_id = :destination_id AND expires_at > now())"
             ),
             {
-                "run_id": str(event.run_id), "trip_id": str(event.trip_id),
-                "user_id": self._subject, "destination_id": event.destination_id,
+                "run_id": str(event.run_id),
+                "trip_id": str(event.trip_id),
+                "user_id": self._subject,
+                "destination_id": event.destination_id,
                 "event_json": event.model_dump_json(),
                 "expires_at": event.timestamp + timedelta(days=14),
             },
         )
-        if result.rowcount != 1:
+        if getattr(result, "rowcount", None) != 1:
             raise ToolError("permission_denied", "trace")
 
 
@@ -83,9 +96,18 @@ class TraceRecorder:
         self.context = context
         self._sink = sink
 
-    async def record(self, event_type: str, started: float, status: str, **metadata) -> None:
+    async def record(
+        self,
+        event_type: Literal["model", "tool", "skill"],
+        started: float,
+        status: Literal["success", "error"],
+        **metadata: Any,
+    ) -> None:
         event = TraceEvent(
-            **self.context.model_dump(), event_type=event_type, status=status,
-            duration_ms=(perf_counter() - started) * 1000, **metadata,
+            **self.context.model_dump(),
+            event_type=event_type,
+            status=status,
+            duration_ms=(perf_counter() - started) * 1000,
+            **metadata,
         )
         await self._sink(event)

@@ -29,7 +29,9 @@ class PoiSearch:
                 poi_id = record["poi_id"]
                 if (
                     record["destination_id"] != request.destination_id
-                    or not re.fullmatch(re.escape(request.destination_id) + r":poi:[a-zA-Z0-9_-]+", poi_id)
+                    or not re.fullmatch(
+                        re.escape(request.destination_id) + r":poi:[a-zA-Z0-9_-]+", poi_id
+                    )
                     or poi_id in seen
                 ):
                     raise ValueError("Invalid POI namespace")
@@ -44,10 +46,16 @@ class PoiSearch:
                     continue
                 if not set(request.tags).issubset(item.tags):
                     continue
-                words = set(re.findall(r"\w+", normalize(" ".join((item.name_vi, item.name_en, *item.tags)))))
+                words = set(
+                    re.findall(
+                        r"\w+", normalize(" ".join((item.name_vi, item.name_en, *item.tags)))
+                    )
+                )
                 if any(word not in words for word in re.findall(r"\w+", normalize(request.query))):
                     continue
                 items.append(item)
-            return SearchPoiOutput(destination_id=request.destination_id, items=tuple(items[:request.limit]))
+            return SearchPoiOutput(
+                destination_id=request.destination_id, items=tuple(items[: request.limit])
+            )
         except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError, ValidationError):
             raise ToolError("invalid_data", "search_poi") from None

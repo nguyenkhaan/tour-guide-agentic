@@ -74,7 +74,9 @@ class WeatherOutput(ToolPayload):
     date: date
     status: Literal["available"] = "available"
     source: Literal["open-meteo"] = "open-meteo"
-    source_url: Literal["https://api.open-meteo.com/v1/forecast"] = "https://api.open-meteo.com/v1/forecast"
+    source_url: Literal["https://api.open-meteo.com/v1/forecast"] = (
+        "https://api.open-meteo.com/v1/forecast"
+    )
     fetched_at: datetime
     cache_at: datetime | None = None
     fallback_used: bool = False

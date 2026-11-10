@@ -21,7 +21,7 @@ uv run --locked ruff check .
 echo "-> Mypy Type Check..."
 uv run --locked mypy --explicit-package-bases src
 echo "-> Backend Unit Tests (offline)..."
-uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations
+uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_harness
 
 if [ "$RUN_INTEGRATION" = true ]; then
     echo "-> Backend Database Integration Tests..."
