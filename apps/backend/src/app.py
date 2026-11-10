@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from src.api.routes.destinations import router as destinations_router
 from src.api.routes.health import router as health_router
 from src.configs.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
@@ -36,7 +37,6 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
 
 @app.exception_handler(Exception)
 async def unexpected_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    # Internal exception details belong in server logs, never in the mobile response.
     return JSONResponse(
         status_code=500,
         content=error_payload(request, "The server could not complete the request"),
@@ -44,5 +44,6 @@ async def unexpected_exception_handler(request: Request, exc: Exception) -> JSON
 
 
 app.include_router(health_router, prefix="/api")
+app.include_router(destinations_router, prefix="/api")
 app.include_router(auth_router)
 app.include_router(mock_router)

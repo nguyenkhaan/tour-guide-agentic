@@ -87,16 +87,18 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.8 — Backend: dựng harness tối thiểu
 
-- [ ] Tạo Gemini client phía FastAPI với timeout, retry tối đa một lần và output theo JSON Schema.
-- [ ] Tạo tool registry có schema input/output và quyền rõ ràng.
-- [ ] Tạo `DestinationRegistry` đọc `data/destinations/<destination_id>/manifest.yaml` và endpoint catalog chỉ trả manifest đang bật.
-- [ ] Triển khai `search_poi` trên dữ liệu seed và `get_weather_forecast` qua HTTP; chỉ dùng mock weather trong test fault injection.
-- [ ] Tạo skill registry chỉ nạp skill trong allowlist.
-- [ ] Tạo contract đầu tiên cho `skills/itinerary-planning/` gồm khi dùng, input/output, bước làm, ràng buộc, ví dụ và final check.
-- [ ] Thêm checker cho mọi skill: đủ tên, mô tả, khi dùng, input/output, bước làm, ràng buộc, ví dụ, final check và không chứa script có thể chạy lệnh tùy ý.
-- [ ] Ghi event mỗi lần workflow gọi model, tool hoặc skill; mỗi run có `run_id` và mỗi chuyến có `trip_id`.
-- [ ] Che secret, approval token, dữ liệu sức khỏe và tọa độ chính xác trước khi ghi trace.
-- [ ] Thêm test chứng minh tool ngoài allowlist và skill ngoài allowlist bị từ chối.
+Issue PS1.1.7 tương ứng mục harness này. Bằng chứng và giới hạn live cloud: [báo cáo harness](../../reports/PS1.1.7-harness.md). Skill P1 chuẩn bị facts, chưa thay planner/validator UC-02; persistence cần schema/session của task infrastructure.
+
+- [X] Tạo Gemini client phía FastAPI với timeout, retry tối đa một lần và output theo JSON Schema.
+- [X] Tạo tool registry có schema input/output và quyền rõ ràng.
+- [X] Tạo `DestinationRegistry` đọc `data/destinations/<destination_id>/manifest.yaml` và endpoint catalog chỉ trả manifest đang bật.
+- [X] Triển khai `search_poi` trên dữ liệu seed và `get_weather_forecast` qua HTTP; chỉ dùng mock weather trong test fault injection.
+- [X] Tạo skill registry chỉ nạp skill trong allowlist.
+- [X] Tạo contract đầu tiên cho `skills/itinerary-planning/` gồm khi dùng, input/output, bước làm, ràng buộc, ví dụ và final check.
+- [X] Thêm checker cho mọi skill: đủ tên, mô tả, khi dùng, input/output, bước làm, ràng buộc, ví dụ, final check và không chứa script có thể chạy lệnh tùy ý.
+- [X] Ghi event mỗi lần workflow gọi model, tool hoặc skill; mỗi run có `run_id` và mỗi chuyến có `trip_id`.
+- [X] Che secret, approval token, dữ liệu sức khỏe và tọa độ chính xác trước khi ghi trace.
+- [X] Thêm test chứng minh tool ngoài allowlist và skill ngoài allowlist bị từ chối.
 
 ## PS1.1.9 — QA/Data: tạo dịch vụ fault injection và eval
 
