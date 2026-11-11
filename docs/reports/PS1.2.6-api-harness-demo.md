@@ -37,7 +37,8 @@ Chạy từ `apps/backend`:
   được áp dụng sau `0005` trên schema test, bật lại bốn policy RLS cũ. Đã bỏ
   policy và tắt RLS **chỉ trên `integration_test`** theo D-18/`0005`; schema
   `public` không bị thay đổi.
-- Mục liên kết `agent_session_id` qua API và `messages` trong PS1.2.6 còn mở.
-  PS1.2.3 đã yêu cầu API session/message tối thiểu và lưu user/assistant message
-  cùng `run_id`; PS1.3.4 sở hữu API hội thoại đầy đủ. Bài demo B không giả lập
-  endpoint hội thoại hoặc coi mục này là đã kiểm chứng.
+- Issue #18 (PS1.2.3) giới hạn ở API hồ sơ và trace; issue #21 (PS1.2.6)
+  giới hạn ở demo harness. Integration test xác nhận `run_id`, `trip_id`,
+  `destination_id` từ response API hồ sơ khớp trace harness, gồm node/edge,
+  skill và hai tool. API hội thoại và bảng `messages` không thuộc bằng chứng
+  hoàn thành hai issue này.
