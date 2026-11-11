@@ -4,7 +4,7 @@
 
 **Thời lượng dự kiến:** Tuần 1 của P3.
 
-**Chủ trì:** Khánh (UC-06/eval/UI), An (UC-07/privacy), Minh (workflow/trace), Thái và Nhân hỗ trợ reviewer data.
+**Chủ trì:** Khánh (UC-06/UC-07/eval/UI), An (review privacy/memory isolation UC-07), Minh (workflow/trace), Thái và Nhân hỗ trợ reviewer data.
 
 **Phụ thuộc:** P1.3 và bốn UC đầu cùng LangGraph state/checkpoint đã qua cổng P2.
 

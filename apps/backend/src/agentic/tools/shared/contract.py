@@ -1,6 +1,8 @@
 # contract dungf chung
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
+
 ToolErrorCode = Literal[
     "timeout",
     "unavailable",
@@ -40,3 +42,6 @@ class ToolError(Exception):
             "retryable": self.retryable,
             "source": self.source,
         }
+
+
+## Kết quả: cung cấp ToolPayload bất biến và ToolError chuẩn dùng chung cho agentic tools.

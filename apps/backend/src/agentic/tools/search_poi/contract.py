@@ -1,8 +1,12 @@
+# contratc danh cho tool search poi
 from datetime import date
 from typing import Literal
+
 from pydantic import Field, HttpUrl
+
 from src.agentic.tools.shared.contract import ToolPayload
 from src.api.dtos.destination import DestinationId
+
 
 class SearchPoiArguments(ToolPayload):
     query: str = Field(default="", max_length=200)
@@ -51,3 +55,6 @@ class PoiSummary(ToolPayload):
 class SearchPoiOutput(ToolPayload):
     destination_id: DestinationId
     items: tuple[PoiSummary, ...]
+
+
+## Kết quả: tách schema model nhìn thấy khỏi request nội bộ có destination_id.
