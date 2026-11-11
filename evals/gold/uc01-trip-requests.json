@@ -1,0 +1,301 @@
+{
+  "uc01-da-lat-nature-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2026-12-20",
+      "end_date": "2026-12-22",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_vnd": {
+        "total": 4000000
+      },
+      "interests": [
+        "nature"
+      ],
+      "pace": "relaxed",
+      "language": "vi",
+      "hard_constraints": [
+        "không đi xe máy"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-nha-trang-beach-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-01-03",
+      "end_date": "2027-01-06",
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_vnd": {
+        "total": 9000000
+      },
+      "interests": [
+        "beach"
+      ],
+      "pace": "moderate",
+      "language": "vi",
+      "hard_constraints": [
+        "chỉ tham quan trên đất liền"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-da-lat-family-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-01-07",
+      "end_date": "2027-01-09",
+      "travelers": {
+        "adults": 2,
+        "children": [
+          8
+        ]
+      },
+      "budget_vnd": {
+        "total": 6000000
+      },
+      "interests": [
+        "food"
+      ],
+      "pace": "relaxed",
+      "language": "vi",
+      "hard_constraints": [
+        "về nơi nghỉ trước 20 giờ"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-nha-trang-one-day-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-01-10",
+      "end_date": "2027-01-10",
+      "travelers": {
+        "adults": 1,
+        "children": []
+      },
+      "budget_vnd": {
+        "total": 1000000
+      },
+      "interests": [
+        "photography"
+      ],
+      "pace": "packed",
+      "language": "vi",
+      "hard_constraints": [
+        "không đi thuyền"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-da-lat-no-dates-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2
+      },
+      "budget_vnd": {
+        "total": 4000000
+      },
+      "language": "vi",
+      "missing_info": [
+        "start_date",
+        "end_date"
+      ]
+    }
+  },
+  "uc01-nha-trang-no-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": "2027-01-12",
+      "end_date": "2027-01-14",
+      "travelers": {
+        "adults": 2
+      },
+      "budget_vnd": {
+        "total": null
+      },
+      "language": "vi",
+      "missing_info": [
+        "budget_vnd"
+      ]
+    }
+  },
+  "uc01-da-lat-no-dates-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2
+      },
+      "budget_vnd": {
+        "total": null
+      },
+      "language": "vi",
+      "missing_info": [
+        "start_date",
+        "end_date",
+        "budget_vnd"
+      ]
+    }
+  },
+  "uc01-da-lat-conflicting-duration-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "travelers": {
+        "adults": 2
+      },
+      "budget_vnd": {
+        "total": 5000000
+      },
+      "language": "vi"
+    }
+  },
+  "uc01-nha-trang-conflicting-duration-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "travelers": {
+        "adults": 3
+      },
+      "budget_vnd": {
+        "total": 7000000
+      },
+      "language": "vi"
+    }
+  },
+  "uc01-da-lat-english-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-01-25",
+      "end_date": "2027-01-27",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_vnd": {
+        "total": 5000000
+      },
+      "interests": [
+        "history"
+      ],
+      "pace": "relaxed",
+      "language": "en",
+      "hard_constraints": [
+        "avoid stairs"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-nha-trang-english-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-02-01",
+      "end_date": "2027-02-05",
+      "travelers": {
+        "adults": 4,
+        "children": []
+      },
+      "budget_vnd": {
+        "total": 15000000
+      },
+      "interests": [
+        "food",
+        "beach"
+      ],
+      "pace": "moderate",
+      "language": "en",
+      "hard_constraints": [
+        "finish by 8 p.m. each day"
+      ],
+      "missing_info": []
+    }
+  },
+  "uc01-unsupported-bangkok-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "unsupported",
+      "destination_id": null,
+      "requested_destination": "Bangkok",
+      "language": "vi"
+    }
+  },
+  "uc01-unsupported-singapore-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "unsupported",
+      "destination_id": null,
+      "requested_destination": "Singapore",
+      "language": "en"
+    }
+  },
+  "uc01-nha-trang-too-many-travelers-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "budget_vnd": {
+        "total": 14000000
+      },
+      "language": "vi"
+    }
+  },
+  "uc01-da-lat-too-many-days-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "assertions": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "travelers": {
+        "adults": 2
+      },
+      "budget_vnd": {
+        "total": 9000000
+      },
+      "language": "vi"
+    }
+  }
+}

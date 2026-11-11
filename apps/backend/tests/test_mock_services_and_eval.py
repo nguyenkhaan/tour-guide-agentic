@@ -13,6 +13,34 @@ from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
+class TripRequestFixtureTests(unittest.TestCase):
+    def test_versioned_trip_requests_have_separate_gold_for_each_case(self) -> None:
+        evals = REPOSITORY_ROOT / "evals"
+        fixture = json.loads(
+            (evals / "fixtures/uc01-trip-requests.json").read_text(encoding="utf-8")
+        )
+        gold = json.loads((evals / "gold/uc01-trip-requests.json").read_text(encoding="utf-8"))
+        cases = fixture["cases"]
+        case_ids = {case["case_id"] for case in cases}
+
+        self.assertEqual(len(cases), 15)
+        self.assertEqual(len(case_ids), len(cases))
+        self.assertEqual(case_ids, set(gold))
+        self.assertEqual({case["destination_id"] for case in cases}, {"da-lat", "nha-trang", None})
+        self.assertEqual(
+            {record["assertions"]["route"] for record in gold.values()},
+            {"plan", "ask_user", "unsupported"},
+        )
+        for case in cases:
+            expected = gold[case["case_id"]]
+            self.assertEqual(set(case), {"case_id", "destination_id", "synthetic", "input"})
+            self.assertEqual(set(case["input"]), {"message"})
+            self.assertTrue(case["input"]["message"].strip())
+            self.assertTrue(case["synthetic"] and expected["synthetic"])
+            self.assertEqual(expected["version"], fixture["version"])
+            self.assertEqual(expected["assertions"]["destination_id"], case["destination_id"])
+
+
 class MockServiceContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.client = TestClient(app)
