@@ -1,7 +1,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +21,11 @@ class AgentSessionModel(Base):
     __tablename__ = "agent_sessions"
     __table_args__ = (
         CheckConstraint("status IN ('active', 'archived')", name="ck_agent_sessions_status"),
+        CheckConstraint(
+            "(status = 'archived') = (archived_at IS NOT NULL)",
+            name="ck_agent_sessions_archived",
+        ),
+        UniqueConstraint("agent_session_id", "user_id", name="uq_agent_sessions_id_owner"),
         Index("idx_agent_sessions_user_updated", "user_id", text("updated_at DESC")),
         Index(
             "idx_agent_sessions_user_destination_updated",

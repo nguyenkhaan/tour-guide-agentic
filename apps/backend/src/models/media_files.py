@@ -12,6 +12,9 @@ class MediaFileModel(Base):
     __tablename__ = "media_files"
     __table_args__ = (
         CheckConstraint("byte_size >= 0", name="ck_media_files_byte_size"),
+        CheckConstraint(
+            "deleted_at IS NULL OR deleted_at >= created_at", name="ck_media_files_deleted"
+        ),
         Index("idx_media_files_user_created", "user_id", text("created_at DESC")),
     )
 

@@ -17,6 +17,7 @@ class RetentionServiceTestCase(unittest.IsolatedAsyncioTestCase):
             "purged_memories": 2,
             "purged_approvals": 3,
             "purged_traces": 4,
+            "purged_sessions": 5,
         }
         session.execute = AsyncMock(return_value=mock_result)
 
@@ -35,6 +36,7 @@ class RetentionServiceTestCase(unittest.IsolatedAsyncioTestCase):
                 purged_memories=2,
                 purged_approvals=3,
                 purged_traces=4,
+                purged_sessions=5,
             ),
         )
 
@@ -46,6 +48,7 @@ class RetentionServiceTestCase(unittest.IsolatedAsyncioTestCase):
             "purged_memories": 0,
             "purged_approvals": 0,
             "purged_traces": 0,
+            "purged_sessions": 0,
         }
         session.execute = AsyncMock(return_value=mock_result)
 
@@ -59,6 +62,7 @@ class RetentionServiceTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(summary.purged_memories, 0)
         self.assertEqual(summary.purged_approvals, 0)
         self.assertEqual(summary.purged_traces, 0)
+        self.assertEqual(summary.purged_sessions, 0)
 
     async def test_purge_expired_records_propagates_database_error(self) -> None:
         session = MagicMock()
@@ -80,6 +84,7 @@ class RunRetentionScriptTestCase(unittest.IsolatedAsyncioTestCase):
             purged_memories=5,
             purged_approvals=1,
             purged_traces=12,
+            purged_sessions=3,
         )
 
         with (
@@ -127,6 +132,7 @@ class RunRetentionScriptTestCase(unittest.IsolatedAsyncioTestCase):
             purged_memories=0,
             purged_approvals=0,
             purged_traces=0,
+            purged_sessions=0,
         )
 
         with (

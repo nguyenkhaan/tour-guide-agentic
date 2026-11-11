@@ -21,6 +21,48 @@ logging.basicConfig(
 )
 logger = logging.getLogger("setup_test_db")
 
+TEST_SCHEMA = "integration_test"
+
+# Migrations replayed into the isolated test schema, in order. 0002 (pg_cron +
+# obsolete auth.uid() policies), 0003 (this isolation setup) and 0004 (empty)
+# are intentionally excluded.
+TEST_SCHEMA_MIGRATIONS: tuple[str, ...] = (
+    "0001_init",
+    "0005_application_schema",
+    "0006_auth_conversation_hardening",
+)
+
+# Migration that adds owner foreign keys to the four P1 tables; leftover test
+# rows without a users row would make it abort, so they are cleared first.
+OWNER_FK_MIGRATION = "0006_auth_conversation_hardening"
+P1_TABLES: tuple[str, ...] = ("trace_events", "approval_records", "memory_items", "trip_states")
+
+# Tables truncated between integration tests (users cascades to its owners).
+TEST_SCHEMA_TABLES: tuple[str, ...] = (
+    "users",
+    "user_sessions",
+    "user_profiles",
+    "agent_sessions",
+    "messages",
+    "media_files",
+    *P1_TABLES,
+)
+
+PUBLIC_SCHEMA_HARDENING: tuple[str, ...] = (
+    "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM app_test_role;",
+    "REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM app_test_role;",
+    "REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM app_test_role;",
+    "REVOKE CREATE ON SCHEMA public FROM app_test_role;",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM app_test_role;",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM app_test_role;",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM app_test_role;",
+)
+
+
+def pending_test_schema_migrations(applied: set[str]) -> list[str]:
+    """Return the test-schema migrations not yet recorded, in apply order."""
+    return [version for version in TEST_SCHEMA_MIGRATIONS if version not in applied]
+
 
 def derive_test_database_url(raw_url: str, password: str) -> str:
     """Derive TEST_DATABASE_URL from an existing DATABASE_URL by replacing the
@@ -158,10 +200,37 @@ async def setup_test_db() -> int:
                 text(f"ALTER ROLE app_test_role WITH LOGIN PASSWORD '{test_password}';")
             )
 
-            # 3. Apply schema tables into integration_test by setting search_path during DDL
-            migration_0001_sql = _read_sql_file("migrations/0001_init.sql")
+            # 3. Apply the approved schema into integration_test (search_path puts
+            #    the test schema first, so unqualified DDL lands there). Applied
+            #    versions are recorded in integration_test.schema_migrations so a
+            #    re-run only applies what is missing.
             await conn.execute(text("SET search_path TO integration_test, extensions, public;"))
-            for stmt in split_sql_statements(migration_0001_sql):
+            await conn.execute(
+                text(
+                    "CREATE TABLE IF NOT EXISTS integration_test.schema_migrations ("
+                    "version VARCHAR(255) PRIMARY KEY, "
+                    "applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);"
+                )
+            )
+            result = await conn.execute(
+                text("SELECT version FROM integration_test.schema_migrations;")
+            )
+            applied = {row[0] for row in result.fetchall()}
+            for version in pending_test_schema_migrations(applied):
+                if version == OWNER_FK_MIGRATION:
+                    qualified = ", ".join(f"{TEST_SCHEMA}.{table}" for table in P1_TABLES)
+                    await conn.execute(text(f"TRUNCATE TABLE {qualified} CASCADE;"))
+                logger.info("Applying %s to schema %s", version, TEST_SCHEMA)
+                for stmt in split_sql_statements(_read_sql_file(f"migrations/{version}.sql")):
+                    await conn.execute(text(stmt))
+                await conn.execute(
+                    text("INSERT INTO integration_test.schema_migrations (version) VALUES (:ver);"),
+                    {"ver": version},
+                )
+
+            # 3b. Keep public unwritable for the test role, including objects
+            #     created later in public.
+            for stmt in PUBLIC_SCHEMA_HARDENING:
                 await conn.execute(text(stmt))
 
             # 4. Grant privileges on integration_test to app_test_role

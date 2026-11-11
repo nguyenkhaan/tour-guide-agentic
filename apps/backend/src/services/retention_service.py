@@ -11,15 +11,18 @@ class PurgeSummary:
     purged_memories: int
     purged_approvals: int
     purged_traces: int
+    purged_sessions: int
 
 
 async def purge_expired_records(
     session: AsyncSession, *, now: datetime | None = None
 ) -> PurgeSummary:
-    """Skeleton retention job (D-08) to be completed in the data-ownership phase.
+    """Retention job (D-08).
 
-    Calls the ``purge_expired_records`` SQL function created by
-    ``migrations/0001_init.sql``. ``now`` is injectable so integration tests can
+    Calls the ``purge_expired_records`` SQL function (current version from
+    ``migrations/0006_auth_conversation_hardening.sql``), which also deletes
+    ``user_sessions`` past ``expires_at``. Tables without an approved retention
+    decision (messages, agent_sessions, media_files, ...) are never purged. ``now`` is injectable so integration tests can
     pin a fixed clock instead of waiting for TTLs to elapse.
 
     TODO(data-ownership phase):
@@ -39,4 +42,5 @@ async def purge_expired_records(
         purged_memories=row["purged_memories"],
         purged_approvals=row["purged_approvals"],
         purged_traces=row["purged_traces"],
+        purged_sessions=row["purged_sessions"],
     )

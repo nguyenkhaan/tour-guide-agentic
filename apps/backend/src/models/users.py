@@ -11,6 +11,13 @@ class UserModel(Base):
     __table_args__ = (
         CheckConstraint("role IN ('user', 'operator', 'admin')", name="ck_users_role"),
         CheckConstraint("status IN ('active', 'disabled', 'banned')", name="ck_users_status"),
+        CheckConstraint(
+            "email = lower(btrim(email)) AND char_length(email) >= 3 "
+            "AND position('@' IN email) > 1",
+            name="ck_users_email_normalized",
+        ),
+        CheckConstraint("char_length(password_hash) >= 32", name="ck_users_password_hash_length"),
+        CheckConstraint("updated_at >= created_at", name="ck_users_timestamps"),
         Index("idx_users_email", "email"),
     )
 
