@@ -1,5 +1,5 @@
+import os
 from dataclasses import dataclass
-from os import getenv
 
 from dotenv import load_dotenv
 
@@ -17,24 +17,140 @@ class Settings:
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
+class _NoArg:
+    pass
+NO_ARG = _NoArg()
+def get_env_var(key: str, default: str | _NoArg = NO_ARG) -> str:
+    """Return an environment value or raise when a required value is absent."""
+    value = os.getenv(key)
+    if value is not None:
+        return value
 
+    if isinstance(default, _NoArg):
+        raise KeyError(f"Environment variable {key} is missing")
+
+    return default
+def get_positive_int_env(key: str, default: int) -> int:
+    """Return a positive integer environment value or its positive default."""
+    raw_value = get_env_var(key, str(default))
+
+    try:
+        value = int(raw_value)
+    except ValueError as error:
+        raise ValueError(
+            f"Environment variable {key} must be an integer"
+        ) from error
+    if value <= 0:
+        raise ValueError(
+            f"Environment variable {key} must be greater than zero"
+        )
+    return value
+def get_non_negative_int_env(key: str, default: int) -> int:
+    """Return a non-negative integer environment value or its default."""
+    raw_value = get_env_var(key, str(default))
+
+    try:
+        value = int(raw_value)
+    except ValueError as error:
+        raise ValueError(
+            f"Environment variable {key} must be an integer"
+        ) from error
+
+    if value < 0:
+        raise ValueError(
+            f"Environment variable {key} must be greater than or equal to zero"
+        )
+
+    return value
+def get_float_env(key: str, default: float) -> float:
+    """Return a floating-point environment value or its default."""
+    raw_value = get_env_var(key, str(default))
+
+    try:
+        value = float(raw_value)
+    except ValueError as error:
+        raise ValueError(
+            f"Environment variable {key} must be a number"
+        ) from error
+
+    return value
+
+def get_csv_env(key: str, default: str) -> tuple[str, ...]:
+    """Return comma-separated environment values as a tuple."""
+    value = get_env_var(key, default)
+
+    return tuple(
+        item.strip()
+        for item in value.split(",")
+        if item.strip()
+    )
+# Application
+APP_ENV: str = get_env_var(
+    "APP_ENV",
+    get_env_var("ENVIRONMENT", "development"),
+)
+JWT_SECRET: str | None = os.getenv("JWT_SECRET")
+JWT_ALGORITHM: str = get_env_var("JWT_ALGORITHM", "HS256")
+# CORS
+CORS_ALLOWED_ORIGINS: tuple[str, ...] = get_csv_env(
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:8081,http://localhost:19006",
+)
+# Database
+DATABASE_URL: str | None = os.getenv("DATABASE_URL") or None
+TEST_DATABASE_URL: str | None = os.getenv("TEST_DATABASE_URL") or None
+TEST_DB_SCHEMA: str = get_env_var(
+    "TEST_DB_SCHEMA",
+    "integration_test",
+)
+# Qdrant
+QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
+QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
+
+# Agent / LLM
+AGENT_MODEL_PROVIDER: str = get_env_var(
+    "AGENT_MODEL_PROVIDER",
+    "openrouter",
+)
+AGENT_MODEL: str = get_env_var(
+    "AGENT_MODEL",
+    "openrouter/free",
+)
+AGENT_API_KEY: str = get_env_var(
+    "AGENT_API_KEY",
+    "",
+)
+
+AGENT_TIMEOUT_MS: int = get_positive_int_env(
+    "AGENT_TIMEOUT_MS",
+    10_000,
+)
+
+AGENT_MAX_RETRIES: int = get_non_negative_int_env(
+    "AGENT_MAX_RETRIES",
+    1,
+)
+AGENT_TEMPERATURE: float = get_float_env(
+    "AGENT_TEMPERATURE",
+    0.0,
+)
+AGENT_MAX_OUTPUT_TOKENS: int = get_positive_int_env(
+    "AGENT_MAX_OUTPUT_TOKENS",
+    1024,
+)
+SUPPORTED_PROVIDERS = str(get_env_var("SUPPORTED_PROVIDERS")).split(",")
 
 def get_settings() -> Settings:
-    origins = tuple(
-        origin.strip()
-        for origin in getenv(
-            "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"
-        ).split(",")
-        if origin.strip()
-    )
     return Settings(
-        jwt_secret=getenv("JWT_SECRET"),
-        jwt_algorithm=getenv("JWT_ALGORITHM", "HS256"),
-        cors_allowed_origins=origins,
-        database_url=getenv("DATABASE_URL") or None,
-        test_database_url=getenv("TEST_DATABASE_URL") or None,
-        test_db_schema=getenv("TEST_DB_SCHEMA", "integration_test"),
-        qdrant_url=getenv("QDRANT_URL") or None,
-        qdrant_api_key=getenv("QDRANT_API_KEY") or None,
-        app_env=getenv("APP_ENV") or getenv("ENVIRONMENT") or "development",
+        jwt_secret=os.getenv("JWT_SECRET"),
+        jwt_algorithm=get_env_var("JWT_ALGORITHM", "HS256"),
+        cors_allowed_origins=get_csv_env(
+            "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"
+        ),
+        database_url=os.getenv("DATABASE_URL") or None,
+        test_database_url=os.getenv("TEST_DATABASE_URL") or None,
+        test_db_schema=get_env_var("TEST_DB_SCHEMA", "integration_test"),
+        qdrant_url=os.getenv("QDRANT_URL") or None,
+        qdrant_api_key=os.getenv("QDRANT_API_KEY") or None,
+        app_env=os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or "development",
     )

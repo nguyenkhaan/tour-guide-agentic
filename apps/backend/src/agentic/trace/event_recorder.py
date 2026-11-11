@@ -1,0 +1,56 @@
+from collections.abc import Mapping
+from time import perf_counter
+from typing import Protocol
+from uuid import UUID
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.trace.events import (
+    TraceEvent,
+    TraceEventType,
+    TraceStatus,
+)
+from src.agentic.trace.payload_filter import build_trace_payload
+
+
+class TraceSink(Protocol):
+    async def __call__(self, event: TraceEvent) -> None: ...
+
+
+class TraceRecorder:
+    def __init__(
+        self,
+        context: AuthenticatedRunContext,
+        sink: TraceSink,
+    ) -> None:
+        self._context = context
+        self._sink = sink
+
+    async def record(
+        self,
+        *,
+        node: str,
+        event_type: TraceEventType,
+        started: float,
+        status: TraceStatus,
+        parent_event_id: UUID | None = None,
+        metadata: Mapping[str, object] | None = None,
+    ) -> UUID:
+        duration_ms = (perf_counter() - started) * 1000
+
+        event = TraceEvent(
+            run_id=self._context.run_id,
+            trip_id=self._context.trip_id,
+            user_id=self._context.user_id,
+            destination_id=self._context.destination_id,
+            parent_event_id=parent_event_id,
+            node=node,
+            event_type=event_type,
+            payload=build_trace_payload(
+                status=status,
+                duration_ms=duration_ms,
+                metadata=metadata or {},
+            ),
+        )
+
+        await self._sink(event)
+        return event.event_id

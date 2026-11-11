@@ -1,0 +1,103 @@
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+TraceEventType = Literal[
+    "workflow_step",
+    "model_call",
+    "tool_call",
+    "skill_call",
+    "validator_run",
+    "review_finding",
+    "approval_decision",
+    "checkpoint",
+    "compaction",
+    "guardrail",
+    "error",
+]
+
+TraceStatus = Literal["success", "error", "unavailable"]
+
+TraceErrorCode = Literal[
+    "timeout",
+    "unavailable",
+    "not_found",
+    "invalid_data",
+    "permission_denied",
+    "conflict",
+    "approval_required",
+]
+
+
+class TracePayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        allow_inf_nan=False,
+    )
+
+    status: TraceStatus
+    duration_ms: float = Field(ge=0)
+
+    code: TraceErrorCode | None = None
+    retryable: bool | None = None
+
+    tool_name: str | None = Field(default=None, min_length=1, max_length=64)
+    skill_name: str | None = Field(default=None, min_length=1, max_length=128)
+    skill_version: str | None = Field(default=None, min_length=1, max_length=32)
+
+    provider: str | None = Field(default=None, min_length=1, max_length=64)
+    model: str | None = Field(default=None, min_length=1, max_length=255)
+    model_config_version: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=32,
+    )
+    operation: str | None = Field(default=None, min_length=1, max_length=64)
+
+    input_tokens: int | None = Field(default=None, ge=0)
+    cached_input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    token_source: Literal["provider", "unavailable"] | None = None
+
+    api_cost_usd: float | None = Field(default=None, ge=0)
+    billing_tier: str | None = Field(default=None, min_length=1, max_length=64)
+    price_card_version: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+    )
+
+    source: str | None = Field(default=None, min_length=1, max_length=128)
+    cache_at: datetime | None = None
+    fallback_used: bool | None = None
+    data_status: str | None = Field(default=None, min_length=1, max_length=64)
+
+    decision: str | None = Field(default=None, min_length=1, max_length=64)
+    rule: str | None = Field(default=None, min_length=1, max_length=128)
+    violation_refs: tuple[str, ...] | None = None
+
+    action: str | None = Field(default=None, min_length=1, max_length=64)
+    state_version: int | None = Field(default=None, ge=1)
+    checkpoint_ref: str | None = Field(default=None, min_length=1, max_length=128)
+
+    tokens_before: int | None = Field(default=None, ge=0)
+    tokens_after: int | None = Field(default=None, ge=0)
+    summary_ref: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class TraceEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    event_id: UUID = Field(default_factory=uuid4)
+    parent_event_id: UUID | None = None
+    run_id: UUID
+    trip_id: UUID
+    user_id: str = Field(min_length=1, max_length=128)
+    destination_id: str = Field(min_length=1, max_length=64)
+    node: str = Field(min_length=1, max_length=64)
+    event_type: TraceEventType
+    payload: TracePayload
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
