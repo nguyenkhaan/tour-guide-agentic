@@ -1,0 +1,129 @@
+# P1.3 — Nền Application API và LangGraph
+
+**Mục tiêu:** Hoàn thiện Application API và LangGraph còn thiếu sau P1.2, chia 18 bảng cho đúng phase và chuẩn bị cho P2/P3.
+
+**Thời điểm:** Thực hiện ngay sau P1.2 và trước khi khóa contract P2.1. Công việc có thể chia song song theo dependency bên dưới; không sửa kế hoạch hoặc contract P1.2 khi P1.2 đang chạy.
+
+**Chủ trì:** Minh (FastAPI/auth/LangGraph), An (database/privacy), Khánh (OpenAPI/mobile integration), các chủ UC review graph contract liên quan.
+
+**Phụ thuộc:** P1.2 đã khóa `TripProfile` API và hoàn tất luồng UC-01 hiện tại; D-18/D-19 đã được ghi trong `docs/product/decisions.md`; schema đề xuất 18 bảng nằm tại `docs/DATABASE.txt`.
+
+> P1.2 đã bắt đầu auth/session, hội thoại và intake LangGraph. P1.3 chỉ kiểm tra và hoàn thiện phần chưa xong; không tạo lại endpoint, model, migration hoặc graph đã đạt test ở P1.2.
+
+## Ranh giới kiến trúc
+
+- Giữ một deployable tại `apps/backend/`; không tạo top-level `ai/` hoặc service AI riêng.
+- FastAPI router gọi service; service gọi LangGraph khi luồng cần agent/model.
+- Auth, CRUD, permission, validator, approval, retention và audit là code deterministic, không chạy qua LLM node.
+- LangGraph code nằm tại `apps/backend/src/workflows/langgraph/` và không được thay thế DTO/OpenAPI hoặc trả raw graph state cho mobile.
+- Mỗi endpoint lấy owner từ JWT `sub`, nhận `AsyncSession` theo request, commit/rollback tại ranh giới use case và không giữ transaction khi graph interrupt chờ người dùng.
+- P1.3 không đổi hành vi UC-01 đã được P1.2 khóa; việc bọc UC-01 vào graph phải giữ nguyên HTTP request/response và error envelope.
+
+## Các luồng chạy song song
+
+| Workstream | Phạm vi | Mốc đồng bộ |
+| --- | --- | --- |
+| Application API | Auth/session, profile, agent session/message, API inventory, database model/migration và OpenAPI | Contract API foundation khóa trước khi mobile tích hợp các màn hình ngoài UC |
+| Agentic/LangGraph | Graph state/node, checkpoint/interrupt và trace | UC-01 giữ contract cũ; nền graph sẵn sàng cho UC-02/03/04/06 |
+| Data/Infrastructure | Kế hoạch migration cho 18 bảng, test schema cô lập, retention và quyền database role FastAPI | Mỗi nhóm bảng có phase phụ trách và rollback trước khi sử dụng |
+| QA/API Integration | Contract test, auth A/B, graph parity, OpenAPI generated client và E2E | Không cho P2 bắt đầu nếu auth/owner hoặc graph parity chưa qua |
+
+## PS1.3.1 — Khóa danh sách API và kế hoạch migration 18 bảng
+
+- [ ] Lập ma trận endpoint → DTO → service/workflow → bảng → phase → test cho toàn bộ chức năng application đã duyệt; sáu UC chỉ là một phần của ma trận.
+- [ ] Phân bổ bảng theo phase: P1.3 sở hữu `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files`; P2.3 sở hữu `trip_alerts`, `trip_summaries` và hardening `trip_states`/`approval_records`; P3.1 sở hữu `place_reviews`, `review_reports`, `review_moderation_logs`, `operator_proposals`, `audit_access_logs`, `system_configs`; bốn bảng hiện có được tái sử dụng, không tạo bản sao.
+- [ ] Đồng bộ `docs/DATABASE.txt` với `docs/design/database.md`, D-18/D-19 và kế hoạch migration trước khi viết migration mới; ghi rõ bảng nào đã tồn tại và bảng nào chưa triển khai.
+- [ ] Định nghĩa quy tắc migration: up/down versioned, chạy lặp an toàn trên database mới, không sửa migration đã áp dụng, và có schema integration-test tương ứng.
+- [ ] Xác định foreign key/owner/destination/retention cho từng bảng; không chấp nhận bảng người dùng thiếu owner filter hoặc dùng `user_id` từ request body.
+- [ ] Ghi các endpoint chưa thể bật do thiếu provider đã duyệt, ví dụ binary object storage cho media; không tự chọn provider hoặc giả endpoint hoạt động.
+- [ ] Cập nhật ma trận độ phủ trong `docs/plans/README.md` và cổng P3.2 để mọi bảng/API có phase owner và bằng chứng E2E.
+
+## PS1.3.2 — Database: auth, profile và conversation foundation
+
+- [ ] Tạo migration kế tiếp cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` đúng schema đã duyệt; không sửa `0001_init.sql` đã tồn tại.
+- [ ] Thêm foreign key owner từ các bảng application mới và hardening phù hợp cho bốn bảng hiện có bằng migration mới; giữ kiểu `user_id VARCHAR(128)` tương thích JWT `sub`.
+- [ ] Không dùng `auth.uid()` hoặc Supabase Auth policy; thu hồi Data API/public role và chỉ cho database role FastAPI truy cập theo quyết định D-18.
+- [ ] Tạo SQLAlchemy model tương ứng trong `apps/backend/src/models/`; endpoint không trả model trực tiếp.
+- [ ] Cập nhật setup schema integration test để tạo đủ nhóm bảng P1.3 và giữ public schema không thể bị test role ghi nhầm.
+- [ ] Viết test constraint cho email normalized unique, password/refresh token chỉ lưu hash, session revoked/expired, owner foreign key, cascade hợp lý và message ordering.
+- [ ] Viết rollback test cho migration mới; downgrade không được xóa hoặc thay đổi bốn bảng P1 đã có.
+- [ ] Cập nhật retention procedure cho session hết hạn và dữ liệu application được duyệt; không tự đặt TTL cho bảng chưa có quyết định.
+
+## PS1.3.3 — Application API: xác thực tự quản
+
+**Endpoint contract tối thiểu:**
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
+- `GET /api/auth/session`
+
+- [ ] Định nghĩa request/response DTO riêng cho register/login/refresh/session; không trả `password_hash`, `refresh_token_hash`, role nội bộ không cần thiết hoặc database model.
+- [ ] Chuẩn hóa email và dùng password hashing có salt phù hợp; không tự viết crypto ngoài primitive/library đã được review và khóa dependency trước khi dùng.
+- [ ] Phát access JWT ngắn hạn có `sub`; lưu refresh token dạng hash, rotate khi refresh và revoke khi logout/reuse.
+- [ ] Phân biệt `401` credential/token sai, `409` email tồn tại, `422` input sai và `503` database/config unavailable bằng error envelope chung.
+- [ ] Rate-limit logic và audit event cho login failure/success mà không ghi password/token/email thô vào trace dùng chung.
+- [ ] Viết test register/login/refresh rotation/logout/replay, banned/disabled user, expired token, malformed JWT và hai user A/B.
+- [ ] Phát OpenAPI auth và sinh generated client trước khi mobile tạo màn hình auth.
+
+## PS1.3.4 — Application API: profile, hội thoại và media metadata
+
+**Endpoint contract tối thiểu:**
+
+- `GET/PATCH /api/profile`
+- `GET/POST /api/agent-sessions`
+- `GET/PATCH/DELETE /api/agent-sessions/{agent_session_id}`
+- `GET/POST /api/agent-sessions/{agent_session_id}/messages`
+- Media endpoint chỉ được bật sau khi object-storage provider/retention/quyền upload được duyệt; trước đó chỉ khóa DTO và trả capability unavailable rõ ràng.
+
+- [ ] Tạo DTO cho profile, session summary/detail, message page/create và media metadata; owner không có trong request/response công khai.
+- [ ] Tạo service truy vấn trực tiếp bằng request-scoped `AsyncSession`, luôn lọc owner và destination khi có.
+- [ ] Dùng pagination/cursor ổn định cho session/message list; không tải toàn bộ lịch sử vào một response hoặc graph prompt.
+- [ ] Redact nội dung nhạy cảm trước khi lưu summary/metadata; message raw không tự động trở thành instruction hoặc memory dài hạn.
+- [ ] Archive/delete session theo policy đã duyệt; không cascade xóa trip state nếu session hội thoại bị xóa.
+- [ ] Viết test cross-user existence leak, pagination, archive, empty state, message order, invalid destination và database rollback.
+- [ ] Phát OpenAPI và generated client; thêm contract test bảo đảm mobile không tự định nghĩa type song song.
+
+## PS1.3.5 — Nền LangGraph trong FastAPI
+
+**Cấu trúc tạo mới:**
+
+```text
+apps/backend/src/workflows/langgraph/
+  __init__.py
+  context.py          # AuthenticatedRunContext; không chứa secret/raw token
+  state.py            # Shared graph state contracts, không phải ORM model
+  checkpoint.py       # Adapter đọc/ghi TripStateModel bằng session được cấp
+  graphs/
+  nodes/
+```
+
+- [ ] Khóa `AuthenticatedRunContext(user_id, run_id, trip_id?, destination_id?, actor_role)` và cấm graph/node nhận `user_id` từ model output hoặc request body.
+- [ ] Service gọi graph bằng Pydantic input + authenticated context + request-scoped session và nhận Pydantic result/progress; router không import graph node trực tiếp.
+- [ ] Bọc luồng intake UC-01 đã hoàn thành vào LangGraph nhưng giữ nguyên HTTP DTO, status code, error envelope và giới hạn hai lần sửa schema.
+- [ ] Tách deterministic validation/router rule khỏi LLM node; node chỉ nhận tool/service capability được cấp.
+- [ ] Tích hợp checkpoint adapter với `trip_states.version`; interrupt phải commit checkpoint rồi đóng transaction trước khi trả response.
+- [ ] Ghi trace cho graph/node/edge/interrupt/resume mà không ghi prompt, credential hoặc state nhạy cảm thô.
+- [ ] Dùng lại fixture P1.2 để đối chiếu output/route/status trước và sau khi bọc graph; timeout/invalid output không làm mất profile đã commit.
+- [ ] Viết test node không thể gọi tool ngoài allowlist, reviewer context không có write capability và graph không tạo session database global.
+
+## PS1.3.6 — Mobile/API integration foundation
+
+- [ ] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.
+- [ ] Tạo navigation guard dựa trên auth session từ FastAPI; không kết nối Supabase trực tiếp.
+- [ ] Tích hợp register/login/logout/refresh và xử lý token expiry/retry mà không ghi token vào log.
+- [ ] Tạo màn hình profile và danh sách hội thoại tối thiểu bằng generated client.
+- [ ] Giữ luồng UC-01 đang có; chỉ thay adapter gọi API nếu generated contract yêu cầu và không đổi UI behavior đã kiểm.
+- [ ] Chạy E2E register → login → tạo agent session → UC-01 → reload session; user B không đọc session/trip của A.
+- [ ] Thêm component/integration test cho `401`, refresh success/failure, empty conversation, archived session và backend unavailable.
+
+## PS1.3.7 — Cổng foundation trước P2
+
+- [ ] Auth/session/profile/conversation API gọi được, có OpenAPI và generated client không drift.
+- [ ] P1.2 UC-01 chạy qua LangGraph mà vẫn đạt toàn bộ contract/eval gate P1.2.
+- [ ] Migration mới chạy up/down trên schema test; bốn bảng hiện có không bị nhân bản hoặc mất dữ liệu.
+- [ ] Test A/B cho users, sessions, conversations, trip state và trace có 0 cross-user leak.
+- [ ] Không có plaintext password/refresh token, JWT, secret, precise coordinate hoặc health data trong database log/trace/fixture.
+- [ ] `apps/backend/src/workflows/langgraph/` là vị trí duy nhất của LangGraph orchestration; không có top-level `ai/` hoặc provider call từ mobile.
+- [ ] README kế hoạch và các P2/P3 đã chỉ rõ workstream Application API và Agentic/LangGraph song song.

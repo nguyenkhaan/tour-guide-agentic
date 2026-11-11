@@ -1,37 +1,57 @@
 # Kế hoạch triển khai Tour Guide Agent
 
+> **Phạm vi bắt buộc:** sáu UC là các lát cắt agentic dùng để chấm, không phải toàn bộ backlog application. Mỗi phase phải đồng thời duy trì các năng lực nền và nghiệp vụ đã được duyệt mà luồng người dùng phụ thuộc vào, kể cả khi chúng không có mã UC. Mọi chức năng mobile cần API FastAPI/OpenAPI/generated client thật. Workflow agentic dùng LangGraph tại `apps/backend/src/workflows/langgraph/`; không tạo top-level `ai/`, và không ép auth/CRUD/validator deterministic chạy qua graph.
+
 Bộ kế hoạch này chia dự án thành 3 giai đoạn lớn theo `docs/phase-plan.md`. Mỗi file là một phase con có thể giao cho nhóm thực hiện và kiểm tra độc lập.
 
 ## Cách triển khai theo dependency
 
-Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có thể chạy song song, nhưng Frontend chỉ nối dữ liệu sau khi Backend đã có endpoint hoạt động và OpenAPI tương ứng. Mỗi bước có mã theo định dạng `PSPhaseNumber.StepNumber`, ví dụ `PS1.1.1`, `PS1.1.2`.
+Từ sau P1.2, mỗi phase con có năm luồng phối hợp. Application API và Agentic/LangGraph phát triển song song trên cùng DTO/service/tool; Data/Infrastructure và QA cũng có thể chạy song song, nhưng Frontend chỉ nối dữ liệu sau khi FastAPI đã có endpoint hoạt động và OpenAPI tương ứng. Mỗi bước có mã theo định dạng `PSPhaseNumber.StepNumber`, ví dụ `PS1.1.1`, `PS1.2.1`.
 
 | Luồng              | Công việc                                                               | Cách không bị chặn                                               |
 | ------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Backend/Agent       | FastAPI, DTO, database model, service/workflow, tool và test             | Hoàn thành endpoint chạy được và phát OpenAPI trước khi FE tích hợp |
+| Application API     | FastAPI router/DTO, auth, CRUD, permission, transaction, database model và OpenAPI | Khóa endpoint + DTO trước; không chờ graph để hoàn thành CRUD deterministic |
+| Agentic/LangGraph   | Graph/state/node, checkpoint/interrupt, model/tool/skill và trace | Dùng cùng DTO/service/tool đã khóa; không trả raw graph state ra API |
 | Frontend            | React Native, navigation, screen, state, API client và component test    | Dùng generated client để gọi trực tiếp endpoint đã sẵn sàng         |
 | Data/Infrastructure | Supabase, Qdrant, migration, secret, dịch vụ fault injection, POI, corpus và nguồn | Làm từ P1, không chờ agent hoàn thiện                    |
 | QA/API Integration  | Contract test, eval fixture, E2E và trace                                | Kiểm contract hằng ngày, tích hợp từng endpoint đã xong      |
 
 ### Nhịp làm việc trong mỗi phase
 
-1. Đầu phase: khóa request/response, error envelope, fixture ID và các trạng thái UI.
-2. BE hoàn thành endpoint tối thiểu và phát OpenAPI trước; FE chỉ bắt đầu tích hợp dữ liệu sau khi endpoint tương ứng gọi được.
-3. FE sinh generated client từ OpenAPI, gọi API thật ngay và sửa lệch contract bằng contract test.
-4. Tích hợp từng endpoint đã hoàn thành, chạy integration/E2E liên tục; mock weather/booking chỉ dùng cho fault injection bắt buộc.
-5. Một thay đổi contract chỉ được merge khi cập nhật đồng thời Pydantic/OpenAPI, generated type và test.
+1. Đầu phase: khóa request/response, error envelope, fixture ID, graph input/output và các trạng thái UI.
+2. Application API hoàn thành endpoint tối thiểu và phát OpenAPI; Agentic/LangGraph được gọi qua service dùng cùng DTO, không thiết kế contract HTTP riêng.
+3. FE sinh generated client từ OpenAPI và gọi FastAPI thật; không gọi LangGraph/provider/database trực tiếp.
+4. Tích hợp từng endpoint đã hoàn thành, chạy contract/integration/E2E/eval liên tục; mock weather/booking chỉ dùng cho fault injection bắt buộc.
+5. Một thay đổi contract chỉ được merge khi cập nhật đồng thời Pydantic, graph state liên quan, OpenAPI, generated type và test.
+
+## Dependency nền sau P1.2
+
+```text
+P1.2 UC-01 đang triển khai
+        |
+        v
+P1.3 Application API + LangGraph foundation
+        |
+        +--> P2.1 Trip API + itinerary graph (UC-02)
+        +--> P2.2 Conversation/narration API + RAG graph (UC-03)
+        +--> P2.3 State/alert/approval API + incident graph (UC-04)
+        +--> P3.1 Review/memory/ops API + reviewer subgraph (UC-06/07)
+        v
+P3.2 full-application E2E + regression + release
+```
 
 ## Thứ tự thực hiện
 
 | Giai đoạn                      | Thời lượng | Phase con                                                                 | Kết quả chính                                                             |
 | -------------------------------- | ------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| P1 — Bootstrap dự án          | Tuần 1       | [P1/01-khoi-tao-nen-tang.md](P1/01-khoi-tao-nen-tang.md)                   | Repo, CI, FE/BE scaffold, database/cloud, contract và source inventory      |
-| P1 — Bootstrap dự án          | Tuần 2       | [P1/02-luong-doc-uc01.md](P1/02-luong-doc-uc01.md)                         | UC-01 end-to-end, agent loop, dữ liệu seed và ít nhất 10 eval case      |
-| P2 — Mở rộng năng lực       | Tuần 3       | [P2/01-du-lieu-va-uc02.md](P2/01-du-lieu-va-uc02.md)                       | POI theo địa điểm, tool thật, planner/validator, lịch trình và bản đồ UC-02 |
-| P2 — Mở rộng năng lực       | Tuần 4       | [P2/02-rag-va-uc03.md](P2/02-rag-va-uc03.md)                               | Corpus ≥60 tài liệu/địa điểm, Qdrant, narration UI và UC-03 có citation |
-| P2 — Mở rộng năng lực       | Tuần 5       | [P2/03-state-workflow-va-uc04.md](P2/03-state-workflow-va-uc04.md)         | Workflow, checkpoint/resume, compaction, incident UI và booking approval   |
-| P3 — Hoàn thiện và báo cáo | Tuần 6       | [P3/01-uc06-uc07-an-toan-va-trace.md](P3/01-uc06-uc07-an-toan-va-trace.md) | Multi-agent UC-06, memory UC-07, safety eval và trace viewer                |
-| P3 — Hoàn thiện và báo cáo | Tuần 7–8    | [P3/02-regression-bao-cao-va-demo.md](P3/02-regression-bao-cao-va-demo.md) | Regression, bản build, báo cáo PDF, video demo và hồ sơ nộp           |
+| P1 — Bootstrap dự án          | Tuần 1       | [P1.Boostrap/01-khoi-tao-nen-tang.md](P1.Boostrap/01-khoi-tao-nen-tang.md) | Repo, CI, FE/BE scaffold, database/cloud, contract và source inventory |
+| P1 — Bootstrap dự án          | Tuần 2       | [P1.Boostrap/02-luong-doc-uc01.md](P1.Boostrap/02-luong-doc-uc01.md) | UC-01 end-to-end, agent loop, dữ liệu seed và ít nhất 10 eval case |
+| P1 — Nền application/agentic  | Sau P1.2, trước P2.1 | [P1.Boostrap/03-application-api-va-langgraph.md](P1.Boostrap/03-application-api-va-langgraph.md) | Auth/session/profile/conversation API, nhóm bảng nền và LangGraph foundation |
+| P2 — Mở rộng năng lực       | Tuần 3       | [P2.MoRongNangLuc/01-du-lieu-va-uc02.md](P2.MoRongNangLuc/01-du-lieu-va-uc02.md) | Trip API và itinerary graph; POI/tool/validator/bản đồ UC-02 |
+| P2 — Mở rộng năng lực       | Tuần 4       | [P2.MoRongNangLuc/02-rag-va-uc03.md](P2.MoRongNangLuc/02-rag-va-uc03.md) | Narration API và RAG graph; corpus/Qdrant/citation UC-03 |
+| P2 — Mở rộng năng lực       | Tuần 5       | [P2.MoRongNangLuc/03-state-workflow-va-uc04.md](P2.MoRongNangLuc/03-state-workflow-va-uc04.md) | State/alert/approval API và incident graph; checkpoint/resume UC-04 |
+| P3 — Hoàn thiện và báo cáo | Tuần 6       | [P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md) | Review/memory/ops API, reviewer graph, safety và trace |
+| P3 — Hoàn thiện và báo cáo | Tuần 7–8    | [P3.HoanThienVaNop/02-regression-bao-cao-va-demo.md](P3.HoanThienVaNop/02-regression-bao-cao-va-demo.md) | Full-application E2E, regression, build, báo cáo và demo |
 
 ## Ma trận độ phủ
 
@@ -44,6 +64,8 @@ Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có t
 | Agent loop ≥2 tool, ≥1 skill và trace từng bước                 | P1.1–P1.2                                                           |
 | Sáu UC được chọn và bảng phủ đủ K1–K8                            | P1.1; xác nhận lại trong báo cáo P3.2                               |
 | UC-01 và ≥10 eval case end-to-end                                   | P1.2                                                                 |
+| `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` và API đã đủ điều kiện triển khai | P1.2–P1.3 |
+| Nền LangGraph và đối chiếu kết quả UC-01                            | P1.2–P1.3                                                           |
 | UC-02, weather/routing, validator và bản đồ                       | P2.1                                                                 |
 | UC-03, RAG song ngữ và citation                                     | P2.2                                                                 |
 | Workflow, checkpoint/resume, compaction, UC-04                        | P2.3                                                                 |
@@ -51,6 +73,8 @@ Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có t
 | UC-06 multi-agent và reviewer permission                             | P3.1                                                                 |
 | UC-07 memory, consent, isolation và expiry                           | P3.1                                                                 |
 | Trace viewer và ≥5 safety attack case                               | P3.1                                                                 |
+| `trip_alerts`, `trip_summaries`                                     | P2.3                                                                 |
+| Reviews/moderation, `operator_proposals`, `audit_access_logs`, `system_configs` | P3.1 |
 | Baseline/regression eval, full E2E và build                          | P3.1–P3.2                                                           |
 | Báo cáo PDF, video ≤15 phút và hồ sơ nộp                      | P3.2                                                                 |
 
@@ -81,6 +105,7 @@ Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có t
 │   │   │   ├── models/
 │   │   │   ├── services/
 │   │   │   ├── workflows/
+│   │   │   │   └── langgraph/
 │   │   │   ├── tools/
 │   │   │   ├── core/
 │   │   │   └── db.py
@@ -109,10 +134,11 @@ Mỗi phase con có bốn luồng phối hợp. Data/Infrastructure và QA có t
 | `apps/backend/src/api/dtos/`     | Pydantic request/response DTO, tool error và schema sinh OpenAPI               |
 | `apps/backend/src/models/`       | SQLAlchemy model ánh xạ các bảng cần lưu                                      |
 | `apps/backend/src/services/`     | Nghiệp vụ và truy vấn database trực tiếp bằng session được inject              |
-| `apps/backend/src/workflows/`    | Agent workflow theo UC, nhận session khi cần lưu state                         |
+| `apps/backend/src/workflows/`    | Điều phối nghiệp vụ/agentic dùng chung trong FastAPI backend                    |
+| `apps/backend/src/workflows/langgraph/` | Graph, state và node LangGraph cho các luồng agentic; không chứa API route hoặc ORM model |
 | `apps/backend/src/tools/`        | Tool registry và client dịch vụ ngoài                                         |
 | `apps/backend/src/db.py`         | Async engine, session factory và dependency `get_db()`                         |
-| `apps/backend/migrations/`       | Migration versioned cho state, memory, trace và approval                      |
+| `apps/backend/migrations/`       | Migration versioned cho 18 bảng trong `docs/DATABASE.txt`, triển khai theo phase |
 | `apps/backend/tests/`            | Unit, contract và integration test Python                                     |
 | `apps/mobile/src/api/generated/` | Type/API client sinh từ OpenAPI; không sửa tay                              |
 | `apps/mobile/src/api/client/`    | Cấu hình HTTP client, auth và ánh xạ lỗi cho generated client                 |

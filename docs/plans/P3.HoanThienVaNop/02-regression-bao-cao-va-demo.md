@@ -1,6 +1,6 @@
 # P3.2 — Regression, báo cáo và demo
 
-**Mục tiêu:** Chốt chất lượng toàn hệ thống, chạy regression trên cùng tập eval, tạo bản build ổn định và hoàn thiện mọi sản phẩm nộp.
+**Mục tiêu:** Chốt chất lượng toàn application, gồm API nền, sáu UC chạy qua LangGraph, 18 bảng, regression eval, bản build và sản phẩm nộp.
 
 **Thời lượng dự kiến:** Tuần 2–3 của P3.
 
@@ -12,7 +12,8 @@
 
 | Luồng | Công việc | Mốc đồng bộ |
 | --- | --- | --- |
-| Backend/Data | Sửa lỗi agent/tool/database/data và khóa release config | API freeze giữa tuần |
+| Application API | Sửa lỗi auth/CRUD/permission/database và khóa OpenAPI | API freeze giữa tuần |
+| Agentic/LangGraph | Sửa graph/node/tool/checkpoint/trace và khóa graph version | Không nhận release nếu graph contract lệch API |
 | Frontend | Sửa UX/state/build và chạy test thiết bị | Build candidate hằng ngày |
 | API Integration | E2E sáu UC, cloud failure và booking approval | Không nhận release nếu còn contract drift |
 | QA/Report | Regression, tài liệu, PDF và video script | Metric freeze trước khi viết kết luận |
@@ -36,6 +37,7 @@
 - [ ] Kiểm navigation/back/restore state khi app bị đóng và mở lại.
 - [ ] Kiểm nội dung Việt/Anh, cỡ chữ, thao tác chạm và hiển thị trên thiết bị demo.
 - [ ] Tạo build candidate mỗi ngày và ghi lỗi cài đặt/runtime theo version.
+- [ ] Rà các màn hình ngoài UC đã duyệt: auth/session, profile, conversations, trip history/alerts/summary, reviews/moderation phù hợp role và system config phù hợp role.
 
 ## PS3.2.3 — API Integration: khóa release candidate
 
@@ -46,6 +48,9 @@
 - [ ] Chạy lỗi Gemini, Qdrant, Supabase, weather, routing và mock booking; UI phải giữ trạng thái an toàn.
 - [ ] Chạy changed-price approval và retry/resume để xác nhận không lặp side effect.
 - [ ] Ghi API/data/build version vào kết quả E2E và chặn release nếu contract drift.
+- [ ] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
+- [ ] Chạy E2E community/operation tối thiểu theo role và xác nhận `audit_access_logs` được ghi.
+- [ ] Đối chiếu đủ 18 bảng trong `docs/DATABASE.txt`: bảng có phase owner, migration/model, permission test và endpoint hoặc lý do nội bộ không public.
 
 ## PS3.2.4 — QA: chạy regression eval
 
@@ -81,6 +86,7 @@
 - [ ] Ghi failure mode, cơ chế giảm rủi ro và giới hạn giải pháp.
 - [ ] Lưu ít nhất một trace thành công cho mỗi UC trong `docs/traces/`.
 - [ ] Kiểm tất cả liên kết nội bộ trong docs và không để placeholder/TBD chặn nộp.
+- [ ] Cập nhật ma trận API → DTO → service/LangGraph → bảng → test theo hành vi thật; sáu UC không được dùng làm danh sách API đầy đủ.
 
 ## PS3.2.7 — Viết báo cáo PDF
 
@@ -121,6 +127,7 @@
 - [ ] Regression eval hoàn tất và có bảng so sánh baseline/regression.
 - [ ] Hai địa điểm đều đạt cổng riêng; số lần rò dữ liệu chéo địa điểm bằng 0.
 - [ ] Sáu UC, booking approval, safety eval và trace đều có bằng chứng kiểm tra.
+- [ ] Auth/profile/conversation/trip/community/operation API đã duyệt có OpenAPI, generated client và E2E; 18 bảng được đối chiếu với migration/model/permission.
 - [ ] Bản build mobile chạy ổn định trên thiết bị demo.
 - [ ] Báo cáo PDF và video demo dưới 15 phút đã được nhóm xem lại.
 - [ ] Hồ sơ nộp không chứa secret, dữ liệu cá nhân hoặc tuyên bố metric chưa có kết quả chạy.

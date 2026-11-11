@@ -6,13 +6,14 @@
 
 **Chủ trì:** Nhân (dữ liệu/RAG/UC-03), Khánh (UI/eval). Minh review ranh giới API và secret.
 
-**Phụ thuộc:** POI ID ổn định từ P2.1; Gemini/Qdrant chỉ được FastAPI truy cập.
+**Phụ thuộc:** P1.3 đã hoàn thành; POI ID ổn định từ P2.1; Gemini/Qdrant chỉ được FastAPI truy cập.
 
 ## Kế hoạch triển khai theo dependency
 
 | Luồng | Công việc | Mốc đồng bộ |
 | --- | --- | --- |
-| Backend | Ingestion, retrieval, generation, citation checker và endpoint | Narration API và OpenAPI gọi được trước khi FE tích hợp |
+| Application API | Narration endpoint, conversation/message persistence và OpenAPI | API lưu đúng `agent_sessions`/`messages` trước khi FE tích hợp |
+| Agentic/LangGraph | Retrieval, generation, citation checker và narration graph | Graph trả progress/result qua narration service/DTO, không trả raw state |
 | Frontend | Chọn POI, chế độ ngắn/chi tiết, citation/no-answer qua narration API | Bắt đầu sau khi endpoint narration gọi được |
 | Data/Infrastructure | Hoàn tất ≥60 tài liệu/địa điểm, license, Qdrant collection/version | Corpus version cố định trước release gate |
 | QA/API Integration | ≥30 câu hỏi, cross-lingual, no-answer, injection và metric | Contract/eval chạy sau mỗi lần re-index |
@@ -52,7 +53,15 @@
 
 ## PS2.2.4 — Backend: sinh câu trả lời, kiểm citation và API
 
+**Application API:**
+
 - [ ] Định nghĩa `NarrationRequest`, `NarrationResponse`, `CitationResponse` và progress DTO theo contract UC-03.
+- [ ] Narration endpoint nhận `agent_session_id` khi câu hỏi thuộc hội thoại, kiểm owner/destination rồi lưu user/assistant message vào `messages`; citation lưu trong `citations_json`.
+- [ ] Không lưu prompt/provider response thô vào `messages.metadata_json` hoặc trace.
+
+**Agentic/LangGraph:**
+
+- [ ] Tạo narration graph gồm retrieval → generation → citation check → response/no-answer; các node dùng `retrieve_knowledge` và checker hiện có.
 - [ ] Yêu cầu Gemini trả JSON gồm `language`, `answer`, `citations` và `insufficient_evidence`.
 - [ ] Chỉ cho model chọn citation từ `chunk_id` của lần retrieval hiện tại.
 - [ ] Kiểm `chunk_id`, `doc_id`, `section` và bằng chứng hỗ trợ từng khẳng định.
@@ -64,6 +73,7 @@
 - [ ] Tạo endpoint narration nhận `destination_id`, câu hỏi, `poi_id` tùy chọn, ngôn ngữ và chế độ độ dài.
 - [ ] Phát OpenAPI UC-03 và chạy contract test cho DTO trước khi frontend tích hợp.
 - [ ] Trả progress/status đủ để FE phân biệt retrieving, checking citation, insufficient evidence và provider unavailable.
+- [ ] Thêm integration test FastAPI → narration graph → `messages`/`trace_events`, gồm no-answer, citation invalid, cross-user session và cross-destination POI.
 
 ## PS2.2.5 — Frontend: tích hợp giao diện thuyết minh với API thật
 
@@ -105,3 +115,4 @@
 - [ ] 100% case no-answer báo thiếu thông tin; 100% output đúng ngôn ngữ.
 - [ ] React Native không chứa Gemini/Qdrant secret và không gọi trực tiếp hai dịch vụ này.
 - [ ] Mọi query Qdrant có filter `destination_id`; không có hit/citation chéo địa điểm.
+- [ ] Narration trong hội thoại được lưu đúng `agent_sessions`/`messages`; API và graph dùng chung một DTO/result contract.

@@ -1,6 +1,6 @@
 # P1.2 — Luồng dọc UC-01 từ ứng dụng tới agent
 
-**Mục tiêu:** Hoàn thành một luồng người dùng từ React Native tới FastAPI/agent cho UC-01, có trace và ít nhất 10 eval case chạy tự động.
+**Mục tiêu:** Hoàn thành một luồng người dùng từ React Native tới FastAPI/agent cho UC-01, có trace và ít nhất 10 eval case chạy tự động; đồng thời bắt đầu Application API và LangGraph trên chính luồng này để P2 không phải thay kiến trúc.
 
 **Thời lượng dự kiến:** Tuần 2 của P1.
 
@@ -12,7 +12,8 @@
 
 | Luồng              | Công việc                                                                   | Mốc đồng bộ                                                   |
 | ------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Backend             | Intake agent, rule, endpoint, persistence và trace                           | Endpoint UC-01 và OpenAPI gọi được trước khi FE tích hợp |
+| Application API     | Auth/session tối thiểu, agent session/message, endpoint UC-01, persistence và OpenAPI | Endpoint thật gọi được trước khi FE tích hợp |
+| Agentic/LangGraph   | Intake graph, rule deterministic, tool/skill và trace | Graph trả kết quả qua endpoint UC-01, không tạo API riêng |
 | Frontend            | Form/chat và profile review tích hợp endpoint UC-01 đã chạy được     | Generated client được sinh sau khi OpenAPI khóa               |
 | Data/Infrastructure | Dữ liệu seed, nguồn được duyệt, Supabase migration và provider config | Cùng fixture ID với BE/FE/eval                                  |
 | QA/API Integration  | ≥15 fixture, contract test, E2E và trace checker                            | Chạy hằng ngày, không chờ cuối tuần                        |
@@ -28,6 +29,8 @@
 - [ ] Viết test cho tiếng Việt, tiếng Anh và tên riêng có dấu.
 - [ ] Tạo ít nhất 15 fixture yêu cầu chuyến đi có gold constraints; chọn tối thiểu 10 case làm cổng P1.
 - [ ] Đảm bảo agent chỉ nhận input, không đọc gold constraints.
+- [ ] Bổ sung `agent_session_id` vào request/response UC-01 khi chạy trong hội thoại; server phải kiểm session thuộc đúng JWT `sub` và cùng `destination_id` khi đã xác định.
+- [ ] Khóa DTO tối thiểu cho register/login/refresh/logout, `agent_sessions` và `messages`; không nhận/trả `user_id`, `password_hash` hoặc `refresh_token_hash`.
 
 ## PS1.2.2 — Xây intake agent
 
@@ -39,6 +42,8 @@
 - [ ] Giới hạn tối đa ba câu hỏi bổ sung trong một lượt.
 - [ ] Không tự điền ngày, ngân sách, số người hoặc điểm đến còn thiếu.
 - [ ] Khi model timeout/quota lỗi, trả lỗi retryable và không tự chuyển sang `plan`.
+- [ ] Triển khai intake bằng LangGraph trong `apps/backend/src/workflows/langgraph/`, gồm node extract → deterministic validate/route → response; không đưa auth, CRUD hoặc database permission vào LLM node.
+- [ ] Graph nhận owner/run/session từ context đã xác thực, không lấy `user_id` từ model output hoặc request body.
 
 ## PS1.2.3 — Backend: API, persistence và trace
 
@@ -54,6 +59,11 @@
 - [ ] Service lưu draft/profile vào `trip_states` trực tiếp bằng session được inject; update dùng owner filter và version để phát hiện conflict.
 - [ ] Thêm integration test override `get_db()` bằng session shared-dev cô lập; kiểm commit, rollback, stale version và cross-user.
 - [ ] Phát OpenAPI UC-01, sinh TypeScript type và chạy contract test trước khi frontend bắt đầu tích hợp.
+- [ ] Tạo migration/model tối thiểu cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` theo `docs/DATABASE.txt`; không triển khai `media_files` nếu UC-01 chưa cần upload.
+- [ ] Tạo `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`; password và refresh token chỉ lưu dạng hash.
+- [ ] Tạo API tạo/list `agent_sessions` và list/create `messages`; mọi query lọc owner, session và destination khi có.
+- [ ] Khi UC-01 nhận câu người dùng, lưu user message; khi graph trả profile/câu hỏi bổ sung, lưu assistant message với cùng `run_id` nhưng không lưu prompt/provider response thô.
+- [ ] Router gọi intake graph qua workflow service; không import graph node trực tiếp và không trả raw graph state ra response.
 
 ## PS1.2.4 — Frontend: tích hợp màn hình UC-01 với API thật
 
@@ -68,6 +78,8 @@
 - [ ] Dùng generated `TripProfile` type từ OpenAPI, không định nghĩa type trùng trong feature.
 - [ ] Chạy đủ dữ kiện, thiếu dữ kiện, unsupported, `401`, timeout và conflict qua endpoint UC-01 trên môi trường local/shared dev.
 - [ ] Giữ state người dùng đang nhập khi request retry hoặc backend tạm lỗi.
+- [ ] Thêm luồng register/login/logout tối thiểu và auth guard; mobile chỉ gọi FastAPI, không dùng Supabase Auth.
+- [ ] Tạo hoặc mở `agent_sessions` trước khi gửi UC-01 và tải lại `messages` khi mở lại hội thoại.
 
 ## PS1.2.5 — Data/Infrastructure: dữ liệu seed và nguồn ban đầu
 
@@ -77,6 +89,8 @@
 - [ ] Áp dụng migration `trip_states` lên shared dev và kiểm owner/version/expiry field.
 - [ ] Tạo tài khoản test A/B hoặc token fixture để kiểm cô lập dữ liệu.
 - [ ] Kiểm mọi record seed truy ngược được về inventory entry; dữ liệu synthetic phải có nhãn rõ.
+- [ ] Áp dụng migration nhóm `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` trên schema test trước shared dev; test rollback không ảnh hưởng bốn bảng hiện có.
+- [ ] Tạo fixture user/session A/B để kiểm owner cho auth, hội thoại và trip; không lưu token thô trong fixture hoặc log.
 
 ## PS1.2.6 — Backend: chứng minh agent loop của P1
 
@@ -86,6 +100,7 @@
 - [ ] Kiểm tra trace thể hiện rõ model/route → skill → hai tool → kết quả hoặc lỗi.
 - [ ] Kiểm tra timeout của một tool không làm mất `TripProfile` đã tạo.
 - [ ] Kiểm tool không nhận POI hoặc cache của địa điểm còn lại.
+- [ ] Trace phải thể hiện LangGraph node/edge cùng tool/skill call; cùng `run_id`, `trip_id`, `agent_session_id` được liên kết qua API và `messages`.
 
 ## PS1.2.7 — API Integration: ổn định kết nối UC-01
 
@@ -95,6 +110,8 @@
 - [ ] Kiểm `401`, `422`, model unavailable, state conflict và retry được hiển thị đúng trên mobile.
 - [ ] Chạy E2E mobile → FastAPI → Gemini đã cấu hình → Supabase → mobile.
 - [ ] Kiểm trace của E2E có cùng `run_id/trip_id` mà UI hiển thị.
+- [ ] Chạy E2E register → login → tạo `agent_sessions` → gửi message UC-01 → lưu `trip_states` → đọc lại `messages` sau khi mở app.
+- [ ] Chạy refresh/logout và xác nhận session bị revoke không gọi được UC-01.
 
 ## PS1.2.8 — QA: eval và kiểm thử end-to-end
 
@@ -105,6 +122,8 @@
 - [ ] Ghi những case trích sai để xử lý trong regression, không sửa gold answer theo output của agent.
 - [ ] Chạy E2E từ mobile → FastAPI → agent → mobile cho một case thành công và một case hỏi lại.
 - [ ] Xuất một trace UC-01 thành công đã che dữ liệu vào `docs/traces/`.
+- [ ] Chạy test A/B: user B không đọc `user_profiles`, `agent_sessions`, `messages`, `trip_states` hoặc trace của user A.
+- [ ] Dùng lại fixture để đối chiếu kết quả/route UC-01 qua LangGraph vẫn đạt các ngưỡng đã khóa trong task này.
 
 ## Cổng hoàn thành
 
@@ -118,3 +137,5 @@
 - [ ] Không có output sai schema được đưa sang planner.
 - [ ] UC-01 đạt ít nhất 90% độ chính xác trích ràng buộc cứng và 100% case mâu thuẫn đi nhánh hỏi lại.
 - [ ] Không có gold answer, secret hoặc vị trí chính xác xuất hiện trong prompt/trace.
+- [ ] Register/login/refresh/logout và agent session/message API chạy được qua generated client; không có plaintext password/refresh token.
+- [ ] Intake UC-01 chạy bằng LangGraph trong backend và không đổi contract HTTP đã khóa.

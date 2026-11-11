@@ -1,5 +1,7 @@
 # Sáu use case được chọn
 
+> Sáu use case dưới đây là các lát cắt agentic bắt buộc để chấm điểm, trace và eval; chúng không phải danh sách đầy đủ mọi chức năng của application. Những năng lực nền và nghiệp vụ đã được phê duyệt như tài khoản/phiên, API FastAPI, hội thoại, persistence, quyền dữ liệu, trạng thái UI, vận hành và xử lý lỗi vẫn phải được triển khai dù không có mã UC riêng. Các workflow có agent/model dùng LangGraph trong backend; CRUD và rule deterministic không cần chạy qua graph.
+
 | UC | K chính | Tài liệu | Đầu ra quyết định |
 | --- | --- | --- | --- |
 | 01 — Thu thập nhu cầu | K1, K5 | [UC-01](UC-01-trip-profile.md) | `TripProfile` và nhánh tiếp theo |

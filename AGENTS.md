@@ -10,6 +10,10 @@
 ## Fixed Scope and Decisions
 
 - The required use cases are UC-01, UC-02, UC-03, UC-04, UC-06, and UC-07.
+- These six use cases are the graded agentic/evaluation slices, not the complete application scope. Build the surrounding capabilities required for a usable application, including authenticated account/session flows, application APIs, persistence, UI states, permissions, operations, and error handling where the approved product documents require them.
+- Every mobile capability must be backed by a real FastAPI endpoint and explicit request/response DTO; do not treat a use-case workflow or an eval runner as a substitute for the application API.
+- Agentic workflows run inside the FastAPI backend through LangGraph. Keep them under `apps/backend/src/workflows/langgraph/`; do not create a separate top-level `ai/` service or let mobile call a graph/model/provider directly.
+- Ordinary deterministic application operations (authentication, profile/config CRUD, permission checks, validators, approval gates, retention, and audit) remain FastAPI services/code and are not forced through LangGraph.
 - Initial destinations are `da-lat` and `nha-trang`. Do not add destinations or hard-code city-specific workflow branches.
 - Backend is Python 3.12 with FastAPI. Mobile is React Native with Expo and Bun 1.3.14.
 - Only FastAPI may access Supabase, Gemini, Qdrant, Open-Meteo, and openrouteservice.

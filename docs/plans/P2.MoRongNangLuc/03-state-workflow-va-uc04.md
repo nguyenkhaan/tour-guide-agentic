@@ -6,22 +6,22 @@
 
 **Chủ trì:** An (state/UC-04), Minh (workflow/booking), Thái (validator), Khánh (UI/eval).
 
-**Phụ thuộc:** UC-01, UC-02 và UC-03 đã chạy được; Supabase project/config đã sẵn sàng.
+**Phụ thuộc:** P1.3 và UC-01, UC-02, UC-03 đã chạy được; Supabase project/config đã sẵn sàng.
 
 ## Kế hoạch triển khai theo dependency
 
 | Luồng | Công việc | Mốc đồng bộ |
 | --- | --- | --- |
-| Backend | Workflow, checkpoint, incident replan, compaction và approval API | State/decision/approval API gọi được trước khi FE tích hợp |
+| Application API | Trip state, alert, summary, incident/decision và approval API | State/decision/approval API gọi được trước khi FE tích hợp |
+| Agentic/LangGraph | Incident graph, checkpoint/interrupt/resume và compaction | Graph dùng cùng `trip_states`, `trip_alerts`, `trace_events` và service của API |
 | Frontend | Incident options, resume và booking qua state/approval API | Bắt đầu sau khi các endpoint tương ứng gọi được |
 | Data/Infrastructure | Hoàn thiện migration state/trace/approval, retention và test A/B | Migration version cố định trước E2E |
 | QA/API Integration | Resume/fault/idempotency/compaction fixture và E2E | Chạy sau mỗi thay đổi state transition |
 
 ## PS2.3.1 — Data/Infrastructure: hoàn thiện database state và checkpoint
 
-- [ ] Mở rộng migration/`TripStateModel` từ UC-01 cho checkpoint và pending decision; giữ `trip_id`, `user_id`, `destination_id`, `version`, `state_json`, `updated_at` và `expires_at`.
-- [ ] Tạo `TraceEventModel`, `ApprovalRecordModel` và migration tương ứng; service/workflow nhận `AsyncSession` của request để truy vấn trực tiếp.
-- [ ] Tạo migration `trace_events` có `destination_id`, theo schema version và retention 14 ngày.
+- [ ] Kiểm tra và mở rộng bằng migration mới các bảng/model đã có: `trip_states`, `trace_events`, `approval_records`; không tạo lại hoặc sửa migration đã áp dụng.
+- [ ] Tạo migration/model cho `trip_alerts` và `trip_summaries` đúng `docs/DATABASE.txt`; `trip_states.state_json` vẫn là nguồn state, `trip_summaries` chỉ là snapshot theo `generated_from_version`.
 - [ ] Buộc mọi query state/trace lọc theo `user_id` lấy từ JWT.
 - [ ] Dùng version hoặc transaction để ngăn hai lần resume ghi đè nhau.
 - [ ] Tạo job xóa trip state sau 30 ngày và trace sau 14 ngày.
@@ -30,10 +30,11 @@
 - [ ] Hoàn thiện `approval_records` với owner, trip, hold, action, displayed price, expiry, used_at và idempotency key.
 - [ ] Áp dụng migration trên database mới và shared dev; lưu log/version migration.
 - [ ] Thêm test bảo đảm mọi câu truy vấn trong service lọc owner và user A không đọc state/trace/approval của B.
+- [ ] Thêm test `trip_alerts`/`trip_summaries` đúng owner, destination, cascade theo trip và không nhận snapshot từ `version` cũ.
 
-## PS2.3.2 — Backend: dựng workflow có checkpoint
+## PS2.3.2 — Backend: dựng LangGraph có checkpoint
 
-- [ ] Định nghĩa node intake, route, plan, validate, review placeholder, narrate, incident, approval và response.
+- [ ] Ghép các graph UC-01/02/03 đã có vào graph điều phối trip; định nghĩa node incident, approval và response còn thiếu.
 - [ ] Định nghĩa state dùng các contract hiện có, không tạo schema song song khác tên.
 - [ ] Giữ `destination_id` bất biến trong một trip và truyền nó vào mọi node/tool/cache/trace.
 - [ ] Thêm giới hạn hai lần sửa schema, bốn vòng planner và hai vòng reviewer.
@@ -42,6 +43,7 @@
 - [ ] Ghi progress event cho node, tool, skill, validation, checkpoint và error.
 - [ ] Thêm integration test cho route UC-01, UC-02, UC-03 và nhánh lỗi.
 - [ ] Xác nhận cuối P2 có hơn ba UC chạy được từ ứng dụng: UC-01, UC-02, UC-03 và UC-04.
+- [ ] Graph được gọi qua workflow service của FastAPI; router không import node trực tiếp và graph không tạo database session riêng.
 
 ## PS2.3.3 — Backend: xây incident replanning UC-04
 
@@ -57,8 +59,10 @@
 - [ ] Resume phải trả đúng phương án đang chờ, không sinh lại hoặc tạo slot trùng.
 - [ ] Tool lỗi trước commit phải giữ nguyên lịch trình cũ.
 - [ ] Tạo endpoint báo sự cố, lấy pending decision, chọn phương án và resume trip.
+- [ ] Tạo endpoint list/resolve `trip_alerts` và endpoint lấy `trip_summaries`; mọi query lọc owner/destination và response không trả raw `state_json`.
 - [ ] Phát OpenAPI state/incident và chạy contract test trước khi frontend tích hợp.
 - [ ] Trả `409 conflict` cho decision ID/state version cũ thay vì commit lần hai.
+- [ ] Ghi cảnh báo cần hiển thị vào `trip_alerts`; khi trip hoàn thành, tạo/cập nhật một `trip_summaries` từ đúng `generated_from_version`.
 
 ## PS2.3.4 — Backend: context compaction
 
@@ -119,3 +123,4 @@
 - [ ] Booking confirm/cancel thành công luôn có approval hợp lệ.
 - [ ] Context compaction giữ đủ năm phần và đúng state version.
 - [ ] State, checkpoint và trace giữ đúng `destination_id`; không có phương án chéo địa điểm.
+- [ ] `trip_alerts` và `trip_summaries` có API, owner test và được đọc qua generated client; không trở thành nguồn state thứ hai.
