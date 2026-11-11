@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import unittest
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -10,7 +11,7 @@ from unittest.mock import patch
 import jwt
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.sql.elements import BinaryExpression
 
 from src.app import app
@@ -21,6 +22,7 @@ from src.modules.profile.profile_service import ProfileService
 
 SYNTHETIC_JWT_KEY = "test-only-secret-with-at-least-32-bytes"
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_ROOT.parents[1]
 MOBILE_ROOT = BACKEND_ROOT.parent / "mobile"
 
 
@@ -159,15 +161,30 @@ class ProfileDtoAndOpenApiTests(unittest.TestCase):
         user_profile_schema = live_schema["components"]["schemas"]["UserProfileResponse"]
         self.assertNotIn("user_id", user_profile_schema["properties"])
 
-        mobile_openapi = json.loads((MOBILE_ROOT / "openapi.json").read_text(encoding="utf-8"))
+        mobile_openapi_text = (MOBILE_ROOT / "openapi.json").read_text(encoding="utf-8")
+        self.assertNotIn("<<<<<<<", mobile_openapi_text)
+        self.assertNotIn(">>>>>>>", mobile_openapi_text)
+        mobile_openapi = json.loads(mobile_openapi_text)
         self.assertIn("/api/profile", mobile_openapi["paths"])
+        self.assertIn("/api/trips", mobile_openapi["paths"])
         self.assertIn("UserProfileResponse", mobile_openapi["components"]["schemas"])
         self.assertIn("UpdateUserProfileRequest", mobile_openapi["components"]["schemas"])
 
         generated_ts = (MOBILE_ROOT / "src/api/generated/schema.ts").read_text(encoding="utf-8")
+        self.assertNotIn("<<<<<<<", generated_ts)
+        self.assertNotIn(">>>>>>>", generated_ts)
         self.assertIn('"/api/profile"', generated_ts)
+        self.assertIn('"/api/trips"', generated_ts)
         self.assertIn("UserProfileResponse", generated_ts)
         self.assertIn("UpdateUserProfileRequest", generated_ts)
+
+        run_ci_text = (REPO_ROOT / "scripts/run-ci.sh").read_text(encoding="utf-8")
+        for test_mod in (
+            "tests.test_profile_api",
+            "tests.test_conversation_api",
+            "tests.test_media_api",
+        ):
+            self.assertIn(test_mod, run_ci_text)
 
 
 class ProfileApiHttpTests(unittest.TestCase):
@@ -207,6 +224,15 @@ class ProfileApiHttpTests(unittest.TestCase):
                 body = resp.json()
                 self.assertEqual(set(body), {"path", "timestamp", "detail"})
                 self.assertEqual(body["path"], "/api/profile")
+
+                bad_auth = self.client.request(
+                    method,
+                    "/api/profile",
+                    headers={"Authorization": "Bearer invalid.jwt.token"},
+                    json={},
+                )
+                self.assertEqual(bad_auth.status_code, 401)
+                self.assertEqual(set(bad_auth.json()), {"path", "timestamp", "detail"})
 
     def test_get_profile_auto_provisions_default_and_isolates_users(self) -> None:
         resp_a = self.client.get("/api/profile", headers=self._auth_headers("user_a"))
@@ -310,6 +336,82 @@ class ProfileApiHttpTests(unittest.TestCase):
         self.assertNotIn("11.9404", joined_notes)
         self.assertIn("[REDACTED]", joined_notes)
 
+    def test_patch_profile_allows_zero_budget_explicit_clear_and_nested_redaction(self) -> None:
+        headers = self._auth_headers("user_a")
+        nested_resp = self.client.patch(
+            "/api/profile",
+            headers=headers,
+            json={
+                "display_name": "Traveler A",
+                "default_budget_vnd": 0,
+                "locale": "vi",
+                "preferences_json": {
+                    "nested": {
+                        "access_token": "synthetic-secret",
+                        "lat": 11.94,
+                        "lon": 108.45,
+                        "safe": "da-lat",
+                    }
+                },
+            },
+        )
+        self.assertEqual(nested_resp.status_code, 200, nested_resp.text)
+        nested_data = nested_resp.json()
+        self.assertEqual(nested_data["default_budget_vnd"], 0)
+        self.assertEqual(nested_data["preferences_json"]["nested"]["access_token"], "[REDACTED]")
+        self.assertEqual(nested_data["preferences_json"]["nested"]["lat"], "[REDACTED]")
+        self.assertEqual(nested_data["preferences_json"]["nested"]["lon"], "[REDACTED]")
+        self.assertEqual(nested_data["preferences_json"]["nested"]["safe"], "da-lat")
+
+        cleared = self.client.patch(
+            "/api/profile",
+            headers=headers,
+            json={
+                "display_name": None,
+                "default_budget_vnd": None,
+                "locale": None,
+                "preferences_json": None,
+            },
+        )
+        self.assertEqual(cleared.status_code, 200, cleared.text)
+        cleared_data = cleared.json()
+        self.assertIsNone(cleared_data["display_name"])
+        self.assertIsNone(cleared_data["default_budget_vnd"])
+        self.assertIsNone(cleared_data["locale"])
+        self.assertEqual(cleared_data["preferences_json"], {})
+        self.assertEqual(cleared_data["created_at"], nested_data["created_at"])
+
+    def test_database_unavailable_returns_503_error_envelope(self) -> None:
+        headers = self._auth_headers("user_a")
+        prev_override = app.dependency_overrides.get(get_db)
+
+        def _make_failing_db(exc: Exception) -> Any:
+            async def _failing_db() -> AsyncIterator[Any]:
+                raise exc
+                yield
+
+            return _failing_db
+
+        try:
+            for failure in (
+                OperationalError("SELECT 1", {}, Exception("db down")),
+                ConnectionRefusedError("refused"),
+                socket.gaierror("dns error"),
+            ):
+                with self.subTest(failure=type(failure).__name__):
+                    app.dependency_overrides[get_db] = _make_failing_db(failure)
+                    resp = self.client.get("/api/profile", headers=headers)
+                    self.assertEqual(resp.status_code, 503)
+                    body = resp.json()
+                    self.assertEqual(set(body), {"path", "timestamp", "detail"})
+                    self.assertEqual(body["path"], "/api/profile")
+                    self.assertEqual(body["detail"], "Database service is unavailable")
+        finally:
+            if prev_override is not None:
+                app.dependency_overrides[get_db] = prev_override
+            else:
+                app.dependency_overrides.pop(get_db, None)
+
 
 class ProfileServiceRollbackAndRaceTests(unittest.IsolatedAsyncioTestCase):
     async def test_get_profile_recovers_from_integrity_error_race(self) -> None:
@@ -334,6 +436,36 @@ class ProfileServiceRollbackAndRaceTests(unittest.IsolatedAsyncioTestCase):
         result = await service.get_profile("user_a")
         self.assertEqual(result.display_name, "Raced Profile")
         self.assertEqual(result.default_budget_vnd, 3_000_000)
+        self.assertEqual(db.rollback_calls, 1)
+
+    async def test_update_profile_recovers_from_integrity_error_race(self) -> None:
+        db = _InMemoryProfileAsyncSession()
+        service = ProfileService(db)  # type: ignore[arg-type]
+        now = datetime.now(UTC)
+
+        def _simulate_concurrent_insert(session: _InMemoryProfileAsyncSession) -> None:
+            session.committed["user_a"] = UserProfileModel(
+                user_id="user_a",
+                display_name="Raced Initial",
+                preferences_json={"pace": "packed"},
+                default_budget_vnd=1_000_000,
+                locale="en",
+                created_at=now,
+                updated_at=now,
+            )
+
+        db.on_before_flush = _simulate_concurrent_insert
+        db.fail_on_flush = IntegrityError("dup", {}, Exception("duplicate key"))
+
+        result = await service.update_profile(
+            UpdateUserProfileRequest(
+                display_name="Patched After Race", default_budget_vnd=4_500_000
+            ),
+            "user_a",
+        )
+        self.assertEqual(result.display_name, "Patched After Race")
+        self.assertEqual(result.default_budget_vnd, 4_500_000)
+        self.assertEqual(result.locale, "en")
         self.assertEqual(db.rollback_calls, 1)
 
     async def test_update_profile_rolls_back_on_db_error_without_partial_commit(self) -> None:

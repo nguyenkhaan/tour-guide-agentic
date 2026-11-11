@@ -126,10 +126,26 @@ class MediaApiHttpTests(unittest.TestCase):
         self.assertEqual(get_resp.status_code, 401)
         self.assertEqual(set(get_resp.json()), {"path", "timestamp", "detail"})
 
+        bad_jwt = self.client.post(
+            "/api/media",
+            headers={"Authorization": "Bearer invalid.jwt.token"},
+            json={"mime_type": "image/jpeg"},
+        )
+        self.assertEqual(bad_jwt.status_code, 401)
+        self.assertEqual(set(bad_jwt.json()), {"path", "timestamp", "detail"})
+
     def test_authenticated_media_endpoints_validate_inputs_and_return_503(self) -> None:
         headers = self._headers("user_a")
 
         # Validation still executes cleanly before capability check
+        missing_mime = self.client.post(
+            "/api/media",
+            headers=headers,
+            json={"purpose": "chat_attachment"},
+        )
+        self.assertEqual(missing_mime.status_code, 422)
+        self.assertEqual(set(missing_mime.json()), {"path", "timestamp", "detail"})
+
         bad_post = self.client.post(
             "/api/media",
             headers=headers,

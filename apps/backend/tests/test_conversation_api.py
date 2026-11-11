@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import jwt
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.sql import operators
 from sqlalchemy.sql.elements import BinaryExpression, BooleanClauseList, Grouping, UnaryExpression
 
@@ -326,18 +326,29 @@ class ConversationDtoAndOpenApiTests(unittest.TestCase):
         self.assertTrue(delete_op["security"])
         self.assertIn("204", delete_op["responses"])
 
-        mobile_openapi = json.loads((MOBILE_ROOT / "openapi.json").read_text(encoding="utf-8"))
+        mobile_openapi_text = (MOBILE_ROOT / "openapi.json").read_text(encoding="utf-8")
+        self.assertNotIn("<<<<<<<", mobile_openapi_text)
+        self.assertNotIn(">>>>>>>", mobile_openapi_text)
+        mobile_openapi = json.loads(mobile_openapi_text)
         for path in (
             "/api/agent-sessions",
             "/api/agent-sessions/{agent_session_id}",
             "/api/agent-sessions/{agent_session_id}/messages",
+            "/api/trips",
+            "/api/trips/{trip_id}",
+            "/api/trips/{trip_id}/alerts",
+            "/api/trips/{trip_id}/alerts/{trip_alert_id}/resolve",
+            "/api/trips/{trip_id}/summary",
         ):
             self.assertIn(path, mobile_openapi["paths"])
 
         generated_ts = (MOBILE_ROOT / "src/api/generated/schema.ts").read_text(encoding="utf-8")
+        self.assertNotIn("<<<<<<<", generated_ts)
+        self.assertNotIn(">>>>>>>", generated_ts)
         self.assertIn('"/api/agent-sessions"', generated_ts)
         self.assertIn('"/api/agent-sessions/{agent_session_id}"', generated_ts)
         self.assertIn('"/api/agent-sessions/{agent_session_id}/messages"', generated_ts)
+        self.assertIn('"/api/trips"', generated_ts)
         self.assertIn("AgentSessionPageResponse", generated_ts)
         self.assertIn("MessagePageResponse", generated_ts)
 
@@ -387,6 +398,15 @@ class ConversationApiHttpTests(unittest.TestCase):
                 resp = self.client.request(method, url, json=payload)
                 self.assertEqual(resp.status_code, 401)
                 self.assertEqual(set(resp.json()), {"path", "timestamp", "detail"})
+
+                bad_auth = self.client.request(
+                    method,
+                    url,
+                    headers={"Authorization": "Bearer invalid.jwt.token"},
+                    json=payload,
+                )
+                self.assertEqual(bad_auth.status_code, 401)
+                self.assertEqual(set(bad_auth.json()), {"path", "timestamp", "detail"})
 
     def test_create_list_detail_archive_and_delete_session_lifecycle(self) -> None:
         headers_a = self._headers("user_a")
@@ -799,6 +819,112 @@ class ConversationApiHttpTests(unittest.TestCase):
                     headers=headers_a,
                 )
                 self.assertEqual(bad.status_code, 422)
+
+    def test_empty_lists_filters_limits_nonexistent_ids_roles_and_db_503(self) -> None:
+        headers_a = self._headers("user_a")
+
+        # Empty sessions list returns canonical empty page
+        empty_sessions = self.client.get("/api/agent-sessions", headers=headers_a)
+        self.assertEqual(empty_sessions.status_code, 200)
+        self.assertEqual(
+            empty_sessions.json(), {"items": [], "next_cursor": None, "has_more": False}
+        )
+
+        # Create session and verify empty messages list
+        created = self.client.post(
+            "/api/agent-sessions",
+            headers=headers_a,
+            json={"destination_id": "da-lat", "title": "Empty Messages"},
+        )
+        self.assertEqual(created.status_code, 201)
+        sid = created.json()["agent_session_id"]
+
+        empty_msgs = self.client.get(f"/api/agent-sessions/{sid}/messages", headers=headers_a)
+        self.assertEqual(empty_msgs.status_code, 200)
+        self.assertEqual(empty_msgs.json(), {"items": [], "next_cursor": None, "has_more": False})
+
+        # Combined destination_id + status=active filters and invalid query params
+        active_dl = self.client.get(
+            "/api/agent-sessions?destination_id=da-lat&status=active&limit=1",
+            headers=headers_a,
+        )
+        self.assertEqual(active_dl.status_code, 200)
+        self.assertEqual([item["agent_session_id"] for item in active_dl.json()["items"]], [sid])
+
+        for bad_query in (
+            "/api/agent-sessions?status=deleted",
+            "/api/agent-sessions?limit=0",
+            "/api/agent-sessions?limit=101",
+            f"/api/agent-sessions/{sid}/messages?limit=0",
+            f"/api/agent-sessions/{sid}/messages?limit=101",
+        ):
+            with self.subTest(bad_query=bad_query):
+                resp = self.client.get(bad_query, headers=headers_a)
+                self.assertEqual(resp.status_code, 422)
+                self.assertEqual(set(resp.json()), {"path", "timestamp", "detail"})
+
+        # Nonexistent UUID -> 404; malformed UUID -> 422
+        missing_id = uuid4()
+        for method, path, payload in (
+            ("GET", f"/api/agent-sessions/{missing_id}", None),
+            ("PATCH", f"/api/agent-sessions/{missing_id}", {"title": "Nope"}),
+            ("DELETE", f"/api/agent-sessions/{missing_id}", None),
+            ("POST", f"/api/agent-sessions/{missing_id}/messages", {"content": "Nope"}),
+            ("GET", f"/api/agent-sessions/{missing_id}/messages", None),
+        ):
+            with self.subTest(missing_path=path, method=method):
+                resp = self.client.request(method, path, headers=headers_a, json=payload)
+                self.assertEqual(resp.status_code, 404)
+                self.assertEqual(set(resp.json()), {"path", "timestamp", "detail"})
+
+        bad_uuid = self.client.get("/api/agent-sessions/not-a-uuid", headers=headers_a)
+        self.assertEqual(bad_uuid.status_code, 422)
+
+        # All supported message roles succeed (201) and unsupported role is rejected (422)
+        for role in ("user", "assistant", "system", "tool"):
+            with self.subTest(role=role):
+                msg = self.client.post(
+                    f"/api/agent-sessions/{sid}/messages",
+                    headers=headers_a,
+                    json={"role": role, "content": f"Message as {role}"},
+                )
+                self.assertEqual(msg.status_code, 201)
+                self.assertEqual(msg.json()["role"], role)
+
+        bad_role = self.client.post(
+            f"/api/agent-sessions/{sid}/messages",
+            headers=headers_a,
+            json={"role": "moderator", "content": "Rejected"},
+        )
+        self.assertEqual(bad_role.status_code, 422)
+
+        # Unreachable DB returns 503 ErrorEnvelope via DATABASE_UNAVAILABLE_ERRORS
+        prev_override = app.dependency_overrides.get(get_db)
+
+        def _make_failing_db(exc: Exception) -> Any:
+            async def _failing_db() -> AsyncIterator[Any]:
+                raise exc
+                yield
+
+            return _failing_db
+
+        try:
+            for failure in (
+                OperationalError("SELECT 1", {}, Exception("db down")),
+                ConnectionRefusedError("refused"),
+            ):
+                with self.subTest(failure=type(failure).__name__):
+                    app.dependency_overrides[get_db] = _make_failing_db(failure)
+                    resp = self.client.get("/api/agent-sessions", headers=headers_a)
+                    self.assertEqual(resp.status_code, 503)
+                    body = resp.json()
+                    self.assertEqual(set(body), {"path", "timestamp", "detail"})
+                    self.assertEqual(body["detail"], "Database service is unavailable")
+        finally:
+            if prev_override is not None:
+                app.dependency_overrides[get_db] = prev_override
+            else:
+                app.dependency_overrides.pop(get_db, None)
 
 
 class ConversationRollbackTests(unittest.IsolatedAsyncioTestCase):
