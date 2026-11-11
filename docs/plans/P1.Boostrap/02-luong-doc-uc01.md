@@ -47,18 +47,18 @@
 
 ## PS1.2.3 — Backend: API, persistence và trace
 
-- [ ] Tạo endpoint bắt đầu/cập nhật hồ sơ chuyến đi; request phải có JWT hợp lệ.
-- [ ] Endpoint nhận request DTO và `db: AsyncSession = Depends(get_db)`; response trả qua DTO đã khóa.
-- [ ] Định nghĩa `TripStateModel` và migration `trip_states` tối thiểu cho UC-01, gồm owner, `destination_id`, version, state JSON, timestamp và expiry.
-- [ ] Lấy `user_id` từ JWT `sub`, không lấy từ body hoặc query.
-- [ ] Ghi trace cho input đã che dữ liệu, model call, schema validation, nhánh workflow và lỗi.
-- [ ] Trả `run_id`, `trip_id`, trạng thái tiến trình và `TripProfile` cho mobile.
-- [ ] Lưu và trả `destination_id`; mọi trace của trip mang cùng giá trị.
-- [ ] Thêm integration test cho nhánh `plan`, `ask_user`, `unsupported` và model lỗi.
-- [ ] Thêm test sửa `user_id` trong request không làm thay đổi chủ sở hữu trip.
-- [ ] Service lưu draft/profile vào `trip_states` trực tiếp bằng session được inject; update dùng owner filter và version để phát hiện conflict.
-- [ ] Thêm integration test override `get_db()` bằng session shared-dev cô lập; kiểm commit, rollback, stale version và cross-user.
-- [ ] Phát OpenAPI UC-01, sinh TypeScript type và chạy contract test trước khi frontend bắt đầu tích hợp.
+- [x] Tạo endpoint bắt đầu/cập nhật hồ sơ chuyến đi; request phải có JWT hợp lệ.
+- [x] Endpoint nhận request DTO và `db: AsyncSession = Depends(get_db)`; response trả qua DTO đã khóa.
+- [x] Định nghĩa `TripStateModel` và migration `trip_states` tối thiểu cho UC-01, gồm owner, `destination_id`, version, state JSON, timestamp và expiry. Model và migration đã có từ trước; integration test xác nhận chúng hoạt động.
+- [x] Lấy `user_id` từ JWT `sub`, không lấy từ body hoặc query.
+- [x] Ghi trace cho input đã che dữ liệu, model call, schema validation, nhánh workflow và lỗi.
+- [x] Trả `run_id`, `trip_id`, trạng thái tiến trình và `TripProfile` cho mobile.
+- [x] Lưu và trả `destination_id`; mọi trace của trip mang cùng giá trị.
+- [x] Thêm integration test cho nhánh `plan`, `ask_user`, `unsupported` và model lỗi.
+- [x] Thêm test sửa `user_id` trong request không làm thay đổi chủ sở hữu trip.
+- [x] Service lưu draft/profile vào `trip_states` trực tiếp bằng session được inject; update dùng owner filter và version để phát hiện conflict.
+- [x] Thêm integration test override `get_db()` bằng session shared-dev cô lập; kiểm commit, rollback, stale version và cross-user.
+- [x] Phát OpenAPI UC-01, sinh TypeScript type và chạy contract test trước khi frontend bắt đầu tích hợp.
 - [ ] Tạo migration/model tối thiểu cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` theo `docs/DATABASE.txt`; không triển khai `media_files` nếu UC-01 chưa cần upload.
 - [ ] Tạo `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`; password và refresh token chỉ lưu dạng hash.
 - [ ] Tạo API tạo/list `agent_sessions` và list/create `messages`; mọi query lọc owner, session và destination khi có.

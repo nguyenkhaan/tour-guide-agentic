@@ -16,7 +16,7 @@
     "web": "expo start --web",
     "api:export": "cd ../backend && uv run python scripts/export_openapi.py ../mobile/openapi.json",
     "api:generate": "bun run api:export && bunx openapi-typescript openapi.json -o src/api/generated/schema.ts",
-    "api:check-generated": "bun run api:generate && git diff --exit-code -- openapi.json src/api/generated",
+    "api:check-generated": "bun scripts/check-generated.ts",
     "test": "jest --runInBand",
     "test:integration": "bun test tests/api.integration.bun.test.ts"
   },

@@ -18,7 +18,7 @@ class CreateTripProfileRequest(BaseModel):
 
     request_text: NonEmptyStr
     destination_id: DestinationId | None = None
-    requested_destination: str | None = None
+    requested_destination: str | None = Field(default=None, max_length=255)
     language: TripLanguage | None = None
     agent_session_id: UUID | None = None
 
@@ -42,10 +42,11 @@ class CreateTripProfileRequest(BaseModel):
 class UpdateTripProfileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    destination_id: DestinationId | None = Field(...)
     expected_version: int = Field(ge=1, strict=True)
     request_text: NonEmptyStr | None = None
     profile: TripProfile | None = None
-    title: NonEmptyStr | None = None
+    title: NonEmptyStr | None = Field(default=None, max_length=255)
     agent_session_id: UUID | None = None
 
     @field_validator("request_text", "title")

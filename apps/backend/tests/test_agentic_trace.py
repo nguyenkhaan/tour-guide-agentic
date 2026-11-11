@@ -220,8 +220,11 @@ class DatabaseTraceSinkTests(unittest.IsolatedAsyncioTestCase):
             "event_id, run_id, trip_id, user_id, destination_id, node, event_type, payload",
             normalized_sql,
         )
-        self.assertIn("AND user_id = :user_id", normalized_sql)
-        self.assertIn("AND destination_id = :destination_id", normalized_sql)
+        self.assertIn("AND user_id = CAST(:user_id AS varchar(128))", normalized_sql)
+        self.assertIn(
+            "AND destination_id IS NOT DISTINCT FROM CAST(:destination_id AS varchar(64))",
+            normalized_sql,
+        )
         self.assertNotIn("event_json", normalized_sql)
         self.assertEqual(fake.parameters["event_type"], "model_call")
         self.assertEqual(json.loads(fake.parameters["payload"])["schema_version"], "1.0.0")

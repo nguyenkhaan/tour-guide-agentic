@@ -22,7 +22,7 @@ def create_generate_result_node(runtime: AgentRuntime):
     async def generate_result(state: HarnessState) -> dict[str, bool]:
         poi_ids = state.get("poi_ids")
         weather_status = state.get("weather_status")
-        if poi_ids is None or weather_status is None:
+        if poi_ids is None or weather_status is None or runtime.context.destination_id is None:
             # prepare_facts phải chạy trước; thiếu facts thì dừng thay vì để model đoán.
             raise ToolError("invalid_data", "harness")
         facts = PreparationResult(
