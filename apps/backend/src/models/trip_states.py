@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -47,6 +48,13 @@ class TripStateModel(Base):
             name="ck_trip_destination_by_status",
         ),
         CheckConstraint("version >= 1", name="ck_trip_version_positive"),
+        # 0007: key for the same-owner/same-destination FKs of child tables.
+        UniqueConstraint(
+            "trip_id",
+            "user_id",
+            "destination_id",
+            name="uq_trip_states_id_owner_destination",
+        ),
         Index(
             "idx_trip_states_user_active",
             "user_id",

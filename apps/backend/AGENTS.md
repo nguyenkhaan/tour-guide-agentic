@@ -91,7 +91,7 @@ Run from `apps/backend/`.
 | Harness smoke with real model and tools (needs `AGENT_API_KEY`) | `uv run python scripts/smoke_harness.py [--destination da-lat] [--date YYYY-MM-DD]` |
 | Migrations | `uv run python scripts/migrate.py status` · `upgrade [--target NNNN_name]` · `downgrade --steps 1` |
 | Connectivity checks | `uv run python scripts/check_db.py` · `uv run python scripts/check_qdrant.py` |
-| Create isolated test schema/role | `uv run python scripts/setup_test_db.py` |
+| Create/upgrade isolated test schema and role (keeps the shared password; `--rotate-password` issues a new one) | `uv run python scripts/setup_test_db.py` |
 | Retention purge | `uv run python scripts/run_retention.py` |
 | Export OpenAPI for mobile | `uv run python scripts/export_openapi.py ../mobile/openapi.json` (normally via `bun run api:generate`) |
 
