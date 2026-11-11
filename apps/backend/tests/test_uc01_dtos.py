@@ -23,6 +23,7 @@ from src.api.dtos.trip_profile_request import (
     UpdateTripProfileRequest,
 )
 from src.api.dtos.trip_profile_response import TripProfileResponse
+from src.workflows.langgraph.intake_state import TripProfileExtraction
 
 
 class TripProfileDtoTests(unittest.TestCase):
@@ -32,7 +33,6 @@ class TripProfileDtoTests(unittest.TestCase):
             requested_destination="Đà Lạt",
             start_date=date(2026, 11, 20),
             end_date=date(2026, 11, 22),
-            stated_duration_days=3,
             travelers=Travelers(adults=2, children=[7], mobility_notes="Có xe đẩy trẻ em"),
             budget_vnd=BudgetVnd(total=8_500_000, includes=["stay", "food", "tickets"]),
             interests=["nature", "food", "cafe"],
@@ -47,7 +47,6 @@ class TripProfileDtoTests(unittest.TestCase):
             requested_destination="Nha Trang",
             start_date=date(2026, 12, 1),
             end_date=date(2026, 12, 4),
-            stated_duration_days=4,
             travelers=Travelers(adults=4, children=[5, 10]),
             budget_vnd=BudgetVnd(
                 total=15_000_000, includes=["stay", "food", "tickets", "transport"]
@@ -102,34 +101,15 @@ class TripProfileDtoTests(unittest.TestCase):
                 route="plan",
             )
 
-    def test_conflicting_days_group_over_6_and_trip_over_5_days_are_rejected_or_flagged(
+    def test_duration_conflict_stays_in_extraction_state_and_public_limits_are_enforced(
         self,
     ) -> None:
-        with self.assertRaises(ValidationError):
-            TripProfile(
-                destination_id="da-lat",
-                requested_destination="Đà Lạt",
-                start_date=date(2026, 11, 20),
-                end_date=date(2026, 11, 23),
-                stated_duration_days=2,
-                travelers=Travelers(adults=2),
-                budget_vnd=BudgetVnd(total=5_000_000),
-                missing_info=[],
-                route="plan",
-            )
-
-        clarifying_conflict = TripProfile(
-            destination_id="da-lat",
-            requested_destination="Đà Lạt",
+        extraction = TripProfileExtraction(
+            stated_duration_days=2,
             start_date=date(2026, 11, 20),
             end_date=date(2026, 11, 23),
-            stated_duration_days=2,
-            travelers=Travelers(adults=2),
-            budget_vnd=BudgetVnd(total=5_000_000),
-            missing_info=["duration_conflict"],
-            route="ask_user",
         )
-        self.assertEqual(clarifying_conflict.route, "ask_user")
+        self.assertEqual(extraction.stated_duration_days, 2)
 
         with self.assertRaises(ValidationError):
             TripProfile(
