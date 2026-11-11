@@ -29,9 +29,13 @@ Chạy từ `apps/backend`:
 - Unit harness dùng POI fixture thật của `da-lat` và `nha-trang`: 4/4 pass.
 - Toàn bộ unit backend trong danh sách CI: 177/177 pass; Ruff format, Ruff lint,
   mypy pass.
-- Integration trên schema shared-dev **chưa chạy qua setup**: kết nối tới
-  PostgreSQL bị từ chối xác thực cho role test. Cần sửa cấu hình
-  `TEST_DATABASE_URL` của môi trường test rồi chạy lại lệnh integration trên.
-  Chưa đánh dấu checklist PS1.2.6 hoàn thành khi chưa có kết quả DB.
+- Hai integration test API → harness và timeout: 2/2 pass. Toàn bộ module
+  `tests.integration.test_trip_profile_api`: 8/8 pass trên `integration_test`.
+- Môi trường test ban đầu có mật khẩu role `app_test_role` lệch
+  `TEST_DATABASE_URL`. Đã đồng bộ role với URL và xác minh kết nối trả đúng
+  `(app_test_role, integration_test)`. Sau đó phát hiện migration `0002` cũ
+  được áp dụng sau `0005` trên schema test, bật lại bốn policy RLS cũ. Đã bỏ
+  policy và tắt RLS **chỉ trên `integration_test`** theo D-18/`0005`; schema
+  `public` không bị thay đổi.
 - Mục liên kết `agent_session_id` qua API và `messages` trong kế hoạch còn chờ
   API hội thoại thuộc P1.3. Bài demo B không giả lập một endpoint hội thoại.

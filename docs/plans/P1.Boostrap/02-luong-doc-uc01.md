@@ -97,15 +97,15 @@ Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn gia
 ## PS1.2.6 — Backend: chứng minh agent loop của P1
 
 [Bằng chứng demo API → harness](../../reports/PS1.2.6-api-harness-demo.md) ghi lệnh
-chạy và trạng thái xác minh. Checklist giữ mở đến khi integration test database
-chạy thành công và có liên kết message qua API hội thoại.
+chạy và kết quả integration test trên schema cô lập. Mục liên kết message qua API
+hội thoại vẫn mở vì thuộc P1.3.
 
-- [ ] Tạo luồng demo harness sau khi profile hợp lệ, dùng fixture của `destination_id` đã chọn để gọi `search_poi` và `get_weather_forecast`.
-- [ ] Nạp `itinerary-planning` từ skill allowlist và ghi event `skill_name`, `skill_version`.
-- [ ] Gắn nhãn kết quả demo là dữ liệu kỹ thuật sơ bộ, chưa phải lịch trình UC-02 đã qua validator.
-- [ ] Kiểm tra trace thể hiện rõ model/route → skill → hai tool → kết quả hoặc lỗi.
-- [ ] Kiểm tra timeout của một tool không làm mất `TripProfile` đã tạo.
-- [ ] Kiểm tool không nhận POI hoặc cache của địa điểm còn lại.
+- [x] Tạo luồng demo harness sau khi profile hợp lệ, dùng fixture của `destination_id` đã chọn để gọi `search_poi` và `get_weather_forecast`.
+- [x] Nạp `itinerary-planning` từ skill allowlist và ghi event `skill_name`, `skill_version`.
+- [x] Gắn nhãn kết quả demo là dữ liệu kỹ thuật sơ bộ, chưa phải lịch trình UC-02 đã qua validator.
+- [x] Kiểm tra trace thể hiện rõ model/route → skill → hai tool → kết quả hoặc lỗi.
+- [x] Kiểm tra timeout của một tool không làm mất `TripProfile` đã tạo.
+- [x] Kiểm tool không nhận POI hoặc cache của địa điểm còn lại.
 - [ ] Trace phải thể hiện LangGraph node/edge cùng tool/skill call; cùng `run_id`, `trip_id`, `agent_session_id` được liên kết qua API và `messages`.
 
 ## PS1.2.7 — API Integration: ổn định kết nối UC-01
