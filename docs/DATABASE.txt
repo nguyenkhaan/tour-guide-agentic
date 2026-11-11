@@ -283,6 +283,7 @@ Table trip_states {
     (user_id, updated_at [desc]) [name: 'idx_trip_states_user_active', note: 'Partial index WHERE deleted_at IS NULL']
     (user_id, destination_id) [name: 'idx_trip_states_user_dest', note: 'Partial index WHERE deleted_at IS NULL']
     (expires_at, deleted_at) [name: 'idx_trip_states_expiry']
+    (trip_id, user_id, destination_id) [unique, name: 'uq_trip_states_id_owner_destination', note: '0007: khóa cho FK cùng owner/destination của approval_records, trip_alerts, trip_summaries']
   }
 }
 
@@ -330,6 +331,8 @@ Table approval_records {
   checks {
     `(action = 'confirm' AND hold_id IS NOT NULL) OR (action = 'cancel' AND (booking_id IS NOT NULL OR hold_id IS NOT NULL))`
     `displayed_price_vnd >= 0`
+    `(status = 'consumed') = (used_at IS NOT NULL)` // 0007
+    `expires_at > created_at AND (used_at IS NULL OR (used_at >= created_at AND used_at <= expires_at))` // 0007
   }
 
   indexes {
@@ -352,6 +355,10 @@ Table trace_events {
   created_at timestamptz [not null, default: `NOW()`]
   expires_at timestamptz [not null, default: `(NOW() + INTERVAL '14 days')`]
 
+  checks {
+    `trip_id IS NULL OR user_id IS NOT NULL` // 0007: trace gắn trip luôn có owner
+  }
+
   indexes {
     (run_id, created_at) [name: 'idx_trace_events_run']
     (trip_id, created_at) [name: 'idx_trace_events_trip', note: 'Partial index WHERE trip_id IS NOT NULL']
@@ -373,6 +380,10 @@ Table trip_alerts {
   created_at timestamptz [not null]
   resolved_at timestamptz
 
+  checks {
+    `(status = 'open' AND resolved_at IS NULL) OR (status IN ('resolved', 'dismissed') AND resolved_at IS NOT NULL AND resolved_at >= created_at)` // 0007
+  }
+
   indexes {
     (trip_id, created_at [desc])
     (user_id, destination_id, status)
@@ -389,6 +400,7 @@ Table trip_summaries {
 
   checks {
     `generated_from_version >= 1`
+    // 0007: trigger trg_trip_summaries_version chỉ nhận insert/update khi generated_from_version = trip_states.version hiện tại (trip chưa xóa, cùng owner)
   }
 
   indexes {
@@ -511,9 +523,9 @@ Ref: trip_states.user_id > users.user_id [delete: cascade] // 0006
 Ref: memory_items.user_id > users.user_id [delete: cascade] // 0006
 Ref: approval_records.user_id > users.user_id [delete: cascade] // 0006
 Ref: trace_events.user_id > users.user_id [delete: cascade] // 0006; NULL cho trace hệ thống
-Ref: approval_records.trip_id > trip_states.trip_id [delete: cascade]
-Ref: trip_alerts.trip_id > trip_states.trip_id [delete: cascade]
-Ref: trip_summaries.trip_id - trip_states.trip_id [delete: cascade]
+Ref: approval_records.(trip_id, user_id, destination_id) > trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007: cùng owner và destination với trip
+Ref: trip_alerts.(trip_id, user_id, destination_id) > trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007
+Ref: trip_summaries.(trip_id, user_id, destination_id) - trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007
 Ref: place_reviews.user_id > users.user_id [delete: cascade]
 Ref: review_reports.place_review_id > place_reviews.place_review_id [delete: cascade]
 Ref: review_reports.reporter_user_id > users.user_id [delete: cascade]

@@ -27,6 +27,11 @@ class TraceEventModel(Base):
             "'checkpoint', 'compaction', 'guardrail', 'error')",
             name="ck_trace_event_type",
         ),
+        # 0007: a trace attached to a trip always has an owner.
+        CheckConstraint(
+            "trip_id IS NULL OR user_id IS NOT NULL",
+            name="ck_trace_events_trip_owner",
+        ),
         Index("idx_trace_events_run", "run_id", text("created_at ASC")),
         Index(
             "idx_trace_events_trip",

@@ -1,3 +1,5 @@
+# Version 1.0: không đổi password sau mỗi lần chạy
+import argparse
 import asyncio
 import logging
 import re
@@ -30,12 +32,19 @@ TEST_SCHEMA_MIGRATIONS: tuple[str, ...] = (
     "0001_init",
     "0005_application_schema",
     "0006_auth_conversation_hardening",
+    "0007_trip_state_checkpoint",
 )
 
-# Migration that adds owner foreign keys to the four P1 tables; leftover test
-# rows without a users row would make it abort, so they are cleared first.
-OWNER_FK_MIGRATION = "0006_auth_conversation_hardening"
 P1_TABLES: tuple[str, ...] = ("trace_events", "approval_records", "memory_items", "trip_states")
+TRIP_CHILD_TABLES: tuple[str, ...] = ("trip_alerts", "trip_summaries")
+
+# Migrations that add owner checks over existing rows: 0006 (owner FKs to users)
+# and 0007 (child rows must match their trip's owner/destination). Leftover
+# test rows could make them abort, so these tables are cleared first.
+OWNER_CHECK_MIGRATIONS: frozenset[str] = frozenset(
+    {"0006_auth_conversation_hardening", "0007_trip_state_checkpoint"}
+)
+OWNER_CHECK_TABLES: tuple[str, ...] = (*TRIP_CHILD_TABLES, *P1_TABLES)
 
 # Tables truncated between integration tests (users cascades to its owners).
 TEST_SCHEMA_TABLES: tuple[str, ...] = (
@@ -45,7 +54,7 @@ TEST_SCHEMA_TABLES: tuple[str, ...] = (
     "agent_sessions",
     "messages",
     "media_files",
-    *P1_TABLES,
+    *OWNER_CHECK_TABLES,
 )
 
 PUBLIC_SCHEMA_HARDENING: tuple[str, ...] = (
@@ -79,6 +88,35 @@ def derive_test_database_url(raw_url: str, password: str) -> str:
         test_user = "app_test_role"
 
     return url.set(username=test_user, password=password).render_as_string(hide_password=False)
+
+
+def resolve_test_credentials(
+    raw_url: str, existing_test_url: str | None, *, rotate_password: bool
+) -> tuple[str, str | None]:
+    """Return ``(TEST_DATABASE_URL, new_password)``; ``new_password`` is None when
+    the shared app_test_role password must stay unchanged.
+
+    The password is rotated only when TEST_DATABASE_URL is missing or the caller
+    passes ``--rotate-password``. An existing URL is never written back as the
+    role password: a stale copy would overwrite the team's current password.
+    """
+    if rotate_password or not existing_test_url:
+        password = secrets.token_hex(24)
+        return derive_test_database_url(raw_url, password), password
+
+    expected = make_url(derive_test_database_url(raw_url, "unused"))
+    existing = make_url(existing_test_url)
+    if not existing.password or (
+        existing.username,
+        existing.host,
+        existing.port,
+        existing.database,
+    ) != (expected.username, expected.host, expected.port, expected.database):
+        raise ValueError(
+            "TEST_DATABASE_URL does not target app_test_role on the DATABASE_URL server. "
+            "Set the team's shared TEST_DATABASE_URL, or rerun with --rotate-password."
+        )
+    return existing_test_url, None
 
 
 def split_sql_statements(sql: str) -> list[str]:
@@ -176,16 +214,29 @@ def _update_env_file(test_db_url: str, schema_name: str = "integration_test") ->
     logger.info("Updated TEST_DATABASE_URL and TEST_DB_SCHEMA in %s", env_path)
 
 
-async def setup_test_db() -> int:
+async def setup_test_db(*, rotate_password: bool = False) -> int:
     settings = get_settings()
     raw_url = settings.database_url
     if not raw_url:
         logger.error("DATABASE_URL is not configured in backend environment.")
         return 1
 
+    try:
+        test_db_url, test_password = resolve_test_credentials(
+            raw_url, settings.test_database_url, rotate_password=rotate_password
+        )
+    except ValueError as exc:
+        logger.error("%s", exc)
+        return 1
+    if test_password is None:
+        logger.info("Keeping the current app_test_role password (no --rotate-password).")
+    else:
+        logger.warning(
+            "Rotating the shared app_test_role password: every other TEST_DATABASE_URL "
+            "stops working until it is replaced with the new value."
+        )
+
     admin_engine = get_engine()
-    test_password = secrets.token_hex(24)
-    test_db_url = derive_test_database_url(raw_url, test_password)
 
     logger.info("Connecting to Supabase using admin credentials to configure test isolation...")
     try:
@@ -195,10 +246,11 @@ async def setup_test_db() -> int:
             for stmt in split_sql_statements(migration_0003_sql):
                 await conn.execute(text(stmt))
 
-            # 2. Set password for app_test_role
-            await conn.execute(
-                text(f"ALTER ROLE app_test_role WITH LOGIN PASSWORD '{test_password}';")
-            )
+            # 2. Set the app_test_role password only when rotating
+            if test_password is not None:
+                await conn.execute(
+                    text(f"ALTER ROLE app_test_role WITH LOGIN PASSWORD '{test_password}';")
+                )
 
             # 3. Apply the approved schema into integration_test (search_path puts
             #    the test schema first, so unqualified DDL lands there). Applied
@@ -217,8 +269,8 @@ async def setup_test_db() -> int:
             )
             applied = {row[0] for row in result.fetchall()}
             for version in pending_test_schema_migrations(applied):
-                if version == OWNER_FK_MIGRATION:
-                    qualified = ", ".join(f"{TEST_SCHEMA}.{table}" for table in P1_TABLES)
+                if version in OWNER_CHECK_MIGRATIONS:
+                    qualified = ", ".join(f"{TEST_SCHEMA}.{table}" for table in OWNER_CHECK_TABLES)
                     await conn.execute(text(f"TRUNCATE TABLE {qualified} CASCADE;"))
                 logger.info("Applying %s to schema %s", version, TEST_SCHEMA)
                 for stmt in split_sql_statements(_read_sql_file(f"migrations/{version}.sql")):
@@ -260,8 +312,9 @@ async def setup_test_db() -> int:
                 "Schema integration_test and role app_test_role successfully created and migrated."
             )
 
-        # 5. Update local .env
-        _update_env_file(test_db_url, "integration_test")
+        # 5. Update local .env only when a new password was issued
+        if test_password is not None:
+            _update_env_file(test_db_url, "integration_test")
 
         # 6. Verify connection as app_test_role
         logger.info("Verifying connectivity as app_test_role on Supabase...")
@@ -298,7 +351,19 @@ async def setup_test_db() -> int:
 
 
 def main() -> int:
-    return asyncio.run(setup_test_db())
+    parser = argparse.ArgumentParser(
+        description="Create or upgrade the isolated integration_test schema and app_test_role."
+    )
+    parser.add_argument(
+        "--rotate-password",
+        action="store_true",
+        help=(
+            "Issue a new shared app_test_role password and write it to .env. "
+            "Every other TEST_DATABASE_URL stops working until it is replaced."
+        ),
+    )
+    args = parser.parse_args()
+    return asyncio.run(setup_test_db(rotate_password=args.rotate_password))
 
 
 if __name__ == "__main__":
