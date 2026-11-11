@@ -22,6 +22,16 @@ from src.api.dtos.destination import (
     DestinationSummary,
 )
 from src.api.dtos.health import LivenessResponse
+from src.api.dtos.itinerary import (
+    DayPlanDTO,
+    ItineraryDTO,
+    RuleSeverity,
+    SlotDTO,
+    ValidationResult,
+    ValidationStatus,
+    ValidationSummary,
+    Violation,
+)
 from src.api.dtos.message import (
     CreateMessageRequest,
     MessageListResponse,
@@ -58,12 +68,14 @@ __all__ = [
     "CreateAgentSessionRequest",
     "CreateMessageRequest",
     "CreateTripProfileRequest",
+    "DayPlanDTO",
     "DestinationBounds",
     "DestinationCatalogResponse",
     "DestinationId",
     "DestinationManifest",
     "DestinationSummary",
     "InterestCategory",
+    "ItineraryDTO",
     "LivenessResponse",
     "LoginRequest",
     "LogoutRequest",
@@ -72,6 +84,8 @@ __all__ = [
     "MessageRole",
     "RefreshTokenRequest",
     "RegisterRequest",
+    "RuleSeverity",
+    "SlotDTO",
     "Travelers",
     "TripLanguage",
     "TripPace",
@@ -82,6 +96,10 @@ __all__ = [
     "UpdateTripProfileRequest",
     "UserRole",
     "UserStatus",
+    "ValidationResult",
+    "ValidationStatus",
+    "ValidationSummary",
+    "Violation",
     "get_enabled_destination_ids",
     "verify_agent_session_binding",
 ]
