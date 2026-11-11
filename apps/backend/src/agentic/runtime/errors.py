@@ -1,7 +1,5 @@
 from pydantic import ValidationError
-
-from src.tools.contracts import ToolError
-
+from src.agentic.tools.shared.contract import ToolError
 
 def map_model_error(error: Exception) -> ToolError:
     if isinstance(error, ToolError):

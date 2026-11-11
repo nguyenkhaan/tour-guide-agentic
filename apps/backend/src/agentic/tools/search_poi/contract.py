@@ -1,1 +1,53 @@
+from datetime import date
+from typing import Literal
+from pydantic import Field, HttpUrl
+from src.agentic.tools.shared.contract import ToolPayload
+from src.api.dtos.destination import DestinationId
 
+class SearchPoiArguments(ToolPayload):
+    query: str = Field(default="", max_length=200)
+    category: str | None = Field(default=None, max_length=50)
+    tags: tuple[str, ...] = Field(default=(), max_length=20)
+    limit: int = Field(default=10, ge=1, le=30, strict=True)
+
+
+class SearchPoiRequest(SearchPoiArguments):
+    destination_id: DestinationId
+
+
+class PoiSummary(ToolPayload):
+    destination_id: DestinationId
+    poi_id: str
+    name_vi: str
+    name_en: str
+    category: str
+
+    opening_hours: str | None
+    opening_hours_status: Literal[
+        "verified",
+        "unverified",
+    ]
+
+    ticket_price_vnd: int | None = Field(
+        ge=0,
+        strict=True,
+    )
+    price_status: Literal[
+        "verified",
+        "unverified",
+    ]
+
+    avg_visit_minutes: int | None = Field(
+        ge=1,
+        strict=True,
+    )
+
+    tags: tuple[str, ...]
+    source_url: HttpUrl
+    license: str = Field(min_length=1)
+    verified_at: date | None
+
+
+class SearchPoiOutput(ToolPayload):
+    destination_id: DestinationId
+    items: tuple[PoiSummary, ...]

@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.trace.events import TraceEvent
-from src.tools.contracts import ToolError
+from src.agentic.tools.shared.contract import ToolError
 
 _TRACE_RETENTION_DAYS = 14
 _TRACE_SCHEMA_VERSION = "1.0.0"

@@ -163,7 +163,7 @@ class TracePayloadTests(unittest.TestCase):
             TracePayload(
                 status="success",
                 duration_ms=0,
-                provider="",
+                provider="   ",
                 model="custom-model",
             )
 
