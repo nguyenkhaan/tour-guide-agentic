@@ -40,14 +40,16 @@
 
 ## PS1.3.2 — Database: auth, profile và conversation foundation
 
-- [ ] Tạo migration kế tiếp cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` đúng schema đã duyệt; không sửa `0001_init.sql` đã tồn tại.
-- [ ] Thêm foreign key owner từ các bảng application mới và hardening phù hợp cho bốn bảng hiện có bằng migration mới; giữ kiểu `user_id VARCHAR(128)` tương thích JWT `sub`.
-- [ ] Không dùng `auth.uid()` hoặc Supabase Auth policy; thu hồi Data API/public role và chỉ cho database role FastAPI truy cập theo quyết định D-18.
-- [ ] Tạo SQLAlchemy model tương ứng trong `apps/backend/src/models/`; endpoint không trả model trực tiếp.
-- [ ] Cập nhật setup schema integration test để tạo đủ nhóm bảng P1.3 và giữ public schema không thể bị test role ghi nhầm.
-- [ ] Viết test constraint cho email normalized unique, password/refresh token chỉ lưu hash, session revoked/expired, owner foreign key, cascade hợp lý và message ordering.
-- [ ] Viết rollback test cho migration mới; downgrade không được xóa hoặc thay đổi bốn bảng P1 đã có.
-- [ ] Cập nhật retention procedure cho session hết hạn và dữ liệu application được duyệt; không tự đặt TTL cho bảng chưa có quyết định.
+- [x] Tạo migration kế tiếp cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` đúng schema đã duyệt; không sửa `0001_init.sql` đã tồn tại.
+- [x] Thêm foreign key owner từ các bảng application mới và hardening phù hợp cho bốn bảng hiện có bằng migration mới; giữ kiểu `user_id VARCHAR(128)` tương thích JWT `sub`.
+- [x] Không dùng `auth.uid()` hoặc Supabase Auth policy; thu hồi Data API/public role và chỉ cho database role FastAPI truy cập theo quyết định D-18.
+- [x] Tạo SQLAlchemy model tương ứng trong `apps/backend/src/models/`; endpoint không trả model trực tiếp.
+- [x] Cập nhật setup schema integration test để tạo đủ nhóm bảng P1.3 và giữ public schema không thể bị test role ghi nhầm.
+- [x] Viết test constraint cho email normalized unique, password/refresh token chỉ lưu hash, session revoked/expired, owner foreign key, cascade hợp lý và message ordering.
+- [x] Viết rollback test cho migration mới; downgrade không được xóa hoặc thay đổi bốn bảng P1 đã có.
+- [x] Cập nhật retention procedure cho session hết hạn và dữ liệu application được duyệt; không tự đặt TTL cho bảng chưa có quyết định.
+
+> Bằng chứng: `0005_application_schema` (bảng) + `0006_auth_conversation_hardening` (constraint, FK owner P1, retention session, thu hồi quyền D-18); model `apps/backend/src/models/`; `scripts/setup_test_db.py`; test `tests/test_auth_conversation_hardening_migration.py`, `tests/test_models.py`, `tests/test_setup_test_db.py`, `tests/test_retention.py`, `tests/integration/test_auth_conversation_schema.py`. Up/down/re-up và integration test đã chạy trên PostgreSQL 15 cục bộ giả lập role Supabase; cần chạy lại `migrate.py upgrade` và `setup_test_db.py` trên Supabase dùng chung.
 
 ## PS1.3.3 — Application API: xác thực tự quản
 

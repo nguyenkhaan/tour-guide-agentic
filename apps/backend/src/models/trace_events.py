@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKeyConstraint, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +17,9 @@ class TraceEventModel(Base):
     __tablename__ = "trace_events"
 
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.user_id"], ondelete="CASCADE", name="fk_trace_events_user"
+        ),
         CheckConstraint(
             "event_type IN ("
             "'workflow_step', 'model_call', 'tool_call', 'skill_call', "

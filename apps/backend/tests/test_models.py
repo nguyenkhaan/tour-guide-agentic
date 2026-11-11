@@ -3,9 +3,11 @@ import unittest
 
 import src.models as model_package
 from src.models import (
+    AgentSessionModel,
     ApprovalRecordModel,
     Base,
     MemoryItemModel,
+    MessageModel,
     TraceEventModel,
     TripStateModel,
 )
@@ -267,27 +269,36 @@ EXPECTED_PRIMARY_KEYS = {
 }
 
 EXPECTED_FOREIGN_KEYS = {
-    ("user_sessions", "user_id"): ("users.user_id", "CASCADE"),
-    ("user_profiles", "user_id"): ("users.user_id", "CASCADE"),
-    ("agent_sessions", "user_id"): ("users.user_id", "CASCADE"),
-    ("messages", "agent_session_id"): ("agent_sessions.agent_session_id", "CASCADE"),
-    ("messages", "user_id"): ("users.user_id", "CASCADE"),
-    ("media_files", "user_id"): ("users.user_id", "CASCADE"),
-    ("media_files", "message_id"): ("messages.message_id", "SET NULL"),
-    ("approval_records", "trip_id"): ("trip_states.trip_id", "CASCADE"),
-    ("trip_alerts", "trip_id"): ("trip_states.trip_id", "CASCADE"),
-    ("trip_summaries", "trip_id"): ("trip_states.trip_id", "CASCADE"),
-    ("place_reviews", "user_id"): ("users.user_id", "CASCADE"),
-    ("review_reports", "place_review_id"): ("place_reviews.place_review_id", "CASCADE"),
-    ("review_reports", "reporter_user_id"): ("users.user_id", "CASCADE"),
-    ("review_moderation_logs", "place_review_id"): (
+    ("user_sessions", "user_id", "users.user_id", "CASCADE"),
+    ("user_profiles", "user_id", "users.user_id", "CASCADE"),
+    ("agent_sessions", "user_id", "users.user_id", "CASCADE"),
+    # 0006: composite same-owner FK messages(agent_session_id, user_id).
+    ("messages", "agent_session_id", "agent_sessions.agent_session_id", "CASCADE"),
+    ("messages", "user_id", "agent_sessions.user_id", "CASCADE"),
+    ("messages", "user_id", "users.user_id", "CASCADE"),
+    ("media_files", "user_id", "users.user_id", "CASCADE"),
+    ("media_files", "message_id", "messages.message_id", "SET NULL"),
+    # 0006: owner FKs on the four P1 tables.
+    ("trip_states", "user_id", "users.user_id", "CASCADE"),
+    ("memory_items", "user_id", "users.user_id", "CASCADE"),
+    ("approval_records", "user_id", "users.user_id", "CASCADE"),
+    ("trace_events", "user_id", "users.user_id", "CASCADE"),
+    ("approval_records", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("trip_alerts", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("trip_summaries", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("place_reviews", "user_id", "users.user_id", "CASCADE"),
+    ("review_reports", "place_review_id", "place_reviews.place_review_id", "CASCADE"),
+    ("review_reports", "reporter_user_id", "users.user_id", "CASCADE"),
+    (
+        "review_moderation_logs",
+        "place_review_id",
         "place_reviews.place_review_id",
         "CASCADE",
     ),
-    ("review_moderation_logs", "moderator_user_id"): ("users.user_id", None),
-    ("operator_proposals", "submitted_by_user_id"): ("users.user_id", None),
-    ("operator_proposals", "reviewed_by_user_id"): ("users.user_id", None),
-    ("system_configs", "updated_by_user_id"): ("users.user_id", None),
+    ("review_moderation_logs", "moderator_user_id", "users.user_id", None),
+    ("operator_proposals", "submitted_by_user_id", "users.user_id", None),
+    ("operator_proposals", "reviewed_by_user_id", "users.user_id", None),
+    ("system_configs", "updated_by_user_id", "users.user_id", None),
 }
 
 
@@ -330,14 +341,29 @@ class ModelMetadataTestCase(unittest.TestCase):
                 self.assertEqual([column.name for column in table.primary_key], [expected_column])
 
     def test_foreign_keys_match_database_document(self) -> None:
-        actual = {}
-        for table in Base.metadata.tables.values():
-            for foreign_key in table.foreign_keys:
-                actual[(table.name, foreign_key.parent.name)] = (
-                    foreign_key.target_fullname,
-                    foreign_key.ondelete,
-                )
+        actual = {
+            (
+                table.name,
+                foreign_key.parent.name,
+                foreign_key.target_fullname,
+                foreign_key.ondelete,
+            )
+            for table in Base.metadata.tables.values()
+            for foreign_key in table.foreign_keys
+        }
         self.assertEqual(actual, EXPECTED_FOREIGN_KEYS)
+
+    def test_messages_reference_session_of_the_same_owner(self) -> None:
+        table = MessageModel.__table__
+        constraint = next(
+            c for c in table.foreign_key_constraints if c.name == "fk_messages_agent_session_owner"
+        )
+        self.assertEqual(
+            [element.target_fullname for element in constraint.elements],
+            ["agent_sessions.agent_session_id", "agent_sessions.user_id"],
+        )
+        self.assertEqual(constraint.ondelete, "CASCADE")
+        self.assertIn("uq_agent_sessions_id_owner", constraint_names(AgentSessionModel.__table__))
 
     def test_trip_state_columns_match_the_design(self) -> None:
         columns = {column.name for column in TripStateModel.__table__.columns}
@@ -390,9 +416,11 @@ class ModelMetadataTestCase(unittest.TestCase):
 
     def test_approval_records_cascade_delete_with_the_trip(self) -> None:
         table = ApprovalRecordModel.__table__
-        self.assertEqual(len(table.foreign_keys), 1)
-        foreign_key = next(iter(table.foreign_keys))
-        self.assertEqual(foreign_key.ondelete, "CASCADE")
+        self.assertEqual(len(table.foreign_keys), 2)
+        trip_key = next(
+            key for key in table.foreign_keys if key.target_fullname == "trip_states.trip_id"
+        )
+        self.assertEqual(trip_key.ondelete, "CASCADE")
         self.assertLessEqual(
             {
                 "uq_approval_idempotency",
@@ -411,11 +439,23 @@ class ModelMetadataTestCase(unittest.TestCase):
 
     def test_new_table_checks_cover_bounded_values(self) -> None:
         expected = {
-            "users": {"ck_users_role", "ck_users_status"},
+            "users": {
+                "ck_users_role",
+                "ck_users_status",
+                "ck_users_email_normalized",
+                "ck_users_password_hash_length",
+                "ck_users_timestamps",
+            },
+            "user_sessions": {
+                "ck_user_sessions_refresh_token_hash_length",
+                "ck_user_sessions_expiry",
+                "ck_user_sessions_revoked",
+                "ck_user_sessions_last_used",
+            },
             "user_profiles": {"ck_user_profiles_budget"},
-            "agent_sessions": {"ck_agent_sessions_status"},
+            "agent_sessions": {"ck_agent_sessions_status", "ck_agent_sessions_archived"},
             "messages": {"ck_messages_role"},
-            "media_files": {"ck_media_files_byte_size"},
+            "media_files": {"ck_media_files_byte_size", "ck_media_files_deleted"},
             "trip_alerts": {"ck_trip_alerts_severity", "ck_trip_alerts_status"},
             "trip_summaries": {"ck_trip_summaries_version"},
             "place_reviews": {"ck_place_reviews_rating", "ck_place_reviews_status"},
@@ -439,7 +479,7 @@ class ModelMetadataTestCase(unittest.TestCase):
                 "idx_agent_sessions_user_updated",
                 "idx_agent_sessions_user_destination_updated",
             },
-            "messages": {"idx_messages_session_created", "idx_messages_user_created"},
+            "messages": {"idx_messages_session_order", "idx_messages_user_created"},
             "media_files": {"idx_media_files_user_created"},
             "trip_alerts": {"idx_trip_alerts_trip_created", "idx_trip_alerts_owner_status"},
             "trip_summaries": {"idx_trip_summaries_owner_created"},
