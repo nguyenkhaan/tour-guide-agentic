@@ -20,17 +20,17 @@
 
 ## PS1.2.1 — Hoàn thiện DTO, schema và fixture UC-01
 
-- [ ] Định nghĩa `CreateTripProfileRequest`, `UpdateTripProfileRequest` và `TripProfileResponse`; không nhận/trả `user_id`.
-- [ ] Định nghĩa DTO structured output cho `TripProfile` với ba nhánh `plan`, `ask_user`, `unsupported` và `destination_id`.
-- [ ] Viết test cho `TripProfile` đủ dữ kiện Đà Lạt và Nha Trang với `destination_id` tương ứng, đi nhánh `route=plan`.
-- [ ] Viết test cho yêu cầu thiếu ngày/ngân sách và nhánh `route=ask_user`.
-- [ ] Viết test cho số ngày mâu thuẫn, nhóm quá 6 người và chuyến quá 5 ngày.
-- [ ] Viết test cho điểm đến ngoài phạm vi và nhánh `route=unsupported`.
-- [ ] Viết test cho tiếng Việt, tiếng Anh và tên riêng có dấu.
-- [ ] Tạo ít nhất 15 fixture yêu cầu chuyến đi có gold constraints; chọn tối thiểu 10 case làm cổng P1.
-- [ ] Đảm bảo agent chỉ nhận input, không đọc gold constraints.
-- [ ] Bổ sung `agent_session_id` vào request/response UC-01 khi chạy trong hội thoại; server phải kiểm session thuộc đúng JWT `sub` và cùng `destination_id` khi đã xác định.
-- [ ] Khóa DTO tối thiểu cho register/login/refresh/logout, `agent_sessions` và `messages`; không nhận/trả `user_id`, `password_hash` hoặc `refresh_token_hash`.
+- [x] Định nghĩa `CreateTripProfileRequest`, `UpdateTripProfileRequest` và `TripProfileResponse`; không nhận/trả `user_id`.
+- [x] Định nghĩa DTO structured output cho `TripProfile` với ba nhánh `plan`, `ask_user`, `unsupported` và `destination_id`.
+- [x] Viết test cho `TripProfile` đủ dữ kiện Đà Lạt và Nha Trang với `destination_id` tương ứng, đi nhánh `route=plan`.
+- [x] Viết test cho yêu cầu thiếu ngày/ngân sách và nhánh `route=ask_user`.
+- [x] Viết test cho số ngày mâu thuẫn, nhóm quá 6 người và chuyến quá 5 ngày.
+- [x] Viết test cho điểm đến ngoài phạm vi và nhánh `route=unsupported`.
+- [x] Viết test cho tiếng Việt, tiếng Anh và tên riêng có dấu.
+- [x] Tạo ít nhất 15 fixture yêu cầu chuyến đi có gold constraints; chọn tối thiểu 10 case làm cổng P1.
+- [x] Đảm bảo agent chỉ nhận input, không đọc gold constraints.
+- [x] Bổ sung `agent_session_id` vào request/response UC-01 khi chạy trong hội thoại; server phải kiểm session thuộc đúng JWT `sub` và cùng `destination_id` khi đã xác định.
+- [x] Khóa DTO tối thiểu cho register/login/refresh/logout, `agent_sessions` và `messages`; không nhận/trả `user_id`, `password_hash` hoặc `refresh_token_hash`.
 
 ## PS1.2.2 — Xây intake agent
 

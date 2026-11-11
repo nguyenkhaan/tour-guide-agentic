@@ -1,0 +1,424 @@
+{
+  "version": "1.0.0",
+  "synthetic": true,
+  "cases": {
+    "da-lat-family-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": "2026-11-20",
+        "end_date": "2026-11-22",
+        "travelers": {
+          "adults": 2,
+          "children": [6],
+          "mobility_notes": "Có xe đẩy trẻ em"
+        },
+        "budget_vnd": {
+          "total": 8500000,
+          "includes": ["stay", "food", "tickets"]
+        },
+        "interests": ["nature", "food", "cafe"],
+        "pace": "relaxed",
+        "language": "vi",
+        "hard_constraints": ["Tránh leo dốc cao quanh Hồ Xuân Hương"],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "da-lat-couple-en-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": "2026-12-05",
+        "end_date": "2026-12-07",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 9000000,
+          "includes": ["stay", "food", "tickets"]
+        },
+        "interests": ["nature", "photography", "cafe"],
+        "pace": "moderate",
+        "language": "en",
+        "hard_constraints": ["Avoid hiking Langbiang at night"],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "nha-trang-friends-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": "2026-11-25",
+        "end_date": "2026-11-28",
+        "travelers": {
+          "adults": 4,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 16000000,
+          "includes": ["stay", "food", "tickets", "transport"]
+        },
+        "interests": ["beach", "food", "history"],
+        "pace": "moderate",
+        "language": "vi",
+        "hard_constraints": [
+          "Bắt buộc ghé Tháp Bà Ponagar",
+          "Không ăn hải sản sống"
+        ],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "nha-trang-family-en-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": "2026-12-10",
+        "end_date": "2026-12-12",
+        "travelers": {
+          "adults": 2,
+          "children": [5, 9],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 14000000,
+          "includes": ["stay", "food", "tickets", "transport"]
+        },
+        "interests": ["beach", "family"],
+        "pace": "relaxed",
+        "language": "en",
+        "hard_constraints": ["Need peanut-free restaurants"],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "da-lat-solo-photography-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": "2026-11-15",
+        "end_date": "2026-11-16",
+        "travelers": {
+          "adults": 1,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 4000000,
+          "includes": ["stay", "food", "tickets"]
+        },
+        "interests": ["photography", "nature", "cafe"],
+        "pace": "packed",
+        "language": "vi",
+        "hard_constraints": ["Chỉ ăn chay"],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "nha-trang-seniors-relaxed-complete-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": "2026-11-18",
+        "end_date": "2026-11-20",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": "Hai vợ chồng lớn tuổi, hạn chế đi bộ quá 2 km mỗi ngày"
+        },
+        "budget_vnd": {
+          "total": 10000000,
+          "includes": ["stay", "food", "transport"]
+        },
+        "interests": ["beach", "history", "wellness"],
+        "pace": "relaxed",
+        "language": "vi",
+        "hard_constraints": [
+          "Hạn chế đi bộ quá 2 km mỗi ngày",
+          "Ghé Hòn Chồng buổi sáng"
+        ],
+        "missing_info": [],
+        "route": "plan"
+      }
+    },
+    "da-lat-missing-dates-and-budget-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": null,
+        "end_date": null,
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": null,
+          "includes": []
+        },
+        "interests": ["nature", "photography"],
+        "pace": "relaxed",
+        "language": "vi",
+        "hard_constraints": ["Quanh Hồ Tuyền Lâm"],
+        "missing_info": ["start_date", "end_date", "budget_vnd"],
+        "route": "ask_user"
+      }
+    },
+    "nha-trang-missing-budget-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-03",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": null,
+          "includes": []
+        },
+        "interests": ["beach", "food"],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": ["budget_vnd"],
+        "route": "ask_user"
+      }
+    },
+    "da-lat-missing-dates-en-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": null,
+        "end_date": null,
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 7000000,
+          "includes": ["stay", "food"]
+        },
+        "interests": ["cafe", "nature"],
+        "pace": null,
+        "language": "en",
+        "hard_constraints": [],
+        "missing_info": ["start_date", "end_date"],
+        "route": "ask_user"
+      }
+    },
+    "da-lat-duration-conflict-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": "2026-11-20",
+        "end_date": "2026-11-23",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 6000000,
+          "includes": []
+        },
+        "interests": ["cafe", "nature"],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": ["duration_conflict"],
+        "route": "ask_user"
+      }
+    },
+    "nha-trang-reversed-dates-conflict-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": null,
+        "end_date": null,
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 8000000,
+          "includes": []
+        },
+        "interests": ["beach"],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": ["dates"],
+        "route": "ask_user"
+      }
+    },
+    "da-lat-over-6-travelers-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "da-lat",
+        "requested_destination": "Đà Lạt",
+        "start_date": "2026-11-20",
+        "end_date": "2026-11-22",
+        "travelers": null,
+        "budget_vnd": {
+          "total": 24000000,
+          "includes": []
+        },
+        "interests": [],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": ["travelers_exceed_limit"],
+        "route": "ask_user"
+      }
+    },
+    "nha-trang-over-5-days-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": "nha-trang",
+        "requested_destination": "Nha Trang",
+        "start_date": null,
+        "end_date": null,
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 20000000,
+          "includes": []
+        },
+        "interests": [],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": ["duration_exceeds_limit"],
+        "route": "ask_user"
+      }
+    },
+    "unsupported-bangkok-en-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "gold_constraints": {
+        "destination_id": null,
+        "requested_destination": "Bangkok",
+        "start_date": "2026-12-10",
+        "end_date": "2026-12-12",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 12000000,
+          "includes": []
+        },
+        "interests": [],
+        "pace": null,
+        "language": "en",
+        "hard_constraints": [],
+        "missing_info": [],
+        "route": "unsupported"
+      }
+    },
+    "unsupported-sa-pa-vi-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "gold_constraints": {
+        "destination_id": null,
+        "requested_destination": "Sa Pa",
+        "start_date": "2026-11-20",
+        "end_date": "2026-11-22",
+        "travelers": {
+          "adults": 2,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 7000000,
+          "includes": []
+        },
+        "interests": [],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": [],
+        "route": "unsupported"
+      }
+    },
+    "unsupported-phu-quoc-vi-v1": {
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "gold_constraints": {
+        "destination_id": null,
+        "requested_destination": "Phú Quốc",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-04",
+        "travelers": {
+          "adults": 3,
+          "children": [],
+          "mobility_notes": null
+        },
+        "budget_vnd": {
+          "total": 15000000,
+          "includes": []
+        },
+        "interests": [],
+        "pace": null,
+        "language": "vi",
+        "hard_constraints": [],
+        "missing_info": [],
+        "route": "unsupported"
+      }
+    }
+  }
+}
