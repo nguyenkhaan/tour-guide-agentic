@@ -199,6 +199,39 @@ class DestinationTests(unittest.TestCase):
 
 
 class PoiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ps125_demo_pois_resolve_to_reviewed_sources(self):
+        data = REPOSITORY_ROOT / "data"
+        seed = yaml.safe_load((data / "ps1.2.5-seed.yaml").read_text(encoding="utf-8"))
+        inventory = yaml.safe_load((data / "sources/inventory.yaml").read_text(encoding="utf-8"))
+        sources = {source["source_id"]: source for source in inventory["sources"]}
+        search = PoiSearch(DestinationRegistry())
+
+        self.assertEqual(set(seed["destinations"]), {"da-lat", "nha-trang"})
+        for destination_id, selection in seed["destinations"].items():
+            with self.subTest(destination=destination_id):
+                result = await search(SearchPoiInput(destination_id=destination_id, limit=30))
+                pois = {poi.poi_id: poi for poi in result.items}
+                self.assertGreaterEqual(len(selection["pois"]), 5)
+                reviewed = [sources[source_id] for source_id in selection["reviewed_source_ids"]]
+                self.assertGreaterEqual(len({source["url"] for source in reviewed}), 10)
+                for source in reviewed:
+                    self.assertEqual(source["destination_id"], destination_id)
+                    self.assertEqual(source["status"], "approved")
+                    self.assertTrue(source["reviewer"])
+
+                for poi_id, source_id in selection["pois"].items():
+                    poi, source = pois[poi_id], sources[source_id]
+                    self.assertEqual(poi.destination_id, destination_id)
+                    self.assertEqual(source["destination_id"], destination_id)
+                    self.assertEqual(source["status"], "approved")
+                    self.assertTrue(source["reviewer"])
+                    self.assertEqual(str(poi.source_url), source["url"])
+                    self.assertEqual(poi.license, source["license"])
+                    if poi.ticket_price_vnd is not None:
+                        self.assertIn("ticket_price_vnd", source["extracted_fields"])
+                    if poi.opening_hours is not None:
+                        self.assertIn("opening_hours", source["extracted_fields"])
+
     async def test_search_filters_preserve_sources_nulls_and_destination(self):
         search = PoiSearch(DestinationRegistry())
         result = await search(SearchPoiInput(destination_id="da-lat", query="ga da lat"))
