@@ -81,7 +81,6 @@ class TripProfile(BaseModel):
     requested_destination: str | None = None
     start_date: date | None = None
     end_date: date | None = None
-    stated_duration_days: int | None = Field(default=None, ge=1, strict=True)
     travelers: Travelers | None = None
     budget_vnd: BudgetVnd = Field(default_factory=BudgetVnd)
     interests: list[InterestCategory] = Field(default_factory=list)
@@ -112,11 +111,6 @@ class TripProfile(BaseModel):
         if self.destination_id is not None and self.destination_id not in enabled_destinations:
             raise ValueError(f"Unsupported or disabled destination_id: {self.destination_id}")
 
-        if self.stated_duration_days is not None and self.stated_duration_days > MAX_TRIP_DAYS:
-            raise ValueError(
-                f"Trip duration must not exceed {MAX_TRIP_DAYS} days (got {self.stated_duration_days})"
-            )
-
         if self.start_date is not None and self.end_date is not None:
             if self.end_date < self.start_date:
                 raise ValueError("end_date must not be earlier than start_date")
@@ -125,19 +119,6 @@ class TripProfile(BaseModel):
                 raise ValueError(
                     f"Trip duration must be between 1 and {MAX_TRIP_DAYS} days inclusive (got {duration_days})"
                 )
-            if (
-                self.stated_duration_days is not None
-                and self.stated_duration_days != duration_days
-            ):
-                if self.route == "plan":
-                    raise ValueError(
-                        "Conflicting stated_duration_days and start_date/end_date cannot use route=plan"
-                    )
-                if "duration_conflict" not in self.missing_info and "dates" not in self.missing_info:
-                    raise ValueError(
-                        "Conflicting stated_duration_days and start_date/end_date must be recorded in missing_info"
-                    )
-
         if self.route == "plan":
             if self.destination_id is None:
                 raise ValueError("route=plan requires an enabled destination_id")

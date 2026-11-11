@@ -11,7 +11,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": "2026-11-20",
         "end_date": "2026-11-22",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [6],
@@ -38,7 +37,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": "2026-12-05",
         "end_date": "2026-12-07",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -65,7 +63,6 @@
         "requested_destination": "Nha Trang",
         "start_date": "2026-11-25",
         "end_date": "2026-11-28",
-        "stated_duration_days": 4,
         "travelers": {
           "adults": 4,
           "children": [],
@@ -95,7 +92,6 @@
         "requested_destination": "Nha Trang",
         "start_date": "2026-12-10",
         "end_date": "2026-12-12",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [5, 9],
@@ -122,7 +118,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": "2026-11-15",
         "end_date": "2026-11-16",
-        "stated_duration_days": 2,
         "travelers": {
           "adults": 1,
           "children": [],
@@ -149,7 +144,6 @@
         "requested_destination": "Nha Trang",
         "start_date": "2026-11-18",
         "end_date": "2026-11-20",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -179,7 +173,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": null,
         "end_date": null,
-        "stated_duration_days": null,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -206,7 +199,6 @@
         "requested_destination": "Nha Trang",
         "start_date": "2026-12-01",
         "end_date": "2026-12-03",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -233,7 +225,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": null,
         "end_date": null,
-        "stated_duration_days": null,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -260,7 +251,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": "2026-11-20",
         "end_date": "2026-11-23",
-        "stated_duration_days": 2,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -287,7 +277,6 @@
         "requested_destination": "Nha Trang",
         "start_date": null,
         "end_date": null,
-        "stated_duration_days": null,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -314,7 +303,6 @@
         "requested_destination": "Đà Lạt",
         "start_date": "2026-11-20",
         "end_date": "2026-11-22",
-        "stated_duration_days": 3,
         "travelers": null,
         "budget_vnd": {
           "total": 24000000,
@@ -337,7 +325,6 @@
         "requested_destination": "Nha Trang",
         "start_date": null,
         "end_date": null,
-        "stated_duration_days": null,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -364,7 +351,6 @@
         "requested_destination": "Bangkok",
         "start_date": "2026-12-10",
         "end_date": "2026-12-12",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -391,7 +377,6 @@
         "requested_destination": "Sa Pa",
         "start_date": "2026-11-20",
         "end_date": "2026-11-22",
-        "stated_duration_days": 3,
         "travelers": {
           "adults": 2,
           "children": [],
@@ -418,7 +403,6 @@
         "requested_destination": "Phú Quốc",
         "start_date": "2026-12-01",
         "end_date": "2026-12-04",
-        "stated_duration_days": 4,
         "travelers": {
           "adults": 3,
           "children": [],
