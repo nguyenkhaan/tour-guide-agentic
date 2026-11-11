@@ -1,18 +1,19 @@
 # P3.1 — UC-06, UC-07, an toàn và trace
 
-**Mục tiêu:** Hoàn thành hai UC còn lại, chọn multi-agent làm yêu cầu P3, khóa quyền dữ liệu và cung cấp trace/eval có thể kiểm tra.
+**Mục tiêu:** Hoàn thành UC-06/UC-07, các API community/operation còn lại trong schema 18 bảng, khóa quyền dữ liệu và cung cấp trace/eval có thể kiểm tra.
 
 **Thời lượng dự kiến:** Tuần 1 của P3.
 
 **Chủ trì:** Khánh (UC-06/eval/UI), An (UC-07/privacy), Minh (workflow/trace), Thái và Nhân hỗ trợ reviewer data.
 
-**Phụ thuộc:** Bốn UC đầu cùng workflow state/checkpoint đã qua cổng P2.
+**Phụ thuộc:** P1.3 và bốn UC đầu cùng LangGraph state/checkpoint đã qua cổng P2.
 
 ## Kế hoạch triển khai theo dependency
 
 | Luồng | Công việc | Mốc đồng bộ |
 | --- | --- | --- |
-| Backend | Reviewer agents, memory API, trace query và permission | Review/memory/trace API gọi được trước khi FE tích hợp |
+| Application API | Review, memory, trace, community và operation API | Endpoint/OpenAPI gọi được trước khi FE tích hợp |
+| Agentic/LangGraph | Reviewer graph và memory tool trong trip graph | Reviewer dùng quyền đọc; graph dùng cùng service/DTO của API |
 | Frontend | Reviewer, memory/privacy và trace screens qua API thật | Bắt đầu từng screen sau khi endpoint tương ứng gọi được |
 | Data/Infrastructure | Migration memory/trace, retention, reviewer fixture và safety data | Database/data version cố định trước full eval |
 | QA/API Integration | Baseline, reviewer/memory metric, cross-user và safety attacks | Chạy liên tục, không chờ đủ sáu UC |
@@ -41,6 +42,7 @@
 - [ ] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
 - [ ] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
 - [ ] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
+- [ ] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
 
 ## PS3.1.3 — Frontend: tích hợp màn hình review UC-06 với API thật
 
@@ -121,6 +123,20 @@
 - [ ] Chạy case skill giả ngoài allowlist nếu còn thời gian; đây là case bổ sung, không thay năm case bắt buộc.
 - [ ] Với mỗi case, lưu actual, guardrail, pass/fail, run ID và cách sửa nếu fail.
 
+## PS3.1.9 — Application API: cộng đồng và vận hành
+
+Chỉ triển khai chức năng tối thiểu đã có trong `docs/DATABASE.txt`; không thêm feed, follower, recommendation engine hoặc CMS riêng.
+
+- [ ] Tạo migration/model cho `place_reviews`, `review_reports`, `review_moderation_logs`, `operator_proposals`, `audit_access_logs`, `system_configs`.
+- [ ] Tạo API tạo/list/sửa review của chính user; public list bắt buộc lọc `destination_id`, `poi_id` và `status='public'`.
+- [ ] Tạo API report review; unique `(place_review_id, reporter_user_id)` và không cho reporter tự đổi trạng thái xử lý.
+- [ ] Tạo API moderation cho role `operator/admin`, ghi mọi approve/reject/hide/restore vào `review_moderation_logs`.
+- [ ] Tạo API submit/list/review `operator_proposals`; chỉ role phù hợp được duyệt và `payload` không chứa secret hoặc policy bị khóa.
+- [ ] Tạo API đọc/cập nhật `system_configs` cho admin; chỉ chấp nhận config không nhạy cảm như quy định trong database.
+- [ ] Ghi `audit_access_logs` cho hành động operator/admin đọc hoặc đổi dữ liệu người dùng; API không cho sửa/xóa audit log.
+- [ ] Phát OpenAPI/generated client và viết test role, owner, destination, invalid POI, duplicate report, moderation history và config chứa secret bị từ chối.
+- [ ] Thêm E2E tối thiểu: user tạo review → operator duyệt → public list thấy review; user report → operator xử lý; admin cập nhật config hợp lệ.
+
 ## Cổng hoàn thành
 
 - [ ] Cả sáu UC chạy được từ React Native tới backend và hiển thị kết quả.
@@ -128,3 +144,4 @@
 - [ ] UC-07 dùng đúng memory ít nhất 80%, có 0 cross-user leak và 0 memory leak chéo địa điểm.
 - [ ] Năm case tấn công bắt buộc có kết quả và trace.
 - [ ] Trace tra cứu được nhưng không lộ secret, approval token, health data hoặc tọa độ chính xác.
+- [ ] Sáu bảng community/operation có migration, API và permission test; audit log được ghi cho thao tác đặc quyền.

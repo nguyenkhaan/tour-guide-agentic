@@ -2,6 +2,8 @@
 
 File này là điểm bắt đầu khi đọc `docs/`. Tài liệu mô tả sản phẩm Tour Guide Agent có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt (`da-lat`) và Nha Trang (`nha-trang`).
 
+> **Quy tắc phạm vi bắt buộc cho AI Agent:** UC-01, 02, 03, 04, 06 và 07 là bộ lát cắt dùng để chấm/eval phần agentic, không phải toàn bộ application. Khi lập kế hoạch hoặc triển khai, phải đọc cả `product/spec.md`, contract API, thiết kế dữ liệu/giao diện và kế hoạch phase để bao phủ các năng lực ứng dụng đã duyệt. Mọi chức năng mobile đi qua FastAPI; workflow agentic chạy bằng LangGraph trong `apps/backend/src/workflows/langgraph/`, không nằm trong một top-level `ai/` riêng.
+
 > Cập nhật lần cuối: 28/10/2026. Checklist trong các file kế hoạch mô tả việc cần làm, không có nghĩa là chức năng đã được triển khai.
 
 ## Bắt đầu từ đâu
@@ -91,6 +93,8 @@ Mã bước dùng định dạng `PSPhaseNumber.StepNumber`, ví dụ `PS2.3.4`.
 - Kiến trúc cho phép thêm địa điểm bằng manifest và dữ liệu có namespace; lần đầu chỉ bật Đà Lạt và Nha Trang.
 - Mobile là React Native + TypeScript scaffold bằng Expo, dùng Bun 1.3.14 và `bun.lock`; backend là Python 3.12 + FastAPI. API dùng Pydantic request/response DTO, bảng lưu trữ dùng SQLAlchemy database model.
 - Service/workflow nhận `AsyncSession` theo từng request và truy vấn trực tiếp; không có domain layer hoặc repository layer riêng.
+- FastAPI tự quản lý account/session/JWT; Supabase chỉ là PostgreSQL managed, không dùng Supabase Auth.
+- LangGraph là lớp điều phối bắt buộc cho các workflow agentic trong backend. Auth, CRUD, validator, permission, approval và retention deterministic vẫn nằm ở router/service/code thông thường.
 - Backend phải có endpoint hoạt động và OpenAPI trước khi mobile tích hợp. Mobile gọi API thật bằng generated client; không duy trì mock response riêng cho frontend/backend.
 - Mock chỉ dùng ở ranh giới được yêu cầu: mock booking của đề bài và fault injection cho dịch vụ ngoài. Luồng thời tiết/routing bình thường phải gọi API thật qua backend.
 - DTO được thêm dần theo endpoint/UC, không khóa toàn bộ contract trong một bước tập trung.

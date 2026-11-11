@@ -18,6 +18,14 @@ Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng
 | API công khai cho thời tiết và routing; mock chỉ dùng cho test/fault injection | Dùng mock response thay cho API thật trong luồng ứng dụng |
 | Dữ liệu vị trí chỉ khi cho phép trong phiên | Lưu tọa độ chính xác vào bộ nhớ dài hạn hoặc trace thô |
 
+### 2.1. Phạm vi application và phạm vi chấm điểm
+
+UC-01, UC-02, UC-03, UC-04, UC-06 và UC-07 là sáu lát cắt agentic bắt buộc dùng để chấm điểm, trace và eval. Chúng không phải danh sách đầy đủ chức năng của application. Sản phẩm vẫn phải triển khai các năng lực nền và nghiệp vụ đã được phê duyệt để người dùng hoàn thành hành trình đầu-cuối, gồm account/session tự quản, API ứng dụng, hội thoại, persistence và lịch sử phù hợp, quyền riêng tư, trạng thái tải/rỗng/lỗi, cùng chức năng vận hành/quản trị đã có trong schema và contract được duyệt.
+
+“Ứng dụng đầy đủ” không tự động mở rộng sang mọi tính năng du lịch có thể nghĩ ra. Một chức năng ngoài sáu UC chỉ thuộc phạm vi khi đã xuất hiện trong đặc tả, quyết định, schema hoặc kế hoạch được nhóm duyệt. AI Agent không được bỏ một năng lực đã duyệt chỉ vì nó không có mã UC, cũng không được tự thêm module ngoài tài liệu dưới danh nghĩa hoàn thiện application.
+
+Mỗi năng lực được mobile sử dụng phải có endpoint FastAPI thật, Pydantic request/response DTO, xác thực/phân quyền, persistence/transaction khi cần, error envelope, OpenAPI, generated client và test contract tương ứng. Eval workflow không thay thế API application.
+
 ## 3. Luồng người dùng tối thiểu
 
 1. Người dùng chọn một địa điểm đang được hỗ trợ và khai nhu cầu. Agent tạo `TripProfile` có `destination_id`, hỏi lại tối đa ba câu khi thiếu hoặc mâu thuẫn.
@@ -30,7 +38,9 @@ Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng
 
 ## 4. Công nghệ và lệnh chạy
 
-Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14 là JavaScript runtime/package manager và dùng `bun.lock` (Node.js `N/A`). Backend: Python 3.12 + FastAPI, Pydantic DTO và SQLAlchemy async. Request/response dùng DTO; các bảng lưu trữ dùng database model. Service/workflow nhận `AsyncSession` từ `get_db()` theo từng request và truy vấn trực tiếp; session được đóng sau request. Model: Gemini Developer API `gemini-3.1-flash-lite`, gọi từ FastAPI; RAG dùng Gemini Embedding 2 (768 chiều) và Qdrant Cloud Free qua API. Trip state, memory và trace dùng Supabase Postgres Free, chỉ FastAPI truy cập. Weather dùng Open-Meteo; routing dùng openrouteservice Standard qua `api.heigit.org`. Không chạy model, embedding, vector store hay database local/tự host trong phạm vi dự án. Sơ đồ trong đề bài là tham chiếu, không mặc định bắt buộc dùng LangGraph.
+Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14 là JavaScript runtime/package manager và dùng `bun.lock` (Node.js `N/A`). Backend: Python 3.12 + FastAPI, Pydantic DTO và SQLAlchemy async. Request/response dùng DTO; các bảng lưu trữ dùng database model. Service/workflow nhận `AsyncSession` từ `get_db()` theo từng request và truy vấn trực tiếp; session được đóng sau request. FastAPI tự quản lý account/session, phát và xác thực JWT; Supabase chỉ là PostgreSQL managed, không dùng Supabase Auth. Model: Gemini Developer API `gemini-3.1-flash-lite`, gọi từ FastAPI; RAG dùng Gemini Embedding 2 (768 chiều) và Qdrant Cloud Free qua API. Trip state, memory và trace dùng Supabase Postgres Free, chỉ FastAPI truy cập. Weather dùng Open-Meteo; routing dùng openrouteservice Standard qua `api.heigit.org`. Không chạy model, embedding, vector store hay database local/tự host trong phạm vi dự án.
+
+Các workflow có agent/model, state, checkpoint, human-in-the-loop hoặc multi-agent được điều phối bằng LangGraph trong cùng FastAPI backend. Mã graph đặt dưới `apps/backend/src/workflows/langgraph/`; không tạo top-level `ai/` hoặc AI microservice riêng. Auth, profile/config CRUD, permission, validator, approval gate, retention và audit deterministic vẫn là code/service FastAPI thông thường, không bắt buộc đi qua LangGraph.
 
 Khóa Gemini/Qdrant chỉ tồn tại phía server; ứng dụng React Native không chứa hoặc gọi trực tiếp các API này. Dùng Free Tier chỉ với dữ liệu công khai đã được phép; quota và chính sách dữ liệu phải được kiểm lại khi tạo project. Xem contract RAG và cổng release tại [D-03/D-05](decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
@@ -65,6 +75,7 @@ Các nhóm lệnh còn lại cần chốt theo contract sau:
 | `mocks/` | Mock weather và booking, hỗ trợ bơm lỗi |
 | `evals/` | Fixture có đáp án, runner, kết quả và trace mẫu; đáp án không cấp cho agent khi chạy |
 | `apps/backend/` | FastAPI, DTO, database model, service/workflow, tool, migration và test backend |
+| `apps/backend/src/workflows/langgraph/` | Graph builder, state schema, node, routing, checkpoint và human-in-the-loop cho các luồng agentic |
 | `apps/mobile/` | Ứng dụng React Native, generated API client và test mobile |
 
 ## 6. Quy ước mã và kiểm thử

@@ -6,6 +6,8 @@
 
 ## 1. Nguyên tắc thiết kế và Phạm vi lưu trữ
 
+> **Ranh giới của bốn bảng trong tài liệu này:** `trip_states`, `memory_items`, `approval_records` và `trace_events` là baseline persistence đã triển khai cho các workflow agentic/UC, không phải toàn bộ schema của application. Theo D-18/D-19, application còn cần dữ liệu account/session tự quản và các module đã được schema sản phẩm phê duyệt. Không được dùng cụm “4 bảng cốt lõi cho MVP” để kết luận rằng auth, hội thoại, API application, audit/config hoặc các năng lực ngoài mã UC có thể bị bỏ. Mọi bảng bổ sung phải được duyệt, cập nhật quyết định/schema, migration và model đồng bộ trước khi triển khai.
+
 1. **Hệ quản trị CSDL:** Supabase Postgres (PostgreSQL 15+).
 2. **Cơ chế truy cập (D-04, D-15):**
    - `FastAPI` là lớp duy nhất kết nối trực tiếp đến database thông qua `SQLAlchemy (asyncio)` và driver `asyncpg`.

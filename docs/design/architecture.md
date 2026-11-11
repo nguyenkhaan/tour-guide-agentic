@@ -8,7 +8,7 @@
 flowchart TD
     UI[Ứng dụng điện thoại có bản đồ] --> API[API và xác thực phiên]
     API --> DTO[Pydantic request/response DTO]
-    DTO --> WF[Service / workflow điều phối]
+    DTO --> WF[LangGraph workflow điều phối agentic]
     WF --> DR[DestinationRegistry / manifest]
     WF --> IN[Intake / TripProfile]
     WF --> PL[Planner / Itinerary]
@@ -45,6 +45,8 @@ flowchart TD
 | API/identity | Ràng request với `user_id` xác thực; kiểm quyền đọc/ghi | Tin `user_id` do client tự gửi làm nguồn quyền |
 | DTO | Validate request/response, sinh OpenAPI và chỉ công khai trường mobile cần | Đóng vai trò bảng database hoặc trả trường nội bộ |
 | Workflow | Chọn nhánh, giới hạn vòng, đợi người dùng, checkpoint, recovery | Bỏ qua validator/approval gate |
+| FastAPI application services | Auth/session, CRUD, permission, transaction, retention và các thao tác deterministic | Đẩy mọi CRUD qua model/graph hoặc để mobile gọi database trực tiếp |
+| LangGraph orchestration | Điều phối graph/state/node cho intake, planning, narration, incident và multi-agent; dừng/resume và human-in-the-loop | Thay thế FastAPI API contract, permission check, validator deterministic hoặc transaction boundary |
 | Destination registry | Đọc manifest, xác nhận địa điểm được bật và cấp đường dẫn dữ liệu/cấu hình | Hard-code danh sách địa điểm trong từng workflow/tool |
 | Tool gateway | Schema, timeout/retry, allowlist, chuẩn hóa nguồn và lỗi | Trả số ước đoán như dữ kiện xác minh |
 | Validator | Kiểm ràng buộc deterministic của lịch trình và citation | Dùng nhận xét của model làm thay cho phép kiểm |
@@ -62,6 +64,14 @@ Gemini Developer API và Qdrant Cloud là dịch vụ managed phía ngoài ranh 
 ## Trạng thái và sự kiện
 
 `TripState` là DTO/workflow state giữ `trip_id`, `destination_id`, phiên bản lịch trình, slot đã xong/đang làm, booking hold/confirm, chi tiêu thực, sự cố, phương án đang chờ chọn và checkpoint. `TripStateModel` ánh xạ phần cần lưu trong Supabase Postgres. FastAPI tạo một `AsyncSession` theo request, truyền vào service/workflow và đóng sau request; không dùng session global. Cập nhật trạng thái dùng version và transaction để tránh lặp sau resume. Lựa chọn của người dùng là một sự kiện có ID duy nhất; chạy lại sự kiện cùng ID không tạo slot hoặc booking trùng. Memory dài hạn chỉ lấy các mục còn hạn, đúng `user_id`, đúng phạm vi địa điểm nếu memory có scope `destination`, và đúng retention tại [D-08](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn).
+
+## Ranh giới FastAPI và LangGraph
+
+FastAPI là cổng duy nhất cho mobile và sở hữu contract HTTP, auth/session/JWT, permission, DTO, transaction, persistence và error mapping. Sáu UC chỉ xác định các graph agentic được chấm; các API application khác vẫn phải được thiết kế theo hành trình sản phẩm đã duyệt. Không dùng eval runner hoặc graph invocation làm API thay thế cho mobile.
+
+LangGraph chạy như một module nội bộ của cùng backend tại `apps/backend/src/workflows/langgraph/`. Thư mục này chứa graph builder, state schema, nodes, routing, checkpoint adapter và human-in-the-loop. Node nhận context đã xác thực và các interface service/tool được cấp rõ; node không tự tạo database session global, không vượt permission và không commit một phần state trong lúc chờ người dùng.
+
+Không tạo top-level `ai/` hoặc deploy AI service riêng trong phạm vi hiện tại. Tách service sẽ tạo thêm trust boundary, xác thực service-to-service, distributed transaction, deployment và trace correlation mà dự án chưa cần. Chỉ xem xét tách sau một quyết định mới ghi rõ lý do vận hành và các contract này.
 
 ## Các luồng quan trọng
 

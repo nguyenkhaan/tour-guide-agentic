@@ -4,6 +4,12 @@
 
 ## Contract API nền
 
+### Nguyên tắc bao phủ API application
+
+Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, Gemini, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.
+
+Các route deterministic như register/login/refresh/logout, profile/config CRUD, xem lịch sử, privacy/delete và audit/operation phù hợp đi thẳng từ router tới service. Các route cần agent/model gọi LangGraph qua workflow facade trong backend, rồi chuyển graph result thành response DTO; không trả raw graph state hoặc SQLAlchemy model ra HTTP.
+
 Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC được định nghĩa và khóa trong phase triển khai endpoint tương ứng; P1.1 chỉ khóa các contract nền dưới đây.
 
 | Method và đường dẫn | Response | Quy tắc |

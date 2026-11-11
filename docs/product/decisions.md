@@ -21,11 +21,16 @@
 | D-15 | Backend dùng Pydantic request/response DTO và SQLAlchemy database model; service/workflow nhận `AsyncSession` theo request. | Đã chốt               | Không có domain/repository layer; không dùng chung một database session giữa các request                      |
 | D-16 | Toolchain: Bun 1.3.14 làm JavaScript runtime/package manager với `bun.lock`; backend khóa Python 3.12.                      | Đã chốt               | Node.js là `N/A`; dependency mobile/backend phải được khóa trong manifest và lockfile tương ứng                |
 | D-17 | API dùng prefix `/api`; liveness tại `GET /api/health/liveness`; lỗi HTTP dùng envelope `{path, timestamp, detail}`.       | Đã chốt               | OpenAPI phải mô tả health, auth error, catalog và mapping trạng thái UI trước khi frontend tích hợp           |
+| D-18 | Supabase chỉ được dùng như PostgreSQL managed; không dùng Supabase Auth. FastAPI sở hữu đăng ký, đăng nhập, session/refresh token, phát và xác thực JWT. | Đã chốt | Credential chỉ lưu dạng hash; JWT `sub` là `user_id`; mobile chỉ gọi FastAPI |
+| D-19 | Sáu UC là lát cắt agentic để chấm/eval, không phải toàn bộ phạm vi ứng dụng. Mọi năng lực ứng dụng đã duyệt vẫn cần API FastAPI đầy đủ; luồng agentic được điều phối bằng LangGraph bên trong backend. | Đã chốt | Không bỏ qua auth, session, persistence, API/UI/error/permission chỉ vì không thuộc sáu UC; không tách top-level `ai/` service |
 
 ## Quyết định đã xác nhận với người đặt bài
 
 - Hệ thống có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt và Nha Trang.
 - Sáu UC chính: 01, 02, 03, 04, 06, 07; mỗi người trong nhóm năm người có ít nhất một UC.
+- Sáu UC trên là bộ tiêu chí chấm điểm và bằng chứng eval cho phần agentic. Chúng không giới hạn application chỉ còn sáu màn hình hoặc sáu workflow; các năng lực nền và nghiệp vụ đã được tài liệu sản phẩm/schema phê duyệt vẫn phải được thiết kế và triển khai end-to-end.
+- Supabase chỉ cung cấp PostgreSQL. FastAPI tự quản lý tài khoản/JWT và là API duy nhất cho mobile.
+- LangGraph là framework điều phối bắt buộc cho workflow agentic và nằm trong `apps/backend/src/workflows/langgraph/`. API/CRUD deterministic vẫn ở router/service FastAPI; không tạo service `ai/` tách rời trong phạm vi hiện tại.
 - Booking là năng lực mock dùng chung có approval gate, không nộp UC-05 độc lập.
 - Mobile dùng Expo; JavaScript runtime/package manager là Bun 1.3.14, không khóa thêm phiên bản Node.js.
 - Mọi endpoint ứng dụng dùng prefix `/api`; endpoint liveness là `GET /api/health/liveness`.
@@ -36,7 +41,17 @@
 
 - Ví dụ Huế/Hội An trong `requirement.md` dùng để giải thích hành vi, không tự động biến một địa điểm thành được hỗ trợ. Runtime chỉ nhận địa điểm đang bật trong registry; lần triển khai đầu là `da-lat` và `nha-trang`, còn địa điểm khác đi vào nhánh `unsupported`.
 - Bảng metric nhắc UC-05/08/09/10/11 nhưng nhóm chỉ nộp sáu UC đã chốt. Các yêu cầu harness chung như booking approval, injection và trace vẫn phải kiểm.
-- LangGraph là kiến trúc tham chiếu trong đề bài, chưa được chọn. Kế hoạch dùng workflow không phụ thuộc framework; muốn thêm LangGraph phải có quyết định mới.
+- LangGraph ban đầu chỉ là kiến trúc tham chiếu trong đề bài, nhưng đã được chọn tại D-19. Mọi tài liệu hoặc kế hoạch cũ nói workflow không phụ thuộc framework phải được hiểu là đã lỗi thời và cần cập nhật khi chạm tới.
+
+## D-18/D-19 — ứng dụng đầy đủ, xác thực tự quản và LangGraph
+
+Ứng dụng được triển khai như một sản phẩm mobile–backend hoàn chỉnh trong phạm vi các năng lực đã được phê duyệt. Sáu UC bắt buộc xác định phần agentic phải được chấm, trace và eval; chúng không cho phép bỏ qua đăng ký/đăng nhập, quản lý phiên, hồ sơ, hội thoại, lịch sử/trạng thái chuyến đi, quyền dữ liệu, API quản trị/vận hành đã duyệt, thông báo lỗi hoặc các trạng thái UI cần thiết để người dùng thực hiện hành trình đầu-cuối. Không tự suy diễn thêm mạng xã hội, thanh toán thật hoặc module ngoài tài liệu chỉ từ cụm từ “ứng dụng đầy đủ”.
+
+Mỗi năng lực mobile phải đi qua FastAPI: request/response DTO, xác thực và phân quyền, transaction/persistence khi cần, error envelope, OpenAPI, generated client và test contract phải thống nhất. Supabase chỉ là PostgreSQL managed; không dùng `auth.users`, `auth.uid()` hay SDK Supabase Auth làm nguồn danh tính. FastAPI lưu password/refresh token ở dạng hash, phát và xác thực JWT, và dùng `sub` làm `user_id` bất biến.
+
+LangGraph được dùng cho các luồng có agent/model, state, checkpoint, human-in-the-loop hoặc nhiều node/reviewer như intake, planning, narration, incident/replan và multi-agent review. Graph chạy trong cùng process/deployment FastAPI, nhận identity/context và `AsyncSession` theo request qua lớp ứng dụng; mobile không gọi graph, Gemini, Qdrant hoặc tool trực tiếp. Validator, permission check, approval gate, auth, retention và CRUD deterministic vẫn là code/service thông thường và được graph gọi qua interface có kiểm soát khi cần.
+
+Cấu trúc chuẩn là `apps/backend/src/workflows/langgraph/` cho graph builder, state schema, nodes, routing và checkpoint adapter. `apps/backend/src/api/`, `services/`, `models/` và `tools/` tiếp tục giữ trách nhiệm hiện tại. Không tạo top-level `ai/` hoặc một AI microservice riêng trừ khi có quyết định mới về deployment, authentication, transaction boundary và observability.
 
 ## D-03/D-05 — RAG đã chốt: API managed
 

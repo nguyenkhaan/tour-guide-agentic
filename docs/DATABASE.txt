@@ -1,0 +1,310 @@
+# Đề xuất schema cơ sở dữ liệu ứng dụng (18 bảng)
+
+> **Trạng thái:** đề xuất chờ đồng bộ hóa tài liệu nguồn và phê duyệt migration.
+> Tài liệu này **không** tạo migration, không thay đổi mã nguồn, retention, provider,
+> quyền hay quyết định D-15. Schema triển khai hiện hành vẫn là bốn bảng trong
+> `apps/backend/migrations/0001_init.sql`.
+
+## Phạm vi và nguyên tắc
+
+- Supabase chỉ là PostgreSQL được quản lý. FastAPI tự xác thực JWT; `sub` đã xác thực là `user_id` bất biến. Không dùng Supabase Auth và mobile không kết nối trực tiếp database.
+- `user_id` ở mọi bảng thuộc người dùng là `VARCHAR(128)` để tương thích JWT `sub` và bốn model hiện hành. Không lấy `user_id` từ body hoặc query của client.
+- POI/destination source ở file versioned trong `data/`; corpus narration và vector ở Qdrant. Chúng không có bảng thay thế trong Postgres.
+- Lịch trình, checkpoint, booking, review workflow và compaction chỉ có một nguồn trạng thái: `trip_states.state_json`. Trace chỉ có một nguồn: `trace_events`.
+- Không ghi plaintext password, refresh token, approval token, secret, raw prompt có dữ liệu cá nhân, tọa độ chính xác hoặc dữ liệu sức khỏe nhạy cảm vào bảng/log.
+
+Các khai báo dưới đây là SQL-like, không phải DDL thực thi. `UUID` mặc định dùng `gen_random_uuid()` khi migration được phê duyệt; `TIMESTAMPTZ` mặc định `NOW()`.
+
+## 1. Xác thực và hồ sơ
+
+table users {
+  user_id VARCHAR(128) PK
+  email VARCHAR(320) UNIQUE NOT NULL
+  password_hash TEXT NOT NULL -- Argon2/bcrypt hash, không plaintext
+  role VARCHAR(32) NOT NULL DEFAULT 'user'
+  status VARCHAR(32) NOT NULL DEFAULT 'active'
+  created_at TIMESTAMPTZ NOT NULL
+  updated_at TIMESTAMPTZ NOT NULL
+  CHECK role IN ('user', 'operator', 'admin')
+  CHECK status IN ('active', 'disabled', 'banned')
+  INDEX (email)
+}
+
+table user_sessions {
+  session_id UUID PK
+  user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  refresh_token_hash TEXT NOT NULL UNIQUE -- hash một chiều, không token thô
+  device_label VARCHAR(128) NULL
+  created_at TIMESTAMPTZ NOT NULL
+  last_used_at TIMESTAMPTZ NULL
+  expires_at TIMESTAMPTZ NOT NULL
+  revoked_at TIMESTAMPTZ NULL
+  INDEX (user_id, expires_at)
+  INDEX (expires_at)
+}
+
+table user_profiles {
+  user_id VARCHAR(128) PK FK users(user_id) ON DELETE CASCADE
+  display_name VARCHAR(255) NULL
+  preferences_json JSONB NOT NULL DEFAULT '{}'
+  default_budget_vnd BIGINT NULL
+  locale VARCHAR(16) NULL
+  created_at TIMESTAMPTZ NOT NULL
+  updated_at TIMESTAMPTZ NOT NULL
+  CHECK default_budget_vnd IS NULL OR default_budget_vnd >= 0
+}
+
+## 2. Hội thoại và tệp người dùng
+
+table agent_sessions {
+  agent_session_id UUID PK
+  user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  destination_id VARCHAR(64) NULL
+  title VARCHAR(255) NULL
+  summary TEXT NULL -- summary đã redaction
+  status VARCHAR(32) NOT NULL DEFAULT 'active'
+  created_at TIMESTAMPTZ NOT NULL
+  updated_at TIMESTAMPTZ NOT NULL
+  archived_at TIMESTAMPTZ NULL
+  CHECK status IN ('active', 'archived')
+  INDEX (user_id, updated_at DESC)
+  INDEX (user_id, destination_id, updated_at DESC)
+}
+
+table messages {
+  message_id UUID PK
+  agent_session_id UUID NOT NULL FK agent_sessions(agent_session_id) ON DELETE CASCADE
+  user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  role VARCHAR(16) NOT NULL
+  content TEXT NOT NULL -- redact before persistence when needed
+  citations_json JSONB NOT NULL DEFAULT '[]'
+  metadata_json JSONB NOT NULL DEFAULT '{}'
+  run_id VARCHAR(128) NULL
+  created_at TIMESTAMPTZ NOT NULL
+  CHECK role IN ('user', 'assistant', 'system', 'tool')
+  INDEX (agent_session_id, created_at ASC)
+  INDEX (user_id, created_at DESC)
+}
+
+table media_files {
+  media_file_id UUID PK
+  user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  message_id UUID NULL FK messages(message_id) ON DELETE SET NULL
+  object_key VARCHAR(500) NOT NULL UNIQUE
+  original_filename VARCHAR(255) NULL
+  mime_type VARCHAR(127) NOT NULL
+  byte_size BIGINT NOT NULL
+  purpose VARCHAR(32) NOT NULL
+  created_at TIMESTAMPTZ NOT NULL
+  deleted_at TIMESTAMPTZ NULL
+  CHECK byte_size >= 0
+  INDEX (user_id, created_at DESC)
+}
+
+## 3. Workflow chuyến đi, memory và phê duyệt
+
+table trip_states {
+  trip_id UUID PK DEFAULT gen_random_uuid()
+  user_id VARCHAR(128) NOT NULL
+  destination_id VARCHAR(64) NULL
+  requested_destination VARCHAR(255) NULL
+  title VARCHAR(255) NULL
+  start_date DATE NULL
+  end_date DATE NULL
+  status VARCHAR(32) NOT NULL DEFAULT 'draft'
+  version INTEGER NOT NULL DEFAULT 1
+  state_json JSONB NOT NULL DEFAULT '{}'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  deleted_at TIMESTAMPTZ NULL
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days')
+  CHECK end_date IS NULL OR start_date IS NULL OR (end_date >= start_date AND (end_date - start_date) <= 4)
+  CHECK status IN ('draft', 'planned', 'in_progress', 'completed', 'cancelled')
+  CHECK (status IN ('draft', 'cancelled')) OR (status IN ('planned', 'in_progress', 'completed') AND destination_id IS NOT NULL)
+  CHECK version >= 1
+  INDEX idx_trip_states_user_active (user_id, updated_at DESC) WHERE deleted_at IS NULL
+  INDEX idx_trip_states_user_dest (user_id, destination_id) WHERE deleted_at IS NULL
+  INDEX idx_trip_states_expiry (expires_at, deleted_at)
+}
+
+table memory_items {
+  memory_id UUID PK DEFAULT gen_random_uuid()
+  user_id VARCHAR(128) NOT NULL
+  scope VARCHAR(32) NOT NULL
+  destination_id VARCHAR(64) NULL
+  kind VARCHAR(64) NOT NULL
+  sensitivity VARCHAR(32) NOT NULL DEFAULT 'normal'
+  value JSONB NOT NULL
+  source TEXT NOT NULL
+  consent_at TIMESTAMPTZ NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  expires_at TIMESTAMPTZ NOT NULL
+  CHECK (scope = 'global' AND destination_id IS NULL) OR (scope = 'destination' AND destination_id IS NOT NULL)
+  CHECK (sensitivity = 'normal') OR (sensitivity = 'sensitive' AND consent_at IS NOT NULL)
+  CHECK kind IN ('dietary_allergy', 'food_preference', 'pace', 'mobility', 'visited_poi', 'general_note')
+  INDEX idx_memory_items_active_lookup (user_id, scope, destination_id, expires_at)
+  INDEX idx_memory_items_user_kind (user_id, kind)
+  INDEX idx_memory_items_expiry (expires_at)
+}
+
+table approval_records {
+  approval_id UUID PK DEFAULT gen_random_uuid()
+  user_id VARCHAR(128) NOT NULL
+  trip_id UUID NOT NULL FK trip_states(trip_id) ON DELETE CASCADE
+  destination_id VARCHAR(64) NOT NULL
+  action VARCHAR(32) NOT NULL
+  hold_id VARCHAR(128) NULL
+  booking_id VARCHAR(128) NULL
+  displayed_price_vnd BIGINT NOT NULL
+  idempotency_key VARCHAR(128) NOT NULL
+  status VARCHAR(32) NOT NULL DEFAULT 'pending'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '10 minutes')
+  used_at TIMESTAMPTZ NULL
+  UNIQUE (user_id, idempotency_key)
+  CHECK action IN ('confirm', 'cancel')
+  CHECK (action = 'confirm' AND hold_id IS NOT NULL) OR (action = 'cancel' AND (booking_id IS NOT NULL OR hold_id IS NOT NULL))
+  CHECK displayed_price_vnd >= 0
+  CHECK status IN ('pending', 'consumed', 'expired', 'revoked')
+  INDEX idx_approval_records_verify (approval_id, user_id, destination_id, status)
+  INDEX idx_approval_records_trip (trip_id, created_at DESC)
+  INDEX idx_approval_records_expiry (expires_at, status)
+}
+
+table trace_events {
+  event_id UUID PK DEFAULT gen_random_uuid()
+  run_id VARCHAR(128) NOT NULL
+  trip_id UUID NULL
+  user_id VARCHAR(128) NULL
+  destination_id VARCHAR(64) NULL
+  node VARCHAR(64) NOT NULL
+  event_type VARCHAR(64) NOT NULL
+  payload JSONB NOT NULL DEFAULT '{}'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '14 days')
+  CHECK event_type IN ('workflow_step', 'model_call', 'tool_call', 'skill_call', 'validator_run', 'review_finding', 'approval_decision', 'checkpoint', 'compaction', 'guardrail', 'error')
+  INDEX idx_trace_events_run (run_id, created_at ASC)
+  INDEX idx_trace_events_trip (trip_id, created_at ASC) WHERE trip_id IS NOT NULL
+  INDEX idx_trace_events_user_dest (user_id, destination_id, created_at DESC)
+  INDEX idx_trace_events_expiry (expires_at)
+}
+
+table trip_alerts {
+  trip_alert_id UUID PK
+  trip_id UUID NOT NULL FK trip_states(trip_id) ON DELETE CASCADE
+  user_id VARCHAR(128) NOT NULL
+  destination_id VARCHAR(64) NOT NULL
+  alert_type VARCHAR(64) NOT NULL
+  severity VARCHAR(16) NOT NULL
+  message TEXT NOT NULL
+  source_ref VARCHAR(500) NULL
+  status VARCHAR(16) NOT NULL DEFAULT 'open'
+  created_at TIMESTAMPTZ NOT NULL
+  resolved_at TIMESTAMPTZ NULL
+  CHECK severity IN ('info', 'warning', 'critical')
+  CHECK status IN ('open', 'resolved', 'dismissed')
+  INDEX (trip_id, created_at DESC)
+  INDEX (user_id, destination_id, status)
+}
+
+table trip_summaries {
+  trip_id UUID PK FK trip_states(trip_id) ON DELETE CASCADE
+  user_id VARCHAR(128) NOT NULL
+  destination_id VARCHAR(64) NOT NULL
+  summary TEXT NOT NULL -- derived snapshot; state_json remains authority
+  generated_from_version INTEGER NOT NULL
+  created_at TIMESTAMPTZ NOT NULL
+  CHECK generated_from_version >= 1
+  INDEX (user_id, destination_id, created_at DESC)
+}
+
+## 4. Cộng đồng và kiểm duyệt
+
+table place_reviews {
+  place_review_id UUID PK
+  user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  destination_id VARCHAR(64) NOT NULL
+  poi_id VARCHAR(128) NOT NULL -- tham chiếu ID trong dataset versioned
+  rating SMALLINT NULL
+  body TEXT NOT NULL
+  status VARCHAR(16) NOT NULL DEFAULT 'pending'
+  created_at TIMESTAMPTZ NOT NULL
+  updated_at TIMESTAMPTZ NOT NULL
+  CHECK rating IS NULL OR rating BETWEEN 1 AND 5
+  CHECK status IN ('private', 'pending', 'public', 'rejected', 'hidden')
+  INDEX (destination_id, poi_id, status, created_at DESC)
+  INDEX (user_id, created_at DESC)
+}
+
+table review_reports {
+  review_report_id UUID PK
+  place_review_id UUID NOT NULL FK place_reviews(place_review_id) ON DELETE CASCADE
+  reporter_user_id VARCHAR(128) NOT NULL FK users(user_id) ON DELETE CASCADE
+  reason VARCHAR(32) NOT NULL
+  detail TEXT NULL
+  status VARCHAR(16) NOT NULL DEFAULT 'open'
+  created_at TIMESTAMPTZ NOT NULL
+  resolved_at TIMESTAMPTZ NULL
+  CHECK reason IN ('spam', 'abuse', 'irrelevant', 'false_information', 'other')
+  CHECK status IN ('open', 'reviewing', 'resolved', 'rejected')
+  UNIQUE (place_review_id, reporter_user_id)
+  INDEX (status, created_at ASC)
+}
+
+table review_moderation_logs {
+  review_moderation_log_id UUID PK
+  place_review_id UUID NOT NULL FK place_reviews(place_review_id) ON DELETE CASCADE
+  moderator_user_id VARCHAR(128) NOT NULL FK users(user_id)
+  action VARCHAR(16) NOT NULL
+  reason TEXT NULL
+  created_at TIMESTAMPTZ NOT NULL
+  CHECK action IN ('approve', 'reject', 'hide', 'restore')
+  INDEX (place_review_id, created_at ASC)
+  INDEX (moderator_user_id, created_at DESC)
+}
+
+## 5. Vận hành và audit
+
+table operator_proposals {
+  operator_proposal_id UUID PK
+  submitted_by_user_id VARCHAR(128) NOT NULL FK users(user_id)
+  destination_id VARCHAR(64) NULL
+  proposal_type VARCHAR(64) NOT NULL
+  payload JSONB NOT NULL -- không gồm secret/chính sách khóa
+  rationale TEXT NOT NULL
+  status VARCHAR(16) NOT NULL DEFAULT 'pending'
+  reviewed_by_user_id VARCHAR(128) NULL FK users(user_id)
+  created_at TIMESTAMPTZ NOT NULL
+  reviewed_at TIMESTAMPTZ NULL
+  CHECK status IN ('pending', 'approved', 'rejected', 'withdrawn')
+  INDEX (status, created_at ASC)
+  INDEX (destination_id, created_at DESC)
+}
+
+table audit_access_logs {
+  audit_access_log_id UUID PK
+  actor_user_id VARCHAR(128) NULL
+  subject_user_id VARCHAR(128) NULL
+  action VARCHAR(64) NOT NULL
+  resource_type VARCHAR(64) NOT NULL
+  resource_id VARCHAR(128) NULL
+  outcome VARCHAR(16) NOT NULL
+  metadata JSONB NOT NULL DEFAULT '{}'
+  created_at TIMESTAMPTZ NOT NULL
+  CHECK outcome IN ('allowed', 'denied', 'error')
+  INDEX (actor_user_id, created_at DESC)
+  INDEX (subject_user_id, created_at DESC)
+  INDEX (resource_type, resource_id, created_at DESC)
+}
+
+table system_configs {
+  config_key VARCHAR(128) PK
+  value_json JSONB NOT NULL
+  description TEXT NOT NULL
+  updated_by_user_id VARCHAR(128) NOT NULL FK users(user_id)
+  updated_at TIMESTAMPTZ NOT NULL
+  -- Chỉ config không nhạy cảm; không secret, token, provider credential,
+  -- retention hay product/security policy đã khóa trong decisions.md.
+}
+

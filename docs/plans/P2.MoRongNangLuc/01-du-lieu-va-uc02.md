@@ -6,13 +6,14 @@
 
 **Chủ trì:** Thái (UC-02/validator), Nhân (dữ liệu), Minh (tool gateway), Khánh (bản đồ/eval).
 
-**Phụ thuộc:** P1 đã hoàn thành; contract `TripProfile`, `Itinerary`, `Slot` và tool error đã khóa.
+**Phụ thuộc:** P1.2 và P1.3 đã hoàn thành; contract `TripProfile`, `Itinerary`, `Slot`, auth/session và tool error đã khóa.
 
 ## Kế hoạch triển khai theo dependency
 
 | Luồng | Công việc | Mốc đồng bộ |
 | --- | --- | --- |
-| Backend | Tool gateway, validator, planner loop và endpoint | Planner API và OpenAPI gọi được trước khi FE tích hợp |
+| Application API | Trip list/detail và tạo itinerary bằng FastAPI, DTO và `trip_states` | Endpoint/OpenAPI gọi được trước khi FE tích hợp |
+| Agentic/LangGraph | Tool gateway, itinerary graph, planner loop và trace | Graph trả kết quả qua cùng itinerary service/DTO của API |
 | Frontend | Timeline, chi phí, violation và bản đồ qua planner API thật | Bắt đầu sau khi endpoint itinerary gọi được |
 | Data/Infrastructure | Hoàn tất dữ liệu, vùng, source inventory và routing cache cho hai địa điểm | Data version cố định trước eval |
 | QA/API Integration | Validator test, tool fault injection, contract test và UC-02 eval | Chạy mỗi khi rule/contract đổi |
@@ -56,7 +57,16 @@
 
 ## PS2.1.4 — Backend: hoàn thiện skill, planner và API
 
+**Application API:**
+
+- [ ] Tạo `GET /api/trips`, `GET /api/trips/{trip_id}` và endpoint tạo itinerary; luôn lọc `trip_states.user_id` và `destination_id`.
+- [ ] Response trip/detail chỉ trả DTO cần cho mobile, không trả `state_json` thô hoặc SQLAlchemy model.
+- [ ] Dùng `version` khi cập nhật itinerary và trả `409` nếu client dùng state cũ.
+
+**Agentic/LangGraph:**
+
 - [ ] Định nghĩa `CreateItineraryRequest`, `ItineraryResponse`, `SlotResponse`, `ViolationResponse` và progress event DTO; không nhận/trả `user_id`.
+- [ ] Tạo itinerary graph trong `apps/backend/src/workflows/langgraph/` với các node chọn POI → lấy dữ kiện → lập lịch → validate → sửa; graph dùng service/tool hiện có, không truy cập database hoặc provider theo đường riêng.
 - [ ] Hoàn thiện contract `itinerary-planning` theo đúng input/output, tool cho phép, giới hạn vòng và final check.
 - [ ] Lọc POI trước hết theo `destination_id`, sau đó theo sở thích, tuổi, mobility, memory đã được phép và vùng hạn chế.
 - [ ] Gọi tool để lấy weather, opening hours, travel time và giá có nguồn.
@@ -69,6 +79,7 @@
 - [ ] Phát OpenAPI UC-02 và chạy contract test cho DTO trước khi frontend tích hợp.
 - [ ] Trả `destination_id` trong itinerary/progress và không cho client thay địa điểm của trip đã tạo.
 - [ ] Tách progress event khỏi final response để FE hiển thị tiến trình mà không tự suy diễn trạng thái.
+- [ ] Thêm integration test FastAPI → itinerary graph → `trip_states` → response, gồm success, hết bốn vòng, stale `version`, cross-user và tool unavailable.
 
 ## PS2.1.5 — Frontend: tích hợp lịch trình và bản đồ với API thật
 
@@ -109,3 +120,4 @@
 - [ ] Ít nhất 85% case UC-02 qua validator trong tối đa bốn vòng.
 - [ ] Checker phát hiện 0 giờ/giá bịa trong output được chấp nhận.
 - [ ] Không có POI, vùng hạn chế hoặc cache chéo địa điểm trong output được chấp nhận.
+- [ ] Trip list/detail và itinerary endpoint chạy qua generated client; itinerary graph không tạo contract hoặc nguồn state thứ hai ngoài `trip_states`.
