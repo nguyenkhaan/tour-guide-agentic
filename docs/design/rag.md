@@ -8,9 +8,9 @@ Ngôn ngữ câu hỏi là tiếng Việt hoặc Anh. Retrieval phải hỗ tr�
 
 ## Hạ tầng RAG đã chốt
 
-FastAPI gọi Gemini Developer API `gemini-embedding-2` với 768 chiều để ingest và query, sau đó gọi Qdrant Cloud Free qua HTTPS để lưu/tìm vector. FastAPI cũng gọi `gemini-3.1-flash-lite` với JSON Schema để soạn câu trả lời. Không chạy Ollama, embedding model hoặc Qdrant trên máy nhóm; React Native không gọi hai nhà cung cấp này và không giữ API key.
+FastAPI gọi Gemini Developer API `gemini-embedding-2` với 768 chiều để ingest và query, sau đó gọi Qdrant Cloud Free qua HTTPS để lưu/tìm vector. Câu trả lời được soạn qua lớp LangChain multi-provider của FastAPI (provider/model theo [D-03](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed)) với structured output và Pydantic kiểm lại. Không chạy Ollama, embedding model hoặc Qdrant trên máy nhóm; React Native không gọi các nhà cung cấp này và không giữ API key.
 
-Chỉ corpus công khai, có giấy phép được gửi để embed. Trước mỗi query, server loại PII, secret, vị trí chính xác và memory nhạy cảm. Free Tier của Gemini có giới hạn quota và chính sách dữ liệu riêng; khi `429`/timeout, giữ nguyên state và trả lỗi có thể thử lại, không tự fallback sang model local. Chi tiết biến môi trường, retry, đo token/chi phí và điều kiện release nằm tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
+Chỉ corpus công khai, có giấy phép được gửi để embed. Trước mỗi query, server loại PII, secret, vị trí chính xác và memory nhạy cảm. Free Tier của Gemini Embedding và gói miễn phí của model provider có giới hạn quota và chính sách dữ liệu riêng; khi `429`/timeout, giữ nguyên state và trả lỗi có thể thử lại, không tự fallback sang model local. Chi tiết biến môi trường, retry, đo token/chi phí và điều kiện release nằm tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
 ## Contract một đoạn truy xuất
 

@@ -10,9 +10,7 @@ class UserModel(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("role IN ('user', 'operator', 'admin')", name="ck_users_role"),
-        CheckConstraint(
-            "status IN ('active', 'disabled', 'banned')", name="ck_users_status"
-        ),
+        CheckConstraint("status IN ('active', 'disabled', 'banned')", name="ck_users_status"),
         Index("idx_users_email", "email"),
     )
 

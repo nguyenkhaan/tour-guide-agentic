@@ -23,5 +23,5 @@ Niên đại; tiếng Anh hỏi chi tiết chỉ có nguồn tiếng Việt; so 
 
 ## Lỗi và phụ thuộc
 
-Index lỗi hoặc retrieval rỗng: báo không thể xác minh, không bịa. Citation checker lỗi: không phát câu trả lời có khẳng định chưa kiểm. Gemini/Qdrant Cloud timeout hoặc quota lỗi: giữ state, trả lỗi có thể thử lại; ứng dụng không gọi trực tiếp hoặc tự chuyển sang model local. Phụ thuộc kho dữ liệu/giấy phép, cấu hình [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed) và eval gold sections.
+Index lỗi hoặc retrieval rỗng: báo không thể xác minh, không bịa. Citation checker lỗi: không phát câu trả lời có khẳng định chưa kiểm. Model provider, Gemini Embedding hoặc Qdrant Cloud timeout/quota lỗi: giữ state, trả lỗi có thể thử lại; ứng dụng không gọi trực tiếp hoặc tự chuyển sang model local. Phụ thuộc kho dữ liệu/giấy phép, cấu hình [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed) và eval gold sections.
 

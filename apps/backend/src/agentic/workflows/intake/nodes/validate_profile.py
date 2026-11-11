@@ -1,1 +1,127 @@
+# Kiểm tra deterministic extraction thành TripProfile: địa điểm đang bật, ngày 1–5, số khách và ngân sách.
+from datetime import date
 
+from src.agentic.workflows.intake.contract import TripProfileExtraction
+from src.api.dtos.trip_profile import (
+    BudgetVnd,
+    Travelers,
+    TripProfile,
+    get_enabled_destination_ids,
+)
+
+MAX_TRIP_DAYS = 5
+MAX_CLARIFICATION_QUESTIONS = 3
+
+CLARIFICATION_QUESTIONS = {
+    "destination": ("Bạn muốn đi Đà Lạt hay Nha Trang?", "Would you like Da Lat or Nha Trang?"),
+    "dates": ("Bạn dự định đi từ ngày nào đến ngày nào?", "What are your start and end dates?"),
+    "travelers": (
+        "Có bao nhiêu người lớn và trẻ em đi cùng?",
+        "How many adults and children are travelling?",
+    ),
+    "budget": ("Tổng ngân sách dự kiến là bao nhiêu VND?", "What is your total budget in VND?"),
+}
+
+
+def build_trip_profile(extraction: TripProfileExtraction) -> tuple[TripProfile, tuple[str, ...]]:
+    if is_unsupported_destination(extraction):
+        return (
+            TripProfile(
+                destination_id=None,
+                requested_destination=extraction.requested_destination,
+                start_date=None,
+                end_date=None,
+                travelers=None,
+                budget_vnd=BudgetVnd(),
+                missing_info=[],
+                route="unsupported",
+            ),
+            (),
+        )
+
+    missing_info = missing_profile_fields(extraction)
+    start_date, end_date = valid_dates(extraction, missing_info)
+    profile = TripProfile(
+        destination_id=enabled_destination_id(extraction),
+        requested_destination=extraction.requested_destination,
+        start_date=start_date,
+        end_date=end_date,
+        travelers=valid_travelers(extraction),
+        budget_vnd=extraction.budget_vnd,
+        interests=extraction.interests,
+        pace=extraction.pace,
+        language=extraction.language or "vi",
+        hard_constraints=extraction.hard_constraints,
+        missing_info=missing_info,
+        route="ask_user" if missing_info else "plan",
+    )
+    return profile, clarification_questions(missing_info, profile.language)
+
+
+def is_unsupported_destination(extraction: TripProfileExtraction) -> bool:
+    return (
+        extraction.requested_destination is not None and enabled_destination_id(extraction) is None
+    )
+
+
+def enabled_destination_id(extraction: TripProfileExtraction) -> str | None:
+    if extraction.destination_id in get_enabled_destination_ids():
+        return extraction.destination_id
+    return None
+
+
+def missing_profile_fields(extraction: TripProfileExtraction) -> list[str]:
+    missing: list[str] = []
+    if enabled_destination_id(extraction) is None:
+        missing.append("destination")
+    if dates_are_invalid(extraction):
+        missing.append("dates")
+    if valid_travelers(extraction) is None:
+        missing.append("travelers")
+    if extraction.budget_vnd.total is None:
+        missing.append("budget")
+    return missing
+
+
+def dates_are_invalid(extraction: TripProfileExtraction) -> bool:
+    if extraction.start_date is None or extraction.end_date is None:
+        return True
+    duration_days = (extraction.end_date - extraction.start_date).days + 1
+    return (
+        extraction.end_date < extraction.start_date
+        or duration_days > MAX_TRIP_DAYS
+        or extraction.stated_duration_days is not None
+        and extraction.stated_duration_days != duration_days
+    )
+
+
+def valid_dates(
+    extraction: TripProfileExtraction, missing_info: list[str]
+) -> tuple[date | None, date | None]:
+    if "dates" in missing_info:
+        return None, None
+    return extraction.start_date, extraction.end_date
+
+
+def valid_travelers(extraction: TripProfileExtraction) -> Travelers | None:
+    if extraction.travelers is None or extraction.travelers.adults is None:
+        return None
+    try:
+        return Travelers(
+            adults=extraction.travelers.adults,
+            children=extraction.travelers.children,
+            mobility_notes=extraction.travelers.mobility_notes,
+        )
+    except ValueError:
+        return None
+
+
+def clarification_questions(missing_info: list[str], language: str) -> tuple[str, ...]:
+    language_index = 1 if language == "en" else 0
+    return tuple(
+        CLARIFICATION_QUESTIONS[item][language_index]
+        for item in missing_info[:MAX_CLARIFICATION_QUESTIONS]
+    )
+
+
+## Kết quả: trả TripProfile plan/ask_user/unsupported và tối đa ba câu hỏi bổ sung, không suy đoán dữ kiện thiếu.

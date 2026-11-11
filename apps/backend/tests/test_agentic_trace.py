@@ -17,6 +17,9 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent, TracePayload
 from src.agentic.trace.payload_filter import build_trace_payload
 
+# Giá trị giả cho test, không phải credential thật.
+SYNTHETIC_MODEL_CREDENTIAL = "synthetic-test-only"
+
 
 class _FakeResult:
     def __init__(self, value: object | None) -> None:
@@ -98,7 +101,7 @@ class AgentRuntimeTests(unittest.TestCase):
         config = AgentModelConfig(
             provider="openrouter",
             model="provider/model",
-            api_key="synthetic-test-only",
+            api_key=SYNTHETIC_MODEL_CREDENTIAL,
             timeout_ms=10_000,
             max_retries=1,
             temperature=0,

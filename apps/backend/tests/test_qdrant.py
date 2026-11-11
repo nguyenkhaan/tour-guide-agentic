@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from scripts.check_qdrant import main as check_qdrant_main
-from src.configs.setting import Settings, get_settings
-from src.tools.qdrant import check_qdrant_connection, get_qdrant_client
+from src.core.qdrant import check_qdrant_connection, get_qdrant_client
+from src.core.setting import Settings, get_settings
 
 
 class QdrantSettingsTestCase(unittest.TestCase):
@@ -41,7 +41,7 @@ class QdrantClientTestCase(unittest.TestCase):
             get_qdrant_client(settings)
         self.assertIn("QDRANT_URL is not configured", str(ctx.exception))
 
-    @patch("src.tools.qdrant.QdrantClient")
+    @patch("src.core.qdrant.QdrantClient")
     def test_get_qdrant_client_success(self, mock_client_cls: MagicMock) -> None:
         settings = Settings(
             jwt_secret=None,

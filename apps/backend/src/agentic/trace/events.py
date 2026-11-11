@@ -1,3 +1,4 @@
+# Khai báo schema sự kiện trace và metadata được phép lưu.
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4

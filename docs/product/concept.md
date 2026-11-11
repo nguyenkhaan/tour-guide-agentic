@@ -36,5 +36,5 @@ Xây một ứng dụng dùng tốt trên điện thoại, có thể bổ sung �
 
 ## Các quyết định triển khai
 
-React Native, FastAPI, Pydantic DTO, SQLAlchemy async, Gemini Developer API, Gemini Embedding 2, Qdrant Cloud, Supabase Postgres, Open-Meteo, openrouteservice, retention, pace và phân công đã được chốt trong [danh sách quyết định](decisions.md). Lệnh install/dev/test/lint/eval/build vẫn là `N/A` đến khi có mã nguồn và manifest; không điền trước bằng phỏng đoán.
+React Native, FastAPI, Pydantic DTO, SQLAlchemy async, lớp model LangChain multi-provider, Gemini Embedding 2, Qdrant Cloud, Supabase Postgres, Open-Meteo, openrouteservice, retention, pace và phân công đã được chốt trong [danh sách quyết định](decisions.md). Lệnh install/dev/test/lint/eval/build vẫn là `N/A` đến khi có mã nguồn và manifest; không điền trước bằng phỏng đoán.
 

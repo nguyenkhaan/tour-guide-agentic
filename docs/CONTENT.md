@@ -2,7 +2,7 @@
 
 File này là điểm bắt đầu khi đọc `docs/`. Tài liệu mô tả sản phẩm Tour Guide Agent có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt (`da-lat`) và Nha Trang (`nha-trang`).
 
-> **Quy tắc phạm vi bắt buộc cho AI Agent:** UC-01, 02, 03, 04, 06 và 07 là bộ lát cắt dùng để chấm/eval phần agentic, không phải toàn bộ application. Khi lập kế hoạch hoặc triển khai, phải đọc cả `product/spec.md`, contract API, thiết kế dữ liệu/giao diện và kế hoạch phase để bao phủ các năng lực ứng dụng đã duyệt. Mọi chức năng mobile đi qua FastAPI; workflow agentic chạy bằng LangGraph trong `apps/backend/src/workflows/langgraph/`, không nằm trong một top-level `ai/` riêng.
+> **Quy tắc phạm vi bắt buộc cho AI Agent:** UC-01, 02, 03, 04, 06 và 07 là bộ lát cắt dùng để chấm/eval phần agentic, không phải toàn bộ application. Khi lập kế hoạch hoặc triển khai, phải đọc cả `product/spec.md`, contract API, thiết kế dữ liệu/giao diện và kế hoạch phase để bao phủ các năng lực ứng dụng đã duyệt. Mọi chức năng mobile đi qua FastAPI; workflow agentic chạy bằng LangGraph trong `apps/backend/src/agentic/`, không nằm trong một top-level `ai/` riêng.
 
 > Cập nhật lần cuối: 28/10/2026. Checklist trong các file kế hoạch mô tả việc cần làm, không có nghĩa là chức năng đã được triển khai.
 

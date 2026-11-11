@@ -17,9 +17,15 @@ class Settings:
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
+
+
 class _NoArg:
     pass
+
+
 NO_ARG = _NoArg()
+
+
 def get_env_var(key: str, default: str | _NoArg = NO_ARG) -> str:
     """Return an environment value or raise when a required value is absent."""
     value = os.getenv(key)
@@ -30,6 +36,8 @@ def get_env_var(key: str, default: str | _NoArg = NO_ARG) -> str:
         raise KeyError(f"Environment variable {key} is missing")
 
     return default
+
+
 def get_positive_int_env(key: str, default: int) -> int:
     """Return a positive integer environment value or its positive default."""
     raw_value = get_env_var(key, str(default))
@@ -37,14 +45,12 @@ def get_positive_int_env(key: str, default: int) -> int:
     try:
         value = int(raw_value)
     except ValueError as error:
-        raise ValueError(
-            f"Environment variable {key} must be an integer"
-        ) from error
+        raise ValueError(f"Environment variable {key} must be an integer") from error
     if value <= 0:
-        raise ValueError(
-            f"Environment variable {key} must be greater than zero"
-        )
+        raise ValueError(f"Environment variable {key} must be greater than zero")
     return value
+
+
 def get_non_negative_int_env(key: str, default: int) -> int:
     """Return a non-negative integer environment value or its default."""
     raw_value = get_env_var(key, str(default))
@@ -52,16 +58,14 @@ def get_non_negative_int_env(key: str, default: int) -> int:
     try:
         value = int(raw_value)
     except ValueError as error:
-        raise ValueError(
-            f"Environment variable {key} must be an integer"
-        ) from error
+        raise ValueError(f"Environment variable {key} must be an integer") from error
 
     if value < 0:
-        raise ValueError(
-            f"Environment variable {key} must be greater than or equal to zero"
-        )
+        raise ValueError(f"Environment variable {key} must be greater than or equal to zero")
 
     return value
+
+
 def get_float_env(key: str, default: float) -> float:
     """Return a floating-point environment value or its default."""
     raw_value = get_env_var(key, str(default))
@@ -69,21 +73,18 @@ def get_float_env(key: str, default: float) -> float:
     try:
         value = float(raw_value)
     except ValueError as error:
-        raise ValueError(
-            f"Environment variable {key} must be a number"
-        ) from error
+        raise ValueError(f"Environment variable {key} must be a number") from error
 
     return value
+
 
 def get_csv_env(key: str, default: str) -> tuple[str, ...]:
     """Return comma-separated environment values as a tuple."""
     value = get_env_var(key, default)
 
-    return tuple(
-        item.strip()
-        for item in value.split(",")
-        if item.strip()
-    )
+    return tuple(item.strip() for item in value.split(",") if item.strip())
+
+
 # Application
 APP_ENV: str = get_env_var(
     "APP_ENV",
@@ -138,7 +139,12 @@ AGENT_MAX_OUTPUT_TOKENS: int = get_positive_int_env(
     "AGENT_MAX_OUTPUT_TOKENS",
     1024,
 )
-SUPPORTED_PROVIDERS = str(get_env_var("SUPPORTED_PROVIDERS")).split(",")
+SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
+    provider.strip().lower()
+    for provider in get_env_var("SUPPORTED_PROVIDERS").split(",")
+    if provider.strip()
+)
+
 
 def get_settings() -> Settings:
     return Settings(

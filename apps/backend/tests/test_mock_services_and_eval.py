@@ -7,8 +7,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from src.app import app
-from src.tools.destination_registry import DestinationRegistry
-from src.tools.weather_tool import WeatherTool
+from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry
+from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
@@ -24,7 +24,7 @@ class MockServiceContractTests(unittest.TestCase):
         self.assertNotIn("/mock/booking/search", paths)
 
     def test_registry_loads_the_two_synthetic_destinations(self) -> None:
-        registry = DestinationRegistry.default()
+        registry = FixtureDestinationRegistry.default()
 
         self.assertEqual(registry.destination_ids, ("da-lat", "nha-trang"))
         self.assertTrue(all(record["synthetic"] for record in registry.records))
@@ -66,7 +66,7 @@ class MockServiceContractTests(unittest.TestCase):
             params={"destination_id": "nha-trang", "scenario": "anomalous"},
         )
 
-        result = WeatherTool(DestinationRegistry.default()).interpret_response(
+        result = MockWeatherInterpreter(FixtureDestinationRegistry.default()).interpret_response(
             "nha-trang", response.status_code, response.json()
         )
 

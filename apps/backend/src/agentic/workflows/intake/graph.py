@@ -1,1 +1,37 @@
+# Biên dịch intake graph extract → route với generator provider-neutral được inject từ FastAPI.
+from langgraph.graph import END, START, StateGraph
 
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.state.intake import IntakeState
+from src.agentic.workflows.intake.contract import IntakeResult, TripProfileGenerator
+from src.agentic.workflows.intake.generator import LangChainTripProfileGenerator
+from src.agentic.workflows.intake.nodes.extract_profile import (
+    create_extract_profile_node,
+    redact_intake_message,
+)
+from src.agentic.workflows.intake.nodes.route_profile import next_after_extract, route_profile
+
+
+class IntakeAgent:
+    def __init__(self, generator: TripProfileGenerator) -> None:
+        graph = StateGraph(IntakeState)
+        graph.add_node("extract_profile", create_extract_profile_node(generator))
+        graph.add_node("route_profile", route_profile)
+        graph.add_edge(START, "extract_profile")
+        graph.add_conditional_edges("extract_profile", next_after_extract)
+        graph.add_edge("route_profile", END)
+        self._graph = graph.compile()
+
+    async def collect(self, user_message: str) -> IntakeResult:
+        state = await self._graph.ainvoke(
+            {"redacted_message": redact_intake_message(user_message), "repair_attempts": 0}
+        )
+        return state["result"]
+
+
+def create_intake_agent(runtime: AgentRuntime) -> IntakeAgent:
+    """Ghép intake graph với model và trace request-scoped tạo bởi create_agent_runtime()."""
+    return IntakeAgent(LangChainTripProfileGenerator(runtime))
+
+
+## Kết quả: trả IntakeResult đã định tuyến plan/ask_user/unsupported, không phụ thuộc SDK provider cụ thể.

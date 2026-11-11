@@ -1,10 +1,46 @@
-from typing import cast
+# Khởi tạo chat model LangChain theo provider và model được chọn trong môi trường.
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.runnables import Runnable, RunnableLambda
 
 from src.agentic.model.config import AgentModelConfig
 from src.agentic.model.contract import Output, StructuredRunnable
+from src.agentic.runtime.errors import map_model_error
+
+# Provider hỗ trợ JSON Schema strict dùng json_schema; provider còn lại dùng tool calling mặc định.
+STRICT_JSON_SCHEMA_PROVIDERS = frozenset({"openai", "openrouter"})
+# ChatOpenRouter nhận timeout theo mili giây; OpenAI/Anthropic nhận theo giây.
+MILLISECOND_TIMEOUT_PROVIDERS = frozenset({"openrouter"})
+RETRY_DELAY_SECONDS = 1.0
+
+
+def with_transient_retry(
+    runnable: Runnable[Any, Any],
+    *,
+    max_retries: int,
+    attempt_timeout_seconds: float | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    delay_seconds: float = RETRY_DELAY_SECONDS,
+) -> StructuredRunnable:
+    """Bound every attempt by a hard timeout and retry only transient provider failures."""
+    attempts = max_retries + 1
+
+    async def invoke(value: Any) -> Any:
+        for attempt in range(1, attempts + 1):
+            try:
+                async with asyncio.timeout(attempt_timeout_seconds):
+                    return await runnable.ainvoke(value)
+            except Exception as error:
+                if attempt >= attempts or not map_model_error(error).retryable:
+                    raise
+                await sleep(delay_seconds)
+        raise RuntimeError("unreachable")
+
+    return cast(StructuredRunnable, RunnableLambda(invoke, name="transient_retry"))
 
 
 class LangChainModelFactory:
@@ -13,8 +49,13 @@ class LangChainModelFactory:
     def __init__(self, config: AgentModelConfig) -> None:
         self._config = config
 
+    def _timeout_option(self) -> float | int:
+        if self._config.provider in MILLISECOND_TIMEOUT_PROVIDERS:
+            return self._config.timeout_ms
+        return self._config.timeout_ms / 1000
+
     def _chat_model(self) -> BaseChatModel:
-        return cast(
+        chat = cast(
             BaseChatModel,
             init_chat_model(
                 model=self._config.model,
@@ -22,30 +63,37 @@ class LangChainModelFactory:
                 api_key=self._config.api_key,
                 temperature=self._config.temperature,
                 max_tokens=self._config.max_output_tokens,
-                timeout=self._config.timeout_ms / 1000,
+                timeout=self._timeout_option(),
+                # Retry duy nhất nằm ở with_transient_retry để tổng số lần gọi không vượt quá hai.
                 max_retries=0,
             ),
         )
+        self._disable_sdk_retries(chat)
+        return chat
+
+    def _disable_sdk_retries(self, chat: BaseChatModel) -> None:
+        # Với max_retries=0, SDK OpenRouter vẫn dùng retry mặc định (backoff tới 1 giờ).
+        if self._config.provider != "openrouter":
+            return
+        from openrouter.utils import BackoffStrategy, RetryConfig
+
+        client = getattr(chat, "client", None)
+        configuration = getattr(client, "sdk_configuration", None)
+        if configuration is None:
+            raise RuntimeError("OpenRouter client does not expose its SDK configuration")
+        configuration.retry_config = RetryConfig("none", BackoffStrategy(0, 0, 1.0, 0), False)
 
     def structured(self, schema: type[Output]) -> StructuredRunnable:
         chat = self._chat_model()
-
-        if self._config.provider in {"openrouter", "openai"}:
-            runnable = chat.with_structured_output(
-                schema,
-                method="json_schema",
-                strict=True,
-                include_raw=True,
-            )
-        else:
-            runnable = chat.with_structured_output(
-                schema,
-                include_raw=True,
-            )
-
-        return cast(
-            StructuredRunnable,
-            runnable.with_retry(
-                stop_after_attempt=self._config.max_retries + 1,
-            ),
+        options: dict[str, Any] = {"include_raw": True}
+        if self._config.provider in STRICT_JSON_SCHEMA_PROVIDERS:
+            options.update(method="json_schema", strict=True)
+        runnable = chat.with_structured_output(schema, **options)
+        return with_transient_retry(
+            runnable,
+            max_retries=self._config.max_retries,
+            attempt_timeout_seconds=self._config.timeout_ms / 1000,
         )
+
+
+## Kết quả: mỗi lần gọi model dừng đúng AGENT_TIMEOUT_MS, SDK không tự retry, tổng số lần gọi tối đa hai.

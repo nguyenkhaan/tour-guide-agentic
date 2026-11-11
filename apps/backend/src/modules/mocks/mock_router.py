@@ -7,10 +7,10 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from src.tools.destination_registry import DestinationRegistry
+from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry
 
 router = APIRouter(prefix="/mock", tags=["local-mocks"], include_in_schema=False)
-registry = DestinationRegistry.default()
+registry = FixtureDestinationRegistry.default()
 
 
 def error_response(status_code: int, code: str, message: str) -> JSONResponse:

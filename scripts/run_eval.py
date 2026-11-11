@@ -8,7 +8,6 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_ROOT = REPOSITORY_ROOT / "apps" / "backend"
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -16,8 +15,8 @@ sys.path.insert(0, str(BACKEND_ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src.app import app  # noqa: E402
-from src.tools.destination_registry import DestinationRegistry  # noqa: E402
-from src.tools.weather_tool import WeatherTool  # noqa: E402
+from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry  # noqa: E402
+from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter  # noqa: E402
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -46,7 +45,7 @@ def execute(case: dict[str, Any]) -> dict[str, Any]:
                 "scenario": case["input"]["scenario"],
             },
         )
-    tool_result = WeatherTool(DestinationRegistry.default()).interpret_response(
+    tool_result = MockWeatherInterpreter(FixtureDestinationRegistry.default()).interpret_response(
         case["destination_id"], response.status_code, response.json()
     )
     return {

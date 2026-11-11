@@ -1,11 +1,12 @@
+# Ghi trace đã lọc vào PostgreSQL với kiểm tra owner và destination tại database.
 import json
 from datetime import timedelta
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agentic.trace.events import TraceEvent
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.events import TraceEvent
 
 _TRACE_RETENTION_DAYS = 14
 _TRACE_SCHEMA_VERSION = "1.0.0"

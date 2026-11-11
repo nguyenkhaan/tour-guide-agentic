@@ -11,9 +11,7 @@ from src.models.base_model import Base
 class TripSummaryModel(Base):
     __tablename__ = "trip_summaries"
     __table_args__ = (
-        CheckConstraint(
-            "generated_from_version >= 1", name="ck_trip_summaries_version"
-        ),
+        CheckConstraint("generated_from_version >= 1", name="ck_trip_summaries_version"),
         Index(
             "idx_trip_summaries_owner_created",
             "user_id",

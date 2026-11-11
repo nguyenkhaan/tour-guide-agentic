@@ -37,7 +37,7 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 - [X] Tạo `apps/backend/`, ứng dụng FastAPI tối thiểu và endpoint health check.
 - [X] Tạo các thư mục `data/`, `skills/`, `mocks/`, `evals/` và `docs/traces/` theo trách nhiệm trong `docs/plans/README.md`.
-- [X] Tạo `api/routes`, `api/dtos`, `models`, `services`, `workflows`, `tools`, `core/config` và `db.py` trong backend.
+- [X] Tạo `api/routes`, `api/dtos`, `models`, `services`, `agentic` (model, runtime, state, workflows, tools, skills, trace), `core` (`setting.py`, `qdrant.py`, `migrations.py`), `modules` và `db.py` trong backend.
 - [X] Tạo auth dependency đọc JWT `sub`
 - [X] Tạo file cấu hình môi trường mẫu; chỉ ghi tên biến, không ghi secret thật.
 - [X] Tạo `AGENTS.md` ở root, ghi nguồn sự thật trong `docs/`, quy ước repo, ranh giới an toàn và dẫn tới các lệnh D-12 sau khi được kiểm chứng.
@@ -58,9 +58,9 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 - [X] Tạo dự án Supabase. Cấu hình kết nối đến database trong backend thông qua connection string.
 - [X] Tạo `apps/backend/migrations/`, cấu hình công cụ migration và kiểm tra một migration rỗng có thể upgrade/downgrade; migration bảng được thêm tại phase sở hữu dữ liệu đó.
-- [ ] Trong `db.py`, tạo async engine, session factory và `get_db()` sinh một `AsyncSession` cho từng request; không tạo session global.
+- [X] Trong `db.py`, tạo async engine, session factory và `get_db()` sinh một `AsyncSession` cho từng request; không tạo session global.
 - [X] Tạo Qdrant Cloud dev cluster; lưu URL/key trong backend secret store và ghi quy trình recreate cluster.
-- [ ] Tạo biến môi trường cho Gemini, Qdrant, Supabase và openrouteservice; Open-Meteo không cần key.
+- [X] Tạo biến môi trường cho lớp model LangChain đa provider (`AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `SUPPORTED_PROVIDERS`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`), key embedding D-05, Qdrant, Supabase và openrouteservice; Open-Meteo không cần key.
 - [X] Kiểm kết nối FastAPI → Supabase và FastAPI → Qdrant bằng health check an toàn, không trả secret.
 - [X] Tạo schema và tài khoản test cô lập trên Supabase shared dev; integration test override `get_db()` bằng session cô lập, unit test không gọi database.
 
@@ -87,16 +87,16 @@ Step Backend và Step Frontend được thực hiện trong cùng tuần, nhưng
 
 ## PS1.1.8 — Backend: dựng harness tối thiểu
 
-Issue PS1.1.7 tương ứng mục harness này. Bằng chứng và giới hạn live cloud: [báo cáo harness](../../reports/PS1.1.7-harness.md). Skill P1 chuẩn bị facts, chưa thay planner/validator UC-02; persistence cần schema/session của task infrastructure.
+Issue PS1.1.7 tương ứng mục harness này. [Báo cáo harness](../../reports/PS1.1.7-harness.md) là bằng chứng lịch sử của bản cũ; harness hiện là LangGraph graph `load_skill → prepare_facts → generate_result` trong `apps/backend/src/agentic/workflows/harness/`, gọi model qua lớp LangChain đa provider. Skill P1 chuẩn bị facts, chưa thay planner/validator UC-02; persistence cần schema/session của task infrastructure.
 
-- [X] Tạo Gemini client phía FastAPI với timeout, retry tối đa một lần và output theo JSON Schema.
+- [X] Tạo lớp model LangChain đa provider phía FastAPI (`src/agentic/model/`): provider/model/key chọn qua `.env`, timeout, chỉ retry lỗi tạm thời (timeout, kết nối, 429, 5xx) tối đa một lần và output theo JSON Schema được validate lại bằng Pydantic.
 - [X] Tạo tool registry có schema input/output và quyền rõ ràng.
 - [X] Tạo `DestinationRegistry` đọc `data/destinations/<destination_id>/manifest.yaml` và endpoint catalog chỉ trả manifest đang bật.
 - [X] Triển khai `search_poi` trên dữ liệu seed và `get_weather_forecast` qua HTTP; chỉ dùng mock weather trong test fault injection.
 - [X] Tạo skill registry chỉ nạp skill trong allowlist.
 - [X] Tạo contract đầu tiên cho `skills/itinerary-planning/` gồm khi dùng, input/output, bước làm, ràng buộc, ví dụ và final check.
 - [X] Thêm checker cho mọi skill: đủ tên, mô tả, khi dùng, input/output, bước làm, ràng buộc, ví dụ, final check và không chứa script có thể chạy lệnh tùy ý.
-- [X] Ghi event mỗi lần workflow gọi model, tool hoặc skill; mỗi run có `run_id` và mỗi chuyến có `trip_id`.
+- [X] Ghi event mỗi lần workflow gọi model, tool hoặc skill; mỗi run có `run_id` và mỗi chuyến có `trip_id`. Tool/skill bị từ chối ghi event `guardrail`; tool event là con (`parent_event_id`) của `skill_call`.
 - [X] Che secret, approval token, dữ liệu sức khỏe và tọa độ chính xác trước khi ghi trace.
 - [X] Thêm test chứng minh tool ngoài allowlist và skill ngoài allowlist bị từ chối.
 
@@ -125,7 +125,7 @@ Issue PS1.1.7 tương ứng mục harness này. Bằng chứng và giới hạn 
 - [X] Mobile gọi được FastAPI thật qua generated HTTP client.
 - [ ] Supabase/Qdrant shared dev được cấu hình; backend health check kết nối được mà không lộ secret.
 - [X] Có source inventory, quy trình duyệt và ít nhất 5 nguồn đã được phân loại.
-- [ ] Registry đọc được hai manifest ban đầu; test từ chối destination chưa bật và ID sai namespace.
-- [ ] Một agent run thử gọi được ít nhất hai tool, một skill và tạo trace theo đúng thứ tự.
+- [X] Registry đọc được hai manifest ban đầu; test từ chối destination chưa bật và ID sai namespace.
+- [X] Một agent run thử gọi được ít nhất hai tool, một skill và tạo trace theo đúng thứ tự. Đã chạy `cd apps/backend && uv run python scripts/smoke_harness.py` ngày 11/11/2026 với `openrouter` + `openai/gpt-oss-20b`: `da-lat` và `nha-trang` đều pass, trace `skill_call → tool_call(search_poi) → tool_call(get_weather_forecast) → model_call`. Đây là bằng chứng dev, chưa phải model pin cho eval/release.
 - [X] Mock booking từ chối confirm khi thiếu approval.
 - [ ] Không có secret hoặc tọa độ người dùng chính xác trong repo và trace mẫu.

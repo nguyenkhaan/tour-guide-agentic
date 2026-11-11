@@ -1,3 +1,4 @@
+# Ghép model và trace thành runtime theo từng request mà không cache session hoặc identity.
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,8 @@ class AgentRuntime:
     context: AuthenticatedRunContext
     model: AgentModelProvider
     trace: TraceRecorder
+    model_provider: str
+    model_name: str
 
 
 def create_agent_runtime(
@@ -22,7 +25,8 @@ def create_agent_runtime(
     context: AuthenticatedRunContext,
     session: AsyncSession,
 ) -> AgentRuntime:
-    model = LangChainModelFactory(get_agent_model_config())
+    model_config = get_agent_model_config()
+    model = LangChainModelFactory(model_config)
 
     trace_sink = DatabaseTraceSink(
         session=session,
@@ -32,8 +36,13 @@ def create_agent_runtime(
     return AgentRuntime(
         context=context,
         model=model,
+        model_provider=model_config.provider,
+        model_name=model_config.model,
         trace=TraceRecorder(
             context=context,
             sink=trace_sink,
         ),
     )
+
+
+## Kết quả: trả AgentRuntime request-scoped chứa metadata model an toàn và không chứa API key công khai.

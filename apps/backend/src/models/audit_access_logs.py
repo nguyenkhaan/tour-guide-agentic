@@ -34,9 +34,7 @@ class AuditAccessLogModel(Base):
         ),
     )
 
-    audit_access_log_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True
-    )
+    audit_access_log_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     actor_user_id: Mapped[str | None] = mapped_column(String(128))
     subject_user_id: Mapped[str | None] = mapped_column(String(128))
     action: Mapped[str] = mapped_column(String(64), nullable=False)

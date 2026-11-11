@@ -1,3 +1,4 @@
+# Giữ danh tính đã xác thực và khóa cô lập của một agent run.
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 

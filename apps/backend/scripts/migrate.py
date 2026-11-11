@@ -7,8 +7,8 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from src.configs.setting import get_settings
 from src.core.migrations import MigrationRunner
+from src.core.setting import get_settings
 from src.db import get_engine
 
 logging.basicConfig(

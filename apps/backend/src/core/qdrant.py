@@ -1,8 +1,9 @@
+# Tạo Qdrant client từ cấu hình backend và kiểm tra kết nối, che secret trong thông báo lỗi.
 import re
 
 from qdrant_client import QdrantClient
 
-from src.configs.setting import Settings, get_settings
+from src.core.setting import Settings, get_settings
 
 
 def get_qdrant_client(settings: Settings | None = None) -> QdrantClient:
@@ -50,3 +51,6 @@ def check_qdrant_connection(
     except Exception as exc:
         safe_msg = _redact_message(str(exc), cfg.qdrant_api_key)
         return False, f"Qdrant connection failed: {safe_msg}"
+
+
+## Kết quả: trả QdrantClient hoặc trạng thái kết nối đã che secret cho health check; RAG tool trong agentic/ sẽ import từ đây.

@@ -38,11 +38,11 @@ Mỗi năng lực được mobile sử dụng phải có endpoint FastAPI thật
 
 ## 4. Công nghệ và lệnh chạy
 
-Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14 là JavaScript runtime/package manager và dùng `bun.lock` (Node.js `N/A`). Backend: Python 3.12 + FastAPI, Pydantic DTO và SQLAlchemy async. Request/response dùng DTO; các bảng lưu trữ dùng database model. Service/workflow nhận `AsyncSession` từ `get_db()` theo từng request và truy vấn trực tiếp; session được đóng sau request. FastAPI tự quản lý account/session, phát và xác thực JWT; Supabase chỉ là PostgreSQL managed, không dùng Supabase Auth. Model: Gemini Developer API `gemini-3.1-flash-lite`, gọi từ FastAPI; RAG dùng Gemini Embedding 2 (768 chiều) và Qdrant Cloud Free qua API. Trip state, memory và trace dùng Supabase Postgres Free, chỉ FastAPI truy cập. Weather dùng Open-Meteo; routing dùng openrouteservice Standard qua `api.heigit.org`. Không chạy model, embedding, vector store hay database local/tự host trong phạm vi dự án.
+Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14 là JavaScript runtime/package manager và dùng `bun.lock` (Node.js `N/A`). Backend: Python 3.12 + FastAPI, Pydantic DTO và SQLAlchemy async. Request/response dùng DTO; các bảng lưu trữ dùng database model. Service/workflow nhận `AsyncSession` từ `get_db()` theo từng request và truy vấn trực tiếp; session được đóng sau request. FastAPI tự quản lý account/session, phát và xác thực JWT; Supabase chỉ là PostgreSQL managed, không dùng Supabase Auth. Model sinh văn bản: lớp LangChain multi-provider trong FastAPI, provider/model/key chỉ cấu hình qua `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`; RAG dùng Gemini Embedding 2 (768 chiều) và Qdrant Cloud Free qua API. Trip state, memory và trace dùng Supabase Postgres Free, chỉ FastAPI truy cập. Weather dùng Open-Meteo; routing dùng openrouteservice Standard qua `api.heigit.org`. Không chạy model, embedding, vector store hay database local/tự host trong phạm vi dự án.
 
-Các workflow có agent/model, state, checkpoint, human-in-the-loop hoặc multi-agent được điều phối bằng LangGraph trong cùng FastAPI backend. Mã graph đặt dưới `apps/backend/src/workflows/langgraph/`; không tạo top-level `ai/` hoặc AI microservice riêng. Auth, profile/config CRUD, permission, validator, approval gate, retention và audit deterministic vẫn là code/service FastAPI thông thường, không bắt buộc đi qua LangGraph.
+Các workflow có agent/model, state, checkpoint, human-in-the-loop hoặc multi-agent được điều phối bằng LangGraph trong cùng FastAPI backend. Mã agentic (graph, state, tool, skill, trace) đặt dưới `apps/backend/src/agentic/`; không tạo top-level `ai/` hoặc AI microservice riêng. Auth, profile/config CRUD, permission, validator, approval gate, retention và audit deterministic vẫn là code/service FastAPI thông thường, không bắt buộc đi qua LangGraph.
 
-Khóa Gemini/Qdrant chỉ tồn tại phía server; ứng dụng React Native không chứa hoặc gọi trực tiếp các API này. Dùng Free Tier chỉ với dữ liệu công khai đã được phép; quota và chính sách dữ liệu phải được kiểm lại khi tạo project. Xem contract RAG và cổng release tại [D-03/D-05](decisions.md#d-03d-05--rag-đã-chốt-api-managed).
+Khóa model provider, Gemini Embedding và Qdrant chỉ tồn tại phía server; ứng dụng React Native không chứa hoặc gọi trực tiếp các API này. Dùng Free Tier chỉ với dữ liệu công khai đã được phép; quota và chính sách dữ liệu phải được kiểm lại khi tạo project. Xem contract RAG và cổng release tại [D-03/D-05](decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
 Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã được kiểm chứng sau đây. Các lệnh dev, lint, eval và build chỉ được bổ sung sau khi có phần triển khai tương ứng và chạy thành công:
 
@@ -52,7 +52,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Format backend | `cd apps/backend && uv run --locked ruff format --check .` (sửa: `uv run --locked ruff format .`) |
 | Lint backend | `cd apps/backend && uv run --locked ruff check .` (sửa: `uv run --locked ruff check --fix .`) |
 | Type check backend | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
-| Test unit backend | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_harness` |
+| Test unit backend | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph` |
 | Test integration backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
@@ -84,7 +84,7 @@ Các nhóm lệnh còn lại cần chốt theo contract sau:
 | `mocks/` | Mock weather và booking, hỗ trợ bơm lỗi |
 | `evals/` | Fixture có đáp án, runner, kết quả và trace mẫu; đáp án không cấp cho agent khi chạy |
 | `apps/backend/` | FastAPI, DTO, database model, service/workflow, tool, migration và test backend |
-| `apps/backend/src/workflows/langgraph/` | Graph builder, state schema, node, routing, checkpoint và human-in-the-loop cho các luồng agentic |
+| `apps/backend/src/agentic/` | Graph LangGraph (`workflows/`), state schema (`state/`), tool, skill, trace và lớp model LangChain cho các luồng agentic |
 | `apps/mobile/` | Ứng dụng React Native, generated API client và test mobile |
 
 ## 6. Quy ước mã và kiểm thử

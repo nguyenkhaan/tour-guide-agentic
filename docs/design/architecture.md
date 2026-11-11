@@ -21,7 +21,7 @@ flowchart TD
     NA --> TO
     NA --> GE[Gemini Embedding API]
     GE --> QC[Qdrant Cloud]
-    WF --> GM[Gemini Developer API]
+    WF --> GM[LangChain model provider]
     NA --> GM
     AD --> PL
     WF --> BK[Approval gate → mock booking]
@@ -59,7 +59,7 @@ flowchart TD
 
 Đầu vào người dùng, văn bản POI, review, tài liệu tri thức và phản hồi API ngoài đều là dữ liệu không đáng tin. Chỉ workflow và rule đã định nghĩa mới quyết định quyền tool. Reviewers đọc bản sao lịch trình và dữ liệu cần thiết; không nhận capability ghi. Tool trả về nguồn, thời điểm kiểm và trạng thái dữ liệu. Trước khi đưa kết quả cho người dùng, các checker đối chiếu giờ, giá, vùng hạn chế và citation.
 
-Gemini Developer API và Qdrant Cloud là dịch vụ managed phía ngoài ranh giới tin cậy. Chỉ FastAPI được giữ `GEMINI_API_KEY`, `QDRANT_URL` và `QDRANT_API_KEY` ở biến môi trường/secret manager, gọi chúng qua HTTPS và che secret khỏi trace. UI không được gọi trực tiếp; dữ liệu cá nhân, tọa độ chính xác và memory nhạy cảm bị lọc trước khi đi tới các API này. Xem quyết định triển khai tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
+Model provider của lớp LangChain multi-provider, Gemini Embedding và Qdrant Cloud là dịch vụ managed phía ngoài ranh giới tin cậy. Chỉ FastAPI được giữ `AGENT_API_KEY`, `GEMINI_API_KEY` (chỉ dùng cho embedding), `QDRANT_URL` và `QDRANT_API_KEY` ở biến môi trường/secret manager, gọi chúng qua HTTPS và che secret khỏi trace. UI không được gọi trực tiếp; dữ liệu cá nhân, tọa độ chính xác và memory nhạy cảm bị lọc trước khi đi tới các API này. Xem quyết định triển khai tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
 ## Trạng thái và sự kiện
 
@@ -69,7 +69,7 @@ Gemini Developer API và Qdrant Cloud là dịch vụ managed phía ngoài ranh 
 
 FastAPI là cổng duy nhất cho mobile và sở hữu contract HTTP, auth/session/JWT, permission, DTO, transaction, persistence và error mapping. Sáu UC chỉ xác định các graph agentic được chấm; các API application khác vẫn phải được thiết kế theo hành trình sản phẩm đã duyệt. Không dùng eval runner hoặc graph invocation làm API thay thế cho mobile.
 
-LangGraph chạy như một module nội bộ của cùng backend tại `apps/backend/src/workflows/langgraph/`. Thư mục này chứa graph builder, state schema, nodes, routing, checkpoint adapter và human-in-the-loop. Node nhận context đã xác thực và các interface service/tool được cấp rõ; node không tự tạo database session global, không vượt permission và không commit một phần state trong lúc chờ người dùng.
+LangGraph chạy như một module nội bộ của cùng backend tại `apps/backend/src/agentic/`. Graph nằm trong `workflows/`, state schema trong `state/`, tool trong `tools/`, skill trong `skills/`, trace trong `trace/` và lớp model LangChain trong `model/`. Node nhận context đã xác thực và các interface service/tool được cấp rõ; node không tự tạo database session global, không vượt permission và không commit một phần state trong lúc chờ người dùng.
 
 Không tạo top-level `ai/` hoặc deploy AI service riêng trong phạm vi hiện tại. Tách service sẽ tạo thêm trust boundary, xác thực service-to-service, distributed transaction, deployment và trace correlation mà dự án chưa cần. Chỉ xem xét tách sau một quyết định mới ghi rõ lý do vận hành và các contract này.
 

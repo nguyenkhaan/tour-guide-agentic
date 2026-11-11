@@ -14,9 +14,9 @@ This guide applies to `apps/backend/` and supplements the repository-level `AGEN
 - Application endpoints use the `/api` prefix. The documented liveness contract is `GET /api/health/liveness` returning `{ "status": "ok", "message": "Cloudian 💙 Cloud" }` without authentication.
 - The six graded use cases are agentic evaluation slices, not the complete backend surface. Implement every approved application capability through a real FastAPI route/DTO/service/persistence flow even when it has no UC number.
 - FastAPI owns self-managed registration, login, refresh/logout, JWT issuance and verification. Supabase is PostgreSQL only; do not use Supabase Auth or `auth.uid()` as the application identity source.
-- Put LangGraph graphs, state schemas, nodes, routing and checkpoint adapters under `src/workflows/langgraph/`. Keep them in this backend deployment; do not introduce a top-level `ai/` service.
+- Put all agentic code in the `src/agentic/` package: LangGraph graphs and nodes in `src/agentic/workflows/`, graph state schemas in `src/agentic/state/`, LangChain model factory in `src/agentic/model/`, agent tools in `src/agentic/tools/`, skills in `src/agentic/skills/`, and trace in `src/agentic/trace/`. Keep it in this backend deployment; do not introduce a top-level `ai/` service.
 - Only agentic/model workflows go through LangGraph. Authentication, CRUD, permission checks, deterministic validators, approval gates, retention and audit remain ordinary FastAPI/service code.
-- Put HTTP routing and auth dependencies in `src/api/routes/`, Pydantic request/response DTOs in `src/api/dtos/`, SQLAlchemy mappings in `src/models/`, business logic in `src/services/`, orchestration in `src/workflows/`, external clients in `src/tools/`, configuration in `src/core/config/`, and session setup in `src/db.py`.
+- Put HTTP routing and auth dependencies in `src/api/routes/`, Pydantic request/response DTOs in `src/api/dtos/`, SQLAlchemy mappings in `src/models/`, business logic in `src/services/`, agentic orchestration in `src/agentic/`, agent tools and their HTTP client in `src/agentic/tools/`, the Qdrant connection in `src/core/qdrant.py`, mock/fault-injection fixtures in `src/modules/mocks/`, configuration in `src/core/setting.py`, and session setup in `src/db.py`.
 - Use explicit API DTO names such as `CreateTripRequest` and `TripProfileResponse`. Persistence classes end in `Model`. Never return a SQLAlchemy model from an endpoint.
 - Do not add a domain or repository layer. Services and workflows receive the request-scoped `AsyncSession` and query directly.
 - `get_db()` creates and closes one `AsyncSession` per request. Never share a global session or keep a transaction open while waiting for user input.
@@ -33,7 +33,7 @@ This guide applies to `apps/backend/` and supplements the repository-level `AGEN
 
 - Secrets belong only in backend environment variables or the CI secret store. Keep `.env.example` value-free.
 - External calls use an allowlist, typed input/output, a 10-second timeout, at most one transient retry, and explicit error codes such as `timeout`, `unavailable`, `invalid_data`, `permission_denied`, and `conflict`.
-- Send only public licensed corpus data to Qdrant/Gemini; remove personal data, precise coordinates, health data, tokens, and private memory first.
+- Send only public licensed corpus data or redacted inputs to Qdrant, the embedding API and the configured LangChain model provider; remove personal data, precise coordinates, health data, tokens, and private memory first.
 - Preserve old state on tool failure. Never replace missing data with zero, an empty string, or a plausible guess.
 
 ## Tests and Completion

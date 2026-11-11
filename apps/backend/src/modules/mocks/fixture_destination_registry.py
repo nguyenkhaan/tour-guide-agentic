@@ -1,14 +1,14 @@
-"""Fixture-backed destination registry used by mock and eval-only tooling."""
+"""Fixture-backed destination registry used only by mock fault injection and eval scripts."""
 
 import json
 from pathlib import Path
 from typing import Any
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "evals" / "fixtures" / "destinations.json"
 
 
-class DestinationRegistry:
+class FixtureDestinationRegistry:
     """Reads the public destination fixture without hard-coding city names in tools."""
 
     def __init__(self, records: list[dict[str, Any]]) -> None:
@@ -18,7 +18,7 @@ class DestinationRegistry:
             raise ValueError("Destination fixture contains duplicate destination_id values")
 
     @classmethod
-    def default(cls) -> "DestinationRegistry":
+    def default(cls) -> "FixtureDestinationRegistry":
         document = json.loads(DEFAULT_FIXTURE_PATH.read_text(encoding="utf-8"))
         records = document.get("records")
         if not isinstance(records, list):
