@@ -26,6 +26,8 @@ TEST_SCHEMA_TABLES = (
     "agent_sessions",
     "messages",
     "media_files",
+    "trip_alerts",
+    "trip_summaries",
     "trace_events",
     "approval_records",
     "memory_items",

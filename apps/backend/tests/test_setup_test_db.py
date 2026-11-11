@@ -7,10 +7,14 @@ from scripts.setup_test_db import (
     TEST_SCHEMA_TABLES,
     derive_test_database_url,
     pending_test_schema_migrations,
+    resolve_test_credentials,
     split_sql_statements,
 )
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+
+SYNTHETIC_ADMIN_URL = "postgresql://postgres.myproject:synthetic-admin@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+SYNTHETIC_SHARED_TEST_URL = "postgresql://app_test_role.myproject:synthetic-shared@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
 
 
 class SetupTestDbTestCase(unittest.TestCase):
@@ -49,7 +53,12 @@ class SetupTestDbTestCase(unittest.TestCase):
     def test_test_schema_replays_p13_migrations_in_order(self) -> None:
         self.assertEqual(
             TEST_SCHEMA_MIGRATIONS,
-            ("0001_init", "0005_application_schema", "0006_auth_conversation_hardening"),
+            (
+                "0001_init",
+                "0005_application_schema",
+                "0006_auth_conversation_hardening",
+                "0007_trip_state_checkpoint",
+            ),
         )
         for version in TEST_SCHEMA_MIGRATIONS:
             with self.subTest(version=version):
@@ -67,7 +76,17 @@ class SetupTestDbTestCase(unittest.TestCase):
     def test_pending_migrations_skip_recorded_versions(self) -> None:
         self.assertEqual(
             pending_test_schema_migrations({"0001_init"}),
-            ["0005_application_schema", "0006_auth_conversation_hardening"],
+            [
+                "0005_application_schema",
+                "0006_auth_conversation_hardening",
+                "0007_trip_state_checkpoint",
+            ],
+        )
+        self.assertEqual(
+            pending_test_schema_migrations(
+                {"0001_init", "0005_application_schema", "0006_auth_conversation_hardening"}
+            ),
+            ["0007_trip_state_checkpoint"],
         )
         self.assertEqual(pending_test_schema_migrations(set(TEST_SCHEMA_MIGRATIONS)), [])
 
@@ -85,6 +104,8 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "memory_items",
                 "approval_records",
                 "trace_events",
+                "trip_alerts",
+                "trip_summaries",
             },
         )
 
@@ -97,6 +118,39 @@ class SetupTestDbTestCase(unittest.TestCase):
             joined,
         )
         self.assertFalse(any("GRANT" in stmt for stmt in PUBLIC_SCHEMA_HARDENING))
+
+    def test_existing_test_url_keeps_the_shared_password(self) -> None:
+        url, new_password = resolve_test_credentials(
+            SYNTHETIC_ADMIN_URL, SYNTHETIC_SHARED_TEST_URL, rotate_password=False
+        )
+        self.assertEqual(url, SYNTHETIC_SHARED_TEST_URL)
+        self.assertIsNone(new_password)
+
+    def test_missing_test_url_issues_a_new_password(self) -> None:
+        url, new_password = resolve_test_credentials(
+            SYNTHETIC_ADMIN_URL, None, rotate_password=False
+        )
+        self.assertIsNotNone(new_password)
+        self.assertIn(f"app_test_role.myproject:{new_password}@", url)
+
+    def test_rotate_flag_replaces_an_existing_password(self) -> None:
+        url, new_password = resolve_test_credentials(
+            SYNTHETIC_ADMIN_URL, SYNTHETIC_SHARED_TEST_URL, rotate_password=True
+        )
+        self.assertIsNotNone(new_password)
+        self.assertNotEqual(url, SYNTHETIC_SHARED_TEST_URL)
+        self.assertNotIn("synthetic-shared", url)
+
+    def test_test_url_for_another_role_or_server_is_rejected(self) -> None:
+        mismatched = (
+            "postgresql://postgres.myproject:synthetic-admin@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+            "postgresql://app_test_role.myproject:synthetic-shared@other-host.example:5432/postgres",
+            "postgresql://app_test_role.myproject@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        )
+        for test_url in mismatched:
+            with self.subTest(test_url=test_url.split("@")[1]):
+                with self.assertRaises(ValueError):
+                    resolve_test_credentials(SYNTHETIC_ADMIN_URL, test_url, rotate_password=False)
 
 
 if __name__ == "__main__":

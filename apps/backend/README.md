@@ -90,9 +90,15 @@ uv run python -m unittest tests.test_app tests.test_db tests.test_models tests.t
 uv run python -m unittest discover -s tests/integration -t . -p "test_*.py" -v
 
 # Setup / migrate isolated test schema and role on Supabase shared dev
-# (replays 0001, 0005, 0006 into integration_test; re-runs apply only missing versions)
+# (replays 0001, 0005, 0006, 0007 into integration_test; re-runs apply only missing versions)
+# Keeps the shared app_test_role password when .env already has TEST_DATABASE_URL.
 uv run python scripts/setup_test_db.py
+
+# Issue a new shared app_test_role password (writes it to .env; everyone else must update)
+uv run python scripts/setup_test_db.py --rotate-password
 ```
+
+`app_test_role` có một mật khẩu dùng chung cho cả nhóm. Script chỉ đổi mật khẩu khi `.env` chưa có `TEST_DATABASE_URL` hoặc khi chạy với `--rotate-password`. Sau khi đổi, người chạy chia sẻ `TEST_DATABASE_URL` mới qua password manager của nhóm, không gửi qua chat hoặc commit. Người đã có giá trị dùng chung chỉ cần dán vào `.env` rồi chạy script không cờ để áp migration còn thiếu.
 
 ## Backend harness
 

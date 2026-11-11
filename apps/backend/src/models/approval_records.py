@@ -24,11 +24,12 @@ class ApprovalRecordModel(Base):
     __tablename__ = "approval_records"
 
     __table_args__ = (
+        # 0007: approval belongs to a trip of the same owner and destination.
         ForeignKeyConstraint(
-            ["trip_id"],
-            ["trip_states.trip_id"],
+            ["trip_id", "user_id", "destination_id"],
+            ["trip_states.trip_id", "trip_states.user_id", "trip_states.destination_id"],
             ondelete="CASCADE",
-            name="fk_approval_trip",
+            name="fk_approval_records_trip_owner",
         ),
         ForeignKeyConstraint(
             ["user_id"], ["users.user_id"], ondelete="CASCADE", name="fk_approval_records_user"
@@ -44,6 +45,15 @@ class ApprovalRecordModel(Base):
         CheckConstraint(
             "status IN ('pending', 'consumed', 'expired', 'revoked')",
             name="ck_approval_status",
+        ),
+        CheckConstraint(
+            "(status = 'consumed') = (used_at IS NOT NULL)",
+            name="ck_approval_records_used_at",
+        ),
+        CheckConstraint(
+            "expires_at > created_at "
+            "AND (used_at IS NULL OR (used_at >= created_at AND used_at <= expires_at))",
+            name="ck_approval_records_lifetime",
         ),
         Index(
             "idx_approval_records_verify",
