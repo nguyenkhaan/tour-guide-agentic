@@ -283,9 +283,16 @@ EXPECTED_FOREIGN_KEYS = {
     ("memory_items", "user_id", "users.user_id", "CASCADE"),
     ("approval_records", "user_id", "users.user_id", "CASCADE"),
     ("trace_events", "user_id", "users.user_id", "CASCADE"),
+    # 0007: child rows reference (trip_id, user_id, destination_id) of their trip.
     ("approval_records", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("approval_records", "user_id", "trip_states.user_id", "CASCADE"),
+    ("approval_records", "destination_id", "trip_states.destination_id", "CASCADE"),
     ("trip_alerts", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("trip_alerts", "user_id", "trip_states.user_id", "CASCADE"),
+    ("trip_alerts", "destination_id", "trip_states.destination_id", "CASCADE"),
     ("trip_summaries", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("trip_summaries", "user_id", "trip_states.user_id", "CASCADE"),
+    ("trip_summaries", "destination_id", "trip_states.destination_id", "CASCADE"),
     ("place_reviews", "user_id", "users.user_id", "CASCADE"),
     ("review_reports", "place_review_id", "place_reviews.place_review_id", "CASCADE"),
     ("review_reports", "reporter_user_id", "users.user_id", "CASCADE"),
@@ -416,7 +423,8 @@ class ModelMetadataTestCase(unittest.TestCase):
 
     def test_approval_records_cascade_delete_with_the_trip(self) -> None:
         table = ApprovalRecordModel.__table__
-        self.assertEqual(len(table.foreign_keys), 2)
+        # users owner FK (0006) + three-column same-owner trip FK (0007)
+        self.assertEqual(len(table.foreign_keys), 4)
         trip_key = next(
             key for key in table.foreign_keys if key.target_fullname == "trip_states.trip_id"
         )
@@ -428,13 +436,41 @@ class ModelMetadataTestCase(unittest.TestCase):
                 "ck_approval_target",
                 "ck_approval_price_non_negative",
                 "ck_approval_status",
+                "ck_approval_records_used_at",
+                "ck_approval_records_lifetime",
             },
             constraint_names(table),
         )
 
+    def test_trip_children_reference_trip_of_the_same_owner_and_destination(self) -> None:
+        self.assertIn(
+            "uq_trip_states_id_owner_destination", constraint_names(TripStateModel.__table__)
+        )
+        children = {
+            "approval_records": "fk_approval_records_trip_owner",
+            "trip_alerts": "fk_trip_alerts_trip_owner",
+            "trip_summaries": "fk_trip_summaries_trip_owner",
+        }
+        for table_name, constraint_name in children.items():
+            with self.subTest(table=table_name):
+                table = self.require_table(table_name)
+                constraint = next(
+                    c for c in table.foreign_key_constraints if c.name == constraint_name
+                )
+                self.assertEqual(
+                    [element.target_fullname for element in constraint.elements],
+                    [
+                        "trip_states.trip_id",
+                        "trip_states.user_id",
+                        "trip_states.destination_id",
+                    ],
+                )
+                self.assertEqual(constraint.ondelete, "CASCADE")
+
     def test_trace_event_type_whitelist_is_enforced(self) -> None:
         table = TraceEventModel.__table__
         self.assertIn("ck_trace_event_type", constraint_names(table))
+        self.assertIn("ck_trace_events_trip_owner", constraint_names(table))
         self.assertIn("idx_trace_events_expiry", index_names(table))
 
     def test_new_table_checks_cover_bounded_values(self) -> None:
@@ -456,7 +492,11 @@ class ModelMetadataTestCase(unittest.TestCase):
             "agent_sessions": {"ck_agent_sessions_status", "ck_agent_sessions_archived"},
             "messages": {"ck_messages_role"},
             "media_files": {"ck_media_files_byte_size", "ck_media_files_deleted"},
-            "trip_alerts": {"ck_trip_alerts_severity", "ck_trip_alerts_status"},
+            "trip_alerts": {
+                "ck_trip_alerts_severity",
+                "ck_trip_alerts_status",
+                "ck_trip_alerts_resolved",
+            },
             "trip_summaries": {"ck_trip_summaries_version"},
             "place_reviews": {"ck_place_reviews_rating", "ck_place_reviews_status"},
             "review_reports": {"ck_review_reports_reason", "ck_review_reports_status"},

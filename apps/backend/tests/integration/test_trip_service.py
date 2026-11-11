@@ -1,0 +1,504 @@
+"""PS2.3.1 integration tests for the trip module against the isolated schema.
+
+Covers trip state CRUD, compare-and-swap on ``version``, owner and destination
+isolation for state/trace/approval/alert/summary, cascade with the trip,
+summary snapshots from a stale version and the retention procedure.
+"""
+
+import asyncio
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from src.app import app
+from src.modules.trip.trip_service import TripService
+from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+
+
+class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.user_a = f"trip-a-{uuid.uuid4().hex[:8]}"
+        self.user_b = f"trip-b-{uuid.uuid4().hex[:8]}"
+        await self.create_test_users(self.user_a, self.user_b)
+
+    # ------------------------------------------------------------------ helpers
+
+    async def service_call(self, method: str, *args: Any, **kwargs: Any) -> Any:
+        """Run one TripService method in its own request-like session."""
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            return await getattr(TripService(session), method)(*args, **kwargs)
+
+    async def assert_http_error(self, status_code: int, method: str, *args: Any, **kwargs: Any):
+        with self.assertRaises(HTTPException) as ctx:
+            await self.service_call(method, *args, **kwargs)
+        self.assertEqual(ctx.exception.status_code, status_code)
+        return ctx.exception
+
+    async def execute(self, sql: str, params: dict[str, Any] | None = None) -> Any:
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            result = await session.execute(text(sql), params or {})
+            await session.commit()
+            return result
+
+    async def assert_db_rejects(self, sql: str, params: dict[str, Any], marker: str) -> None:
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            with self.assertRaises(DBAPIError) as ctx:
+                await session.execute(text(sql), params)
+            await session.rollback()
+        self.assertIn(marker, str(ctx.exception))
+
+    async def planned_trip(self, user_id: str, destination_id: str = "da-lat") -> Any:
+        return await self.service_call(
+            "create_trip", user_id, destination_id=destination_id, status="planned", title="Trip"
+        )
+
+    async def insert_trace(self, trip_id: uuid.UUID, user_id: str, run_id: str) -> None:
+        await self.execute(
+            "INSERT INTO trace_events (run_id, trip_id, user_id, destination_id, node, event_type) "
+            "VALUES (:run, :trip, :user, 'da-lat', 'test_node', 'checkpoint')",
+            {"run": run_id, "trip": trip_id, "user": user_id},
+        )
+
+    def client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+    def bearer(self, user_id: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.create_test_jwt(user_id)}"}
+
+    # ------------------------------------------------------------------ state CRUD
+
+    async def test_create_read_update_delete_trip_state(self) -> None:
+        draft = await self.service_call("create_trip", self.user_a)
+        self.assertEqual((draft.status, draft.version, draft.destination_id), ("draft", 1, None))
+
+        updated = await self.service_call(
+            "update_trip_state",
+            self.user_a,
+            draft.trip_id,
+            expected_version=1,
+            state_json={"profile": {"route": "plan"}},
+            destination_id="da-lat",
+            status="planned",
+        )
+        self.assertEqual((updated.version, updated.destination_id), (2, "da-lat"))
+
+        fetched = await self.service_call("get_trip", self.user_a, draft.trip_id)
+        self.assertEqual(fetched.state_json, {"profile": {"route": "plan"}})
+        listed = await self.service_call("list_trips", self.user_a, limit=10)
+        self.assertEqual([trip.trip_id for trip in listed], [draft.trip_id])
+
+        approval = await self.service_call(
+            "create_approval",
+            self.user_a,
+            draft.trip_id,
+            action="confirm",
+            displayed_price_vnd=150_000,
+            idempotency_key="crud-key",
+            hold_id="hold-1",
+        )
+        await self.insert_trace(draft.trip_id, self.user_a, "run-crud")
+
+        await self.service_call("delete_trip", self.user_a, draft.trip_id)
+        await self.assert_http_error(404, "get_trip", self.user_a, draft.trip_id)
+        rows = (
+            await self.execute(
+                "SELECT (SELECT status FROM approval_records WHERE approval_id = :aid), "
+                "(SELECT count(*) FROM trace_events WHERE trip_id = :tid), "
+                "(SELECT deleted_at IS NOT NULL FROM trip_states WHERE trip_id = :tid)",
+                {"aid": approval.approval_id, "tid": draft.trip_id},
+            )
+        ).one()
+        self.assertEqual(tuple(rows), ("revoked", 0, True))
+
+    async def test_unsupported_destination_and_invalid_dates_are_rejected(self) -> None:
+        await self.assert_http_error(
+            422, "create_trip", self.user_a, destination_id="unknown-city", status="planned"
+        )
+        trip = await self.planned_trip(self.user_a)
+        await self.assert_http_error(
+            422,
+            "update_trip_state",
+            self.user_a,
+            trip.trip_id,
+            expected_version=1,
+            state_json={},
+            start_date=datetime(2026, 12, 1, tzinfo=UTC).date(),
+            end_date=datetime(2026, 12, 9, tzinfo=UTC).date(),
+        )
+
+    # ------------------------------------------------------------------ version / resume
+
+    async def test_stale_version_is_rejected(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        await self.service_call(
+            "update_trip_state", self.user_a, trip.trip_id, expected_version=1, state_json={"a": 1}
+        )
+        error = await self.assert_http_error(
+            409,
+            "update_trip_state",
+            self.user_a,
+            trip.trip_id,
+            expected_version=1,
+            state_json={"a": 2},
+        )
+        self.assertIn("reload", error.detail)
+        current = await self.service_call("get_trip", self.user_a, trip.trip_id)
+        self.assertEqual((current.version, current.state_json), (2, {"a": 1}))
+
+    async def test_two_concurrent_resumes_commit_exactly_once(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+
+        async def resume(choice: str) -> int | None:
+            try:
+                updated = await self.service_call(
+                    "update_trip_state",
+                    self.user_a,
+                    trip.trip_id,
+                    expected_version=1,
+                    state_json={"choice": choice},
+                )
+            except HTTPException as error:
+                self.assertEqual(error.status_code, 409)
+                return None
+            return updated.version
+
+        results = await asyncio.gather(resume("first"), resume("second"))
+        self.assertEqual(sorted(results, key=lambda v: v is None), [2, None])
+        current = await self.service_call("get_trip", self.user_a, trip.trip_id)
+        self.assertEqual(current.version, 2)
+
+    async def test_destination_cannot_change_once_set(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        await self.assert_http_error(
+            409,
+            "update_trip_state",
+            self.user_a,
+            trip.trip_id,
+            expected_version=1,
+            state_json={},
+            destination_id="nha-trang",
+        )
+
+    # ------------------------------------------------------------------ owner isolation
+
+    async def test_user_b_cannot_read_or_change_state_trace_or_approval_of_user_a(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        approval = await self.service_call(
+            "create_approval",
+            self.user_a,
+            trip.trip_id,
+            action="confirm",
+            displayed_price_vnd=200_000,
+            idempotency_key="iso-key",
+            hold_id="hold-iso",
+        )
+        await self.insert_trace(trip.trip_id, self.user_a, "run-iso")
+
+        self.assertEqual(await self.service_call("list_trips", self.user_b, limit=10), [])
+        for method, kwargs in (
+            ("get_trip", {}),
+            ("update_trip_state", {"expected_version": 1, "state_json": {"stolen": True}}),
+            ("delete_trip", {}),
+            ("list_trace_events", {}),
+            ("list_alerts", {}),
+            ("get_summary", {}),
+            ("build_run_context", {}),
+        ):
+            with self.subTest(method=method):
+                await self.assert_http_error(404, method, self.user_b, trip.trip_id, **kwargs)
+        await self.assert_http_error(
+            404,
+            "consume_approval",
+            self.user_b,
+            trip.trip_id,
+            approval.approval_id,
+            action="confirm",
+            current_price_vnd=200_000,
+            hold_id="hold-iso",
+        )
+
+        traces = await self.service_call("list_trace_events", self.user_a, trip.trip_id)
+        self.assertEqual([event.run_id for event in traces], ["run-iso"])
+        current = await self.service_call("get_trip", self.user_a, trip.trip_id)
+        self.assertEqual((current.version, current.state_json), (1, {}))
+        status = (
+            await self.execute(
+                "SELECT status FROM approval_records WHERE approval_id = :aid",
+                {"aid": approval.approval_id},
+            )
+        ).scalar_one()
+        self.assertEqual(status, "pending")
+
+    async def test_http_routes_filter_by_jwt_owner_and_use_error_envelope(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        async with self.client() as client:
+            own = await client.get("/api/trips", headers=self.bearer(self.user_a))
+            other = await client.get("/api/trips", headers=self.bearer(self.user_b))
+            foreign = await client.get(
+                f"/api/trips/{trip.trip_id}", headers=self.bearer(self.user_b)
+            )
+            anonymous = await client.get(f"/api/trips/{trip.trip_id}")
+
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual([item["trip_id"] for item in own.json()["items"]], [str(trip.trip_id)])
+        self.assertNotIn("user_id", own.text)
+        self.assertNotIn("state_json", own.text)
+        self.assertEqual(other.json(), {"items": []})
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
+        self.assertEqual(anonymous.status_code, 401)
+
+    # ------------------------------------------------------------------ approvals
+
+    async def test_approval_is_idempotent_single_use_and_bound_to_price(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        request = {
+            "action": "confirm",
+            "displayed_price_vnd": 300_000,
+            "idempotency_key": "pay-key",
+            "hold_id": "hold-pay",
+        }
+        first = await self.service_call("create_approval", self.user_a, trip.trip_id, **request)
+        again = await self.service_call("create_approval", self.user_a, trip.trip_id, **request)
+        self.assertEqual(first.approval_id, again.approval_id)
+        await self.assert_http_error(
+            409,
+            "create_approval",
+            self.user_a,
+            trip.trip_id,
+            **{**request, "displayed_price_vnd": 999_000},
+        )
+
+        consume = {"action": "confirm", "hold_id": "hold-pay"}
+        await self.assert_http_error(
+            409,
+            "consume_approval",
+            self.user_a,
+            trip.trip_id,
+            first.approval_id,
+            current_price_vnd=310_000,
+            **consume,
+        )
+        used = await self.service_call(
+            "consume_approval",
+            self.user_a,
+            trip.trip_id,
+            first.approval_id,
+            current_price_vnd=300_000,
+            **consume,
+        )
+        self.assertEqual(used.status, "consumed")
+        self.assertIsNotNone(used.used_at)
+        await self.assert_http_error(
+            409,
+            "consume_approval",
+            self.user_a,
+            trip.trip_id,
+            first.approval_id,
+            current_price_vnd=300_000,
+            **consume,
+        )
+
+    async def test_expired_approval_cannot_be_consumed(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        approval_id = (
+            await self.execute(
+                "INSERT INTO approval_records (user_id, trip_id, destination_id, action, hold_id, "
+                "displayed_price_vnd, idempotency_key, created_at, expires_at) "
+                "VALUES (:user, :trip, 'da-lat', 'confirm', 'hold-old', 100, 'old-key', "
+                "now() - interval '20 minutes', now() - interval '10 minutes') "
+                "RETURNING approval_id",
+                {"user": self.user_a, "trip": trip.trip_id},
+            )
+        ).scalar_one()
+        await self.assert_http_error(
+            409,
+            "consume_approval",
+            self.user_a,
+            trip.trip_id,
+            approval_id,
+            action="confirm",
+            current_price_vnd=100,
+            hold_id="hold-old",
+        )
+
+    # ------------------------------------------------------------------ alerts and summaries
+
+    async def test_alerts_follow_trip_owner_and_destination(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        alert = await self.service_call(
+            "create_alert",
+            self.user_a,
+            trip.trip_id,
+            alert_type="rain",
+            severity="warning",
+            message="Rain expected in the afternoon",
+        )
+        self.assertEqual((alert.user_id, alert.destination_id), (self.user_a, "da-lat"))
+
+        insert_alert = (
+            "INSERT INTO trip_alerts (trip_alert_id, trip_id, user_id, destination_id, alert_type, "
+            "severity, message, status, created_at) "
+            "VALUES (gen_random_uuid(), :trip, :user, :destination, 'rain', 'info', 'm', 'open', now())"
+        )
+        await self.assert_db_rejects(
+            insert_alert,
+            {"trip": trip.trip_id, "user": self.user_b, "destination": "da-lat"},
+            "fk_trip_alerts_trip_owner",
+        )
+        await self.assert_db_rejects(
+            insert_alert,
+            {"trip": trip.trip_id, "user": self.user_a, "destination": "nha-trang"},
+            "fk_trip_alerts_trip_owner",
+        )
+
+        resolved = await self.service_call(
+            "resolve_alert", self.user_a, trip.trip_id, alert.trip_alert_id, status="resolved"
+        )
+        self.assertEqual(resolved.status, "resolved")
+        self.assertIsNotNone(resolved.resolved_at)
+        await self.assert_http_error(
+            404,
+            "resolve_alert",
+            self.user_b,
+            trip.trip_id,
+            alert.trip_alert_id,
+            status="dismissed",
+        )
+
+    async def test_draft_trip_without_destination_cannot_own_alerts(self) -> None:
+        draft = await self.service_call("create_trip", self.user_a)
+        await self.assert_http_error(
+            409,
+            "create_alert",
+            self.user_a,
+            draft.trip_id,
+            alert_type="rain",
+            severity="info",
+            message="m",
+        )
+
+    async def test_summary_rejects_snapshot_from_a_stale_version(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        await self.service_call(
+            "upsert_summary", self.user_a, trip.trip_id, generated_from_version=1, summary="v1"
+        )
+        await self.service_call(
+            "update_trip_state", self.user_a, trip.trip_id, expected_version=1, state_json={"x": 1}
+        )
+
+        await self.assert_http_error(
+            409,
+            "upsert_summary",
+            self.user_a,
+            trip.trip_id,
+            generated_from_version=1,
+            summary="old",
+        )
+        # The database trigger also rejects a stale snapshot written without the service.
+        await self.assert_db_rejects(
+            "UPDATE trip_summaries SET summary = 'old' WHERE trip_id = :trip",
+            {"trip": trip.trip_id},
+            "does not match current trip version",
+        )
+
+        summary, current = await self.service_call("get_summary", self.user_a, trip.trip_id)
+        self.assertEqual((summary.summary, summary.generated_from_version), ("v1", 1))
+        self.assertEqual(current.version, 2)
+        fresh = await self.service_call(
+            "upsert_summary", self.user_a, trip.trip_id, generated_from_version=2, summary="v2"
+        )
+        self.assertEqual((fresh.summary, fresh.generated_from_version), ("v2", 2))
+
+        async with self.client() as client:
+            response = await client.get(
+                f"/api/trips/{trip.trip_id}/summary", headers=self.bearer(self.user_a)
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["is_stale"])
+
+    async def test_child_rows_cascade_with_the_trip(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        await self.service_call(
+            "create_alert",
+            self.user_a,
+            trip.trip_id,
+            alert_type="rain",
+            severity="info",
+            message="m",
+        )
+        await self.service_call(
+            "upsert_summary", self.user_a, trip.trip_id, generated_from_version=1, summary="s"
+        )
+        await self.service_call(
+            "create_approval",
+            self.user_a,
+            trip.trip_id,
+            action="confirm",
+            displayed_price_vnd=1,
+            idempotency_key="cascade-key",
+            hold_id="hold-c",
+        )
+        await self.execute("DELETE FROM trip_states WHERE trip_id = :trip", {"trip": trip.trip_id})
+        counts = (
+            await self.execute(
+                "SELECT (SELECT count(*) FROM trip_alerts WHERE trip_id = :trip), "
+                "(SELECT count(*) FROM trip_summaries WHERE trip_id = :trip), "
+                "(SELECT count(*) FROM approval_records WHERE trip_id = :trip)",
+                {"trip": trip.trip_id},
+            )
+        ).one()
+        self.assertEqual(tuple(counts), (0, 0, 0))
+
+    # ------------------------------------------------------------------ retention
+
+    async def test_retention_purges_expired_trip_children_and_old_traces(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        await self.service_call(
+            "create_alert",
+            self.user_a,
+            trip.trip_id,
+            alert_type="rain",
+            severity="info",
+            message="m",
+        )
+        await self.service_call(
+            "upsert_summary", self.user_a, trip.trip_id, generated_from_version=1, summary="s"
+        )
+        await self.insert_trace(trip.trip_id, self.user_a, "run-retention")
+
+        now = datetime.now(UTC)
+        after_trace_ttl = (
+            await self.execute(
+                "SELECT purged_trips, purged_traces FROM purge_expired_records(:at)",
+                {"at": now + timedelta(days=15)},
+            )
+        ).one()
+        self.assertEqual(tuple(after_trace_ttl), (0, 1))
+        await self.service_call("get_trip", self.user_a, trip.trip_id)
+
+        after_trip_ttl = (
+            await self.execute(
+                "SELECT purged_trips FROM purge_expired_records(:at)",
+                {"at": now + timedelta(days=31)},
+            )
+        ).scalar_one()
+        self.assertEqual(after_trip_ttl, 1)
+        counts = (
+            await self.execute(
+                "SELECT (SELECT count(*) FROM trip_states WHERE trip_id = :trip), "
+                "(SELECT count(*) FROM trip_alerts WHERE trip_id = :trip), "
+                "(SELECT count(*) FROM trip_summaries WHERE trip_id = :trip)",
+                {"trip": trip.trip_id},
+            )
+        ).one()
+        self.assertEqual(tuple(counts), (0, 0, 0))

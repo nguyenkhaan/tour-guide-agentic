@@ -334,7 +334,13 @@ class AuthConversationSchemaTestCase(IsolatedSupabaseIntegrationTestCase):
     # -- privileges ----------------------------------------------------------
 
     async def test_test_role_cannot_write_public_application_tables(self) -> None:
-        exists = (await self.execute("SELECT to_regclass('public.users') IS NOT NULL")).scalar()
+        try:
+            exists = (await self.execute("SELECT to_regclass('public.users') IS NOT NULL")).scalar()
+        except DBAPIError as error:
+            # Without USAGE on schema public the role cannot even look the table up,
+            # which is a stricter form of the isolation this test asserts.
+            self.assertIn("permission denied for schema public", str(error).lower())
+            return
         if not exists:
             raise unittest.SkipTest("public.users not migrated yet")
         assert self.test_engine is not None
