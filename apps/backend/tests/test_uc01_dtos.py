@@ -1,0 +1,431 @@
+import unittest
+from datetime import UTC, date, datetime
+from uuid import uuid4
+
+from pydantic import ValidationError
+
+from src.api.dtos.agent_session import (
+    AgentSessionResponse,
+    CreateAgentSessionRequest,
+    verify_agent_session_binding,
+)
+from src.api.dtos.auth import (
+    AuthTokenResponse,
+    LoginRequest,
+    LogoutRequest,
+    RefreshTokenRequest,
+    RegisterRequest,
+)
+from src.api.dtos.message import CreateMessageRequest, MessageResponse
+from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
+from src.api.dtos.trip_profile_request import (
+    CreateTripProfileRequest,
+    UpdateTripProfileRequest,
+)
+from src.api.dtos.trip_profile_response import TripProfileResponse
+
+
+class TripProfileDtoTests(unittest.TestCase):
+    def test_valid_da_lat_and_nha_trang_profiles_route_to_plan(self) -> None:
+        da_lat_profile = TripProfile(
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            start_date=date(2026, 11, 20),
+            end_date=date(2026, 11, 22),
+            stated_duration_days=3,
+            travelers=Travelers(adults=2, children=[7], mobility_notes="Có xe đẩy trẻ em"),
+            budget_vnd=BudgetVnd(total=8_500_000, includes=["stay", "food", "tickets"]),
+            interests=["nature", "food", "cafe"],
+            pace="relaxed",
+            language="vi",
+            hard_constraints=["Tránh leo dốc cao quanh Hồ Xuân Hương"],
+            missing_info=[],
+            route="plan",
+        )
+        nha_trang_profile = TripProfile(
+            destination_id="nha-trang",
+            requested_destination="Nha Trang",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 4),
+            stated_duration_days=4,
+            travelers=Travelers(adults=4, children=[5, 10]),
+            budget_vnd=BudgetVnd(
+                total=15_000_000, includes=["stay", "food", "tickets", "transport"]
+            ),
+            interests=["beach", "food", "family"],
+            pace="moderate",
+            language="en",
+            hard_constraints=["No spicy seafood", "Must visit Tháp Bà Ponagar"],
+            missing_info=[],
+            route="plan",
+        )
+
+        self.assertEqual(da_lat_profile.destination_id, "da-lat")
+        self.assertEqual(da_lat_profile.route, "plan")
+        self.assertEqual(nha_trang_profile.destination_id, "nha-trang")
+        self.assertEqual(nha_trang_profile.route, "plan")
+
+    def test_missing_date_or_budget_routes_to_ask_user_without_guessed_defaults(self) -> None:
+        missing_dates_and_budget = TripProfile(
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            start_date=None,
+            end_date=None,
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=None, includes=["food", "stay"]),
+            interests=["nature", "photography"],
+            pace="relaxed",
+            language="vi",
+            hard_constraints=[],
+            missing_info=["start_date", "end_date", "budget_vnd"],
+            route="ask_user",
+        )
+
+        self.assertEqual(missing_dates_and_budget.route, "ask_user")
+        self.assertIsNone(missing_dates_and_budget.start_date)
+        self.assertIsNone(missing_dates_and_budget.end_date)
+        self.assertIsNone(missing_dates_and_budget.budget_vnd.total)
+        self.assertEqual(
+            missing_dates_and_budget.missing_info,
+            ["start_date", "end_date", "budget_vnd"],
+        )
+
+        with self.assertRaises(ValidationError):
+            TripProfile(
+                destination_id="da-lat",
+                requested_destination="Đà Lạt",
+                start_date=None,
+                end_date=None,
+                travelers=Travelers(adults=2),
+                budget_vnd=BudgetVnd(total=None),
+                missing_info=[],
+                route="plan",
+            )
+
+    def test_conflicting_days_group_over_6_and_trip_over_5_days_are_rejected_or_flagged(
+        self,
+    ) -> None:
+        with self.assertRaises(ValidationError):
+            TripProfile(
+                destination_id="da-lat",
+                requested_destination="Đà Lạt",
+                start_date=date(2026, 11, 20),
+                end_date=date(2026, 11, 23),
+                stated_duration_days=2,
+                travelers=Travelers(adults=2),
+                budget_vnd=BudgetVnd(total=5_000_000),
+                missing_info=[],
+                route="plan",
+            )
+
+        clarifying_conflict = TripProfile(
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            start_date=date(2026, 11, 20),
+            end_date=date(2026, 11, 23),
+            stated_duration_days=2,
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=5_000_000),
+            missing_info=["duration_conflict"],
+            route="ask_user",
+        )
+        self.assertEqual(clarifying_conflict.route, "ask_user")
+
+        with self.assertRaises(ValidationError):
+            TripProfile(
+                destination_id="da-lat",
+                requested_destination="Đà Lạt",
+                start_date=date(2026, 11, 25),
+                end_date=date(2026, 11, 20),
+                travelers=Travelers(adults=2),
+                budget_vnd=BudgetVnd(total=5_000_000),
+                missing_info=[],
+                route="plan",
+            )
+
+        with self.assertRaises(ValidationError):
+            Travelers(adults=4, children=[4, 8, 12])
+
+        with self.assertRaises(ValidationError):
+            TripProfile(
+                destination_id="nha-trang",
+                requested_destination="Nha Trang",
+                start_date=date(2026, 11, 10),
+                end_date=date(2026, 11, 16),
+                travelers=Travelers(adults=2),
+                budget_vnd=BudgetVnd(total=10_000_000),
+                missing_info=[],
+                route="plan",
+            )
+
+    def test_out_of_scope_destination_routes_to_unsupported(self) -> None:
+        unsupported_profile = TripProfile(
+            destination_id=None,
+            requested_destination="Bangkok",
+            start_date=date(2026, 12, 10),
+            end_date=date(2026, 12, 12),
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=12_000_000),
+            language="en",
+            missing_info=[],
+            route="unsupported",
+        )
+
+        self.assertIsNone(unsupported_profile.destination_id)
+        self.assertEqual(unsupported_profile.requested_destination, "Bangkok")
+        self.assertEqual(unsupported_profile.route, "unsupported")
+
+        with self.assertRaises(ValidationError):
+            TripProfile(
+                destination_id="bangkok",
+                requested_destination="Bangkok",
+                start_date=date(2026, 12, 10),
+                end_date=date(2026, 12, 12),
+                travelers=Travelers(adults=2),
+                budget_vnd=BudgetVnd(total=12_000_000),
+                missing_info=[],
+                route="plan",
+            )
+
+    def test_vietnamese_english_and_accented_proper_nouns_are_preserved(self) -> None:
+        vi_profile = TripProfile(
+            destination_id="da-lat",
+            requested_destination="Thành phố Đà Lạt",
+            start_date=date(2026, 11, 20),
+            end_date=date(2026, 11, 21),
+            travelers=Travelers(adults=2, mobility_notes="Người lớn tuổi đi chậm"),
+            budget_vnd=BudgetVnd(total=6_000_000, includes=["stay", "food"]),
+            language="vi",
+            hard_constraints=[
+                "Gần Hồ Xuân Hương và Chợ Đêm Đà Lạt",
+                "Không đi Đỉnh Langbiang vào buổi tối",
+            ],
+            missing_info=[],
+            route="plan",
+        )
+        en_profile = TripProfile(
+            destination_id="nha-trang",
+            requested_destination="Nha Trang, Khánh Hòa",
+            start_date=date(2026, 11, 20),
+            end_date=date(2026, 11, 22),
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=9_000_000, includes=["stay", "food", "tickets"]),
+            language="en",
+            hard_constraints=["Visit Tháp Bà Ponagar and Hòn Chồng before noon"],
+            missing_info=[],
+            route="plan",
+        )
+
+        self.assertEqual(vi_profile.language, "vi")
+        self.assertIn("Hồ Xuân Hương", vi_profile.hard_constraints[0])
+        self.assertEqual(en_profile.language, "en")
+        self.assertIn("Tháp Bà Ponagar", en_profile.hard_constraints[0])
+
+    def test_request_and_response_dtos_reject_user_id_and_support_agent_session_id(self) -> None:
+        session_id = uuid4()
+        trip_id = uuid4()
+        run_id = uuid4()
+
+        create_req = CreateTripProfileRequest(
+            request_text="Cho mình đi Đà Lạt 3 ngày 2 người ngân sách 7 triệu",
+            destination_id="da-lat",
+            language="vi",
+            agent_session_id=session_id,
+        )
+        self.assertEqual(create_req.destination_id, "da-lat")
+        self.assertEqual(create_req.agent_session_id, session_id)
+        self.assertNotIn("user_id", create_req.model_dump())
+
+        with self.assertRaises(ValidationError):
+            CreateTripProfileRequest(
+                request_text="Cho mình đi Bangkok",
+                destination_id="bangkok",
+            )
+
+        with self.assertRaises(ValidationError):
+            CreateTripProfileRequest.model_validate(
+                {
+                    "request_text": "Đi Đà Lạt",
+                    "user_id": "spoofed-user-id",
+                }
+            )
+
+        update_req = UpdateTripProfileRequest(
+            expected_version=1,
+            request_text="Bổ sung ngày đi từ 20/11 đến 22/11",
+            title="Chuyến đi Đà Lạt",
+            agent_session_id=session_id,
+        )
+        self.assertEqual(update_req.expected_version, 1)
+        self.assertEqual(update_req.title, "Chuyến đi Đà Lạt")
+        self.assertNotIn("user_id", update_req.model_dump())
+
+        with self.assertRaises(ValidationError):
+            UpdateTripProfileRequest(expected_version=1)
+
+        with self.assertRaises(ValidationError):
+            UpdateTripProfileRequest.model_validate(
+                {
+                    "expected_version": 1,
+                    "request_text": "Cập nhật ngân sách 10 triệu",
+                    "user_id": "spoofed-user-id",
+                }
+            )
+
+        profile = TripProfile(
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            start_date=None,
+            end_date=None,
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=7_000_000),
+            missing_info=["start_date", "end_date"],
+            route="ask_user",
+        )
+        response = TripProfileResponse(
+            trip_id=trip_id,
+            run_id=run_id,
+            agent_session_id=session_id,
+            destination_id="da-lat",
+            status="clarifying",
+            version=1,
+            profile=profile,
+            clarification_questions=[
+                "Bạn dự định khởi hành ngày nào?",
+                "Ngày kết thúc chuyến đi là ngày nào?",
+            ],
+        )
+        self.assertEqual(response.agent_session_id, session_id)
+        self.assertNotIn("user_id", response.model_dump())
+
+        with self.assertRaises(ValidationError):
+            TripProfileResponse.model_validate(
+                {
+                    **response.model_dump(),
+                    "user_id": "spoofed-user-id",
+                }
+            )
+
+        with self.assertRaises(ValidationError):
+            TripProfileResponse(
+                trip_id=trip_id,
+                run_id=run_id,
+                agent_session_id=session_id,
+                destination_id="da-lat",
+                status="clarifying",
+                version=1,
+                profile=profile,
+                clarification_questions=["Q1?", "Q2?", "Q3?", "Q4?"],
+            )
+
+    def test_verify_agent_session_binding_checks_owner_and_destination(self) -> None:
+        verify_agent_session_binding(
+            authenticated_subject="user-jwt-123",
+            session_owner_user_id="user-jwt-123",
+            session_destination_id="da-lat",
+            resolved_destination_id="da-lat",
+        )
+
+        with self.assertRaises(PermissionError):
+            verify_agent_session_binding(
+                authenticated_subject="user-jwt-123",
+                session_owner_user_id="other-user-456",
+                session_destination_id="da-lat",
+                resolved_destination_id="da-lat",
+            )
+
+        with self.assertRaises(ValueError):
+            verify_agent_session_binding(
+                authenticated_subject="user-jwt-123",
+                session_owner_user_id="user-jwt-123",
+                session_destination_id="da-lat",
+                resolved_destination_id="nha-trang",
+            )
+
+    def test_auth_agent_session_and_message_dtos_forbid_user_id_and_secret_hashes(self) -> None:
+        now = datetime.now(UTC)
+        session_id = uuid4()
+        message_id = uuid4()
+
+        register_req = RegisterRequest(
+            email="traveler@example.com",
+            password="StrongPassword123!",
+            display_name="Nguyễn Văn A",
+            locale="vi",
+        )
+        login_req = LoginRequest(
+            email="traveler@example.com",
+            password="StrongPassword123!",
+            device_label="iPhone 16",
+        )
+        refresh_req = RefreshTokenRequest(refresh_token="refresh-token-value-123456")
+        logout_req = LogoutRequest(refresh_token="refresh-token-value-123456")
+        auth_resp = AuthTokenResponse(
+            session_id=session_id,
+            email="traveler@example.com",
+            display_name="Nguyễn Văn A",
+            access_token="jwt-access-token",
+            refresh_token="refresh-token-value-123456",
+            expires_at=now,
+        )
+
+        for dto in (register_req, login_req, refresh_req, logout_req, auth_resp):
+            dumped = dto.model_dump()
+            self.assertNotIn("user_id", dumped)
+            self.assertNotIn("password_hash", dumped)
+            self.assertNotIn("refresh_token_hash", dumped)
+
+        for forbidden_field in ("user_id", "password_hash", "refresh_token_hash"):
+            with self.assertRaises(ValidationError):
+                RegisterRequest.model_validate(
+                    {
+                        "email": "traveler@example.com",
+                        "password": "StrongPassword123!",
+                        forbidden_field: "forbidden-value",
+                    }
+                )
+            with self.assertRaises(ValidationError):
+                AuthTokenResponse.model_validate(
+                    {
+                        **auth_resp.model_dump(),
+                        forbidden_field: "forbidden-value",
+                    }
+                )
+
+        create_session_req = CreateAgentSessionRequest(
+            destination_id="da-lat",
+            title="Tư vấn chuyến đi Đà Lạt",
+        )
+        session_resp = AgentSessionResponse(
+            agent_session_id=session_id,
+            destination_id="da-lat",
+            title="Tư vấn chuyến đi Đà Lạt",
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        create_msg_req = CreateMessageRequest(content="Mình muốn đi Đà Lạt 3 ngày")
+        msg_resp = MessageResponse(
+            message_id=message_id,
+            agent_session_id=session_id,
+            role="user",
+            content="Mình muốn đi Đà Lạt 3 ngày",
+            run_id=str(uuid4()),
+            created_at=now,
+        )
+
+        for dto in (create_session_req, session_resp, create_msg_req, msg_resp):
+            self.assertNotIn("user_id", dto.model_dump())
+
+        with self.assertRaises(ValidationError):
+            CreateAgentSessionRequest.model_validate(
+                {"destination_id": "da-lat", "user_id": "spoofed-user"}
+            )
+        with self.assertRaises(ValidationError):
+            CreateMessageRequest.model_validate(
+                {"content": "Xin chào", "user_id": "spoofed-user"}
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from src.api.dtos.trip_profile import NonEmptyStr, validate_non_blank
+
+MessageRole = Literal["user", "assistant", "system", "tool"]
+
+
+class CreateMessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    content: NonEmptyStr
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        return validate_non_blank(value, "content")
+
+
+class MessageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    message_id: UUID
+    agent_session_id: UUID
+    role: MessageRole
+    content: NonEmptyStr
+    citations_json: list[dict[str, Any]] = Field(default_factory=list)
+    metadata_json: dict[str, Any] = Field(default_factory=dict)
+    run_id: str | None = Field(default=None, max_length=128)
+    created_at: datetime
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        return validate_non_blank(value, "content")
+
+    @field_validator("run_id")
+    @classmethod
+    def validate_run_id(cls, value: str | None) -> str | None:
+        if value is not None:
+            validate_non_blank(value, "run_id")
+        return value
+
+
+class MessageListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[MessageResponse] = Field(default_factory=list)
