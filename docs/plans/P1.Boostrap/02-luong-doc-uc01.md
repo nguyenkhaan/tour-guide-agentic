@@ -83,14 +83,16 @@
 
 ## PS1.2.5 — Data/Infrastructure: dữ liệu seed và nguồn ban đầu
 
-- [ ] Hoàn thiện ít nhất 10 POI seed, gồm tối thiểu 5 POI mỗi địa điểm, đã có source/license để tool demo sử dụng.
-- [ ] Duyệt ít nhất 20 tài liệu ứng viên, gồm tối thiểu 10 tài liệu mỗi địa điểm; ghi rõ tài liệu được chấp nhận hoặc lý do loại.
-- [ ] Tạo 15 yêu cầu chuyến đi có gold constraints và version fixture.
+- [x] Hoàn thiện ít nhất 10 POI seed, gồm tối thiểu 5 POI mỗi địa điểm, đã có source/license để tool demo sử dụng.
+- [x] Duyệt ít nhất 20 tài liệu ứng viên, gồm tối thiểu 10 tài liệu mỗi địa điểm; ghi rõ tài liệu được chấp nhận hoặc lý do loại.
+- [x] Tạo 15 yêu cầu chuyến đi có gold constraints và version fixture.
 - [ ] Áp dụng migration `trip_states` lên shared dev và kiểm owner/version/expiry field.
-- [ ] Tạo tài khoản test A/B hoặc token fixture để kiểm cô lập dữ liệu.
-- [ ] Kiểm mọi record seed truy ngược được về inventory entry; dữ liệu synthetic phải có nhãn rõ.
+- [x] Tạo tài khoản test A/B hoặc token fixture để kiểm cô lập dữ liệu. Đã kiểm xác thực hai danh tính và truy vấn dữ liệu chuyến đi theo owner trong schema test.
+- [x] Kiểm mọi record seed truy ngược được về inventory entry; dữ liệu synthetic phải có nhãn rõ.
 - [ ] Áp dụng migration nhóm `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` trên schema test trước shared dev; test rollback không ảnh hưởng bốn bảng hiện có.
 - [ ] Tạo fixture user/session A/B để kiểm owner cho auth, hội thoại và trip; không lưu token thô trong fixture hoặc log.
+
+Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn giao PS1.2.5](../../reports/PS1.2.5-seed-and-test-data.md).
 
 ## PS1.2.6 — Backend: chứng minh agent loop của P1
 

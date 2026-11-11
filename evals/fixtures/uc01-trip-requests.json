@@ -1,0 +1,125 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc01-da-lat-nature-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn đi Đà Lạt từ 20/12/2026 đến 22/12/2026. Tổng ngân sách 4 triệu đồng, thích thiên nhiên, đi thư thả và không đi xe máy."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-beach-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Ba người lớn đi Nha Trang từ 03/01/2027 đến 06/01/2027. Ngân sách tổng cộng 9 triệu đồng, thích biển, đi nhịp vừa phải và chỉ tham quan trên đất liền."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-family-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Gia đình gồm hai người lớn và một bé 8 tuổi đi Đà Lạt từ 07/01/2027 đến 09/01/2027. Tổng chi 6 triệu đồng, thích ẩm thực, đi thư thả và phải về nơi nghỉ trước 20 giờ."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-one-day-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Một người lớn đi Nha Trang đúng ngày 10/01/2027 và về cùng ngày. Tổng ngân sách 1 triệu đồng, thích nhiếp ảnh, muốn lịch dày nhưng không đi thuyền."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-no-dates-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn muốn đi Đà Lạt, tổng ngân sách 4 triệu đồng, thích thiên nhiên nhưng chưa chốt ngày."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-no-budget-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn đi Nha Trang từ 12/01/2027 đến 14/01/2027, thích biển nhưng chưa chốt ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-no-dates-budget-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn thích chụp ảnh và muốn đi Đà Lạt, chưa biết ngày và chưa có ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-conflicting-duration-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn muốn đi Đà Lạt đúng 2 ngày, từ 20/01/2027 tới 23/01/2027, tổng ngân sách 5 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-conflicting-duration-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Ba người lớn đi Nha Trang đúng 5 ngày, từ 21/01/2027 đến 23/01/2027, tổng ngân sách 7 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-english-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Two adults are visiting Da Lat from January 25 through January 27, 2027. Our total budget is 5 million VND. We like history, want a relaxed pace, and must avoid stairs."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-english-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Four adults are visiting Nha Trang from February 1 through February 5, 2027. Our total budget is 15 million VND. We like food and beaches, want a moderate pace, and need to finish by 8 p.m. each day."
+      }
+    },
+    {
+      "case_id": "uc01-unsupported-bangkok-v1",
+      "destination_id": null,
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn muốn đi Bangkok từ 01/02/2027 đến 03/02/2027, tổng ngân sách 8 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-unsupported-singapore-v1",
+      "destination_id": null,
+      "synthetic": true,
+      "input": {
+        "message": "Two adults are visiting Singapore from February 10 through February 12, 2027, with a total budget of 12 million VND."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-too-many-travelers-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "message": "Bảy người lớn đi Nha Trang từ 14/02/2027 đến 16/02/2027, tổng ngân sách 14 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-too-many-days-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "message": "Hai người lớn đi Đà Lạt từ 18/02/2027 đến 23/02/2027, tổng ngân sách 9 triệu đồng."
+      }
+    }
+  ]
+}

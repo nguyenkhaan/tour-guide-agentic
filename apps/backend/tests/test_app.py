@@ -56,18 +56,18 @@ class AppTestCase(unittest.TestCase):
         self.assertIn("timestamp", body)
 
     def test_session_returns_the_jwt_subject_without_exposing_the_token(self) -> None:
-        token = jwt.encode(
-            {"sub": "local-test-user"},
-            "test-only-secret-with-at-least-32-bytes",
-            algorithm="HS256",
-        )
-
-        response = self.client.get(
-            "/api/auth/session", headers={"Authorization": f"Bearer {token}"}
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"user_id": "local-test-user"})
+        for subject in ("test-user-a", "test-user-b"):
+            with self.subTest(subject=subject):
+                token = jwt.encode(
+                    {"sub": subject},
+                    os.environ["JWT_SECRET"],
+                    algorithm="HS256",
+                )
+                response = self.client.get(
+                    "/api/auth/session", headers={"Authorization": f"Bearer {token}"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {"user_id": subject})
 
     def test_session_rejects_an_insecurely_short_jwt_secret(self) -> None:
         os.environ["JWT_SECRET"] = "short-secret"

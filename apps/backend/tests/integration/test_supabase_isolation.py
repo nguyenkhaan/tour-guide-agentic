@@ -13,6 +13,24 @@ from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 
 
 class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
+    async def test_trip_state_owner_version_and_expiry_defaults(self) -> None:
+        async with self.test_sessionmaker() as session:
+            result = await session.execute(
+                text(
+                    "INSERT INTO trip_states (user_id, destination_id) "
+                    "VALUES (:owner, :destination) "
+                    "RETURNING user_id, destination_id, version, "
+                    "expires_at = created_at + interval '30 days' AS expiry_matches"
+                ),
+                {"owner": "ps125-test-owner", "destination": "da-lat"},
+            )
+            owner, destination, version, expiry_matches = result.one()
+            self.assertEqual(owner, "ps125-test-owner")
+            self.assertEqual(destination, "da-lat")
+            self.assertEqual(version, 1)
+            self.assertTrue(expiry_matches)
+            await session.rollback()
+
     async def test_role_and_schema_isolation(self) -> None:
         """Verify that connection is running as app_test_role on integration_test,
         and that writing directly to public schema is strictly denied by PostgreSQL.
