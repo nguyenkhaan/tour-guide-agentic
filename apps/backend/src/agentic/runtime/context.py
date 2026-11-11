@@ -32,5 +32,5 @@ class AuthenticatedRunContext(BaseModel):
     agent_session_id: UUID | None = None
     trip_id: UUID
     run_id: UUID = Field(default_factory=uuid4)
-    destination_id: DestinationId
+    destination_id: DestinationId | None = None
     actor: Actor = "planner"

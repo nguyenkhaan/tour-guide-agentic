@@ -82,7 +82,8 @@ export interface paths {
         /** List Trips */
         get: operations["list_trips_api_trips_get"];
         put?: never;
-        post?: never;
+        /** Create Trip Profile */
+        post: operations["create_trip_profile_api_trips_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -141,6 +142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Trip Profile */
+        patch: operations["update_trip_profile_api_trips__trip_id__profile_patch"];
+        trace?: never;
+    };
     "/api/trips/{trip_id}/summary": {
         parameters: {
             query?: never;
@@ -162,6 +180,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BudgetVnd */
+        BudgetVnd: {
+            /** Includes */
+            includes?: ("stay" | "food" | "tickets" | "transport")[];
+            /** Total */
+            total?: number | null;
+        };
         /** ComponentHealth */
         ComponentHealth: {
             /** Latency Ms */
@@ -173,6 +198,19 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** CreateTripProfileRequest */
+        CreateTripProfileRequest: {
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Destination Id */
+            destination_id?: string | null;
+            /** Language */
+            language?: ("vi" | "en") | null;
+            /** Request Text */
+            request_text: string;
+            /** Requested Destination */
+            requested_destination?: string | null;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -264,6 +302,15 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** Travelers */
+        Travelers: {
+            /** Adults */
+            adults: number;
+            /** Children */
+            children?: number[];
+            /** Mobility Notes */
+            mobility_notes?: string | null;
+        };
         /** TripAlertListResponse */
         TripAlertListResponse: {
             /** Items */
@@ -311,6 +358,67 @@ export interface components {
         TripListResponse: {
             /** Items */
             items: components["schemas"]["TripResponse"][];
+        };
+        /** TripProfile */
+        TripProfile: {
+            budget_vnd?: components["schemas"]["BudgetVnd"];
+            /** Destination Id */
+            destination_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Hard Constraints */
+            hard_constraints?: string[];
+            /** Interests */
+            interests?: ("history" | "food" | "nature" | "craft" | "nightlife" | "beach" | "photography" | "cafe" | "wellness" | "family")[];
+            /**
+             * Language
+             * @default vi
+             * @enum {string}
+             */
+            language: "vi" | "en";
+            /** Missing Info */
+            missing_info?: string[];
+            /** Pace */
+            pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Requested Destination */
+            requested_destination?: string | null;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "plan" | "ask_user" | "unsupported";
+            /** Start Date */
+            start_date?: string | null;
+            travelers?: components["schemas"]["Travelers"] | null;
+        };
+        /** TripProfileResponse */
+        TripProfileResponse: {
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Clarification Questions */
+            clarification_questions?: string[];
+            /** Destination Id */
+            destination_id?: string | null;
+            profile: components["schemas"]["TripProfile"];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "clarifying" | "ready_for_plan" | "unsupported" | "planned" | "in_progress" | "completed" | "cancelled";
+            /** Title */
+            title?: string | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            /** Version */
+            version: number;
         };
         /**
          * TripResponse
@@ -380,6 +488,20 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+        };
+        /** UpdateTripProfileRequest */
+        UpdateTripProfileRequest: {
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Destination Id */
+            destination_id: string | null;
+            /** Expected Version */
+            expected_version: number;
+            profile?: components["schemas"]["TripProfile"] | null;
+            /** Request Text */
+            request_text?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -558,6 +680,84 @@ export interface operations {
                 };
             };
             /** @description Database or authentication service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_trip_profile_api_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTripProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripProfileResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -795,6 +995,86 @@ export interface operations {
                 };
             };
             /** @description Database or authentication service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_trip_profile_api_trips__trip_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTripProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripProfileResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

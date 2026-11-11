@@ -15,6 +15,7 @@ from src.agentic.state.harness import HarnessState
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.harness.contract import HarnessResult
 from src.agentic.workflows.harness.nodes.generate_result import create_generate_result_node
@@ -39,6 +40,8 @@ class HarnessWorkflow:
         forecast_date: date,
         skill_name: str = "itinerary-planning",
     ) -> HarnessResult:
+        if self._context.destination_id is None:
+            raise ToolError("invalid_data", "harness")
         state = await self._graph.ainvoke(
             {
                 "skill_name": skill_name,

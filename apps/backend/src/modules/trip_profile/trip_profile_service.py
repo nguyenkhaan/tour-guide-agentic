@@ -1,0 +1,378 @@
+"""UC-01 intake and versioned trip persistence in the injected session."""
+
+from datetime import UTC, datetime, timedelta
+from time import perf_counter
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.intake.graph import create_intake_agent
+from src.api.dtos.trip_profile import TripProfile
+from src.api.dtos.trip_profile_response import TripProfileStatus
+from src.models.agent_sessions import AgentSessionModel
+from src.models.trip_states import TripStateModel
+from src.modules.trip_profile.trip_profile_dto import (
+    CreateTripProfileRequest,
+    TripProfileResponse,
+    UpdateTripProfileRequest,
+)
+
+TRIP_TTL = timedelta(days=30)
+
+
+class TripProfileService:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def create(self, body: CreateTripProfileRequest, subject: str) -> TripProfileResponse:
+        await self._check_session(body.agent_session_id, subject, body.destination_id)
+        await self.db.rollback()  # End the permission-check transaction before the model call.
+        trip_id = uuid4()
+        context = AuthenticatedRunContext(
+            user_id=subject,
+            trip_id=trip_id,
+            destination_id=body.destination_id,
+            agent_session_id=body.agent_session_id,
+        )
+        profile, questions, events = await self._intake(
+            context,
+            body.request_text,
+            selected_destination_id=body.destination_id,
+            requested_destination=body.requested_destination,
+            preferred_language=body.language,
+        )
+        if body.destination_id is not None and profile.destination_id != body.destination_id:
+            raise HTTPException(409, "Selected destination conflicts with trip profile")
+        await self._check_session(body.agent_session_id, subject, profile.destination_id)
+        now = datetime.now(UTC)
+        state = {
+            "profile": profile.model_dump(mode="json"),
+            "clarification_questions": list(questions),
+        }
+        row = TripStateModel(
+            trip_id=trip_id,
+            user_id=subject,
+            destination_id=profile.destination_id,
+            requested_destination=profile.requested_destination,
+            start_date=profile.start_date,
+            end_date=profile.end_date,
+            status="draft",
+            version=1,
+            state_json=state,
+            created_at=now,
+            updated_at=now,
+            expires_at=now + TRIP_TTL,
+        )
+        try:
+            self.db.add(row)
+            await self.db.flush()
+            await self._flush_events(events, subject, profile.destination_id)
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return self._response(context.run_id, trip_id, body.agent_session_id, profile, questions, 1)
+
+    async def update(
+        self, trip_id: UUID, body: UpdateTripProfileRequest, subject: str
+    ) -> TripProfileResponse:
+        row = await self._get_owned_trip(trip_id, subject, body.destination_id)
+        if row.version != body.expected_version:
+            await self.db.rollback()
+            raise HTTPException(409, "Trip version conflict")
+        await self._check_session(body.agent_session_id, subject, row.destination_id)
+        previous = TripProfile.model_validate(row.state_json["profile"])
+        selected = row.destination_id
+        old_state = dict(row.state_json)
+        old_title = row.title
+        await self.db.rollback()  # No database transaction spans a provider call.
+        context = AuthenticatedRunContext(
+            user_id=subject,
+            trip_id=trip_id,
+            destination_id=selected,
+            agent_session_id=body.agent_session_id,
+        )
+        if body.profile is not None:
+            profile, questions = body.profile, self._questions_for_profile(body.profile)
+            events = await self._direct_profile_events(context, profile)
+        else:
+            assert body.request_text is not None
+            profile, questions, events = await self._intake(
+                context,
+                body.request_text,
+                selected_destination_id=selected,
+                previous_profile=previous,
+            )
+        if selected is not None and profile.destination_id != selected:
+            raise HTTPException(409, "Trip destination cannot change")
+        await self._check_session(body.agent_session_id, subject, profile.destination_id)
+        state = old_state
+        state["profile"] = profile.model_dump(mode="json")
+        state["clarification_questions"] = list(questions)
+        now = datetime.now(UTC)
+        statement = (
+            update(TripStateModel)
+            .where(
+                TripStateModel.trip_id == trip_id,
+                TripStateModel.user_id == subject,
+                TripStateModel.destination_id.is_not_distinct_from(selected),
+                TripStateModel.version == body.expected_version,
+                TripStateModel.deleted_at.is_(None),
+                TripStateModel.expires_at > now,
+            )
+            .values(
+                destination_id=profile.destination_id,
+                requested_destination=profile.requested_destination,
+                title=body.title if body.title is not None else old_title,
+                start_date=profile.start_date,
+                end_date=profile.end_date,
+                state_json=state,
+                version=TripStateModel.version + 1,
+                updated_at=now,
+                expires_at=now + TRIP_TTL,
+            )
+            .returning(TripStateModel.version)
+        )
+        try:
+            result = await self.db.execute(statement)
+            version = result.scalar_one_or_none()
+            if version is None:
+                await self.db.rollback()
+                raise HTTPException(409, "Trip version conflict")
+            await self._flush_events(events, subject, profile.destination_id)
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        response = self._response(
+            context.run_id, trip_id, body.agent_session_id, profile, questions, version
+        )
+        if body.title is not None:
+            response = response.model_copy(update={"title": body.title})
+        else:
+            response = response.model_copy(update={"title": old_title})
+        return response
+
+    async def _get_owned_trip(
+        self, trip_id: UUID, subject: str, destination_id: str | None
+    ) -> TripStateModel:
+        result = await self.db.execute(
+            select(TripStateModel).where(
+                TripStateModel.trip_id == trip_id,
+                TripStateModel.user_id == subject,
+                TripStateModel.destination_id.is_not_distinct_from(destination_id),
+                TripStateModel.deleted_at.is_(None),
+                TripStateModel.expires_at > datetime.now(UTC),
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            raise HTTPException(404, "Trip not found")
+        return row
+
+    async def _check_session(
+        self, session_id: UUID | None, subject: str, destination_id: str | None
+    ) -> None:
+        if session_id is None:
+            return
+        result = await self.db.execute(
+            select(AgentSessionModel).where(
+                AgentSessionModel.agent_session_id == session_id,
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.status == "active",
+            )
+        )
+        session = result.scalar_one_or_none()
+        if session is None:
+            raise HTTPException(404, "Agent session not found")
+        if (
+            destination_id is not None
+            and session.destination_id is not None
+            and destination_id != session.destination_id
+        ):
+            raise HTTPException(409, "Agent session destination conflict")
+
+    async def _intake(
+        self,
+        context: AuthenticatedRunContext,
+        request_text: str,
+        *,
+        selected_destination_id: str | None = None,
+        requested_destination: str | None = None,
+        preferred_language: str | None = None,
+        previous_profile: TripProfile | None = None,
+    ) -> tuple[TripProfile, tuple[str, ...], list[TraceEvent]]:
+        events: list[TraceEvent] = []
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        try:
+            runtime = create_agent_runtime(context=context, session=self.db, trace_sink=buffer)
+        except ValueError:
+            await TraceRecorder(context, buffer).record(
+                node="model_configuration",
+                event_type="error",
+                started=perf_counter(),
+                status="error",
+                metadata={"code": "unavailable"},
+            )
+            await self._flush_events(
+                events,
+                context.user_id,
+                context.destination_id,
+                unbound=previous_profile is None,
+            )
+            await self.db.commit()
+            raise HTTPException(503, "Agent model is not configured") from None
+        await runtime.trace.record(
+            node="intake_input",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={"operation": "intake_input", "data_status": "redacted"},
+        )
+        result = await create_intake_agent(runtime).collect(
+            request_text,
+            selected_destination_id=selected_destination_id,
+            requested_destination=requested_destination,
+            preferred_language=preferred_language,
+            previous_profile=previous_profile,
+        )
+        await runtime.trace.record(
+            node="schema_validation",
+            event_type="validator_run",
+            started=perf_counter(),
+            status="error" if result.error else "success",
+            metadata={
+                "rule": "trip_profile_schema",
+                **({"code": result.error.code} if result.error else {}),
+            },
+        )
+        if result.error is not None:
+            await runtime.trace.record(
+                node="intake_error",
+                event_type="error",
+                started=perf_counter(),
+                status="error",
+                metadata={"code": result.error.code, "retryable": result.error.retryable},
+            )
+            await self.db.rollback()
+            await self._flush_events(
+                events,
+                context.user_id,
+                context.destination_id,
+                unbound=previous_profile is None,
+            )
+            await self.db.commit()
+            raise HTTPException(
+                503 if result.error.retryable else 422,
+                "Trip profile extraction failed",
+            )
+        assert result.profile is not None
+        await runtime.trace.record(
+            node="route_profile",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={"decision": result.profile.route},
+        )
+        return result.profile, result.questions, events
+
+    async def _direct_profile_events(
+        self, context: AuthenticatedRunContext, profile: TripProfile
+    ) -> list[TraceEvent]:
+        events: list[TraceEvent] = []
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        recorder = TraceRecorder(context, buffer)
+        await recorder.record(
+            node="schema_validation",
+            event_type="validator_run",
+            started=perf_counter(),
+            status="success",
+            metadata={"rule": "trip_profile_schema"},
+        )
+        await recorder.record(
+            node="route_profile",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={"decision": profile.route},
+        )
+        return events
+
+    async def _flush_events(
+        self,
+        events: list[TraceEvent],
+        subject: str,
+        destination_id: str | None,
+        *,
+        unbound: bool = False,
+    ) -> None:
+        sink = DatabaseTraceSink(self.db, subject)
+        for event in events:
+            await sink(
+                event.model_copy(
+                    update={
+                        "destination_id": destination_id,
+                        "trip_id": None if unbound else event.trip_id,
+                    }
+                )
+            )
+
+    @staticmethod
+    def _questions_for_profile(profile: TripProfile) -> tuple[str, ...]:
+        if profile.route != "ask_user":
+            return ()
+        from src.agentic.workflows.intake.nodes.validate_profile import (
+            CLARIFICATION_QUESTIONS,
+        )
+
+        language_index = 1 if profile.language == "en" else 0
+        aliases = {"start_date": "dates", "end_date": "dates", "budget_vnd": "budget"}
+        questions: list[str] = []
+        for item in profile.missing_info:
+            key = aliases.get(item, item)
+            if key not in CLARIFICATION_QUESTIONS:
+                raise HTTPException(422, "Unknown missing profile field")
+            question = CLARIFICATION_QUESTIONS[key][language_index]
+            if question not in questions:
+                questions.append(question)
+        return tuple(questions[:3])
+
+    @staticmethod
+    def _response(
+        run_id: UUID,
+        trip_id: UUID,
+        agent_session_id: UUID | None,
+        profile: TripProfile,
+        questions: tuple[str, ...],
+        version: int,
+    ) -> TripProfileResponse:
+        status: TripProfileStatus
+        if profile.route == "plan":
+            status = "ready_for_plan"
+        elif profile.route == "ask_user":
+            status = "clarifying"
+        else:
+            status = "unsupported"
+        return TripProfileResponse(
+            trip_id=trip_id,
+            run_id=run_id,
+            agent_session_id=agent_session_id,
+            destination_id=profile.destination_id,
+            status=status,
+            version=version,
+            profile=profile,
+            clarification_questions=list(questions),
+        )

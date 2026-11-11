@@ -39,7 +39,7 @@ class TripProfileExtraction(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     destination_id: DestinationId | None = None
-    requested_destination: str | None = None
+    requested_destination: str | None = Field(default=None, max_length=255)
     start_date: date | None = None
     end_date: date | None = None
     stated_duration_days: int | None = Field(default=None, ge=1, strict=True)

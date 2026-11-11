@@ -83,6 +83,17 @@ class AppTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), {"user_id": subject})
 
+    def test_session_rejects_subject_with_surrounding_whitespace(self) -> None:
+        token = jwt.encode(
+            {"sub": " test-user-a "},
+            os.environ["JWT_SECRET"],
+            algorithm="HS256",
+        )
+        response = self.client.get(
+            "/api/auth/session", headers={"Authorization": f"Bearer {token}"}
+        )
+        self.assertEqual(response.status_code, 401)
+
     def test_session_rejects_an_insecurely_short_jwt_secret(self) -> None:
         os.environ["JWT_SECRET"] = "short-secret"
 

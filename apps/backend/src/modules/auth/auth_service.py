@@ -41,7 +41,12 @@ def get_authenticated_subject(credentials: BearerCredentials) -> str:
         ) from None
 
     subject = payload.get("sub")
-    if not isinstance(subject, str) or not subject.strip():
+    if (
+        not isinstance(subject, str)
+        or not subject.strip()
+        or subject != subject.strip()
+        or len(subject) > 128
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
         )

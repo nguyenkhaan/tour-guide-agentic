@@ -9,6 +9,7 @@ from src.agentic.workflows.intake.contract import (
     TripProfilePromptInput,
 )
 from src.agentic.workflows.intake.graph import IntakeAgent
+from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
 
 
 class FakeTripProfileGenerator:
@@ -122,6 +123,35 @@ class IntakeAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(redacted_message.count("[REDACTED]"), 4)
         for value in ("a@example.com", "0901234567", "012345678901", "11.123456, 108.123456"):
             self.assertNotIn(value, redacted_message)
+
+    async def test_selected_destination_completes_omitted_destination(self) -> None:
+        extraction = complete_extraction(destination_id=None, requested_destination=None)
+        result = await IntakeAgent(FakeTripProfileGenerator([extraction])).collect(
+            "Three days for two people", selected_destination_id="da-lat"
+        )
+        self.assertEqual(result.profile.route, "plan")
+        self.assertEqual(result.profile.destination_id, "da-lat")
+
+    async def test_followup_uses_previous_verified_fields_without_guessing_new_ones(self) -> None:
+        previous, _ = build_trip_profile(complete_extraction(start_date=None, end_date=None))
+        answer = TripProfileExtraction(start_date=date(2026, 12, 1), end_date=date(2026, 12, 3))
+        result = await IntakeAgent(FakeTripProfileGenerator([answer])).collect(
+            "1 to 3 December", previous_profile=previous
+        )
+        self.assertEqual(result.profile.route, "plan")
+        self.assertEqual(result.profile.budget_vnd.total, 5_000_000)
+        self.assertEqual(result.profile.travelers.adults, 2)
+
+    async def test_request_hints_preserve_unsupported_destination_and_language(self) -> None:
+        extraction = TripProfileExtraction()
+        result = await IntakeAgent(FakeTripProfileGenerator([extraction])).collect(
+            "Bangkok in English",
+            requested_destination="Bangkok",
+            preferred_language="en",
+        )
+        self.assertEqual(result.profile.route, "unsupported")
+        self.assertEqual(result.profile.requested_destination, "Bangkok")
+        self.assertEqual(result.profile.language, "en")
 
 
 if __name__ == "__main__":

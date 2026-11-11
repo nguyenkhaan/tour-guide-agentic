@@ -2,6 +2,7 @@ import socket
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
@@ -13,6 +14,7 @@ from src.core.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
 from src.modules.mocks.mock_router import router as mock_router
 from src.modules.trip.trip_router import router as trip_router
+from src.modules.trip_profile.trip_profile_router import router as trip_profile_router
 
 # Supabase down or unreachable: answer 503 and never fall back to a local database.
 DATABASE_UNAVAILABLE_ERRORS: tuple[type[Exception], ...] = (
@@ -44,6 +46,10 @@ async def http_exception_handler(request: Request, exc: Exception) -> JSONRespon
     )
 
 
+async def validation_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=422, content=error_payload(request, "Invalid request"))
+
+
 async def database_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=503,
@@ -61,6 +67,7 @@ async def unexpected_exception_handler(request: Request, exc: Exception) -> JSON
 
 def register_exception_handlers(application: FastAPI) -> None:
     application.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    application.add_exception_handler(RequestValidationError, validation_exception_handler)
     for error_type in DATABASE_UNAVAILABLE_ERRORS:
         application.add_exception_handler(error_type, database_unavailable_handler)
     application.add_exception_handler(Exception, unexpected_exception_handler)
@@ -72,7 +79,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_allowed_origins),
     allow_credentials=False,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 register_exception_handlers(app)
@@ -81,4 +88,5 @@ app.include_router(health_router, prefix="/api")
 app.include_router(destinations_router, prefix="/api")
 app.include_router(auth_router)
 app.include_router(mock_router)
+app.include_router(trip_profile_router)
 app.include_router(trip_router)

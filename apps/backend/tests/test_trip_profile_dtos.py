@@ -237,21 +237,24 @@ class TripProfileDtoTests(unittest.TestCase):
             )
 
         update_req = UpdateTripProfileRequest(
+            destination_id="da-lat",
             expected_version=1,
             request_text="Bổ sung ngày đi từ 20/11 đến 22/11",
             title="Chuyến đi Đà Lạt",
             agent_session_id=session_id,
         )
         self.assertEqual(update_req.expected_version, 1)
+        self.assertEqual(update_req.destination_id, "da-lat")
         self.assertEqual(update_req.title, "Chuyến đi Đà Lạt")
         self.assertNotIn("user_id", update_req.model_dump())
 
         with self.assertRaises(ValidationError):
-            UpdateTripProfileRequest(expected_version=1)
+            UpdateTripProfileRequest(destination_id="da-lat", expected_version=1)
 
         with self.assertRaises(ValidationError):
             UpdateTripProfileRequest.model_validate(
                 {
+                    "destination_id": "da-lat",
                     "expected_version": 1,
                     "request_text": "Cập nhật ngân sách 10 triệu",
                     "user_id": "spoofed-user-id",
