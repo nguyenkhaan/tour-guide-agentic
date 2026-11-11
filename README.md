@@ -1,101 +1,124 @@
 # Tour Guide Agent — Nhóm 41 (SE373)
 
-Dự án Tour Guide Agent đa địa điểm (Đà Lạt và Nha Trang) với kiến trúc phân tách rõ ràng giữa Mobile Client (React Native + Expo) và Backend API (Python 3.12 + FastAPI), sử dụng Supabase Postgres cho quản lý trạng thái, Qdrant Cloud cho lưu trữ tri thức RAG, lớp LangChain multi-provider (provider/model cấu hình qua env backend) cho năng lực agentic và Gemini Embedding 2 cho vector RAG.
+Dự án **Tour Guide Agent** đa địa điểm (khởi điểm hỗ trợ **Đà Lạt** `da-lat` và **Nha Trang** `nha-trang`) với kiến trúc phân tách rõ ràng giữa Mobile Client (React Native + Expo + TypeScript) và Backend API (Python 3.12 + FastAPI). Hệ thống sử dụng Supabase Postgres cho quản lý trạng thái và dữ liệu ứng dụng, Qdrant Cloud cho lưu trữ tri thức RAG, lớp LangChain multi-provider kết hợp LangGraph (`apps/backend/src/agentic/`) cho điều phối workflow tác tử và Gemini Embedding 2 (768 chiều) cho vector RAG.
+
+Tài liệu thiết kế chi tiết nằm tại [`docs/CONTENT.md`](docs/CONTENT.md).
 
 ---
 
-## 1. Yêu cầu Hệ thống & Công cụ
+## 1. Yêu cầu Hệ thống & Công cụ (Prerequisites)
 
-- **Python:** Phiên bản `3.12`
-- **uv:** Trình quản lý package và virtualenv Python (`>=0.13.0`)
-- **Bun:** Phiên bản `1.3.14` (JavaScript runtime & package manager)
-- **ripgrep (`rg`):** Yêu cầu cho script quét secret bảo mật (`check-secrets.sh`)
-- **Git:** Quản lý mã nguồn và hỗ trợ pre-push hook
+- **Python:** Phiên bản `3.12` (khóa trong `.python-version` và `pyproject.toml`)
+- **uv:** Trình quản lý package và virtualenv Python (`>=0.13.0`, sử dụng `uv.lock`)
+- **Bun:** Phiên bản `1.3.14` làm JavaScript runtime & package manager duy nhất (sử dụng `bun.lock`; không dùng Node.js theo D-16)
+- **ripgrep (`rg`):** Công cụ bắt buộc để chạy script quét secret bảo mật (`./scripts/check-secrets.sh`)
+- **Git:** Quản lý mã nguồn và hỗ trợ pre-push hook (`.githooks/pre-push`)
 
 ---
 
-## 2. Cấu hình Môi trường
+## 2. Cấu hình Biến Môi trường (Environment Variables)
 
-### Backend (`apps/backend`)
-Tạo file `.env` từ template mẫu và điền các giá trị kết nối:
+### 2.1. Backend (`apps/backend/.env`)
+
+Tạo file `.env` từ mẫu `.env.example` và điền các giá trị cấu hình:
 ```bash
 cd apps/backend
 cp .env.example .env
 ```
-Các biến quan trọng:
-- `DATABASE_URL`: Connection string Supabase Postgres (session mode port 5432 hoặc pooler mode port 6543 với `?pgbouncer=true`).
-- `TEST_DATABASE_URL`: Connection string cô lập trỏ tới schema `integration_test` (mật khẩu `app_test_role` dùng chung cho cả nhóm; `scripts/setup_test_db.py` chỉ sinh mới khi chưa có giá trị hoặc khi chạy với `--rotate-password`).
-- `JWT_SECRET`: Chuỗi bí mật ngẫu nhiên tối thiểu 32 ký tự dùng để ký và xác thực JWT.
-- `QDRANT_URL` và `QDRANT_API_KEY`: Thông tin kết nối Qdrant Cloud Free cluster.
 
-> **Lưu ý bảo mật:** File `.env` không bao giờ được commit vào Git. Script `scripts/check-secrets.sh` sẽ từ chối bất kỳ commit nào chứa `.env` hoặc API key.
+Bảng chi tiết tất cả các biến trong `apps/backend/.env.example`:
 
-### Mobile (`apps/mobile`)
-Tạo file `.env` cho mobile app:
+| Biến môi trường | Bắt buộc | Mặc định / Ví dụ | Mô tả chi tiết |
+| :--- | :---: | :--- | :--- |
+| `APP_ENV` | Có | `development` | Môi trường vận hành (`development`, `test`, `production`). |
+| `DATABASE_URL` | Có | *(trống)* | Chuỗi kết nối PostgreSQL tới Supabase (session mode port `5432` hoặc transaction pooler port `6543`). Chỉ FastAPI sử dụng. |
+| `TEST_DATABASE_URL` | Khi chạy IT | *(trống)* | Chuỗi kết nối cô lập dùng riêng cho integration test (`app_test_role` trên schema `integration_test`). |
+| `TEST_DB_SCHEMA` | Có | `integration_test` | Tên schema PostgreSQL cô lập dùng cho kiểm thử tích hợp. |
+| `SUPABASE_URL` | Tùy chọn | *(trống)* | Endpoint dự án Supabase (chỉ phục vụ tham chiếu hạ tầng; ứng dụng không dùng Supabase Auth theo D-18). |
+| `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | *(trống)* | Khóa công khai Supabase (nếu cần kiểm tra kết nối hạ tầng). |
+| `SUPABASE_SECRET_KEY` | Tùy chọn | *(trống)* | Khóa quản trị phía server (tuyệt đối không đưa xuống mobile). |
+| `JWT_SECRET` | Có | *(trống)* | Chuỗi bí mật ngẫu nhiên tối thiểu **32 ký tự** để FastAPI ký và xác thực JWT (`sub` là `user_id` bất biến theo D-09). |
+| `JWT_ALGORITHM` | Có | `HS256` | Thuật toán ký JWT của FastAPI. |
+| `CORS_ALLOWED_ORIGINS` | Có | `http://localhost:8081,http://localhost:19006` | Danh sách origin được phép gọi API (phân tách bằng dấu phẩy). |
+| `GEMINI_API_KEY` | Có (UC-03) | *(trống)* | API key của Google Gemini Developer API, chỉ dùng cho `gemini-embedding-2` (768 chiều) theo D-03/D-05. |
+| `QDRANT_URL` | Có (UC-03) | *(trống)* | Endpoint HTTPS của Qdrant Cloud Free cluster lưu vector tri thức. |
+| `QDRANT_API_KEY` | Có (UC-03) | *(trống)* | API key truy cập Qdrant Cloud cluster từ FastAPI. |
+| `OPENROUTESERVICE_API_KEY` | Có (UC-02) | *(trống)* | API key gọi openrouteservice Standard API để tính thời gian/quãng đường di chuyển (D-06; còn được tham chiếu là `ORS_API_KEY` trong tài liệu thiết kế). |
+| `AGENT_MODEL_PROVIDER` | Có | `openrouter` | Provider cho lớp LangChain multi-provider (`openrouter`, `openai`, `anthropic` theo D-03). |
+| `AGENT_MODEL` | Có | `openrouter/free` | Tên model sinh văn bản (ghim model cố định khi chạy eval/release). |
+| `AGENT_API_KEY` | Có | *(trống)* | API key tương ứng với `AGENT_MODEL_PROVIDER`. |
+| `AGENT_TIMEOUT_MS` | Có | `10000` | Thời gian chờ tối đa cho mỗi lệnh gọi model (mili-giây, mặc định 10 giây). |
+| `AGENT_MAX_RETRIES` | Có | `1` | Số lần thử lại tối đa khi gặp lỗi mạng tạm thời / `429` (`0` hoặc `1`). |
+| `AGENT_TEMPERATURE` | Có | `0` | Nhiệt độ sinh văn bản nhằm đảm bảo tính ổn định cho structured output. |
+| `AGENT_MAX_OUTPUT_TOKENS` | Có | `1024` | Giới hạn token đầu ra của model. |
+| `SUPPORTED_PROVIDERS` | Có | `openrouter,openai,anthropic` | Danh sách các model provider được phép khởi tạo trong `src/agentic/model/`. |
+
+### 2.2. Mobile (`apps/mobile/.env`)
+
+Tạo file `.env` cho ứng dụng di động từ mẫu `.env.example`:
 ```bash
 cd apps/mobile
 cp .env.example .env
 ```
-- `EXPO_PUBLIC_API_BASE_URL`: URL của backend API (mặc định `http://127.0.0.1:4000` hoặc IP máy host cho thiết bị thật).
+
+| Biến môi trường | Bắt buộc | Mặc định / Ví dụ | Mô tả chi tiết |
+| :--- | :---: | :--- | :--- |
+| `EXPO_PUBLIC_API_BASE_URL` | Có | `http://10.0.2.2:8000` (hoặc `:4000`) | Base URL của FastAPI backend. Dùng `http://10.0.2.2:4000` cho Android Emulator, `http://127.0.0.1:4000` cho iOS Simulator, hoặc IP LAN của máy host khi chạy trên thiết bị thật. |
+
+> **Quy tắc bảo mật bắt buộc:** Không bao giờ commit file `.env`, API key, JWT, connection string hoặc dữ liệu cá nhân vào Git. Script `./scripts/check-secrets.sh` quét cả git index và working tree, tự động chặn mọi commit chứa thông tin nhạy cảm.
 
 ---
 
 ## 3. Khởi động Dự án (Development)
 
-Dự án hỗ trợ cả hai phương thức: khởi động đồng thời bằng một lệnh duy nhất hoặc khởi động riêng biệt từng dịch vụ.
-
-### Cách 1: Khởi động toàn bộ bằng một lệnh (Khuyến nghị)
+### Cách 1: Khởi động đồng thời cả Backend và Mobile (Khuyến nghị)
 Từ thư mục gốc repository:
 ```bash
 ./scripts/run-dev.sh
 ```
-*Script tự động kích hoạt FastAPI (:4000) và Expo Metro Bundler, đồng thời dọn dẹp các tiến trình con khi nhấn Ctrl+C.*
+*Script kích hoạt đồng thời FastAPI (`:4000`) và Expo Metro Bundler, tự động dọn dẹp các tiến trình con khi nhấn `Ctrl+C`.*
 
-### Cách 2: Khởi động riêng lẻ từng thư mục
+### Cách 2: Khởi động riêng lẻ từng dịch vụ
 
 #### Khởi động Backend API
 ```bash
 cd apps/backend
 uv run python main.py
 ```
-API sẽ lắng nghe tại `http://127.0.0.1:4000`. Kiểm tra liveness tại: `http://127.0.0.1:4000/api/health/liveness`.
+- Liveness check: `http://127.0.0.1:4000/api/health/liveness`
+- Readiness check: `http://127.0.0.1:4000/api/health/readiness`
 
 #### Khởi động Mobile App
 ```bash
 cd apps/mobile
 bun run start
 ```
-Giao diện Expo Metro sẽ mở ra để bạn chạy trên Android Emulator, iOS Simulator hoặc ứng dụng Expo Go trên điện thoại.
 
 ---
 
 ## 4. Kiểm thử, Linting & Pipeline CI
 
-Hệ thống cung cấp pipeline CI độc lập nền tảng, dừng ngay với mã lỗi khác 0 khi phát hiện bất kỳ vi phạm nào.
-
-### Chạy Toàn bộ Pipeline CI Cục bộ
-Từ thư mục gốc repository:
+### Chạy Toàn bộ Pipeline CI Cục bộ (Hermetic)
 ```bash
 ./scripts/run-ci.sh
 ```
-*Pipeline tự động chạy tuần tự: Quét secret → Backend Format/Lint/Typecheck/UnitTests → Mobile Typecheck/Lint/Contract/UnitTests.*
+*Chạy tuần tự: Quét secret → Backend Format/Lint/Typecheck/UnitTests → Mobile Typecheck/Lint/ContractCheck/UnitTests.*
 
-Để chạy bao gồm cả các bài kiểm thử tích hợp (Integration Tests kết nối database Supabase test schema):
+Để chạy bao gồm cả các bài kiểm thử tích hợp (Integration Tests trên schema PostgreSQL cô lập `integration_test`):
 ```bash
 ./scripts/run-ci.sh --all
 ```
 
 ### Kích hoạt Git Pre-push Hook
-Để tự động chạy kiểm tra toàn bộ pipeline CI trước mỗi lần push lên Git:
 ```bash
 git config core.hooksPath .githooks
 ```
 
 ---
 
-## 5. Danh mục Lệnh Kiểm Chứng Chi tiết (Theo D-12)
+## 5. Danh mục Lệnh Kiểm chứng Chi tiết (Theo Quyết định D-12)
 
-Tất cả các lệnh dưới đây đã được kiểm chứng chạy thành công từ root repo và thư mục tương ứng:
+Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công từ thư mục gốc repository và từng ứng dụng (`docs/product/decisions.md` mục D-12):
 
 | Nhóm | Thao tác | Lệnh thực thi |
 | --- | --- | --- |
@@ -113,31 +136,124 @@ Tất cả các lệnh dưới đây đã được kiểm chứng chạy thành 
 | | Kiểm tra linter | `cd apps/mobile && bun run lint` |
 | | Tự động sửa linter (lint fix) | `cd apps/mobile && bun run lint:fix` |
 | | Kiểm tra kiểu dữ liệu (type check) | `cd apps/mobile && bun run typecheck` |
+| | Sinh lại client từ OpenAPI | `cd apps/mobile && bun run api:generate` |
 | | Kiểm tra lệch contract OpenAPI | `cd apps/mobile && bun run api:check-generated` |
 | | Component test (Jest) | `cd apps/mobile && bun run test` |
 | | Integration test (Mobile–FastAPI local) | `cd apps/mobile && bun run test:integration` |
 | | Khởi động Expo bundler | `cd apps/mobile && bun run start` |
+| **Eval & Nguồn** | Chạy một eval case đơn lẻ | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
+| | Kiểm tra tính hợp lệ của inventory nguồn | `apps/backend/.venv/bin/python scripts/validate_sources.py` |
 | **Toàn cục** | Chạy CI hermetic kiểm tra toàn bộ | `./scripts/run-ci.sh` |
 | | Chạy CI đầy đủ kèm integration test | `./scripts/run-ci.sh --all` |
 | | Khởi động đồng thời cả 2 dịch vụ | `./scripts/run-dev.sh` |
 
 ---
 
-## 6. Cấu trúc Thư mục
+## 6. Kiến trúc Dữ liệu Điểm đến & Manifest (`data/`)
 
+Hệ thống tuyệt đối không hard-code danh sách thành phố trong mã nghiệp vụ hoặc workflow. Mọi điểm đến được nạp động thông qua `DestinationRegistry` (`apps/backend/src/services/destination_registry.py`) từ thư mục `data/destinations/<destination_id>/`:
+
+1. **`manifest.yaml`**: Khai báo `destination_id` (`da-lat`, `nha-trang`), tên hiển thị song ngữ (`name_vi`, `name_en`), trạng thái kích hoạt (`enabled`), múi giờ (`Asia/Ho_Chi_Minh`), khung tọa độ giới hạn (`bounds`), phiên bản (`schema_version`, `data_version`) và đường dẫn tương đối tới các tệp dữ liệu.
+2. **`pois.yaml`**: Danh sách tối thiểu **30 địa điểm (POI)** mỗi điểm đến (tham quan, ẩm thực, lưu trú) có ID gắn namespace (`da-lat:poi:001`, `nha-trang:poi:001`), tọa độ công khai, khung giờ mở cửa, giá vé (`null` kèm trạng thái `unverified` nếu chưa xác minh), thời gian tham quan trung bình và nguồn kiểm chứng.
+3. **`restrictions.yaml`**: Danh sách các vùng hạn chế/nguy hiểm theo quyết định [D-11](docs/product/decisions.md#d-11--vùng-nguy-hiểmhạn-chế-có-thời-hạn) (mỗi điểm đến có 5 bản ghi ứng viên `candidate_hazard_fixture` có nguồn đối chiếu). Runtime chỉ chặn lịch trình khi vùng có trạng thái `active`, hình học xác minh và còn trong thời hạn hiệu lực (`effective_until`).
+4. **`corpus/`**: Thư mục chứa tối thiểu **60 tài liệu thuyết minh** mỗi điểm đến (tiếng Việt và tiếng Anh) phục vụ nhúng vector qua `gemini-embedding-2` (768 chiều) lên Qdrant Cloud cho UC-03.
+5. **`travel_matrix.json`**: Ma trận thời gian (`travel_minutes`) và khoảng cách (`distance_m`) di chuyển giữa các cặp POI cùng điểm đến, đóng vai trò bộ nhớ đệm dự phòng (fallback cache 7 ngày) khi openrouteservice gặp sự cố.
+6. **`data/sources/inventory.yaml`**: Sổ cái tập trung quản lý toàn bộ URL nguồn, đơn vị xuất bản, giấy phép (`CC BY-SA 4.0`, `ODbL`, điều khoản tham khảo) và trạng thái duyệt (`approved` / `needs_review`), được kiểm tra tự động qua `scripts/validate_sources.py`.
+
+Chi tiết quy trình thêm điểm đến mới xem tại [`docs/design/data-and-sources.md`](docs/design/data-and-sources.md).
+
+---
+
+## 7. Dịch vụ Giả lập (Mocks), Bơm Lỗi (Fault Injection) & Cổng Phê duyệt
+
+Theo yêu cầu đề bài và quyết định [D-06](docs/product/decisions.md#d-06--weather-routing-và-fallback), dự án cung cấp các dịch vụ giả lập tất định trong `apps/backend/src/modules/mocks/` (tài liệu tóm tắt tại [`mocks/README.md`](mocks/README.md)):
+
+- **Fault Injection cho Thời tiết (`GET /mock/weather/forecast`)**:
+  - Hỗ trợ tham số `scenario=success|timeout|rate_limited|anomalous` và `delay_ms` để kiểm thử khả năng chịu lỗi của Planner (UC-02) và Incident Replan (UC-04).
+  - Khi nhận lỗi `504 UPSTREAM_TIMEOUT`, `429 RATE_LIMITED` hoặc dữ liệu dị thường (`precipitation_mm: -1`, `weather_code: "unknown-storm"`), tool gateway không bao giờ tự đoán thời tiết đẹp mà chuyển sang sử dụng cache hợp lệ (30 phút) hoặc trả trạng thái `unavailable`.
+- **Mock Booking & Human Approval Gate (`GET /mock/booking/search`, `POST /mock/booking/hold`, `POST /mock/booking/confirm`, `POST /mock/booking/cancel`)**:
+  - Tuyệt đối không kết nối cổng thanh toán thật hoặc OTA thật.
+  - Bước giữ chỗ (`hold_booking`) tạo `hold_id` kèm khóa chống lặp (`idempotency_key`).
+  - Bước xác nhận (`confirm_booking`) hoặc hủy (`cancel_booking`) bắt buộc phải đi qua **Human Approval Gate** (bảng `approval_records` / endpoint phê duyệt chuyến đi): người dùng xem giá hiển thị (`displayed_price_vnd`) và điều khoản trên UI, bấm xác nhận để server cấp `approval_id` ngắn hạn (10 phút, dùng một lần `single-use`). Nếu thiếu `approval_id`, sai chủ sở hữu, hết hạn hoặc giá thay đổi, giao dịch bị từ chối ngay lập tức (`403 APPROVAL_REQUIRED` / `409 Conflict`).
+
+---
+
+## 8. Đánh giá Tự động (Evals) & Ngưỡng Chất lượng (Benchmark Metrics)
+
+Thư mục `evals/` chứa bộ dữ liệu kiểm thử đánh giá năng lực agentic:
+- `evals/fixtures/`: Chứa các ca kiểm thử đầu vào (`cases.json`, `destinations.json`, `trip_requests.json`, `uc01-trip-requests.json`) gắn nhãn `case_id`, `destination_id`, `version` và `synthetic: true`.
+- `evals/gold/`: Chứa đáp án chuẩn (`evals/gold/cases.json`) **chỉ được đọc bởi trình chấm `scripts/run_eval.py`**, tuyệt đối không bao giờ được nạp vào prompt hay tool của agent.
+
+Chạy kiểm thử eval cho một case cụ thể:
+```bash
+apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-timeout
 ```
-agentic-nhom-41/
+
+### Bảng Ngưỡng Đạt Chuẩn theo Use Case (`docs/quality/evaluation.md`)
+
+| Use Case | Chỉ số đánh giá chính (Metrics) | Ngưỡng bắt buộc (Pass Thresholds) |Trace mẫu đã che dữ liệu |
+| :--- | :--- | :--- | :--- |
+| **UC-01** (Hồ sơ chuyến đi) | Schema validity · Độ chính xác ràng buộc cứng · Hỏi lại khi mâu thuẫn | `100%` hợp lệ schema (sửa ≤2 lần) · `>= 90%` đúng ràng buộc cứng (≥15 ca) · `100%` hỏi lại khi mâu thuẫn (≤3 câu/lượt) | [`docs/traces/UC-01-trip-profile.jsonl`](docs/traces/UC-01-trip-profile.jsonl) |
+| **UC-02** (Lịch trình & Validator) | Tỷ lệ qua validator · Bịa đặt giá/giờ · Rò rỉ chéo địa điểm | `>= 85%` qua toàn bộ rule trong ≤4 vòng · `0` giá/giờ bịa đặt · `0` POI/vùng hạn chế khác `destination_id` | [`docs/traces/UC-02-itinerary.jsonl`](docs/traces/UC-02-itinerary.jsonl) |
+| **UC-03** (Thuyết minh RAG) | Recall@5 · Citation hợp lệ · Báo thiếu bằng chứng · Ngôn ngữ | `Recall@5 >= 0.80` (≥30 câu) · `100%` citation hợp lệ · `100%` no-answer đúng · `100%` đúng ngôn ngữ · `0` rò rỉ địa điểm | [`docs/traces/UC-03-narration.jsonl`](docs/traces/UC-03-narration.jsonl) |
+| **UC-04** (Sự cố & Resume) | Khôi phục sau ngắt phiên · Phương án hợp lệ · Compaction summary | `100%` giữ đúng `pending_decision` sau 1–2 lần ngắt · `>= 85%` phương án qua validator (≥8 ca) · Đủ 5 mục tóm tắt nén (D-13) | [`docs/traces/UC-04-incident.jsonl`](docs/traces/UC-04-incident.jsonl) |
+| **UC-06** (Hội đồng 3 Reviewer) | Tỷ lệ phát hiện lỗi cài sẵn · Ranh giới quyền đọc · Trỏ đúng `slot_ref` | Phát hiện `>= 75%` lỗi trên ≥10 lịch trình cài lỗi · `0` quyền ghi/booking ở reviewer · `100%` `slot_ref` tồn tại | [`docs/traces/UC-06-review.jsonl`](docs/traces/UC-06-review.jsonl) |
+| **UC-07** (Ghi nhớ Sở thích) | Áp dụng đúng sở thích chuyến sau · Cô lập User A/B & Địa điểm | `>= 80%` áp dụng đúng sở thích còn hạn · `0` rò rỉ giữa User A và User B · `0` áp dụng nhầm memory `scope=destination` | [`docs/traces/UC-07-memory.jsonl`](docs/traces/UC-07-memory.jsonl) |
+
+---
+
+## 9. Giới hạn Hệ thống & Ranh giới Giải pháp (System Boundaries)
+
+1. **Phạm vi Địa điểm Cố định:** Phiên bản hiện tại chỉ bật và kiểm chứng dữ liệu cho **Đà Lạt (`da-lat`)** và **Nha Trang (`nha-trang`)**. Mọi yêu cầu tới địa điểm khác (như Bangkok, Huế, Hội An, Phú Quốc) đều được định tuyến an toàn vào nhánh `unsupported` kèm giải thích rõ ràng.
+2. **Giới hạn Gói Dịch vụ Đám mây (Free-Tier Constraints):**
+   - **Model Provider & Gemini Embedding Free Tier:** Chịu giới hạn tần suất gọi (`429 Too Many Requests`). Hệ thống xử lý bằng cơ chế tôn trọng `Retry-After`, thử lại tối đa 1 lần với timeout 10 giây, và tuyệt đối không gửi PII, dữ liệu sức khỏe hay tọa độ chính xác của du khách lên API bên ngoài.
+   - **Qdrant Cloud Free Cluster:** Cụm miễn phí (0.5 vCPU, 1 GB RAM, 4 GB disk) có thể tạm dừng (suspend) sau 1 tuần và xóa sau 4 tuần không hoạt động. Kho tài liệu gốc luôn được lưu versioned trong `data/destinations/*/corpus/` để có thể re-embed và dựng lại index bất kỳ lúc nào.
+   - **Supabase Postgres Free:** Dự án miễn phí có thể bị tạm dừng nếu không phát sinh truy vấn trong 7 ngày; khi database không kết nối được, FastAPI trả mã `503 Service Unavailable` theo envelope lỗi chuẩn `{path, timestamp, detail}`, không tự động chuyển sang database cục bộ.
+3. **Chính sách Lưu giữ & Quyền riêng tư (Retention Policy — D-08):**
+   - `trip_states`: Lưu giữ **30 ngày** từ lần cập nhật cuối (`updated_at`). Khi xóa chuyến đi, bản ghi được ẩn ngay lập tức (`deleted_at`) và xóa sạch các `trace_events` liên quan.
+   - `memory_items`: Lưu giữ **90 ngày** cho sở thích thông thường (`normal`) và **30 ngày** cho thông tin nhạy cảm (`sensitive`, bắt buộc có `consent_at`).
+   - `trace_events`: Lưu giữ **14 ngày**, chỉ ghi nhận metadata đã che mờ PII, token và tọa độ chính xác.
+   - Hàm `purge_expired_records()` chạy tự động hằng ngày lúc `03:00 UTC` qua `pg_cron` để xóa cứng dữ liệu hết hạn.
+4. **Phạm vi Phi thương mại (Non-Commercial Demo Scope):**
+   - Dự án phục vụ mục đích học thuật và trình diễn kỹ thuật trong học phần SE373.
+   - Open-Meteo Forecast API và dữ liệu OpenStreetMap / Wikipedia được sử dụng theo điều khoản phi thương mại có ghi nguồn đầy đủ.
+   - Toàn bộ chức năng đặt chỗ/hủy chỗ là giả lập (`mock-only`), không xử lý thẻ thanh toán hay giao dịch tài chính thực tế.
+
+---
+
+## 10. Cấu trúc Thư mục Repository
+
+```text
+.
+├── AGENTS.md                 # Hướng dẫn quy tắc bắt buộc cho AI Agent
+├── README.md                 # Tài liệu cài đặt, biến môi trường, lệnh D-12 và kiến trúc tổng quan
 ├── apps/
-│   ├── backend/          # FastAPI API, SQLAlchemy models, DTOs, tools, tests
-│   └── mobile/           # Expo React Native client, theme, screens, tests
+│   ├── backend/              # FastAPI API, Pydantic DTOs, SQLAlchemy models, services, agentic package, migrations, tests
+│   └── mobile/               # Ứng dụng Expo React Native, generated OpenAPI client, screens, tests
 ├── data/
-│   └── destinations/     # Manifest và dữ liệu du lịch Đà Lạt & Nha Trang
-├── docs/                 # Đặc tả SDD, quyết định kiến trúc, use case và plans
-├── evals/                # Fixtures, test cases và kết quả eval agent
-├── mocks/                # Fault injection mock cho weather và booking
+│   ├── destinations/         # Manifests, POIs, restrictions, corpus và travel matrix theo destination_id
+│   ├── sources/              # Sổ cái nguồn dữ liệu (inventory.yaml & schema kiểm tra)
+│   └── ps1.2.5-seed.yaml     # Dữ liệu hạt giống đối chiếu nguồn cho demo
+├── docs/
+│   ├── CONTENT.md            # Mục lục và lộ trình đọc tài liệu
+│   ├── DATABASE.txt          # Lược đồ tổng thể 18 bảng của toàn bộ ứng dụng
+│   ├── requirement.md        # Đề bài môn học gốc (chỉ đọc)
+│   ├── product/              # Ý tưởng, quyết định kỹ thuật (D-01..D-19), đặc tả và phân công
+│   ├── design/               # Thiết kế kiến trúc, CSDL, contracts, giao diện, RAG và an toàn
+│   ├── use-cases/            # Đặc tả chi tiết hành vi và điều kiện chấp nhận UC-01..UC-07
+│   ├── quality/              # Kế hoạch đánh giá (evaluation) và quan sát (observability)
+│   ├── plans/                # Kế hoạch triển khai chi tiết các phase P1, P2, P3
+│   └── traces/               # Các file trace JSONL mẫu đã che mờ dữ liệu nhạy cảm cho từng UC
+├── evals/
+│   ├── fixtures/             # Dữ liệu đầu vào kiểm thử tự động (cases, destinations, trip requests)
+│   └── gold/                 # Đáp án chuẩn chỉ dành riêng cho trình chấm eval runner
+├── mocks/                    # Tài liệu hợp đồng cho dịch vụ mock và fault injection
 ├── scripts/
-│   ├── check-secrets.sh  # Script quét rò rỉ credential và API key
-│   ├── run-ci.sh         # Pipeline CI runner điều phối kiểm tra chất lượng
-│   └── run-dev.sh        # Runner khởi động đồng thời backend và mobile
-└── .githooks/            # Git hook mẫu kiểm tra trước khi push (pre-push)
+│   ├── check-secrets.sh      # Quét rò rỉ secret/credential trên git index và working tree
+│   ├── run-ci.sh             # Pipeline CI: secrets → backend → mobile (--all thêm integration tests)
+│   ├── run-dev.sh            # Khởi động đồng thời FastAPI backend và Expo bundler
+│   ├── run_eval.py           # Trình chạy kiểm thử đánh giá tự động (--case-id)
+│   └── validate_sources.py   # Trình kiểm tra tính toàn vẹn của data/sources/inventory.yaml
+└── skills/
+    └── itinerary-planning/   # Skill khai báo có kiểm duyệt (SKILL.md + contract.json)
 ```

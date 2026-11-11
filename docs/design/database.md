@@ -298,6 +298,29 @@ CREATE INDEX idx_trace_events_expiry
 
 ---
 
+### 3.5. Nhóm 14 Bảng Ứng dụng Mở rộng (Migrations `0005`, `0006`, `0007` & `docs/DATABASE.txt`)
+
+Bên cạnh 4 bảng cốt lõi cho workflow tác tử (`trip_states`, `memory_items`, `approval_records`, `trace_events`), hệ thống triển khai đầy đủ 14 bảng ứng dụng (tổng cộng **18 bảng** theo `docs/DATABASE.txt`) phục vụ xác thực tự quản (D-18), hội thoại, cảnh báo/tóm tắt chuyến đi, đánh giá cộng đồng, kiểm duyệt và vận hành/audit (D-19):
+
+| Nhóm | Tên bảng | Khóa chính (PK) | Khóa ngoại (FK) & Ràng buộc chính | Chỉ mục (Indexes) & Mục đích |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Xác thực & Hồ sơ** | `users` | `user_id VARCHAR(128)` | `uq_users_email UNIQUE (email)`, `ck_users_email_normalized` (chữ thường, đã trim), `ck_users_password_hash_length` (`>= 32`), `role IN ('user','operator','admin')`, `status IN ('active','disabled','banned')` | `idx_users_email` — Tài khoản người dùng do FastAPI tự quản lý (không dùng Supabase Auth). |
+| | `user_sessions` | `session_id UUID` | `user_id -> users(user_id) ON DELETE CASCADE`, `uq_user_sessions_refresh_token_hash`, `ck_user_sessions_refresh_token_hash_length` (`>= 32`), `expires_at > created_at` | `idx_user_sessions_user_expiry`, `idx_user_sessions_expiry` — Quản lý phiên đăng nhập, xoay vòng refresh token và thu hồi phiên; tự động xóa khi `expires_at < NOW()` qua `purge_expired_records()`. |
+| | `user_profiles` | `user_id VARCHAR(128)` | `user_id -> users(user_id) ON DELETE CASCADE`, `default_budget_vnd IS NULL OR default_budget_vnd >= 0` | PK index — Hồ sơ hiển thị (`display_name`, `preferences_json`, `default_budget_vnd`, `locale`). |
+| **2. Hội thoại & Tệp** | `agent_sessions` | `agent_session_id UUID` | `user_id -> users(user_id) ON DELETE CASCADE`, `uq_agent_sessions_id_owner UNIQUE (agent_session_id, user_id)`, `ck_agent_sessions_archived` (`(status = 'archived') = (archived_at IS NOT NULL)`) | `idx_agent_sessions_user_updated`, `idx_agent_sessions_user_destination_updated` — Phiên trò chuyện với trợ lý theo `destination_id` và bản tóm tắt đã che dữ liệu nhạy cảm. |
+| | `messages` | `message_id UUID` | `fk_messages_agent_session_owner (agent_session_id, user_id) -> agent_sessions(agent_session_id, user_id) ON DELETE CASCADE` (0006), `user_id -> users(user_id)`, `role IN ('user','assistant','system','tool')` | `idx_messages_session_order (agent_session_id, created_at, message_id)` — Lưu tin nhắn, trích dẫn (`citations_json`), `metadata_json` và `run_id` theo thứ tự ổn định. |
+| | `media_files` | `media_file_id UUID` | `user_id -> users(user_id) ON DELETE CASCADE`, `message_id -> messages(message_id) ON DELETE SET NULL`, `uq_media_files_object_key`, `byte_size >= 0`, `ck_media_files_deleted` | `idx_media_files_user_created` — Lưu metadata tệp đính kèm (`object_key`, `mime_type`, `byte_size`, `purpose`). |
+| **3. Mở rộng Chuyến đi** | `trip_alerts` | `trip_alert_id UUID` | `fk_trip_alerts_trip_owner (trip_id, user_id, destination_id) -> trip_states(trip_id, user_id, destination_id) ON DELETE CASCADE` (0007), `severity IN ('info','warning','critical')`, `ck_trip_alerts_resolved` | `idx_trip_alerts_trip_created`, `idx_trip_alerts_owner_status` — Cảnh báo thời tiết/vùng hạn chế/lịch trình gắn chặt cùng chủ sở hữu và điểm đến của chuyến đi. |
+| | `trip_summaries` | `trip_id UUID` | `fk_trip_summaries_trip_owner (trip_id, user_id, destination_id) -> trip_states(trip_id, user_id, destination_id) ON DELETE CASCADE` (0007), trigger `trg_trip_summaries_version` kiểm tra `generated_from_version = trip_states.version` | `idx_trip_summaries_owner_created` — Bản chụp tóm tắt chuyến đi dẫn xuất từ `state_json` tại phiên bản xác định. |
+| **4. Cộng đồng & Kiểm duyệt** | `place_reviews` | `place_review_id UUID` | `user_id -> users(user_id) ON DELETE CASCADE`, `rating IS NULL OR rating BETWEEN 1 AND 5`, `status IN ('private','pending','public','rejected','hidden')` | `idx_place_reviews_public_lookup (destination_id, poi_id, status, created_at DESC)`, `idx_place_reviews_user_created` — Đánh giá địa điểm của du khách (luôn coi là dữ liệu không đáng tin cậy). |
+| | `review_reports` | `review_report_id UUID` | `place_review_id -> place_reviews(place_review_id) ON DELETE CASCADE`, `reporter_user_id -> users(user_id) ON DELETE CASCADE`, `uq_review_reports_review_reporter`, `reason IN ('spam','abuse','irrelevant','false_information','other')` | `idx_review_reports_status_created` — Báo cáo vi phạm trên bài đánh giá địa điểm. |
+| | `review_moderation_logs` | `review_moderation_log_id UUID` | `place_review_id -> place_reviews(place_review_id) ON DELETE CASCADE`, `moderator_user_id -> users(user_id)`, `action IN ('approve','reject','hide','restore')` | `idx_review_moderation_logs_review_created`, `idx_review_moderation_logs_moderator_created` — Nhật ký kiểm duyệt đánh giá của `operator`/`admin`. |
+| **5. Vận hành & Audit** | `operator_proposals` | `operator_proposal_id UUID` | `submitted_by_user_id -> users(user_id)`, `reviewed_by_user_id -> users(user_id)`, `status IN ('pending','approved','rejected','withdrawn')` | `idx_operator_proposals_status_created`, `idx_operator_proposals_destination_created` — Đề xuất cập nhật dữ liệu vận hành theo `destination_id`. |
+| | `audit_access_logs` | `audit_access_log_id UUID` | `outcome IN ('allowed','denied','error')`, lưu `actor_user_id`, `subject_user_id`, `action`, `resource_type`, `resource_id`, `metadata` | `idx_audit_access_logs_actor_created`, `idx_audit_access_logs_subject_created`, `idx_audit_access_logs_resource_created` — Nhật ký kiểm toán truy cập và thao tác nhạy cảm. |
+| | `system_configs` | `config_key VARCHAR(128)` | `updated_by_user_id -> users(user_id)` | PK index — Lưu cấu hình hệ thống không nhạy cảm (`value_json`, `description`); cấm lưu secret/token. |
+
+---
+
 ## 4. Đặc tả Cấu trúc JSONB (JSONB Payload Contracts)
 
 Nhằm đảm bảo các thành viên phát triển UC-01, UC-02, UC-03, UC-04, UC-06 và UC-07 đọc/ghi thống nhất mà không phát sinh bảng phụ trái với quyết định **D-15**, cấu trúc của các cột `JSONB` được chuẩn hóa như sau:
@@ -860,14 +883,28 @@ Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý t�
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15**, backend ánh xạ 4 bảng trên sang 4 Declarative Models trong `apps/backend/src/models/` (bảng dưới). Các bảng application khác trong `docs/DATABASE.txt` cũng có model tương ứng trong cùng thư mục (`UserModel`, `UserSessionModel`, `UserProfileModel`, `AgentSessionModel`, `MessageModel`, `MediaFileModel`, …):
+Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **18 bảng** trong `docs/DATABASE.txt` sang 18 Declarative Models trong `apps/backend/src/models/`:
 
-| SQLAlchemy Model | Tên bảng | Trách nhiệm chính |
-| :--- | :--- | :--- |
-| `TripStateModel` | `trip_states` | Lưu hồ sơ, lịch trình, review, tiến độ, booking, checkpoint và compaction trong `state_json`; kiểm soát phiên bản qua `version`. |
-| `MemoryItemModel` | `memory_items` | Lưu từng mục sở thích của người dùng theo `scope`, `destination_id`, `kind`, `sensitivity`, `consent_at` và `expires_at`. |
-| `ApprovalRecordModel` | `approval_records` | Lưu token phê duyệt một lần gắn chặt với `user_id`, `trip_id`, `destination_id`, `action`, `hold_id`/`booking_id`, `displayed_price_vnd` và `used_at`. |
-| `TraceEventModel` | `trace_events` | Lưu sự kiện trace append-only theo `run_id`, `trip_id`, `user_id`, `destination_id`, `node`, `event_type` và `payload`. |
+| SQLAlchemy Model | Tệp mã nguồn | Tên bảng | Trách nhiệm chính |
+| :--- | :--- | :--- | :--- |
+| `TripStateModel` | `src/models/trip_states.py` | `trip_states` | Lưu hồ sơ, lịch trình, review, tiến độ, booking, checkpoint và compaction trong `state_json`; kiểm soát phiên bản qua `version`. |
+| `MemoryItemModel` | `src/models/memory_items.py` | `memory_items` | Lưu từng mục sở thích của người dùng theo `scope`, `destination_id`, `kind`, `sensitivity`, `consent_at` và `expires_at`. |
+| `ApprovalRecordModel` | `src/models/approval_records.py` | `approval_records` | Lưu token phê duyệt một lần gắn chặt với `(trip_id, user_id, destination_id)`, `action`, `hold_id`/`booking_id`, `displayed_price_vnd` và `used_at`. |
+| `TraceEventModel` | `src/models/trace_events.py` | `trace_events` | Lưu sự kiện trace append-only theo `run_id`, `trip_id`, `user_id`, `destination_id`, `node`, `event_type` và `payload`. |
+| `UserModel` | `src/models/users.py` | `users` | Quản lý tài khoản (`user_id`, `email` chuẩn hóa, `password_hash`, `role`, `status`). |
+| `UserSessionModel` | `src/models/user_sessions.py` | `user_sessions` | Lưu phiên đăng nhập, `refresh_token_hash`, `expires_at` và `revoked_at`. |
+| `UserProfileModel` | `src/models/user_profiles.py` | `user_profiles` | Lưu thông tin hiển thị và tùy chọn mặc định của người dùng. |
+| `AgentSessionModel` | `src/models/agent_sessions.py` | `agent_sessions` | Quản lý phiên hội thoại với trợ lý theo `user_id` và `destination_id`. |
+| `MessageModel` | `src/models/messages.py` | `messages` | Lưu tin nhắn trong phiên hội thoại kèm `citations_json`, `metadata_json`, `run_id`. |
+| `MediaFileModel` | `src/models/media_files.py` | `media_files` | Lưu metadata tệp đính kèm của người dùng (`object_key`, `mime_type`, `byte_size`). |
+| `TripAlertModel` | `src/models/trip_alerts.py` | `trip_alerts` | Lưu cảnh báo chuyến đi (`info`, `warning`, `critical`) và trạng thái xử lý (`open`, `resolved`, `dismissed`). |
+| `TripSummaryModel` | `src/models/trip_summaries.py` | `trip_summaries` | Lưu bản tóm tắt chuyến đi gắn với `generated_from_version`. |
+| `PlaceReviewModel` | `src/models/place_reviews.py` | `place_reviews` | Lưu đánh giá cộng đồng theo `destination_id` và `poi_id`. |
+| `ReviewReportModel` | `src/models/review_reports.py` | `review_reports` | Lưu báo cáo vi phạm đối với bài đánh giá địa điểm. |
+| `ReviewModerationLogModel` | `src/models/review_moderation_logs.py` | `review_moderation_logs` | Lưu lịch sử kiểm duyệt (`approve`, `reject`, `hide`, `restore`) của điều hành viên. |
+| `OperatorProposalModel` | `src/models/operator_proposals.py` | `operator_proposals` | Lưu đề xuất cập nhật dữ liệu vận hành theo điểm đến. |
+| `AuditAccessLogModel` | `src/models/audit_access_logs.py` | `audit_access_logs` | Lưu nhật ký kiểm toán truy cập và thao tác quản trị (`allowed`, `denied`, `error`). |
+| `SystemConfigModel` | `src/models/system_configs.py` | `system_configs` | Lưu cấu hình hệ thống không nhạy cảm theo `config_key`. |
 
 - **Quy tắc bất biến:**
   - Endpoint FastAPI **không bao giờ** trả trực tiếp `TripStateModel`, `MemoryItemModel`, `ApprovalRecordModel` hay `TraceEventModel` ra HTTP response, mà luôn chuyển đổi sang các Pydantic Response DTO tương ứng tại `apps/backend/src/api/dtos/` (không chứa trường `user_id`).
