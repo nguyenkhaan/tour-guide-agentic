@@ -1,4 +1,7 @@
+import importlib.util
 import unittest
+
+import src.models as model_package
 
 from src.models import (
     ApprovalRecordModel,
@@ -7,6 +10,95 @@ from src.models import (
     TraceEventModel,
     TripStateModel,
 )
+
+
+EXPECTED_TABLE_COLUMNS = {
+    "users": {"user_id", "email", "password_hash", "role", "status", "created_at", "updated_at"},
+    "user_sessions": {"session_id", "user_id", "refresh_token_hash", "device_label", "created_at", "last_used_at", "expires_at", "revoked_at"},
+    "user_profiles": {"user_id", "display_name", "preferences_json", "default_budget_vnd", "locale", "created_at", "updated_at"},
+    "agent_sessions": {"agent_session_id", "user_id", "destination_id", "title", "summary", "status", "created_at", "updated_at", "archived_at"},
+    "messages": {"message_id", "agent_session_id", "user_id", "role", "content", "citations_json", "metadata_json", "run_id", "created_at"},
+    "media_files": {"media_file_id", "user_id", "message_id", "object_key", "original_filename", "mime_type", "byte_size", "purpose", "created_at", "deleted_at"},
+    "trip_states": {"trip_id", "user_id", "destination_id", "requested_destination", "title", "start_date", "end_date", "status", "version", "state_json", "created_at", "updated_at", "deleted_at", "expires_at"},
+    "memory_items": {"memory_id", "user_id", "scope", "destination_id", "kind", "sensitivity", "value", "source", "consent_at", "created_at", "updated_at", "expires_at"},
+    "approval_records": {"approval_id", "user_id", "trip_id", "destination_id", "action", "hold_id", "booking_id", "displayed_price_vnd", "idempotency_key", "status", "created_at", "expires_at", "used_at"},
+    "trace_events": {"event_id", "run_id", "trip_id", "user_id", "destination_id", "node", "event_type", "payload", "created_at", "expires_at"},
+    "trip_alerts": {"trip_alert_id", "trip_id", "user_id", "destination_id", "alert_type", "severity", "message", "source_ref", "status", "created_at", "resolved_at"},
+    "trip_summaries": {"trip_id", "user_id", "destination_id", "summary", "generated_from_version", "created_at"},
+    "place_reviews": {"place_review_id", "user_id", "destination_id", "poi_id", "rating", "body", "status", "created_at", "updated_at"},
+    "review_reports": {"review_report_id", "place_review_id", "reporter_user_id", "reason", "detail", "status", "created_at", "resolved_at"},
+    "review_moderation_logs": {"review_moderation_log_id", "place_review_id", "moderator_user_id", "action", "reason", "created_at"},
+    "operator_proposals": {"operator_proposal_id", "submitted_by_user_id", "destination_id", "proposal_type", "payload", "rationale", "status", "reviewed_by_user_id", "created_at", "reviewed_at"},
+    "audit_access_logs": {"audit_access_log_id", "actor_user_id", "subject_user_id", "action", "resource_type", "resource_id", "outcome", "metadata", "created_at"},
+    "system_configs": {"config_key", "value_json", "description", "updated_by_user_id", "updated_at"},
+}
+
+EXPECTED_ENUMS = {
+    "UserRole": {"user", "operator", "admin"},
+    "UserStatus": {"active", "disabled", "banned"},
+    "AgentSessionStatus": {"active", "archived"},
+    "MessageRole": {"user", "assistant", "system", "tool"},
+    "TripStateStatus": {"draft", "planned", "in_progress", "completed", "cancelled"},
+    "MemoryScope": {"global", "destination"},
+    "MemorySensitivity": {"normal", "sensitive"},
+    "MemoryKind": {"dietary_allergy", "food_preference", "pace", "mobility", "visited_poi", "general_note"},
+    "ApprovalAction": {"confirm", "cancel"},
+    "ApprovalStatus": {"pending", "consumed", "expired", "revoked"},
+    "TraceEventType": {"workflow_step", "model_call", "tool_call", "skill_call", "validator_run", "review_finding", "approval_decision", "checkpoint", "compaction", "guardrail", "error"},
+    "TripAlertSeverity": {"info", "warning", "critical"},
+    "TripAlertStatus": {"open", "resolved", "dismissed"},
+    "PlaceReviewStatus": {"private", "pending", "public", "rejected", "hidden"},
+    "ReviewReportReason": {"spam", "abuse", "irrelevant", "false_information", "other"},
+    "ReviewReportStatus": {"open", "reviewing", "resolved", "rejected"},
+    "ReviewModerationAction": {"approve", "reject", "hide", "restore"},
+    "OperatorProposalStatus": {"pending", "approved", "rejected", "withdrawn"},
+    "AuditOutcome": {"allowed", "denied", "error"},
+}
+
+EXPECTED_PRIMARY_KEYS = {
+    "users": "user_id",
+    "user_sessions": "session_id",
+    "user_profiles": "user_id",
+    "agent_sessions": "agent_session_id",
+    "messages": "message_id",
+    "media_files": "media_file_id",
+    "trip_states": "trip_id",
+    "memory_items": "memory_id",
+    "approval_records": "approval_id",
+    "trace_events": "event_id",
+    "trip_alerts": "trip_alert_id",
+    "trip_summaries": "trip_id",
+    "place_reviews": "place_review_id",
+    "review_reports": "review_report_id",
+    "review_moderation_logs": "review_moderation_log_id",
+    "operator_proposals": "operator_proposal_id",
+    "audit_access_logs": "audit_access_log_id",
+    "system_configs": "config_key",
+}
+
+EXPECTED_FOREIGN_KEYS = {
+    ("user_sessions", "user_id"): ("users.user_id", "CASCADE"),
+    ("user_profiles", "user_id"): ("users.user_id", "CASCADE"),
+    ("agent_sessions", "user_id"): ("users.user_id", "CASCADE"),
+    ("messages", "agent_session_id"): ("agent_sessions.agent_session_id", "CASCADE"),
+    ("messages", "user_id"): ("users.user_id", "CASCADE"),
+    ("media_files", "user_id"): ("users.user_id", "CASCADE"),
+    ("media_files", "message_id"): ("messages.message_id", "SET NULL"),
+    ("approval_records", "trip_id"): ("trip_states.trip_id", "CASCADE"),
+    ("trip_alerts", "trip_id"): ("trip_states.trip_id", "CASCADE"),
+    ("trip_summaries", "trip_id"): ("trip_states.trip_id", "CASCADE"),
+    ("place_reviews", "user_id"): ("users.user_id", "CASCADE"),
+    ("review_reports", "place_review_id"): ("place_reviews.place_review_id", "CASCADE"),
+    ("review_reports", "reporter_user_id"): ("users.user_id", "CASCADE"),
+    ("review_moderation_logs", "place_review_id"): (
+        "place_reviews.place_review_id",
+        "CASCADE",
+    ),
+    ("review_moderation_logs", "moderator_user_id"): ("users.user_id", None),
+    ("operator_proposals", "submitted_by_user_id"): ("users.user_id", None),
+    ("operator_proposals", "reviewed_by_user_id"): ("users.user_id", None),
+    ("system_configs", "updated_by_user_id"): ("users.user_id", None),
+}
 
 
 def constraint_names(table) -> set[str]:
@@ -18,11 +110,44 @@ def index_names(table) -> set[str]:
 
 
 class ModelMetadataTestCase(unittest.TestCase):
-    def test_exactly_the_four_core_mvp_tables_are_mapped(self) -> None:
-        self.assertEqual(
-            set(Base.metadata.tables),
-            {"trip_states", "memory_items", "approval_records", "trace_events"},
-        )
+    def require_table(self, table_name: str):
+        self.assertIn(table_name, Base.metadata.tables)
+        return Base.metadata.tables[table_name]
+
+    def test_all_approved_tables_and_columns_are_mapped(self) -> None:
+        self.assertEqual(set(Base.metadata.tables), set(EXPECTED_TABLE_COLUMNS))
+        for table_name, expected_columns in EXPECTED_TABLE_COLUMNS.items():
+            with self.subTest(table=table_name):
+                table = self.require_table(table_name)
+                self.assertEqual({column.name for column in table.columns}, expected_columns)
+
+    def test_model_files_use_plural_table_names(self) -> None:
+        for module_name in ["base_model", *EXPECTED_TABLE_COLUMNS]:
+            with self.subTest(module=module_name):
+                self.assertIsNotNone(importlib.util.find_spec(f"src.models.{module_name}"))
+
+    def test_base_model_exports_all_database_enums(self) -> None:
+        for enum_name, expected_values in EXPECTED_ENUMS.items():
+            with self.subTest(enum=enum_name):
+                self.assertTrue(hasattr(model_package, enum_name))
+                enum_type = getattr(model_package, enum_name)
+                self.assertEqual({member.value for member in enum_type}, expected_values)
+
+    def test_primary_keys_match_database_document(self) -> None:
+        for table_name, expected_column in EXPECTED_PRIMARY_KEYS.items():
+            with self.subTest(table=table_name):
+                table = self.require_table(table_name)
+                self.assertEqual([column.name for column in table.primary_key], [expected_column])
+
+    def test_foreign_keys_match_database_document(self) -> None:
+        actual = {}
+        for table in Base.metadata.tables.values():
+            for foreign_key in table.foreign_keys:
+                actual[(table.name, foreign_key.parent.name)] = (
+                    foreign_key.target_fullname,
+                    foreign_key.ondelete,
+                )
+        self.assertEqual(actual, EXPECTED_FOREIGN_KEYS)
 
     def test_trip_state_columns_match_the_design(self) -> None:
         columns = {column.name for column in TripStateModel.__table__.columns}
@@ -93,6 +218,63 @@ class ModelMetadataTestCase(unittest.TestCase):
         table = TraceEventModel.__table__
         self.assertIn("ck_trace_event_type", constraint_names(table))
         self.assertIn("idx_trace_events_expiry", index_names(table))
+
+    def test_new_table_checks_cover_bounded_values(self) -> None:
+        expected = {
+            "users": {"ck_users_role", "ck_users_status"},
+            "user_profiles": {"ck_user_profiles_budget"},
+            "agent_sessions": {"ck_agent_sessions_status"},
+            "messages": {"ck_messages_role"},
+            "media_files": {"ck_media_files_byte_size"},
+            "trip_alerts": {"ck_trip_alerts_severity", "ck_trip_alerts_status"},
+            "trip_summaries": {"ck_trip_summaries_version"},
+            "place_reviews": {"ck_place_reviews_rating", "ck_place_reviews_status"},
+            "review_reports": {"ck_review_reports_reason", "ck_review_reports_status"},
+            "review_moderation_logs": {"ck_review_moderation_logs_action"},
+            "operator_proposals": {"ck_operator_proposals_status"},
+            "audit_access_logs": {"ck_audit_access_logs_outcome"},
+        }
+        for table_name, expected_names in expected.items():
+            with self.subTest(table=table_name):
+                self.assertLessEqual(
+                    expected_names,
+                    constraint_names(self.require_table(table_name)),
+                )
+
+    def test_new_table_indexes_match_database_document(self) -> None:
+        expected = {
+            "users": {"idx_users_email"},
+            "user_sessions": {"idx_user_sessions_user_expiry", "idx_user_sessions_expiry"},
+            "agent_sessions": {
+                "idx_agent_sessions_user_updated",
+                "idx_agent_sessions_user_destination_updated",
+            },
+            "messages": {"idx_messages_session_created", "idx_messages_user_created"},
+            "media_files": {"idx_media_files_user_created"},
+            "trip_alerts": {"idx_trip_alerts_trip_created", "idx_trip_alerts_owner_status"},
+            "trip_summaries": {"idx_trip_summaries_owner_created"},
+            "place_reviews": {
+                "idx_place_reviews_public_lookup",
+                "idx_place_reviews_user_created",
+            },
+            "review_reports": {"idx_review_reports_status_created"},
+            "review_moderation_logs": {
+                "idx_review_moderation_logs_review_created",
+                "idx_review_moderation_logs_moderator_created",
+            },
+            "operator_proposals": {
+                "idx_operator_proposals_status_created",
+                "idx_operator_proposals_destination_created",
+            },
+            "audit_access_logs": {
+                "idx_audit_access_logs_actor_created",
+                "idx_audit_access_logs_subject_created",
+                "idx_audit_access_logs_resource_created",
+            },
+        }
+        for table_name, expected_names in expected.items():
+            with self.subTest(table=table_name):
+                self.assertLessEqual(expected_names, index_names(self.require_table(table_name)))
 
     def test_expiration_defaults_match_retention_ttls(self) -> None:
         expected_ttls = {

@@ -5,7 +5,7 @@ from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, String, 
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.models.base import Base
+from src.models.base_model import Base
 
 
 class TripStateModel(Base):
