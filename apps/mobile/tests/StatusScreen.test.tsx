@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
+import { getApiBaseUrl } from "../src/config/environment";
 import { StatusScreen } from "../src/features/status/StatusScreen";
 import React from "react";
 
@@ -8,6 +9,18 @@ const healthyApi = {
   getLiveness: jest.fn().mockResolvedValue({ status: "ok", message: "Cloudian 💙 Cloud" }),
   getSession: jest.fn().mockResolvedValue({ user_id: "local-test-user" })
 };
+
+describe("getApiBaseUrl", () => {
+  it("allows private LAN IPv4 addresses over HTTP for physical device development", () => {
+    expect(getApiBaseUrl("http://192.168.100.107:4000/")).toBe("http://192.168.100.107:4000");
+  });
+
+  it("rejects non-local HTTP hosts", () => {
+    expect(() => getApiBaseUrl("http://example.com:4000")).toThrow(
+      "EXPO_PUBLIC_API_BASE_URL must use HTTPS outside local development"
+    );
+  });
+});
 
 describe("StatusScreen", () => {
   it("shows loading before either health request has settled", () => {
