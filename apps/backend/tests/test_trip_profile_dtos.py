@@ -1,5 +1,7 @@
+import json
 import unittest
 from datetime import UTC, date, datetime
+from pathlib import Path
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -425,6 +427,41 @@ class TripProfileDtoTests(unittest.TestCase):
             CreateMessageRequest.model_validate(
                 {"content": "Xin chào", "user_id": "spoofed-user"}
             )
+
+    def test_trip_request_fixtures_and_gold_constraints_are_isolated_and_valid(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        fixtures_path = repo_root / "evals" / "fixtures" / "trip_requests.json"
+        gold_path = repo_root / "evals" / "gold" / "trip_requests.json"
+
+        fixtures_doc = json.loads(fixtures_path.read_text(encoding="utf-8"))
+        gold_doc = json.loads(gold_path.read_text(encoding="utf-8"))
+
+        cases = fixtures_doc["cases"]
+        gold_cases = gold_doc["cases"]
+
+        self.assertGreaterEqual(len(cases), 15)
+        p1_gate_cases = [case for case in cases if case.get("p1_gate") is True]
+        self.assertGreaterEqual(len(p1_gate_cases), 10)
+
+        allowed_fixture_keys = {"case_id", "version", "synthetic", "p1_gate", "input"}
+        forbidden_gold_keys = {"gold_constraints", "expected", "assertions", "route"}
+
+        for case in cases:
+            case_id = case["case_id"]
+            self.assertNotIn("uc01", case_id)
+            self.assertTrue(case.get("synthetic") is True)
+            self.assertEqual(set(case.keys()), allowed_fixture_keys)
+            self.assertTrue(forbidden_gold_keys.isdisjoint(case.keys()))
+            self.assertTrue(forbidden_gold_keys.isdisjoint(case["input"].keys()))
+
+            req = CreateTripProfileRequest.model_validate(case["input"])
+            self.assertTrue(bool(req.request_text.strip()))
+
+            self.assertIn(case_id, gold_cases)
+            gold_entry = gold_cases[case_id]
+            self.assertTrue(gold_entry.get("synthetic") is True)
+            gold_profile = TripProfile.model_validate(gold_entry["gold_constraints"])
+            self.assertIn(gold_profile.route, {"plan", "ask_user", "unsupported"})
 
 
 if __name__ == "__main__":
