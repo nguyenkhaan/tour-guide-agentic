@@ -30,6 +30,9 @@ class ApprovalRecordModel(Base):
             ondelete="CASCADE",
             name="fk_approval_trip",
         ),
+        ForeignKeyConstraint(
+            ["user_id"], ["users.user_id"], ondelete="CASCADE", name="fk_approval_records_user"
+        ),
         UniqueConstraint("user_id", "idempotency_key", name="uq_approval_idempotency"),
         CheckConstraint("action IN ('confirm', 'cancel')", name="ck_approval_action"),
         CheckConstraint(

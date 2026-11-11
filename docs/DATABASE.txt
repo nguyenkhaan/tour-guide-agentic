@@ -141,6 +141,12 @@ Table users {
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
 
+  checks {
+    `email = lower(btrim(email)) AND char_length(email) >= 3 AND position('@' IN email) > 1` [name: 'ck_users_email_normalized', note: '0006; cùng uq_users_email tạo unique không phân biệt hoa thường']
+    `char_length(password_hash) >= 32` [name: 'ck_users_password_hash_length', note: '0006; chặn lưu plaintext ngắn']
+    `updated_at >= created_at` [name: 'ck_users_timestamps']
+  }
+
   indexes {
     email
   }
@@ -156,10 +162,20 @@ Table user_sessions {
   expires_at timestamptz [not null]
   revoked_at timestamptz
 
+  checks {
+    `char_length(refresh_token_hash) >= 32` [name: 'ck_user_sessions_refresh_token_hash_length']
+    `expires_at > created_at` [name: 'ck_user_sessions_expiry']
+    `revoked_at IS NULL OR revoked_at >= created_at` [name: 'ck_user_sessions_revoked']
+    `last_used_at IS NULL OR last_used_at >= created_at` [name: 'ck_user_sessions_last_used']
+  }
+
   indexes {
     (user_id, expires_at)
     expires_at
   }
+
+  // Retention: purge_expired_records() xóa session có expires_at < now (0006).
+  // Session đã revoke được giữ tới expires_at; không đặt TTL riêng.
 }
 
 Table user_profiles {
@@ -189,7 +205,12 @@ Table agent_sessions {
   updated_at timestamptz [not null]
   archived_at timestamptz
 
+  checks {
+    `(status = 'archived') = (archived_at IS NOT NULL)` [name: 'ck_agent_sessions_archived']
+  }
+
   indexes {
+    (agent_session_id, user_id) [unique, name: 'uq_agent_sessions_id_owner', note: 'đích của FK owner từ messages']
     (user_id, updated_at [desc])
     (user_id, destination_id, updated_at [desc])
   }
@@ -207,7 +228,7 @@ Table messages {
   created_at timestamptz [not null]
 
   indexes {
-    (agent_session_id, created_at)
+    (agent_session_id, created_at, message_id) [name: 'idx_messages_session_order', note: 'thứ tự ổn định: ORDER BY created_at, message_id']
     (user_id, created_at [desc])
   }
 }
@@ -226,6 +247,7 @@ Table media_files {
 
   checks {
     `byte_size >= 0`
+    `deleted_at IS NULL OR deleted_at >= created_at` [name: 'ck_media_files_deleted']
   }
 
   indexes {
@@ -481,10 +503,14 @@ Table system_configs {
 Ref: user_sessions.user_id > users.user_id [delete: cascade]
 Ref: user_profiles.user_id - users.user_id [delete: cascade]
 Ref: agent_sessions.user_id > users.user_id [delete: cascade]
-Ref: messages.agent_session_id > agent_sessions.agent_session_id [delete: cascade]
+Ref: messages.(agent_session_id, user_id) > agent_sessions.(agent_session_id, user_id) [delete: cascade] // 0006: message cùng owner với session
 Ref: messages.user_id > users.user_id [delete: cascade]
 Ref: media_files.user_id > users.user_id [delete: cascade]
 Ref: media_files.message_id > messages.message_id [delete: set null]
+Ref: trip_states.user_id > users.user_id [delete: cascade] // 0006
+Ref: memory_items.user_id > users.user_id [delete: cascade] // 0006
+Ref: approval_records.user_id > users.user_id [delete: cascade] // 0006
+Ref: trace_events.user_id > users.user_id [delete: cascade] // 0006; NULL cho trace hệ thống
 Ref: approval_records.trip_id > trip_states.trip_id [delete: cascade]
 Ref: trip_alerts.trip_id > trip_states.trip_id [delete: cascade]
 Ref: trip_summaries.trip_id - trip_states.trip_id [delete: cascade]

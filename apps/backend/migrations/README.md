@@ -12,6 +12,12 @@ Migration tracking is recorded automatically in the `schema_migrations` table (`
 | `0002_supabase_rls_cron` | `0002_supabase_rls_cron.sql` | `0002_supabase_rls_cron.down.sql` | RLS policies (`auth.uid()`) and the daily `pg_cron` purge job | Supabase Postgres |
 | `0003_supabase_test_isolation` | `0003_supabase_test_isolation.sql` | `0003_supabase_test_isolation.down.sql` | Schema `integration_test` and role `app_test_role` for isolated tests | Supabase Postgres |
 | `0004_empty_migration` | `0004_empty_migration.sql` | `0004_empty_migration.down.sql` | Empty migration verifying upgrade/downgrade capability (PS1.1.4) | Supabase Postgres |
+| `0005_application_schema` | `0005_application_schema.sql` | `0005_application_schema.down.sql` | 14 application tables (`users` … `system_configs`); drops the 0002 `auth.uid()` policies and disables RLS on the four P1 tables (D-18); revokes table privileges from `anon`/`authenticated`. Rollback drops only the 14 new tables and does not restore the policies | Any PostgreSQL 15+ (role revoke needs Supabase roles) |
+| `0006_auth_conversation_hardening` | `0006_auth_conversation_hardening.sql` | `0006_auth_conversation_hardening.down.sql` | PS1.3.2: normalized email check, hash-length checks, session lifetime checks, same-owner `messages` FK, stable message order index, owner FK `user_id → users` on the four P1 tables, `purge_expired_records()` also deletes expired `user_sessions`, revokes Data API roles (`anon`, `authenticated`, `service_role`) on tables, function and default privileges. Rollback removes only these constraints/indexes, restores the 0001 purge function and does not re-grant privileges | Any PostgreSQL 15+ (role revoke skipped when roles do not exist) |
+
+`0002_supabase_rls_cron` policies use `auth.uid()` and are superseded by `0005` (D-18): FastAPI is the only database client and owner filters are enforced in service code. The `pg_cron` schedule from `0002` stays valid and calls the `purge_expired_records()` defined by `0006`.
+
+`0006` aborts with a readable error when `trip_states`, `memory_items`, `approval_records` or `trace_events` contain a `user_id` that does not exist in `users` (for example, rows written with a development JWT before the auth tables existed). Remove or reassign those rows first; the migration never deletes them itself.
 
 ## Migration CLI Runner (`scripts/migrate.py`)
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKeyConstraint, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,6 +15,9 @@ class MemoryItemModel(Base):
     __tablename__ = "memory_items"
 
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.user_id"], ondelete="CASCADE", name="fk_memory_items_user"
+        ),
         CheckConstraint(
             "(scope = 'global' AND destination_id IS NULL) OR "
             "(scope = 'destination' AND destination_id IS NOT NULL)",

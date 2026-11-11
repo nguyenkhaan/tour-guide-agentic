@@ -1,5 +1,6 @@
 import unittest
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
 import jwt
 from sqlalchemy import text
@@ -14,6 +15,22 @@ from sqlalchemy.pool import NullPool
 from src.app import app
 from src.core.setting import get_settings
 from src.db import build_connect_args, get_db, normalize_database_url
+
+# Synthetic stand-ins for stored hashes; real hashing belongs to the auth service.
+SYNTHETIC_PASSWORD_HASH = "synthetic-password-hash-" + "0" * 40
+SYNTHETIC_REFRESH_HASH_PREFIX = "synthetic-refresh-hash-"
+TEST_SCHEMA_TABLES = (
+    "users",
+    "user_sessions",
+    "user_profiles",
+    "agent_sessions",
+    "messages",
+    "media_files",
+    "trace_events",
+    "approval_records",
+    "memory_items",
+    "trip_states",
+)
 
 
 class IsolatedSupabaseIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
@@ -59,16 +76,9 @@ class IsolatedSupabaseIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
         # Safety Gate: check current schema before executing any truncate or writes
         async with self.test_engine.connect() as conn:
             await self._verify_schema_safety(conn)
-            # Truncate all 4 test tables in the isolated schema between test runs
-            await conn.execute(
-                text(
-                    f"TRUNCATE TABLE {self.expected_schema}.trace_events, "
-                    f"{self.expected_schema}.approval_records, "
-                    f"{self.expected_schema}.memory_items, "
-                    f"{self.expected_schema}.trip_states "
-                    "RESTART IDENTITY CASCADE;"
-                )
-            )
+            # Truncate the P1 and P1.3 tables in the isolated schema between tests
+            qualified = ", ".join(f"{self.expected_schema}.{t}" for t in TEST_SCHEMA_TABLES)
+            await conn.execute(text(f"TRUNCATE TABLE {qualified} RESTART IDENTITY CASCADE;"))
             await conn.commit()
 
         self.test_sessionmaker = async_sessionmaker(self.test_engine, expire_on_commit=False)
@@ -91,6 +101,27 @@ class IsolatedSupabaseIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
         if self.test_engine is not None:
             await self.test_engine.dispose()
             self.test_engine = None
+
+    async def create_test_users(self, *user_ids: str) -> None:
+        """Insert owner rows; every user table has an FK to users (0006)."""
+        if not self.test_sessionmaker:
+            raise RuntimeError("test_sessionmaker is not initialized")
+        now = datetime.now(UTC)
+        async with self.test_sessionmaker() as session:
+            for user_id in user_ids:
+                await session.execute(
+                    text(
+                        "INSERT INTO users (user_id, email, password_hash, created_at, updated_at) "
+                        "VALUES (:uid, :email, :hash, :now, :now)"
+                    ),
+                    {
+                        "uid": user_id,
+                        "email": f"{user_id}@example.test",
+                        "hash": SYNTHETIC_PASSWORD_HASH,
+                        "now": now,
+                    },
+                )
+            await session.commit()
 
     def create_test_jwt(self, user_id: str) -> str:
         """Create a signed JWT token with sub claim for test user identity."""

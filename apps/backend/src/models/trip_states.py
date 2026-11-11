@@ -1,7 +1,16 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, String, text
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,6 +28,9 @@ class TripStateModel(Base):
     __tablename__ = "trip_states"
 
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.user_id"], ondelete="CASCADE", name="fk_trip_states_user"
+        ),
         CheckConstraint(
             "end_date IS NULL OR start_date IS NULL OR "
             "(end_date >= start_date AND (end_date - start_date) <= 4)",

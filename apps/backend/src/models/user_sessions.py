@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,6 +11,18 @@ from src.models.base_model import Base
 class UserSessionModel(Base):
     __tablename__ = "user_sessions"
     __table_args__ = (
+        CheckConstraint(
+            "char_length(refresh_token_hash) >= 32",
+            name="ck_user_sessions_refresh_token_hash_length",
+        ),
+        CheckConstraint("expires_at > created_at", name="ck_user_sessions_expiry"),
+        CheckConstraint(
+            "revoked_at IS NULL OR revoked_at >= created_at", name="ck_user_sessions_revoked"
+        ),
+        CheckConstraint(
+            "last_used_at IS NULL OR last_used_at >= created_at",
+            name="ck_user_sessions_last_used",
+        ),
         Index("idx_user_sessions_user_expiry", "user_id", "expires_at"),
         Index("idx_user_sessions_expiry", "expires_at"),
     )

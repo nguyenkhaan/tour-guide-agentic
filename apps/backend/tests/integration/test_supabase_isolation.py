@@ -14,6 +14,7 @@ from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 
 class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
     async def test_trip_state_owner_version_and_expiry_defaults(self) -> None:
+        await self.create_test_users("ps125-test-owner")
         async with self.test_sessionmaker() as session:
             result = await session.execute(
                 text(
@@ -58,6 +59,7 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         session_factory = self.test_sessionmaker
         user_alpha = f"user-alpha-{uuid.uuid4().hex[:8]}"
         user_beta = f"user-beta-{uuid.uuid4().hex[:8]}"
+        await self.create_test_users(user_alpha, user_beta)
 
         async with session_factory() as session:
             trip_a = TripStateModel(
@@ -139,6 +141,7 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         """
         session_factory = self.test_sessionmaker
         user = f"user-dest-{uuid.uuid4().hex[:8]}"
+        await self.create_test_users(user)
 
         async with session_factory() as session:
             trip_dalat = TripStateModel(
@@ -192,6 +195,7 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         """
         session_factory = self.test_sessionmaker
         user = f"user-occ-{uuid.uuid4().hex[:8]}"
+        await self.create_test_users(user)
         trip_id = uuid.uuid4()
 
         async with session_factory() as session:
@@ -244,6 +248,7 @@ class SupabaseIsolationIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         """
         session_factory = self.test_sessionmaker
         user = f"user-retention-{uuid.uuid4().hex[:8]}"
+        await self.create_test_users(user)
 
         async with session_factory() as session:
             # Trip soft-deleted 2 days ago

@@ -24,13 +24,13 @@ The project uses a managed **Supabase Postgres** instance (PostgreSQL 15+) for s
      DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true
      ```
 
-2. Apply the schema migrations (see `migrations/README.md`):
+2. Apply the schema migrations with the tracked runner (see `migrations/README.md`):
    ```sh
-   export $(grep -v '^#' .env | xargs)
-   psql "$DATABASE_URL" -f migrations/0001_init.sql
-   psql "$DATABASE_URL" -f migrations/0002_supabase_rls_cron.sql
+   uv run python scripts/migrate.py status
+   uv run python scripts/migrate.py upgrade
    ```
-   *(Alternatively, execute the SQL statements in the Supabase Dashboard **SQL Editor**).*
+   `0002`'s `auth.uid()` policies are removed again by `0005` (D-18); `0006` aborts
+   with a readable error if P1 tables hold rows whose `user_id` is missing from `users`.
 
 ## Database Architecture
 
@@ -90,6 +90,7 @@ uv run python -m unittest tests.test_app tests.test_db tests.test_models tests.t
 uv run python -m unittest discover -s tests/integration -t . -p "test_*.py" -v
 
 # Setup / migrate isolated test schema and role on Supabase shared dev
+# (replays 0001, 0005, 0006 into integration_test; re-runs apply only missing versions)
 uv run python scripts/setup_test_db.py
 ```
 

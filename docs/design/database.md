@@ -1,6 +1,6 @@
 # Thiết kế Cơ sở Dữ liệu (Database Design — MVP Specification)
 
-> Tài liệu này đặc tả chi tiết kiến trúc lưu trữ, lược đồ quan hệ (DDL), cấu trúc JSONB, ràng buộc toàn vẹn, chỉ mục (indexes), kiểm soát đồng thời (OCC), chính sách phân quyền (RLS), quy trình dọn dẹp dữ liệu (retention purge) và ma trận độ phủ Use Case / User Story / Unit & Integration Test cho cơ sở dữ liệu quan hệ của hệ thống **Tour Guide Agent (MVP)**.
+> Tài liệu này đặc tả chi tiết kiến trúc lưu trữ, lược đồ quan hệ (DDL), cấu trúc JSONB, ràng buộc toàn vẹn, chỉ mục (indexes), kiểm soát đồng thời (OCC), quyền truy cập database (D-18), quy trình dọn dẹp dữ liệu (retention purge) và ma trận độ phủ Use Case / User Story / Unit & Integration Test cho cơ sở dữ liệu quan hệ của hệ thống **Tour Guide Agent (MVP)**.
 
 ---
 
@@ -25,10 +25,12 @@
 4. **Cô lập dữ liệu theo Chủ sở hữu và Địa điểm (Data & Destination Isolation — D-09, D-14):**
    - Mọi bảng đều gắn `user_id` lấy trực tiếp từ claim `sub` của JWT đã được FastAPI xác thực. Tuyệt đối không tin cậy `user_id` từ body hoặc query params của client.
    - Mọi truy vấn đọc/ghi đều phải lọc đồng thời theo `user_id` (owner filter) và `destination_id` (khi đã xác định điểm đến).
+   - Từ migration `0006_auth_conversation_hardening`, `user_id` của cả bốn bảng là foreign key tới `users(user_id)` với `ON DELETE CASCADE` (kiểu vẫn là `VARCHAR(128)` khớp JWT `sub`). `trace_events.user_id` vẫn cho phép `NULL` với trace hệ thống. Lược đồ đầy đủ của các bảng application (`users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` …) nằm ở `docs/DATABASE.txt` và migration `0005`/`0006`.
 5. **Chính sách lưu giữ & xóa dữ liệu (Retention Policy — D-08):**
    - `trip_states`: TTL **30 ngày** kể từ `updated_at`. Khi người dùng xóa chuyến đi trên ứng dụng: đánh dấu soft-delete (`deleted_at = NOW()`) để ẩn ngay lập tức khỏi mọi truy vấn, đồng thời xóa các `trace_events` gắn với chuyến đi đó để không lưu lại payload cá nhân; sau đó job định kỳ hard-delete bản ghi chuyến đi.
    - `memory_items`: TTL **90 ngày** đối với sở thích thông thường (`sensitivity = 'normal'`); **30 ngày** đối với dữ liệu nhạy cảm (`sensitivity = 'sensitive'`, bắt buộc có `consent_at`). Nếu người dùng từ chối consent, dữ liệu nhạy cảm chỉ dùng tạm trong phiên (in-memory), không ghi xuống DB.
    - `approval_records`: Hiệu lực ngắn hạn (**10 phút** cho trạng thái `pending`), chỉ dùng một lần duy nhất (`single-use`). Các bản ghi đã dùng/thu hồi (`consumed`, `revoked`) giữ tối đa **30 ngày** để đối soát hoặc xóa cascade theo chuyến đi.
+   - `user_sessions`: không có TTL riêng; hàm purge xóa session có `expires_at < NOW()` (kể cả session đã revoke, được giữ tới khi hết hạn để phát hiện refresh-token reuse). Các bảng application khác (`agent_sessions`, `messages`, `media_files`, …) chưa có quyết định retention nên **không** bị purge tự động.
    - `trace_events`: TTL **14 ngày**. Toàn bộ PII, tọa độ chính xác của người dùng, dữ liệu sức khỏe, approval token thô và secret phải được che mờ (redacted) hoặc làm thô tới mức thành phố trước khi `INSERT`.
 
 ---
@@ -779,13 +781,15 @@ RETURNS TABLE(
     purged_trips INT,
     purged_memories INT,
     purged_approvals INT,
-    purged_traces INT
+    purged_traces INT,
+    purged_sessions INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_trips INT;
     v_memories INT;
     v_approvals INT;
     v_traces INT;
+    v_sessions INT;
 BEGIN
     -- 1. Xóa các trace_events đã quá hạn 14 ngày HOẶC gắn với chuyến đi đã soft-delete / hết hạn
     DELETE FROM trace_events te
@@ -817,10 +821,17 @@ BEGIN
        OR (status IN ('consumed', 'revoked') AND created_at < p_now - INTERVAL '30 days');
     GET DIAGNOSTICS v_approvals = ROW_COUNT;
 
-    RETURN QUERY SELECT v_trips, v_memories, v_approvals, v_traces;
+    -- 5. Xóa phiên đăng nhập đã hết hạn (kể cả đã revoke); không đặt TTL mới
+    DELETE FROM user_sessions
+    WHERE expires_at < p_now;
+    GET DIAGNOSTICS v_sessions = ROW_COUNT;
+
+    RETURN QUERY SELECT v_trips, v_memories, v_approvals, v_traces, v_sessions;
 END;
 $$;
 ```
+
+Phiên bản trên do migration `0006_auth_conversation_hardening` tạo (bản `0001_init` chỉ có bốn cột kết quả). Hàm chỉ được thực thi bởi role sở hữu của FastAPI; quyền `EXECUTE` đã bị thu hồi khỏi `PUBLIC`, `anon`, `authenticated` và `service_role`.
 
 *Cấu hình `pg_cron` trên Supabase (chạy vào 03:00 UTC mỗi ngày):*
 ```sql
@@ -833,42 +844,23 @@ SELECT cron.schedule(
 
 ---
 
-## 8. Chính sách Bảo vệ Dữ liệu (Row Level Security — RLS)
+## 8. Quyền truy cập Database (D-18 — không dùng Supabase Auth/RLS `auth.uid()`)
 
-Mặc dù toàn bộ kết nối database trong kiến trúc MVP đi qua FastAPI Backend bằng connection string phía server, RLS vẫn được bật trên cả 4 bảng như một lớp phòng thủ theo chiều sâu (Defense-in-Depth) nhằm chặn mọi truy cập trái phép từ Supabase PostgREST / Data API công khai:
+Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý tài khoản, refresh token và JWT, nên không có danh tính Supabase nào để policy `auth.uid()` so khớp. Vì vậy:
 
-```sql
-ALTER TABLE trip_states ENABLE ROW LEVEL SECURITY;
-ALTER TABLE memory_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE approval_records ENABLE ROW LEVEL SECURITY;
-ALTER TABLE trace_events ENABLE ROW LEVEL SECURITY;
+1. **Không dùng `auth.uid()` hoặc policy Supabase Auth.** Bốn policy `*_owner_isolation` của migration `0002_supabase_rls_cron` đã bị xóa bởi `0005_application_schema`, và RLS trên `trip_states`, `memory_items`, `approval_records`, `trace_events` đã được tắt. Không thêm lại các policy này.
+2. **Thu hồi Data API / public role.** `0005` thu hồi quyền trên 18 bảng khỏi `anon`, `authenticated`; `0006_auth_conversation_hardening` thu hồi thêm khỏi `service_role`, trên bảng `schema_migrations`, quyền `EXECUTE` của `purge_expired_records()` (kể cả từ `PUBLIC`) và `ALTER DEFAULT PRIVILEGES` cho bảng/sequence/function tạo sau trong cùng schema. Supabase PostgREST/Data API vì thế không đọc/ghi được bảng nào của ứng dụng.
+3. **Chỉ role database của FastAPI truy cập.** FastAPI kết nối bằng `DATABASE_URL` với role sở hữu bảng. Owner isolation được thực thi trong service code: mọi `SELECT`/`UPDATE`/`DELETE` gắn `user_id` lấy từ JWT `sub` (và `destination_id` khi có), không lấy từ body/query.
+4. **Ràng buộc toàn vẹn thay cho policy.** Foreign key owner (`user_id → users.user_id`) trên mọi bảng người dùng, FK ghép `messages(agent_session_id, user_id) → agent_sessions(agent_session_id, user_id)` để message không thể thuộc session của user khác, và check constraint cho email chuẩn hóa, độ dài hash, thời hạn session.
+5. **Kiểm thử.** Integration test chạy trên schema `integration_test` với role `app_test_role` (migration `0003`), không có quyền ghi vào `public`.
 
-CREATE POLICY "trip_states_owner_isolation"
-ON trip_states FOR ALL
-USING (auth.uid()::text = user_id)
-WITH CHECK (auth.uid()::text = user_id);
-
-CREATE POLICY "memory_items_owner_isolation"
-ON memory_items FOR ALL
-USING (auth.uid()::text = user_id)
-WITH CHECK (auth.uid()::text = user_id);
-
-CREATE POLICY "approval_records_owner_isolation"
-ON approval_records FOR ALL
-USING (auth.uid()::text = user_id)
-WITH CHECK (auth.uid()::text = user_id);
-
-CREATE POLICY "trace_events_owner_isolation"
-ON trace_events FOR ALL
-USING (auth.uid()::text = user_id)
-WITH CHECK (auth.uid()::text = user_id);
-```
+> D-04 yêu cầu bật RLS cho mọi database API có thể bị gọi trực tiếp. Sau `0005`/`0006` không còn role Data API nào có quyền trên bảng, nên không có đường gọi trực tiếp; nếu sau này cấp lại quyền cho bất kỳ role ngoài FastAPI, phải bật RLS (không dùng `auth.uid()`) và ghi quyết định mới trước.
 
 ---
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15**, backend ánh xạ trực tiếp 4 bảng trên sang 4 Declarative Models trong `apps/backend/src/models/`:
+Theo quyết định **D-15**, backend ánh xạ 4 bảng trên sang 4 Declarative Models trong `apps/backend/src/models/` (bảng dưới). Các bảng application khác trong `docs/DATABASE.txt` cũng có model tương ứng trong cùng thư mục (`UserModel`, `UserSessionModel`, `UserProfileModel`, `AgentSessionModel`, `MessageModel`, `MediaFileModel`, …):
 
 | SQLAlchemy Model | Tên bảng | Trách nhiệm chính |
 | :--- | :--- | :--- |
@@ -885,6 +877,7 @@ Theo quyết định **D-15**, backend ánh xạ trực tiếp 4 bảng trên sa
     3. Bắn `409 Conflict` khi cập nhật `trip_states` với `version` cũ (OCC stale version).
     4. Từ chối `confirm_booking` / `cancel_booking` khi thiếu `approval_id`, sai giá, hết hạn hoặc dùng lại lần 2.
     5. Gọi `SELECT * FROM purge_expired_records(:fixed_future_time)` để xác minh xóa đúng các bản ghi hết hạn.
+    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng bằng `0001`, `0005`, `0006`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
 
 ---
 
