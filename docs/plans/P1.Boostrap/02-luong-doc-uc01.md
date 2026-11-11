@@ -98,7 +98,8 @@ Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn gia
 
 [Bằng chứng demo API → harness](../../reports/PS1.2.6-api-harness-demo.md) ghi lệnh
 chạy và kết quả integration test trên schema cô lập. Mục liên kết message qua API
-hội thoại vẫn mở vì thuộc P1.3.
+hội thoại vẫn mở; PS1.2.3 cũng yêu cầu API tối thiểu và lưu message cùng `run_id`,
+PS1.3.4 sở hữu API hội thoại đầy đủ.
 
 - [x] Tạo luồng demo harness sau khi profile hợp lệ, dùng fixture của `destination_id` đã chọn để gọi `search_poi` và `get_weather_forecast`.
 - [x] Nạp `itinerary-planning` từ skill allowlist và ghi event `skill_name`, `skill_version`.

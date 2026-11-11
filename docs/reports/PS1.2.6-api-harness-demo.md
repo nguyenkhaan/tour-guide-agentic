@@ -37,5 +37,7 @@ Chạy từ `apps/backend`:
   được áp dụng sau `0005` trên schema test, bật lại bốn policy RLS cũ. Đã bỏ
   policy và tắt RLS **chỉ trên `integration_test`** theo D-18/`0005`; schema
   `public` không bị thay đổi.
-- Mục liên kết `agent_session_id` qua API và `messages` trong kế hoạch còn chờ
-  API hội thoại thuộc P1.3. Bài demo B không giả lập một endpoint hội thoại.
+- Mục liên kết `agent_session_id` qua API và `messages` trong PS1.2.6 còn mở.
+  PS1.2.3 đã yêu cầu API session/message tối thiểu và lưu user/assistant message
+  cùng `run_id`; PS1.3.4 sở hữu API hội thoại đầy đủ. Bài demo B không giả lập
+  endpoint hội thoại hoặc coi mục này là đã kiểm chứng.
