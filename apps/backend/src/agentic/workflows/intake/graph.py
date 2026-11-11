@@ -10,6 +10,7 @@ from src.agentic.workflows.intake.nodes.extract_profile import (
     redact_intake_message,
 )
 from src.agentic.workflows.intake.nodes.route_profile import next_after_extract, route_profile
+from src.api.dtos.trip_profile import TripProfile
 
 
 class IntakeAgent:
@@ -22,9 +23,24 @@ class IntakeAgent:
         graph.add_edge("route_profile", END)
         self._graph = graph.compile()
 
-    async def collect(self, user_message: str) -> IntakeResult:
+    async def collect(
+        self,
+        user_message: str,
+        *,
+        selected_destination_id: str | None = None,
+        requested_destination: str | None = None,
+        preferred_language: str | None = None,
+        previous_profile: TripProfile | None = None,
+    ) -> IntakeResult:
         state = await self._graph.ainvoke(
-            {"redacted_message": redact_intake_message(user_message), "repair_attempts": 0}
+            {
+                "redacted_message": redact_intake_message(user_message),
+                "repair_attempts": 0,
+                "selected_destination_id": selected_destination_id,
+                "requested_destination": requested_destination,
+                "preferred_language": preferred_language,
+                "previous_profile": previous_profile,
+            }
         )
         return state["result"]
 

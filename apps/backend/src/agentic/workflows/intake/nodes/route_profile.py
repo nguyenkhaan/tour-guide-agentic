@@ -2,9 +2,49 @@
 from langgraph.graph import END
 
 from src.agentic.state.intake import IntakeState
-from src.agentic.workflows.intake.contract import IntakeResult
+from src.agentic.workflows.intake.contract import IntakeResult, TripProfileExtraction
 from src.agentic.workflows.intake.nodes.extract_profile import MAX_SCHEMA_REPAIRS
 from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
+
+
+def merge_extraction(state: IntakeState) -> TripProfileExtraction:
+    extraction = state["extraction"]
+    previous = state.get("previous_profile")
+    selected = state.get("selected_destination_id")
+    requested = state.get("requested_destination")
+    language = state.get("preferred_language")
+    values = extraction.model_dump()
+    if previous is not None:
+        old = previous.model_dump()
+        for key in (
+            "requested_destination",
+            "start_date",
+            "end_date",
+            "travelers",
+            "pace",
+            "language",
+        ):
+            if values[key] is None:
+                values[key] = old[key]
+        if values["destination_id"] is None and extraction.requested_destination is None:
+            values["destination_id"] = old["destination_id"]
+        if values["budget_vnd"]["total"] is None:
+            values["budget_vnd"]["total"] = old["budget_vnd"]["total"]
+        for key in ("interests", "hard_constraints"):
+            if not values[key]:
+                values[key] = old[key]
+    if (
+        selected is not None
+        and requested is None
+        and values["destination_id"] is None
+        and values["requested_destination"] is None
+    ):
+        values["destination_id"] = selected
+    if requested is not None and values["requested_destination"] is None:
+        values["requested_destination"] = requested
+    if language is not None:
+        values["language"] = language
+    return TripProfileExtraction.model_validate(values)
 
 
 def next_after_extract(state: IntakeState) -> str:
@@ -20,7 +60,7 @@ def next_after_extract(state: IntakeState) -> str:
 async def route_profile(state: IntakeState) -> dict[str, IntakeResult]:
     if "extraction" not in state:
         return {"result": IntakeResult(profile=None, error=state["error"])}
-    profile, questions = build_trip_profile(state["extraction"])
+    profile, questions = build_trip_profile(merge_extraction(state))
     return {"result": IntakeResult(profile=profile, questions=questions)}
 
 

@@ -104,9 +104,9 @@ class TraceEvent(BaseModel):
     event_id: UUID = Field(default_factory=uuid4)
     parent_event_id: UUID | None = None
     run_id: UUID
-    trip_id: UUID
+    trip_id: UUID | None = None
     user_id: str = Field(min_length=1, max_length=128)
-    destination_id: str = Field(min_length=1, max_length=64)
+    destination_id: str | None = Field(default=None, min_length=1, max_length=64)
     node: str = Field(min_length=1, max_length=64)
     event_type: TraceEventType
     payload: TracePayload

@@ -25,3 +25,5 @@
 
 Schema invalid hoặc model timeout trả trạng thái có thể thử lại, không tự chuyển `plan`. UI phải cho sửa profile trước khi lập lịch. UC-02 chỉ nhận profile có `route=plan` và đã qua schema.
 
+API bắt đầu bằng `POST /api/trips` và cập nhật bằng `PATCH /api/trips/{trip_id}/profile`; cả hai yêu cầu JWT. Backend lưu profile vào `trip_states.state_json`, trả version để mobile gửi `expected_version` khi cập nhật. Mỗi lượt có `run_id` riêng; trace input chỉ ghi trạng thái đã che dữ liệu, model call, schema validation, route và lỗi, không lưu prompt hay request text thô. Nếu extraction lỗi, trạng thái trip trước đó giữ nguyên; trace lỗi vẫn được lưu.
+

@@ -39,6 +39,9 @@ class AgentToolRegistry:
         context: AuthenticatedRunContext,
     ) -> tuple[StructuredTool, ...]:
         self._validate_context(context)
+        destination_id = context.destination_id
+        if destination_id is None:
+            raise ToolError("invalid_data", "tool_registry")
 
         async def search_poi(
             query: str = "",
@@ -48,7 +51,7 @@ class AgentToolRegistry:
         ) -> SearchPoiOutput:
             result = await self._poi(
                 SearchPoiRequest(
-                    destination_id=context.destination_id,
+                    destination_id=destination_id,
                     query=query,
                     category=category,
                     tags=tags,
@@ -59,14 +62,14 @@ class AgentToolRegistry:
                 validated = SearchPoiOutput.model_validate(result.model_dump())
             except (AttributeError, ValidationError):
                 raise ToolError("invalid_data", "search_poi") from None
-            if validated.destination_id != context.destination_id:
+            if validated.destination_id != destination_id:
                 raise ToolError("invalid_data", "search_poi")
             return validated
 
         async def get_weather_forecast(date: date) -> WeatherForecastOutput:
             result = await self._weather(
                 WeatherForecastRequest(
-                    destination_id=context.destination_id,
+                    destination_id=destination_id,
                     date=date,
                 )
             )
@@ -74,7 +77,7 @@ class AgentToolRegistry:
                 validated = WeatherForecastOutput.model_validate(result.model_dump())
             except (AttributeError, ValidationError):
                 raise ToolError("invalid_data", "get_weather_forecast") from None
-            if validated.destination_id != context.destination_id:
+            if validated.destination_id != destination_id:
                 raise ToolError("invalid_data", "get_weather_forecast")
             return validated
 
@@ -112,6 +115,8 @@ class AgentToolRegistry:
     def _validate_context(self, context: AuthenticatedRunContext) -> None:
         if context.actor not in READ_ACTORS:
             raise ToolError("permission_denied", "tool_registry")
+        if context.destination_id is None:
+            raise ToolError("invalid_data", "tool_registry")
         try:
             self._destinations.get(context.destination_id)
         except ValueError:
