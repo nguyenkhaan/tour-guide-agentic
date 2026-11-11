@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi import HTTPException
 
 from scripts.check_db import main as check_db_main
-from src.configs.setting import Settings
+from src.core.setting import Settings
 from src.db import (
     build_connect_args,
     check_database_connection,
@@ -87,7 +87,7 @@ class BuildConnectArgsTestCase(unittest.TestCase):
             )
 
     def test_settings_includes_test_database_fields(self) -> None:
-        from src.configs.setting import get_settings
+        from src.core.setting import get_settings
 
         with patch.dict(
             os.environ,

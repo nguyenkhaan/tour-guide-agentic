@@ -3,8 +3,8 @@ from datetime import date
 
 from pydantic import ValidationError
 
+from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.workflows.langgraph.intake_state import TripProfileExtraction
 
 
 class TripProfileTests(unittest.TestCase):

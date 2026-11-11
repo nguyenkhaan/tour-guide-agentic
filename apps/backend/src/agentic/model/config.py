@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+# Đọc và kiểm tra cấu hình provider/model agent từ biến môi trường backend.
+from dataclasses import dataclass, field
 
-from src.configs.setting import (
+from src.core.setting import (
     AGENT_API_KEY,
     AGENT_MAX_OUTPUT_TOKENS,
     AGENT_MAX_RETRIES,
@@ -16,7 +17,7 @@ from src.configs.setting import (
 class AgentModelConfig:
     provider: str
     model: str
-    api_key: str
+    api_key: str = field(repr=False)
     timeout_ms: int
     max_retries: int
     temperature: float
@@ -53,3 +54,6 @@ def get_agent_model_config() -> AgentModelConfig:
         temperature=AGENT_TEMPERATURE,
         max_output_tokens=AGENT_MAX_OUTPUT_TOKENS,
     )
+
+
+## Kết quả: đổi provider/model/key chỉ cần sửa .env; API key không xuất hiện trong repr hoặc log.

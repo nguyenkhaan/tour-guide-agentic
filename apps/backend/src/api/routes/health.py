@@ -11,9 +11,9 @@ from src.api.dtos.health import (
     LivenessResponse,
     ReadinessResponse,
 )
-from src.configs.setting import get_settings
+from src.core.qdrant import check_qdrant_connection
+from src.core.setting import get_settings
 from src.db import check_database_connection, get_engine
-from src.tools.qdrant import check_qdrant_connection
 
 router = APIRouter(prefix="/health", tags=["health"])
 

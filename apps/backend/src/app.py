@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from src.api.routes.destinations import router as destinations_router
 from src.api.routes.health import router as health_router
-from src.configs.setting import get_settings
+from src.core.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
 from src.modules.mocks.mock_router import router as mock_router
 

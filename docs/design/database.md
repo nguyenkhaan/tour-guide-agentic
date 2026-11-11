@@ -476,8 +476,8 @@ Mỗi bản ghi `memory_items` lưu cấu trúc JSONB tương ứng với `kind`
   "skill_name": "itinerary-planning",
   "skill_version": "1.0.0",
   "usage": {
-    "provider": "google-gemini",
-    "model": "gemini-3.1-flash-lite",
+    "provider": "openrouter",
+    "model": "openrouter/free",
     "model_config_version": "v1",
     "operation": "generate",
     "prompt_tokens": 1240,

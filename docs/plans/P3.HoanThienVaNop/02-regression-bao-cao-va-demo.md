@@ -45,7 +45,7 @@
 - [ ] Chạy E2E UC-01 → UC-02 → UC-06 trên một trip và UC-03/UC-04/UC-07 trên cùng user.
 - [ ] Chạy một luồng đầy đủ cho Đà Lạt, một luồng đầy đủ cho Nha Trang và case đổi địa điểm tạo trip mới.
 - [ ] Chạy E2E user A/B cho trip, memory và trace.
-- [ ] Chạy lỗi Gemini, Qdrant, Supabase, weather, routing và mock booking; UI phải giữ trạng thái an toàn.
+- [ ] Chạy lỗi model provider, Gemini Embedding, Qdrant, Supabase, weather, routing và mock booking; UI phải giữ trạng thái an toàn.
 - [ ] Chạy changed-price approval và retry/resume để xác nhận không lặp side effect.
 - [ ] Ghi API/data/build version vào kết quả E2E và chặn release nếu contract drift.
 - [ ] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
@@ -68,7 +68,7 @@
 
 - [ ] Chạy E2E sáu UC trên thiết bị/emulator mục tiêu với cả Đà Lạt và Nha Trang.
 - [ ] Chạy luồng từ chối quyền vị trí nhưng vẫn lập lịch và chọn POI narration thủ công được.
-- [ ] Chạy luồng mạng lỗi cho Gemini, Qdrant, Supabase, weather và routing.
+- [ ] Chạy luồng mạng lỗi cho model provider, Gemini Embedding, Qdrant, Supabase, weather và routing.
 - [ ] Chạy luồng hold/approval/confirm và changed-price re-approval.
 - [ ] Kiểm attribution bản đồ và nguồn dữ liệu trên UI.
 - [ ] Chạy secret scan, dependency audit và scanner dữ liệu nhạy cảm.

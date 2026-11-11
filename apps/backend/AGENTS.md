@@ -1,45 +1,107 @@
 # Backend Agent Guide
 
-This guide applies to `apps/backend/` and supplements the repository-level `AGENTS.md`.
+Applies to `apps/backend/`. Extends the root `AGENTS.md`; every rule there still applies.
 
-## Runtime and Commands
+## 1. Layout
 
-- Use Python 3.12, `pyproject.toml`, and the committed `uv.lock`.
-- Run the API from `apps/backend/` with `uv run python main.py`.
-- Run the current backend suite with `uv run python -m unittest discover -s tests -v`.
-- These are verified component commands, not the final root-level D-12 contract. Re-run them after relevant changes.
+```text
+apps/backend/
+├── main.py                      # uvicorn entry point (port 4000)
+├── pyproject.toml, uv.lock      # Python 3.12 dependencies (locked)
+├── .env.example                 # variable names only; real values in .env (never committed)
+├── migrations/                  # versioned SQL: NNNN_name.sql + NNNN_name.down.sql, README
+├── scripts/                     # operational CLIs (see Commands)
+├── src/
+│   ├── app.py                   # FastAPI app, routers, error envelope, CORS
+│   ├── db.py                    # async engine, session factory, get_db() (one AsyncSession per request)
+│   ├── error_models.py          # shared HTTP error envelope {path, timestamp, detail}
+│   ├── core/
+│   │   ├── setting.py           # all environment configuration (incl. AGENT_*, SUPPORTED_PROVIDERS)
+│   │   ├── qdrant.py            # Qdrant client factory and redacted health check
+│   │   └── migrations.py        # migration runner used by scripts/migrate.py
+│   ├── api/
+│   │   ├── routes/              # HTTP routes (/api prefix): health, destinations
+│   │   └── dtos/                # Pydantic request/response DTOs
+│   ├── modules/
+│   │   ├── auth/                # self-managed auth: router, service, dependencies, DTOs; JWT sub → user_id
+│   │   └── mocks/               # mock weather/booking router + fixture registry for fault injection and evals
+│   ├── models/                  # SQLAlchemy mappings (classes end in Model)
+│   ├── services/                # deterministic business services (DestinationRegistry, retention)
+│   └── agentic/                 # everything agentic, inside this deployment
+│       ├── model/               # LangChain multi-provider factory, config, structured-output parsing
+│       ├── runtime/             # AuthenticatedRunContext, AgentRuntime, error mapping, model_call helper
+│       ├── state/               # LangGraph state schemas per workflow
+│       ├── workflows/
+│       │   ├── harness/         # P1 harness graph: load_skill → prepare_facts → generate_result
+│       │   └── intake/          # UC-01 graph: extract_profile ⇄ repair → route_profile
+│       ├── tools/               # read-only agent tools: search_poi, get_weather_forecast, shared HTTP client, registry
+│       ├── skills/              # skill registry (allowlist + checker) and runner
+│       ├── trace/               # trace events, payload allowlist, recorder, database sink
+│       └── memory/              # placeholder boundary for UC-07 read-only memory
+└── tests/                       # unit tests (offline); tests/integration/ needs TEST_DATABASE_URL
+```
 
-## Architecture
+## 2. Layering rules
 
-- Application endpoints use the `/api` prefix. The documented liveness contract is `GET /api/health/liveness` returning `{ "status": "ok", "message": "Cloudian 💙 Cloud" }` without authentication.
-- The six graded use cases are agentic evaluation slices, not the complete backend surface. Implement every approved application capability through a real FastAPI route/DTO/service/persistence flow even when it has no UC number.
-- FastAPI owns self-managed registration, login, refresh/logout, JWT issuance and verification. Supabase is PostgreSQL only; do not use Supabase Auth or `auth.uid()` as the application identity source.
-- Put LangGraph graphs, state schemas, nodes, routing and checkpoint adapters under `src/workflows/langgraph/`. Keep them in this backend deployment; do not introduce a top-level `ai/` service.
-- Only agentic/model workflows go through LangGraph. Authentication, CRUD, permission checks, deterministic validators, approval gates, retention and audit remain ordinary FastAPI/service code.
-- Put HTTP routing and auth dependencies in `src/api/routes/`, Pydantic request/response DTOs in `src/api/dtos/`, SQLAlchemy mappings in `src/models/`, business logic in `src/services/`, orchestration in `src/workflows/`, external clients in `src/tools/`, configuration in `src/core/config/`, and session setup in `src/db.py`.
-- Use explicit API DTO names such as `CreateTripRequest` and `TripProfileResponse`. Persistence classes end in `Model`. Never return a SQLAlchemy model from an endpoint.
-- Do not add a domain or repository layer. Services and workflows receive the request-scoped `AsyncSession` and query directly.
-- `get_db()` creates and closes one `AsyncSession` per request. Never share a global session or keep a transaction open while waiting for user input.
-- Keep deterministic validation, citation checks, permission checks, and approval gates in code rather than delegating them to a model.
+- Routes handle HTTP and auth dependencies only; services hold business logic; agentic workflows hold model orchestration. No domain or repository layer: services and workflows receive the request-scoped `AsyncSession` and query directly.
+- `src/modules/` contains application business modules. Each module has exactly four files: `<module>_service.py` (a class that implements business rules), `<module>_dto.py` (request DTO classes), `<module>_router.py` (the FastAPI `APIRouter`), and `<module>_dependency.py` (dependency-injection providers). Keep module-specific code inside its module rather than scattering it across shared folders.
+- Name DTOs explicitly (`CreateTripRequest`, `TripProfileResponse`); persistence classes end in `Model`. Never return a SQLAlchemy model from an endpoint.
+- `get_db()` opens and closes one session per request. Never share a global session or hold a transaction open while waiting for user input or a LangGraph interrupt.
+- FastAPI owns registration, login, refresh/logout, JWT issuance and verification. Supabase is PostgreSQL only; never use Supabase Auth or `auth.uid()` as identity.
+- Schema changes are new migration pairs (`.sql` + `.down.sql`); never edit an applied migration. Shared schema/DTO changes are reviewed by the shared-contract owner and the affected UC owner (D-10).
 
-## Authentication and Data Isolation
+## 3. Agentic rules (`src/agentic/`)
 
-- Validate the JWT and use `sub` as the immutable `user_id` for authorization.
-- Do not accept ownership from request bodies or query parameters. Apply owner filters to every state, memory, trace, and approval operation.
-- Validate `destination_id` through the registry and include it in database queries, RAG filters, cache keys, traces, and eval records.
-- Use versioned state updates, bounded workflow loops, transactions, and idempotency keys for write operations.
+- Only model/agent workflows run through LangGraph. Authentication, CRUD, permission checks, validators, approval gates, retention and audit stay ordinary service code.
+- Graphs are fixed and bounded: explicit nodes and edges, loop limits from the spec (≤ 2 schema repairs, ≤ 4 planner rounds, ≤ 2 review rounds). Graph state holds serializable public facts only: never a session, API key, raw prompt, raw provider payload or raw model output.
+- Build one `AgentRuntime` per request with `create_agent_runtime(context=..., session=...)`. `AuthenticatedRunContext` carries `user_id` (from JWT `sub`), `trip_id`, `run_id`, `destination_id` and `actor`; it is never built from client input.
+- Tools come from `AgentToolRegistry.for_context(context)`. The agent-visible argument schema never contains `destination_id`, `user_id`, actor, trip or approval fields; the server injects them and validates tool output. Only allowlisted read tools exist; reviewers never get write, booking or memory-write tools.
+- Call models only through `LangChainModelFactory` (or `runtime.model`) and `invoke_structured_model(...)`. Never import a provider SDK in a workflow. Output is a Pydantic schema; invalid output becomes `ToolError("invalid_data")`, never a guessed value.
+- Provider, model and key come from `.env` only (`AGENT_MODEL_PROVIDER` ∈ `SUPPORTED_PROVIDERS`, `AGENT_MODEL`, `AGENT_API_KEY`). Switching provider/model must not require code changes. `openrouter/free` and other routers are dev-only; eval/release runs pin one model slug and record it.
+- Retry and timeout: SDK retries are disabled; `with_transient_retry` retries at most `AGENT_MAX_RETRIES` (0 or 1) times and only for timeout, connection, 429 or 5xx; each attempt is cut at `AGENT_TIMEOUT_MS`.
+- Trace every model, tool and skill call through `TraceRecorder`; payloads pass the `TracePayload` allowlist. Denied tools/skills record a `guardrail` event. The database sink never commits; the caller owns the transaction.
+- Skills are loaded only through `SkillRegistry` from `skills/` (allowlist + section/executable-content checker).
 
-## External Services and Secrets
+## 4. Authentication and data isolation
 
-- Secrets belong only in backend environment variables or the CI secret store. Keep `.env.example` value-free.
-- External calls use an allowlist, typed input/output, a 10-second timeout, at most one transient retry, and explicit error codes such as `timeout`, `unavailable`, `invalid_data`, `permission_denied`, and `conflict`.
-- Send only public licensed corpus data to Qdrant/Gemini; remove personal data, precise coordinates, health data, tokens, and private memory first.
-- Preserve old state on tool failure. Never replace missing data with zero, an empty string, or a plausible guess.
+- Get `user_id` only from the auth dependency in `src/modules/auth/` (validated JWT `sub`) and pass it into services and `AuthenticatedRunContext`; DTOs never carry an owner field.
+- Validate `destination_id` through `DestinationRegistry` and include it in every query, RAG filter, cache key, trace and eval record. Apply owner filters to every state, memory, trace and approval operation.
+- Use versioned state updates, transactions and idempotency keys for writes. On tool failure, keep the previous state.
 
-## Tests and Completion
+## 5. External services and configuration
 
-- Add unit tests for DTOs, validators, permissions, and pure logic; add integration tests for route-service-workflow-tool-state boundaries.
-- Override `get_db()` with an isolated session in database tests. Unit tests must not call shared cloud services.
-- Test authentication failure, cross-user access, cross-destination access, rollback/conflict behavior, and approval rejection where applicable.
-- For API changes, verify response DTOs, the shared error envelope, OpenAPI, and contract tests together.
-- Do not report completion without fresh test output. Run the relevant eval set when workflow, RAG, safety, or user-visible agent behavior changes.
+- Allowed callers: only this backend calls Supabase, the model provider, Gemini embeddings, Qdrant, Open-Meteo and openrouteservice. HTTP tools use the endpoint allowlist in `src/agentic/tools/shared/http_client.py`, a 10-second timeout and at most one transient retry, with error codes `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`.
+- Send only public licensed data or redacted inputs to the model provider, embedding API and Qdrant: no personal data, precise coordinates, health data, tokens or private memory.
+- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `OPENROUTESERVICE_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
+
+## 6. Commands
+
+Run from `apps/backend/`.
+
+| Purpose | Command |
+| --- | --- |
+| Install | `uv sync --locked` |
+| Format (check / fix) | `uv run --locked ruff format --check .` · `uv run --locked ruff format .` |
+| Lint (check / fix) | `uv run --locked ruff check .` · `uv run --locked ruff check --fix .` |
+| Type check | `uv run --locked mypy --explicit-package-bases src` |
+| Unit tests | `uv run --locked python -m unittest discover -s tests -v` |
+| One test module | `uv run --locked python -m unittest tests.test_agentic_harness_graph -v` |
+| Integration tests (isolated Supabase schema) | `uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
+| Start API (`http://127.0.0.1:4000`, liveness `GET /api/health/liveness`) | `uv run python main.py` |
+| Harness smoke with real model and tools (needs `AGENT_API_KEY`) | `uv run python scripts/smoke_harness.py [--destination da-lat] [--date YYYY-MM-DD]` |
+| Migrations | `uv run python scripts/migrate.py status` · `upgrade [--target NNNN_name]` · `downgrade --steps 1` |
+| Connectivity checks | `uv run python scripts/check_db.py` · `uv run python scripts/check_qdrant.py` |
+| Create isolated test schema/role | `uv run python scripts/setup_test_db.py` |
+| Retention purge | `uv run python scripts/run_retention.py` |
+| Export OpenAPI for mobile | `uv run python scripts/export_openapi.py ../mobile/openapi.json` (normally via `bun run api:generate`) |
+
+Before claiming completion run format check, lint, mypy and unit tests; the CI list lives in `../../scripts/run-ci.sh`. A new test module must also be added there.
+
+## 7. Tests and completion
+
+- Unit tests cover DTOs, validators, permissions and pure logic; integration tests cover route → service → workflow → tool → state boundaries.
+- Unit tests never call shared cloud services: use fakes for the model (`RunnableLambda`), tools and trace sink. Database tests override `get_db()` with an isolated session.
+- Test authentication failure, cross-user access, cross-destination access, rollback/conflict and approval rejection wherever they apply.
+- For API changes verify response DTOs, the error envelope, OpenAPI and contract tests together, then regenerate the mobile client.
+- Use obviously fake values in tests through named constants (for example `SYNTHETIC_MODEL_CREDENTIAL`); a literal assigned to `*_API_KEY`, `*_SECRET_KEY` or `*_TOKEN` fails `check-secrets.sh`.
+- Report completion only with fresh test output. Run the relevant eval set or `scripts/smoke_harness.py` when workflow, RAG, safety or user-visible agent behaviour changes.

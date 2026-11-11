@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Tour Guide Agent
 
-> **Phạm vi bắt buộc:** sáu UC là các lát cắt agentic dùng để chấm, không phải toàn bộ backlog application. Mỗi phase phải đồng thời duy trì các năng lực nền và nghiệp vụ đã được duyệt mà luồng người dùng phụ thuộc vào, kể cả khi chúng không có mã UC. Mọi chức năng mobile cần API FastAPI/OpenAPI/generated client thật. Workflow agentic dùng LangGraph tại `apps/backend/src/workflows/langgraph/`; không tạo top-level `ai/`, và không ép auth/CRUD/validator deterministic chạy qua graph.
+> **Phạm vi bắt buộc:** sáu UC là các lát cắt agentic dùng để chấm, không phải toàn bộ backlog application. Mỗi phase phải đồng thời duy trì các năng lực nền và nghiệp vụ đã được duyệt mà luồng người dùng phụ thuộc vào, kể cả khi chúng không có mã UC. Mọi chức năng mobile cần API FastAPI/OpenAPI/generated client thật. Workflow agentic dùng LangGraph tại `apps/backend/src/agentic/`; không tạo top-level `ai/`, và không ép auth/CRUD/validator deterministic chạy qua graph.
 
 Bộ kế hoạch này chia dự án thành 3 giai đoạn lớn theo `docs/phase-plan.md`. Mỗi file là một phase con có thể giao cho nhóm thực hiện và kiểm tra độc lập.
 
@@ -84,7 +84,7 @@ P3.2 full-application E2E + regression + release
 - Sáu use case phải hoàn thành là UC-01, UC-02, UC-03, UC-04, UC-06 và UC-07.
 - Backend dùng Python 3.12 + FastAPI; frontend dùng React Native + TypeScript.
 - Backend dùng Pydantic request/response DTO, SQLAlchemy database model và `AsyncSession` theo từng request; service/workflow truy vấn trực tiếp qua biến `db` được inject.
-- Chỉ FastAPI gọi Gemini, Qdrant, Supabase, Open-Meteo và openrouteservice. Không đưa secret vào ứng dụng React Native.
+- Chỉ FastAPI gọi model provider đã cấu hình, Gemini Embedding, Qdrant, Supabase, Open-Meteo và openrouteservice. Không đưa secret vào ứng dụng React Native.
 - Dữ liệu thiếu phải để `null` và có trạng thái “chưa xác minh”; không dùng giá trị đoán để vượt validator.
 - Mọi thay đổi state hoặc booking phải kiểm quyền theo `user_id` lấy từ JWT; không tin `user_id` từ request body.
 - Mỗi task phải có test phù hợp và trace đủ để giải thích kết quả.
@@ -104,9 +104,15 @@ P3.2 full-application E2E + regression + release
 │   │   │   │   └── dtos/
 │   │   │   ├── models/
 │   │   │   ├── services/
-│   │   │   ├── workflows/
-│   │   │   │   └── langgraph/
-│   │   │   ├── tools/
+│   │   │   ├── agentic/
+│   │   │   │   ├── model/
+│   │   │   │   ├── state/
+│   │   │   │   ├── workflows/
+│   │   │   │   ├── tools/
+│   │   │   │   ├── skills/
+│   │   │   │   └── trace/
+│   │   │   ├── modules/
+│   │   │   │   └── mocks/
 │   │   │   ├── core/
 │   │   │   └── db.py
 │   │   ├── migrations/
@@ -134,9 +140,11 @@ P3.2 full-application E2E + regression + release
 | `apps/backend/src/api/dtos/`     | Pydantic request/response DTO, tool error và schema sinh OpenAPI               |
 | `apps/backend/src/models/`       | SQLAlchemy model ánh xạ các bảng cần lưu                                      |
 | `apps/backend/src/services/`     | Nghiệp vụ và truy vấn database trực tiếp bằng session được inject              |
-| `apps/backend/src/workflows/`    | Điều phối nghiệp vụ/agentic dùng chung trong FastAPI backend                    |
-| `apps/backend/src/workflows/langgraph/` | Graph, state và node LangGraph cho các luồng agentic; không chứa API route hoặc ORM model |
-| `apps/backend/src/tools/`        | Tool registry và client dịch vụ ngoài                                         |
+| `apps/backend/src/agentic/workflows/` | Graph và node LangGraph cho các luồng agentic; không chứa API route hoặc ORM model |
+| `apps/backend/src/agentic/state/` | State schema của graph, không phải ORM model                                  |
+| `apps/backend/src/agentic/tools/`, `skills/`, `trace/`, `model/` | Tool registry, skill registry/runner, trace và lớp model LangChain multi-provider |
+| `apps/backend/src/core/`         | Cấu hình (`setting.py`), Qdrant client (`qdrant.py`) và migration helper       |
+| `apps/backend/src/modules/mocks/` | Mock router/weather và registry fixture chỉ dành cho mock/eval               |
 | `apps/backend/src/db.py`         | Async engine, session factory và dependency `get_db()`                         |
 | `apps/backend/migrations/`       | Migration versioned cho 18 bảng trong `docs/DATABASE.txt`, triển khai theo phase |
 | `apps/backend/tests/`            | Unit, contract và integration test Python                                     |

@@ -1,7 +1,9 @@
+# Gắn correlation fields đã xác thực và chuyển sự kiện đến trace sink.
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from time import perf_counter
 from typing import Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.trace.events import (
@@ -34,10 +36,15 @@ class TraceRecorder:
         status: TraceStatus,
         parent_event_id: UUID | None = None,
         metadata: Mapping[str, object] | None = None,
+        event_id: UUID | None = None,
+        started_at: datetime | None = None,
     ) -> UUID:
+        """Record one event; ``event_id``/``started_at`` let a parent span keep its start order."""
         duration_ms = (perf_counter() - started) * 1000
 
         event = TraceEvent(
+            event_id=event_id or uuid4(),
+            timestamp=started_at or datetime.now(UTC),
             run_id=self._context.run_id,
             trip_id=self._context.trip_id,
             user_id=self._context.user_id,

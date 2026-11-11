@@ -11,11 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.model.config import AgentModelConfig
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent, TracePayload
 from src.agentic.trace.payload_filter import build_trace_payload
-from src.tools.contracts import ToolError
+
+# Giá trị giả cho test, không phải credential thật.
+SYNTHETIC_MODEL_CREDENTIAL = "synthetic-test-only"
 
 
 class _FakeResult:
@@ -98,7 +101,7 @@ class AgentRuntimeTests(unittest.TestCase):
         config = AgentModelConfig(
             provider="openrouter",
             model="provider/model",
-            api_key="synthetic-test-only",
+            api_key=SYNTHETIC_MODEL_CREDENTIAL,
             timeout_ms=10_000,
             max_retries=1,
             temperature=0,
@@ -163,7 +166,7 @@ class TracePayloadTests(unittest.TestCase):
             TracePayload(
                 status="success",
                 duration_ms=0,
-                provider="",
+                provider="   ",
                 model="custom-model",
             )
 

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.api.dtos.agent_session import (
     AgentSessionResponse,
     CreateAgentSessionRequest,
@@ -25,7 +26,10 @@ from src.api.dtos.trip_profile_request import (
     UpdateTripProfileRequest,
 )
 from src.api.dtos.trip_profile_response import TripProfileResponse
-from src.workflows.langgraph.intake_state import TripProfileExtraction
+
+# Giá trị giả cho test DTO auth, không phải token thật.
+SYNTHETIC_REFRESH_VALUE = "refresh-token-value-123456"
+SYNTHETIC_ACCESS_VALUE = "jwt-access-token"
 
 
 class TripProfileDtoTests(unittest.TestCase):
@@ -340,14 +344,14 @@ class TripProfileDtoTests(unittest.TestCase):
             password="StrongPassword123!",
             device_label="iPhone 16",
         )
-        refresh_req = RefreshTokenRequest(refresh_token="refresh-token-value-123456")
-        logout_req = LogoutRequest(refresh_token="refresh-token-value-123456")
+        refresh_req = RefreshTokenRequest(refresh_token=SYNTHETIC_REFRESH_VALUE)
+        logout_req = LogoutRequest(refresh_token=SYNTHETIC_REFRESH_VALUE)
         auth_resp = AuthTokenResponse(
             session_id=session_id,
             email="traveler@example.com",
             display_name="Nguyễn Văn A",
-            access_token="jwt-access-token",
-            refresh_token="refresh-token-value-123456",
+            access_token=SYNTHETIC_ACCESS_VALUE,
+            refresh_token=SYNTHETIC_REFRESH_VALUE,
             expires_at=now,
         )
 
@@ -404,9 +408,7 @@ class TripProfileDtoTests(unittest.TestCase):
                 {"destination_id": "da-lat", "user_id": "spoofed-user"}
             )
         with self.assertRaises(ValidationError):
-            CreateMessageRequest.model_validate(
-                {"content": "Xin chào", "user_id": "spoofed-user"}
-            )
+            CreateMessageRequest.model_validate({"content": "Xin chào", "user_id": "spoofed-user"})
 
     def test_trip_request_fixtures_and_gold_constraints_are_isolated_and_valid(self) -> None:
         repo_root = Path(__file__).resolve().parents[3]

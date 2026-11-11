@@ -11,9 +11,7 @@ from src.models.base_model import Base
 class AgentSessionModel(Base):
     __tablename__ = "agent_sessions"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('active', 'archived')", name="ck_agent_sessions_status"
-        ),
+        CheckConstraint("status IN ('active', 'archived')", name="ck_agent_sessions_status"),
         Index("idx_agent_sessions_user_updated", "user_id", text("updated_at DESC")),
         Index(
             "idx_agent_sessions_user_destination_updated",

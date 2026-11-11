@@ -45,9 +45,7 @@ class Travelers(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     adults: int = Field(ge=1, le=MAX_TRAVELERS, strict=True)
-    children: list[Annotated[int, Field(ge=0, le=17, strict=True)]] = Field(
-        default_factory=list
-    )
+    children: list[Annotated[int, Field(ge=0, le=17, strict=True)]] = Field(default_factory=list)
     mobility_notes: str | None = None
 
     @field_validator("mobility_notes")

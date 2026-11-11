@@ -66,7 +66,7 @@
 **Agentic/LangGraph:**
 
 - [ ] Định nghĩa `CreateItineraryRequest`, `ItineraryResponse`, `SlotResponse`, `ViolationResponse` và progress event DTO; không nhận/trả `user_id`.
-- [ ] Tạo itinerary graph trong `apps/backend/src/workflows/langgraph/` với các node chọn POI → lấy dữ kiện → lập lịch → validate → sửa; graph dùng service/tool hiện có, không truy cập database hoặc provider theo đường riêng.
+- [ ] Tạo itinerary graph trong `apps/backend/src/agentic/workflows/` với các node chọn POI → lấy dữ kiện → lập lịch → validate → sửa; graph dùng service/tool hiện có, không truy cập database hoặc provider theo đường riêng.
 - [ ] Hoàn thiện contract `itinerary-planning` theo đúng input/output, tool cho phép, giới hạn vòng và final check.
 - [ ] Lọc POI trước hết theo `destination_id`, sau đó theo sở thích, tuổi, mobility, memory đã được phép và vùng hạn chế.
 - [ ] Gọi tool để lấy weather, opening hours, travel time và giá có nguồn.

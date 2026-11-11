@@ -13,7 +13,7 @@ Nguồn bên ngoài cung cấp **dữ liệu**, không có quyền ra lệnh cho
 | Trip state | Gắn `user_id` từ phiên xác thực; mọi đọc/ghi kiểm quyền server; cho phép xóa dữ liệu chuyến đi |
 | Memory thường | Chỉ lưu điều người dùng nói hoặc xác nhận, có nguồn, thời hạn, xem/sửa/xóa từng mục |
 | Memory nhạy cảm | Dị ứng/sức khỏe chỉ lưu sau consent riêng; có thể dùng trong phiên mà không lưu lâu dài |
-| Gemini/Qdrant Cloud | Chỉ FastAPI gọi qua HTTPS; API key chỉ ở secret server. Loại PII, tọa độ chính xác, health data, token và memory riêng trước khi gọi; Free Tier chỉ nhận corpus công khai có giấy phép. |
+| Model provider/Gemini Embedding/Qdrant Cloud | Chỉ FastAPI gọi qua HTTPS; API key chỉ ở secret server. Loại PII, tọa độ chính xác, health data, token và memory riêng trước khi gọi; Free Tier chỉ nhận corpus công khai có giấy phép. |
 | Reviewer agents | Chỉ có tool đọc cần thiết; không có booking, memory_write, tool thay state hoặc quyền xác nhận |
 | Mock booking | Hold dùng idempotency; confirm/cancel cần `approval_id` đúng hành động, chủ sở hữu, giá và thời hạn |
 

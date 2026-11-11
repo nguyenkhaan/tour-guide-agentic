@@ -1,3 +1,4 @@
+# Khai báo giao diện model có structured output để workflow không phụ thuộc provider.
 from typing import Any, Protocol, TypeVar
 
 from langchain_core.runnables import Runnable

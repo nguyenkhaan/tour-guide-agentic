@@ -1,8 +1,18 @@
+# Khai báo schema sự kiện trace và metadata được phép lưu.
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+ProviderName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+]
+ModelName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+]
 
 TraceEventType = Literal[
     "workflow_step",
@@ -48,8 +58,8 @@ class TracePayload(BaseModel):
     skill_name: str | None = Field(default=None, min_length=1, max_length=128)
     skill_version: str | None = Field(default=None, min_length=1, max_length=32)
 
-    provider: str | None = Field(default=None, min_length=1, max_length=64)
-    model: str | None = Field(default=None, min_length=1, max_length=255)
+    provider: ProviderName | None = None
+    model: ModelName | None = None
     model_config_version: str | None = Field(
         default=None,
         min_length=1,

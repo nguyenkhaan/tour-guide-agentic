@@ -1,3 +1,4 @@
+# Chỉ cho metadata trong allowlist đi vào trace, loại bỏ payload nhạy cảm.
 from collections.abc import Mapping
 
 from src.agentic.trace.events import TracePayload, TraceStatus

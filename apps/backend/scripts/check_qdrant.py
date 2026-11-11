@@ -5,7 +5,7 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from src.tools.qdrant import check_qdrant_connection
+from src.core.qdrant import check_qdrant_connection
 
 logging.basicConfig(
     level=logging.INFO,

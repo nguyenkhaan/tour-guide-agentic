@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from src.configs.setting import get_settings
+from src.core.setting import get_settings
 from src.db import build_connect_args, get_engine, normalize_database_url
 
 logging.basicConfig(

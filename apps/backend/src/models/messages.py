@@ -12,9 +12,7 @@ from src.models.base_model import Base
 class MessageModel(Base):
     __tablename__ = "messages"
     __table_args__ = (
-        CheckConstraint(
-            "role IN ('user', 'assistant', 'system', 'tool')", name="ck_messages_role"
-        ),
+        CheckConstraint("role IN ('user', 'assistant', 'system', 'tool')", name="ck_messages_role"),
         Index("idx_messages_session_created", "agent_session_id", "created_at"),
         Index("idx_messages_user_created", "user_id", text("created_at DESC")),
     )

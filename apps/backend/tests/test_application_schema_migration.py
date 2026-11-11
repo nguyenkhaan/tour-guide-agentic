@@ -4,7 +4,6 @@ from pathlib import Path
 
 from src.core.migrations import split_sql_statements
 
-
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 UP_PATH = MIGRATIONS_DIR / "0005_application_schema.sql"
 DOWN_PATH = MIGRATIONS_DIR / "0005_application_schema.down.sql"

@@ -6,7 +6,7 @@
 
 **Chủ trì:** Nhân (dữ liệu/RAG/UC-03), Khánh (UI/eval). Minh review ranh giới API và secret.
 
-**Phụ thuộc:** P1.3 đã hoàn thành; POI ID ổn định từ P2.1; Gemini/Qdrant chỉ được FastAPI truy cập.
+**Phụ thuộc:** P1.3 đã hoàn thành; POI ID ổn định từ P2.1; model provider, Gemini Embedding và Qdrant chỉ được FastAPI truy cập.
 
 ## Kế hoạch triển khai theo dependency
 
@@ -44,7 +44,7 @@
 ## PS2.2.3 — Backend: retrieval và bảo vệ dữ liệu
 
 - [ ] Triển khai tool `retrieve_knowledge` có schema/quyền đọc rõ ràng, trả `doc_id`, section, URL nguồn và các filter đã dùng.
-- [ ] Loại PII, tọa độ chính xác, secret và memory nhạy cảm khỏi query trước khi gọi Gemini/Qdrant.
+- [ ] Loại PII, tọa độ chính xác, secret và memory nhạy cảm khỏi query trước khi gọi model provider, Gemini Embedding hoặc Qdrant.
 - [ ] Tạo embedding query bằng cùng model, số chiều và format instruction của ingestion.
 - [ ] Query top 5, bắt buộc lọc `destination_id`, thêm `poi_id` khi biết nhưng không khóa chặt ngôn ngữ.
 - [ ] Trả hit đủ metadata và không coi score là độ đúng của nội dung.
@@ -62,7 +62,7 @@
 **Agentic/LangGraph:**
 
 - [ ] Tạo narration graph gồm retrieval → generation → citation check → response/no-answer; các node dùng `retrieve_knowledge` và checker hiện có.
-- [ ] Yêu cầu Gemini trả JSON gồm `language`, `answer`, `citations` và `insufficient_evidence`.
+- [ ] Yêu cầu model qua lớp LangChain multi-provider trả structured output gồm `language`, `answer`, `citations` và `insufficient_evidence`.
 - [ ] Chỉ cho model chọn citation từ `chunk_id` của lần retrieval hiện tại.
 - [ ] Kiểm `chunk_id`, `doc_id`, `section` và bằng chứng hỗ trợ từng khẳng định.
 - [ ] Nếu citation sai, checker lỗi hoặc bằng chứng không đủ, bỏ khẳng định hoặc trả thông báo thiếu thông tin.
@@ -94,7 +94,7 @@
 - [ ] Kiểm vị trí chính xác không xuất hiện trong request log, trace hoặc query gửi provider.
 - [ ] Chạy E2E chọn POI → hỏi Việt/Anh → retrieval → citation checker → hiển thị nguồn.
 - [ ] Chạy E2E cố ý dùng POI/chunk của địa điểm khác và xác nhận API không lộ payload.
-- [ ] Chạy fault E2E cho Qdrant timeout, Gemini `429` và citation checker failure.
+- [ ] Chạy fault E2E cho Qdrant timeout, model provider `429` và citation checker failure.
 
 ## PS2.2.7 — QA: eval và release gate UC-03
 
@@ -113,6 +113,6 @@
 - [ ] Recall@5 đạt ít nhất 0,8.
 - [ ] 100% citation được phát là hợp lệ và có bằng chứng hỗ trợ.
 - [ ] 100% case no-answer báo thiếu thông tin; 100% output đúng ngôn ngữ.
-- [ ] React Native không chứa Gemini/Qdrant secret và không gọi trực tiếp hai dịch vụ này.
+- [ ] React Native không chứa secret của model provider, Gemini Embedding hoặc Qdrant và không gọi trực tiếp các dịch vụ này.
 - [ ] Mọi query Qdrant có filter `destination_id`; không có hit/citation chéo địa điểm.
 - [ ] Narration trong hội thoại được lưu đúng `agent_sessions`/`messages`; API và graph dùng chung một DTO/result contract.

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from src.app import app
-from src.configs.setting import get_settings
+from src.core.setting import get_settings
 from src.db import build_connect_args, get_db, normalize_database_url
 
 

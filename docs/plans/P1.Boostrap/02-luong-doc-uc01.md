@@ -35,14 +35,14 @@
 ## PS1.2.2 — Xây intake agent
 
 - [ ] Tạo prompt/system instruction chỉ cho phép trích dữ liệu đã được người dùng nói rõ.
-- [ ] Yêu cầu Gemini trả output theo JSON Schema của `TripProfile`.
+- [ ] Yêu cầu model qua lớp LangChain multi-provider trả structured output theo schema của `TripProfile`.
 - [ ] Validate output bằng Pydantic trước khi workflow dùng kết quả.
 - [ ] Khi output sai schema, cho phép sửa tối đa hai lần rồi trả lỗi rõ ràng.
 - [ ] Phát hiện thiếu hoặc mâu thuẫn bằng rule deterministic trước khi chọn nhánh.
 - [ ] Giới hạn tối đa ba câu hỏi bổ sung trong một lượt.
 - [ ] Không tự điền ngày, ngân sách, số người hoặc điểm đến còn thiếu.
 - [ ] Khi model timeout/quota lỗi, trả lỗi retryable và không tự chuyển sang `plan`.
-- [ ] Triển khai intake bằng LangGraph trong `apps/backend/src/workflows/langgraph/`, gồm node extract → deterministic validate/route → response; không đưa auth, CRUD hoặc database permission vào LLM node.
+- [ ] Triển khai intake bằng LangGraph trong `apps/backend/src/agentic/workflows/intake/`, gồm node extract → deterministic validate/route → response; không đưa auth, CRUD hoặc database permission vào LLM node.
 - [ ] Graph nhận owner/run/session từ context đã xác thực, không lấy `user_id` từ model output hoặc request body.
 
 ## PS1.2.3 — Backend: API, persistence và trace
@@ -110,7 +110,7 @@ Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn gia
 - [ ] Chạy màn hình UC-01 bằng generated HTTP client trên shared dev.
 - [ ] Kiểm response endpoint thật khớp OpenAPI bằng contract test.
 - [ ] Kiểm `401`, `422`, model unavailable, state conflict và retry được hiển thị đúng trên mobile.
-- [ ] Chạy E2E mobile → FastAPI → Gemini đã cấu hình → Supabase → mobile.
+- [ ] Chạy E2E mobile → FastAPI → model provider đã cấu hình → Supabase → mobile.
 - [ ] Kiểm trace của E2E có cùng `run_id/trip_id` mà UI hiển thị.
 - [ ] Chạy E2E register → login → tạo `agent_sessions` → gửi message UC-01 → lưu `trip_states` → đọc lại `messages` sau khi mở app.
 - [ ] Chạy refresh/logout và xác nhận session bị revoke không gọi được UC-01.

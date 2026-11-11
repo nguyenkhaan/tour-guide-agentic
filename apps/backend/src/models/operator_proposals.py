@@ -24,9 +24,7 @@ class OperatorProposalModel(Base):
         ),
     )
 
-    operator_proposal_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True
-    )
+    operator_proposal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     submitted_by_user_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("users.user_id"), nullable=False
     )

@@ -1,12 +1,12 @@
-"""Small boundary validator for the synthetic weather mock contract."""
+"""Classifies synthetic weather mock responses for fault-injection evals; not an agent tool."""
 
 from typing import Any
 
-from src.tools.destination_registry import DestinationRegistry
+from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry
 
 
-class WeatherTool:
-    def __init__(self, registry: DestinationRegistry) -> None:
+class MockWeatherInterpreter:
+    def __init__(self, registry: FixtureDestinationRegistry) -> None:
         self._registry = registry
 
     def interpret_response(
