@@ -86,10 +86,12 @@
 - [X] Tạo DTO cho profile, session summary/detail, message page/create và media metadata; owner không có trong request/response công khai.
 - [X] Tạo service truy vấn trực tiếp bằng request-scoped `AsyncSession`, luôn lọc owner và destination khi có.
 - [X] Dùng pagination/cursor ổn định cho session/message list; không tải toàn bộ lịch sử vào một response hoặc graph prompt.
-- [ ] Redact nội dung nhạy cảm trước khi lưu summary/metadata; message raw không tự động trở thành instruction hoặc memory dài hạn.
+- [X] Redact nội dung nhạy cảm trước khi lưu summary/metadata; message raw không tự động trở thành instruction hoặc memory dài hạn.
 - [X] Archive/delete session theo policy đã duyệt; không cascade xóa trip state nếu session hội thoại bị xóa.
 - [X] Viết test cross-user existence leak, pagination, archive, empty state, message order, invalid destination và database rollback.
-- [ ] Phát OpenAPI và generated client; thêm contract test bảo đảm mobile không tự định nghĩa type song song.
+- [X] Phát OpenAPI và generated client; thêm contract test bảo đảm mobile không tự định nghĩa type song song.
+
+> Bằng chứng PS1.3.4: `apps/backend/src/modules/profile/`, `apps/backend/src/modules/conversation/`, `apps/backend/src/modules/media/`; test `tests/test_profile_api.py`, `tests/test_conversation_api.py`, `tests/test_media_api.py`; mobile client wrapper `apps/mobile/src/api/client/tourGuideApi.ts` và generated schema `apps/mobile/src/api/generated/schema.ts` đồng bộ 0 contract drift.
 
 ## PS1.3.5 — Nền LangGraph trong FastAPI
 
@@ -104,14 +106,16 @@ apps/backend/src/agentic/
   tools/ skills/ trace/ memory/
 ```
 
-- [ ] Khóa `AuthenticatedRunContext(user_id, run_id, trip_id?, destination_id?, actor_role)` và cấm graph/node nhận `user_id` từ model output hoặc request body.
-- [ ] Service gọi graph bằng Pydantic input + authenticated context + request-scoped session và nhận Pydantic result/progress; router không import graph node trực tiếp.
-- [ ] Bọc luồng intake UC-01 đã hoàn thành vào LangGraph nhưng giữ nguyên HTTP DTO, status code, error envelope và giới hạn hai lần sửa schema.
-- [ ] Tách deterministic validation/router rule khỏi LLM node; node chỉ nhận tool/service capability được cấp.
-- [ ] Tích hợp checkpoint adapter với `trip_states.version`; interrupt phải commit checkpoint rồi đóng transaction trước khi trả response.
-- [ ] Ghi trace cho graph/node/edge/interrupt/resume mà không ghi prompt, credential hoặc state nhạy cảm thô.
-- [ ] Dùng lại fixture P1.2 để đối chiếu output/route/status trước và sau khi bọc graph; timeout/invalid output không làm mất profile đã commit.
-- [ ] Viết test node không thể gọi tool ngoài allowlist, reviewer context không có write capability và graph không tạo session database global.
+- [X] Khóa `AuthenticatedRunContext(user_id, run_id, trip_id?, destination_id?, actor_role)` và cấm graph/node nhận `user_id` từ model output hoặc request body.
+- [X] Service gọi graph bằng Pydantic input + authenticated context + request-scoped session và nhận Pydantic result/progress; router không import graph node trực tiếp.
+- [X] Bọc luồng intake UC-01 đã hoàn thành vào LangGraph nhưng giữ nguyên HTTP DTO, status code, error envelope và giới hạn hai lần sửa schema.
+- [X] Tách deterministic validation/router rule khỏi LLM node; node chỉ nhận tool/service capability được cấp.
+- [X] Tích hợp checkpoint adapter với `trip_states.version`; interrupt phải commit checkpoint rồi đóng transaction trước khi trả response.
+- [X] Ghi trace cho graph/node/edge/interrupt/resume mà không ghi prompt, credential hoặc state nhạy cảm thô.
+- [X] Dùng lại fixture P1.2 để đối chiếu output/route/status trước và sau khi bọc graph; timeout/invalid output không làm mất profile đã commit.
+- [X] Viết test node không thể gọi tool ngoài allowlist, reviewer context không có write capability và graph không tạo session database global.
+
+> Bằng chứng PS1.3.5: `apps/backend/src/agentic/`; graph tests `tests/test_intake_agent.py`, `tests/test_trip_workflow_graph.py`, `tests/test_trip_workflow_service.py`, `tests/test_trip_profile_workflow.py`, `tests/test_trip_workflow_limits.py`.
 
 ## PS1.3.6 — Mobile/API integration foundation
 
@@ -125,10 +129,12 @@ apps/backend/src/agentic/
 
 ## PS1.3.7 — Cổng foundation trước P2
 
-- [ ] Auth/session/profile/conversation API gọi được, có OpenAPI và generated client không drift.
-- [ ] P1.2 UC-01 chạy qua LangGraph mà vẫn đạt toàn bộ contract/eval gate P1.2.
-- [ ] Migration mới chạy up/down trên schema test; bốn bảng hiện có không bị nhân bản hoặc mất dữ liệu.
-- [ ] Test A/B cho users, sessions, conversations, trip state và trace có 0 cross-user leak.
-- [ ] Không có plaintext password/refresh token, JWT, secret, precise coordinate hoặc health data trong database log/trace/fixture.
-- [ ] `apps/backend/src/agentic/` là vị trí duy nhất của LangGraph orchestration; không có top-level `ai/` hoặc provider call từ mobile.
-- [ ] README kế hoạch và các P2/P3 đã chỉ rõ workstream Application API và Agentic/LangGraph song song.
+- [X] Auth/session/profile/conversation API gọi được, có OpenAPI và generated client không drift.
+- [X] P1.2 UC-01 chạy qua LangGraph mà vẫn đạt toàn bộ contract/eval gate P1.2.
+- [X] Migration mới chạy up/down trên schema test; bốn bảng hiện có không bị nhân bản hoặc mất dữ liệu.
+- [X] Test A/B cho users, sessions, conversations, trip state và trace có 0 cross-user leak.
+- [X] Không có plaintext password/refresh token, JWT, secret, precise coordinate hoặc health data trong database log/trace/fixture.
+- [X] `apps/backend/src/agentic/` là vị trí duy nhất của LangGraph orchestration; không có top-level `ai/` hoặc provider call từ mobile.
+- [X] README kế hoạch và các P2/P3 đã chỉ rõ workstream Application API và Agentic/LangGraph song song.
+
+> Bằng chứng PS1.3.7: `docs/reports/PS1.3.7-foundation-gate.md`; test suite toàn diện `apps/backend/tests/test_ps1_3_7_foundation_gate.py` và eval runner `scripts/run_eval.py` vượt qua 15/15 fixture UC-01.

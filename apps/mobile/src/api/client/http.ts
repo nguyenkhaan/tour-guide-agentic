@@ -40,7 +40,10 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
   const configuredFetch: ConfiguredFetch = async (input, init) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const headers = new Headers(init?.headers);
+    const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
+    if (input instanceof Request && init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
     const token = options.getAccessToken?.();
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
