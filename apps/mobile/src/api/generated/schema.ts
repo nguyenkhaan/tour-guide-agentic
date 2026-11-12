@@ -825,12 +825,16 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Language */
             language?: ("vi" | "en") | null;
             /** Request Text */
             request_text: string;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Start Date */
+            start_date?: string | null;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -1443,11 +1447,15 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Expected Version */
             expected_version: number;
             profile?: components["schemas"]["TripProfile"] | null;
             /** Request Text */
             request_text?: string | null;
+            /** Start Date */
+            start_date?: string | null;
             /** Title */
             title?: string | null;
         };

@@ -1,6 +1,6 @@
 """UC-01 intake and versioned trip persistence in the injected session."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from time import perf_counter
 from uuid import UUID, uuid4
 
@@ -49,6 +49,8 @@ class TripProfileService:
             selected_destination_id=body.destination_id,
             requested_destination=body.requested_destination,
             preferred_language=body.language,
+            selected_start_date=body.start_date,
+            selected_end_date=body.end_date,
         )
         if body.destination_id is not None and profile.destination_id != body.destination_id:
             raise HTTPException(409, "Selected destination conflicts with trip profile")
@@ -111,6 +113,8 @@ class TripProfileService:
                 body.request_text,
                 selected_destination_id=selected,
                 previous_profile=previous,
+                selected_start_date=body.start_date,
+                selected_end_date=body.end_date,
             )
         if selected is not None and profile.destination_id != selected:
             raise HTTPException(409, "Trip destination cannot change")
@@ -210,6 +214,8 @@ class TripProfileService:
         requested_destination: str | None = None,
         preferred_language: str | None = None,
         previous_profile: TripProfile | None = None,
+        selected_start_date: date | None = None,
+        selected_end_date: date | None = None,
     ) -> tuple[TripProfile, tuple[str, ...], list[TraceEvent]]:
         events: list[TraceEvent] = []
 
@@ -257,6 +263,8 @@ class TripProfileService:
                 requested_destination=requested_destination,
                 preferred_language=preferred_language,
                 previous_profile=previous_profile,
+                selected_start_date=selected_start_date,
+                selected_end_date=selected_end_date,
             ),
         )
         if run.intake is None:

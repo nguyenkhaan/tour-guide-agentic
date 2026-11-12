@@ -27,7 +27,9 @@ def build_extraction_messages(prompt_input: TripProfilePromptInput) -> list[Base
         f"destination_id must be one of: {destination_ids}. If the traveller names another "
         "place, keep its name in requested_destination and set destination_id to null. "
         f"Resolve relative dates against today's date {today}; dates use ISO format. "
-        "Budget amounts are integers in VND."
+        "Budget amounts are integers in VND. "
+        "Set stated_duration_days only when a duration is explicitly stated; do not infer it "
+        "from start/end dates. Trip duration includes both the start and end dates."
     )
     messages: list[BaseMessage] = [
         SystemMessage(content=system),

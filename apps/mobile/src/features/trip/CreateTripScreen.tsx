@@ -23,6 +23,7 @@ type CreateTripScreenProps = {
   onRetryCatalog?: () => void;
   onBack?: () => void;
   onSelectTab?: (tab: FooterTab) => void;
+  activeTab?: FooterTab;
 };
 
 export function CreateTripScreen({
@@ -31,7 +32,8 @@ export function CreateTripScreen({
   onContinue,
   onRetryCatalog,
   onBack,
-  onSelectTab
+  onSelectTab,
+  activeTab = "explore"
 }: CreateTripScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -88,9 +90,9 @@ export function CreateTripScreen({
   };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="explore" onSelect={onSelectTab} />}>
+    <AppScreen footer={<BottomNavigator activeTab={activeTab} onSelect={onSelectTab} />}>
       <View style={styles.header}>
-        <BackButton onPress={onBack ?? (() => undefined)} />
+        {onBack ? <BackButton onPress={onBack} /> : <View style={styles.headerSpacer} />}
         <Text style={styles.navTitle}>Tạo chuyến đi</Text>
         <View style={styles.headerSpacer} />
       </View>

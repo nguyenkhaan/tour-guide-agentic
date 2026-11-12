@@ -613,6 +613,18 @@
             ],
             "title": "Destination Id"
           },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
           "language": {
             "anyOf": [
               {
@@ -644,6 +656,18 @@
               }
             ],
             "title": "Requested Destination"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "required": [
@@ -2318,6 +2342,18 @@
             ],
             "title": "Destination Id"
           },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -2344,6 +2380,18 @@
               }
             ],
             "title": "Request Text"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           },
           "title": {
             "anyOf": [

@@ -12,6 +12,10 @@
 
 ## Trạng thái UI dùng chung
 
+Ngày CalendarView/nhập tay được kiểm hợp lệ, đổi từ `DD/MM/YYYY` thành ISO `YYYY-MM-DD` và gửi bằng các field `start_date`/`end_date` của request tạo/cập nhật hồ sơ. Backend dùng cặp ngày đã chọn sau validation thay vì yêu cầu model đọc lại; câu trả lời bổ sung chỉ gửi `request_text`, không gửi kèm cặp ngày cũ từ form.
+
+Bottom navigation chuyển giữa bốn tab Khám phá, Kế hoạch, Hội thoại và Hồ sơ. Mỗi tab giữ stack riêng trong phiên ứng dụng; đổi tab không push màn hình vào stack của tab đang mở và không reset dữ liệu nhập. Tab Kế hoạch mở lại đúng bước đang làm; Back (kể cả Android Back) lùi trong stack tạo trip, không đi qua lịch sử đổi tab. Bắt đầu trip mới tạo lại riêng stack Kế hoạch với Chọn điểm đến → Thiết lập cơ bản; các bước tiếp theo được push theo luồng. Trang chọn điểm đến ở gốc stack không hiển thị nút Back. Đăng xuất hủy các stack cùng dữ liệu phiên.
+
 Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`, `empty`, `validation_error`, `unauthorized`, `conflict`, `unavailable`. Mobile map `422` thành `validation_error`, `401` thành `unauthorized`, `409` thành `conflict`, và `503`/timeout/mất kết nối thành `unavailable`. Nội dung lỗi lấy từ `detail` trong error envelope dùng chung; không tự phân tích chuỗi lỗi riêng cho từng màn hình.
 
 ## Màn hình tối thiểu

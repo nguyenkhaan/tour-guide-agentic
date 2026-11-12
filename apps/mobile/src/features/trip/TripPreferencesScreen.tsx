@@ -9,6 +9,7 @@ import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft, type TripDraft } from "./TripDraftContext";
 import { styles } from "./TripPreferencesScreen.styles";
@@ -30,7 +31,7 @@ export function TripPreferencesScreen({ navigation }: Props) {
   };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Sở thích</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Sở thích chuyến đi</Text>

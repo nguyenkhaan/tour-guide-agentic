@@ -6,6 +6,7 @@
 
 1. Trích điểm đến, ngày, người đi, ngân sách, sở thích, pace, ngôn ngữ và ràng buộc cứng từ lời người dùng.
 2. Chuẩn hóa thành schema; tra destination registry, kiểm ngày 1–5, 1–6 người và các mâu thuẫn (ví dụ số ngày không khớp ngày đi/về).
+   Khi người dùng chọn ngày trên form/calendar, mobile gửi `start_date` và `end_date` ISO trong request create/update. Backend validate và dùng trực tiếp cặp ngày đã chọn, không phụ thuộc model trích lại từ `request_text`. Vẫn hỏi lại nếu người dùng nêu số ngày mâu thuẫn với cặp ngày; không tự suy ra số ngày đã phát biểu từ ngày bắt đầu/kết thúc.
 3. Nếu thiếu dữ kiện cần để lập lịch hoặc có mâu thuẫn, ghi `missing_info`, chọn `ask_user` và hỏi tối đa ba câu cụ thể mỗi lượt. Không tự đoán ngày/ngân sách.
 4. Nếu địa điểm không có hoặc chưa bật trong registry, chọn `unsupported` kèm giải thích. Nếu đủ dữ kiện, ghi `destination_id` và chọn `plan`.
 5. Validate output; nếu model trả sai schema, sửa tối đa hai lần rồi báo lỗi rõ, không đưa object sai vào planner.

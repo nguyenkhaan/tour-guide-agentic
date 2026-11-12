@@ -7,6 +7,7 @@ import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
 import { styles } from "./TripProfileSummaryScreen.styles";
@@ -19,7 +20,7 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const ready = profile?.route === "plan" && !error && !dirty && !draft.additionalAnswer.trim();
   const total = profile?.budget_vnd?.total;
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Tổng quan</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Tổng quan hồ sơ</Text>

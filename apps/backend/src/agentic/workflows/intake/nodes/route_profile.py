@@ -44,6 +44,11 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
         values["requested_destination"] = requested
     if language is not None:
         values["language"] = language
+    # Calendar values are explicit user input validated by the HTTP DTO.
+    # Do not ask the model to reconstruct or guess these dates from prose.
+    if state.get("selected_start_date") is not None and state.get("selected_end_date") is not None:
+        values["start_date"] = state["selected_start_date"]
+        values["end_date"] = state["selected_end_date"]
     return TripProfileExtraction.model_validate(values)
 
 

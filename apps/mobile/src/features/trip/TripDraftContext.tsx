@@ -4,7 +4,7 @@ import type { components } from "../../api/generated/schema";
 import { asApiClientError, type ApiClientError } from "../../api/client/errors";
 import type { TripProfileResponse } from "../../api/client/tourGuideApi";
 import { useAuth } from "../auth/AuthContext";
-import { describeTrip } from "./tripRequest";
+import { describeTrip, selectedTripDates } from "./tripRequest";
 
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
@@ -78,6 +78,7 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
     const submittedRevision = revision.current;
     const submittedGeneration = generation.current;
     try {
+      const dates = action === "draft" ? selectedTripDates(draft) : {};
       if (!sessionId.current) {
         const session = await api.createAgentSession({ destination_id: draft.destination?.destination_id, title: "Hồ sơ chuyến đi" });
         if (submittedGeneration !== generation.current) return false;
@@ -86,8 +87,8 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
       const requestText = action === "answer" ? draft.additionalAnswer.trim() : describeTrip(draft);
       if (!requestText) return false;
       const response = result
-        ? await api.updateTrip(result.trip_id, { destination_id: result.destination_id ?? null, expected_version: result.version, agent_session_id: sessionId.current, request_text: requestText })
-        : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText });
+        ? await api.updateTrip(result.trip_id, { destination_id: result.destination_id ?? null, expected_version: result.version, agent_session_id: sessionId.current, request_text: requestText, ...dates })
+        : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, ...dates });
       if (submittedGeneration !== generation.current) return false;
       setResult(response);
       if (submittedRevision === revision.current) setDirty(false);

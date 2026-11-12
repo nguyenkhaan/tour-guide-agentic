@@ -38,6 +38,51 @@ def complete_extraction(**overrides: object) -> TripProfileExtraction:
 
 
 class IntakeAgentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_followup_keeps_calendar_dates_when_only_budget_is_answered(self) -> None:
+        generator = FakeTripProfileGenerator(
+            [
+                complete_extraction(start_date=None, end_date=None, budget_vnd={"total": None}),
+                complete_extraction(start_date=None, end_date=None),
+            ]
+        )
+        agent = IntakeAgent(generator)
+        first = await agent.collect(
+            "Synthetic calendar input",
+            selected_start_date=date(2026, 11, 13),
+            selected_end_date=date(2026, 11, 15),
+        )
+        self.assertEqual(first.profile.missing_info, ["budget"])
+        result = await agent.collect("Ngân sách 5 triệu", previous_profile=first.profile)
+        self.assertEqual(result.profile.route, "plan")
+        self.assertEqual(result.profile.start_date, date(2026, 11, 13))
+        self.assertEqual(result.profile.end_date, date(2026, 11, 15))
+
+    async def test_calendar_dates_survive_model_omission_or_incorrect_extraction(self) -> None:
+        for extracted_start, extracted_end in ((None, None), (date(2026, 1, 1), date(2026, 1, 2))):
+            with self.subTest(extracted_start=extracted_start):
+                generator = FakeTripProfileGenerator(
+                    [complete_extraction(start_date=extracted_start, end_date=extracted_end)]
+                )
+                result = await IntakeAgent(generator).collect(
+                    "Ngày đi (DD/MM/YYYY): 13/11/2026; ngày về: 15/11/2026.",
+                    selected_start_date=date(2026, 11, 13),
+                    selected_end_date=date(2026, 11, 15),
+                )
+                self.assertEqual(result.profile.start_date, date(2026, 11, 13))
+                self.assertEqual(result.profile.end_date, date(2026, 11, 15))
+                self.assertEqual(result.profile.route, "plan")
+                self.assertEqual(result.questions, ())
+
+    async def test_calendar_dates_do_not_hide_explicit_duration_conflict(self) -> None:
+        generator = FakeTripProfileGenerator([complete_extraction(stated_duration_days=2)])
+        result = await IntakeAgent(generator).collect(
+            "Tôi muốn đi 2 ngày",
+            selected_start_date=date(2026, 11, 13),
+            selected_end_date=date(2026, 11, 15),
+        )
+        self.assertEqual(result.profile.route, "ask_user")
+        self.assertIn("dates", result.profile.missing_info)
+
     async def test_graph_routes_complete_extraction_to_plan(self) -> None:
         result = await IntakeAgent(FakeTripProfileGenerator([complete_extraction()])).collect(
             "Trip details"

@@ -8,6 +8,7 @@ import { BackButton, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import { TripRequestState } from "../../components/trip/TripRequestState";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
 import { styles } from "./TripSuggestionsScreen.styles";
@@ -18,7 +19,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   const route = result?.profile.route;
   const ready = route === "plan";
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>AI hỗ trợ</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Làm rõ chuyến đi</Text>

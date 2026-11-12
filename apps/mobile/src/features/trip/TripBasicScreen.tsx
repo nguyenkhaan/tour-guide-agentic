@@ -10,6 +10,7 @@ import { StepProgressBar } from "../../components/StepProgressBar";
 import { TravelerCounter } from "../../components/trip/TravelerCounter";
 import { CalendarView } from "../../components/trip/CalendarView";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
 import { styles } from "./TripBasicScreen.styles";
@@ -23,7 +24,7 @@ export function TripBasicScreen({ navigation }: Props) {
   const dateError = validateDates(draft.startDate, draft.endDate);
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Thiết lập</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Thiết lập cơ bản</Text>

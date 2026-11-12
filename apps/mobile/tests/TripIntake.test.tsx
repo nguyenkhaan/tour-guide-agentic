@@ -10,7 +10,8 @@ import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
 const mockApi = { createAgentSession: jest.fn(), createTrip: jest.fn(), updateTrip: jest.fn(), getDestinations: jest.fn() };
 jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi }) }));
-const navigation = { navigate: jest.fn(), goBack: jest.fn() };
+const tabDispatch = jest.fn();
+const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: () => ({ dispatch: tabDispatch }) };
 const props = { navigation, route: {} } as unknown as React.ComponentProps<typeof TripSuggestionsScreen>;
 
 function response(route: "plan" | "ask_user" | "unsupported"): TripProfileResponse {
@@ -25,7 +26,7 @@ function Controls() {
   const { resetForDestination, updateDraft, submitDraft, result, error, draft } = useTripDraft();
   return <>
     <Button title="destination" onPress={() => resetForDestination(mockDestinationCatalog[0])} />
-    <Button title="edit" onPress={() => updateDraft({ budgetDescription: "khoảng 8 triệu", children: 1, specialNotes: "ăn chay" })} />
+    <Button title="edit" onPress={() => updateDraft({ startDate: "13/11/2026", endDate: "15/11/2026", budgetDescription: "khoảng 8 triệu", children: 1, specialNotes: "ăn chay" })} />
     <Button title="send" onPress={() => { void submitDraft(); }} />
     <Text>{result ? `version ${result.version}` : "no result"}</Text><Text>{error?.kind ?? "no error"}</Text>
     <Text>{draft.budgetDescription}</Text>
@@ -50,7 +51,7 @@ it("uses the real response profile, keeps natural budget and never invents child
   mockApi.createTrip.mockResolvedValue(response("plan"));
   mount(); await submit();
   await screen.findByText("Hồ sơ đã đủ dữ kiện");
-  expect(mockApi.createTrip.mock.calls[0][0]).toMatchObject({ agent_session_id: "synthetic-session", destination_id: "da-lat" });
+  expect(mockApi.createTrip.mock.calls[0][0]).toMatchObject({ agent_session_id: "synthetic-session", destination_id: "da-lat", start_date: "2026-11-13", end_date: "2026-11-15" });
   expect(mockApi.createTrip.mock.calls[0][0].request_text).toContain("khoảng 8 triệu");
   expect(mockApi.createTrip.mock.calls[0][0].request_text).toContain("chưa cung cấp tuổi trẻ em");
   expect(screen.getByText("Chưa xác minh")).toBeTruthy();
@@ -65,6 +66,7 @@ it("shows clarification and sends the next answer with the returned version", as
   fireEvent.press(screen.getByText("Gửi câu trả lời"));
   await screen.findByText("version 2");
   expect(mockApi.updateTrip).toHaveBeenCalledWith("synthetic-trip", expect.objectContaining({ expected_version: 1, destination_id: "da-lat", request_text: "8 triệu tổng cộng" }));
+  expect(mockApi.updateTrip.mock.calls[0][1]).not.toHaveProperty("start_date");
   expect(screen.queryByText("Bạn dự kiến chi bao nhiêu?")).toBeNull();
 });
 
@@ -75,12 +77,36 @@ it("shows unsupported and blocks confirmation", async () => {
   expect(screen.getByRole("button", { name: "Xác nhận · Xem mô phỏng lịch trình" }).props.accessibilityState.disabled).toBe(true);
 });
 
+it("navigates from the summary footer to destination selection and Profile after intake", async () => {
+  mockApi.createTrip.mockResolvedValue(response("plan"));
+  const summaryProps = props as unknown as React.ComponentProps<typeof TripProfileSummaryScreen>;
+  render(<TripDraftProvider><Controls /><TripProfileSummaryScreen {...summaryProps} /></TripDraftProvider>);
+  await submit();
+  await screen.findByText("version 1");
+  fireEvent.press(screen.getByRole("tab", { name: "Khám phá" }));
+  expect(tabDispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: expect.objectContaining({ name: "ExploreTab" }) }));
+  fireEvent.press(screen.getByRole("tab", { name: "Hồ sơ" }));
+  expect(tabDispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: expect.objectContaining({ name: "ProfileTab" }) }));
+  expect(screen.getByText("version 1")).toBeTruthy();
+});
+
 it("blocks confirmation after changing the form until it is submitted again", async () => {
   mockApi.createTrip.mockResolvedValue(response("plan"));
   mount(); await submit();
   await screen.findByText("Hồ sơ đã đủ dữ kiện");
   fireEvent.press(screen.getByText("edit"));
   expect(screen.getByRole("button", { name: "Xác nhận · Xem mô phỏng lịch trình" }).props.accessibilityState.disabled).toBe(true);
+});
+
+it("sends structured calendar dates when resubmitting an edited trip", async () => {
+  mockApi.createTrip.mockResolvedValue(response("plan"));
+  mockApi.updateTrip.mockResolvedValue({ ...response("plan"), version: 2 });
+  mount(); await submit();
+  await screen.findByText("version 1");
+  fireEvent.press(screen.getByText("edit"));
+  fireEvent.press(screen.getByText("send"));
+  await screen.findByText("version 2");
+  expect(mockApi.updateTrip).toHaveBeenCalledWith("synthetic-trip", expect.objectContaining({ start_date: "2026-11-13", end_date: "2026-11-15", expected_version: 1 }));
 });
 
 it.each(["unavailable", "unauthorized", "conflict"] as const)("preserves user input on %s", async (kind) => {

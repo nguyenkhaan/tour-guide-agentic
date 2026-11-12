@@ -33,6 +33,33 @@ SYNTHETIC_ACCESS_VALUE = "jwt-access-token"
 
 
 class TripProfileDtoTests(unittest.TestCase):
+    def test_selected_calendar_dates_are_validated_on_create_and_update(self) -> None:
+        for dto, base in (
+            (CreateTripProfileRequest, {"request_text": "Synthetic request"}),
+            (
+                UpdateTripProfileRequest,
+                {
+                    "request_text": "Synthetic request",
+                    "destination_id": "da-lat",
+                    "expected_version": 1,
+                },
+            ),
+        ):
+            with self.subTest(dto=dto.__name__):
+                body = dto.model_validate(
+                    {**base, "start_date": "2026-11-13", "end_date": "2026-11-17"}
+                )
+                self.assertEqual(body.start_date, date(2026, 11, 13))
+                for dates in (
+                    {"start_date": "2026-11-13"},
+                    {"end_date": "2026-11-15"},
+                    {"start_date": "2026-11-15", "end_date": "2026-11-13"},
+                    {"start_date": "2026-11-13", "end_date": "2026-11-18"},
+                    {"start_date": "2026-02-30", "end_date": "2026-03-01"},
+                ):
+                    with self.subTest(dates=dates), self.assertRaises(ValidationError):
+                        dto.model_validate({**base, **dates})
+
     def test_valid_da_lat_and_nha_trang_profiles_route_to_plan(self) -> None:
         da_lat_profile = TripProfile(
             destination_id="da-lat",

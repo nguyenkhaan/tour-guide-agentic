@@ -1,5 +1,6 @@
 # Khai báo lệnh, dependency và kết quả của graph điều phối trip; graph không biết SQLAlchemy.
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal, Protocol
 
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -38,6 +39,8 @@ class IntakeInput:
     requested_destination: str | None = None
     preferred_language: str | None = None
     previous_profile: TripProfile | None = None
+    selected_start_date: date | None = None
+    selected_end_date: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
