@@ -7,7 +7,7 @@ import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 describe("CreateTripScreen", () => {
   it("requires a catalog selection before continuing and passes the selected generated destination", () => {
     const onContinue = jest.fn();
-    render(<CreateTripScreen onContinue={onContinue} />);
+    render(<CreateTripScreen catalog={mockDestinationCatalog} onContinue={onContinue} />);
 
     expect(screen.getByText("Bạn muốn đi đâu?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tiếp tục" }).props.accessibilityState.disabled).toBe(true);
@@ -19,7 +19,7 @@ describe("CreateTripScreen", () => {
   });
 
   it("filters the local catalog without discarding the selected screen state", () => {
-    render(<CreateTripScreen />);
+    render(<CreateTripScreen catalog={mockDestinationCatalog} />);
 
     fireEvent.changeText(screen.getByLabelText("Điểm đến"), "Nha");
 

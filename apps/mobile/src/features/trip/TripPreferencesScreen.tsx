@@ -12,13 +12,14 @@ import type { RootStackParamList } from "../../navigation/types";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft, type TripDraft } from "./TripDraftContext";
 import { styles } from "./TripPreferencesScreen.styles";
+import { TripRequestState } from "../../components/trip/TripRequestState";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripPreferences">;
 const paceOptions: Array<{ value: NonNullable<TripDraft["pace"]>; label: string }> = [{ value: "relaxed", label: "Thong thả" }, { value: "moderate", label: "Cân bằng" }, { value: "packed", label: "Nhanh · Check-in" }];
 const interestOptions: Array<{ value: NonNullable<TripDraft["interests"]>[number]; label: string }> = [{ value: "food", label: "Ẩm thực bản địa" }, { value: "nature", label: "Thiên nhiên & Check-in" }, { value: "cafe", label: "Cà phê view đẹp" }, { value: "history", label: "Văn hóa - Lịch sử" }, { value: "wellness", label: "Nghỉ dưỡng Spa" }, { value: "family", label: "Dành cho gia đình" }];
 
 export function TripPreferencesScreen({ navigation }: Props) {
-  const { draft, updateDraft } = useTripDraft();
+  const { draft, updateDraft, submitDraft, busy } = useTripDraft();
   const [newInterest, setNewInterest] = useState("");
   const toggleInterest = (interest: NonNullable<TripDraft["interests"]>[number]) => updateDraft({ interests: draft.interests.includes(interest) ? draft.interests.filter((item) => item !== interest) : [...draft.interests, interest] });
   const addInterest = () => {
@@ -34,7 +35,7 @@ export function TripPreferencesScreen({ navigation }: Props) {
       <View style={styles.content}>
         <Text style={styles.title}>Sở thích chuyến đi</Text>
         <StepProgressBar currentStep={2} label="Bước 2/4 · Cá nhân hóa hành trình" />
-        <Text style={styles.saved}>Đã lưu nháp</Text>
+        <Text style={styles.saved}>Nháp trong phiên</Text>
         <View style={styles.budgetHeader}><WalletCards color={tokens.color.muted} size={21} /><Text style={styles.sectionTitle}>Ngân sách dự kiến</Text></View>
         <TextField hint="Ví dụ: 8 triệu cho 2 người, ưu tiên khách sạn tiết kiệm." label="Mô tả ngân sách" multiline onChangeText={(budgetDescription) => updateDraft({ budgetDescription })} placeholder="Nhập số tiền hoặc mô tả ngân sách của bạn…" value={draft.budgetDescription} />
         <Text style={styles.sectionTitle}>Nhịp độ chuyến đi</Text>
@@ -44,7 +45,8 @@ export function TripPreferencesScreen({ navigation }: Props) {
         {draft.customInterests.length ? <View style={styles.chips}>{draft.customInterests.map((interest) => <ChoiceChip key={interest} label={interest} onPress={() => updateDraft({ customInterests: draft.customInterests.filter((item) => item !== interest) })} selected />)}</View> : null}
         <View style={styles.addInterest}><View style={styles.addInterestField}><TextField label="Thêm chủ đề riêng" onChangeText={setNewInterest} placeholder="Ví dụ: chụp ảnh film" value={newInterest} /></View><AppButton fullWidth={false} label="Thêm" onPress={addInterest} style={styles.addButton} variant="soft" /></View>
         <TextField hint="Ví dụ: ăn chay, ưu tiên ít đi bộ, cần chỗ cho xe đẩy." label="Ghi chú đặc biệt · Tùy chọn" multiline onChangeText={(specialNotes) => updateDraft({ specialNotes })} placeholder="Nhập yêu cầu của bạn…" value={draft.specialNotes} />
-        <View style={styles.action}><AppButton label="Tiếp tục: AI hỗ trợ" onPress={() => navigation.navigate("TripSuggestions")} /><AppButton label="Quay lại" onPress={() => navigation.goBack()} variant="outline" /></View>
+        <TripRequestState onSuccess={() => navigation.navigate("TripSuggestions")} />
+        <View style={styles.action}><AppButton loading={busy} label="Tiếp tục: AI hỗ trợ" onPress={() => { void submitDraft().then((ok) => { if (ok) navigation.navigate("TripSuggestions"); }); }} /><AppButton disabled={busy} label="Quay lại" onPress={() => navigation.goBack()} variant="outline" /></View>
       </View>
     </AppScreen>
   );

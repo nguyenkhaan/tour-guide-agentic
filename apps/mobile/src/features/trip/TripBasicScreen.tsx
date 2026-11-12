@@ -28,7 +28,7 @@ export function TripBasicScreen({ navigation }: Props) {
       <View style={styles.content}>
         <Text style={styles.title}>Thiết lập cơ bản</Text>
         <StepProgressBar currentStep={1} label="Bước 1/4 · Thông tin chuyến đi" />
-        <View style={styles.destinationCard}><Text style={styles.saved}>Đã lưu nháp</Text><Text style={styles.destinationName}>{draft.destination?.name_vi ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDetail}>Bạn có thể quay lại để thay đổi điểm đến.</Text></View>
+        <View style={styles.destinationCard}><Text style={styles.saved}>Nháp trong phiên</Text><Text style={styles.destinationName}>{draft.destination?.name_vi ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDetail}>Bạn có thể quay lại để thay đổi điểm đến.</Text></View>
         <View style={styles.dateInput}><View style={styles.fieldContent}><TextField label="Ngày khởi hành" onChangeText={(startDate) => updateDraft({ startDate })} placeholder="DD/MM/YYYY" value={draft.startDate} /></View><CalendarView label="ngày khởi hành" onSelect={(startDate) => updateDraft({ startDate })} value={draft.startDate} /></View>
         <View style={styles.dateInput}><View style={styles.fieldContent}><TextField error={dateError} label="Ngày kết thúc" onChangeText={(endDate) => updateDraft({ endDate })} placeholder="DD/MM/YYYY" value={draft.endDate} /></View><CalendarView label="ngày kết thúc" onSelect={(endDate) => updateDraft({ endDate })} value={draft.endDate} /></View>
         <Text style={styles.sectionTitle}>Số lượng thành viên</Text>

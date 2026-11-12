@@ -28,6 +28,8 @@ Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`
 | Sở thích và riêng tư | Xem/sửa/xóa từng memory, quản lý vị trí, xóa trip data | Mục nhạy cảm cần consent riêng; mục hết hạn |
 | Tiến trình và eval | Xem run_id, node, tool, review, trạng thái eval tổng hợp | Trace che dữ liệu; không lộ gold answers |
 
+Luồng mobile UC-01 hiện nối catalog ở HOME-02, gửi form TRIP-01/02 thành `request_text` qua API tạo/cập nhật profile, hỏi lại tại TRIP-03 và hiển thị profile backend ở TRIP-04. Bản nháp chỉ giữ trong bộ nhớ của phiên ứng dụng; chỉ thông báo đã lưu khi backend trả thành công. Không tự điền tuổi trẻ em, ngân sách hoặc giá trị còn thiếu. TRIP-03 chưa hiển thị gợi ý địa điểm cho tới khi API [gợi ý](uc01-trip-suggestions-api-contract.md) được triển khai. PLAN-05 hiện là mô phỏng, phải ghi rõ trước khi người dùng xác nhận. Conflict chặn ghi đè và giữ draft; API đọc trip hiện chỉ có metadata nên chưa hỗ trợ tải lại toàn bộ profile. Lỗi/timeout có nút retry nhưng retry tạo mới chưa có bảo đảm idempotency từ server; không tự động retry POST khi mất mạng. Các trạng thái node trích xuất/kiểm schema chưa có API tiến độ, UI chỉ hiển thị đang xử lý.
+
 ## Tiêu chí hoàn thành UI
 
 Mỗi UC đã nộp có một đường thao tác từ UI đến kết quả. Header hoặc màn hình chuyến đi luôn cho thấy địa điểm hiện tại; đổi địa điểm tạo hồ sơ chuyến đi mới thay vì trộn state cũ. Một case từ chối quyền vị trí vẫn hoàn thành được lập lịch và narration thủ công. Booking không có nút xác nhận ngầm; người dùng thấy giá và hành động trước khi approval được tạo. Màn hình reviewer cho thấy kết quả từng agent, không chỉ một nhãn tổng hợp. Khi mạng lỗi, thông báo nêu điều gì chưa xác minh và bước người dùng có thể làm tiếp.

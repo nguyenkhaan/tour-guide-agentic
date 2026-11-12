@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
 import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessionDetailScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
-import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
+import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
 import { ItineraryPlaceholderScreen } from "./src/features/trip/ItineraryPlaceholderScreen";
@@ -45,7 +45,7 @@ function TripNavigator() {
       <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CreateTrip">
-          {({ navigation }) => <CreateTripScreen onBack={() => navigation.goBack()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} onSelectTab={(tab) => { if (tab === "sessions") navigation.navigate("AgentSessions"); if (tab === "profile") navigation.navigate("Profile"); }} />}
+          {({ navigation }) => <TripCatalogScreen onBack={() => navigation.goBack()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} onSelectTab={(tab) => { if (tab === "sessions") navigation.navigate("AgentSessions"); if (tab === "profile") navigation.navigate("Profile"); }} />}
         </Stack.Screen>
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />

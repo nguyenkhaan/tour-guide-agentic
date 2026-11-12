@@ -18,8 +18,15 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
+export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
+export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
+export type DestinationCatalog = components["schemas"]["DestinationCatalogResponse"];
 
 export type TourGuideApi = {
+  getDestinations(): Promise<DestinationCatalog>;
+  createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
+  updateTrip(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   getLiveness(): Promise<Liveness>;
   getSession(): Promise<Session>;
   register(body: RegisterRequest): Promise<AuthTokens>;
@@ -41,8 +48,26 @@ export type AuthApi = Pick<TourGuideApi, "getSession" | "register" | "login" | "
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
   const transport = createConfiguredFetch(options);
   const client = createClient<paths>({ baseUrl: transport.baseUrl, fetch: transport.fetch });
+  // Intake may include bounded model retries/schema repairs; allow those to finish.
+  const intakeTransport = createConfiguredFetch({ ...options, timeoutMs: options.timeoutMs ?? 90_000 });
+  const intakeClient = createClient<paths>({ baseUrl: intakeTransport.baseUrl, fetch: intakeTransport.fetch });
 
   return {
+    async getDestinations() {
+      const response = await client.GET("/api/destinations");
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async createTrip(body) {
+      const response = await intakeClient.POST("/api/trips", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async updateTrip(tripId, body) {
+      const response = await intakeClient.PATCH("/api/trips/{trip_id}/profile", { params: { path: { trip_id: tripId } }, body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
     async getLiveness(): Promise<Liveness> {
       const response = await client.GET("/api/health/liveness");
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
