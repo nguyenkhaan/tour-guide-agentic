@@ -115,9 +115,9 @@ apps/backend/src/agentic/
 
 ## PS1.3.6 — Mobile/API integration foundation
 
-- [ ] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.
-- [ ] Tạo navigation guard dựa trên auth session từ FastAPI; không kết nối Supabase trực tiếp.
-- [ ] Tích hợp register/login/logout/refresh và xử lý token expiry/retry mà không ghi token vào log.
+- [x] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.
+- [x] Tạo navigation guard dựa trên auth session từ FastAPI; không kết nối Supabase trực tiếp.
+- [x] Tích hợp register/login/logout/refresh và xử lý token expiry/retry mà không ghi token vào log.
 - [ ] Tạo màn hình profile và danh sách hội thoại tối thiểu bằng generated client.
 - [ ] Giữ luồng UC-01 đang có; chỉ thay adapter gọi API nếu generated contract yêu cầu và không đổi UI behavior đã kiểm.
 - [ ] Chạy E2E register → login → tạo agent session → UC-01 → reload session; user B không đọc session/trip của A.

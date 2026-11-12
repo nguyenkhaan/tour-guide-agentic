@@ -1,5 +1,6 @@
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
 import { styles } from "./FormControls.styles";
@@ -8,18 +9,36 @@ type TextFieldProps = TextInputProps & {
   label: string;
   hint?: string;
   error?: string;
+  leadingIcon?: ReactNode;
 };
 
-export function TextField({ label, hint, error, ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, leadingIcon, secureTextEntry, ...inputProps }: TextFieldProps) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isPasswordField = secureTextEntry === true;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={tokens.color.muted}
-        style={[styles.input, inputProps.multiline && styles.multiline, error && styles.inputError]}
-        {...inputProps}
-      />
+      <View style={[styles.inputContainer, error && styles.inputError]}>
+        {leadingIcon ? <View style={styles.leadingIcon}>{leadingIcon}</View> : null}
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={tokens.color.muted}
+          secureTextEntry={isPasswordField ? !passwordVisible : secureTextEntry}
+          style={[styles.input, leadingIcon ? styles.inputWithLeadingIcon : undefined, isPasswordField ? styles.passwordInput : undefined, inputProps.multiline ? styles.multiline : undefined]}
+          {...inputProps}
+        />
+        {isPasswordField ? (
+          <Pressable
+            accessibilityLabel={passwordVisible ? "Ẩn mật khẩu" : "Hiển thị mật khẩu"}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setPasswordVisible((visible) => !visible)}
+            style={styles.passwordToggle}
+          >
+            {passwordVisible ? <EyeOff color={tokens.color.muted} size={21} /> : <Eye color={tokens.color.muted} size={21} />}
+          </Pressable>
+        ) : null}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
