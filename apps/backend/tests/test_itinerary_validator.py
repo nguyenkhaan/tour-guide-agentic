@@ -1676,3 +1676,11 @@ class TravelLegVerificationTests(unittest.TestCase):
 
         self.assertIsNone(slot.travel_minutes_from_prev)
         self.assertEqual(slot.poi_name, "Dinh III Bảo Đại")
+
+
+class SlotTravelInvariantTests(unittest.TestCase):
+    def test_missing_travel_minutes_cannot_be_marked_verified(self) -> None:
+        with self.assertRaises(ValidationError):
+            _make_slot("slot-2").model_copy(update={}).model_validate(
+                {**_make_slot("slot-2").model_dump(), "travel_minutes_from_prev": None}
+            )

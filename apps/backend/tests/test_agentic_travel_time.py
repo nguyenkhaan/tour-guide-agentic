@@ -55,6 +55,30 @@ class TravelTimeToolTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("11.9028", out.model_dump_json())
 
+    async def test_poi_coordinates_are_loaded_once_per_data_version(self) -> None:
+        registry = DestinationRegistry()
+        reads: list[str] = []
+        original = registry.data_path
+
+        def counting(destination_id: str, field: str):  # type: ignore[no-untyped-def]
+            reads.append(field)
+            return original(destination_id, field)
+
+        registry.data_path = counting  # type: ignore[method-assign]
+        tool = TravelTimeTool(
+            registry,
+            ProviderHttpClient(
+                httpx.MockTransport(lambda request: httpx.Response(200, json=ROUTE_BODY))
+            ),
+            "test-key",
+        )
+
+        await tool(_request())
+        await tool(_request(to_poi_id="da-lat:poi:002"))
+        await tool(_request())
+
+        self.assertEqual(reads.count("poi_path"), 1)
+
     async def test_missing_key_raises_unavailable(self) -> None:
         tool = TravelTimeTool(
             DestinationRegistry(),

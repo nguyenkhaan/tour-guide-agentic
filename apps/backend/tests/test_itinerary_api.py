@@ -4,9 +4,10 @@ from datetime import date
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.intake.contract import TripProfileExtraction
@@ -20,7 +21,9 @@ from src.api.dtos.itinerary import (
 )
 from src.api.dtos.trip_profile import TripProfile
 from src.app import app
+from src.modules.trip.trip_dependency import get_trip_planning_service
 from src.modules.trip.trip_planning_service import TripPlanningService
+from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 SERVICE = "src.modules.trip.trip_planning_service"
@@ -188,6 +191,73 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
                 await self._run(service, trips)
             self.assertEqual(caught.exception.status_code, status)
             self.assertEqual(trips.update_calls, [])
+
+
+class ItineraryTraceFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_trace_write_failure_does_not_mask_planner_error(self) -> None:
+        log: list[str] = []
+        trips = FakeTripService(log, {"profile": _profile()})
+        service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
+        broken_sink = AsyncMock(side_effect=RuntimeError("trace store down"))
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=FakePlanner(ToolError("invalid_data", "planner")),
+            ),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=broken_sink),
+            self.assertRaises(HTTPException) as caught,
+        ):
+            await service.create_itinerary(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+
+        self.assertEqual(caught.exception.status_code, 422)
+
+
+class ItineraryHttpTests(unittest.TestCase):
+    def setUp(self) -> None:
+        use_synthetic_auth(self)
+        self.service = SimpleNamespace(create_itinerary=AsyncMock())
+        app.dependency_overrides[get_trip_planning_service] = lambda: self.service
+        self.addCleanup(app.dependency_overrides.pop, get_trip_planning_service, None)
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.trip_id = uuid4()
+
+    def test_requires_bearer_token_with_error_envelope(self) -> None:
+        response = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary", json={"expected_version": 1}
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+        self.service.create_itinerary.assert_not_called()
+
+    def test_passes_jwt_subject_and_maps_conflict_to_envelope(self) -> None:
+        self.service.create_itinerary.side_effect = HTTPException(409, "Trip version conflict")
+
+        response = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary",
+            json={"expected_version": 1},
+            headers=bearer_headers("user-a"),
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["detail"], "Trip version conflict")
+        self.assertEqual(response.json()["path"], f"/api/trips/{self.trip_id}/itinerary")
+        user_id, trip_id, body = self.service.create_itinerary.call_args.args
+        self.assertEqual((user_id, trip_id, body.expected_version), ("user-a", self.trip_id, 1))
+
+    def test_rejects_extra_fields(self) -> None:
+        response = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary",
+            json={"expected_version": 1, "user_id": "user-b"},
+            headers=bearer_headers("user-a"),
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.service.create_itinerary.assert_not_called()
 
 
 class ItineraryApiContractTests(unittest.TestCase):

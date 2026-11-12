@@ -199,6 +199,20 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.skill_version, "1.1.0")
         self.assertIn("skill_call", {event.event_type for event in events})
 
+    async def test_travel_legs_are_children_of_the_skill_call(self) -> None:
+        agent, _, events = _agent([_draft(*[_valid_day()] * 3)])
+
+        await agent.plan(_profile(), trip_id=uuid4())
+
+        skill_ids = {event.event_id for event in events if event.event_type == "skill_call"}
+        legs = [
+            event
+            for event in events
+            if event.event_type == "tool_call" and event.payload.tool_name == "get_travel_time"
+        ]
+        self.assertTrue(legs)
+        self.assertTrue(all(event.parent_event_id in skill_ids for event in legs))
+
     async def test_invalid_draft_is_repaired_with_feedback(self) -> None:
         agent, model, _ = _agent(
             [_draft(_overlapping_day(), _valid_day(), _valid_day()), _draft(*[_valid_day()] * 3)]

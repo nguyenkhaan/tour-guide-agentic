@@ -112,6 +112,21 @@ class StructuredInputTests(unittest.IsolatedAsyncioTestCase):
         assert result.profile is not None
         self.assertEqual(result.profile.transport, "walking")
 
+    async def test_extracted_mobility_notes_survive_structured_travelers(self) -> None:
+        extraction = complete_extraction(travelers={"adults": 1, "mobility_notes": "Đi xe lăn"})
+        agent = IntakeAgent(FakeTripProfileGenerator([extraction]))
+
+        result = await agent.collect(
+            "Ghi chú: đi xe lăn",
+            selected_destination_id="da-lat",
+            structured_input=TripProfileInput(travelers=Travelers(adults=2, children=[6])),
+        )
+
+        assert result.profile is not None and result.profile.travelers is not None
+        self.assertEqual(result.profile.travelers.adults, 2)
+        self.assertEqual(result.profile.travelers.children, [6])
+        self.assertEqual(result.profile.travelers.mobility_notes, "Đi xe lăn")
+
     def test_client_profile_route_is_recomputed(self) -> None:
         sent = TripProfile(
             destination_id="da-lat",
