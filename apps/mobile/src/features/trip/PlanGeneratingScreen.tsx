@@ -1,4 +1,4 @@
-import { Bot, Sparkles } from "lucide-react-native";
+import { Bot } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

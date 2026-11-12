@@ -4,7 +4,8 @@ import type { ViolationContract } from "../models/itineraryContracts";
 
 interface ViolationBannerProps {
   violations: ViolationContract[];
-  maxRoundsExhausted: boolean;
+  maxRoundsExhausted?: boolean;
+  plannerRoundsExhausted?: boolean;
   plannerRoundsUsed: number;
 }
 
@@ -21,15 +22,22 @@ export const VIOLATION_RULE_NAMES_VI: Record<string, string> = {
   weather_hazard_rain: "Cảnh báo mưa lớn",
   weather_hazard_thunderstorm: "Cảnh báo dông sét",
   restricted_area_active: "Khu vực hạn chế",
-  restricted_area_unknown: "Khu vực chưa rõ an toàn"
+  restricted_area_unknown: "Khu vực chưa rõ an toàn",
+  RULE_OPENING_HOURS: "Ngoài giờ mở cửa",
+  RULE_PACE_LIMIT: "Thiếu thời gian di chuyển",
+  RULE_INCOMPLETE_BUDGET: "Dự toán chưa đầy đủ",
+  RULE_ROUTE_UNVERIFIED: "Chưa xác minh khoảng cách",
+  RULE_WEATHER_UNAVAILABLE: "Chưa có dự báo thời tiết"
 };
 
 export function ViolationBanner({
   violations,
   maxRoundsExhausted,
+  plannerRoundsExhausted,
   plannerRoundsUsed
 }: ViolationBannerProps) {
-  if (violations.length === 0 && !maxRoundsExhausted) {
+  const isExhausted = Boolean(maxRoundsExhausted ?? plannerRoundsExhausted);
+  if (violations.length === 0 && !isExhausted) {
     return null;
   }
 
@@ -42,7 +50,7 @@ export function ViolationBanner({
       style={[styles.container, hasErrors ? styles.errorBorder : styles.warningBorder]}
     >
       {/* 4-Round Exhaustion Notice */}
-      {maxRoundsExhausted && (
+      {isExhausted && (
         <View style={styles.exhaustedNotice}>
           <ShieldAlert size={20} color="#DC2626" />
           <Text style={styles.exhaustedNoticeText}>

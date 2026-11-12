@@ -143,6 +143,15 @@ export function TripMapView({
         </View>
       </View>
 
+      {/* Unverified Coordinates Callout Strip */}
+      {model.unverifiedStops && model.unverifiedStops.length > 0 ? (
+        <View style={styles.unverifiedBanner} accessibilityLabel="Các điểm chưa xác minh toạ độ">
+          <Text style={styles.unverifiedBannerText}>
+            Lưu ý: Có {model.unverifiedStops.length} điểm tham quan chưa có toạ độ xác minh trên bản đồ ({model.unverifiedStops.map((s) => s.titleVi).join(", ")}).
+          </Text>
+        </View>
+      ) : null}
+
       {/* Map Canvas */}
       <View
         onLayout={handleCanvasLayout}

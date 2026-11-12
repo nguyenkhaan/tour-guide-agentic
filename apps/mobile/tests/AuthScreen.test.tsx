@@ -6,8 +6,8 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AuthScreen } from "../src/features/auth/AuthScreen";
 
 const tokens: AuthTokens = {
-  access_token: "access-token",
-  refresh_token: "refresh-token",
+  access_token: "mock_at",
+  refresh_token: "mock_rt",
   token_type: "bearer",
   expires_at: "2026-11-12T10:00:00Z",
   email: "traveler@example.com",

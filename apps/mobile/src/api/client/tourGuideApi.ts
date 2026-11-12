@@ -12,10 +12,19 @@ export type LogoutRequest = components["schemas"]["LogoutRequest"];
 export type AuthTokens = components["schemas"]["AuthTokenResponse"];
 export type RefreshedAccessToken = components["schemas"]["AccessTokenResponse"];
 export type DestinationCatalog = components["schemas"]["DestinationCatalogResponse"];
+export type DestinationSummary = components["schemas"]["DestinationSummary"];
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
 export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type TripResponse = components["schemas"]["TripResponse"];
+export type TripListResponse = components["schemas"]["TripListResponse"];
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
+export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
+export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
+export type SlotDTO = components["schemas"]["SlotDTO"];
+export type Violation = components["schemas"]["Violation"];
+export type ValidationResult = components["schemas"]["ValidationResult"];
+export type ValidationSummary = components["schemas"]["ValidationSummary"];
 export type UserProfile = components["schemas"]["UserProfileResponse"];
 export type UpdateUserProfileRequest = components["schemas"]["UpdateUserProfileRequest"];
 export type AgentSession = components["schemas"]["AgentSessionResponse"];
@@ -37,6 +46,8 @@ export type TourGuideApi = {
   refresh(refreshToken: string): Promise<RefreshedAccessToken>;
   logout(refreshToken: string): Promise<void>;
   getDestinations(): Promise<DestinationCatalog>;
+  getTrip(tripId: string): Promise<TripResponse>;
+  listTrips(): Promise<TripListResponse>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
@@ -54,7 +65,8 @@ export type TourGuideApi = {
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
 export type AuthApi = Pick<TourGuideApi, "getSession" | "register" | "login" | "refresh" | "logout">;
-export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary">;
+export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary"> &
+  Partial<Pick<TourGuideApi, "getTrip" | "listTrips">>;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
@@ -97,6 +109,18 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.GET("/api/destinations");
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationCatalog;
+    },
+    async getTrip(tripId: string): Promise<TripResponse> {
+      const response = await client.GET("/api/trips/{trip_id}", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripResponse;
+    },
+    async listTrips(): Promise<TripListResponse> {
+      const response = await client.GET("/api/trips");
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripListResponse;
     },
     async createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse> {
       const response = await agentClient.POST("/api/trips", { body });

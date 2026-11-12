@@ -1,9 +1,17 @@
+import {
+  getDestinationBounds,
+  getGeographyHint,
+  lookupCatalogPoi,
+  type GeographyHint
+} from "../data/poiCatalog";
 import type {
-  DestinationId,
   ItineraryBundleContract,
+  ItineraryResponse,
   PoiMetadata
 } from "./itineraryContracts";
 import { formatVnd, getCategoryLabelVi } from "./itineraryContracts";
+
+export type MapLayerFilter = "standard" | "satellite" | "traffic" | string;
 
 export interface MapPinViewModel {
   pinId: string;
@@ -12,9 +20,11 @@ export interface MapPinViewModel {
   orderNumber: number;
   titleVi: string;
   titleEn: string;
+  category: string;
   categoryLabelVi: string;
   timeWindow: string;
-  coordinates: { lat: number; lon: number };
+  coordinates: { lat: number; lon: number } | null;
+  hasVerifiedCoordinates: boolean;
   normalizedPosition: { xPercent: number; yPercent: number };
   distanceFromPrevKm: number | null;
   travelMinutesFromPrev: number;
@@ -40,62 +50,97 @@ export interface MapRouteSegmentViewModel {
   isUnverified: boolean;
 }
 
+export interface UnverifiedStopViewModel {
+  slotId: string;
+  poiId: string;
+  orderNumber: number;
+  titleVi: string;
+  reason: string;
+}
+
 export interface MapViewModel {
-  destinationId: DestinationId;
+  destinationId: string;
   destinationNameVi: string;
+  geographyHint: GeographyHint;
   activeDayNumber: number;
   activeDateLabel: string;
   availableDays: Array<{ dayNumber: number; dateLabel: string }>;
   bounds: { north: number; south: number; east: number; west: number };
   pins: MapPinViewModel[];
   segments: MapRouteSegmentViewModel[];
+  unverifiedStops: UnverifiedStopViewModel[];
   attribution: {
     tiles: string;
     routing: string;
   };
 }
 
-const DESTINATION_NAMES: Record<DestinationId, string> = {
+const DESTINATION_NAMES: Record<string, string> = {
   "da-lat": "Đà Lạt",
   "nha-trang": "Nha Trang"
 };
 
-const DESTINATION_DEFAULT_BOUNDS: Record<
-  DestinationId,
-  { north: number; south: number; east: number; west: number }
-> = {
-  "da-lat": { north: 12.1, south: 11.65, east: 108.55, west: 108.2 },
-  "nha-trang": { north: 12.65, south: 12.0, east: 109.35, west: 109.1 }
-};
-
 export function buildMapViewModel(
-  itinerary: ItineraryBundleContract,
-  poiCatalog: Record<string, PoiMetadata>,
-  activeDayNumber: number
+  itineraryInput: ItineraryResponse | ItineraryBundleContract | any,
+  arg2?: number | Record<string, PoiMetadata>,
+  arg3?: number | string
 ): MapViewModel {
-  const dayPlan =
-    itinerary.days.find((d) => d.day_number === activeDayNumber) ||
-    itinerary.days[0];
+  // Support both (itinerary, selectedDayNumber, activeLayer) AND (bundle, poiCatalog, activeDayNumber)
+  let activeDayNumber = 1;
+  let legacyCatalog: Record<string, PoiMetadata> | undefined;
 
-  const destinationId = itinerary.destination_id;
+  if (typeof arg2 === "number") {
+    activeDayNumber = arg2;
+  } else if (arg2 && typeof arg2 === "object") {
+    legacyCatalog = arg2;
+    if (typeof arg3 === "number") {
+      activeDayNumber = arg3;
+    }
+  }
+
+  // Extract destinationId
+  const destinationId: string =
+    itineraryInput.destination_id ||
+    itineraryInput.itinerary?.destination_id ||
+    "da-lat";
   const destinationNameVi =
-    DESTINATION_NAMES[destinationId] || itinerary.destination_id;
+    DESTINATION_NAMES[destinationId] || destinationId;
+  const geographyHint = getGeographyHint(destinationId);
 
-  const availableDays = itinerary.days.map((d) => ({
+  // Extract days list
+  const days: any[] =
+    itineraryInput.itinerary?.days ||
+    itineraryInput.days ||
+    [];
+
+  const availableDays = days.map((d: any) => ({
     dayNumber: d.day_number,
     dateLabel: `Ngày ${d.day_number} (${formatDateShort(d.date)})`
   }));
 
-  if (!dayPlan || dayPlan.slots.length === 0) {
+  const dayPlan =
+    days.find((d: any) => d.day_number === activeDayNumber) ||
+    days[0];
+
+  const defaultBounds = getDestinationBounds(destinationId) || {
+    north: 12.1,
+    south: 11.65,
+    east: 108.55,
+    west: 108.2
+  };
+
+  if (!dayPlan || !dayPlan.slots || dayPlan.slots.length === 0) {
     return {
       destinationId,
       destinationNameVi,
+      geographyHint,
       activeDayNumber,
       activeDateLabel: dayPlan ? formatDateShort(dayPlan.date) : "",
       availableDays,
-      bounds: DESTINATION_DEFAULT_BOUNDS[destinationId],
+      bounds: defaultBounds,
       pins: [],
       segments: [],
+      unverifiedStops: [],
       attribution: {
         tiles: "© OpenStreetMap contributors",
         routing: "Định tuyến: openrouteservice"
@@ -103,100 +148,155 @@ export function buildMapViewModel(
     };
   }
 
-  // Gather coordinates for all slots in the day
-  const slotsWithPoi = dayPlan.slots.map((slot, index) => {
-    const poi = poiCatalog[slot.poi_id];
-    const lat = poi?.lat ?? 11.94;
-    const lon = poi?.lon ?? 108.43;
-    return { slot, poi, lat, lon, orderNumber: index + 1 };
-  });
+  // Extract violations
+  const violations: any[] =
+    itineraryInput.validation?.violations ||
+    itineraryInput.violations ||
+    [];
 
-  // Calculate bounding box with padding
-  const lats = slotsWithPoi.map((s) => s.lat);
-  const lons = slotsWithPoi.map((s) => s.lon);
-  let minLat = Math.min(...lats);
-  let maxLat = Math.max(...lats);
-  let minLon = Math.min(...lons);
-  let maxLon = Math.max(...lons);
+  const routingNoticeStatus =
+    itineraryInput.routing_notice?.status ||
+    (itineraryInput.validation?.summary?.unverified_walking_legs > 0
+      ? "unavailable"
+      : "ok");
 
-  const minSpan = 0.025;
-  if (maxLat - minLat < minSpan) {
-    const mid = (maxLat + minLat) / 2;
-    minLat = mid - minSpan / 2;
-    maxLat = mid + minSpan / 2;
-  }
-  if (maxLon - minLon < minSpan) {
-    const mid = (maxLon + minLon) / 2;
-    minLon = mid - minSpan / 2;
-    maxLon = mid + minSpan / 2;
-  }
-
-  // Add 10% margin on bounds
-  const latSpan = maxLat - minLat;
-  const lonSpan = maxLon - minLon;
-  const bounds = {
-    north: maxLat + latSpan * 0.05,
-    south: minLat - latSpan * 0.05,
-    east: maxLon + lonSpan * 0.05,
-    west: minLon - lonSpan * 0.05
+  // Inspect each slot and check coordinates
+  const unverifiedStops: UnverifiedStopViewModel[] = [];
+  type SlotItem = {
+    slot: any;
+    poi: any;
+    orderNumber: number;
+    hasVerifiedCoordinates: boolean;
+    lat: number;
+    lon: number;
   };
 
-  const effectiveLatSpan = bounds.north - bounds.south;
-  const effectiveLonSpan = bounds.east - bounds.west;
+  const processedSlots: SlotItem[] = [];
 
-  // Build pins
-  const pins: MapPinViewModel[] = slotsWithPoi.map(
-    ({ slot, poi, lat, lon, orderNumber }) => {
-      // Screen coordinates: north (high lat) is at yPercent ~ 12%, south (low lat) is at ~ 88%
+  dayPlan.slots.forEach((slot: any, index: number) => {
+    const orderNumber = index + 1;
+    const catalogPoi = lookupCatalogPoi(destinationId, slot.poi_id);
+    const poi = catalogPoi || (legacyCatalog ? legacyCatalog[slot.poi_id] : null);
+
+    const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
+
+    if (!poi || poi.lat == null || poi.lon == null) {
+      unverifiedStops.push({
+        slotId: slot.slot_id,
+        poiId: slot.poi_id,
+        orderNumber,
+        titleVi,
+        reason: "Vị trí chưa được xác minh trên bản đồ"
+      });
+      return;
+    }
+
+    processedSlots.push({
+      slot,
+      poi,
+      orderNumber,
+      hasVerifiedCoordinates: true,
+      lat: poi.lat,
+      lon: poi.lon
+    });
+  });
+
+  // Calculate dynamic bounding box with margin
+  let bounds = defaultBounds;
+  if (processedSlots.length > 0) {
+    const lats = processedSlots.map((s) => s.lat);
+    const lons = processedSlots.map((s) => s.lon);
+    let minLat = Math.min(...lats);
+    let maxLat = Math.max(...lats);
+    let minLon = Math.min(...lons);
+    let maxLon = Math.max(...lons);
+
+    const minSpan = 0.025;
+    if (maxLat - minLat < minSpan) {
+      const mid = (maxLat + minLat) / 2;
+      minLat = mid - minSpan / 2;
+      maxLat = mid + minSpan / 2;
+    }
+    if (maxLon - minLon < minSpan) {
+      const mid = (maxLon + minLon) / 2;
+      minLon = mid - minSpan / 2;
+      maxLon = mid + minSpan / 2;
+    }
+
+    const latSpan = maxLat - minLat;
+    const lonSpan = maxLon - minLon;
+    bounds = {
+      north: maxLat + latSpan * 0.05,
+      south: minLat - latSpan * 0.05,
+      east: maxLon + lonSpan * 0.05,
+      west: minLon - lonSpan * 0.05
+    };
+  }
+
+  const effectiveLatSpan = Math.max(bounds.north - bounds.south, 0.001);
+  const effectiveLonSpan = Math.max(bounds.east - bounds.west, 0.001);
+
+  // Build pins for verified stops
+  const pins: MapPinViewModel[] = processedSlots.map(
+    ({ slot, poi, orderNumber, lat, lon }) => {
       const normX = (lon - bounds.west) / effectiveLonSpan;
       const normY = (bounds.north - lat) / effectiveLatSpan;
 
-      const xPercent = Math.round((12 + normX * 76) * 10) / 10;
-      const yPercent = Math.round((12 + normY * 76) * 10) / 10;
+      const xPercent = Math.max(0, Math.min(100, Math.round((12 + normX * 76) * 10) / 10));
+      const yPercent = Math.max(0, Math.min(100, Math.round((12 + normY * 76) * 10) / 10));
 
-      const slotViolations = itinerary.violations.filter(
-        (v) => v.slot_ref === slot.slot_id
+      const slotViolations = violations.filter(
+        (v: any) => v.slot_ref === slot.slot_id
       );
-      const hasErrorViolation = slotViolations.some((v) => v.severity === "error");
+      const hasErrorViolation = slotViolations.some((v: any) => v.severity === "error");
       const hasWarningViolation = slotViolations.some(
-        (v) => v.severity === "warning"
+        (v: any) => v.severity === "warning"
       );
 
       const isRouteUnverified =
         slot.route_status === "unverified" ||
-        itinerary.routing_notice.status === "unavailable";
+        slot.travel_status === "unverified" ||
+        slot.travel_minutes_from_prev === null ||
+        routingNoticeStatus === "unavailable";
 
+      const costVnd = slot.cost_vnd ?? null;
       const isCostUnverified =
-        slot.price_status === "unverified" || slot.cost_vnd === null;
+        slot.price_status === "unverified" || costVnd === null;
 
       const isHoursUnverified =
         slot.opening_hours_status === "unverified" ||
         slot.opening_hours === null;
 
+      const walkingM = slot.walking_distance_m_from_prev ?? null;
       const distanceFromPrevKm =
-        slot.walking_distance_m_from_prev !== null
-          ? Math.round((slot.walking_distance_m_from_prev / 1000) * 10) / 10
+        walkingM !== null
+          ? Math.round((walkingM / 1000) * 10) / 10
           : null;
+
+      const travelMinutes = slot.travel_minutes_from_prev ?? 0;
 
       return {
         pinId: `pin-${slot.slot_id}`,
         slotId: slot.slot_id,
         poiId: slot.poi_id,
         orderNumber,
-        titleVi: poi?.name_vi || slot.poi_id,
+        titleVi: poi?.name_vi || slot.poi_name || slot.poi_id,
         titleEn: poi?.name_en || "",
+        category: poi?.category || "sightseeing",
         categoryLabelVi: getCategoryLabelVi(poi?.category || "sightseeing"),
-        timeWindow: `${slot.start_time} - ${slot.end_time}`,
+        timeWindow: `${formatTimeWindow(slot.start_time, slot.end_time)}`,
         coordinates: { lat, lon },
+        hasVerifiedCoordinates: true,
         normalizedPosition: { xPercent, yPercent },
         distanceFromPrevKm,
-        travelMinutesFromPrev: slot.travel_minutes_from_prev,
+        travelMinutesFromPrev: travelMinutes,
         isRouteUnverified,
-        costLabelVi: formatVnd(slot.cost_vnd),
+        costLabelVi: formatVnd(costVnd),
         isCostUnverified,
-        openingHoursLabelVi: slot.opening_hours || "Chưa xác minh",
+        openingHoursLabelVi: slot.opening_hours || poi?.opening_hours || "Chưa xác minh",
         isHoursUnverified,
         sourceLabelVi: poi?.source_url || slot.cost_source || "data/destinations",
+        licenseLabelVi: poi?.license || "CC BY-SA 4.0",
         verifiedAtLabelVi: poi?.verified_at || "01/11/2026",
         hasErrorViolation,
         hasWarningViolation
@@ -204,16 +304,18 @@ export function buildMapViewModel(
     }
   );
 
-  // Build route segments connecting pins
+  // Connect adjacent verified pins with route segments
   const segments: MapRouteSegmentViewModel[] = [];
   for (let i = 0; i < pins.length - 1; i++) {
     const fromPin = pins[i];
     const toPin = pins[i + 1];
-    const toSlot = dayPlan.slots[i + 1];
+    const toSlot = processedSlots[i + 1].slot;
 
     const isUnverified =
       toSlot.route_status === "unverified" ||
-      itinerary.routing_notice.status === "unavailable";
+      toSlot.travel_status === "unverified" ||
+      toSlot.travel_minutes_from_prev === null ||
+      routingNoticeStatus === "unavailable";
 
     const distLabel =
       toPin.distanceFromPrevKm !== null
@@ -236,12 +338,14 @@ export function buildMapViewModel(
   return {
     destinationId,
     destinationNameVi,
+    geographyHint,
     activeDayNumber: dayPlan.day_number,
     activeDateLabel: `Ngày ${dayPlan.day_number} (${formatDateShort(dayPlan.date)})`,
     availableDays,
     bounds,
     pins,
     segments,
+    unverifiedStops,
     attribution: {
       tiles: "© OpenStreetMap contributors",
       routing: "Định tuyến: openrouteservice"
@@ -256,4 +360,10 @@ function formatDateShort(isoDate: string): string {
     return `${parts[2]}/${parts[1]}`;
   }
   return isoDate;
+}
+
+function formatTimeWindow(startTime: string, endTime: string): string {
+  const s = startTime?.slice(0, 5) || startTime || "";
+  const e = endTime?.slice(0, 5) || endTime || "";
+  return `${s} - ${e}`;
 }

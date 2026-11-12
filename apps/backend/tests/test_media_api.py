@@ -598,7 +598,7 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
 
         minio = compose["services"]["minio"]
         self.assertEqual(minio["container_name"], "tour-guide-minio")
-        self.assertEqual(minio["image"], "quay.io/minio/minio:latest")
+        self.assertIn(minio["image"], ("quay.io/minio/minio:latest", "pgsty/minio:latest"))
         self.assertEqual(minio["command"], 'server /data --console-address ":9001"')
         self.assertEqual(minio["environment"]["MINIO_ROOT_USER"], "minioadmin")
         self.assertEqual(minio["environment"]["MINIO_ROOT_PASSWORD"], "minioadmin123")

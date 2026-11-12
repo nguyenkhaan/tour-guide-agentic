@@ -1,4 +1,16 @@
 import type { components } from "../../../api/generated/schema";
+import type { CatalogPoi } from "../data/poiCatalog";
+
+// Re-export generated OpenAPI backend types
+export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
+export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
+export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
+export type SlotDTO = components["schemas"]["SlotDTO"];
+export type Violation = components["schemas"]["Violation"];
+export type ValidationResult = components["schemas"]["ValidationResult"];
+export type ValidationSummary = components["schemas"]["ValidationSummary"];
+export type TripResponse = components["schemas"]["TripResponse"];
+export type DestinationSummary = components["schemas"]["DestinationSummary"];
 
 export type DestinationId = "da-lat" | "nha-trang";
 export type RuleSeverity = "error" | "warning";
@@ -6,7 +18,22 @@ export type ValidationStatus = "valid" | "invalid" | "warning";
 export type VerificationStatus = "verified" | "unverified";
 export type ToolAvailabilityStatus = "ok" | "cache_fallback" | "unavailable";
 
-export type DestinationSummary = components["schemas"]["DestinationSummary"];
+export type ProgressStage =
+  | "gather_facts"
+  | "draft_itinerary"
+  | "enrich_slots"
+  | "validate_draft"
+  | "completed";
+
+export type ProgressStatus = "running" | "completed" | "warning" | "failed";
+
+export type ItineraryProgressEvent = {
+  stage: ProgressStage;
+  round: number;
+  status: ProgressStatus;
+  destination_id: string;
+  message?: string | null;
+};
 
 export type ItineraryScenarioId =
   | "valid"
@@ -15,6 +42,16 @@ export type ItineraryScenarioId =
   | "route_unknown"
   | "weather_unavailable"
   | "max_rounds_exhausted";
+
+export type SlotCategory =
+  | "sightseeing"
+  | "restaurant"
+  | "accommodation"
+  | "nature"
+  | "culture"
+  | "food"
+  | "beach"
+  | string;
 
 export interface ViolationContract {
   rule: string;
@@ -118,6 +155,19 @@ export interface PoiMetadata {
   best_time_to_visit?: string;
 }
 
+export interface EnrichedSlotViewModel {
+  slot: SlotDTO;
+  catalogPoi: CatalogPoi | null;
+  violations: Violation[];
+  hasErrorViolation: boolean;
+  hasWarningViolation: boolean;
+  isPriceUnverified: boolean;
+  isHoursUnverified: boolean;
+  isRouteUnverified: boolean;
+  costLabelVi: string;
+  categoryLabelVi: string;
+}
+
 export function formatVnd(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) {
     return "Chưa xác minh giá";
@@ -136,7 +186,83 @@ export function getCategoryLabelVi(category: string): string {
       return "Ẩm thực";
     case "accommodation":
       return "Lưu trú";
+    case "nature":
+      return "Cảnh quan";
+    case "culture":
+      return "Văn hóa";
+    case "food":
+      return "Ẩm thực";
+    case "beach":
+      return "Bãi biển";
     default:
       return "Điểm đến";
   }
+}
+
+export function tripResponseToItineraryResponse(trip: TripResponse): ItineraryResponse | null {
+  if (!trip.itinerary || !trip.validation) {
+    return null;
+  }
+  return {
+    trip_id: trip.trip_id,
+    destination_id: trip.destination_id ?? "da-lat",
+    status: trip.status === "planned" || trip.status === "draft" ? trip.status : "planned",
+    run_id: trip.trip_id,
+    version: trip.version,
+    validation_status: trip.validation.status,
+    planner_rounds: trip.planner_rounds ?? 1,
+    weather_status: trip.weather_status ?? {},
+    itinerary: trip.itinerary,
+    validation: trip.validation
+  };
+}
+
+export function getActiveViolationsForSlot(
+  violations: Violation[] | undefined,
+  slotId: string
+): Violation[] {
+  if (!violations) return [];
+  return violations.filter((v) => v.slot_ref === slotId);
+}
+
+export type ToolHealthReport = {
+  hasWeatherIssue: boolean;
+  unavailableWeatherDays: string[];
+  hasRoutingIssue: boolean;
+  unverifiedWalkingLegs: number;
+  messageVi?: string;
+  nextActionVi?: string;
+};
+
+export function buildToolHealthReport(itinerary: ItineraryResponse): ToolHealthReport {
+  const weatherStatus = itinerary.weather_status ?? {};
+  const unavailableDays = Object.entries(weatherStatus)
+    .filter(([_, status]) => status === "unavailable")
+    .map(([date]) => date);
+  const unverifiedLegs = itinerary.validation?.summary?.unverified_walking_legs ?? 0;
+  const hasWeatherIssue = unavailableDays.length > 0;
+  const hasRoutingIssue = unverifiedLegs > 0;
+
+  let messageVi: string | undefined;
+  let nextActionVi: string | undefined;
+
+  if (hasWeatherIssue && hasRoutingIssue) {
+    messageVi = "Dữ liệu thời tiết theo ngày và thời gian di chuyển chưa thể xác minh đầy đủ.";
+    nextActionVi = "Kiểm tra dự báo thời tiết địa phương và xem lại lộ trình trước khi khởi hành.";
+  } else if (hasWeatherIssue) {
+    messageVi = `Dự báo thời tiết tạm thời chưa khả dụng cho ngày (${unavailableDays.join(", ")}).`;
+    nextActionVi = "Thử tải lại hoặc chuẩn bị trang phục dự phòng khi ra ngoài.";
+  } else if (hasRoutingIssue) {
+    messageVi = `Có ${unverifiedLegs} chặng di chuyển chưa thể tính toán quãng đường/thời gian chính xác.`;
+    nextActionVi = "Mở chi tiết chặng để kiểm tra lộ trình thực tế.";
+  }
+
+  return {
+    hasWeatherIssue,
+    unavailableWeatherDays: unavailableDays,
+    hasRoutingIssue,
+    unverifiedWalkingLegs: unverifiedLegs,
+    messageVi,
+    nextActionVi
+  };
 }

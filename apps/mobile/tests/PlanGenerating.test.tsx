@@ -155,11 +155,11 @@ describe("planner run in flight", () => {
 });
 
 describe("ItineraryResultScreen", () => {
-  it("prints the planner response as JSON with its validation summary", () => {
+  it("renders the real timeline and map experience with destination header", () => {
     renderScreen(ItineraryResultScreen, tripApi(jest.fn()), { trip, itinerary });
 
-    expect(screen.getByText("Lịch trình (bản thô)")).toBeTruthy();
-    expect(screen.getByText(/Kiểm tra: warning · 2 vòng lập kế hoạch/)).toBeTruthy();
-    expect(screen.getByText(/"destination_id": "da-lat"/)).toBeTruthy();
+    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Lịch trình")).toBeTruthy();
+    expect(screen.getByText("Bản đồ")).toBeTruthy();
   });
 });

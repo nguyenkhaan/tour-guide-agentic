@@ -206,6 +206,19 @@ export const styles = StyleSheet.create({
     fontWeight: "700",
     color: tokens.color.primary
   },
+  unverifiedBanner: {
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FCD34D",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8
+  },
+  unverifiedBannerText: {
+    color: "#92400E",
+    fontSize: 12,
+    lineHeight: 16
+  },
   attributionFooter: {
     alignItems: "center",
     paddingVertical: 4
