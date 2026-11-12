@@ -1,20 +1,21 @@
-"""Authenticated media metadata HTTP stub endpoints."""
+"""Authenticated media upload and retrieval HTTP endpoints."""
 
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 
 from src.error_models import ErrorEnvelope
 from src.modules.auth.auth_service import get_authenticated_subject
 from src.modules.media.media_dependency import get_media_service
-from src.modules.media.media_dto import MediaFileResponse, UploadMediaRequest
+from src.modules.media.media_dto import MediaFileResponse
 from src.modules.media.media_service import MediaService
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorEnvelope},
+    404: {"model": ErrorEnvelope},
     422: {"model": ErrorEnvelope},
     503: {"model": ErrorEnvelope},
 }
@@ -27,11 +28,12 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     responses=ERROR_RESPONSES,
 )
 async def upload_media(
-    body: UploadMediaRequest,
     subject: Annotated[str, Depends(get_authenticated_subject)],
     service: Annotated[MediaService, Depends(get_media_service)],
+    file: Annotated[UploadFile, File(...)],
+    purpose: Annotated[str, Form()] = "chat_attachment",
 ) -> MediaFileResponse:
-    return await service.upload_media(body, subject)
+    return await service.upload_media(file=file, subject=subject, purpose=purpose)
 
 
 @router.get("/{media_file_id}", response_model=MediaFileResponse, responses=ERROR_RESPONSES)

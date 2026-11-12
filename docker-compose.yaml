@@ -1,7 +1,7 @@
 services:
   mailpit:
     image: axllent/mailpit:v1.27
-    container_name: cloud-bookstore-mailpit
+    container_name: tour-guide-mailpit
     restart: unless-stopped
     ports:
       - "1025:1025"
@@ -11,17 +11,20 @@ services:
     volumes:
       - mailpit-data:/data
 
-volumes:
-  mailpit-data:
-
-minio:
-    image: cgr.dev/chainguard/minio:latest
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: tour-guide-minio
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: cloudian
-      MINIO_ROOT_PASSWORD: cloudian
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
       - minio-data:/data
+
+volumes:
+  mailpit-data:
+  minio-data:

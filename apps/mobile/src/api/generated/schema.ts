@@ -613,6 +613,16 @@ export interface components {
             /** Subject User Id */
             subject_user_id?: string | null;
         };
+        /** Body_upload_media_api_media_post */
+        Body_upload_media_api_media_post: {
+            /** File */
+            file: string;
+            /**
+             * Purpose
+             * @default chat_attachment
+             */
+            purpose: string;
+        };
         /** BudgetVnd */
         BudgetVnd: {
             /** Includes */
@@ -777,6 +787,8 @@ export interface components {
             original_filename?: string | null;
             /** Purpose */
             purpose: string;
+            /** Url */
+            url?: string | null;
         };
         /** MessagePageResponse */
         MessagePageResponse: {
@@ -1292,18 +1304,6 @@ export interface components {
             preferences_json?: {
                 [key: string]: unknown;
             } | null;
-        };
-        /** UploadMediaRequest */
-        UploadMediaRequest: {
-            /** Mime Type */
-            mime_type: string;
-            /** Original Filename */
-            original_filename?: string | null;
-            /**
-             * Purpose
-             * @default chat_attachment
-             */
-            purpose: string;
         };
         /** UserProfileResponse */
         UserProfileResponse: {
@@ -2193,7 +2193,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadMediaRequest"];
+                "multipart/form-data": components["schemas"]["Body_upload_media_api_media_post"];
             };
         };
         responses: {
@@ -2208,6 +2208,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2257,6 +2266,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

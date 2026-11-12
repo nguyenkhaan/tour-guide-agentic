@@ -17,6 +17,13 @@ class Settings:
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
+    storage_provider: str = "minio"
+    storage_endpoint_url: str = "http://localhost:9000"
+    storage_access_key: str = "minioadmin"
+    storage_secret_key: str = "minioadmin123"
+    storage_bucket_name: str = "tour-guide-media"
+    storage_region: str = "us-east-1"
+    storage_public_url_prefix: str = "http://localhost:9000/tour-guide-media"
 
 
 class _NoArg:
@@ -146,6 +153,18 @@ SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
 )
 
 
+# Storage (MinIO / S3)
+STORAGE_PROVIDER: str = get_env_var("STORAGE_PROVIDER", "minio")
+STORAGE_ENDPOINT_URL: str = get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000")
+STORAGE_ACCESS_KEY: str = get_env_var("STORAGE_ACCESS_KEY", "minioadmin")
+STORAGE_SECRET_KEY: str = get_env_var("STORAGE_SECRET_KEY", "minioadmin123")
+STORAGE_BUCKET_NAME: str = get_env_var("STORAGE_BUCKET_NAME", "tour-guide-media")
+STORAGE_REGION: str = get_env_var("STORAGE_REGION", "us-east-1")
+STORAGE_PUBLIC_URL_PREFIX: str = get_env_var(
+    "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
+)
+
+
 def get_settings() -> Settings:
     return Settings(
         jwt_secret=os.getenv("JWT_SECRET"),
@@ -159,4 +178,13 @@ def get_settings() -> Settings:
         qdrant_url=os.getenv("QDRANT_URL") or None,
         qdrant_api_key=os.getenv("QDRANT_API_KEY") or None,
         app_env=os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or "development",
+        storage_provider=get_env_var("STORAGE_PROVIDER", "minio"),
+        storage_endpoint_url=get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000"),
+        storage_access_key=get_env_var("STORAGE_ACCESS_KEY", "minioadmin"),
+        storage_secret_key=get_env_var("STORAGE_SECRET_KEY", "minioadmin123"),
+        storage_bucket_name=get_env_var("STORAGE_BUCKET_NAME", "tour-guide-media"),
+        storage_region=get_env_var("STORAGE_REGION", "us-east-1"),
+        storage_public_url_prefix=get_env_var(
+            "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
+        ),
     )

@@ -226,6 +226,25 @@
         "title": "AuditAccessLogResponse",
         "type": "object"
       },
+      "Body_upload_media_api_media_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "chat_attachment",
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_media_api_media_post",
+        "type": "object"
+      },
       "BudgetVnd": {
         "additionalProperties": false,
         "properties": {
@@ -725,6 +744,18 @@
             "minLength": 1,
             "title": "Purpose",
             "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
@@ -2173,41 +2204,6 @@
         "title": "UpdateUserProfileRequest",
         "type": "object"
       },
-      "UploadMediaRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "mime_type": {
-            "maxLength": 127,
-            "minLength": 1,
-            "title": "Mime Type",
-            "type": "string"
-          },
-          "original_filename": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Original Filename"
-          },
-          "purpose": {
-            "default": "chat_attachment",
-            "maxLength": 32,
-            "minLength": 1,
-            "title": "Purpose",
-            "type": "string"
-          }
-        },
-        "required": [
-          "mime_type"
-        ],
-        "title": "UploadMediaRequest",
-        "type": "object"
-      },
       "UserProfileResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3534,9 +3530,9 @@
         "operationId": "upload_media_api_media_post",
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/UploadMediaRequest"
+                "$ref": "#/components/schemas/Body_upload_media_api_media_post"
               }
             }
           },
@@ -3562,6 +3558,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -3630,6 +3636,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
