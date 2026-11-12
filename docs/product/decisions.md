@@ -28,6 +28,8 @@ Preview corpus UC-03 theo D-12 chạy từ root bằng `uv run --locked --direct
 
 Lệnh kiểm truy xuất UC-03 của D-12 nằm trong [thiết kế RAG](../design/rag.md#contract-một-đoạn-truy-xuất).
 
+Lệnh làm mới travel matrix đã kiểm chứng của D-12: từ `apps/backend`, chạy `uv run --locked python scripts/build_travel_matrix.py --destination <destination_id>`. Script lấy các POI demo trong `data/ps1.2.5-seed.yaml`, gọi Directions thật bằng `ORS_API_KEY`, chỉ ghi tuyến có kết quả và giới hạn tần suất. Chạy lại trước khi cache 7 ngày hết hạn.
+
 ## Quyết định đã xác nhận với người đặt bài
 
 - Hệ thống có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt và Nha Trang.
@@ -164,6 +166,8 @@ Các bản ghi hiện là `area_kind=candidate_hazard_fixture`, `status=unknown`
 `published_at` của các bản ghi ứng viên hiện là ngày giờ đăng bài báo, không tự đồng nghĩa giờ phát cảnh báo hoặc thời điểm lệnh cấm có hiệu lực. Thiếu nguồn về thời hạn, mức cảnh báo, tọa độ hoặc ranh giới thì để `null`; không quy đổi kích thước hư hỏng, diện tích bãi tắm an toàn hoặc tâm địa danh thành bán kính vùng nguy hiểm. Mỗi URL địa danh và cảnh báo phải có trong inventory; trạng thái duyệt nguồn độc lập với trạng thái nguy cơ. Nguồn Wikipedia được duyệt chỉ trong phạm vi dữ liệu đã kiểm tra và điều kiện giấy phép; bài báo chưa rõ quyền sử dụng giữ `needs_review`, không sao chép toàn văn, ảnh hoặc ingest khi chưa đủ quyền.
 
 Khi chạy thật, `check_restricted_area` chỉ trả `active` và chặn lịch nếu record có nguồn chính thức, hình học vùng nguy hiểm đã xác minh và `published_at`, `effective_from`, `effective_until` chứng minh cảnh báo còn hiệu lực. Record hết hạn, thiếu bằng chứng hoặc chỉ có pin địa danh trả `unknown`: planner không khẳng định an toàn, safety reviewer yêu cầu kiểm nguồn mới. Hướng dẫn an toàn của cơ quan quản lý địa phương chỉ được áp dụng trong phạm vi và điều kiện đã xác minh từ nguồn.
+
+Schema thực thi cho cảnh báo đã được duyệt: `area_kind=active_restriction`, `status=active`, `source_evidence_type=official_warning`, `source_review_status=approved`, `geometry_scope=hazard_boundary`. Hình học là `geometry_type=circle` với `center` và `radius_meters` dương, hoặc `geometry_type=polygon` với danh sách điểm `polygon` (lat/lon). Cả `source_url` và `geometry_source` phải có bản ghi `approved` cùng địa điểm, có người review trong source inventory; `published_at`, `effective_from`, `effective_until` phải có múi giờ và còn hiệu lực. Chỉ khi POI công khai nằm trong hình học đó mới trả `active`. Đây là cổng schema/logic; chưa có record thực tế nào đạt đủ bằng chứng nên hai destination hiện vẫn trả `unknown`.
 
 ## D-13 — compaction có thể triển khai lại
 

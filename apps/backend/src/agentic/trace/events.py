@@ -81,6 +81,7 @@ class TracePayload(BaseModel):
     )
 
     source: str | None = Field(default=None, min_length=1, max_length=128)
+    fetched_at: datetime | None = None
     cache_at: datetime | None = None
     fallback_used: bool | None = None
     data_status: str | None = Field(default=None, min_length=1, max_length=64)

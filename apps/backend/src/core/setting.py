@@ -132,6 +132,7 @@ TEST_DB_SCHEMA: str = get_env_var(
 # Qdrant
 QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
 QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
+ORS_API_KEY: str | None = os.getenv("ORS_API_KEY") or None
 
 # Agent / LLM
 AGENT_MODEL_PROVIDER: str = get_env_var(

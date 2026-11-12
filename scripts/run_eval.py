@@ -1,6 +1,7 @@
 """Run exactly one deterministic eval case against the in-process mock service."""
 
 import argparse
+import asyncio
 import json
 import sys
 import time
@@ -15,8 +16,10 @@ sys.path.insert(0, str(BACKEND_ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src.app import app  # noqa: E402
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
 from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry  # noqa: E402
 from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter  # noqa: E402
+from src.services.destination_registry import DestinationRegistry  # noqa: E402
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -35,8 +38,19 @@ def get_case(case_id: str) -> dict[str, Any]:
 
 
 def execute(case: dict[str, Any]) -> dict[str, Any]:
+    if case["input"]["operation"] == "restriction":
+        result = asyncio.run(
+            CheckRestrictedAreaTool(DestinationRegistry())(
+                case["destination_id"], case["input"]["poi_id"]
+            )
+        )
+        return {
+            "destination_id": result.destination_id,
+            "tool_status": result.status,
+            "matched_count": len(result.matched_areas),
+        }
     if case["input"]["operation"] != "weather":
-        raise ValueError("The minimal runner currently supports weather cases only")
+        raise ValueError("Unsupported eval operation")
     with TestClient(app) as client:
         response = client.get(
             "/mock/weather/forecast",
