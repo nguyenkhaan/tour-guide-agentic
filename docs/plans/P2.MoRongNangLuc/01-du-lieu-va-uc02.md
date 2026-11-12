@@ -20,15 +20,15 @@
 
 ## PS2.1.1 — Hoàn thiện dữ liệu Đà Lạt và Nha Trang
 
-- [ ] Thu thập cho mỗi địa điểm ít nhất 30 POI gồm tham quan, ăn uống và lưu trú.
+- [x] Thu thập cho mỗi địa điểm ít nhất 30 POI gồm tham quan, ăn uống và lưu trú.
 - [ ] Ghi đủ `destination_id`, ID có namespace, tên Việt/Anh, loại, tọa độ POI công khai, giờ mở cửa, giá, thời lượng, tag, nguồn, license và ngày kiểm tra.
-- [ ] Giữ giờ/giá chưa xác minh là `null` kèm trạng thái, không điền ước đoán.
+- [x] Giữ giờ/giá chưa xác minh là `null` kèm trạng thái, không điền ước đoán.
 - [ ] Lập inventory nguồn và giấy phép; đưa link chết hoặc license chưa rõ vào danh sách cần xử lý.
 - [ ] Đối chiếu từng trường dễ thay đổi như giờ mở cửa/giá với nguồn trực tiếp; không dùng blog tổng hợp làm nguồn duy nhất nếu có nguồn chính thức.
 - [ ] Ghi người thu thập và người review; kiểm chéo ít nhất toàn bộ record có giá/giờ và một mẫu các record còn lại.
 - [ ] Chạy kiểm tra link, schema và số lượng theo category trước khi gắn data version cho P2.1.
 - [ ] Mỗi địa điểm có ít nhất 5 vùng hạn chế/nguy hiểm có nguồn; fixture lịch sử Đà Lạt theo D-11 giữ `status=inactive`, Nha Trang dùng bộ nguồn riêng.
-- [ ] Chỉ thêm vùng `active` runtime khi có nguồn chính thức, geometry và thời hạn còn hiệu lực.
+- [x] Chỉ thêm vùng `active` runtime khi có nguồn chính thức, geometry và thời hạn còn hiệu lực.
 - [ ] Viết validator dữ liệu phát hiện ID trùng, trường bắt buộc thiếu, giá âm, nguồn thiếu và geometry không hợp lệ.
 - [x] Tạo travel matrix/cache có `destination_id`, `from_poi_id`, `to_poi_id`, mode, phút, mét, nguồn và thời điểm tính; hai POI phải cùng địa điểm. Matrix phủ các POI demo có route ORS xác minh được; cặp khác gọi ORS trực tiếp.
 
@@ -119,7 +119,7 @@ Kiểm chứng PS2.1.2: unit tests offline, Ruff format/lint, mypy, secret scan.
 ## Cổng hoàn thành
 
 - [ ] Mỗi địa điểm có ít nhất 30 POI, 5 vùng hạn chế/nguy hiểm hợp lệ và inventory nguồn/giấy phép.
-- [ ] Các tool weather/routing xử lý được timeout, retry, cache và dữ liệu bất thường.
+- [x] Các tool weather/routing xử lý được timeout, retry, cache và dữ liệu bất thường.
 - [ ] UC-02 chạy từ profile hợp lệ tới lịch trình trên mobile.
 - [ ] Ít nhất 85% case UC-02 qua validator trong tối đa bốn vòng.
 - [ ] Checker phát hiện 0 giờ/giá bịa trong output được chấp nhận.

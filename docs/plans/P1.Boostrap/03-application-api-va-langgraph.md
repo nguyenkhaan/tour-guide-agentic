@@ -127,7 +127,7 @@ apps/backend/src/agentic/
 - [x] Tạo màn hình profile và danh sách hội thoại tối thiểu bằng generated client.
 - [ ] Giữ luồng UC-01 đang có; chỉ thay adapter gọi API nếu generated contract yêu cầu và không đổi UI behavior đã kiểm.
 - [ ] Chạy E2E register → login → tạo agent session → UC-01 → reload session; user B không đọc session/trip của A.
-- [ ] Thêm component/integration test cho `401`, refresh success/failure, empty conversation, archived session và backend unavailable.
+- [x] Thêm component/integration test cho `401`, refresh success/failure, empty conversation, archived session và backend unavailable.
 
 ## PS1.3.7 — Cổng foundation trước P2
 

@@ -47,14 +47,16 @@
 ### 2.2. AC 2: LangGraph UC-01 15-Fixture Parity & Eval Gate
 - **File triển khai:** `scripts/run_eval.py`, `apps/backend/tests/test_ps1_3_7_foundation_gate.py`.
 - **Nội dung:**
-  - Tích hợp 15 fixture `uc01-01` đến `uc01-15` từ `evals/fixtures/uc01-trip-requests.json` và gold dataset `evals/gold/uc01-trip-requests.json`.
+  - Tích hợp 15 fixture (`uc01-da-lat-nature-v1` … `uc01-da-lat-too-many-days-v1`) từ `evals/fixtures/uc01-trip-requests.json` và gold dataset `evals/gold/uc01-trip-requests.json`.
   - Luồng IntakeAgent xử lý chuẩn hóa ngày tháng, ngân sách, sở thích; trả về trạng thái hợp lệ hoặc kích hoạt `ask_user` với các trường thiếu/mâu thuẫn.
   - Bộ chuẩn hóa danh mục thiếu (`missing_info` normalizer) ánh xạ chính xác `dates` -> `["start_date", "end_date"]` và `budget` -> `["budget_vnd"]` theo đúng hợp đồng P1.2.
 - **Lệnh kiểm tra:**
   ```bash
-  apps/backend/.venv/bin/python scripts/run_eval.py --case-id uc01-01
-  apps/backend/.venv/bin/python scripts/run_eval.py --case-id uc01-02
-  # ... kiểm tra toàn bộ 15 fixture uc01-01 -> uc01-15
+  apps/backend/.venv/bin/python scripts/run_eval.py --case-id uc01-da-lat-nature-v1
+  # Chạy toàn bộ 15 fixture UC-01 (case_id đọc từ fixture):
+  for c in $(apps/backend/.venv/bin/python -c "import json; print(' '.join(x['case_id'] for x in json.load(open('evals/fixtures/uc01-trip-requests.json'))['cases']))"); do
+    apps/backend/.venv/bin/python scripts/run_eval.py --case-id "$c"
+  done
   ```
 - **Kết quả:**
   - 15/15 fixture pass (100% schema validity, 100% constraint accuracy so với ngưỡng yêu cầu >=90%).

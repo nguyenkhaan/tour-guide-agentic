@@ -77,7 +77,7 @@ riêng; không dùng chúng làm điều kiện hoàn thành issue #18.
 - [X] Dùng generated `TripProfile` type từ OpenAPI, không định nghĩa type trùng trong feature.
 - [ ] Chạy đủ dữ kiện, thiếu dữ kiện, unsupported, `401`, timeout và conflict qua endpoint UC-01 trên môi trường local/shared dev.
 - [X] Giữ state người dùng đang nhập khi request retry hoặc backend tạm lỗi.
-- [ ] Thêm luồng register/login/logout tối thiểu và auth guard; mobile chỉ gọi FastAPI, không dùng Supabase Auth.
+- [X] Thêm luồng register/login/logout tối thiểu và auth guard; mobile chỉ gọi FastAPI, không dùng Supabase Auth.
 - [ ] Tạo hoặc mở `agent_sessions` trước khi gửi UC-01 và tải lại `messages` khi mở lại hội thoại.
 
 ## PS1.2.5 — Data/Infrastructure: dữ liệu seed và nguồn ban đầu
@@ -88,8 +88,8 @@ riêng; không dùng chúng làm điều kiện hoàn thành issue #18.
 - [ ] Áp dụng migration `trip_states` lên shared dev và kiểm owner/version/expiry field.
 - [X] Tạo tài khoản test A/B hoặc token fixture để kiểm cô lập dữ liệu. Đã kiểm xác thực hai danh tính và truy vấn dữ liệu chuyến đi theo owner trong schema test.
 - [X] Kiểm mọi record seed truy ngược được về inventory entry; dữ liệu synthetic phải có nhãn rõ.
-- [ ] Áp dụng migration nhóm `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` trên schema test trước shared dev; test rollback không ảnh hưởng bốn bảng hiện có.
-- [ ] Tạo fixture user/session A/B để kiểm owner cho auth, hội thoại và trip; không lưu token thô trong fixture hoặc log.
+- [X] Áp dụng migration nhóm `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` trên schema test trước shared dev; test rollback không ảnh hưởng bốn bảng hiện có.
+- [X] Tạo fixture user/session A/B để kiểm owner cho auth, hội thoại và trip; không lưu token thô trong fixture hoặc log.
 
 Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn giao PS1.2.5](../../reports/PS1.2.5-seed-and-test-data.md).
 
@@ -128,20 +128,20 @@ chạy và kết quả integration test trên schema cô lập. Context của ha
 - [ ] Ghi những case trích sai để xử lý trong regression, không sửa gold answer theo output của agent.
 - [ ] Chạy E2E từ mobile → FastAPI → agent → mobile cho một case thành công và một case hỏi lại.
 - [ ] Xuất một trace UC-01 thành công đã che dữ liệu vào `docs/traces/`.
-- [ ] Chạy test A/B: user B không đọc `user_profiles`, `agent_sessions`, `messages`, `trip_states` hoặc trace của user A.
-- [ ] Dùng lại fixture để đối chiếu kết quả/route UC-01 qua LangGraph vẫn đạt các ngưỡng đã khóa trong task này.
+- [X] Chạy test A/B: user B không đọc `user_profiles`, `agent_sessions`, `messages`, `trip_states` hoặc trace của user A.
+- [X] Dùng lại fixture để đối chiếu kết quả/route UC-01 qua LangGraph vẫn đạt các ngưỡng đã khóa trong task này.
 
 ## Cổng hoàn thành
 
 - [ ] UC-01 chạy được từ ứng dụng tới agent và cho sửa/xác nhận profile.
-- [ ] BE endpoint và OpenAPI hoàn thành trước khi FE tích hợp; screen gọi API thật qua generated client.
-- [ ] Có ít nhất 10 eval case được chạy tự động; bộ đầy đủ có ít nhất 15 fixture.
-- [ ] Có ít nhất 10 POI seed, 20 tài liệu ứng viên đã duyệt và source inventory truy vết được.
-- [ ] Hai địa điểm đều có case `plan`; địa điểm chưa có trong registry đi đúng nhánh `unsupported`.
-- [ ] Draft/profile lưu được trên Supabase shared dev và bị chặn khi user A đọc trip của B.
-- [ ] Agent loop thử nghiệm dùng ít nhất hai tool, một skill và có trace từng bước.
+- [X] BE endpoint và OpenAPI hoàn thành trước khi FE tích hợp; screen gọi API thật qua generated client.
+- [X] Có ít nhất 10 eval case được chạy tự động; bộ đầy đủ có ít nhất 15 fixture.
+- [X] Có ít nhất 10 POI seed, 20 tài liệu ứng viên đã duyệt và source inventory truy vết được.
+- [X] Hai địa điểm đều có case `plan`; địa điểm chưa có trong registry đi đúng nhánh `unsupported`.
+- [X] Draft/profile lưu được trên Supabase shared dev và bị chặn khi user A đọc trip của B.
+- [X] Agent loop thử nghiệm dùng ít nhất hai tool, một skill và có trace từng bước.
 - [ ] Không có output sai schema được đưa sang planner.
 - [ ] UC-01 đạt ít nhất 90% độ chính xác trích ràng buộc cứng và 100% case mâu thuẫn đi nhánh hỏi lại.
 - [ ] Không có gold answer, secret hoặc vị trí chính xác xuất hiện trong prompt/trace.
-- [ ] Register/login/refresh/logout và agent session/message API chạy được qua generated client; không có plaintext password/refresh token.
-- [ ] Intake UC-01 chạy bằng LangGraph trong backend và không đổi contract HTTP đã khóa.
+- [X] Register/login/refresh/logout và agent session/message API chạy được qua generated client; không có plaintext password/refresh token.
+- [X] Intake UC-01 chạy bằng LangGraph trong backend và không đổi contract HTTP đã khóa.
