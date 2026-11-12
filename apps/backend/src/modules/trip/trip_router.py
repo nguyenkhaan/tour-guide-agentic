@@ -3,8 +3,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, status
 
+from src.api.dtos.review import ReviewStatusResponse
 from src.error_models import ErrorEnvelope
-from src.modules.trip.trip_dependency import CurrentUserId, TripServiceDep
+from src.modules.trip.trip_dependency import CurrentUserId, TripReviewServiceDep, TripServiceDep
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
@@ -44,6 +45,21 @@ async def list_trips(
 @router.get("/{trip_id}", response_model=TripResponse, responses=_errors(401, 404, 503))
 async def get_trip(trip_id: UUID, user_id: CurrentUserId, service: TripServiceDep) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(user_id, trip_id))
+
+
+@router.get(
+    "/{trip_id}/reviews",
+    response_model=ReviewStatusResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def get_trip_reviews(
+    trip_id: UUID,
+    user_id: CurrentUserId,
+    service: TripReviewServiceDep,
+) -> ReviewStatusResponse:
+    """Return the owner-scoped UC-06 board status for one trip."""
+
+    return await service.get_status(user_id, trip_id)
 
 
 @router.delete(

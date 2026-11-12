@@ -85,6 +85,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -203,6 +205,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -351,6 +355,163 @@
         "title": "ResolveTripAlertRequest",
         "type": "object"
       },
+      "ReviewFindingResponse": {
+        "additionalProperties": false,
+        "description": "One reviewer finding tied to a concrete itinerary slot.",
+        "properties": {
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "slot_ref": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Slot Ref",
+            "type": "string"
+          },
+          "suggestion": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Suggestion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_ref",
+          "severity",
+          "rule",
+          "message",
+          "suggestion"
+        ],
+        "title": "ReviewFindingResponse",
+        "type": "object"
+      },
+      "ReviewReportResponse": {
+        "additionalProperties": false,
+        "description": "Validated output from exactly one read-only reviewer.",
+        "properties": {
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "reviewer": {
+            "enum": [
+              "local_expert",
+              "budget_checker",
+              "safety_reviewer"
+            ],
+            "title": "Reviewer",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "approve",
+              "request_changes"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict"
+        ],
+        "title": "ReviewReportResponse",
+        "type": "object"
+      },
+      "ReviewStatusResponse": {
+        "additionalProperties": false,
+        "description": "Safe UC-06 status returned for one owner-scoped trip.",
+        "properties": {
+          "completion_status": {
+            "enum": [
+              "complete",
+              "incomplete"
+            ],
+            "title": "Completion Status",
+            "type": "string"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "has_high_findings": {
+            "title": "Has High Findings",
+            "type": "boolean"
+          },
+          "missing_reviewers": {
+            "default": [],
+            "items": {
+              "enum": [
+                "local_expert",
+                "budget_checker",
+                "safety_reviewer"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Reviewers",
+            "type": "array"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewReportResponse"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "review_round": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "version",
+          "review_round",
+          "completion_status",
+          "has_high_findings"
+        ],
+        "title": "ReviewStatusResponse",
+        "type": "object"
+      },
       "SessionResponse": {
         "properties": {
           "user_id": {
@@ -430,6 +591,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -531,6 +694,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -689,6 +854,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -764,6 +931,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -882,6 +1051,8 @@
             "type": "integer"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -935,6 +1106,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -1786,6 +1959,95 @@
           }
         ],
         "summary": "Update Trip Profile",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/reviews": {
+      "get": {
+        "description": "Return the owner-scoped UC-06 board status for one trip.",
+        "operationId": "get_trip_reviews_api_trips__trip_id__reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip Reviews",
         "tags": [
           "trips"
         ]

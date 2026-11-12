@@ -159,6 +159,26 @@ export interface paths {
         patch: operations["update_trip_profile_api_trips__trip_id__profile_patch"];
         trace?: never;
     };
+    "/api/trips/{trip_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trip Reviews
+         * @description Return the owner-scoped UC-06 board status for one trip.
+         */
+        get: operations["get_trip_reviews_api_trips__trip_id__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/summary": {
         parameters: {
             query?: never;
@@ -296,6 +316,80 @@ export interface components {
              * @enum {string}
              */
             status: "resolved" | "dismissed";
+        };
+        /**
+         * ReviewFindingResponse
+         * @description One reviewer finding tied to a concrete itinerary slot.
+         */
+        ReviewFindingResponse: {
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high";
+            /** Slot Ref */
+            slot_ref: string;
+            /** Suggestion */
+            suggestion: string;
+        };
+        /**
+         * ReviewReportResponse
+         * @description Validated output from exactly one read-only reviewer.
+         */
+        ReviewReportResponse: {
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ReviewFindingResponse"][];
+            /**
+             * Reviewer
+             * @enum {string}
+             */
+            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "approve" | "request_changes";
+        };
+        /**
+         * ReviewStatusResponse
+         * @description Safe UC-06 status returned for one owner-scoped trip.
+         */
+        ReviewStatusResponse: {
+            /**
+             * Completion Status
+             * @enum {string}
+             */
+            completion_status: "complete" | "incomplete";
+            /** Destination Id */
+            destination_id: string;
+            /** Has High Findings */
+            has_high_findings: boolean;
+            /**
+             * Missing Reviewers
+             * @default []
+             */
+            missing_reviewers: ("local_expert" | "budget_checker" | "safety_reviewer")[];
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["ReviewReportResponse"][];
+            /** Review Round */
+            review_round: number;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            /** Version */
+            version: number;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -1075,6 +1169,73 @@ export interface operations {
                 };
             };
             /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_trip_reviews_api_trips__trip_id__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStatusResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or authentication service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -131,6 +131,7 @@ class AppTestCase(unittest.TestCase):
         for path in (
             "/api/trips",
             "/api/trips/{trip_id}",
+            "/api/trips/{trip_id}/reviews",
             "/api/trips/{trip_id}/alerts",
             "/api/trips/{trip_id}/alerts/{trip_alert_id}/resolve",
             "/api/trips/{trip_id}/summary",
