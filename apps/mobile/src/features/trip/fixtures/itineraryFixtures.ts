@@ -1,6 +1,13 @@
 import type {
+  DayPlanContract,
+  DestinationId,
+  ItineraryBundleContract,
   ItineraryResponse,
-  ItineraryScenarioId
+  ItineraryScenarioId,
+  RuleSeverity,
+  SlotContract,
+  ValidationStatus,
+  ViolationContract
 } from "../models/itineraryContracts";
 
 export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, ItineraryResponse>> = {
@@ -596,4 +603,91 @@ export function getItineraryFixture(
 ): ItineraryResponse {
   const destFixtures = ITINERARY_FIXTURES[destinationId] ?? ITINERARY_FIXTURES["da-lat"];
   return destFixtures[scenario] ?? destFixtures.valid;
+}
+
+export function getScenarioBundle(
+  destinationId: DestinationId | string = "da-lat",
+  scenario: ItineraryScenarioId = "valid"
+): ItineraryBundleContract {
+  const fixture = getItineraryFixture(scenario, destinationId);
+  const destId: DestinationId = destinationId === "nha-trang" ? "nha-trang" : "da-lat";
+  const days: DayPlanContract[] = (fixture.itinerary?.days || []).map((d) => ({
+    day_number: d.day_number,
+    date: d.date,
+    theme_vi: `Ngày ${d.day_number}`,
+    weather: {
+      status: "ok",
+      temp_c: 22,
+      condition_vi: "Nắng nhẹ",
+      humidity_pct: 70,
+      precipitation_mm_3h: 0,
+      source: "Open-Meteo",
+      verified_at: "15/11/2026",
+      error_detail: null,
+      next_action_vi: null
+    },
+    slots: (d.slots || []).map((s): SlotContract => ({
+      slot_id: s.slot_id,
+      poi_id: s.poi_id,
+      destination_id: destId,
+      start_time: s.start_time.slice(0, 5),
+      end_time: s.end_time.slice(0, 5),
+      travel_minutes_from_prev: s.travel_minutes_from_prev ?? 0,
+      walking_distance_m_from_prev: s.walking_distance_m_from_prev ?? null,
+      travel_mode: s.travel_mode === "foot-walking" ? "walking" : "car",
+      route_status: s.travel_status === "unverified" ? "unverified" : "verified",
+      route_source: "openrouteservice",
+      route_verified_at: "15/11/2026",
+      cost_vnd: s.cost_vnd ?? null,
+      cost_source: s.cost_source ?? null,
+      price_status: s.price_status === "unverified" ? "unverified" : "verified",
+      is_outdoor: s.is_outdoor ?? true,
+      opening_hours: s.opening_hours ?? null,
+      opening_hours_status: s.opening_hours_status === "unverified" ? "unverified" : "verified",
+      note: s.note ?? null
+    }))
+  }));
+
+  const violations: ViolationContract[] = (fixture.validation?.violations || []).map((v) => ({
+    rule: v.rule,
+    severity: (v.severity === "error" ? "error" : "warning") as RuleSeverity,
+    slot_ref: v.slot_ref ?? null,
+    message: v.message,
+    suggestion: v.suggestion ?? null
+  }));
+
+  const validationStatus: ValidationStatus =
+    fixture.validation?.status === "invalid"
+      ? "invalid"
+      : fixture.validation?.status === "warning"
+        ? "warning"
+        : "valid";
+
+  return {
+    trip_id: fixture.trip_id,
+    destination_id: destId,
+    title_vi: destId === "nha-trang" ? "Lịch trình Nha Trang" : "Lịch trình Đà Lạt",
+    days,
+    validation_status: validationStatus,
+    is_valid: fixture.validation?.is_valid ?? true,
+    planner_rounds_used: fixture.planner_rounds ?? 1,
+    max_rounds_limit: 4,
+    max_rounds_exhausted: scenario === "max_rounds_exhausted",
+    violations,
+    summary: {
+      total_cost_vnd: fixture.validation?.summary?.total_cost_vnd ?? 0,
+      has_incomplete_budget: fixture.validation?.summary?.has_incomplete_budget ?? false,
+      budget_limit_vnd: null,
+      total_activity_minutes: fixture.validation?.summary?.total_activity_minutes ?? {},
+      total_walking_distance_m: fixture.validation?.summary?.total_walking_distance_m ?? {},
+      unverified_walking_legs: fixture.validation?.summary?.unverified_walking_legs ?? 0
+    },
+    routing_notice: {
+      status: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "unavailable" : "ok",
+      source: "openrouteservice",
+      verified_at: "15/11/2026",
+      message_vi: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "Lộ trình chưa xác minh" : null,
+      next_action_vi: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "Kiểm tra trước khi khởi hành" : null
+    }
+  };
 }

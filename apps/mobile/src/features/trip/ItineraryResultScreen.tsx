@@ -24,17 +24,20 @@ import type { RootStackParamList } from "../../navigation/types";
 import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
-import { lookupCatalogPoi, type CatalogPoi } from "./data/poiCatalog";
+import { lookupCatalogPoi } from "./data/poiCatalog";
 import { getItineraryFixture } from "./fixtures/itineraryFixtures";
 import type {
+  DestinationId,
   ItineraryResponse,
   ItineraryScenarioId,
-  PoiMetadata,
+  PoiDisplayInfo,
   SlotContract,
+  SlotDTO,
   ValidationSummaryContract,
   ViolationContract
 } from "./models/itineraryContracts";
 import {
+  toDestinationId,
   tripResponseToItineraryResponse
 } from "./models/itineraryContracts";
 import { buildMapViewModel } from "./models/mapViewModel";
@@ -91,11 +94,19 @@ const SCENARIO_LABELS: Record<
   }
 };
 
+function mapTravelMode(
+  mode?: SlotDTO["travel_mode"]
+): "car" | "motorcycle" | "walking" {
+  if (mode === "foot-walking") return "walking";
+  if (mode === "driving-car") return "car";
+  return "motorcycle";
+}
+
 export function ItineraryResultScreen({ route, navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const { tripApi } = useAuth();
 
-  const destinationId = draft.destination?.destination_id || "da-lat";
+  const destinationId: DestinationId = toDestinationId(draft.destination?.destination_id);
   const tripId = draft.trip?.trip_id;
 
   const [selectedScenario, setSelectedScenario] = useState<ItineraryScenarioId | null>(
@@ -105,7 +116,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     route?.params?.initialTab || "timeline"
   );
   const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
-  const [selectedPoiForDetail, setSelectedPoiForDetail] = useState<CatalogPoi | PoiMetadata | null>(null);
+  const [selectedPoiForDetail, setSelectedPoiForDetail] = useState<PoiDisplayInfo | null>(null);
   const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -424,12 +435,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               const slotContract: SlotContract = {
                 slot_id: slot.slot_id,
                 poi_id: slot.poi_id,
-                destination_id: destinationId as any,
+                destination_id: destinationId,
                 start_time: slot.start_time.slice(0, 5),
                 end_time: slot.end_time.slice(0, 5),
                 travel_minutes_from_prev: slot.travel_minutes_from_prev ?? 0,
                 walking_distance_m_from_prev: slot.walking_distance_m_from_prev ?? null,
-                travel_mode: (slot.travel_mode as any) || "motorcycle",
+                travel_mode: mapTravelMode(slot.travel_mode),
                 route_status: slot.travel_status === "unverified" ? "unverified" : "verified",
                 route_source: "openrouteservice",
                 route_verified_at: "15/11/2026",
@@ -446,9 +457,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 <View key={slot.slot_id}>
                   {index > 0 && <TransitPill slot={slotContract} />}
                   <TimelineSlotCard
-                    onOpenDetail={(detailPoi) => setSelectedPoiForDetail(detailPoi as any)}
+                    onOpenDetail={(detailPoi) => setSelectedPoiForDetail(detailPoi)}
                     orderNumber={orderNumber}
-                    poi={poi as any}
+                    poi={poi}
                     slot={slotContract}
                     violations={violations}
                   />
@@ -475,7 +486,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       {/* POI Detail Sheet Modal */}
       <PoiDetailSheet
         onClose={() => setSelectedPoiForDetail(null)}
-        poi={selectedPoiForDetail as any}
+        poi={selectedPoiForDetail}
         visible={selectedPoiForDetail !== null}
       />
 

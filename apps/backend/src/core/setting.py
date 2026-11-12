@@ -174,7 +174,7 @@ AGENT_CONTEXT_WINDOW_TOKENS: int | None = get_optional_positive_int_env(
 
 SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
     provider.strip().lower()
-    for provider in get_env_var("SUPPORTED_PROVIDERS", "openrouter,openai,anthropic").split(",")
+    for provider in get_env_var("SUPPORTED_PROVIDERS").split(",")
     if provider.strip()
 )
 

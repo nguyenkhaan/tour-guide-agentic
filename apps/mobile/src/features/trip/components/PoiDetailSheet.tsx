@@ -9,12 +9,12 @@ import {
   Ticket,
   X
 } from "lucide-react-native";
-import type { PoiMetadata } from "../models/itineraryContracts";
+import type { PoiDisplayInfo } from "../models/itineraryContracts";
 import { formatVnd, getCategoryLabelVi } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
 interface PoiDetailSheetProps {
-  poi: PoiMetadata | null;
+  poi: PoiDisplayInfo | null;
   visible: boolean;
   onClose: () => void;
 }

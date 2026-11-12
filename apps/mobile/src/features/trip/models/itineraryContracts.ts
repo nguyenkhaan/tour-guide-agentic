@@ -155,6 +155,12 @@ export interface PoiMetadata {
   best_time_to_visit?: string;
 }
 
+export type PoiDisplayInfo = PoiMetadata | CatalogPoi;
+
+export function toDestinationId(id?: string | null): DestinationId {
+  return id === "nha-trang" ? "nha-trang" : "da-lat";
+}
+
 export interface EnrichedSlotViewModel {
   slot: SlotDTO;
   catalogPoi: CatalogPoi | null;

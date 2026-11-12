@@ -6,7 +6,8 @@ import {
   type MapViewModel
 } from "../src/features/trip/models/mapViewModel";
 import { TripMapView } from "../src/features/trip/components/TripMapView";
-import { getScenarioBundle, mockPoiCatalog } from "../src/features/trip/mockItineraryData";
+import { getScenarioBundle } from "../src/features/trip/fixtures/itineraryFixtures";
+import { mockPoiCatalog } from "../src/features/trip/data/poiCatalog";
 
 describe("buildMapViewModel", () => {
   it("builds a normalized MapViewModel for Day 1 with correct pins and segments", () => {

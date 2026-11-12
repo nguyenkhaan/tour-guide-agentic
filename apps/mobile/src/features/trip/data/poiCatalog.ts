@@ -1469,3 +1469,5 @@ export function getDestinationBounds(destinationId: string): DestinationBounds |
 export function getGeographyHint(destinationId: string): GeographyHint {
   return GEOGRAPHY_HINTS[destinationId] ?? "generic";
 }
+
+export const mockPoiCatalog: Record<string, CatalogPoi> = POI_CATALOG;

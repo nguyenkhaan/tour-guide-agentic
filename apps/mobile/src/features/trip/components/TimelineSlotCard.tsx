@@ -11,7 +11,7 @@ import {
   Sun
 } from "lucide-react-native";
 import type {
-  PoiMetadata,
+  PoiDisplayInfo,
   SlotContract,
   ViolationContract
 } from "../models/itineraryContracts";
@@ -21,9 +21,9 @@ import { tokens } from "../../../theme/tokens";
 interface TimelineSlotCardProps {
   slot: SlotContract;
   orderNumber: number;
-  poi?: PoiMetadata;
+  poi?: PoiDisplayInfo | null;
   violations: ViolationContract[];
-  onOpenDetail: (poi: PoiMetadata) => void;
+  onOpenDetail: (poi: PoiDisplayInfo) => void;
 }
 
 export function TimelineSlotCard({

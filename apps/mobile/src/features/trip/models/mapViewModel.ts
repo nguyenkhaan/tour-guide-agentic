@@ -5,9 +5,15 @@ import {
   type GeographyHint
 } from "../data/poiCatalog";
 import type {
+  DayPlanContract,
+  DayPlanDTO,
   ItineraryBundleContract,
   ItineraryResponse,
-  PoiMetadata
+  PoiDisplayInfo,
+  SlotContract,
+  SlotDTO,
+  Violation,
+  ViolationContract
 } from "./itineraryContracts";
 import { formatVnd, getCategoryLabelVi } from "./itineraryContracts";
 
@@ -34,6 +40,7 @@ export interface MapPinViewModel {
   openingHoursLabelVi: string;
   isHoursUnverified: boolean;
   sourceLabelVi: string;
+  licenseLabelVi?: string;
   verifiedAtLabelVi: string;
   hasErrorViolation: boolean;
   hasWarningViolation: boolean;
@@ -80,14 +87,19 @@ const DESTINATION_NAMES: Record<string, string> = {
   "nha-trang": "Nha Trang"
 };
 
+export type MapInputItinerary = ItineraryResponse | ItineraryBundleContract;
+type AnyDayPlan = DayPlanDTO | DayPlanContract;
+type AnySlot = SlotDTO | SlotContract;
+type AnyViolation = Violation | ViolationContract;
+
 export function buildMapViewModel(
-  itineraryInput: ItineraryResponse | ItineraryBundleContract | any,
-  arg2?: number | Record<string, PoiMetadata>,
+  itineraryInput: MapInputItinerary,
+  arg2?: number | Record<string, PoiDisplayInfo>,
   arg3?: number | string
 ): MapViewModel {
   // Support both (itinerary, selectedDayNumber, activeLayer) AND (bundle, poiCatalog, activeDayNumber)
   let activeDayNumber = 1;
-  let legacyCatalog: Record<string, PoiMetadata> | undefined;
+  let legacyCatalog: Record<string, PoiDisplayInfo> | undefined;
 
   if (typeof arg2 === "number") {
     activeDayNumber = arg2;
@@ -98,28 +110,34 @@ export function buildMapViewModel(
     }
   }
 
+  const isBundle = (
+    input: MapInputItinerary
+  ): input is ItineraryBundleContract => {
+    return "days" in input && Array.isArray(input.days);
+  };
+
+  const isInputBundle = isBundle(itineraryInput);
+
   // Extract destinationId
-  const destinationId: string =
-    itineraryInput.destination_id ||
-    itineraryInput.itinerary?.destination_id ||
-    "da-lat";
+  const destinationId: string = isInputBundle
+    ? itineraryInput.destination_id
+    : itineraryInput.itinerary?.destination_id || "da-lat";
   const destinationNameVi =
     DESTINATION_NAMES[destinationId] || destinationId;
   const geographyHint = getGeographyHint(destinationId);
 
   // Extract days list
-  const days: any[] =
-    itineraryInput.itinerary?.days ||
-    itineraryInput.days ||
-    [];
+  const days: AnyDayPlan[] = isInputBundle
+    ? itineraryInput.days
+    : itineraryInput.itinerary?.days || [];
 
-  const availableDays = days.map((d: any) => ({
+  const availableDays = days.map((d: AnyDayPlan) => ({
     dayNumber: d.day_number,
     dateLabel: `Ngày ${d.day_number} (${formatDateShort(d.date)})`
   }));
 
-  const dayPlan =
-    days.find((d: any) => d.day_number === activeDayNumber) ||
+  const dayPlan: AnyDayPlan | undefined =
+    days.find((d: AnyDayPlan) => d.day_number === activeDayNumber) ||
     days[0];
 
   const defaultBounds = getDestinationBounds(destinationId) || {
@@ -149,22 +167,21 @@ export function buildMapViewModel(
   }
 
   // Extract violations
-  const violations: any[] =
-    itineraryInput.validation?.violations ||
-    itineraryInput.violations ||
-    [];
+  const violations: AnyViolation[] = isInputBundle
+    ? itineraryInput.violations
+    : itineraryInput.validation?.violations || [];
 
-  const routingNoticeStatus =
-    itineraryInput.routing_notice?.status ||
-    (itineraryInput.validation?.summary?.unverified_walking_legs > 0
+  const routingNoticeStatus = isInputBundle
+    ? itineraryInput.routing_notice.status
+    : ((itineraryInput.validation?.summary?.unverified_walking_legs ?? 0) > 0
       ? "unavailable"
       : "ok");
 
   // Inspect each slot and check coordinates
   const unverifiedStops: UnverifiedStopViewModel[] = [];
   type SlotItem = {
-    slot: any;
-    poi: any;
+    slot: AnySlot;
+    poi: PoiDisplayInfo;
     orderNumber: number;
     hasVerifiedCoordinates: boolean;
     lat: number;
@@ -173,12 +190,17 @@ export function buildMapViewModel(
 
   const processedSlots: SlotItem[] = [];
 
-  dayPlan.slots.forEach((slot: any, index: number) => {
+  dayPlan.slots.forEach((slot: AnySlot, index: number) => {
     const orderNumber = index + 1;
     const catalogPoi = lookupCatalogPoi(destinationId, slot.poi_id);
-    const poi = catalogPoi || (legacyCatalog ? legacyCatalog[slot.poi_id] : null);
+    const poi: PoiDisplayInfo | null =
+      catalogPoi || (legacyCatalog ? legacyCatalog[slot.poi_id] : null);
 
-    const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
+    const slotTitle =
+      "poi_name" in slot && typeof slot.poi_name === "string"
+        ? slot.poi_name
+        : slot.poi_id;
+    const titleVi = poi?.name_vi || slotTitle;
 
     if (!poi || poi.lat == null || poi.lon == null) {
       unverifiedStops.push({
@@ -246,16 +268,18 @@ export function buildMapViewModel(
       const yPercent = Math.max(0, Math.min(100, Math.round((12 + normY * 76) * 10) / 10));
 
       const slotViolations = violations.filter(
-        (v: any) => v.slot_ref === slot.slot_id
+        (v: AnyViolation) => v.slot_ref === slot.slot_id
       );
-      const hasErrorViolation = slotViolations.some((v: any) => v.severity === "error");
+      const hasErrorViolation = slotViolations.some(
+        (v: AnyViolation) => v.severity === "error"
+      );
       const hasWarningViolation = slotViolations.some(
-        (v: any) => v.severity === "warning"
+        (v: AnyViolation) => v.severity === "warning"
       );
 
       const isRouteUnverified =
-        slot.route_status === "unverified" ||
-        slot.travel_status === "unverified" ||
+        ("route_status" in slot && slot.route_status === "unverified") ||
+        ("travel_status" in slot && slot.travel_status === "unverified") ||
         slot.travel_minutes_from_prev === null ||
         routingNoticeStatus === "unavailable";
 
@@ -275,15 +299,20 @@ export function buildMapViewModel(
 
       const travelMinutes = slot.travel_minutes_from_prev ?? 0;
 
+      const slotTitle =
+        "poi_name" in slot && typeof slot.poi_name === "string"
+          ? slot.poi_name
+          : slot.poi_id;
+
       return {
         pinId: `pin-${slot.slot_id}`,
         slotId: slot.slot_id,
         poiId: slot.poi_id,
         orderNumber,
-        titleVi: poi?.name_vi || slot.poi_name || slot.poi_id,
-        titleEn: poi?.name_en || "",
-        category: poi?.category || "sightseeing",
-        categoryLabelVi: getCategoryLabelVi(poi?.category || "sightseeing"),
+        titleVi: poi.name_vi || slotTitle,
+        titleEn: poi.name_en || "",
+        category: poi.category || "sightseeing",
+        categoryLabelVi: getCategoryLabelVi(poi.category || "sightseeing"),
         timeWindow: `${formatTimeWindow(slot.start_time, slot.end_time)}`,
         coordinates: { lat, lon },
         hasVerifiedCoordinates: true,
@@ -293,11 +322,11 @@ export function buildMapViewModel(
         isRouteUnverified,
         costLabelVi: formatVnd(costVnd),
         isCostUnverified,
-        openingHoursLabelVi: slot.opening_hours || poi?.opening_hours || "Chưa xác minh",
+        openingHoursLabelVi: slot.opening_hours || poi.opening_hours || "Chưa xác minh",
         isHoursUnverified,
-        sourceLabelVi: poi?.source_url || slot.cost_source || "data/destinations",
-        licenseLabelVi: poi?.license || "CC BY-SA 4.0",
-        verifiedAtLabelVi: poi?.verified_at || "01/11/2026",
+        sourceLabelVi: poi.source_url || slot.cost_source || "data/destinations",
+        licenseLabelVi: poi.license || "CC BY-SA 4.0",
+        verifiedAtLabelVi: poi.verified_at || "01/11/2026",
         hasErrorViolation,
         hasWarningViolation
       };
@@ -312,8 +341,8 @@ export function buildMapViewModel(
     const toSlot = processedSlots[i + 1].slot;
 
     const isUnverified =
-      toSlot.route_status === "unverified" ||
-      toSlot.travel_status === "unverified" ||
+      ("route_status" in toSlot && toSlot.route_status === "unverified") ||
+      ("travel_status" in toSlot && toSlot.travel_status === "unverified") ||
       toSlot.travel_minutes_from_prev === null ||
       routingNoticeStatus === "unavailable";
 
