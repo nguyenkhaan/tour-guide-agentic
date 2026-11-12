@@ -13,6 +13,7 @@ class CreateMessageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     content: NonEmptyStr
+    role: MessageRole = "user"
 
     @field_validator("content")
     @classmethod
@@ -49,3 +50,11 @@ class MessageListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     items: list[MessageResponse] = Field(default_factory=list)
+
+
+class MessagePageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[MessageResponse] = Field(default_factory=list)
+    next_cursor: str | None = None
+    has_more: bool = False
