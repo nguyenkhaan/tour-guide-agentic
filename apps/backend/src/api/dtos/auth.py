@@ -61,14 +61,12 @@ class RefreshTokenRequest(BaseModel):
 class LogoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    refresh_token: RawRefreshToken | None = None
+    refresh_token: RawRefreshToken
 
     @field_validator("refresh_token")
     @classmethod
-    def validate_refresh_token(cls, value: str | None) -> str | None:
-        if value is not None:
-            validate_non_blank(value, "refresh_token")
-        return value
+    def validate_refresh_token(cls, value: str) -> str:
+        return validate_non_blank(value, "refresh_token")
 
 
 class AuthTokenResponse(BaseModel):

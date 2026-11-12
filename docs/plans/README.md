@@ -64,7 +64,8 @@ P3.2 full-application E2E + regression + release
 | Agent loop ≥2 tool, ≥1 skill và trace từng bước                 | P1.1–P1.2                                                           |
 | Sáu UC được chọn và bảng phủ đủ K1–K8                            | P1.1; xác nhận lại trong báo cáo P3.2                               |
 | UC-01 và ≥10 eval case end-to-end                                   | P1.2                                                                 |
-| `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` và API đã đủ điều kiện triển khai | P1.2–P1.3 |
+| `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` và API đã đủ điều kiện triển khai | P1.3 sở hữu; một phần khởi động từ P1.2, media binary vẫn unavailable |
+| [Ma trận API application](../design/application-api-matrix.md): auth/profile/conversation, trip, community, operation, UC và endpoint media đang 503 | P1.3 khóa danh mục; từng phase sở hữu hoàn thiện DTO/OpenAPI/generated client/test/E2E |
 | Nền LangGraph và đối chiếu kết quả UC-01                            | P1.2–P1.3                                                           |
 | UC-02, weather/routing, validator và bản đồ                       | P2.1                                                                 |
 | UC-03, RAG song ngữ và citation                                     | P2.2                                                                 |
@@ -75,6 +76,7 @@ P3.2 full-application E2E + regression + release
 | Trace viewer và ≥5 safety attack case                               | P3.1                                                                 |
 | `trip_alerts`, `trip_summaries`                                     | P2.3                                                                 |
 | Reviews/moderation, `operator_proposals`, `audit_access_logs`, `system_configs` | P3.1 |
+| [Sổ cái 18 bảng](../design/database.md#11-sổ-cái-18-bảng-và-phase-chịu-trách-nhiệm): 4 bảng baseline từ `0001`, 14 bảng thêm ở `0005`, hardening `0006/0007` | P1.3/P2.3/P3.1 theo owner chức năng; P3.2 đối chiếu migration/model/permission/E2E |
 | Baseline/regression eval, full E2E và build                          | P3.1–P3.2                                                           |
 | Báo cáo PDF, video ≤15 phút và hồ sơ nộp                      | P3.2                                                                 |
 

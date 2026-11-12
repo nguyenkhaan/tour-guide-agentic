@@ -388,7 +388,11 @@ class TripService:
             await self._session.execute(
                 update(TripAlertModel)
                 .where(*owned_alert, TripAlertModel.status == "open")
-                .values(status=status, resolved_at=func.now())
+                # DB transaction time can predate an app-stamped created_at.
+                .values(
+                    status=status,
+                    resolved_at=func.greatest(func.clock_timestamp(), TripAlertModel.created_at),
+                )
                 .returning(TripAlertModel)
                 .execution_options(synchronize_session=False, **FRESH_ROWS)
             )

@@ -11,7 +11,7 @@ File này là điểm bắt đầu khi đọc `docs/`. Tài liệu mô tả sả
 | Nhu cầu | Thứ tự đọc đề xuất |
 | --- | --- |
 | Nắm đề bài và phạm vi | [Đề bài gốc](requirement.md) → [quyết định](product/decisions.md) → [đặc tả tổng thể](product/spec.md) |
-| Hiểu kiến trúc và dữ liệu | [Kiến trúc](design/architecture.md) → [CSDL](design/database.md) → [contract](design/contracts.md) → [dữ liệu và nguồn](design/data-and-sources.md) |
+| Hiểu kiến trúc và dữ liệu | [Kiến trúc](design/architecture.md) → [CSDL](design/database.md) → [ma trận API application](design/application-api-matrix.md) → [contract](design/contracts.md) → [dữ liệu và nguồn](design/data-and-sources.md) |
 | Triển khai một chức năng | [Danh sách use case](use-cases/README.md) → file UC tương ứng → [kế hoạch triển khai](plans/README.md) |
 | Làm mobile | [Đặc tả giao diện](design/interface.md) → contract của UC → endpoint/OpenAPI trong plan tương ứng |
 | Làm backend/agent | [Kiến trúc](design/architecture.md) → [contract](design/contracts.md) → file UC → plan tương ứng |
@@ -47,6 +47,7 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 - [Kiến trúc logic](design/architecture.md) — ranh giới mobile, FastAPI, workflow, database và dịch vụ ngoài.
 - [Thiết kế cơ sở dữ liệu](design/database.md) — schema các bảng lưu trữ, ràng buộc, index, RLS và chính sách dọn dẹp.
+- [Ma trận API application](design/application-api-matrix.md) — endpoint → DTO → service/workflow → bảng → phase → test; phân biệt route đã đăng ký, dự kiến và media unavailable.
 - [Contract dữ liệu, công cụ và booking](design/contracts.md) — cấu trúc dữ liệu, tool error và approval gate.
 - [Dữ liệu theo địa điểm và nguồn](design/data-and-sources.md) — manifest, namespace ID, nguồn, license và cổng thêm địa điểm.
 - [Đặc tả trải nghiệm và màn hình](design/interface.md) — navigation, màn hình, trạng thái UI và quyền vị trí.
