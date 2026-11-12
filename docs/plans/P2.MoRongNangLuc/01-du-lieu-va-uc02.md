@@ -30,18 +30,20 @@
 - [ ] Mỗi địa điểm có ít nhất 5 vùng hạn chế/nguy hiểm có nguồn; fixture lịch sử Đà Lạt theo D-11 giữ `status=inactive`, Nha Trang dùng bộ nguồn riêng.
 - [ ] Chỉ thêm vùng `active` runtime khi có nguồn chính thức, geometry và thời hạn còn hiệu lực.
 - [ ] Viết validator dữ liệu phát hiện ID trùng, trường bắt buộc thiếu, giá âm, nguồn thiếu và geometry không hợp lệ.
-- [ ] Tạo travel matrix/cache có `destination_id`, `from_poi_id`, `to_poi_id`, mode, phút, mét, nguồn và thời điểm tính; hai POI phải cùng địa điểm.
+- [x] Tạo travel matrix/cache có `destination_id`, `from_poi_id`, `to_poi_id`, mode, phút, mét, nguồn và thời điểm tính; hai POI phải cùng địa điểm. Matrix phủ các POI demo có route ORS xác minh được; cặp khác gọi ORS trực tiếp.
 
 ## PS2.1.2 — Backend: hoàn thiện tool gateway
 
-- [ ] Triển khai `search_poi`, `get_poi`, `get_opening_hours` và `check_restricted_area` từ dữ liệu trong repo; mọi input bắt buộc có `destination_id`.
-- [ ] Triển khai tool `get_weather_forecast` bằng Open-Meteo client với allowlist, timeout 10 giây, retry một lần và cache 30 phút.
-- [ ] Triển khai tool `get_travel_time` bằng openrouteservice client với secret phía server, timeout 10 giây, retry một lần và fallback travel matrix/cache 7 ngày.
+- [x] Triển khai `search_poi`, `get_poi`, `get_opening_hours` và `check_restricted_area` từ dữ liệu trong repo; mọi input bắt buộc có `destination_id`.
+- [x] Triển khai tool `get_weather_forecast` bằng Open-Meteo client với allowlist, timeout 10 giây, retry một lần và cache 30 phút.
+- [x] Triển khai tool `get_travel_time` bằng openrouteservice client với secret phía server, timeout 10 giây, retry một lần và fallback travel matrix/cache 7 ngày.
 - [x] Trả `unavailable` khi không có cache hợp lệ; không dùng thời tiết đẹp hoặc thời gian di chuyển giả làm fallback.
-- [ ] Kiểm miền giá trị weather và đánh dấu dữ liệu bất thường.
-- [ ] Ghi nguồn, thời điểm lấy, trạng thái cache và fallback vào output/trace.
-- [ ] Đưa `destination_id` vào cache key và từ chối POI/vùng hạn chế không thuộc địa điểm của trip.
-- [ ] Thêm test success, timeout, `429`, cache hit, cache stale, invalid data và not found cho từng tool liên quan.
+- [x] Kiểm miền giá trị weather và đánh dấu dữ liệu bất thường.
+- [x] Ghi nguồn, thời điểm lấy, trạng thái cache và fallback vào output/trace.
+- [x] Đưa `destination_id` vào cache key và từ chối POI/vùng hạn chế không thuộc địa điểm của trip.
+- [x] Thêm test success, timeout, `429`, cache hit, cache stale, invalid data và not found cho từng tool liên quan.
+
+Kiểm chứng PS2.1.2: unit tests offline, Ruff format/lint, mypy, secret scan. Fallback routing đọc matrix ORS thật của hai điểm đến và kiểm thời hạn 7 ngày. Restriction fixture hiện chỉ có pin địa danh nên trả `unknown`; tool hỗ trợ `active` khi có nguồn chính thức, hình học và hiệu lực đã duyệt theo D-11.
 
 ## PS2.1.3 — Backend: viết validator lịch trình
 
@@ -81,7 +83,7 @@
 - [ ] Tách progress event khỏi final response để FE hiển thị tiến trình mà không tự suy diễn trạng thái.
 - [ ] Thêm integration test FastAPI → itinerary graph → `trip_states` → response, gồm success, hết bốn vòng, stale `version`, cross-user và tool unavailable.
 
-> Tiến độ 12/11/2026 (kế hoạch ngoài `docs/superpowers/plans/2026-11-12-intake-planner-main-flow.md`, D-21): đã có planner graph 4 vòng + `ItineraryValidator`, tool `get_travel_time`, `POST /api/trips/{trip_id}/itinerary` và test (`tests.test_planner_graph`, `tests.test_itinerary_api`, `tests.test_agentic_travel_time`). Chưa xong: `get_poi`/`get_opening_hours`/`check_restricted_area`, progress event tách khỏi response, đọc/sửa itinerary, integration test có DB, eval UC-02. Đã tick các mục có bằng chứng code/test trong đợt này; các mục cần progress event, tool riêng, integration test có DB hoặc E2E vẫn để trống.
+> Tiến độ 13/11/2026 (kế hoạch ngoài `docs/superpowers/plans/2026-11-12-intake-planner-main-flow.md`, D-21, cộng PS2.1.2): đã có planner graph 4 vòng + `ItineraryValidator`, đủ sáu tool đọc (gồm `get_travel_time` có travel matrix dự phòng), `POST /api/trips/{trip_id}/itinerary` và test (`tests.test_planner_graph`, `tests.test_itinerary_api`, `tests.test_tool_gateway_p2`). Chưa xong: planner chưa gọi `get_opening_hours`/`check_restricted_area` riêng (đang dùng dữ kiện từ `search_poi` và validator), progress event tách khỏi response, đọc/sửa itinerary, integration test có DB, eval UC-02.
 
 ## PS2.1.5 — Frontend: tích hợp lịch trình và bản đồ với API thật
 

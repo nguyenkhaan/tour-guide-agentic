@@ -133,10 +133,9 @@ TEST_DB_SCHEMA: str = get_env_var(
 QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
 QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
 
-# Routing (openrouteservice); optional — missing key marks travel legs unverified.
-OPENROUTESERVICE_API_KEY: str | None = (
-    os.getenv("OPENROUTESERVICE_API_KEY") or os.getenv("ORS_API_KEY") or None
-)
+# Routing (openrouteservice); optional — missing key falls back to the sourced travel matrix,
+# otherwise travel legs stay unverified. OPENROUTESERVICE_API_KEY is the legacy name.
+ORS_API_KEY: str | None = os.getenv("ORS_API_KEY") or os.getenv("OPENROUTESERVICE_API_KEY") or None
 
 # Agent / LLM
 AGENT_MODEL_PROVIDER: str = get_env_var(

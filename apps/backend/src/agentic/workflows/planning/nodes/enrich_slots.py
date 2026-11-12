@@ -5,14 +5,14 @@ from zoneinfo import ZoneInfo
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
-from src.agentic.tools.get_travel_time.contract import TravelMode, TravelTimeOutput
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.planning.contract import DAY_END, DAY_START
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
-from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
+from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO, TravelMode
 from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
 
@@ -21,6 +21,10 @@ OUTDOOR_TAGS = frozenset(
     {"nature", "waterfall", "beach", "lake", "park", "garden", "hiking", "island"}
 )
 POI_CATALOG_SOURCE = "poi_catalog"
+
+
+# Slots expose the openrouteservice profile; the get_travel_time tool takes its own mode names.
+TOOL_MODE: dict[TravelMode, str] = {"foot-walking": "walking", "driving-car": "driving"}
 
 
 def travel_mode(profile: TripProfile) -> TravelMode:
@@ -73,7 +77,11 @@ def create_enrich_slots_node(
                     runtime,
                     tools,
                     "get_travel_time",
-                    {"from_poi_id": previous.poi_id, "to_poi_id": current.poi_id, "mode": mode},
+                    {
+                        "from_poi_id": previous.poi_id,
+                        "to_poi_id": current.poi_id,
+                        "mode": TOOL_MODE[mode],
+                    },
                     node=NODE_NAME,
                     parent_event_id=parent,
                 )
@@ -142,7 +150,7 @@ def create_enrich_slots_node(
                         travel_minutes_from_prev=(
                             0
                             if previous is None
-                            else travel.duration_minutes
+                            else travel.minutes
                             if travel is not None
                             else None
                         ),
@@ -151,7 +159,7 @@ def create_enrich_slots_node(
                         else "unverified",
                         travel_mode=None if previous is None else mode,
                         walking_distance_m_from_prev=(
-                            travel.distance_m
+                            round(travel.distance_meters)
                             if travel is not None and mode == "foot-walking"
                             else None
                         ),

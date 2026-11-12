@@ -24,7 +24,6 @@ from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slot
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
 from src.api.dtos.trip_profile import TripProfile
-from src.core.setting import OPENROUTESERVICE_API_KEY
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -148,7 +147,7 @@ def get_planner_resources() -> PlannerResources:
             destinations,
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
-            travel=TravelTimeTool(destinations, http, OPENROUTESERVICE_API_KEY),
+            travel=TravelTimeTool(destinations, http),
         ),
         skills=skills,
     )

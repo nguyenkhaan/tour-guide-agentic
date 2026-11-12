@@ -130,9 +130,11 @@ class _Travel:
             from_poi_id=request.from_poi_id,
             to_poi_id=request.to_poi_id,
             mode=request.mode,
-            duration_minutes=15,
-            distance_m=4000,
-            fetched_at=datetime.now(UTC),
+            minutes=15,
+            distance_meters=4000.0,
+            source="openrouteservice",
+            source_url=None,
+            calculated_at=datetime.now(UTC),
         )
 
 

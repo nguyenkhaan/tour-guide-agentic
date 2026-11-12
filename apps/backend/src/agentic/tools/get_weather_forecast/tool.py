@@ -101,19 +101,24 @@ class WeatherForecastTool:
 
         bounds = destination.bounds
 
-        payload = await self._http.request(
-            "GET",
-            WEATHER_URL,
-            source="open-meteo",
-            params={
-                "latitude": (bounds.north + bounds.south) / 2,
-                "longitude": (bounds.east + bounds.west) / 2,
-                "hourly": ("temperature_2m,precipitation,weather_code"),
-                "start_date": request.date.isoformat(),
-                "end_date": request.date.isoformat(),
-                "timezone": destination.timezone,
-            },
-        )
+        try:
+            payload = await self._http.request(
+                "GET",
+                WEATHER_URL,
+                source="open-meteo",
+                params={
+                    "latitude": (bounds.north + bounds.south) / 2,
+                    "longitude": (bounds.east + bounds.west) / 2,
+                    "hourly": ("temperature_2m,precipitation,weather_code"),
+                    "start_date": request.date.isoformat(),
+                    "end_date": request.date.isoformat(),
+                    "timezone": destination.timezone,
+                },
+            )
+        except ToolError as error:
+            if error.code in {"timeout", "unavailable"}:
+                raise ToolError("unavailable", "open-meteo", retryable=error.retryable) from None
+            raise
 
         try:
             hourly = payload["hourly"]

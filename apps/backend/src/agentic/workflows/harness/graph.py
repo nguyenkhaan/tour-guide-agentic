@@ -13,6 +13,7 @@ from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.harness import HarnessState
+from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
@@ -153,6 +154,7 @@ def get_harness_resources() -> HarnessResources:
             destinations,
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
+            travel=TravelTimeTool(destinations, http),
         ),
         skills=skills,
     )

@@ -35,7 +35,7 @@ apps/backend/
 │       ├── workflows/
 │       │   ├── harness/         # P1 harness graph: load_skill → prepare_facts → generate_result
 │       │   └── intake/          # UC-01 graph: extract_profile ⇄ repair → route_profile
-│       ├── tools/               # read-only agent tools: search_poi, get_weather_forecast, shared HTTP client, registry
+│       ├── tools/               # read-only POI, hours, restrictions, weather and routing tools; shared HTTP client, registry
 │       ├── skills/              # skill registry (allowlist + checker) and runner
 │       ├── trace/               # trace events, payload allowlist, recorder, database sink
 │       └── memory/              # placeholder boundary for UC-07 read-only memory
@@ -74,7 +74,7 @@ apps/backend/
 
 - Allowed callers: only this backend calls Supabase, the model provider, Gemini embeddings, Qdrant, Open-Meteo and openrouteservice. HTTP tools use the endpoint allowlist in `src/agentic/tools/shared/http_client.py`, a 10-second timeout and at most one transient retry, with error codes `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`.
 - Send only public licensed data or redacted inputs to the model provider, embedding API and Qdrant: no personal data, precise coordinates, health data, tokens or private memory.
-- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ACCESS_SECRET`, `REFRESH_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `OPENROUTESERVICE_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_CONTEXT_WINDOW_TOKENS` (context compaction, D-13), `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
+- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ACCESS_SECRET`, `REFRESH_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `ORS_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_CONTEXT_WINDOW_TOKENS` (context compaction, D-13), `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
 
 ## 6. Commands
 
@@ -90,6 +90,7 @@ Run from `apps/backend/`.
 | One test module | `uv run --locked python -m unittest tests.test_agentic_harness_graph -v` |
 | Integration tests (isolated Supabase schema) | `uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | Start API (`http://127.0.0.1:4000`, liveness `GET /api/health/liveness`) | `uv run python main.py` |
+| Refresh sourced travel matrix for one destination (requires `ORS_API_KEY`) | `uv run --locked python scripts/build_travel_matrix.py --destination <destination_id>` |
 | Harness smoke with real model and tools (needs `AGENT_API_KEY`) | `uv run python scripts/smoke_harness.py [--destination da-lat] [--date YYYY-MM-DD]` |
 | Migrations | `uv run python scripts/migrate.py status` · `upgrade [--target NNNN_name]` · `downgrade --steps 1` |
 | Connectivity checks | `uv run python scripts/check_db.py` · `uv run python scripts/check_qdrant.py` |

@@ -159,6 +159,19 @@ class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
             skill = next(event for event in events if event.event_type == "skill_call")
             self.assertEqual(skill.payload.skill_name, "itinerary-planning")
             self.assertTrue(skill.payload.skill_version)
+            weather_event = next(
+                event
+                for event in events
+                if event.event_type == "tool_call"
+                and event.payload.tool_name == "get_weather_forecast"
+            )
+            self.assertEqual(weather_event.payload.source, "open-meteo")
+            self.assertIsNotNone(weather_event.payload.fetched_at)
+            self.assertEqual(
+                weather_event.payload.cache_at is not None,
+                destination_id == "da-lat" and len(http.calls) == 2,
+            )
+            self.assertFalse(weather_event.payload.fallback_used)
         self.assertEqual(len(http.calls), 2)
         self.assertNotEqual(http.calls[0]["latitude"], http.calls[1]["latitude"])
 
