@@ -141,7 +141,7 @@ def create_enrich_slots_node(
                         )
                         poi = PoiSummary.model_validate(poi_result)
                         candidates[poi.poi_id] = poi
-                    except (ToolError, ValidationError, Exception):
+                    except (ToolError, ValidationError):
                         poi = None
                 if poi is None:
                     feedback.append(f"unknown poi_id {stop.poi_id}")

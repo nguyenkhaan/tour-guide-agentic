@@ -82,6 +82,15 @@ class TripResponse(BaseModel):
                 planner_rounds = state_json.get("planner_rounds")
                 weather_status = state_json.get("weather_status")
 
+        if not isinstance(planner_rounds, int):
+            planner_rounds = None
+        if not isinstance(weather_status, dict):
+            weather_status = None
+        else:
+            weather_status = {
+                str(k): v for k, v in weather_status.items() if v in ("available", "unavailable")
+            }
+
         itinerary_dto: ItineraryDTO | None = None
         if isinstance(raw_itin, dict):
             try:
