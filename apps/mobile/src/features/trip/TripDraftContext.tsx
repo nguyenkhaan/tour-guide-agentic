@@ -18,6 +18,8 @@ export type TripDraft = {
   interests: Interest[];
   customInterests: string[];
   specialNotes: string;
+  suggestionSelections: string[];
+  additionalAnswer: string;
 };
 
 type TripDraftContextValue = {
@@ -37,7 +39,9 @@ const emptyDraft: TripDraft = {
   pace: null,
   interests: [],
   customInterests: [],
-  specialNotes: ""
+  specialNotes: "",
+  suggestionSelections: [],
+  additionalAnswer: ""
 };
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);

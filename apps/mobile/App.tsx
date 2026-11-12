@@ -7,8 +7,11 @@ import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
+import { ItineraryPlaceholderScreen } from "./src/features/trip/ItineraryPlaceholderScreen";
+import { PlanGeneratingScreen } from "./src/features/trip/PlanGeneratingScreen";
 import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
-import { TripSuggestionsPlaceholderScreen } from "./src/features/trip/TripSuggestionsPlaceholderScreen";
+import { TripProfileSummaryScreen } from "./src/features/trip/TripProfileSummaryScreen";
+import { TripSuggestionsScreen } from "./src/features/trip/TripSuggestionsScreen";
 import type { RootStackParamList } from "./src/navigation/types";
 import { theme } from "./src/theme/theme";
 
@@ -35,7 +38,10 @@ function TripNavigator() {
         </Stack.Screen>
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />
-        <Stack.Screen name="TripSuggestions" component={TripSuggestionsPlaceholderScreen} />
+        <Stack.Screen name="TripSuggestions" component={TripSuggestionsScreen} />
+        <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
+        <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
+        <Stack.Screen name="Itinerary" component={ItineraryPlaceholderScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

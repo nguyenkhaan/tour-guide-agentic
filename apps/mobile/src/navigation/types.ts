@@ -3,4 +3,7 @@ export type RootStackParamList = {
   TripBasic: undefined;
   TripPreferences: undefined;
   TripSuggestions: undefined;
+  TripProfileSummary: undefined;
+  PlanGenerating: undefined;
+  Itinerary: undefined;
 };
