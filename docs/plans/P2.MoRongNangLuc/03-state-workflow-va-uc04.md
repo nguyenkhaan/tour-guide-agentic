@@ -20,17 +20,17 @@
 
 ## PS2.3.1 — Data/Infrastructure: hoàn thiện database state và checkpoint
 
-- [ ] Kiểm tra và mở rộng bằng migration mới các bảng/model đã có: `trip_states`, `trace_events`, `approval_records`; không tạo lại hoặc sửa migration đã áp dụng.
-- [ ] Tạo migration/model cho `trip_alerts` và `trip_summaries` đúng `docs/DATABASE.txt`; `trip_states.state_json` vẫn là nguồn state, `trip_summaries` chỉ là snapshot theo `generated_from_version`.
-- [ ] Buộc mọi query state/trace lọc theo `user_id` lấy từ JWT.
-- [ ] Dùng version hoặc transaction để ngăn hai lần resume ghi đè nhau.
-- [ ] Tạo job xóa trip state sau 30 ngày và trace sau 14 ngày.
-- [ ] Viết test create/read/update/delete, stale version, cross-user và expiry procedure.
-- [ ] Khi Supabase unavailable, trả lỗi rõ và không chuyển sang database local.
-- [ ] Hoàn thiện `approval_records` với owner, trip, hold, action, displayed price, expiry, used_at và idempotency key.
-- [ ] Áp dụng migration trên database mới và shared dev; lưu log/version migration.
-- [ ] Thêm test bảo đảm mọi câu truy vấn trong service lọc owner và user A không đọc state/trace/approval của B.
-- [ ] Thêm test `trip_alerts`/`trip_summaries` đúng owner, destination, cascade theo trip và không nhận snapshot từ `version` cũ.
+- [x] Kiểm tra và mở rộng bằng migration mới các bảng/model đã có: `trip_states`, `trace_events`, `approval_records`; không tạo lại hoặc sửa migration đã áp dụng.
+- [x] Tạo migration/model cho `trip_alerts` và `trip_summaries` đúng `docs/DATABASE.txt`; `trip_states.state_json` vẫn là nguồn state, `trip_summaries` chỉ là snapshot theo `generated_from_version`.
+- [x] Buộc mọi query state/trace lọc theo `user_id` lấy từ JWT.
+- [x] Dùng version hoặc transaction để ngăn hai lần resume ghi đè nhau.
+- [x] Tạo job xóa trip state sau 30 ngày và trace sau 14 ngày.
+- [x] Viết test create/read/update/delete, stale version, cross-user và expiry procedure.
+- [x] Khi Supabase unavailable, trả lỗi rõ và không chuyển sang database local.
+- [x] Hoàn thiện `approval_records` với owner, trip, hold, action, displayed price, expiry, used_at và idempotency key.
+- [x] Áp dụng migration trên database mới và shared dev; lưu log/version migration.
+- [x] Thêm test bảo đảm mọi câu truy vấn trong service lọc owner và user A không đọc state/trace/approval của B.
+- [x] Thêm test `trip_alerts`/`trip_summaries` đúng owner, destination, cascade theo trip và không nhận snapshot từ `version` cũ.
 
 ## PS2.3.2 — Backend: dựng LangGraph có checkpoint
 

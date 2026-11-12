@@ -1,10 +1,24 @@
 import os
 import unittest
+from collections.abc import AsyncIterator, Callable
 
 import jwt
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app import app
+from src.db import get_db
+
+
+def _unavailable_db(error: Exception) -> Callable[[], AsyncIterator[AsyncSession]]:
+    """Build a get_db override that fails the way an unreachable Supabase does."""
+
+    async def unavailable_db() -> AsyncIterator[AsyncSession]:
+        raise error
+        yield  # pragma: no cover - makes this an async generator dependency
+
+    return unavailable_db
 
 
 class AppTestCase(unittest.TestCase):
@@ -89,6 +103,47 @@ class AppTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["detail"], "Authentication service is not configured")
+
+    def test_unreachable_database_returns_503_without_local_fallback(self) -> None:
+        failures: tuple[Exception, ...] = (
+            ConnectionRefusedError("connection refused"),
+            OperationalError("SELECT 1", {}, Exception("server closed the connection")),
+        )
+        token = jwt.encode({"sub": "test-user-a"}, os.environ["JWT_SECRET"], algorithm="HS256")
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__):
+                app.dependency_overrides[get_db] = _unavailable_db(failure)
+                try:
+                    response = self.client.get(
+                        "/api/trips", headers={"Authorization": f"Bearer {token}"}
+                    )
+                finally:
+                    app.dependency_overrides.pop(get_db, None)
+
+                self.assertEqual(response.status_code, 503)
+                body = response.json()
+                self.assertEqual(body["detail"], "Database service is unavailable")
+                self.assertEqual(body["path"], "/api/trips")
+                self.assertIn("timestamp", body)
+
+    def test_openapi_documents_trip_routes_with_the_error_envelope(self) -> None:
+        paths = self.client.get("/openapi.json").json()["paths"]
+        for path in (
+            "/api/trips",
+            "/api/trips/{trip_id}",
+            "/api/trips/{trip_id}/alerts",
+            "/api/trips/{trip_id}/alerts/{trip_alert_id}/resolve",
+            "/api/trips/{trip_id}/summary",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, paths)
+                for operation in paths[path].values():
+                    self.assertEqual(
+                        operation["responses"]["401"]["content"]["application/json"]["schema"][
+                            "$ref"
+                        ],
+                        "#/components/schemas/ErrorEnvelope",
+                    )
 
 
 if __name__ == "__main__":

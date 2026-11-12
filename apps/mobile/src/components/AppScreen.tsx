@@ -1,0 +1,27 @@
+import type { ReactNode } from "react";
+import { ScrollView, View, type ViewStyle } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { styles } from "./AppScreen.styles";
+
+type AppScreenProps = {
+  children: ReactNode;
+  scroll?: boolean;
+  style?: ViewStyle;
+  footer?: ReactNode;
+};
+
+export function AppScreen({ children, scroll = true, style, footer }: AppScreenProps) {
+  const content = scroll ? (
+    <ScrollView contentContainerStyle={[styles.scrollContent, style]}>{children}</ScrollView>
+  ) : (
+    <View style={[styles.fill, style]}>{children}</View>
+  );
+
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      {content}
+      {footer}
+    </SafeAreaView>
+  );
+}

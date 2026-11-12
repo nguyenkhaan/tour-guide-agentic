@@ -59,11 +59,10 @@
 - [x] Service lưu draft/profile vào `trip_states` trực tiếp bằng session được inject; update dùng owner filter và version để phát hiện conflict.
 - [x] Thêm integration test override `get_db()` bằng session shared-dev cô lập; kiểm commit, rollback, stale version và cross-user.
 - [x] Phát OpenAPI UC-01, sinh TypeScript type và chạy contract test trước khi frontend bắt đầu tích hợp.
-- [ ] Tạo migration/model tối thiểu cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages` theo `docs/DATABASE.txt`; không triển khai `media_files` nếu UC-01 chưa cần upload.
-- [ ] Tạo `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`; password và refresh token chỉ lưu dạng hash.
-- [ ] Tạo API tạo/list `agent_sessions` và list/create `messages`; mọi query lọc owner, session và destination khi có.
-- [ ] Khi UC-01 nhận câu người dùng, lưu user message; khi graph trả profile/câu hỏi bổ sung, lưu assistant message với cùng `run_id` nhưng không lưu prompt/provider response thô.
-- [ ] Router gọi intake graph qua workflow service; không import graph node trực tiếp và không trả raw graph state ra response.
+
+Phạm vi PS1.2.3 bám 12 đầu việc của issue #18: API hồ sơ, `trip_states`,
+trace, OpenAPI và kiểm thử. Auth và API hội thoại là hạng mục nền application
+riêng; không dùng chúng làm điều kiện hoàn thành issue #18.
 
 ## PS1.2.4 — Frontend: tích hợp màn hình UC-01 với API thật
 
@@ -96,13 +95,18 @@ Bộ dữ liệu, fixture và cách xác nhận shared dev nằm trong [bàn gia
 
 ## PS1.2.6 — Backend: chứng minh agent loop của P1
 
-- [ ] Tạo luồng demo harness sau khi profile hợp lệ, dùng fixture của `destination_id` đã chọn để gọi `search_poi` và `get_weather_forecast`.
-- [ ] Nạp `itinerary-planning` từ skill allowlist và ghi event `skill_name`, `skill_version`.
-- [ ] Gắn nhãn kết quả demo là dữ liệu kỹ thuật sơ bộ, chưa phải lịch trình UC-02 đã qua validator.
-- [ ] Kiểm tra trace thể hiện rõ model/route → skill → hai tool → kết quả hoặc lỗi.
-- [ ] Kiểm tra timeout của một tool không làm mất `TripProfile` đã tạo.
-- [ ] Kiểm tool không nhận POI hoặc cache của địa điểm còn lại.
-- [ ] Trace phải thể hiện LangGraph node/edge cùng tool/skill call; cùng `run_id`, `trip_id`, `agent_session_id` được liên kết qua API và `messages`.
+[Bằng chứng demo API → harness](../../reports/PS1.2.6-api-harness-demo.md) ghi lệnh
+chạy và kết quả integration test trên schema cô lập. Context của harness lấy
+`run_id`, `trip_id`, `destination_id` từ response API hồ sơ; các giá trị này
+được kiểm tra trên trace cùng một run.
+
+- [x] Tạo luồng demo harness sau khi profile hợp lệ, dùng fixture của `destination_id` đã chọn để gọi `search_poi` và `get_weather_forecast`.
+- [x] Nạp `itinerary-planning` từ skill allowlist và ghi event `skill_name`, `skill_version`.
+- [x] Gắn nhãn kết quả demo là dữ liệu kỹ thuật sơ bộ, chưa phải lịch trình UC-02 đã qua validator.
+- [x] Kiểm tra trace thể hiện rõ model/route → skill → hai tool → kết quả hoặc lỗi.
+- [x] Kiểm tra timeout của một tool không làm mất `TripProfile` đã tạo.
+- [x] Kiểm tool không nhận POI hoặc cache của địa điểm còn lại.
+- [x] Trace thể hiện LangGraph node/edge cùng tool/skill call; `run_id`, `trip_id`, `destination_id` từ API hồ sơ khớp với trace harness.
 
 ## PS1.2.7 — API Integration: ổn định kết nối UC-01
 

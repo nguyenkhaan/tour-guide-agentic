@@ -24,7 +24,7 @@ cp .env.example .env
 ```
 Các biến quan trọng:
 - `DATABASE_URL`: Connection string Supabase Postgres (session mode port 5432 hoặc pooler mode port 6543 với `?pgbouncer=true`).
-- `TEST_DATABASE_URL`: Connection string cô lập trỏ tới schema `integration_test` (được sinh tự động qua `scripts/setup_test_db.py`).
+- `TEST_DATABASE_URL`: Connection string cô lập trỏ tới schema `integration_test` (mật khẩu `app_test_role` dùng chung cho cả nhóm; `scripts/setup_test_db.py` chỉ sinh mới khi chưa có giá trị hoặc khi chạy với `--rotate-password`).
 - `JWT_SECRET`: Chuỗi bí mật ngẫu nhiên tối thiểu 32 ký tự dùng để ký và xác thực JWT.
 - `QDRANT_URL` và `QDRANT_API_KEY`: Thông tin kết nối Qdrant Cloud Free cluster.
 
@@ -106,7 +106,7 @@ Tất cả các lệnh dưới đây đã được kiểm chứng chạy thành 
 | | Kiểm tra linter | `cd apps/backend && uv run --locked ruff check .` |
 | | Tự động sửa linter (lint fix) | `cd apps/backend && uv run --locked ruff check --fix .` |
 | | Kiểm tra kiểu dữ liệu (type check) | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
-| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph` |
+| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph tests.test_itinerary_validator` |
 | | Integration test (Supabase isolation) | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | **Mobile** | Cài đặt dependencies | `cd apps/mobile && bun install --frozen-lockfile` |
