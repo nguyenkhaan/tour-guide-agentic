@@ -1,4 +1,4 @@
-# Route chưa có graph (UC-02 planner, UC-03 narration, incident, approval) trả unavailable rõ ràng.
+# Route chưa có graph (UC-03 narration, incident, approval) trả unavailable rõ ràng.
 from src.agentic.state.trip import TripWorkflowState
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.trip.nodes.traced import NodeUpdate, TripNode

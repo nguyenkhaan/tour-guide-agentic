@@ -9,6 +9,7 @@ from src.api.dtos.destination import DestinationId
 TripRoute = Literal["plan", "ask_user", "unsupported"]
 TripPace = Literal["relaxed", "moderate", "packed"]
 TripLanguage = Literal["vi", "en"]
+TransportMode = Literal["motorbike", "car", "bus", "walking"]
 BudgetCategory = Literal["stay", "food", "tickets", "transport"]
 InterestCategory = Literal[
     "history",
@@ -73,6 +74,19 @@ class BudgetVnd(BaseModel):
     includes: list[BudgetCategory] = Field(default_factory=list)
 
 
+class TripProfileInput(BaseModel):
+    """Structured fields collected by the mobile wizard; every field is optional."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start_date: date | None = None
+    end_date: date | None = None
+    travelers: Travelers | None = None
+    interests: list[InterestCategory] = Field(default_factory=list)
+    pace: TripPace | None = None
+    transport: TransportMode | None = None
+
+
 class TripProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -84,6 +98,7 @@ class TripProfile(BaseModel):
     budget_vnd: BudgetVnd = Field(default_factory=BudgetVnd)
     interests: list[InterestCategory] = Field(default_factory=list)
     pace: TripPace | None = None
+    transport: TransportMode | None = None
     language: TripLanguage = "vi"
     hard_constraints: list[NonEmptyStr] = Field(default_factory=list)
     missing_info: list[NonEmptyStr] = Field(default_factory=list)

@@ -17,6 +17,7 @@ def create_intake_node(deps: TripWorkflowDeps) -> TripNode:
             requested_destination=intake_input.requested_destination,
             preferred_language=intake_input.preferred_language,
             previous_profile=intake_input.previous_profile,
+            structured_input=intake_input.structured_input,
         )
         if result.error is not None:
             return {"status": "failed", "intake": result, "error": result.error}
