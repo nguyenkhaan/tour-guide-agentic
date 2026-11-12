@@ -27,6 +27,7 @@ const messages: Record<ApiErrorKind, string> = {
   conflict: "Email này đã được đăng ký. Hãy đăng nhập thay vì tạo tài khoản mới.",
   unavailable: "Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.",
   server: "Máy chủ gặp sự cố. Vui lòng thử lại sau.",
+  cancelled: "Yêu cầu đã bị hủy.",
   unexpected: "Không thể hoàn tất yêu cầu. Vui lòng thử lại."
 };
 

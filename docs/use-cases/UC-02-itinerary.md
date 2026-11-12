@@ -40,3 +40,4 @@ UC phụ thuộc `TripProfile` hợp lệ từ UC-01, destination registry/manif
 
 Không thể chứng nhận “trong ngân sách” khi có khoản chi lớn chưa có giá; UI phải hiện trạng thái dự toán chưa đầy đủ. Cache routing cũ cũng phải hiện nguồn và thời điểm. Planner không được lấp `null` bằng suy đoán để qua validator.
 
+API hiện có: `POST /api/trips/{trip_id}/itinerary` (D-21) nhận `expected_version`, chỉ chạy khi profile `route=plan`, trả lịch trình kèm kết quả validator và lưu vào `trip_states.state_json.itinerary`. Đọc/sửa lịch trình và progress event vẫn thuộc PS2.1.4–PS2.1.6.

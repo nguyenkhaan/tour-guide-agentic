@@ -13,3 +13,6 @@ export function getApiBaseUrl(rawUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? "
   }
   return url.toString().replace(/\/$/, "");
 }
+
+/** Agent calls (intake, planner) can run for minutes; other requests keep the 10 s default. */
+export const AGENT_REQUEST_TIMEOUT_MS = 600_000;

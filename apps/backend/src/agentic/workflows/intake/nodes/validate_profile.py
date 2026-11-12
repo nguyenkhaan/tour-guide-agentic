@@ -1,11 +1,13 @@
 # Kiểm tra deterministic extraction thành TripProfile: địa điểm đang bật, ngày 1–5, số khách và ngân sách.
 from datetime import date
 
-from src.agentic.workflows.intake.contract import TripProfileExtraction
+from src.agentic.workflows.intake.contract import ExtractedTravelers, TripProfileExtraction
 from src.api.dtos.trip_profile import (
     BudgetVnd,
     Travelers,
+    TripLanguage,
     TripProfile,
+    TripProfileInput,
     get_enabled_destination_ids,
 )
 
@@ -51,12 +53,70 @@ def build_trip_profile(extraction: TripProfileExtraction) -> tuple[TripProfile, 
         budget_vnd=extraction.budget_vnd,
         interests=extraction.interests,
         pace=extraction.pace,
+        transport=extraction.transport,
         language=extraction.language or "vi",
         hard_constraints=extraction.hard_constraints,
         missing_info=missing_info,
         route="ask_user" if missing_info else "plan",
     )
     return profile, clarification_questions(missing_info, profile.language)
+
+
+def profile_from_structured(
+    structured: TripProfileInput,
+    *,
+    selected_destination_id: str | None,
+    language: TripLanguage | None,
+) -> tuple[TripProfile, tuple[str, ...]]:
+    travelers = structured.travelers
+    return build_trip_profile(
+        TripProfileExtraction(
+            destination_id=selected_destination_id,
+            start_date=structured.start_date,
+            end_date=structured.end_date,
+            travelers=(
+                ExtractedTravelers(
+                    adults=travelers.adults,
+                    children=travelers.children,
+                    mobility_notes=travelers.mobility_notes,
+                )
+                if travelers is not None
+                else None
+            ),
+            interests=structured.interests,
+            pace=structured.pace,
+            transport=structured.transport,
+            language=language,
+        )
+    )
+
+
+def profile_from_client(profile: TripProfile) -> tuple[TripProfile, tuple[str, ...]]:
+    """Recompute route and missing_info from the data fields a client sent."""
+    travelers = profile.travelers
+    return build_trip_profile(
+        TripProfileExtraction(
+            destination_id=profile.destination_id,
+            requested_destination=profile.requested_destination,
+            start_date=profile.start_date,
+            end_date=profile.end_date,
+            travelers=(
+                ExtractedTravelers(
+                    adults=travelers.adults,
+                    children=travelers.children,
+                    mobility_notes=travelers.mobility_notes,
+                )
+                if travelers is not None
+                else None
+            ),
+            budget_vnd=profile.budget_vnd,
+            interests=profile.interests,
+            pace=profile.pace,
+            transport=profile.transport,
+            language=profile.language,
+            hard_constraints=profile.hard_constraints,
+        )
+    )
 
 
 def is_unsupported_destination(extraction: TripProfileExtraction) -> bool:

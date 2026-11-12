@@ -34,16 +34,16 @@
 
 ## PS1.2.2 — Xây intake agent
 
-- [ ] Tạo prompt/system instruction chỉ cho phép trích dữ liệu đã được người dùng nói rõ.
-- [ ] Yêu cầu model qua lớp LangChain multi-provider trả structured output theo schema của `TripProfile`.
-- [ ] Validate output bằng Pydantic trước khi workflow dùng kết quả.
-- [ ] Khi output sai schema, cho phép sửa tối đa hai lần rồi trả lỗi rõ ràng.
-- [ ] Phát hiện thiếu hoặc mâu thuẫn bằng rule deterministic trước khi chọn nhánh.
-- [ ] Giới hạn tối đa ba câu hỏi bổ sung trong một lượt.
-- [ ] Không tự điền ngày, ngân sách, số người hoặc điểm đến còn thiếu.
-- [ ] Khi model timeout/quota lỗi, trả lỗi retryable và không tự chuyển sang `plan`.
-- [ ] Triển khai intake bằng LangGraph trong `apps/backend/src/agentic/workflows/intake/`, gồm node extract → deterministic validate/route → response; không đưa auth, CRUD hoặc database permission vào LLM node.
-- [ ] Graph nhận owner/run/session từ context đã xác thực, không lấy `user_id` từ model output hoặc request body.
+- [X] Tạo prompt/system instruction chỉ cho phép trích dữ liệu đã được người dùng nói rõ.
+- [X] Yêu cầu model qua lớp LangChain multi-provider trả structured output theo schema của `TripProfile`.
+- [X] Validate output bằng Pydantic trước khi workflow dùng kết quả.
+- [X] Khi output sai schema, cho phép sửa tối đa hai lần rồi trả lỗi rõ ràng.
+- [X] Phát hiện thiếu hoặc mâu thuẫn bằng rule deterministic trước khi chọn nhánh.
+- [X] Giới hạn tối đa ba câu hỏi bổ sung trong một lượt.
+- [X] Không tự điền ngày, ngân sách, số người hoặc điểm đến còn thiếu.
+- [X] Khi model timeout/quota lỗi, trả lỗi retryable và không tự chuyển sang `plan`.
+- [X] Triển khai intake bằng LangGraph trong `apps/backend/src/agentic/workflows/intake/`, gồm node extract → deterministic validate/route → response; không đưa auth, CRUD hoặc database permission vào LLM node.
+- [X] Graph nhận owner/run/session từ context đã xác thực, không lấy `user_id` từ model output hoặc request body.
 
 ## PS1.2.3 — Backend: API, persistence và trace
 
@@ -66,17 +66,17 @@ riêng; không dùng chúng làm điều kiện hoàn thành issue #18.
 
 ## PS1.2.4 — Frontend: tích hợp màn hình UC-01 với API thật
 
-- [ ] Tạo màn hình chọn địa điểm từ catalog API rồi nhập yêu cầu chuyến đi bằng lời tự nhiên.
+- [X] Tạo màn hình chọn địa điểm từ catalog API rồi nhập yêu cầu chuyến đi bằng lời tự nhiên.
 - [ ] Hiển thị trạng thái agent đang trích dữ liệu, kiểm schema hoặc chờ bổ sung.
-- [ ] Hiển thị tối đa ba câu hỏi bổ sung và cho gửi câu trả lời tiếp theo.
-- [ ] Hiển thị `TripProfile` theo nhóm ngày, người đi, ng/ân sách, sở thích, pace và ràng buộc.
-- [ ] Cho người dùng sửa và xác nhận profile trước khi chuyển sang lập lịch.
-- [ ] Hiển thị thông báo rõ khi địa điểm chưa được hỗ trợ/tạm tắt hoặc dữ liệu vượt giới hạn.
-- [ ] Thêm trạng thái loading, lỗi mạng, retry và empty state.
+- [X] Hiển thị tối đa ba câu hỏi bổ sung và cho gửi câu trả lời tiếp theo.
+- [X] Hiển thị `TripProfile` theo nhóm ngày, người đi, ng/ân sách, sở thích, pace và ràng buộc.
+- [X] Cho người dùng sửa và xác nhận profile trước khi chuyển sang lập lịch.
+- [X] Hiển thị thông báo rõ khi địa điểm chưa được hỗ trợ/tạm tắt hoặc dữ liệu vượt giới hạn.
+- [X] Thêm trạng thái loading, lỗi mạng, retry và empty state.
 - [ ] Thêm test component cho các trạng thái `plan`, `ask_user`, `unsupported` và error.
-- [ ] Dùng generated `TripProfile` type từ OpenAPI, không định nghĩa type trùng trong feature.
+- [X] Dùng generated `TripProfile` type từ OpenAPI, không định nghĩa type trùng trong feature.
 - [ ] Chạy đủ dữ kiện, thiếu dữ kiện, unsupported, `401`, timeout và conflict qua endpoint UC-01 trên môi trường local/shared dev.
-- [ ] Giữ state người dùng đang nhập khi request retry hoặc backend tạm lỗi.
+- [X] Giữ state người dùng đang nhập khi request retry hoặc backend tạm lỗi.
 - [ ] Thêm luồng register/login/logout tối thiểu và auth guard; mobile chỉ gọi FastAPI, không dùng Supabase Auth.
 - [ ] Tạo hoặc mở `agent_sessions` trước khi gửi UC-01 và tải lại `messages` khi mở lại hội thoại.
 
@@ -110,7 +110,7 @@ chạy và kết quả integration test trên schema cô lập. Context của ha
 
 ## PS1.2.7 — API Integration: ổn định kết nối UC-01
 
-- [ ] Sinh lại TypeScript client sau khi endpoint UC-01 được khóa.
+- [X] Sinh lại TypeScript client sau khi endpoint UC-01 được khóa.
 - [ ] Chạy màn hình UC-01 bằng generated HTTP client trên shared dev.
 - [ ] Kiểm response endpoint thật khớp OpenAPI bằng contract test.
 - [ ] Kiểm `401`, `422`, model unavailable, state conflict và retry được hiển thị đúng trên mobile.
