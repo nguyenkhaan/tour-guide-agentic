@@ -1,4 +1,5 @@
 # Kiểm tra POST /api/trips/{trip_id}/itinerary: contract OpenAPI và service với session/TripService giả.
+import asyncio
 import unittest
 from datetime import date
 from types import SimpleNamespace
@@ -216,6 +217,38 @@ class ItineraryTraceFailureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caught.exception.status_code, 422)
 
 
+class ItineraryCancellationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_run_saves_trace_but_not_itinerary(self) -> None:
+        log: list[str] = []
+        trips = FakeTripService(log, {"profile": _profile()})
+        service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
+        sink = AsyncMock()
+
+        class HangingPlanner:
+            async def plan(self, profile: TripProfile, *, trip_id: UUID) -> PlanningResult:
+                await asyncio.sleep(10)
+                raise AssertionError("not reached")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=HangingPlanner()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=sink),
+        ):
+            task = asyncio.ensure_future(
+                service.create_itinerary(
+                    "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+                )
+            )
+            await asyncio.sleep(0.05)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+
+        self.assertEqual(trips.update_calls, [])
+        self.assertTrue(sink.await_count > 0)
+        self.assertIn("commit", log)
+
+
 class ItineraryHttpTests(unittest.TestCase):
     def setUp(self) -> None:
         use_synthetic_auth(self)
@@ -248,6 +281,18 @@ class ItineraryHttpTests(unittest.TestCase):
         self.assertEqual(response.json()["path"], f"/api/trips/{self.trip_id}/itinerary")
         user_id, trip_id, body = self.service.create_itinerary.call_args.args
         self.assertEqual((user_id, trip_id, body.expected_version), ("user-a", self.trip_id, 1))
+
+    def test_cancelled_planning_returns_499_without_body(self) -> None:
+        with patch(
+            "src.modules.trip.trip_router.run_until_disconnected", AsyncMock(return_value=None)
+        ):
+            response = self.client.post(
+                f"/api/trips/{self.trip_id}/itinerary",
+                json={"expected_version": 1},
+                headers=bearer_headers("user-a"),
+            )
+
+        self.assertEqual(response.status_code, 499)
 
     def test_rejects_extra_fields(self) -> None:
         response = self.client.post(

@@ -569,6 +569,8 @@ export interface paths {
         /**
          * Create Itinerary
          * @description Run the UC-02 planner for a profile with route=plan; may take minutes.
+         *
+         *     Closing the request (mobile "Hủy") cancels the planner; nothing is saved.
          */
         post: operations["create_itinerary_api_trips__trip_id__itinerary_post"];
         delete?: never;

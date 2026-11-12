@@ -45,7 +45,7 @@ describe("PlanGeneratingScreen", () => {
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult"));
     expect(createItinerary).toHaveBeenCalledTimes(1);
-    expect(createItinerary).toHaveBeenCalledWith("trip-1", 2);
+    expect(createItinerary).toHaveBeenCalledWith("trip-1", 2, expect.any(AbortSignal));
   });
 
   it("on 409 sends the user back to the profile instead of retrying the stale version", async () => {
@@ -71,7 +71,7 @@ describe("PlanGeneratingScreen", () => {
     fireEvent.press(await screen.findByRole("button", { name: "Thử lại" }));
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult"));
-    expect(createItinerary).toHaveBeenLastCalledWith("trip-1", 2);
+    expect(createItinerary).toHaveBeenLastCalledWith("trip-1", 2, expect.any(AbortSignal));
   });
 
   it("does not show fake percentage progress", () => {
@@ -83,6 +83,49 @@ describe("PlanGeneratingScreen", () => {
 });
 
 describe("planner run in flight", () => {
+  it("Hủy aborts the planner request, clears the in-flight flag and returns to the profile", async () => {
+    let received: AbortSignal | undefined;
+    const createItinerary = jest.fn(
+      (_tripId: string, _version: number, signal?: AbortSignal) =>
+        new Promise<ItineraryResponse>((_, reject) => {
+          received = signal;
+          signal?.addEventListener("abort", () => reject(new ApiClientError("cancelled", "Đã hủy")));
+        })
+    );
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
+
+    fireEvent.press(screen.getByRole("button", { name: "Hủy" }));
+
+    expect(received?.aborted).toBe(true);
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(createItinerary).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Chưa tạo được lịch trình")).toBeNull();
+  });
+
+  it("summary allows planning again after a cancelled run", async () => {
+    const createItinerary = jest.fn(
+      (_tripId: string, _version: number, signal?: AbortSignal) =>
+        new Promise<ItineraryResponse>((_, reject) => {
+          signal?.addEventListener("abort", () => reject(new ApiClientError("cancelled", "Đã hủy")));
+        })
+    );
+    const api = tripApi(createItinerary);
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, trip }}>
+          <PlanGeneratingScreen navigation={navigation as never} route={{ key: "a", name: "PlanGenerating" }} />
+          <TripProfileSummaryScreen navigation={navigation as never} route={{ key: "b", name: "TripProfileSummary" }} />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    expect(screen.getByRole("button", { name: "Đang tạo lịch trình…" })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "Hủy" }));
+
+    expect(await screen.findByRole("button", { name: "Tạo lịch trình với AI" })).toBeTruthy();
+  });
+
   it("does not navigate when the result arrives after the user left the screen", async () => {
     let resolve: (value: ItineraryResponse) => void = () => undefined;
     const createItinerary = jest.fn(() => new Promise<ItineraryResponse>((done) => (resolve = done)));

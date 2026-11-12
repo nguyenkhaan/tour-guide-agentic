@@ -50,6 +50,11 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const sourceRequest = new Request(input, init);
+    // A caller-supplied signal (e.g. the "Hủy" button) cancels the request; report it as cancelled.
+    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    const cancelByCaller = () => controller.abort();
+    if (callerSignal?.aborted) controller.abort();
+    callerSignal?.addEventListener("abort", cancelByCaller);
 
     const requestWithCurrentAccessToken = () => {
       const headers = new Headers(sourceRequest.headers);
@@ -70,11 +75,13 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
       return await fetch(requestWithCurrentAccessToken().request);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
+        if (callerSignal?.aborted) throw new ApiClientError("cancelled", "Đã hủy yêu cầu");
         throw new ApiClientError("unavailable", "Máy chủ phản hồi quá lâu");
       }
       throw new ApiClientError("unavailable", "Không thể kết nối máy chủ");
     } finally {
       clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", cancelByCaller);
     }
   };
 

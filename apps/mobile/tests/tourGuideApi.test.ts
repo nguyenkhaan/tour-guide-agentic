@@ -186,3 +186,28 @@ describe("TourGuideApi token refresh", () => {
     expect(refreshAccessToken).not.toHaveBeenCalled();
   });
 });
+
+
+describe("TourGuideApi cancellation", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("aborts the in-flight itinerary request and reports cancelled", async () => {
+    let fetchSignal: AbortSignal | undefined;
+    jest.spyOn(global, "fetch").mockImplementation(
+      (input) =>
+        new Promise((_, reject) => {
+          fetchSignal = (input as Request).signal;
+          fetchSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const controller = new AbortController();
+
+    const pending = api.createItinerary("t-1", 1, controller.signal);
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
+    expect(fetchSignal?.aborted).toBe(true);
+  });
+});

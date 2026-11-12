@@ -6746,7 +6746,7 @@
     },
     "/api/trips/{trip_id}/itinerary": {
       "post": {
-        "description": "Run the UC-02 planner for a profile with route=plan; may take minutes.",
+        "description": "Run the UC-02 planner for a profile with route=plan; may take minutes.\n\nClosing the request (mobile \"H\u1ee7y\") cancels the planner; nothing is saved.",
         "operationId": "create_itinerary_api_trips__trip_id__itinerary_post",
         "parameters": [
           {

@@ -1,11 +1,12 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, Response, status
 
 from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
+from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
 from src.modules.trip.trip_dependency import TripPlanningServiceDep, TripServiceDep
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
@@ -120,8 +121,17 @@ async def get_trip_summary(
 async def create_itinerary(
     trip_id: UUID,
     payload: CreateItineraryRequest,
+    request: Request,
     current_user: CurrentUser,
     service: TripPlanningServiceDep,
-) -> ItineraryResponse:
-    """Run the UC-02 planner for a profile with route=plan; may take minutes."""
-    return await service.create_itinerary(current_user.user_id, trip_id, payload)
+) -> ItineraryResponse | Response:
+    """Run the UC-02 planner for a profile with route=plan; may take minutes.
+
+    Closing the request (mobile "Hủy") cancels the planner; nothing is saved.
+    """
+    result = await run_until_disconnected(
+        request, service.create_itinerary(current_user.user_id, trip_id, payload)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_CLOSED_REQUEST)
+    return result

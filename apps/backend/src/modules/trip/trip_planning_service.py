@@ -1,4 +1,5 @@
 # Lập lịch trình UC-02: kiểm owner/version/profile, chạy lệnh plan của graph trip rồi lưu itinerary.
+import asyncio
 import logging
 import uuid
 from time import perf_counter
@@ -84,6 +85,10 @@ class TripPlanningService:
                 trip_state=trip_state,
                 destination_id=destination_id,
             )
+        except asyncio.CancelledError:
+            # Client cancelled: keep the partial trace, persist no itinerary.
+            await self._persist_trace_after_failure(events, user_id)
+            raise
         except Exception:
             await self._persist_trace_after_failure(events, user_id)
             raise

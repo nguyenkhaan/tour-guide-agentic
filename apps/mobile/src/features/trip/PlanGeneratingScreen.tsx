@@ -37,6 +37,7 @@ export function PlanGeneratingScreen({ navigation }: Props) {
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(false);
   const mounted = useRef(true);
+  const inFlight = useRef<AbortController | null>(null);
   const trip = draft.trip;
 
   const generate = useCallback(async () => {
@@ -44,20 +45,31 @@ export function PlanGeneratingScreen({ navigation }: Props) {
     setError(null);
     setElapsed(0);
     updateDraft({ planningTripId: trip.trip_id });
+    const controller = new AbortController();
+    inFlight.current = controller;
     try {
-      const itinerary = await tripApi.createItinerary(trip.trip_id, trip.version);
+      const itinerary = await tripApi.createItinerary(trip.trip_id, trip.version, controller.signal);
       updateDraft({ itinerary, planningTripId: null, trip: { ...trip, version: itinerary.version } });
       // Left the screen meanwhile: keep the result (summary offers it) without jumping screens.
       if (mounted.current) navigation.replace("ItineraryResult");
     } catch (caught) {
       updateDraft({ planningTripId: null });
-      if (!mounted.current) return;
+      if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
       setError({
         message: errorMessage(caught),
         conflict: caught instanceof ApiClientError && caught.kind === "conflict"
       });
+    } finally {
+      if (inFlight.current === controller) inFlight.current = null;
     }
   }, [navigation, trip, tripApi, updateDraft]);
+
+  // Closing the request makes the server cancel the planner; nothing is saved for this trip.
+  const cancelPlanning = () => {
+    inFlight.current?.abort();
+    updateDraft({ planningTripId: null });
+    navigation.goBack();
+  };
 
   useEffect(() => {
     mounted.current = true;
@@ -102,6 +114,7 @@ export function PlanGeneratingScreen({ navigation }: Props) {
         )}
         <View style={styles.action}>
           <AppButton label="Quay lại hồ sơ" onPress={() => navigation.goBack()} variant="outline" />
+          {error ? null : <AppButton label="Hủy" onPress={cancelPlanning} variant="soft" />}
         </View>
       </View>
     </AppScreen>

@@ -27,7 +27,7 @@ export type TourGuideApi = {
   getDestinations(): Promise<DestinationCatalog>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
-  createItinerary(tripId: string, expectedVersion: number): Promise<ItineraryResponse>;
+  createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -85,10 +85,11 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripProfileResponse;
     },
-    async createItinerary(tripId: string, expectedVersion: number): Promise<ItineraryResponse> {
+    async createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse> {
       const response = await agentClient.POST("/api/trips/{trip_id}/itinerary", {
         params: { path: { trip_id: tripId } },
-        body: { expected_version: expectedVersion }
+        body: { expected_version: expectedVersion },
+        signal
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryResponse;
