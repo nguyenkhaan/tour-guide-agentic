@@ -183,6 +183,16 @@ FastAPI dùng Pydantic DTO riêng cho request và response để validate dữ l
 
 Backend không tạo domain layer hoặc repository layer. `db.py` giữ engine và async session factory; dependency `get_db()` tạo một `AsyncSession` cho từng request và đóng session sau request. Endpoint truyền session này vào service/workflow để truy vấn trực tiếp, còn transaction được commit/rollback tại ranh giới của một use case. Không tạo một `AsyncSession` global dùng chung. Test database thay `get_db()` bằng session cô lập và kiểm trực tiếp transaction, owner filter, conflict và rollback.
 
+## D-20 — object storage cho media và cô lập tài nguyên
+
+Dự án sử dụng lưu trữ đối tượng tương thích S3 (MinIO cho môi trường local/dev/self-hosted và AWS S3/Cloudflare R2 khi triển khai cloud) cho tập tin nhị phân đa phương tiện (`media_files`).
+
+Quy tắc vận hành:
+1. **Cô lập theo chủ sở hữu (owner isolation):** Object key được phân lập theo cấu trúc `{user_id}/{media_file_id}/{safe_filename}`. Mọi thao tác truy xuất `GET /api/media/{media_file_id}` và xóa `DELETE /api/media/{media_file_id}` bắt buộc lọc theo JWT `sub`. Truy cập trái phép trả `404 Not Found` (không trả 403) để chống rò rỉ sự tồn tại của tài nguyên (anti-leak).
+2. **Quyền tải và URL tải an toàn:** Sử dụng presigned GET URL có thời hạn ngắn (TTL 3600s). Hỗ trợ biến cấu hình `STORAGE_PUBLIC_URL_PREFIX` để đảm bảo client (thiết bị di động, máy ảo Android, trình duyệt) tải được tập tin qua đúng địa chỉ mạng công khai/LAN thay vì bị kẹt tại `localhost`.
+3. **An toàn giao dịch hai pha (two-phase rollback safety):** Khi tải lên tập tin, metadata được chèn vào DB trước. Nếu lưu trữ object storage thất bại, DB rollback; nếu DB commit thất bại sau khi lưu trữ thành công, hệ thống thực hiện compensating delete để không để lại object rác (orphan object).
+4. **Giới hạn và an toàn tập tin:** Dung lượng tối đa 20 MB/tập tin, chỉ chấp nhận các MIME type ảnh và tài liệu được phép (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, `application/pdf`). Khi xóa người dùng hoặc xóa media, hệ thống thực hiện dọn dẹp tập tin tương ứng trên storage để bảo đảm quyền riêng tư.
+
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
 - [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).

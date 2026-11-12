@@ -26,7 +26,7 @@ def _config(window: int | None, max_output_tokens: int = 1024) -> AgentModelConf
     return AgentModelConfig(
         provider="openrouter",
         model="test-model",
-        api_key="test-key",
+        api_key="test",
         timeout_ms=1000,
         max_retries=0,
         temperature=0.0,

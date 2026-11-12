@@ -81,7 +81,7 @@
 - `GET/POST /api/agent-sessions`
 - `GET/PATCH/DELETE /api/agent-sessions/{agent_session_id}`
 - `GET/POST /api/agent-sessions/{agent_session_id}/messages`
-- Media endpoint chỉ được bật sau khi object-storage provider/retention/quyền upload được duyệt; trước đó chỉ khóa DTO và trả capability unavailable rõ ràng.
+- [X] Media object storage: phê duyệt MinIO S3-compatible cho local/dev (D-20); multipart upload POST /api/media, detail GET /api/media/{id} với presigned URL (hỗ trợ STORAGE_PUBLIC_URL_PREFIX cho mobile), DELETE /api/media/{id} và user media cleanup, cô lập chủ sở hữu 404 anti-leak, rollback bồi hoàn khi DB lỗi.
 
 - [X] Tạo DTO cho profile, session summary/detail, message page/create và media metadata; owner không có trong request/response công khai.
 - [X] Tạo service truy vấn trực tiếp bằng request-scoped `AsyncSession`, luôn lọc owner và destination khi có.

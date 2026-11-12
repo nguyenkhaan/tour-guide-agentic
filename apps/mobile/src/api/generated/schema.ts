@@ -274,7 +274,8 @@ export interface paths {
         get: operations["get_media_api_media__media_file_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Media */
+        delete: operations["delete_media_api_media__media_file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -737,6 +738,16 @@ export interface components {
              */
             token_type: "bearer";
         };
+        /** Body_upload_media_api_media_post */
+        Body_upload_media_api_media_post: {
+            /** File */
+            file: string;
+            /**
+             * Purpose
+             * @default chat_attachment
+             */
+            purpose: string;
+        };
         /** BudgetVnd */
         BudgetVnd: {
             /** Includes */
@@ -916,6 +927,8 @@ export interface components {
             original_filename?: string | null;
             /** Purpose */
             purpose: string;
+            /** Url */
+            url?: string | null;
         };
         /** MessagePageResponse */
         MessagePageResponse: {
@@ -1450,18 +1463,6 @@ export interface components {
             preferences_json?: {
                 [key: string]: unknown;
             } | null;
-        };
-        /** UploadMediaRequest */
-        UploadMediaRequest: {
-            /** Mime Type */
-            mime_type: string;
-            /** Original Filename */
-            original_filename?: string | null;
-            /**
-             * Purpose
-             * @default chat_attachment
-             */
-            purpose: string;
         };
         /** UserProfileResponse */
         UserProfileResponse: {
@@ -2625,7 +2626,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadMediaRequest"];
+                "multipart/form-data": components["schemas"]["Body_upload_media_api_media_post"];
             };
         };
         responses: {
@@ -2640,6 +2641,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2696,6 +2706,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2703,6 +2722,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_media_api_media__media_file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */
