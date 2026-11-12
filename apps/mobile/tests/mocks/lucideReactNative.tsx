@@ -30,3 +30,6 @@ export const Star = MockIcon;
 export const UserRound = MockIcon;
 export const WalletCards = MockIcon;
 export const X = MockIcon;
+export const MessageCircleQuestion = MockIcon;
+export const LoaderCircle = MockIcon;
+export const Braces = MockIcon;

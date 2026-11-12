@@ -10,30 +10,58 @@ import type { RootStackParamList } from "../../navigation/types";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
+import { TRANSPORT_OPTIONS } from "./tripRequest";
 import { styles } from "./TripProfileSummaryScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
+const UNVERIFIED = "Chưa xác minh";
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return UNVERIFIED;
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
+}
+
 export function TripProfileSummaryScreen({ navigation }: Props) {
-  const { draft, result, error, dirty } = useTripDraft();
-  const profile = result?.profile;
-  const ready = profile?.route === "plan" && !error && !dirty && !draft.additionalAnswer.trim();
-  const total = profile?.budget_vnd?.total;
+  const { draft, dirty, error } = useTripDraft();
+  const trip = draft.trip;
+  const profile = trip?.profile;
+  const ready = trip?.status === "ready_for_plan" && !dirty && !error;
+  const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
+  const unsupported = trip?.status === "unsupported";
+  const budgetTotal = profile?.budget_vnd?.total;
+  const children = profile?.travelers?.children ?? [];
+  const travelers = profile?.travelers
+    ? `${profile.travelers.adults} người lớn · ${children.length} trẻ em${children.length ? ` (${children.join(", ")} tuổi)` : ""}`
+    : UNVERIFIED;
+  const transport = TRANSPORT_OPTIONS.find((option) => option.value === profile?.transport)?.label ?? UNVERIFIED;
+  const notice = ready
+    ? "Hồ sơ đã đủ dữ kiện để tạo lịch trình."
+    : unsupported
+      ? `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`
+      : "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
+
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Tổng quan</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Tổng quan hồ sơ</Text>
         <StepProgressBar currentStep={4} label="Bước 4/4 · Xem lại trước khi tạo" />
-        <View style={styles.destinationBanner}><Text style={styles.destinationName}>{draft.destination?.name_vi ?? profile?.requested_destination ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDates}>{profile?.start_date ?? "Chưa cung cấp"} – {profile?.end_date ?? "Chưa cung cấp"}</Text></View>
-        <ProfileRow label="Người đi" value={profile?.travelers ? `${profile.travelers.adults} người lớn · ${profile.travelers.children?.length ?? 0} trẻ em` : "Chưa cung cấp"} />
-        <ProfileRow label="Ngân sách" value={total == null ? "Chưa xác minh" : `${total.toLocaleString("vi-VN")} VND`} />
-        <ProfileRow label="Nhịp độ" value={profile?.pace ? paceLabels[profile.pace] : "Chưa cung cấp"} />
-        <ProfileRow label="Sở thích" value={profile?.interests?.join(", ") || "Chưa cung cấp"} />
-        <ProfileRow label="Ràng buộc" value={profile?.hard_constraints?.join(" · ") || "Chưa có ràng buộc"} />
-        <View style={ready ? styles.readyNotice : styles.pendingNotice}>{ready ? <CheckCircle2 color={tokens.color.success} size={20} /> : <CircleAlert color={tokens.color.warning} size={20} />}<Text style={styles.noticeText}>{ready ? "Hồ sơ đã được lưu. Xác nhận để xem mô phỏng tạo lịch trình." : "Hồ sơ chưa sẵn sàng. Quay lại bổ sung hoặc kiểm tra thông tin."}</Text></View>
-        <Text style={styles.noticeText}>Bước tạo lịch trình tiếp theo hiện là bản mô phỏng.</Text>
-        <View style={styles.action}><AppButton disabled={!ready} label="Xác nhận · Xem mô phỏng lịch trình" onPress={() => navigation.navigate("PlanGenerating")} /><AppButton label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" /></View>
+        <View style={styles.destinationBanner}><Text style={styles.destinationName}>{draft.destination?.name_vi ?? profile?.requested_destination ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDates}>{formatDate(profile?.start_date)} – {formatDate(profile?.end_date)}</Text></View>
+        <ProfileRow label="Người đi" value={travelers} />
+        <ProfileRow label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
+        <ProfileRow label="Nhịp độ" value={profile?.pace ? paceLabels[profile.pace] : UNVERIFIED} />
+        <ProfileRow label="Phương tiện" value={transport} />
+        <ProfileRow label="Sở thích" value={profile?.interests?.length ? profile.interests.join(", ") : "Chưa cung cấp"} />
+        <ProfileRow label="Ràng buộc" value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"} />
+        <View style={ready ? styles.readyNotice : styles.pendingNotice}>{ready ? <CheckCircle2 color={tokens.color.success} size={20} /> : <CircleAlert color={tokens.color.warning} size={20} />}<Text style={styles.noticeText}>{notice}</Text></View>
+        <View style={styles.action}>
+          {draft.itinerary ? <AppButton label="Xem lịch trình" onPress={() => navigation.navigate("ItineraryResult")} variant="soft" /> : null}
+          <AppButton disabled={!ready || planning} label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"} onPress={() => navigation.navigate("PlanGenerating")} />
+          {trip?.status === "clarifying" ? <AppButton label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" /> : null}
+          <AppButton label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
+        </View>
       </View>
     </AppScreen>
   );

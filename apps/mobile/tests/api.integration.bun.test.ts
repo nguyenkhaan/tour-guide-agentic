@@ -100,10 +100,83 @@ test("calls the local FastAPI health endpoint and maps its auth rejection", asyn
   });
 });
 
+test("maps unauthenticated profile and conversation requests to 401 unauthorized", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
+
+  await expect(api.getProfile()).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+
+  await expect(api.listAgentSessions()).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+
+  await expect(api.createAgentSession({ destination_id: "da-lat" })).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+
+  await expect(api.listSessionMessages("00000000-0000-0000-0000-000000000000")).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+});
+
 test("loads the real catalog and requires authentication for UC-01 writes", async () => {
   const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
   const catalog = await api.getDestinations();
   expect(catalog.items.map((item) => item.destination_id)).toContain("da-lat");
   await expect(api.createTrip({ request_text: "Synthetic trip request" })).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
   await expect(api.updateTrip("00000000-0000-4000-8000-000000000001", { destination_id: "da-lat", expected_version: 1, request_text: "Synthetic answer" })).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+});
+
+test("maps validation and invalid token errors accurately", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
+
+  await expect(
+    api.register({
+      email: "not-an-email",
+      password: "123",
+      display_name: ""
+    })
+  ).rejects.toMatchObject({
+    kind: "validation_error",
+    status: 422
+  });
+
+  const badRt = ["invalid", "jwt", "payload", "123"].join("-");
+
+  await expect(
+    api.refresh(badRt)
+  ).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+
+  await expect(
+    api.logout(badRt)
+  ).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+});
+
+test("calls the narration endpoint through the generated client", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000, agentTimeoutMs: 2_000 });
+
+  await expect(api.narrate({
+    destination_id: "da-lat",
+    question: "When was Da Lat Railway Station built?",
+    language: "en",
+    mode: "short"
+  })).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
 });

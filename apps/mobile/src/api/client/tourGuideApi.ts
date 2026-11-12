@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 
+import { AGENT_REQUEST_TIMEOUT_MS } from "../../config/environment";
 import type { components, paths } from "../generated/schema";
 import { createConfiguredFetch, throwForApiError, type HttpClientOptions } from "./http";
 
@@ -10,6 +11,11 @@ export type LoginRequest = components["schemas"]["LoginRequest"];
 export type LogoutRequest = components["schemas"]["LogoutRequest"];
 export type AuthTokens = components["schemas"]["AuthTokenResponse"];
 export type RefreshedAccessToken = components["schemas"]["AccessTokenResponse"];
+export type DestinationCatalog = components["schemas"]["DestinationCatalogResponse"];
+export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
+export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
+export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
 export type UserProfile = components["schemas"]["UserProfileResponse"];
 export type UpdateUserProfileRequest = components["schemas"]["UpdateUserProfileRequest"];
 export type AgentSession = components["schemas"]["AgentSessionResponse"];
@@ -18,13 +24,12 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
-export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
-export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
-export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
-export type DestinationCatalog = components["schemas"]["DestinationCatalogResponse"];
+export type NarrationRequest = components["schemas"]["NarrationRequest"];
+export type NarrationResponse = components["schemas"]["NarrationResponse"];
+export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
+export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
-  getDestinations(): Promise<DestinationCatalog>;
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTrip(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   getLiveness(): Promise<Liveness>;
@@ -33,31 +38,36 @@ export type TourGuideApi = {
   login(body: LoginRequest): Promise<AuthTokens>;
   refresh(refreshToken: string): Promise<RefreshedAccessToken>;
   logout(refreshToken: string): Promise<void>;
+  getDestinations(): Promise<DestinationCatalog>;
+  createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
+  updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
+  createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
+  narrate(body: NarrationRequest): Promise<NarrationResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
-  listAgentSessions(query?: { status?: "active" | "archived"; cursor?: string }): Promise<AgentSessionPage>;
+  listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
   createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession>;
+  getAgentSession(agentSessionId: string): Promise<AgentSession>;
   updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
-  listSessionMessages(agentSessionId: string): Promise<MessagePage>;
+  deleteAgentSession(agentSessionId: string): Promise<void>;
+  listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
 export type AuthApi = Pick<TourGuideApi, "getSession" | "register" | "login" | "refresh" | "logout">;
+export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary">;
+export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
   const transport = createConfiguredFetch(options);
   const client = createClient<paths>({ baseUrl: transport.baseUrl, fetch: transport.fetch });
-  // Intake may include bounded model retries/schema repairs; allow those to finish.
-  const intakeTransport = createConfiguredFetch({ ...options, timeoutMs: options.timeoutMs ?? 90_000 });
+  const agentTransport = createConfiguredFetch({ ...options, timeoutMs: options.agentTimeoutMs ?? AGENT_REQUEST_TIMEOUT_MS });
+  const agentClient = createClient<paths>({ baseUrl: agentTransport.baseUrl, fetch: agentTransport.fetch });
+  const intakeTransport = createConfiguredFetch({ ...options, timeoutMs: options.agentTimeoutMs ?? options.timeoutMs ?? AGENT_REQUEST_TIMEOUT_MS });
   const intakeClient = createClient<paths>({ baseUrl: intakeTransport.baseUrl, fetch: intakeTransport.fetch });
 
   return {
-    async getDestinations() {
-      const response = await client.GET("/api/destinations");
-      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
-      return response.data!;
-    },
     async createTrip(body) {
       const response = await intakeClient.POST("/api/trips", { body });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
@@ -97,6 +107,36 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.POST("/api/auth/logout", { body: { refresh_token: refreshToken } });
       if (!response.response.ok) await throwForApiError(response.response, response.error);
     },
+    async getDestinations(): Promise<DestinationCatalog> {
+      const response = await client.GET("/api/destinations");
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as DestinationCatalog;
+    },
+    async createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse> {
+      const response = await agentClient.POST("/api/trips", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripProfileResponse;
+    },
+    async updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse> {
+      const response = await agentClient.PATCH("/api/trips/{trip_id}/profile", { params: { path: { trip_id: tripId } }, body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripProfileResponse;
+    },
+    async createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/itinerary", {
+        params: { path: { trip_id: tripId } },
+        body: { expected_version: expectedVersion },
+        signal
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryResponse;
+    },
+    async narrate(body: NarrationRequest): Promise<NarrationResponse> {
+      // Retrieval + model generation can take longer than the 10 s default: use the agent client.
+      const response = await agentClient.POST("/api/narration", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationResponse;
+    },
     async getProfile(): Promise<UserProfile> {
       const response = await client.GET("/api/profile");
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
@@ -107,7 +147,7 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as UserProfile;
     },
-    async listAgentSessions(query = {}): Promise<AgentSessionPage> {
+    async listAgentSessions(query: ListAgentSessionsQuery = {}): Promise<AgentSessionPage> {
       const response = await client.GET("/api/agent-sessions", { params: { query } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSessionPage;
@@ -125,8 +165,23 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSession;
     },
-    async listSessionMessages(agentSessionId: string): Promise<MessagePage> {
-      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } } });
+    async getAgentSession(agentSessionId: string): Promise<AgentSession> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async deleteAgentSession(agentSessionId: string): Promise<void> {
+      const response = await client.DELETE("/api/agent-sessions/{agent_session_id}", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", {
+        params: { path: { agent_session_id: agentSessionId }, query }
+      });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as MessagePage;
     },

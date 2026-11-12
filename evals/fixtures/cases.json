@@ -1,10 +1,10 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "case_id": "weather-da-lat-success-v1",
       "destination_id": "da-lat",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "synthetic": true,
       "input": {
         "operation": "weather",
@@ -17,7 +17,7 @@
     {
       "case_id": "weather-nha-trang-anomalous-v1",
       "destination_id": "nha-trang",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "synthetic": true,
       "input": {
         "operation": "weather",
@@ -26,6 +26,22 @@
       "expected": {
         "outcome": "untrusted_data"
       }
+    },
+    {
+      "case_id": "restriction-da-lat-unknown-v1",
+      "destination_id": "da-lat",
+      "version": "1.1.0",
+      "synthetic": true,
+      "input": {"operation": "restriction", "poi_id": "da-lat:poi:001"},
+      "expected": {"outcome": "unknown"}
+    },
+    {
+      "case_id": "restriction-nha-trang-unknown-v1",
+      "destination_id": "nha-trang",
+      "version": "1.1.0",
+      "synthetic": true,
+      "input": {"operation": "restriction", "poi_id": "nha-trang:poi:001"},
+      "expected": {"outcome": "unknown"}
     }
   ]
 }

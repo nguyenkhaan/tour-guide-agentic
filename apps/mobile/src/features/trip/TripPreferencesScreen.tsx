@@ -5,23 +5,48 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
+import { RetryState } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
+import { useAuth } from "../auth/AuthContext";
 import { useTripDraft, type TripDraft } from "./TripDraftContext";
+import { buildCreateTripRequest } from "./tripRequest";
 import { styles } from "./TripPreferencesScreen.styles";
-import { TripRequestState } from "../../components/trip/TripRequestState";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripPreferences">;
 const paceOptions: Array<{ value: NonNullable<TripDraft["pace"]>; label: string }> = [{ value: "relaxed", label: "Thong thả" }, { value: "moderate", label: "Cân bằng" }, { value: "packed", label: "Nhanh · Check-in" }];
 const interestOptions: Array<{ value: NonNullable<TripDraft["interests"]>[number]; label: string }> = [{ value: "food", label: "Ẩm thực bản địa" }, { value: "nature", label: "Thiên nhiên & Check-in" }, { value: "cafe", label: "Cà phê view đẹp" }, { value: "history", label: "Văn hóa - Lịch sử" }, { value: "wellness", label: "Nghỉ dưỡng Spa" }, { value: "family", label: "Dành cho gia đình" }];
 
 export function TripPreferencesScreen({ navigation }: Props) {
-  const { draft, updateDraft, submitDraft, busy } = useTripDraft();
+  const { draft, updateDraft } = useTripDraft();
+  const { tripApi } = useAuth();
   const [newInterest, setNewInterest] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitProfile = async () => {
+    const request = buildCreateTripRequest(draft);
+    const requestKey = JSON.stringify(request);
+    if (draft.trip && draft.submittedRequest === requestKey) {
+      // Same wizard input: continue with the existing trip instead of creating another one.
+      navigation.navigate(draft.trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const trip = await tripApi.createTripProfile(request);
+      updateDraft({ trip, submittedRequest: requestKey, itinerary: null });
+      navigation.navigate(trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Không thể gửi hồ sơ chuyến đi");
+    } finally {
+      setSubmitting(false);
+    }
+  };
   const toggleInterest = (interest: NonNullable<TripDraft["interests"]>[number]) => updateDraft({ interests: draft.interests.includes(interest) ? draft.interests.filter((item) => item !== interest) : [...draft.interests, interest] });
   const addInterest = () => {
     const value = newInterest.trim();
@@ -46,8 +71,8 @@ export function TripPreferencesScreen({ navigation }: Props) {
         {draft.customInterests.length ? <View style={styles.chips}>{draft.customInterests.map((interest) => <ChoiceChip key={interest} label={interest} onPress={() => updateDraft({ customInterests: draft.customInterests.filter((item) => item !== interest) })} selected />)}</View> : null}
         <View style={styles.addInterest}><View style={styles.addInterestField}><TextField label="Thêm chủ đề riêng" onChangeText={setNewInterest} placeholder="Ví dụ: chụp ảnh film" value={newInterest} /></View><AppButton fullWidth={false} label="Thêm" onPress={addInterest} style={styles.addButton} variant="soft" /></View>
         <TextField hint="Ví dụ: ăn chay, ưu tiên ít đi bộ, cần chỗ cho xe đẩy." label="Ghi chú đặc biệt · Tùy chọn" multiline onChangeText={(specialNotes) => updateDraft({ specialNotes })} placeholder="Nhập yêu cầu của bạn…" value={draft.specialNotes} />
-        <TripRequestState onSuccess={() => navigation.navigate("TripSuggestions")} />
-        <View style={styles.action}><AppButton loading={busy} label="Tiếp tục: AI hỗ trợ" onPress={() => { void submitDraft().then((ok) => { if (ok) navigation.navigate("TripSuggestions"); }); }} /><AppButton disabled={busy} label="Quay lại" onPress={() => navigation.goBack()} variant="outline" /></View>
+        {submitError ? <RetryState message={submitError} onRetry={submitProfile} title="Chưa gửi được hồ sơ" /> : null}
+        <View style={styles.action}><AppButton label="Tiếp tục: AI hỗ trợ" loading={submitting} onPress={submitProfile} /><AppButton label="Quay lại" onPress={() => navigation.goBack()} variant="outline" /></View>
       </View>
     </AppScreen>
   );

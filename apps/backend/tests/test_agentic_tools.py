@@ -296,6 +296,9 @@ class AgenticKnowledgeTests(unittest.IsolatedAsyncioTestCase):
                 destination_id="da-lat", poi_id="nha-trang:poi:002", query="Railway"
             ),
             RetrieveKnowledgeRequest(destination_id="da-lat", query="My medical history: private"),
+            RetrieveKnowledgeRequest(
+                destination_id="da-lat", query="Tôi bị tiểu đường, gần Ga Đà Lạt có gì?"
+            ),
         )
         for request in requests:
             with self.assertRaises(ToolError) as error:

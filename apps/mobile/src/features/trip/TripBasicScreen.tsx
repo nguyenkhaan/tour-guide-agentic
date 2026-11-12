@@ -13,15 +13,21 @@ import type { RootStackParamList } from "../../navigation/types";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
+import { childAgesComplete, MAX_CHILD_AGE, TRANSPORT_OPTIONS } from "./tripRequest";
 import { styles } from "./TripBasicScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripBasic">;
-const transportOptions = ["Xe máy", "Xe ô tô / Taxi", "Xe khách", "Đi bộ"];
 
 export function TripBasicScreen({ navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const totalTravelers = draft.adults + draft.children;
   const dateError = validateDates(draft.startDate, draft.endDate);
+  const agesReady = childAgesComplete(draft.childAges);
+  const setChildAge = (index: number, raw: string) => {
+    const digits = raw.replace(/\D/g, "");
+    const age = digits === "" ? null : Number(digits);
+    updateDraft({ childAges: draft.childAges.map((current, position) => (position === index ? age : current)) });
+  };
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
@@ -36,12 +42,24 @@ export function TripBasicScreen({ navigation }: Props) {
         <View style={styles.stack}>
           <TravelerCounter label="Người lớn" max={6 - draft.children} min={1} onChange={(adults) => updateDraft({ adults })} value={draft.adults} />
           <TravelerCounter label="Trẻ em" max={6 - draft.adults} onChange={(children) => updateDraft({ children })} value={draft.children} />
+          {draft.childAges.map((age, index) => (
+            <TextField
+              error={age !== null && age > MAX_CHILD_AGE ? `Tuổi trẻ em từ 0 đến ${MAX_CHILD_AGE}` : undefined}
+              key={`child-age-${index}`}
+              keyboardType="number-pad"
+              label={`Tuổi trẻ em ${index + 1}`}
+              maxLength={2}
+              onChangeText={(value) => setChildAge(index, value)}
+              placeholder="Ví dụ: 6"
+              value={age === null ? "" : String(age)}
+            />
+          ))}
           <Text style={styles.helper}>Tổng cộng: {totalTravelers} thành viên</Text>
         </View>
         <Text style={styles.sectionTitle}>Phương tiện di chuyển chính</Text>
         <View style={styles.transportTitle}><CarFront color={tokens.color.muted} size={20} /><Text style={styles.helper}>Thông tin này sẽ được gửi như một ràng buộc ưu tiên.</Text></View>
-        <View style={styles.chips}>{transportOptions.map((option) => <ChoiceChip key={option} label={option} onPress={() => updateDraft({ transport: draft.transport === option ? null : option })} selected={draft.transport === option} />)}</View>
-        <View style={styles.action}><AppButton disabled={Boolean(dateError) || !draft.startDate || !draft.endDate} label="Tiếp theo: Sở thích" onPress={() => navigation.navigate("TripPreferences")} /></View>
+        <View style={styles.chips}>{TRANSPORT_OPTIONS.map((option) => <ChoiceChip key={option.value} label={option.label} onPress={() => updateDraft({ transport: draft.transport === option.value ? null : option.value })} selected={draft.transport === option.value} />)}</View>
+        <View style={styles.action}><AppButton disabled={Boolean(dateError) || !draft.startDate || !draft.endDate || !agesReady} label="Tiếp theo: Sở thích" onPress={() => navigation.navigate("TripPreferences")} /></View>
       </View>
     </AppScreen>
   );

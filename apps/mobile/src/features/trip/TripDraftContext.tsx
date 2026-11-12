@@ -1,14 +1,15 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 
+import type { ItineraryResponse, TripProfileResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 import { asApiClientError, type ApiClientError } from "../../api/client/errors";
-import type { TripProfileResponse } from "../../api/client/tourGuideApi";
 import { useAuth } from "../auth/AuthContext";
 import { describeTrip, selectedTripDates } from "./tripRequest";
 
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
 type Interest = NonNullable<components["schemas"]["TripProfile"]["interests"]>[number];
+type TransportMode = NonNullable<components["schemas"]["TripProfile"]["transport"]>;
 
 export type TripDraft = {
   destination: DestinationSummary | null;
@@ -16,14 +17,23 @@ export type TripDraft = {
   endDate: string;
   adults: number;
   children: number;
-  transport: string | null;
+  /** One entry per child; null until the traveller enters the age (never defaulted). */
+  childAges: (number | null)[];
+  transport: TransportMode | null;
   budgetDescription: string;
   pace: Pace;
   interests: Interest[];
   customInterests: string[];
   specialNotes: string;
-  suggestionSelections: string[];
   additionalAnswer: string;
+  /** Latest trip profile returned by the intake API. */
+  trip: TripProfileResponse | null;
+  /** Serialized create request that produced `trip`; unchanged input reuses the trip. */
+  submittedRequest: string | null;
+  /** Latest itinerary returned by the planner API. */
+  itinerary: ItineraryResponse | null;
+  /** Trip whose planner request is still running; blocks a second concurrent run. */
+  planningTripId: string | null;
 };
 
 type TripDraftContextValue = {
@@ -39,30 +49,38 @@ type TripDraftContextValue = {
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
 };
 
-const emptyDraft: TripDraft = {
+export const emptyDraft: TripDraft = {
   destination: null,
   startDate: "",
   endDate: "",
   adults: 2,
   children: 0,
+  childAges: [],
   transport: null,
   budgetDescription: "",
   pace: null,
   interests: [],
   customInterests: [],
   specialNotes: "",
-  suggestionSelections: [],
-  additionalAnswer: ""
+  additionalAnswer: "",
+  trip: null,
+  submittedRequest: null,
+  itinerary: null,
+  planningTripId: null
 };
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);
 
-export function TripDraftProvider({ children }: { children: ReactNode }) {
+function resizeAges(ages: (number | null)[], children: number): (number | null)[] {
+  return Array.from({ length: children }, (_, index) => ages[index] ?? null);
+}
+
+export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
   const { api } = useAuth();
-  const [draft, setDraft] = useState<TripDraft>(emptyDraft);
-  const [result, setResult] = useState<TripProfileResponse | null>(null);
+  const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
+  const result = draft.trip;
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(true);
+  const [dirty, setDirty] = useState(!initialDraft?.trip);
   const revision = useRef(0);
   const generation = useRef(0);
   const [error, setError] = useState<ApiClientError | null>(null);
@@ -90,7 +108,7 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
         ? await api.updateTrip(result.trip_id, { destination_id: result.destination_id ?? null, expected_version: result.version, agent_session_id: sessionId.current, request_text: requestText, ...dates })
         : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, ...dates });
       if (submittedGeneration !== generation.current) return false;
-      setResult(response);
+      setDraft((current) => ({ ...current, trip: response, itinerary: null }));
       if (submittedRevision === revision.current) setDirty(false);
       if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "" } : current);
       return true;
@@ -108,10 +126,11 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
       submitDraft: () => submit("draft"),
       submitAnswer: () => submit("answer"),
       retryRequest: () => submit(lastAction.current),
-      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setResult(null); setError(null); sessionId.current = null; },
+      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
       updateDraft: (update) => {
-        if (Object.keys(update).some((key) => key !== "additionalAnswer")) { revision.current += 1; setDirty(true); }
-        setDraft((current) => ({ ...current, ...update }));
+        if (Object.keys(update).some((key) => !["additionalAnswer", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
+        if (update.trip) setDirty(false);
+        setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
       }
   };
   return <TripDraftContext.Provider value={value}>{children}</TripDraftContext.Provider>;

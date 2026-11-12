@@ -12,7 +12,7 @@ import { ProfileScreen } from "./src/features/profile/ProfileScreen";
 import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
-import { ItineraryPlaceholderScreen } from "./src/features/trip/ItineraryPlaceholderScreen";
+import { ItineraryResultScreen } from "./src/features/trip/ItineraryResultScreen";
 import { PlanGeneratingScreen } from "./src/features/trip/PlanGeneratingScreen";
 import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
 import { TripProfileSummaryScreen } from "./src/features/trip/TripProfileSummaryScreen";
@@ -72,7 +72,7 @@ function PlanStack() {
         <Stack.Screen name="TripSuggestions" component={TripSuggestionsScreen} />
         <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
-        <Stack.Screen name="Itinerary" component={ItineraryPlaceholderScreen} />
+        <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
       </Stack.Navigator>
   );
 }

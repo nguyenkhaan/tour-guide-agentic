@@ -64,7 +64,7 @@
 - [ ] Resume phải trả đúng phương án đang chờ, không sinh lại hoặc tạo slot trùng.
 - [ ] Tool lỗi trước commit phải giữ nguyên lịch trình cũ.
 - [ ] Tạo endpoint báo sự cố, lấy pending decision, chọn phương án và resume trip.
-- [ ] Tạo endpoint list/resolve `trip_alerts` và endpoint lấy `trip_summaries`; mọi query lọc owner/destination và response không trả raw `state_json`.
+- [x] Tạo endpoint list/resolve `trip_alerts` và endpoint lấy `trip_summaries`; mọi query lọc owner/destination và response không trả raw `state_json`.
 - [ ] Phát OpenAPI state/incident và chạy contract test trước khi frontend tích hợp.
 - [ ] Trả `409 conflict` cho decision ID/state version cũ thay vì commit lần hai.
 - [ ] Ghi cảnh báo cần hiển thị vào `trip_alerts`; khi trip hoàn thành, tạo/cập nhật một `trip_summaries` từ đúng `generated_from_version`.
@@ -87,7 +87,7 @@
 - [ ] Trả response đủ giá, chính sách hủy, tổng chi và ngân sách còn lại để UI xác nhận.
 - [ ] Cảnh báo và yêu cầu xác nhận lại nếu giá thay đổi hoặc vượt ngân sách.
 - [ ] Chỉ phát `approval_id` sau thao tác xác nhận rõ ràng của đúng người dùng.
-- [ ] Gắn approval với user, trip, hold, giá, action và thời hạn; chỉ dùng một lần.
+- [x] Gắn approval với user, trip, hold, giá, action và thời hạn; chỉ dùng một lần.
 - [ ] Mock confirm/cancel phải từ chối approval sai action, sai giá, sai owner, hết hạn hoặc đã dùng.
 - [ ] Không ghi approval token thô vào trace.
 - [ ] Viết test idempotency, replay, cross-user, changed price và missing approval.

@@ -22,6 +22,7 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
             "end_date",
             "travelers",
             "pace",
+            "transport",
             "language",
         ):
             if values[key] is None:
@@ -49,6 +50,19 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
     if state.get("selected_start_date") is not None and state.get("selected_end_date") is not None:
         values["start_date"] = state["selected_start_date"]
         values["end_date"] = state["selected_end_date"]
+    structured = state.get("structured_input")
+    if structured is not None:
+        for key in ("start_date", "end_date", "pace", "transport"):
+            value = getattr(structured, key)
+            if value is not None:
+                values[key] = value
+        if structured.travelers is not None:
+            extracted_notes = (values.get("travelers") or {}).get("mobility_notes")
+            travelers = structured.travelers.model_dump()
+            if travelers["mobility_notes"] is None:
+                travelers["mobility_notes"] = extracted_notes
+            values["travelers"] = travelers
+        values["interests"] = list(dict.fromkeys([*structured.interests, *values["interests"]]))
     return TripProfileExtraction.model_validate(values)
 
 

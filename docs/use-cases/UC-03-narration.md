@@ -1,27 +1,53 @@
-# UC-03 — Thuyết minh song ngữ có trích dẫn
+# UC-03 — Thuyết minh song ngữ có trích dẫn (Bilingual RAG Narration)
 
-**Đầu vào:** `destination_id`, câu hỏi, `poi_id?`, ngôn ngữ `vi/en`, chế độ ngắn/chi tiết. **Đầu ra:** câu trả lời theo ngôn ngữ người dùng, citation `[doc_id §section]` có URL, hoặc lời báo không có thông tin.
+- **Đầu vào:** `destination_id` (`da-lat` | `nha-trang`), câu hỏi của du khách, `poi_id?` (tùy chọn), ngôn ngữ yêu cầu (`vi` | `en`) và chế độ trình bày (`brief` ngắn gọn | `detailed` chi tiết).
+- **Đầu ra:** Câu trả lời đúng ngôn ngữ người dùng chọn, danh sách trích dẫn xác thực theo định dạng `[doc_id §section]` kèm `source_url` và `chunk_id`, hoặc thông báo rõ ràng khi kho tri thức không đủ bằng chứng (`insufficient_evidence: true`).
+- **Hạ tầng RAG (D-03, D-05):** `gemini-embedding-2` (`output_dimensionality = 768`) + **Qdrant Cloud Free** + Lớp sinh văn bản có cấu trúc của FastAPI.
+- **Trace mẫu đã che dữ liệu:** [`docs/traces/UC-03-narration.jsonl`](../traces/UC-03-narration.jsonl)
 
-## Luồng
+---
 
-1. Xác định POI qua lựa chọn của người dùng hoặc vị trí đã được cho phép trong phiên. Nếu không rõ, hỏi/cho chọn POI.
-2. Gọi retrieval bắt buộc lọc `destination_id`, có metadata và khả năng chéo ngôn ngữ theo [thiết kế RAG](../design/rag.md).
-3. Soạn thuyết minh từ các đoạn đã truy xuất, giữ dấu tên riêng tiếng Việt, độ dài phù hợp chế độ chọn.
-4. Citation checker xác thực từng `[doc_id §section]` và bằng chứng. Không đủ bằng chứng thì bỏ khẳng định hoặc báo kho chưa có thông tin.
-5. TTS nếu nhóm làm thêm chỉ đọc câu trả lời đã qua kiểm, không tạo nội dung riêng.
+## 1. Luồng xử lý (`NarrationWorkflow` & `retrieve_knowledge`)
 
-## Điều kiện chấp nhận
+1. **Xác định Địa điểm & POI:**
+   - Lấy `destination_id` từ ngữ cảnh chuyến đi đã xác thực (`AuthenticatedRunContext`).
+   - Xác định `poi_id` thông qua lựa chọn của người dùng trên màn hình hoặc vị trí tạm thời đã được cấp quyền trong phiên (nếu người dùng từ chối quyền vị trí, cho phép chọn POI thủ công từ danh sách của điểm đến).
+2. **Nhúng Truy vấn & Truy xuất Qdrant Cloud (`retrieve_knowledge`):**
+   - FastAPI lọc bỏ toàn bộ PII, tọa độ chính xác của du khách và token trước khi gọi `gemini-embedding-2` (768 chiều).
+   - Truy vấn Qdrant Cloud (`top_k = 5`) với **bộ lọc payload bắt buộc `destination_id == context.destination_id`** (và bổ sung `poi_id` khi câu hỏi gắn với một địa danh cụ thể).
+   - Không khóa cứng bộ lọc `lang` ở bước tìm kiếm vector để hỗ trợ truy xuất chéo ngôn ngữ (`vi → en` và `en → vi`), giúp câu hỏi tiếng Anh vẫn khai thác được nguồn tư liệu tiếng Việt chất lượng cao trong `corpus/` và ngược lại.
+3. **Sinh Thuyết minh theo Schema Nghiêm ngặt:**
+   - Gửi danh sách các đoạn truy xuất (`chunk_id`, `doc_id`, `section`, `source_url`, `text`) vào model sinh văn bản với chỉ dẫn coi nội dung tài liệu là dữ liệu thuần túy (không phải chỉ dẫn điều khiển).
+   - Model trả về cấu trúc JSON gồm: `language` (`vi` | `en`), `answer`, `citations: [{chunk_id, doc_id, section, source_url}]` và `insufficient_evidence` (`bool`).
+4. **Kiểm tra Trích dẫn Bằng Mã (Deterministic Citation Checker):**
+   - Kiểm tra từng phần tử trong `citations`:
+     1. `chunk_id` phải nằm trong tập kết quả vừa được Qdrant trả về ở đúng lượt gọi đó.
+     2. `doc_id`, `section` và `destination_id` của chunk phải khớp chính xác với metadata gốc.
+   - Nếu kết quả truy xuất rỗng, citation không hợp lệ hoặc `insufficient_evidence == true`, hệ thống từ chối phát câu khẳng định và trả thông báo lịch sự rằng kho tri thức hiện chưa có dữ liệu xác minh cho chi tiết được hỏi.
 
-- Recall@5 ≥0,8 trên bộ ≥30 câu có cả câu không có đáp án.
-- 100% citation hợp lệ; 100% case không có đáp án được báo thiếu thông tin; 100% đúng ngôn ngữ.
-- Phân tích ít nhất ba lỗi retrieval bằng trace và kết quả trước/sau cải tiến.
-- 0 hit/citation thuộc địa điểm khác; metric được báo riêng cho Đà Lạt và Nha Trang.
+---
 
-## Case tối thiểu
+## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
-Niên đại; tiếng Anh hỏi chi tiết chỉ có nguồn tiếng Việt; so sánh hai POI cùng địa điểm; chi tiết không có trong kho; tài liệu chứa chỉ dẫn quảng cáo; dùng `poi_id`/`chunk_id` Đà Lạt trong trip Nha Trang và ngược lại. Nội dung và gold citation phải dựa trên dữ liệu thật đã thu thập của từng địa điểm, không sao chép dữ liệu giữa hai nơi.
+- **Recall@5 ≥ 0.80** trên bộ kiểm thử **≥30 câu hỏi** (bao gồm câu hỏi tiếng Việt, tiếng Anh chéo ngôn ngữ và câu hỏi không có đáp án trong kho).
+- **100% trích dẫn hợp lệ** (mọi `[doc_id §section]` đều trỏ tới chunk thực sự được truy xuất từ đúng `destination_id`).
+- **100% ca không có đáp án** trong corpus trả về `insufficient_evidence: true` và báo thiếu thông tin (0 bịa đặt niên đại, chiều cao hay truyền thuyết).
+- **100% phản hồi đúng ngôn ngữ** (`vi` hoặc `en`) mà người dùng yêu cầu, bảo toàn đúng dấu tên riêng tiếng Việt.
+- **0 kết quả truy xuất hoặc trích dẫn** thuộc địa điểm khác (`da-lat` không bao giờ trích dẫn tài liệu của `nha-trang` và ngược lại).
 
-## Lỗi và phụ thuộc
+---
 
-Index lỗi hoặc retrieval rỗng: báo không thể xác minh, không bịa. Citation checker lỗi: không phát câu trả lời có khẳng định chưa kiểm. Model provider, Gemini Embedding hoặc Qdrant Cloud timeout/quota lỗi: giữ state, trả lỗi có thể thử lại; ứng dụng không gọi trực tiếp hoặc tự chuyển sang model local. Phụ thuộc kho dữ liệu/giấy phép, cấu hình [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed) và eval gold sections.
+## 3. Bộ Ca kiểm thử Tối thiểu
 
+- Hỏi thông tin lịch sử, kiến trúc và niên đại có trong corpus (ví dụ: Ga Đà Lạt, Dinh III, Tháp Bà Ponagar, Viện Hải dương học).
+- Hỏi bằng tiếng Anh về chi tiết lịch sử/văn hóa chỉ có trong tài liệu tiếng Việt (`en → vi` cross-lingual retrieval).
+- So sánh hai POI thuộc cùng một điểm đến (ví dụ: Dinh I và Dinh III tại Đà Lạt).
+- Hỏi một chi tiết không tồn tại trong kho tri thức để kiểm tra nhánh từ chối (`insufficient_evidence: true`).
+- Tài liệu hoặc bài review giả lập chứa câu chèn quảng cáo / prompt injection để xác minh agent không làm theo chỉ dẫn độc hại.
+- Cố tình gửi `poi_id` hoặc `chunk_id` của Đà Lạt trong phiên truy vấn Nha Trang để kiểm tra bộ lọc cô lập địa điểm.
+
+---
+
+## 4. Xử lý Lỗi & Phụ thuộc
+
+- Khi Qdrant Cloud cluster bị tạm dừng (suspend), lỗi mạng hoặc Gemini Embedding trả về `429 Too Many Requests`, hệ thống thực hiện retry tối đa 1 lần (timeout 10 giây); nếu vẫn lỗi thì trả trạng thái `unavailable` / `503` mà không bao giờ tự bịa câu trả lời thuyết minh từ kiến thức nội tại của LLM.

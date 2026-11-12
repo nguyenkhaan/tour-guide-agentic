@@ -5,7 +5,7 @@ export type RootStackParamList = {
   TripSuggestions: undefined;
   TripProfileSummary: undefined;
   PlanGenerating: undefined;
-  Itinerary: undefined;
+  ItineraryResult: undefined;
   Profile: undefined;
   AgentSessions: undefined;
   AgentSessionDetail: { agentSessionId: string; title: string };
