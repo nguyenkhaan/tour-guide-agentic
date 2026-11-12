@@ -7,6 +7,7 @@ import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { AuthNavigator } from "./src/features/auth/AuthNavigator";
 import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
+import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessionDetailScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
@@ -54,6 +55,7 @@ function TripNavigator() {
         <Stack.Screen name="Itinerary" component={ItineraryPlaceholderScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
+        <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -16,6 +16,8 @@ export type AgentSession = components["schemas"]["AgentSessionResponse"];
 export type AgentSessionPage = components["schemas"]["AgentSessionPageResponse"];
 export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessionRequest"];
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
+export type Message = components["schemas"]["MessageResponse"];
+export type MessagePage = components["schemas"]["MessagePageResponse"];
 
 export type TourGuideApi = {
   getLiveness(): Promise<Liveness>;
@@ -29,6 +31,8 @@ export type TourGuideApi = {
   listAgentSessions(query?: { status?: "active" | "archived"; cursor?: string }): Promise<AgentSessionPage>;
   createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession>;
   updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
+  listSessionMessages(agentSessionId: string): Promise<MessagePage>;
+  createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -95,6 +99,16 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSession;
+    },
+    async listSessionMessages(agentSessionId: string): Promise<MessagePage> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as MessagePage;
+    },
+    async createSessionMessage(agentSessionId: string, content: string): Promise<Message> {
+      const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as Message;
     }
   };
 }

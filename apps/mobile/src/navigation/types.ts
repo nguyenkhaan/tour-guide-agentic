@@ -8,4 +8,5 @@ export type RootStackParamList = {
   Itinerary: undefined;
   Profile: undefined;
   AgentSessions: undefined;
+  AgentSessionDetail: { agentSessionId: string; title: string };
 };

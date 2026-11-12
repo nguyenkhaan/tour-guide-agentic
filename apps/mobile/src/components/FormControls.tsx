@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
@@ -10,13 +10,14 @@ type TextFieldProps = TextInputProps & {
   hint?: string;
   error?: string;
   leadingIcon?: ReactNode;
+  containerStyle?: StyleProp<ViewStyle>;
 };
 
-export function TextField({ label, hint, error, leadingIcon, secureTextEntry, ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, leadingIcon, secureTextEntry, containerStyle, ...inputProps }: TextFieldProps) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const isPasswordField = secureTextEntry === true;
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, containerStyle]}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.inputContainer, error && styles.inputError]}>
         {leadingIcon ? <View style={styles.leadingIcon}>{leadingIcon}</View> : null}
