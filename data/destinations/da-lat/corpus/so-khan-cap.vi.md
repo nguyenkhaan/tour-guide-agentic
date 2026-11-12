@@ -6,9 +6,11 @@ title: "Số điện thoại khẩn cấp tại Đà Lạt"
 section: "Công an, cứu hỏa và cấp cứu y tế"
 source_id: "src:general:congan-khanhhoa:so-khan-cap-113-114-115"
 source_url: "https://congan.khanhhoa.gov.vn/vi/113-se-thanh-tong-dai-chung-cho-cap-cuu-an-ninh-va-cuu-hoa-toan-quoc"
-license: "Chưa xác nhận giấy phép mở. Dùng làm nguồn tham khảo dữ kiện công khai để nhóm tự biên soạn tài liệu và dẫn nguồn."
+license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-11"
-status: "needs_review"
+status: "approved"
 ---
 
 # Số điện thoại khẩn cấp tại Đà Lạt
