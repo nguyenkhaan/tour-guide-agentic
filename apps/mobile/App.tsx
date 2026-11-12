@@ -5,7 +5,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
-import { TripBasicPlaceholderScreen } from "./src/features/trip/TripBasicPlaceholderScreen";
+import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
+import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
+import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
+import { TripSuggestionsPlaceholderScreen } from "./src/features/trip/TripSuggestionsPlaceholderScreen";
 import type { RootStackParamList } from "./src/navigation/types";
 import { theme } from "./src/theme/theme";
 
@@ -15,21 +18,25 @@ export default function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <NavigationContainer theme={theme.navigation}>
-          <StatusBar style="dark" />
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="CreateTrip">
-              {({ navigation }) => (
-                <CreateTripScreen
-                  onBack={() => navigation.goBack()}
-                  onContinue={(destination) => navigation.navigate("TripBasic", { destination })}
-                />
-              )}
-            </Stack.Screen>
-            <Stack.Screen name="TripBasic" component={TripBasicPlaceholderScreen} />
-          </Stack.Navigator>
-        </NavigationContainer>
+        <TripDraftProvider><TripNavigator /></TripDraftProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
+  );
+}
+
+function TripNavigator() {
+  const { resetForDestination } = useTripDraft();
+  return (
+    <NavigationContainer theme={theme.navigation}>
+      <StatusBar style="dark" />
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="CreateTrip">
+          {({ navigation }) => <CreateTripScreen onBack={() => navigation.goBack()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} />}
+        </Stack.Screen>
+        <Stack.Screen name="TripBasic" component={TripBasicScreen} />
+        <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />
+        <Stack.Screen name="TripSuggestions" component={TripSuggestionsPlaceholderScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }

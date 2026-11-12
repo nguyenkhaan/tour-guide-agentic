@@ -3,9 +3,17 @@ import { View } from "react-native";
 const MockIcon = () => <View />;
 
 export const ChevronLeft = MockIcon;
+export const ChevronRight = MockIcon;
+export const CalendarDays = MockIcon;
+export const CarFront = MockIcon;
 export const Compass = MockIcon;
 export const Heart = MockIcon;
 export const Map = MockIcon;
+export const Minus = MockIcon;
+export const Plus = MockIcon;
 export const Search = MockIcon;
+export const Sparkles = MockIcon;
 export const Star = MockIcon;
 export const UserRound = MockIcon;
+export const WalletCards = MockIcon;
+export const X = MockIcon;
