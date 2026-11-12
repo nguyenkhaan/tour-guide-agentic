@@ -981,9 +981,9 @@ export interface components {
             /**
              * Status
              * @default planned
-             * @constant
+             * @enum {string}
              */
-            status: "planned";
+            status: "planned" | "draft";
             /**
              * Trip Id
              * Format: uuid
@@ -1624,6 +1624,13 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            itinerary?: components["schemas"]["ItineraryDTO"] | null;
+            /** Planner Rounds */
+            planner_rounds?: number | null;
+            /** Profile */
+            profile?: {
+                [key: string]: unknown;
+            } | null;
             /** Requested Destination */
             requested_destination: string | null;
             /** Start Date */
@@ -1645,8 +1652,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            validation?: components["schemas"]["ValidationResult"] | null;
             /** Version */
             version: number;
+            /** Weather Status */
+            weather_status?: {
+                [key: string]: "available" | "unavailable";
+            } | null;
         };
         /**
          * TripSummaryResponse
@@ -4172,6 +4184,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                destination_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -4197,13 +4210,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Request validation failed */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Database, authentication or agent service is unavailable */

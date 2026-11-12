@@ -34,13 +34,16 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
     return {code: {"model": ErrorEnvelope, "description": descriptions[code]} for code in codes}
 
 
-@router.get("", response_model=TripListResponse, responses=_errors(401, 503))
+@router.get("", response_model=TripListResponse, responses=_errors(401, 422, 503))
 async def list_trips(
     current_user: CurrentUser,
     service: TripServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
+    destination_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> TripListResponse:
-    trips = await service.list_trips(current_user.user_id, limit=limit)
+    trips = await service.list_trips(
+        current_user.user_id, limit=limit, destination_id=destination_id
+    )
     return TripListResponse(items=[TripResponse.model_validate(trip) for trip in trips])
 
 

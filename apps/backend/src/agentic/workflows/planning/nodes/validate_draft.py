@@ -1,9 +1,11 @@
 # Chạy ItineraryValidator deterministic, giữ bản tốt nhất và tạo feedback cho vòng sửa kế tiếp.
 from functools import lru_cache
+from time import perf_counter
 from typing import Any
 
 import yaml
 
+from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
@@ -55,11 +57,14 @@ def _with_missing_days(
     )
 
 
-def create_validate_draft_node(destinations: DestinationRegistry):
+def create_validate_draft_node(
+    destinations: DestinationRegistry, runtime: AgentRuntime | None = None
+):
     async def validate_draft(state: PlanningState) -> dict[str, object]:
         itinerary = state.get("itinerary")
         if itinerary is None:
             return {"validation": None}
+        started = perf_counter()
         profile = state["profile"]
         validator = ItineraryValidator(
             restrictions=list(_restrictions(destinations, itinerary.destination_id)),
@@ -69,6 +74,19 @@ def create_validate_draft_node(destinations: DestinationRegistry):
         result = _with_missing_days(
             itinerary, validator.validate(itinerary, profile), len(trip_dates(state))
         )
+        if runtime is not None:
+            await runtime.trace.record(
+                node=NODE_NAME,
+                event_type="validator_run",
+                started=started,
+                status="success" if result.status != "invalid" else "error",
+                metadata={
+                    "operation": "itinerary_validator",
+                    "rule": "itinerary_validator",
+                    "decision": result.status,
+                    "violation_refs": tuple(v.rule for v in result.violations[:16]),
+                },
+            )
         best = state.get("best")
         if best is None or _error_count(result) <= _error_count(best[1]):
             best = (itinerary, result)

@@ -938,8 +938,11 @@
             "type": "string"
           },
           "status": {
-            "const": "planned",
             "default": "planned",
+            "enum": [
+              "planned",
+              "draft"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -2708,6 +2711,39 @@
             "title": "Expires At",
             "type": "string"
           },
+          "itinerary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planner_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planner Rounds"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
           "requested_destination": {
             "anyOf": [
               {
@@ -2763,10 +2799,38 @@
             "title": "Updated At",
             "type": "string"
           },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
+          },
+          "weather_status": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "available",
+                    "unavailable"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Status"
           }
         },
         "required": [
@@ -6533,6 +6597,23 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
           }
         ],
         "responses": {
@@ -6560,11 +6641,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
           },
           "503": {
             "content": {

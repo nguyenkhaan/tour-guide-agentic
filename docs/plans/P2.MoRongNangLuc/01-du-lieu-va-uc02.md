@@ -67,23 +67,23 @@ Kiểm chứng PS2.1.2: unit tests offline, Ruff format/lint, mypy, secret scan.
 
 **Agentic/LangGraph:**
 
-- [ ] Định nghĩa `CreateItineraryRequest`, `ItineraryResponse`, `SlotResponse`, `ViolationResponse` và progress event DTO; không nhận/trả `user_id`.
+- [x] Định nghĩa `CreateItineraryRequest`, `ItineraryResponse`, `SlotResponse`, `ViolationResponse` và progress event DTO; không nhận/trả `user_id`.
 - [x] Tạo itinerary graph trong `apps/backend/src/agentic/workflows/` với các node chọn POI → lấy dữ kiện → lập lịch → validate → sửa; graph dùng service/tool hiện có, không truy cập database hoặc provider theo đường riêng.
-- [ ] Hoàn thiện contract `itinerary-planning` theo đúng input/output, tool cho phép, giới hạn vòng và final check.
-- [ ] Lọc POI trước hết theo `destination_id`, sau đó theo sở thích, tuổi, mobility, memory đã được phép và vùng hạn chế.
+- [x] Hoàn thiện contract `itinerary-planning` theo đúng input/output, tool cho phép, giới hạn vòng và final check.
+- [x] Lọc POI trước hết theo `destination_id`, sau đó theo sở thích, tuổi, mobility, memory đã được phép và vùng hạn chế.
 - [x] Gọi tool để lấy weather, opening hours, travel time và giá có nguồn.
 - [x] Sinh `Itinerary` theo schema, không thay `null` bằng giá trị đoán.
 - [x] Chạy validator bằng mã sau mỗi bản nháp.
-- [ ] Cho planner sửa tối đa bốn vòng và ghi trace tool → itinerary version → violation → sửa.
+- [x] Cho planner sửa tối đa bốn vòng và ghi trace tool → itinerary version → violation → sửa.
 - [x] Khi hết vòng, trả bản tốt nhất cùng violation còn lại và không gắn nhãn hợp lệ.
 - [x] Thêm unit/integration test cho planner loop, giới hạn vòng và model/tool failure.
 - [ ] Tạo endpoint lập lịch nhận `TripProfile` hợp lệ và trả progress + `Itinerary` theo OpenAPI.
 - [x] Phát OpenAPI UC-02 và chạy contract test cho DTO trước khi frontend tích hợp.
 - [x] Trả `destination_id` trong itinerary/progress và không cho client thay địa điểm của trip đã tạo.
-- [ ] Tách progress event khỏi final response để FE hiển thị tiến trình mà không tự suy diễn trạng thái.
+- [x] Tách progress event khỏi final response để FE hiển thị tiến trình mà không tự suy diễn trạng thái.
 - [ ] Thêm integration test FastAPI → itinerary graph → `trip_states` → response, gồm success, hết bốn vòng, stale `version`, cross-user và tool unavailable.
 
-> Tiến độ 13/11/2026 (kế hoạch ngoài `docs/superpowers/plans/2026-11-12-intake-planner-main-flow.md`, D-21, cộng PS2.1.2): đã có planner graph 4 vòng + `ItineraryValidator`, đủ sáu tool đọc (gồm `get_travel_time` có travel matrix dự phòng), `POST /api/trips/{trip_id}/itinerary` và test (`tests.test_planner_graph`, `tests.test_itinerary_api`, `tests.test_tool_gateway_p2`). Chưa xong: planner chưa gọi `get_opening_hours`/`check_restricted_area` riêng (đang dùng dữ kiện từ `search_poi` và validator), progress event tách khỏi response, đọc/sửa itinerary, integration test có DB, eval UC-02.
+> Tiến độ 13/11/2026 (PS2.1.4): đã hoàn thiện skill `itinerary-planning` với 6 tool đọc (`search_poi`, `get_poi`, `get_opening_hours`, `check_restricted_area`, `get_weather_forecast`, `get_travel_time`), `gather_facts` gọi lọc sở thích + `check_restricted_area` + `get_opening_hours`, sửa lỗi lệch +7h cho chuỗi giờ `Z` ở `enrich_slots`, ghi trace `validator_run` ở `validate_draft`, bổ sung `SlotResponse`/`ViolationResponse`/`ItineraryProgressEvent`, lọc `destination_id` ở `GET /api/trips` và trích trường an toàn từ `state_json` ở `GET /api/trips/{trip_id}`. Chưa xong: integration test có DB (`tests/integration/test_itinerary_api.py`), eval UC-02.
 
 ## PS2.1.5 — Frontend: tích hợp lịch trình và bản đồ với API thật
 

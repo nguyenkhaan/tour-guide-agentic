@@ -1,10 +1,11 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from src.api.dtos.destination import DestinationId
+from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 TripAlertSeverity = Literal["info", "warning", "critical"]
@@ -38,6 +39,101 @@ class TripResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     expires_at: datetime
+    profile: dict[str, Any] | None = None
+    itinerary: ItineraryDTO | None = None
+    validation: ValidationResult | None = None
+    planner_rounds: int | None = None
+    weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def extract_state_fields(cls, data: Any) -> Any:
+        state_json: dict[str, Any] = {}
+        if isinstance(data, dict):
+            raw_state = data.get("state_json")
+            if isinstance(raw_state, dict):
+                state_json = raw_state
+        elif hasattr(data, "state_json"):
+            raw_state = getattr(data, "state_json", None)
+            if isinstance(raw_state, dict):
+                state_json = raw_state
+
+        profile_val: Any = None
+        if "profile" in state_json and isinstance(state_json["profile"], dict):
+            profile_val = state_json["profile"]
+        elif hasattr(state_json.get("profile"), "model_dump"):
+            profile_val = state_json["profile"].model_dump(mode="json")
+
+        itin_node = state_json.get("itinerary")
+        raw_itin: Any = None
+        raw_val: Any = None
+        planner_rounds: int | None = None
+        weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+
+        if isinstance(itin_node, dict):
+            if "itinerary" in itin_node:
+                raw_itin = itin_node.get("itinerary")
+                raw_val = itin_node.get("validation")
+                planner_rounds = itin_node.get("planner_rounds")
+                weather_status = itin_node.get("weather_status")
+            elif "days" in itin_node:
+                raw_itin = itin_node
+                raw_val = state_json.get("validation")
+                planner_rounds = state_json.get("planner_rounds")
+                weather_status = state_json.get("weather_status")
+
+        itinerary_dto: ItineraryDTO | None = None
+        if isinstance(raw_itin, dict):
+            try:
+                itinerary_dto = ItineraryDTO.model_validate(raw_itin)
+            except ValidationError:
+                itinerary_dto = None
+
+        validation_dto: ValidationResult | None = None
+        if isinstance(raw_val, dict):
+            try:
+                validation_dto = ValidationResult.model_validate(raw_val)
+            except ValidationError:
+                validation_dto = None
+
+        if not isinstance(data, dict):
+            existing_profile = getattr(data, "profile", None)
+            existing_itinerary = getattr(data, "itinerary", None)
+            existing_validation = getattr(data, "validation", None)
+            existing_planner_rounds = getattr(data, "planner_rounds", None)
+            existing_weather_status = getattr(data, "weather_status", None)
+            return {
+                "trip_id": getattr(data, "trip_id", None),
+                "destination_id": getattr(data, "destination_id", None),
+                "requested_destination": getattr(data, "requested_destination", None),
+                "title": getattr(data, "title", None),
+                "start_date": getattr(data, "start_date", None),
+                "end_date": getattr(data, "end_date", None),
+                "status": getattr(data, "status", None),
+                "version": getattr(data, "version", None),
+                "created_at": getattr(data, "created_at", None),
+                "updated_at": getattr(data, "updated_at", None),
+                "expires_at": getattr(data, "expires_at", None),
+                "profile": profile_val if existing_profile is None else existing_profile,
+                "itinerary": (itinerary_dto if existing_itinerary is None else existing_itinerary),
+                "validation": (
+                    validation_dto if existing_validation is None else existing_validation
+                ),
+                "planner_rounds": (
+                    planner_rounds if existing_planner_rounds is None else existing_planner_rounds
+                ),
+                "weather_status": (
+                    weather_status if existing_weather_status is None else existing_weather_status
+                ),
+            }
+        else:
+            copied = dict(data)
+            copied.setdefault("profile", profile_val)
+            copied.setdefault("itinerary", itinerary_dto)
+            copied.setdefault("validation", validation_dto)
+            copied.setdefault("planner_rounds", planner_rounds)
+            copied.setdefault("weather_status", weather_status)
+            return copied
 
 
 class TripListResponse(BaseModel):

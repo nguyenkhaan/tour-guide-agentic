@@ -75,7 +75,8 @@ def build_planner_input(state: PlanningState) -> str:
                 "name": item.name_vi,
                 "category": item.category,
                 "tags": list(item.tags),
-                "opening_hours": item.opening_hours,
+                "opening_hours": (state.get("opening_hours_by_poi") or {}).get(item.poi_id)
+                or item.opening_hours,
                 "avg_visit_minutes": item.avg_visit_minutes,
             }
             for item in state.get("candidates") or ()

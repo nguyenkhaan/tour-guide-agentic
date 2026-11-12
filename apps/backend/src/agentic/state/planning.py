@@ -18,6 +18,7 @@ class PlanningState(TypedDict):
     skill_version: NotRequired[str]
     skill_event_id: NotRequired[UUID]
     candidates: NotRequired[tuple[PoiSummary, ...]]
+    opening_hours_by_poi: NotRequired[dict[str, str | None]]
     weather: NotRequired[dict[date, WeatherForecastOutput]]
     weather_status: NotRequired[dict[date, WeatherStatus]]
     draft: NotRequired[PlannerDraft | None]

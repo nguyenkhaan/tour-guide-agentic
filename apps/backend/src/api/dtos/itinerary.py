@@ -105,9 +105,34 @@ class ItineraryResponse(BaseModel):
     run_id: UUID
     destination_id: DestinationId
     version: int = Field(ge=1)
-    status: Literal["planned"] = "planned"
+    status: Literal["planned", "draft"] = "planned"
     validation_status: ValidationStatus
     planner_rounds: int = Field(ge=1)
     weather_status: dict[date, Literal["available", "unavailable"]]
     itinerary: ItineraryDTO
     validation: ValidationResult
+
+
+ProgressStage = Literal[
+    "gather_facts",
+    "draft_itinerary",
+    "enrich_slots",
+    "validate_draft",
+    "completed",
+]
+ProgressStatus = Literal["running", "completed", "warning", "failed"]
+
+
+class ItineraryProgressEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    stage: ProgressStage
+    round: int = Field(ge=0, le=4)
+    status: ProgressStatus
+    destination_id: str
+    message: str | None = None
+
+
+SlotResponse = SlotDTO
+ViolationResponse = Violation
+ValidationViolation = Violation
