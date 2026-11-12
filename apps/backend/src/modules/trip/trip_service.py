@@ -128,14 +128,20 @@ class TripService:
             )
         return trip
 
-    async def list_trips(self, user_id: str, *, limit: int) -> Sequence[TripStateModel]:
+    async def list_trips(
+        self, user_id: str, *, limit: int, destination_id: str | None = None
+    ) -> Sequence[TripStateModel]:
+        _ensure_supported_destination(destination_id)
+        conditions = [
+            TripStateModel.user_id == user_id,
+            TripStateModel.deleted_at.is_(None),
+            TripStateModel.expires_at > func.now(),
+        ]
+        if destination_id is not None:
+            conditions.append(TripStateModel.destination_id == destination_id)
         result = await self._session.scalars(
             select(TripStateModel)
-            .where(
-                TripStateModel.user_id == user_id,
-                TripStateModel.deleted_at.is_(None),
-                TripStateModel.expires_at > func.now(),
-            )
+            .where(*conditions)
             .order_by(TripStateModel.updated_at.desc(), TripStateModel.trip_id)
             .limit(limit)
             .execution_options(**FRESH_ROWS)

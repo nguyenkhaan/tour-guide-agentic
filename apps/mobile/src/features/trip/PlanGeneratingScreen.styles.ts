@@ -2,27 +2,21 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { marginTop: "auto" },
+  action: {
+    gap: tokens.spacing.sm,
+    marginTop: "auto",
+    paddingBottom: tokens.spacing.md
+  },
   content: {
     flex: 1,
     gap: tokens.spacing.md,
     padding: tokens.spacing.md
-  },
-  indicator: {
-    backgroundColor: tokens.color.primary,
-    borderRadius: tokens.radius.pill,
-    height: "100%"
   },
   navTitle: {
     color: tokens.color.text,
     fontSize: 20,
     fontWeight: "700",
     textAlign: "center"
-  },
-  percent: {
-    color: tokens.color.primary,
-    fontSize: 34,
-    fontWeight: "800"
   },
   progressCard: {
     alignItems: "center",
@@ -31,35 +25,10 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     padding: tokens.spacing.lg
   },
-  stage: {
-    alignItems: "center",
-    borderRadius: tokens.radius.md,
-    flexDirection: "row",
-    gap: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: 10
-  },
-  stageActive: {
-    backgroundColor: tokens.color.primarySoft
-  },
-  stageList: {
-    gap: 4
-  },
   stageText: {
     color: tokens.color.text,
-    flex: 1,
     fontSize: 14,
-    lineHeight: 20
-  },
-  stageTextActive: {
-    fontWeight: "700",
-    color: tokens.color.primary
-  },
-  subtitle: {
-    color: tokens.color.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: "center"
+    fontWeight: "600"
   },
   title: {
     color: tokens.color.text,
@@ -67,36 +36,52 @@ export const styles = StyleSheet.create({
     fontWeight: "800",
     textAlign: "center"
   },
-  track: {
-    backgroundColor: tokens.color.border,
-    borderRadius: tokens.radius.pill,
-    height: 8,
-    overflow: "hidden",
-    width: "100%"
+  subtitle: {
+    color: tokens.color.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center"
   },
-  tipBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    backgroundColor: "#FFFBEB",
-    borderRadius: 12,
-    padding: 12,
+  stageList: {
+    backgroundColor: tokens.color.surface,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.lg,
     borderWidth: 1,
-    borderColor: "#FDE68A",
-    marginTop: 6
+    gap: 8,
+    padding: tokens.spacing.md
   },
-  tipTextCol: {
+  stageRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10
+  },
+  stageLabel: {
+    color: tokens.color.text,
     flex: 1,
-    gap: 2
+    fontSize: 13
   },
-  tipTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#B45309"
+  stageDot: {
+    backgroundColor: tokens.color.primary,
+    borderRadius: 4,
+    height: 8,
+    width: 8
   },
-  tipContent: {
+  destinationCard: {
+    backgroundColor: "#F0F4FF",
+    borderColor: "#D9E2FF",
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    gap: 4,
+    padding: 12
+  },
+  destinationTitle: {
+    color: tokens.color.primary,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  destinationTip: {
+    color: "#334155",
     fontSize: 12,
-    color: "#92400E",
     lineHeight: 18
   }
 });

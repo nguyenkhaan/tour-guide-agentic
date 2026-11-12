@@ -7,7 +7,11 @@ from typing import Generic
 from langchain_core.messages import BaseMessage
 
 from src.agentic.model.contract import Output
-from src.agentic.model.structured_output import parse_structured_output, usage_metadata
+from src.agentic.model.structured_output import (
+    parse_structured_output,
+    provider_metadata,
+    usage_metadata,
+)
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.errors import map_model_error
 
@@ -59,7 +63,7 @@ async def invoke_structured_model(
         event_type="model_call",
         started=started,
         status="success",
-        metadata={**metadata, **usage},
+        metadata={**metadata, **usage, **provider_metadata(raw_result, runtime.model_provider)},
     )
     return StructuredModelCall(output=output, usage=usage)
 

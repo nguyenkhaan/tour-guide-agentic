@@ -1,136 +1,172 @@
-import { Bot, Check, Lightbulb, LoaderCircle } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Bot, Sparkles } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { ApiClientError } from "../../api/client/errors";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
+import { RetryState } from "../../components/AsyncState";
 import type { RootStackParamList } from "../../navigation/types";
 import { tokens } from "../../theme/tokens";
+import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
 import { styles } from "./PlanGeneratingScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating">;
 
-const stages = [
-  "Phân tích hồ sơ & sở thích chuyến đi",
-  "Lọc POI & kiểm tra vùng hạn chế",
-  "Lấy dự báo thời tiết & giờ mở cửa",
-  "Tính thời gian & tuyến đường di chuyển",
-  "Kiểm tra validator (tối đa 4 vòng tối ưu)"
+type PlanError = { message: string; conflict: boolean };
+
+const PIPELINE_STAGES = [
+  "Thu thập dữ liệu điểm đến & thời tiết (gather_facts)",
+  "Tạo bản nháp lịch trình & phân bổ thời gian (draft_itinerary)",
+  "Bổ sung đường đi, giờ mở cửa & chi phí (enrich_slots)",
+  "Kiểm tra validator & tối ưu hoá (validate_draft)"
 ];
 
 const DESTINATION_TIPS: Record<string, string> = {
   "da-lat":
-    "Đà Lạt buổi tối thường se lạnh (15-18°C), hãy mang theo áo khoác ấm và chuẩn bị sẵn ô nhỏ khi tham gia hoạt động ngoài trời.",
+    "Đà Lạt buổi tối thường se lạnh (15-18°C), hãy chuẩn bị áo khoác ấm và ô nhỏ khi tham quan ngoài trời.",
   "nha-trang":
-    "Nha Trang nhiều nắng ấm, hãy chuẩn bị kem chống nắng, kính râm và mũ rộng vành khi vui chơi tại các bãi biển và đảo."
+    "Nha Trang nhiều nắng biển, hãy mang theo kem chống nắng, kính râm và bổ sung nước thường xuyên."
 };
 
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiClientError) {
+    if (error.kind === "conflict") return "Hồ sơ đã thay đổi hoặc chưa sẵn sàng để lập lịch.";
+    if (error.kind === "unavailable") return "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.";
+    return error.message;
+  }
+  return "Không thể tạo lịch trình.";
+}
+
+function formatElapsed(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function PlanGeneratingScreen({ navigation }: Props) {
-  const { draft } = useTripDraft();
+  const { draft, updateDraft } = useTripDraft();
+  const { tripApi } = useAuth();
+  const [error, setError] = useState<PlanError | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const started = useRef(false);
+  const mounted = useRef(true);
+  const inFlight = useRef<AbortController | null>(null);
+  const trip = draft.trip;
+
   const destinationId = draft.destination?.destination_id || "da-lat";
   const destinationName =
     draft.destination?.name_vi || (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
 
-  const [progress, setProgress] = useState(0);
-
-  const stageIndex = Math.min(
-    Math.floor((progress / 100) * stages.length),
-    stages.length - 1
-  );
-
-  const travelTip = useMemo(
-    () =>
-      DESTINATION_TIPS[destinationId] ||
-      DESTINATION_TIPS["da-lat"],
+  const destinationTip = useMemo(
+    () => DESTINATION_TIPS[destinationId] || DESTINATION_TIPS["da-lat"],
     [destinationId]
   );
 
+  const generate = useCallback(async () => {
+    if (!trip) return;
+    setError(null);
+    setElapsed(0);
+    updateDraft({ planningTripId: trip.trip_id });
+    const controller = new AbortController();
+    inFlight.current = controller;
+    try {
+      const itinerary = await tripApi.createItinerary(trip.trip_id, trip.version, controller.signal);
+      updateDraft({ itinerary, planningTripId: null, trip: { ...trip, version: itinerary.version } });
+      if (mounted.current) navigation.replace("ItineraryResult");
+    } catch (caught) {
+      updateDraft({ planningTripId: null });
+      if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
+      setError({
+        message: errorMessage(caught),
+        conflict: caught instanceof ApiClientError && caught.kind === "conflict"
+      });
+    } finally {
+      if (inFlight.current === controller) inFlight.current = null;
+    }
+  }, [navigation, trip, tripApi, updateDraft]);
+
+  const cancelPlanning = () => {
+    inFlight.current?.abort();
+    updateDraft({ planningTripId: null });
+    navigation.goBack();
+  };
+
   useEffect(() => {
-    const timer = setInterval(() => {
-      setProgress((current) => Math.min(current + 20, 100));
-    }, 600);
-    return () => clearInterval(timer);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (progress < 100) return undefined;
-    const timer = setTimeout(() => {
-      navigation.replace("Itinerary");
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [navigation, progress]);
+    if (started.current) return;
+    started.current = true;
+    void generate();
+  }, [generate]);
+
+  useEffect(() => {
+    if (error) return undefined;
+    const timer = setInterval(() => setElapsed((current) => current + 1), 1000);
+    return () => clearInterval(timer);
+  }, [error]);
 
   return (
     <AppScreen scroll={false}>
       <View style={styles.content}>
-        <Text style={styles.navTitle}>Đang tạo lịch trình</Text>
+        <Text style={styles.navTitle}>Đang tạo</Text>
+        {error ? (
+          error.conflict ? (
+            <RetryState
+              actionLabel="Tạo lại hồ sơ"
+              message={error.message}
+              onRetry={() => {
+                updateDraft({ trip: null, submittedRequest: null, itinerary: null });
+                navigation.navigate("TripBasic");
+              }}
+              title="Chưa tạo được lịch trình"
+            />
+          ) : (
+            <RetryState
+              message={error.message}
+              onRetry={() => void generate()}
+              title="Chưa tạo được lịch trình"
+            />
+          )
+        ) : (
+          <>
+            <View style={styles.progressCard}>
+              <Bot color={tokens.color.primary} size={36} />
+              <ActivityIndicator color={tokens.color.primary} size="large" />
+              <Text style={styles.stageText}>Đã chờ {formatElapsed(elapsed)}</Text>
+            </View>
 
-        {/* Progress Card */}
-        <View style={styles.progressCard}>
-          <Bot color={tokens.color.primary} size={32} />
-          <Text style={styles.percent}>{progress}%</Text>
-          <View style={styles.track}>
-            <View style={[styles.indicator, { width: `${progress}%` }]} />
-          </View>
-        </View>
+            <Text style={styles.title}>
+              AI đang xây dựng chuyến đi {destinationName} cho bạn
+            </Text>
+            <Text style={styles.subtitle}>
+              Planner đang chọn điểm đến, kiểm tra thời tiết, đường đi và giờ mở cửa. Có thể mất vài phút.
+            </Text>
 
-        <Text style={styles.title}>
-          AI đang xây dựng lịch trình {destinationName}
-        </Text>
-        <Text style={styles.subtitle}>
-          Hệ thống đang đối chiếu dữ liệu POI đã xác minh, thời tiết thực tế và áp dụng bộ kiểm tra validator.
-        </Text>
+            <View style={styles.stageList}>
+              {PIPELINE_STAGES.map((stage) => (
+                <View key={stage} style={styles.stageRow}>
+                  <View style={styles.stageDot} />
+                  <Text style={styles.stageLabel}>{stage}</Text>
+                </View>
+              ))}
+            </View>
 
-        {/* 5 UC-02 Stages List */}
-        <View style={styles.stageList}>
-          {stages.map((stage, index) => {
-            const isCompleted = index < stageIndex || progress === 100;
-            const isCurrent = index === stageIndex && progress < 100;
+            <View style={styles.destinationCard}>
+              <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
+              <Text style={styles.destinationTip}>{destinationTip}</Text>
+            </View>
+          </>
+        )}
 
-            return (
-              <View
-                key={stage}
-                style={[styles.stage, isCurrent && styles.stageActive]}
-              >
-                {isCompleted ? (
-                  <Check color={tokens.color.success} size={18} />
-                ) : (
-                  <LoaderCircle
-                    color={isCurrent ? tokens.color.primary : tokens.color.muted}
-                    size={18}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.stageText,
-                    isCurrent && styles.stageTextActive
-                  ]}
-                >
-                  {stage}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Destination Travel Tip Box */}
-        <View style={styles.tipBox}>
-          <Lightbulb color="#D97706" size={18} />
-          <View style={styles.tipTextCol}>
-            <Text style={styles.tipTitle}>Mẹo du lịch {destinationName}</Text>
-            <Text style={styles.tipContent}>{travelTip}</Text>
-          </View>
-        </View>
-
-        {/* Bottom Action */}
         <View style={styles.action}>
-          <AppButton
-            label="Hủy tạo lịch trình"
-            onPress={() => navigation.goBack()}
-            variant="outline"
-          />
+          <AppButton label="Quay lại hồ sơ" onPress={() => navigation.goBack()} variant="outline" />
+          {error ? null : <AppButton label="Hủy" onPress={cancelPlanning} variant="soft" />}
         </View>
       </View>
     </AppScreen>

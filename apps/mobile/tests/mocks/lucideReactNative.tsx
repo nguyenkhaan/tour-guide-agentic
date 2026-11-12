@@ -5,6 +5,7 @@ const MockIcon = () => <View />;
 
 export const ChevronLeft = MockIcon;
 export const ChevronRight = MockIcon;
+export const Archive = MockIcon;
 export const CalendarDays = MockIcon;
 export const CarFront = MockIcon;
 export const Circle = MockIcon;
@@ -17,6 +18,8 @@ export const Eye = MockIcon;
 export const EyeOff = MockIcon;
 export const Heart = MockIcon;
 export const Map = MockIcon;
+export const MessageCircle = MockIcon;
+export const MessageCirclePlus = MockIcon;
 export const Minus = MockIcon;
 export const Plus = MockIcon;
 export const Search = MockIcon;
@@ -55,3 +58,16 @@ export const FileText = MockIcon;
 export const Calendar = MockIcon;
 export const Shield = MockIcon;
 export const Ticket = MockIcon;
+export const Layers = MockIcon;
+export const Info = MockIcon;
+export const ExternalLink = MockIcon;
+export const Utensils = MockIcon;
+export const Camera = MockIcon;
+export const TreePine = MockIcon;
+export const Waves = MockIcon;
+
+// origin/dev icons
+export const MessageCircleQuestion = MockIcon;
+export const CheckCircle2 = MockIcon;
+export const CircleAlert = MockIcon;
+export const Braces = MockIcon;

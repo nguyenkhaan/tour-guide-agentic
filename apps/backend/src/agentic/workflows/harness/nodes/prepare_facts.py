@@ -1,13 +1,11 @@
 # Gọi hai context-bound tools trong phạm vi skill, giữ POI facts và biến lỗi weather hợp lệ thành unavailable.
 from datetime import date
-from time import perf_counter
 from typing import Any
 from uuid import UUID
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.harness import HarnessState
-from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import SearchPoiOutput
 from src.agentic.tools.shared.contract import ToolError
@@ -23,53 +21,14 @@ async def _invoke_tool(
     arguments: dict[str, Any],
     parent_event_id: UUID,
 ) -> Any:
-    started = perf_counter()
-    try:
-        tool = tools.require(name, runtime.context)
-    except ToolError as error:
-        await runtime.trace.record(
-            node=NODE_NAME,
-            event_type="guardrail",
-            started=started,
-            status="error",
-            parent_event_id=parent_event_id,
-            metadata={
-                "code": error.code,
-                "retryable": error.retryable,
-                "decision": "denied",
-                "rule": "tool_allowlist",
-            },
-        )
-        raise
-    try:
-        result = await tool.ainvoke(arguments)
-    except ToolError as error:
-        await runtime.trace.record(
-            node=NODE_NAME,
-            event_type="tool_call",
-            started=started,
-            status="error",
-            parent_event_id=parent_event_id,
-            metadata={"tool_name": name, "code": error.code, "retryable": error.retryable},
-        )
-        raise
-    metadata: dict[str, object] = {"tool_name": name}
-    if isinstance(result, WeatherForecastOutput):
-        metadata.update(
-            source=result.source,
-            cache_at=result.cache_at,
-            fallback_used=result.fallback_used,
-            data_status=result.status,
-        )
-    await runtime.trace.record(
+    return await tools.invoke(
+        name,
+        arguments,
+        context=runtime.context,
+        trace=runtime.trace,
         node=NODE_NAME,
-        event_type="tool_call",
-        started=started,
-        status="success",
         parent_event_id=parent_event_id,
-        metadata=metadata,
     )
-    return result
 
 
 def create_prepare_facts_node(

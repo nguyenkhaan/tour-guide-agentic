@@ -381,6 +381,42 @@
         "title": "BudgetVnd",
         "type": "object"
       },
+      "CitationResponse": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "source_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "doc_id",
+          "section",
+          "source_url",
+          "quote"
+        ],
+        "title": "CitationResponse",
+        "type": "object"
+      },
       "ComponentHealth": {
         "properties": {
           "latency_ms": {
@@ -444,6 +480,21 @@
           }
         },
         "title": "CreateAgentSessionRequest",
+        "type": "object"
+      },
+      "CreateItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "CreateItineraryRequest",
         "type": "object"
       },
       "CreateMessageRequest": {
@@ -628,10 +679,27 @@
             ],
             "title": "Language"
           },
+          "profile_input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripProfileInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "request_text": {
-            "minLength": 1,
-            "title": "Request Text",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Text"
           },
           "requested_destination": {
             "anyOf": [
@@ -646,9 +714,6 @@
             "title": "Requested Destination"
           }
         },
-        "required": [
-          "request_text"
-        ],
         "title": "CreateTripProfileRequest",
         "type": "object"
       },
@@ -695,6 +760,35 @@
           "message"
         ],
         "title": "DatabaseHealth",
+        "type": "object"
+      },
+      "DayPlanDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day_number": {
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotDTO"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day_number",
+          "date",
+          "slots"
+        ],
+        "title": "DayPlanDTO",
         "type": "object"
       },
       "DestinationCatalogResponse": {
@@ -786,6 +880,121 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ItineraryDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayPlanDTO"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "destination_id",
+          "days"
+        ],
+        "title": "ItineraryDTO",
+        "type": "object"
+      },
+      "ItineraryResponse": {
+        "additionalProperties": false,
+        "description": "Planner output for mobile; never carries user_id or raw trip state.",
+        "properties": {
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "itinerary": {
+            "$ref": "#/components/schemas/ItineraryDTO"
+          },
+          "planner_rounds": {
+            "minimum": 1.0,
+            "title": "Planner Rounds",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "planned",
+            "enum": [
+              "planned",
+              "draft"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationResult"
+          },
+          "validation_status": {
+            "enum": [
+              "valid",
+              "invalid",
+              "warning"
+            ],
+            "title": "Validation Status",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "weather_status": {
+            "additionalProperties": {
+              "enum": [
+                "available",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "date"
+            },
+            "title": "Weather Status",
+            "type": "object"
+          }
+        },
+        "required": [
+          "trip_id",
+          "run_id",
+          "destination_id",
+          "version",
+          "validation_status",
+          "planner_rounds",
+          "weather_status",
+          "itinerary",
+          "validation"
+        ],
+        "title": "ItineraryResponse",
         "type": "object"
       },
       "LivenessResponse": {
@@ -1113,6 +1322,166 @@
           "created_at"
         ],
         "title": "ModerationLogResponse",
+        "type": "object"
+      },
+      "NarrationProgress": {
+        "properties": {
+          "stage": {
+            "enum": [
+              "retrieving",
+              "generating",
+              "checking_citation",
+              "responding"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "title": "NarrationProgress",
+        "type": "object"
+      },
+      "NarrationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Session Id"
+          },
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "default": "short",
+            "enum": [
+              "short",
+              "detailed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination_id",
+          "question",
+          "language"
+        ],
+        "title": "NarrationRequest",
+        "type": "object"
+      },
+      "NarrationResponse": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationResponse"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "insufficient_evidence": {
+            "title": "Insufficient Evidence",
+            "type": "boolean"
+          },
+          "language": {
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "progress": {
+            "items": {
+              "$ref": "#/components/schemas/NarrationProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "insufficient_evidence",
+              "provider_unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "destination_id",
+          "language",
+          "status",
+          "answer",
+          "citations",
+          "insufficient_evidence",
+          "retryable",
+          "progress"
+        ],
+        "title": "NarrationResponse",
         "type": "object"
       },
       "OperatorProposalListResponse": {
@@ -1569,6 +1938,170 @@
         "title": "SessionResponse",
         "type": "object"
       },
+      "SlotDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Source"
+          },
+          "cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Vnd"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "is_outdoor": {
+            "default": false,
+            "title": "Is Outdoor",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "opening_hours_status": {
+            "default": "verified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Opening Hours Status",
+            "type": "string"
+          },
+          "poi_id": {
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "poi_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Name"
+          },
+          "price_status": {
+            "default": "verified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "slot_id": {
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "travel_minutes_from_prev": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "title": "Travel Minutes From Prev"
+          },
+          "travel_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "foot-walking",
+                  "driving-car"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Mode"
+          },
+          "travel_status": {
+            "default": "verified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Travel Status",
+            "type": "string"
+          },
+          "walking_distance_m_from_prev": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Walking Distance M From Prev"
+          }
+        },
+        "required": [
+          "slot_id",
+          "poi_id",
+          "destination_id",
+          "start_time",
+          "end_time"
+        ],
+        "title": "SlotDTO",
+        "type": "object"
+      },
       "SystemConfigListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1922,6 +2455,23 @@
             ],
             "title": "Start Date"
           },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "motorbike",
+                  "car",
+                  "bus",
+                  "walking"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
           "travelers": {
             "anyOf": [
               {
@@ -1937,6 +2487,100 @@
           "route"
         ],
         "title": "TripProfile",
+        "type": "object"
+      },
+      "TripProfileInput": {
+        "additionalProperties": false,
+        "description": "Structured fields collected by the mobile wizard; every field is optional.",
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "food",
+                "nature",
+                "craft",
+                "nightlife",
+                "beach",
+                "photography",
+                "cafe",
+                "wellness",
+                "family"
+              ],
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "moderate",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "motorbike",
+                  "car",
+                  "bus",
+                  "walking"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "travelers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Travelers"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "TripProfileInput",
         "type": "object"
       },
       "TripProfileResponse": {
@@ -2067,6 +2711,39 @@
             "title": "Expires At",
             "type": "string"
           },
+          "itinerary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planner_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planner Rounds"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
           "requested_destination": {
             "anyOf": [
               {
@@ -2122,10 +2799,38 @@
             "title": "Updated At",
             "type": "string"
           },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
+          },
+          "weather_status": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "available",
+                    "unavailable"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Status"
           }
         },
         "required": [
@@ -2520,6 +3225,136 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValidationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "is_valid": {
+            "title": "Is Valid",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "valid",
+              "invalid",
+              "warning"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ValidationSummary"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_valid",
+          "status",
+          "violations",
+          "summary"
+        ],
+        "title": "ValidationResult",
+        "type": "object"
+      },
+      "ValidationSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "has_incomplete_budget": {
+            "title": "Has Incomplete Budget",
+            "type": "boolean"
+          },
+          "total_activity_minutes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Total Activity Minutes",
+            "type": "object"
+          },
+          "total_cost_vnd": {
+            "minimum": 0.0,
+            "title": "Total Cost Vnd",
+            "type": "integer"
+          },
+          "total_walking_distance_m": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Total Walking Distance M",
+            "type": "object"
+          },
+          "unverified_walking_legs": {
+            "minimum": 0.0,
+            "title": "Unverified Walking Legs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cost_vnd",
+          "has_incomplete_budget",
+          "total_activity_minutes",
+          "total_walking_distance_m",
+          "unverified_walking_legs"
+        ],
+        "title": "ValidationSummary",
+        "type": "object"
+      },
+      "Violation": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "minLength": 1,
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "slot_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Ref"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          }
+        },
+        "required": [
+          "rule",
+          "severity",
+          "message"
+        ],
+        "title": "Violation",
         "type": "object"
       }
     },
@@ -4728,6 +5563,92 @@
         ]
       }
     },
+    "/api/narration": {
+      "post": {
+        "operationId": "narrate_api_narration_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Narrate",
+        "tags": [
+          "narration"
+        ]
+      }
+    },
     "/api/operator/proposals": {
       "get": {
         "operationId": "list_operator_proposals_api_operator_proposals_get",
@@ -5676,6 +6597,23 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
           }
         ],
         "responses": {
@@ -5703,11 +6641,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
           },
           "503": {
             "content": {
@@ -5717,7 +6655,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [
@@ -5882,7 +6820,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [
@@ -5958,7 +6896,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [
@@ -6057,7 +6995,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [
@@ -6155,7 +7093,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [
@@ -6164,6 +7102,105 @@
           }
         ],
         "summary": "Resolve Trip Alert",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary": {
+      "post": {
+        "description": "Run the UC-02 planner for a profile with route=plan; may take minutes.\n\nClosing the request (mobile \"H\u1ee7y\") cancels the planner; nothing is saved.",
+        "operationId": "create_itinerary_api_trips__trip_id__itinerary_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Itinerary",
         "tags": [
           "trips"
         ]
@@ -6341,7 +7378,7 @@
                 }
               }
             },
-            "description": "Database or authentication service is unavailable"
+            "description": "Database, authentication or agent service is unavailable"
           }
         },
         "security": [

@@ -1,11 +1,13 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, Response, status
 
+from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
-from src.modules.trip.trip_dependency import TripServiceDep
+from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
+from src.modules.trip.trip_dependency import TripPlanningServiceDep, TripServiceDep
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
@@ -25,20 +27,23 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
     descriptions = {
         401: "Bearer token is missing or invalid",
         404: "Trip or child record not found for this user",
-        409: "State changed, destination missing or request conflicts",
+        409: "State changed, profile not ready, destination missing or request conflicts",
         422: "Request validation failed",
-        503: "Database or authentication service is unavailable",
+        503: "Database, authentication or agent service is unavailable",
     }
     return {code: {"model": ErrorEnvelope, "description": descriptions[code]} for code in codes}
 
 
-@router.get("", response_model=TripListResponse, responses=_errors(401, 503))
+@router.get("", response_model=TripListResponse, responses=_errors(401, 422, 503))
 async def list_trips(
     current_user: CurrentUser,
     service: TripServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
+    destination_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> TripListResponse:
-    trips = await service.list_trips(current_user.user_id, limit=limit)
+    trips = await service.list_trips(
+        current_user.user_id, limit=limit, destination_id=destination_id
+    )
     return TripListResponse(items=[TripResponse.model_validate(trip) for trip in trips])
 
 
@@ -109,3 +114,27 @@ async def get_trip_summary(
         is_stale=summary.generated_from_version < trip.version,
         created_at=summary.created_at,
     )
+
+
+@router.post(
+    "/{trip_id}/itinerary",
+    response_model=ItineraryResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def create_itinerary(
+    trip_id: UUID,
+    payload: CreateItineraryRequest,
+    request: Request,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryResponse | Response:
+    """Run the UC-02 planner for a profile with route=plan; may take minutes.
+
+    Closing the request (mobile "Hủy") cancels the planner; nothing is saved.
+    """
+    result = await run_until_disconnected(
+        request, service.create_itinerary(current_user.user_id, trip_id, payload)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_CLOSED_REQUEST)
+    return result

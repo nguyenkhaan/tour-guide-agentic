@@ -162,6 +162,14 @@ class CompactionSummaryTests(unittest.TestCase):
         self.assertIn("Await user choice for decision_id dec-1", summary.open_issues_next_steps)
         self.assertEqual(summary.preserved_references, ["day1-slot2", "booking:1"])
 
+    def test_summary_requires_a_trip_context(self) -> None:
+        context = AuthenticatedRunContext(user_id="user-a", trip_id=None, destination_id="da-lat")
+
+        with self.assertRaises(ToolError) as caught:
+            build_compaction_summary(TripState(), context=context, state_version=1)
+
+        self.assertEqual(caught.exception.code, "invalid_data")
+
     def test_unknown_budget_is_not_replaced_by_zero(self) -> None:
         profile = TripProfile(destination_id="da-lat", missing_info=["budget"], route="ask_user")
         state = TripState(profile=profile)

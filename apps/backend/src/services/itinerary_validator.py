@@ -793,6 +793,19 @@ class ItineraryValidator:
                                 suggestion="Adjust slot start/end times so activities do not overlap.",
                             )
                         )
+                    elif slot.travel_minutes_from_prev is None:
+                        violations.append(
+                            Violation(
+                                rule="travel_time_unverified",
+                                severity="warning",
+                                slot_ref=slot.slot_id,
+                                message=(
+                                    f"Travel time into slot '{slot.slot_id}' on day {day.day_number} "
+                                    "is unverified (routing unavailable); it is not assumed to be 0 min."
+                                ),
+                                suggestion="Fetch routing time before relying on this transition.",
+                            )
+                        )
                     else:
                         gap_seconds = _time_to_seconds(slot.start_time) - _time_to_seconds(
                             prev_slot.end_time
@@ -816,7 +829,9 @@ class ItineraryValidator:
                                 )
                             )
 
-                if index > 0:
+                if index > 0 and slot.travel_mode == "driving-car":
+                    pass  # A driven leg adds no walking distance.
+                elif index > 0:
                     if slot.walking_distance_m_from_prev is None:
                         unverified_walking_legs += 1
                         violations.append(

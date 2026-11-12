@@ -7,10 +7,13 @@ export type RootStackParamList = {
   TripSuggestions: undefined;
   TripProfileSummary: undefined;
   PlanGenerating: undefined;
-  Itinerary:
+  ItineraryResult:
     | {
         scenario?: ItineraryScenarioId;
         initialTab?: "timeline" | "map";
       }
     | undefined;
+  Profile: undefined;
+  AgentSessions: undefined;
+  AgentSessionDetail: { agentSessionId: string; title: string };
 };

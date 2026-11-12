@@ -1,7 +1,7 @@
 # Kiểm tra graph điều phối trip bằng generator, checkpoint store và trace sink giả.
 import unittest
 from datetime import UTC, date, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.shared.contract import ToolError
@@ -13,9 +13,13 @@ from src.agentic.workflows.intake.contract import (
     TripProfilePromptInput,
 )
 from src.agentic.workflows.intake.graph import IntakeAgent
+from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
+from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.agentic.workflows.trip.nodes.checkpoint import save_checkpoint, save_checkpoint_update
+from src.api.dtos.itinerary import ItineraryDTO, ValidationResult, ValidationSummary
+from src.api.dtos.trip_profile import TripProfile
 from src.api.dtos.trip_state import CheckpointReason, PendingDecision, TripState
 
 
@@ -74,6 +78,42 @@ def saved_decision() -> PendingDecision:
     )
 
 
+def ready_state(route: str = "plan") -> TripState:
+    profile = build_trip_profile(complete_extraction())[0]
+    if route != "plan":
+        profile = profile.model_copy(update={"route": route, "missing_info": ["budget"]})
+    return TripState(profile=profile)
+
+
+class FakePlanner:
+    def __init__(self, error: ToolError | None = None) -> None:
+        self.error = error
+        self.calls: list[TripProfile] = []
+
+    async def plan(self, profile: TripProfile, *, trip_id: UUID) -> PlanningResult:
+        self.calls.append(profile)
+        if self.error is not None:
+            raise self.error
+        return PlanningResult(
+            itinerary=ItineraryDTO(trip_id=str(trip_id), destination_id="da-lat", days=()),
+            validation=ValidationResult(
+                is_valid=True,
+                status="valid",
+                violations=(),
+                summary=ValidationSummary(
+                    total_cost_vnd=0,
+                    has_incomplete_budget=False,
+                    total_activity_minutes={},
+                    total_walking_distance_m={},
+                    unverified_walking_legs=0,
+                ),
+            ),
+            planner_rounds=1,
+            weather_status={},
+            skill_version="1.1.0",
+        )
+
+
 class TripWorkflowGraphTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.events: list[TraceEvent] = []
@@ -89,12 +129,14 @@ class TripWorkflowGraphTests(unittest.IsolatedAsyncioTestCase):
         self,
         generator: FakeTripProfileGenerator | None = None,
         store: FakeCheckpointStore | None = None,
+        planner: "FakePlanner | None" = None,
     ) -> TripWorkflowDeps:
         return TripWorkflowDeps(
             context=self.context,
             trace=self.trace,
             intake_agent=IntakeAgent(generator) if generator is not None else None,
             checkpoint=store,
+            planner_agent=planner,  # type: ignore[arg-type]
         )
 
     def step_events(self, operation: str) -> list[TraceEvent]:
@@ -134,7 +176,7 @@ class TripWorkflowGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(result.error, result.intake.error)
 
     async def test_plan_and_narrate_routes_report_unavailable(self) -> None:
-        for command in ("plan", "narrate", "incident", "approval"):
+        for command in ("narrate", "incident", "approval"):
             with self.subTest(command=command):
                 self.events.clear()
                 result = await create_trip_workflow(self.deps()).run(
@@ -144,6 +186,68 @@ class TripWorkflowGraphTests(unittest.IsolatedAsyncioTestCase):
                 assert result.error is not None
                 self.assertEqual(result.error.code, "unavailable")
                 self.assertEqual(self.step_events(command)[0].payload.status, "unavailable")
+
+    async def test_plan_command_runs_planner(self) -> None:
+        planner = FakePlanner()
+
+        result = await create_trip_workflow(self.deps(planner=planner)).run(
+            "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()
+        )
+
+        self.assertEqual(result.status, "completed")
+        assert result.planning is not None
+        self.assertEqual(result.planning.planner_rounds, 1)
+        self.assertEqual(len(planner.calls), 1)
+        self.assertEqual(self.step_events("plan")[0].payload.status, "success")
+
+    async def test_plan_requires_ready_profile(self) -> None:
+        planner = FakePlanner()
+        for state in (ready_state("ask_user"), TripState()):
+            with self.subTest(state=state.profile is not None):
+                result = await create_trip_workflow(self.deps(planner=planner)).run(
+                    "plan", destination_id="da-lat", state_version=2, trip_state=state
+                )
+                self.assertEqual(result.status, "failed")
+                assert result.error is not None
+                self.assertEqual(result.error.code, "conflict")
+        self.assertEqual(planner.calls, [])
+
+    async def test_plan_without_trip_context_is_rejected(self) -> None:
+        planner = FakePlanner()
+        self.context = AuthenticatedRunContext(
+            user_id="user-a", trip_id=None, destination_id="da-lat"
+        )
+        self.trace = TraceRecorder(self.context, self._sink)
+
+        result = await create_trip_workflow(self.deps(planner=planner)).run(
+            "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()
+        )
+
+        self.assertEqual(result.status, "failed")
+        assert result.error is not None
+        self.assertEqual(result.error.code, "invalid_data")
+        self.assertEqual(planner.calls, [])
+
+    async def test_plan_without_planner_is_unavailable(self) -> None:
+        result = await create_trip_workflow(self.deps()).run(
+            "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()
+        )
+
+        self.assertEqual(result.status, "failed")
+        assert result.error is not None
+        self.assertEqual(result.error.code, "unavailable")
+
+    async def test_plan_planner_error_is_returned(self) -> None:
+        planner = FakePlanner(ToolError("invalid_data", "planner"))
+
+        result = await create_trip_workflow(self.deps(planner=planner)).run(
+            "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()
+        )
+
+        self.assertEqual(result.status, "failed")
+        assert result.error is not None
+        self.assertEqual(result.error.code, "invalid_data")
+        self.assertIsNone(result.planning)
 
     async def test_destination_mismatch_blocks_every_node(self) -> None:
         generator = FakeTripProfileGenerator([complete_extraction()])

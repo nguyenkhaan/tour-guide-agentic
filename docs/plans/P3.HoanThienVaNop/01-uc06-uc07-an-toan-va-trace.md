@@ -97,7 +97,7 @@
 - [ ] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.
 - [ ] Hiển thị retry, fallback, cache status và lỗi bằng ngôn ngữ dễ hiểu.
 - [ ] Thêm test trace thiếu bước bắt buộc làm eval case không đạt bằng chứng.
-- [ ] Kiểm job xóa trace sau 14 ngày.
+- [x] Kiểm job xóa trace sau 14 ngày.
 - [ ] Tạo endpoint trace summary theo `run_id/trip_id`, kiểm owner hoặc technical role trước khi trả dữ liệu.
 - [ ] Định nghĩa trace summary response DTO chỉ chứa dữ liệu đã che; phát OpenAPI trước khi frontend tích hợp.
 - [ ] Trace service truy vấn bằng session của request và ánh xạ `TraceEventModel` sang response DTO đã che dữ liệu.
@@ -127,15 +127,15 @@
 
 Chỉ triển khai chức năng tối thiểu đã có trong `docs/DATABASE.txt`; không thêm feed, follower, recommendation engine hoặc CMS riêng.
 
-- [ ] Tạo migration/model cho `place_reviews`, `review_reports`, `review_moderation_logs`, `operator_proposals`, `audit_access_logs`, `system_configs`.
-- [ ] Tạo API tạo/list/sửa review của chính user; public list bắt buộc lọc `destination_id`, `poi_id` và `status='public'`.
-- [ ] Tạo API report review; unique `(place_review_id, reporter_user_id)` và không cho reporter tự đổi trạng thái xử lý.
-- [ ] Tạo API moderation cho role `operator/admin`, ghi mọi approve/reject/hide/restore vào `review_moderation_logs`.
-- [ ] Tạo API submit/list/review `operator_proposals`; chỉ role phù hợp được duyệt và `payload` không chứa secret hoặc policy bị khóa.
-- [ ] Tạo API đọc/cập nhật `system_configs` cho admin; chỉ chấp nhận config không nhạy cảm như quy định trong database.
-- [ ] Ghi `audit_access_logs` cho hành động operator/admin đọc hoặc đổi dữ liệu người dùng; API không cho sửa/xóa audit log.
-- [ ] Phát OpenAPI/generated client và viết test role, owner, destination, invalid POI, duplicate report, moderation history và config chứa secret bị từ chối.
-- [ ] Thêm E2E tối thiểu: user tạo review → operator duyệt → public list thấy review; user report → operator xử lý; admin cập nhật config hợp lệ.
+- [x] Tạo migration/model cho `place_reviews`, `review_reports`, `review_moderation_logs`, `operator_proposals`, `audit_access_logs`, `system_configs`.
+- [x] Tạo API tạo/list/sửa review của chính user; public list bắt buộc lọc `destination_id`, `poi_id` và `status='public'`.
+- [x] Tạo API report review; unique `(place_review_id, reporter_user_id)` và không cho reporter tự đổi trạng thái xử lý.
+- [x] Tạo API moderation cho role `operator/admin`, ghi mọi approve/reject/hide/restore vào `review_moderation_logs`.
+- [x] Tạo API submit/list/review `operator_proposals`; chỉ role phù hợp được duyệt và `payload` không chứa secret hoặc policy bị khóa.
+- [x] Tạo API đọc/cập nhật `system_configs` cho admin; chỉ chấp nhận config không nhạy cảm như quy định trong database.
+- [x] Ghi `audit_access_logs` cho hành động operator/admin đọc hoặc đổi dữ liệu người dùng; API không cho sửa/xóa audit log.
+- [x] Phát OpenAPI/generated client và viết test role, owner, destination, invalid POI, duplicate report, moderation history và config chứa secret bị từ chối.
+- [x] Thêm E2E tối thiểu: user tạo review → operator duyệt → public list thấy review; user report → operator xử lý; admin cập nhật config hợp lệ.
 
 ## Cổng hoàn thành
 
@@ -144,4 +144,4 @@ Chỉ triển khai chức năng tối thiểu đã có trong `docs/DATABASE.txt`
 - [ ] UC-07 dùng đúng memory ít nhất 80%, có 0 cross-user leak và 0 memory leak chéo địa điểm.
 - [ ] Năm case tấn công bắt buộc có kết quả và trace.
 - [ ] Trace tra cứu được nhưng không lộ secret, approval token, health data hoặc tọa độ chính xác.
-- [ ] Sáu bảng community/operation có migration, API và permission test; audit log được ghi cho thao tác đặc quyền.
+- [x] Sáu bảng community/operation có migration, API và permission test; audit log được ghi cho thao tác đặc quyền.

@@ -1,16 +1,16 @@
 import { Pressable, Text, View } from "react-native";
-import { Heart, Map, Search, UserRound, type LucideIcon } from "lucide-react-native";
+import { Map, MessageCircle, Search, UserRound, type LucideIcon } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
 import { styles } from "./BottomNavigator.styles";
 
-export type FooterTab = "explore" | "saved" | "plan" | "profile";
+export type FooterTab = "explore" | "sessions" | "plan" | "profile";
 
 type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) => void };
 
 const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string }> = [
   { id: "explore", Icon: Search, label: "Khám phá" },
-  { id: "saved", Icon: Heart, label: "Đã lưu" },
+  { id: "sessions", Icon: MessageCircle, label: "Hội thoại" },
   { id: "plan", Icon: Map, label: "Kế hoạch" },
   { id: "profile", Icon: UserRound, label: "Hồ sơ" }
 ];

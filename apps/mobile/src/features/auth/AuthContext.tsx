@@ -5,7 +5,9 @@ import {
   type AuthApi,
   type AuthTokens,
   type LoginRequest,
-  type RegisterRequest
+  type RegisterRequest,
+  type TourGuideApi,
+  type TripApi
 } from "../../api/client/tourGuideApi";
 
 export type AuthStatus = "anonymous" | "authenticated";
@@ -18,6 +20,9 @@ type AuthContextValue = {
   login(body: LoginRequest): Promise<void>;
   refreshAccessToken(): Promise<boolean>;
   logout(): Promise<void>;
+  api: TourGuideApi;
+  /** Trip/agent endpoints, sharing this session's access token and refresh. */
+  tripApi: TripApi;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -27,10 +32,11 @@ function identityFrom(tokens: AuthTokens): AuthIdentity {
   return { email, display_name, role, status, expires_at };
 }
 
-export function AuthProvider({ children, api }: { children: ReactNode; api?: AuthApi }) {
+export function AuthProvider({ children, api, tripApi }: { children: ReactNode; api?: AuthApi; tripApi?: TripApi }) {
   const accessTokenRef = useRef<string | undefined>(undefined);
   const refreshTokenRef = useRef<string | undefined>(undefined);
-  const apiRef = useRef<AuthApi | undefined>(undefined);
+  const apiRef = useRef<TourGuideApi | undefined>(undefined);
+  const tripApiRef = useRef<TripApi | undefined>(undefined);
   const refreshRequestRef = useRef<Promise<boolean> | null>(null);
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
 
@@ -67,21 +73,26 @@ export function AuthProvider({ children, api }: { children: ReactNode; api?: Aut
     return refreshRequestRef.current;
   };
 
-  if (api && apiRef.current !== api) apiRef.current = api;
-  if (!apiRef.current) {
-    apiRef.current = createTourGuideApi({
+  if (api && apiRef.current !== api) apiRef.current = api as TourGuideApi;
+  if (!apiRef.current || !tripApiRef.current) {
+    const authenticatedApi = createTourGuideApi({
       getAccessToken: () => accessTokenRef.current,
       refreshAccessToken
     });
+    apiRef.current ??= authenticatedApi;
+    tripApiRef.current ??= authenticatedApi;
   }
+  if (tripApi && tripApiRef.current !== tripApi) tripApiRef.current = tripApi;
 
   const value = useMemo<AuthContextValue>(
     () => ({
       authStatus: identity ? "authenticated" : "anonymous",
       identity,
+      api: apiRef.current!,
       register: async (body) => setTokens(await apiRef.current!.register(body)),
       login: async (body) => setTokens(await apiRef.current!.login(body)),
       refreshAccessToken,
+      tripApi: tripApiRef.current!,
       logout: async () => {
         const refreshToken = refreshTokenRef.current;
         try {

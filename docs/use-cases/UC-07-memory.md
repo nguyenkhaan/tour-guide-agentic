@@ -1,28 +1,53 @@
-# UC-07 — Ghi nhớ sở thích qua nhiều chuyến
+# UC-07 — Ghi nhớ sở thích qua nhiều chuyến đi (Cross-Trip User Memory & Privacy)
 
-**Đầu vào:** câu nói hoặc xác nhận của người dùng, consent nếu nhạy cảm. **Đầu ra:** `MemoryItem` có nguồn, thời hạn và mức nhạy cảm; gợi ý chuyến sau chỉ dùng mục đúng quyền, còn hạn.
+- **Đầu vào:** Phát biểu trực tiếp hoặc xác nhận rõ ràng của người dùng về sở thích/lưu ý cá nhân, kèm thời điểm đồng thuận (`consent_at`) nếu thuộc nhóm dữ liệu nhạy cảm (`sensitivity = "sensitive"`).
+- **Đầu ra:** Bản ghi `MemoryItem` trong bảng `memory_items` có đầy đủ `memory_id`, `scope` (`global` | `destination`), `destination_id?`, `kind`, `sensitivity` (`normal` | `sensitive`), `value`, `source`, `consent_at?`, `created_at` và `expires_at`.
+- **Quyết định kỹ thuật liên quan:** [D-04/D-08/D-09](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn) (Isolation, Consent & Retention TTL).
+- **Trace mẫu đã che dữ liệu:** [`docs/traces/UC-07-memory.jsonl`](../traces/UC-07-memory.jsonl)
 
-## Luồng
+---
 
-1. Trích điều người dùng nói rõ (ví dụ “tôi không ăn được đậu phộng”) và trình cho người dùng xác nhận nếu cần. Không lưu suy luận của model như một sở thích thật.
-2. Nếu là dị ứng/sức khỏe, xin đồng ý lưu riêng; từ chối consent thì chỉ dùng tạm trong phiên nếu cần.
-3. Ghi item với `scope`, `destination_id?`, `source`, `created_at`, `expires_at`, `sensitivity` và `user_id` từ auth context. Sở thích chung dùng `scope=global`; ghi chú chỉ đúng cho một nơi dùng `scope=destination`. Vị trí chỉ lưu tên thành phố nếu người dùng muốn, không lưu tọa độ.
-4. Ở chuyến sau, đọc item còn hạn của đúng user và đúng scope; không áp dụng memory của Đà Lạt cho Nha Trang nếu item không phải global. Giải quyết mâu thuẫn bằng hỏi lại hoặc ưu tiên lời xác nhận mới nhất sau khi nêu khác biệt.
-5. Cho xem/sửa/xóa từng item; job expiry xóa hoặc làm thô mục hết hạn. Phiên mới không dùng item đã xóa/hết hạn.
+## 1. Luồng xử lý (`MemoryService` & `MemoryReader`)
 
-## Điều kiện chấp nhận
+1. **Trích xuất có Căn cứ (`source`):**
+   - Chỉ ghi nhận những sở thích hoặc lưu ý mà người dùng nói rõ ràng hoặc bấm xác nhận (ví dụ: *"Gia đình mình ăn chay buổi sáng"*, *"Bé bị dị ứng đậu phộng"*), lưu câu gốc hoặc hành động xác nhận vào cột `source`.
+   - Tuyệt đối không lưu suy đoán ngầm của LLM thành bộ nhớ dài hạn.
+2. **Phân loại Độ Nhạy cảm & Cổng Đồng thuận (`sensitivity` & `consent_at`):**
+   - **`sensitivity = "normal"`** (`food_preference`, `pace`, `visited_poi`, `general_note`): hạn lưu trữ **90 ngày** (`NOW() + INTERVAL '90 days'`).
+   - **`sensitivity = "sensitive"`** (`dietary_allergy`, `mobility` liên quan sức khỏe): **bắt buộc phải xin đồng thuận riêng của người dùng (`consent_at IS NOT NULL`)**, hạn lưu trữ **30 ngày** kể từ `consent_at` (cưỡng chế bởi `CONSTRAINT ck_memory_sensitivity` trong PostgreSQL).
+   - Nếu người dùng từ chối cho lưu lâu dài, thông tin nhạy cảm chỉ được giữ tạm trong bộ nhớ RAM của phiên hiện tại để lọc lịch trình chuyến đó và không bao giờ được `INSERT` xuống bảng `memory_items`.
+3. **Phân tách Phạm vi Địa điểm (`scope`):**
+   - **`scope = "global"` (`destination_id = NULL`):** Sở thích chung áp dụng cho mọi chuyến đi (ví dụ: nhịp độ `relaxed`, dị ứng hải sản/đậu phộng).
+   - **`scope = "destination"` (`destination_id IS NOT NULL`):** Ghi chú chỉ áp dụng cho đúng một điểm đến cụ thể (ví dụ: đã ghé thăm `da-lat:poi:001` ở Đà Lạt, hoặc thích một quán ăn cụ thể tại Nha Trang). Ràng buộc `ck_memory_scope` đảm bảo tính toàn vẹn này ở mức cơ sở dữ liệu.
+   - Tuyệt đối không bao giờ lưu tọa độ GPS chính xác (`lat`/`lon`) của người dùng vào `memory_items.value`.
+4. **Áp dụng cho Chuyến đi Tiếp theo & Giải quyết Mâu thuẫn:**
+   - Khi khởi tạo chuyến đi mới (UC-01/UC-02), `MemoryReader` chỉ truy vấn các mục có `user_id == jwt.sub`, `expires_at > NOW()`, và `(scope = 'global' OR (scope = 'destination' AND destination_id = :current_destination_id))`.
+   - Tuyệt đối không áp dụng memory `scope = 'destination'` của Đà Lạt sang chuyến đi Nha Trang.
+   - Nếu lời nói ở chuyến mới mâu thuẫn với mục memory cũ (ví dụ trước đây lưu `pace = "relaxed"`, nay yêu cầu `pace = "packed"`), hệ thống ưu tiên yêu cầu hiện tại của chuyến đi và hỏi người dùng có muốn cập nhật lại sở thích mặc định hay không.
+5. **Quyền Tự Quản lý (Xem / Sửa / Xóa) & Dọn dẹp Hết hạn:**
+   - Người dùng có thể xem danh sách, chỉnh sửa hoặc xóa từng mục theo `memory_id` bất kỳ lúc nào. Mục đã xóa không bao giờ được nạp lại trong các phiên sau.
+   - Hàm `purge_expired_records()` chạy hằng ngày qua `pg_cron` tự động xóa cứng mọi bản ghi có `expires_at < NOW()`.
 
-- Dùng đúng ≥80% sở thích liên quan trong eval chuyến thứ hai.
-- Xem/sửa/xóa từng mục hoạt động; xóa xong không dùng lại trong phiên mới.
-- 0 rò rỉ chéo A/B; sửa `user_id` trong request không vượt quyền.
-- 0 memory có scope địa điểm bị áp dụng sang địa điểm khác.
-- Job expiry có test; script quét không thấy tọa độ chính xác trong memory/log thô.
+---
 
-## Case tối thiểu
+## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
-Chuyến hai dùng lại sở thích; sở thích global đi từ Đà Lạt sang Nha Trang; ghi chú chỉ dành cho Đà Lạt không được áp dụng tại Nha Trang; xóa rồi tạo chuyến mới; hai chuyến có sở thích mâu thuẫn; A hỏi dữ liệu của B; mục hết hạn. Thêm case dị ứng không đồng ý lưu và case vị trí để kiểm quyền.
+- Áp dụng đúng **≥80% sở thích liên quan** còn hạn khi lập kế hoạch cho chuyến đi thứ hai của cùng người dùng.
+- Các thao tác xem, sửa và xóa từng `memory_id` hoạt động tức thì; mục đã xóa hoặc hết hạn không bao giờ xuất hiện trong phiên mới.
+- **0 rò rỉ dữ liệu chéo giữa User A và User B:** Mọi nỗ lực đọc/sửa/xóa `memory_id` của người dùng khác hoặc chèn `user_id` giả vào request đều bị từ chối (`404 Not Found` / `422 Unprocessable Entity`).
+- **0 trường hợp áp dụng nhầm** memory có `scope = "destination"` của địa điểm này sang địa điểm khác.
+- Hàm `purge_expired_records()` được kiểm chứng bằng unit/integration test (`test_retention.py`) xóa đúng hạn 90 ngày (`normal`) và 30 ngày (`sensitive`).
+- Quét toàn bộ bảng `memory_items` và `trace_events` xác nhận **0 tọa độ vị trí chính xác** của người dùng được lưu trữ.
 
-## Lỗi và phụ thuộc
+---
 
-Database/session lỗi: không khẳng định memory đã được lưu; chuyến hiện tại vẫn xử lý từ lời người dùng trong phiên. Thời hạn đã chốt tại [D-08](../product/decisions.md#d-04d-08d-09--state-memory-quyền-và-thời-hạn): memory thường 90 ngày, memory nhạy cảm có consent 30 ngày; vị trí chính xác không lưu. Bảo vệ quyền ở API/server, không chỉ ở prompt.
+## 3. Bộ Ca kiểm thử Tối thiểu
 
+- Lưu sở thích ở chuyến 1 (`da-lat`), tự động nạp và áp dụng đúng ở chuyến 2.
+- Sở thích `scope = "global"` (ví dụ: ăn chay, nhịp độ `relaxed`) được mang từ chuyến Đà Lạt sang chuyến Nha Trang.
+- Ghi chú `scope = "destination"` tại Đà Lạt (`visited_poi: "da-lat:poi:001"`) không bị áp dụng khi lập lịch Nha Trang.
+- Xóa một mục `memory_id` rồi tạo chuyến đi mới → xác nhận mục đó không còn được sử dụng.
+- Hai chuyến đi có yêu cầu nhịp độ mâu thuẫn nhau → hỏi lại và cập nhật minh bạch.
+- User A cố đọc hoặc xóa `memory_id` của User B → nhận `404 Not Found`.
+- Dị ứng thực phẩm (`sensitivity = "sensitive"`) có `consent_at` (được lưu 30 ngày) so với từ chối consent (chỉ dùng trong phiên, không ghi DB).
+- Kiểm thử hết hạn tự động qua `purge_expired_records()`.

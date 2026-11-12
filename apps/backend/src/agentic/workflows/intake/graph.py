@@ -10,7 +10,7 @@ from src.agentic.workflows.intake.nodes.extract_profile import (
     redact_intake_message,
 )
 from src.agentic.workflows.intake.nodes.route_profile import next_after_extract, route_profile
-from src.api.dtos.trip_profile import TripProfile
+from src.api.dtos.trip_profile import TripProfile, TripProfileInput
 
 
 class IntakeAgent:
@@ -31,6 +31,7 @@ class IntakeAgent:
         requested_destination: str | None = None,
         preferred_language: str | None = None,
         previous_profile: TripProfile | None = None,
+        structured_input: TripProfileInput | None = None,
     ) -> IntakeResult:
         state = await self._graph.ainvoke(
             {
@@ -40,6 +41,7 @@ class IntakeAgent:
                 "requested_destination": requested_destination,
                 "preferred_language": preferred_language,
                 "previous_profile": previous_profile,
+                "structured_input": structured_input,
             }
         )
         return state["result"]
