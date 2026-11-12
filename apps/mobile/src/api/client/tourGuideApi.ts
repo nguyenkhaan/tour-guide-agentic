@@ -10,6 +10,14 @@ export type LoginRequest = components["schemas"]["LoginRequest"];
 export type LogoutRequest = components["schemas"]["LogoutRequest"];
 export type AuthTokens = components["schemas"]["AuthTokenResponse"];
 export type RefreshedAccessToken = components["schemas"]["AccessTokenResponse"];
+export type UserProfile = components["schemas"]["UserProfileResponse"];
+export type UpdateUserProfileRequest = components["schemas"]["UpdateUserProfileRequest"];
+export type AgentSession = components["schemas"]["AgentSessionResponse"];
+export type AgentSessionPage = components["schemas"]["AgentSessionPageResponse"];
+export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessionRequest"];
+export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
+export type Message = components["schemas"]["MessageResponse"];
+export type MessagePage = components["schemas"]["MessagePageResponse"];
 
 export type TourGuideApi = {
   getLiveness(): Promise<Liveness>;
@@ -18,6 +26,13 @@ export type TourGuideApi = {
   login(body: LoginRequest): Promise<AuthTokens>;
   refresh(refreshToken: string): Promise<RefreshedAccessToken>;
   logout(refreshToken: string): Promise<void>;
+  getProfile(): Promise<UserProfile>;
+  updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
+  listAgentSessions(query?: { status?: "active" | "archived"; cursor?: string }): Promise<AgentSessionPage>;
+  createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession>;
+  updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
+  listSessionMessages(agentSessionId: string): Promise<MessagePage>;
+  createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -56,6 +71,44 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     async logout(refreshToken: string): Promise<void> {
       const response = await client.POST("/api/auth/logout", { body: { refresh_token: refreshToken } });
       if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async getProfile(): Promise<UserProfile> {
+      const response = await client.GET("/api/profile");
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as UserProfile;
+    },
+    async updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile> {
+      const response = await client.PATCH("/api/profile", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as UserProfile;
+    },
+    async listAgentSessions(query = {}): Promise<AgentSessionPage> {
+      const response = await client.GET("/api/agent-sessions", { params: { query } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSessionPage;
+    },
+    async createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession> {
+      const response = await client.POST("/api/agent-sessions", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession> {
+      const response = await client.PATCH("/api/agent-sessions/{agent_session_id}", {
+        params: { path: { agent_session_id: agentSessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async listSessionMessages(agentSessionId: string): Promise<MessagePage> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as MessagePage;
+    },
+    async createSessionMessage(agentSessionId: string, content: string): Promise<Message> {
+      const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as Message;
     }
   };
 }
