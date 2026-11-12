@@ -29,4 +29,44 @@ describe("TourGuideApi auth requests", () => {
     await expect(request.json()).resolves.toEqual({ email: "nguyenkhaan@gmail.com", password: "cloudian" });
     expect(init).toBeUndefined();
   });
+
+  it("refreshes once and retries a protected request with the new access token", async () => {
+    let accessToken = "expired-access-token";
+    const refreshAccessToken = jest.fn().mockImplementation(async () => {
+      accessToken = "fresh-access-token";
+      return true;
+    });
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Authentication required" }), { headers: { "content-type": "application/json" }, status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ user_id: "traveler-1" }), { headers: { "content-type": "application/json" }, status: 200 }));
+
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => accessToken,
+      refreshAccessToken
+    });
+
+    await expect(api.getSession()).resolves.toEqual({ user_id: "traveler-1" });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect((fetchSpy.mock.calls[0][0] as Request).headers.get("authorization")).toBe("Bearer expired-access-token");
+    expect((fetchSpy.mock.calls[1][0] as Request).headers.get("authorization")).toBe("Bearer fresh-access-token");
+  });
+
+  it("does not retry when refresh fails", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(false);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Authentication required" }), { headers: { "content-type": "application/json" }, status: 401 })
+    );
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => "expired-access-token",
+      refreshAccessToken
+    });
+
+    await expect(api.getSession()).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
 });

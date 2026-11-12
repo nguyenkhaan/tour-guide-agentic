@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { Check, ChevronLeft, Compass, LockKeyhole, Mail, UserRound } from "lucide-react-native";
+import { Check, ChevronLeft, LockKeyhole, Mail, UserRound } from "lucide-react-native";
 
 import appleLogo from "../../../assets/auth/Apple_logo.webp";
 import facebookLogo from "../../../assets/auth/Facebook_logo.webp";

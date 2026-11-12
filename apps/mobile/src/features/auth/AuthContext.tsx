@@ -34,11 +34,6 @@ export function AuthProvider({ children, api }: { children: ReactNode; api?: Aut
   const refreshRequestRef = useRef<Promise<boolean> | null>(null);
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
 
-  if (api && apiRef.current !== api) apiRef.current = api;
-  if (!apiRef.current) {
-    apiRef.current = createTourGuideApi({ getAccessToken: () => accessTokenRef.current });
-  }
-
   const clearTokens = () => {
     accessTokenRef.current = undefined;
     refreshTokenRef.current = undefined;
@@ -51,32 +46,42 @@ export function AuthProvider({ children, api }: { children: ReactNode; api?: Aut
     setIdentity(identityFrom(tokens));
   };
 
+  const refreshAccessToken = async (): Promise<boolean> => {
+    if (refreshRequestRef.current) return refreshRequestRef.current;
+    if (!refreshTokenRef.current) return false;
+
+    refreshRequestRef.current = apiRef.current!
+      .refresh(refreshTokenRef.current)
+      .then((response) => {
+        accessTokenRef.current = response.access_token;
+        setIdentity((current) => current && { ...current, expires_at: response.expires_at });
+        return true;
+      })
+      .catch(() => {
+        clearTokens();
+        return false;
+      })
+      .finally(() => {
+        refreshRequestRef.current = null;
+      });
+    return refreshRequestRef.current;
+  };
+
+  if (api && apiRef.current !== api) apiRef.current = api;
+  if (!apiRef.current) {
+    apiRef.current = createTourGuideApi({
+      getAccessToken: () => accessTokenRef.current,
+      refreshAccessToken
+    });
+  }
+
   const value = useMemo<AuthContextValue>(
     () => ({
       authStatus: identity ? "authenticated" : "anonymous",
       identity,
       register: async (body) => setTokens(await apiRef.current!.register(body)),
       login: async (body) => setTokens(await apiRef.current!.login(body)),
-      refreshAccessToken: async () => {
-        if (refreshRequestRef.current) return refreshRequestRef.current;
-        if (!refreshTokenRef.current) return false;
-
-        refreshRequestRef.current = apiRef.current!
-          .refresh(refreshTokenRef.current)
-          .then((response) => {
-            accessTokenRef.current = response.access_token;
-            setIdentity((current) => current && { ...current, expires_at: response.expires_at });
-            return true;
-          })
-          .catch(() => {
-            clearTokens();
-            return false;
-          })
-          .finally(() => {
-            refreshRequestRef.current = null;
-          });
-        return refreshRequestRef.current;
-      },
+      refreshAccessToken,
       logout: async () => {
         const refreshToken = refreshTokenRef.current;
         try {
