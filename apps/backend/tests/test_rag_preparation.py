@@ -99,6 +99,35 @@ Nội dung nhóm biên soạn.
 
 
 class EmbeddingTests(unittest.TestCase):
+    def test_embeds_search_query_with_paired_task_format(self):
+        def respond(request):
+            body = json.loads(request.content)
+            self.assertEqual(len(body["requests"]), 1)
+            item = body["requests"][0]
+            self.assertEqual(item["outputDimensionality"], VECTOR_SIZE)
+            self.assertEqual(
+                item["content"]["parts"], [{"text": "task: search result | query: Ga Đà Lạt"}]
+            )
+            return httpx.Response(200, json={"embeddings": [{"values": [0.5] * VECTOR_SIZE}]})
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            vector = GeminiEmbedder(client, SYNTHETIC_CREDENTIAL).embed_query("Ga Đà Lạt")
+        self.assertEqual(vector, [0.5] * VECTOR_SIZE)
+
+    def test_query_reports_quota_without_waiting_through_long_retry_after(self):
+        respond = unittest.mock.Mock(
+            return_value=httpx.Response(429, headers={"Retry-After": "60"})
+        )
+        with (
+            httpx.Client(transport=httpx.MockTransport(respond)) as client,
+            patch("src.services.rag_embedding.sleep") as pause,
+            self.assertRaises(EmbeddingError) as error,
+        ):
+            GeminiEmbedder(client, SYNTHETIC_CREDENTIAL).embed_query("Ga Đà Lạt")
+        self.assertTrue(error.exception.retryable)
+        respond.assert_called_once()
+        pause.assert_not_called()
+
     def test_sends_separate_inputs_and_validates_vector_shape(self):
         chunks = split_document(example_document())
 

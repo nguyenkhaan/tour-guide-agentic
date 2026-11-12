@@ -110,6 +110,7 @@ Tất cả các lệnh dưới đây đã được kiểm chứng chạy thành 
 | | Integration test (Supabase isolation) | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | | Preview corpus UC-03 từ root | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |
+| | Kiểm truy xuất UC-03 | [Lệnh truy xuất thử từ backend](docs/design/rag.md#contract-một-đoạn-truy-xuất) |
 | **Mobile** | Cài đặt dependencies | `cd apps/mobile && bun install --frozen-lockfile` |
 | | Kiểm tra linter | `cd apps/mobile && bun run lint` |
 | | Tự động sửa linter (lint fix) | `cd apps/mobile && bun run lint:fix` |
