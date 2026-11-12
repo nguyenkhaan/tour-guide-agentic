@@ -1,3 +1,4 @@
+import React from "react";
 import { View } from "react-native";
 
 const MockIcon = () => <View />;
@@ -24,3 +25,33 @@ export const Star = MockIcon;
 export const UserRound = MockIcon;
 export const WalletCards = MockIcon;
 export const X = MockIcon;
+
+// Additional icons used across features
+export const Clock = MockIcon;
+export const Footprints = MockIcon;
+export const AlertTriangle = MockIcon;
+export const AlertCircle = MockIcon;
+export const ShieldAlert = MockIcon;
+export const Sun = MockIcon;
+export const Home = MockIcon;
+export const Tag = MockIcon;
+export const ChevronDown = MockIcon;
+export const ArrowLeft = MockIcon;
+export const List = MockIcon;
+export const Bot = MockIcon;
+export const Lightbulb = MockIcon;
+export const LoaderCircle = MockIcon;
+export const CloudAlert = MockIcon;
+export const CloudSun = MockIcon;
+export const Droplets = MockIcon;
+export const Navigation = MockIcon;
+export const RefreshCw = MockIcon;
+export const Landmark = MockIcon;
+export const CheckCircle = MockIcon;
+export const MapPin = MockIcon;
+export const Bike = MockIcon;
+export const Car = MockIcon;
+export const FileText = MockIcon;
+export const Calendar = MockIcon;
+export const Shield = MockIcon;
+export const Ticket = MockIcon;

@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tour Guide Agent - Itinerary & Map</title>
+  <style>
+    :root {
+      --primary: #3F52B4;
+      --primary-pressed: #323D76;
+      --primary-weak: #F2F4FC;
+      --secondary: #B22459;
+      --bg: #F7F7FA;
+      --surface: #FFFFFF;
+      --title: #111527;
+      --body: #373B51;
+      --muted: #9C9FAF;
+      --border: #D1D3DB;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --warning-border: #FCD34D;
+      --error: #DC2626;
+      --error-bg: #FEF2F2;
+      --error-border: #FCA5A5;
+      --success: #16A34A;
+      --success-bg: #DCFCE7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--body);
+      line-height: 1.4;
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app-viewport {
+      width: 100%;
+      max-width: 600px;
+      min-height: 100vh;
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* On wide desktop viewports, center container with phone/tablet card frame */
+    @media (min-width: 900px) {
+      .app-viewport {
+        max-width: 768px;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      }
+    }
+
+    /* Top Navigation */
+    .top-nav {
+      background-color: var(--surface);
+      border-bottom: 1px solid #EEF0F6;
+      padding: 14px 20px 10px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .nav-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .back-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .nav-titles {
+      flex: 1;
+    }
+
+    .nav-dest-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--title);
+    }
+
+    .nav-date-subtitle {
+      font-size: 12px;
+      color: #687087;
+    }
+
+    .scenario-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--primary-weak);
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid #D9E1F7;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* Tab Switcher: Timeline vs Map */
+    .mode-toggle-row {
+      display: flex;
+      background: #F0F2F8;
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      flex: 1;
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4B5563;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    /* Main Scroll Body */
+    .scroll-body {
+      flex: 1;
+      padding: 16px 20px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Day Selector Tabs */
+    .day-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .day-tabs::-webkit-scrollbar { display: none; }
+
+    .day-chip {
+      padding: 8px 16px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: #4B5563;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .day-chip.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    /* Cost Summary Card */
+    .card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stat-icon {
+      font-size: 14px;
+      color: var(--primary);
+    }
+
+    .stat-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--title);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #687087;
+    }
+
+    .divider {
+      height: 1px;
+      background: #EEF0F6;
+      margin: 12px 0;
+    }
+
+    .budget-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cost-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: #373B51;
+    }
+
+    .cost-amount {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .incomplete-warning-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #92400E;
+    }
+
+    /* Weather & Fault Widget */
+    .weather-card {
+      background: #F0F4FE;
+      border: 1px solid #D2E0FB;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .weather-card.unavailable {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .weather-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .weather-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .weather-condition {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--title);
+    }
+
+    .weather-source {
+      font-size: 11px;
+      color: #687087;
+    }
+
+    .temp-text {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .weather-card.unavailable .weather-condition {
+      color: var(--error);
+    }
+
+    .weather-card.unavailable .weather-source {
+      color: #B91C1C;
+    }
+
+    .weather-details {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: #4B5563;
+    }
+
+    .next-action-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(220, 38, 38, 0.08);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--error);
+    }
+
+    .routing-alert-box {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .routing-alert-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #B45309;
+    }
+
+    .routing-next-action {
+      font-size: 12px;
+      color: #92400E;
+    }
+
+    /* Violation Banners */
+    .violation-banner {
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1.5px solid;
+    }
+
+    .violation-banner.error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .violation-banner.warning {
+      background: var(--warning-bg);
+      border-color: var(--warning-border);
+    }
+
+    .exhausted-notice {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #FEE2E2;
+      border: 1px solid #FCA5A5;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--error);
+    }
+
+    .violation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .violation-header-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .violation-banner.error .violation-header-title { color: var(--error); }
+    .violation-banner.warning .violation-header-title { color: #B45309; }
+
+    .rounds-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.06);
+      color: var(--title);
+    }
+
+    .violation-item {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+
+    .violation-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sev-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .sev-badge.error { background: var(--error-bg); color: var(--error); }
+    .sev-badge.warning { background: var(--warning-bg); color: #B45309; }
+
+    .rule-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--title);
+    }
+
+    .violation-msg {
+      font-size: 12px;
+      color: var(--body);
+    }
+
+    .violation-sugg {
+      font-size: 12px;
+      color: #047857;
+      font-style: italic;
+    }
+
+    /* Day Overview Card */
+    .day-overview-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+    }
+
+    .day-theme-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--title);
+      margin-bottom: 4px;
+    }
+
+    .day-metrics-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #687087;
+    }
+
+    /* Chronological Slot Cards */
+    .slots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .transit-pill-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 4px 0;
+    }
+
+    .transit-line {
+      width: 2px;
+      height: 10px;
+      background: var(--border);
+    }
+
+    .transit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #F4F6FB;
+      border: 1px solid #D9E1F7;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #373B51;
+    }
+
+    .transit-pill.unverified {
+      background: var(--warning-bg);
+      border-color: var(--warning-border);
+      color: #B45309;
+    }
+
+    .slot-card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slot-card.error-border {
+      border-color: var(--error);
+      border-width: 1.5px;
+    }
+
+    .slot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .order-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 13px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .time-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: #4B5563;
+      background: #F3F4F6;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .env-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .env-badge.outdoor { background: #FEF3C7; color: #D97706; }
+    .env-badge.indoor { background: #EEF2FF; color: #4338CA; }
+
+    .slot-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .poi-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--title);
+    }
+
+    .cat-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-weak);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .slot-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .meta-label { color: #687087; }
+    .meta-val { font-weight: 600; color: var(--title); }
+    .meta-val.unverified { color: #D97706; font-style: italic; }
+
+    .status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .status-pill.verified { background: var(--success-bg); color: var(--success); }
+    .status-pill.unverified { background: var(--warning-bg); color: #B45309; }
+
+    .source-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #9C9FAF;
+      border-top: 1px dashed #EEF0F6;
+      padding-top: 8px;
+      margin-top: 2px;
+    }
+
+    .detail-trigger-btn {
+      margin-top: 4px;
+      background: var(--primary-weak);
+      border: 1px solid #D9E1F7;
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .inline-violation-box {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--error);
+    }
+
+    /* MAP VIEW (PLAN-02) */
+    .map-view-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .map-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .map-layer-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .layer-chip {
+      padding: 6px 12px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: #4B5563;
+      cursor: pointer;
+    }
+
+    .layer-chip.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .map-canvas {
+      width: 100%;
+      height: 380px;
+      background: #E8ECEF url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M 0 0 L 40 0 40 40 0 40 Z" fill="none" stroke="%23D8DFE6" stroke-width="0.5"/></svg>');
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-canvas.satellite {
+      background-color: #2F3E46;
+      background-image: none;
+    }
+
+    .map-canvas.traffic {
+      background-color: #E2E8F0;
+    }
+
+    /* Pins */
+    .map-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 32px;
+      height: 32px;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #FFFFFF;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      z-index: 20;
+      transition: transform 0.15s ease;
+    }
+
+    .map-pin.selected {
+      background: var(--secondary);
+      transform: translate(-50%, -50%) scale(1.15);
+      box-shadow: 0 4px 12px rgba(178, 36, 89, 0.4);
+    }
+
+    .map-pin.error {
+      background: var(--error);
+    }
+
+    /* Route Polyline Segments */
+    .route-segment-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Selected Stop Card on Map */
+    .selected-stop-card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .attribution-footer {
+      text-align: center;
+      font-size: 11px;
+      color: #687087;
+      padding: 8px 0;
+    }
+
+    /* Bottom Navigator */
+    .bottom-nav {
+      position: static;
+      width: 100%;
+      background: var(--surface);
+      border-top: 1px solid #EEF0F6;
+      display: flex;
+      justify-content: space-around;
+      padding: 12px 0 16px 0;
+      margin-top: 24px;
+    }
+
+    @media (min-width: 900px) {
+      .bottom-nav {
+        max-width: 768px;
+      }
+    }
+
+    .nav-tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #687087;
+      cursor: pointer;
+      background: none;
+      border: none;
+    }
+
+    .nav-tab-item.active {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    /* POI Detail Sheet Modal (PLAN-03) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 600px;
+      background: var(--surface);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 20px;
+      max-height: 85vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 900px) {
+      .modal-sheet {
+        max-width: 768px;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .modal-title-vi {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--title);
+    }
+
+    .modal-title-en {
+      font-size: 13px;
+      color: #687087;
+    }
+
+    .modal-close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: #F3F4F6;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .highlight-card {
+      background: #FDF2F8;
+      border: 1px solid #FBCFE8;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      color: #9D174D;
+    }
+
+    .highlight-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .info-card {
+      background: #F9FAFB;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .attr-card {
+      background: #F3F4F6;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 11px;
+      color: #4B5563;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip {
+      background: #EEF2F6;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #373B51;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-viewport" id="appViewport">
+  <!-- Top Navigation Header -->
+  <header class="top-nav">
+    <div class="nav-header-row">
+      <button class="back-btn" aria-label="Quay lại hồ sơ" id="backBtn">←</button>
+      <div class="nav-titles">
+        <h1 class="nav-dest-title" id="destinationTitle">Đà Lạt</h1>
+        <div class="nav-date-subtitle" id="dateRangeSubtitle">15/11/2026 — 17/11/2026</div>
+      </div>
+      <button class="scenario-btn" aria-label="Chọn kịch bản kiểm thử" id="scenarioBtn" onclick="toggleScenarioModal()">
+        ✨ <span id="scenarioBtnText">Kịch bản</span> ▾
+      </button>
+    </div>
+
+    <!-- Mode Toggle: Timeline vs Map -->
+    <div class="mode-toggle-row" role="tablist">
+      <button class="mode-tab active" role="tab" aria-selected="true" aria-label="Lịch trình chi tiết" id="timelineTabBtn" onclick="switchMode('timeline')">
+        ☰ Lịch trình chi tiết
+      </button>
+      <button class="mode-tab" role="tab" aria-selected="false" aria-label="Bản đồ tuyến đường" id="mapTabBtn" onclick="switchMode('map')">
+        🗺 Bản đồ tuyến đường
+      </button>
+    </div>
+  </header>
+
+  <!-- Scrollable Body Content -->
+  <main class="scroll-body" id="scrollBody">
+    <!-- Day Selector Tabs -->
+    <div class="day-tabs" role="tablist" id="dayTabs">
+      <button class="day-chip active" role="tab" aria-selected="true" onclick="switchDay(1)">Ngày 1 (15/11)</button>
+      <button class="day-chip" role="tab" aria-selected="false" onclick="switchDay(2)">Ngày 2 (16/11)</button>
+      <button class="day-chip" role="tab" aria-selected="false" onclick="switchDay(3)">Ngày 3 (17/11)</button>
+    </div>
+
+    <!-- Active View Container (Timeline or Map) -->
+    <div id="viewContent">
+      <!-- Injected by JavaScript based on state -->
+    </div>
+  </main>
+
+  <!-- POI Detail Sheet Modal (PLAN-03) -->
+  <div class="modal-backdrop" id="poiModalBackdrop" onclick="closePoiModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title-vi" id="modalPoiTitleVi">Thác Datanla</h2>
+          <div class="modal-title-en" id="modalPoiTitleEn">Datanla Waterfall</div>
+        </div>
+        <button class="modal-close-btn" aria-label="Đóng chi tiết địa điểm" onclick="closePoiModal()">✕</button>
+      </div>
+
+      <div class="highlight-card">
+        <div class="highlight-title">✨ Điểm nổi bật theo gợi ý AI</div>
+        <div id="modalHighlightContent">Trải nghiệm máng trượt xuyên rừng thông dài nhất Đông Nam Á.</div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-row">
+          <span>Giờ mở cửa:</span>
+          <span style="font-weight:700;" id="modalHours">Mo-Su 07:30-17:00 (Đã xác minh)</span>
+        </div>
+        <div class="info-row">
+          <span>Giá vé:</span>
+          <span style="font-weight:700; color:var(--primary);" id="modalCost">120.000 VNĐ (Đã xác minh)</span>
+        </div>
+        <div class="info-row">
+          <span>Tọa độ:</span>
+          <span id="modalCoords">11.9028, 108.4489</span>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:4px;">Thẻ chủ đề</div>
+        <div class="tags-row" id="modalTags">
+          <span class="tag-chip">#nature</span>
+          <span class="tag-chip">#waterfall</span>
+          <span class="tag-chip">#adventure</span>
+        </div>
+      </div>
+
+      <div class="attr-card">
+        <div><strong>Minh bạch nguồn dữ liệu</strong></div>
+        <div>Nguồn: <span id="modalSourceUrl">https://vi.wikipedia.org/wiki/Thác_Datanla</span></div>
+        <div>Giấy phép: <span id="modalLicense">CC BY-SA 4.0</span></div>
+        <div>Ngày xác minh: <span id="modalVerifiedAt">01/11/2026</span></div>
+      </div>
+
+      <button class="detail-trigger-btn" aria-label="Đóng" onclick="closePoiModal()">Đóng chi tiết địa điểm</button>
+    </div>
+  </div>
+
+  <!-- Scenario Switcher Modal -->
+  <div class="modal-backdrop" id="scenarioModalBackdrop" onclick="closeScenarioModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size:18px; font-weight:800;">Chọn kịch bản kiểm thử UC-02</h2>
+        <button class="modal-close-btn" aria-label="Đóng chọn kịch bản" onclick="closeScenarioModal()">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('valid')">
+          <strong>Hợp lệ (Chuẩn)</strong>: Lịch trình chuẩn 3 ngày, 0 vi phạm
+        </button>
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('violations')">
+          <strong>Có vi phạm validator</strong>: Ngoài giờ mở cửa, thiếu thời gian di chuyển
+        </button>
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('null_prices')">
+          <strong>Chi phí chưa xác minh (null)</strong>: Có khoản chi null, dự toán chưa đầy đủ
+        </button>
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('route_unknown')">
+          <strong>Lỗi định tuyến (Routing)</strong>: Routing unavailable, không cộng 0m
+        </button>
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('weather_unavailable')">
+          <strong>Lỗi thời tiết (Weather)</strong>: Không có dự báo, dữ liệu chưa xác minh
+        </button>
+        <button class="detail-trigger-btn" style="text-align:left;" onclick="setScenario('max_rounds_exhausted')">
+          <strong>Hết 4 vòng tối ưu</strong>: Hiển thị phương án tốt nhất kèm vi phạm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button class="nav-tab-item">
+      <span>🔍</span>
+      <span>Khám phá</span>
+    </button>
+    <button class="nav-tab-item">
+      <span>♡</span>
+      <span>Đã lưu</span>
+    </button>
+    <button class="nav-tab-item active">
+      <span>🗓</span>
+      <span>Kế hoạch</span>
+    </button>
+    <button class="nav-tab-item">
+      <span>👤</span>
+      <span>Hồ sơ</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+  // App state
+  let currentScenario = 'valid';
+  let currentMode = 'timeline';
+  let currentDay = 1;
+  let currentLayer = 'standard';
+  let selectedPinId = 1;
+
+  // Realistic POI Database
+  const pois = {
+    1: { id: 'da-lat:poi:001', name_vi: 'Thác Datanla', name_en: 'Datanla Waterfall', category: 'Tham quan', outdoor: true, start: '08:30', end: '10:30', hours: 'Mo-Su 07:30-17:00', hours_status: 'verified', cost: 120000, price_status: 'verified', source: 'https://vi.wikipedia.org/wiki/Thác_Datanla', date: '01/11/2026', x: 25, y: 72, note: 'Vé bao gồm máng trượt khứ hồi', highlight: 'Trải nghiệm máng trượt xuyên rừng thông dài nhất Đông Nam Á.' },
+    2: { id: 'da-lat:poi:003', name_vi: 'Dinh III Bảo Đại', name_en: 'Bao Dai Summer Palace', category: 'Tham quan', outdoor: false, start: '11:00', end: '12:00', hours: 'Mo-Su 07:00-17:30', hours_status: 'verified', cost: 30000, price_status: 'verified', source: 'https://vi.wikipedia.org/wiki/Dinh_III', date: '01/11/2026', x: 42, y: 48, note: 'Biệt điện cổ kính của vua Bảo Đại', highlight: 'Biệt điện mùa hè của vị hoàng đế cuối cùng triều Nguyễn.' },
+    3: { id: 'da-lat:poi:002', name_vi: 'Ga Đà Lạt', name_en: 'Da Lat Railway Station', category: 'Tham quan', outdoor: false, start: '13:30', end: '15:00', hours: 'Mo-Su 07:30-17:00', hours_status: 'verified', cost: 0, price_status: 'verified', source: 'https://vi.wikipedia.org/wiki/Ga_Đà_Lạt', date: '01/11/2026', x: 74, y: 32, note: 'Nhà ga cổ kính nhất Đông Dương', highlight: 'Nhà ga xe lửa cổ kính nhất Đông Dương với kiến trúc Art Deco.' }
+  };
+
+  function renderView() {
+    const container = document.getElementById('viewContent');
+
+    if (currentMode === 'timeline') {
+      let violationsHtml = '';
+      if (currentScenario === 'violations' || currentScenario === 'max_rounds_exhausted') {
+        const isMax = currentScenario === 'max_rounds_exhausted';
+        violationsHtml = `
+          <div class="violation-banner error" role="alert">
+            ${isMax ? `<div class="exhaustedNotice"><span class="exhausted-notice">Đã chạy tối đa 4 vòng tối ưu — Hiển thị phương án tốt nhất kèm vi phạm còn lại</span></div>` : ''}
+            <div class="violation-header">
+              <span class="violation-header-title">Phát hiện 2 vi phạm cần lưu ý</span>
+              <span class="rounds-badge">Vòng AI: ${isMax ? '4' : '2'}/4</span>
+            </div>
+            <div class="violation-item">
+              <div class="violation-badge-row">
+                <span class="sev-badge error">LỖI</span>
+                <span class="rule-name">Ngoài giờ mở cửa</span>
+              </div>
+              <div class="violation-msg">Thác Datanla mở cửa từ 07:30 nhưng slot bắt đầu lúc 06:30.</div>
+              <div class="violation-sugg">Gợi ý: Điều chỉnh giờ bắt đầu về sau 07:30.</div>
+            </div>
+            <div class="violation-item">
+              <div class="violation-badge-row">
+                <span class="sev-badge error">LỖI</span>
+                <span class="rule-name">Thiếu thời gian di chuyển</span>
+              </div>
+              <div class="violation-msg">Khoảng cách từ Thác Datanla đến Dinh III cần tối thiểu 18 phút di chuyển.</div>
+              <div class="violation-sugg">Gợi ý: Lùi giờ bắt đầu slot tiếp theo.</div>
+            </div>
+          </div>
+        `;
+      }
+
+      let costKnown = currentScenario === 'null_prices' ? '30.000 VNĐ' : '150.000 VNĐ';
+      let budgetWarningHtml = currentScenario === 'null_prices' ? `
+        <div class="incomplete-warning-badge" role="alert">
+          ⚠️ Dự toán chưa đầy đủ (có khoản chi chưa xác minh giá)
+        </div>
+      ` : '';
+
+      let weatherHtml = '';
+      if (currentScenario === 'weather_unavailable') {
+        weatherHtml = `
+          <div class="weather-card unavailable">
+            <div class="weather-header">
+              <div class="weather-left">
+                <div>
+                  <div class="weather-condition">Không có dự báo thời tiết</div>
+                  <div class="weather-source">Dữ liệu thời tiết chưa xác minh</div>
+                </div>
+              </div>
+            </div>
+            <div class="next-action-box">
+              🔄 Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà
+            </div>
+          </div>
+        `;
+      } else {
+        weatherHtml = `
+          <div class="weather-card">
+            <div class="weather-header">
+              <div class="weather-left">
+                <div>
+                  <div class="weather-condition">Nắng nhẹ, se lạnh về chiều</div>
+                  <div class="weather-source">Nguồn: Open-Meteo · 01/11/2026</div>
+                </div>
+              </div>
+              <div class="temp-text">18°C</div>
+            </div>
+            <div class="weather-details">
+              <span>💧 Độ ẩm: 75%</span>
+              <span>🌧 Lượng mưa (3h): 0 mm</span>
+            </div>
+          </div>
+        `;
+      }
+
+      let routingAlertHtml = '';
+      if (currentScenario === 'route_unknown') {
+        routingAlertHtml = `
+          <div class="routing-alert-box">
+            <div class="routing-alert-title">🧭 Khoảng cách/tuyến đường chưa xác minh</div>
+            <div class="routing-next-action">Hành động tiếp theo: Kiểm tra lộ trình thực tế tại điểm đến hoặc chọn phương tiện taxi/xe máy</div>
+          </div>
+        `;
+      }
+
+      let p1Cost = currentScenario === 'null_prices' ? 'Chưa xác minh giá' : '120.000 VNĐ';
+      let p1PriceStatus = currentScenario === 'null_prices' ? 'unverified' : 'verified';
+      let p1Hours = currentScenario === 'null_prices' ? 'Chưa xác minh' : 'Mo-Su 07:30-17:00';
+      let p1HoursStatus = currentScenario === 'null_prices' ? 'unverified' : 'verified';
+
+      let transitDist = currentScenario === 'route_unknown' ? null : '4.2 km';
+      let transitUnverified = currentScenario === 'route_unknown';
+
+      container.innerHTML = `
+        ${violationsHtml}
+
+        <!-- Quick Stats & Cost Summary Card -->
+        <div class="card">
+          <div class="stats-grid">
+            <div class="stat-col">
+              <div class="stat-icon">📍</div>
+              <div class="stat-value">3</div>
+              <div class="stat-label">Điểm dừng</div>
+            </div>
+            <div class="stat-col">
+              <div class="stat-icon">🕒</div>
+              <div class="stat-value">5.5h</div>
+              <div class="stat-label">Thời gian</div>
+            </div>
+            <div class="stat-col">
+              <div class="stat-icon">👣</div>
+              <div class="stat-value">15 km</div>
+              <div class="stat-label">Đi bộ</div>
+            </div>
+            <div class="stat-col">
+              <div class="stat-icon">🏛</div>
+              <div class="stat-value">${currentScenario === 'null_prices' ? '30k' : '150k'}</div>
+              <div class="stat-label">Vé/Chi phí</div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="budget-row">
+            <span class="cost-title">Tổng chi đã biết:</span>
+            <span class="cost-amount">${costKnown}</span>
+          </div>
+          ${budgetWarningHtml}
+        </div>
+
+        ${weatherHtml}
+        ${routingAlertHtml}
+
+        <!-- Day Overview Summary -->
+        <div class="day-overview-card">
+          <div class="day-theme-title">Thiên nhiên thác nước & di sản văn hóa</div>
+          <div class="day-metrics-row">
+            <span>3 điểm tham quan</span>
+            <span>•</span>
+            <span>5.5h hoạt động</span>
+            <span>•</span>
+            <span>15 km di chuyển</span>
+          </div>
+        </div>
+
+        <!-- Chronological Slots List -->
+        <div class="slots-list">
+          <!-- Slot #1 -->
+          <div class="slot-card ${currentScenario === 'violations' ? 'error-border' : ''}">
+            <div class="slot-header">
+              <div class="order-badge">#1</div>
+              <div class="time-badge">${currentScenario === 'violations' ? '06:30 - 08:00' : '08:30 - 10:30'}</div>
+              <div class="env-badge outdoor">Ngoài trời</div>
+            </div>
+            <div class="slot-title-row">
+              <div class="poi-title">Thác Datanla</div>
+              <div class="cat-badge">Tham quan</div>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Giờ mở cửa:</span>
+              <span class="meta-val ${p1HoursStatus === 'unverified' ? 'unverified' : ''}">${p1Hours}</span>
+              <span class="status-pill ${p1HoursStatus}">${p1HoursStatus === 'verified' ? 'Đã xác minh' : 'Chưa xác minh'}</span>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Chi phí:</span>
+              <span class="meta-val ${p1PriceStatus === 'unverified' ? 'unverified' : ''}">${p1Cost}</span>
+              <span class="status-pill ${p1PriceStatus}">${p1PriceStatus === 'verified' ? 'Đã xác minh' : 'Chưa xác minh'}</span>
+            </div>
+            <div class="source-footer">
+              <span>Nguồn: https://vi.wikipedia.org/wiki/Thác_Datanla</span>
+              <span>Kiểm tra: 01/11/2026</span>
+            </div>
+            ${currentScenario === 'violations' ? `
+              <div class="inline-violation-box">
+                ⚠️ Ngoài giờ mở cửa: Điểm đến mở lúc 07:30. Gợi ý: Điều chỉnh giờ bắt đầu.
+              </div>
+            ` : ''}
+            <button class="detail-trigger-btn" aria-label="Xem chi tiết Thác Datanla" onclick="openPoiModal(1)">
+              Xem chi tiết địa điểm
+            </button>
+          </div>
+
+          <!-- Transit Connector #1 -> #2 -->
+          <div class="transit-pill-container">
+            <div class="transit-line"></div>
+            <div class="transit-pill ${transitUnverified ? 'unverified' : ''}">
+              🚗 ${transitUnverified ? '20 phút • Khoảng cách/tuyến đường chưa xác minh' : '18 phút • 4.2 km (openrouteservice · 01/11/2026)'}
+            </div>
+            <div class="transit-line"></div>
+          </div>
+
+          <!-- Slot #2 -->
+          <div class="slot-card">
+            <div class="slot-header">
+              <div class="order-badge">#2</div>
+              <div class="time-badge">11:00 - 12:00</div>
+              <div class="env-badge indoor">Trong nhà</div>
+            </div>
+            <div class="slot-title-row">
+              <div class="poi-title">Dinh III Bảo Đại</div>
+              <div class="cat-badge">Tham quan</div>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Giờ mở cửa:</span>
+              <span class="meta-val">Mo-Su 07:00-17:30</span>
+              <span class="status-pill verified">Đã xác minh</span>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Chi phí:</span>
+              <span class="meta-val">30.000 VNĐ</span>
+              <span class="status-pill verified">Đã xác minh</span>
+            </div>
+            <div class="source-footer">
+              <span>Nguồn: https://vi.wikipedia.org/wiki/Dinh_III</span>
+              <span>Kiểm tra: 01/11/2026</span>
+            </div>
+            <button class="detail-trigger-btn" aria-label="Xem chi tiết Dinh III Bảo Đại" onclick="openPoiModal(2)">
+              Xem chi tiết địa điểm
+            </button>
+          </div>
+
+          <!-- Transit Connector #2 -> #3 -->
+          <div class="transit-pill-container">
+            <div class="transit-line"></div>
+            <div class="transit-pill">
+              🚗 12 phút • 3.5 km (openrouteservice · 01/11/2026)
+            </div>
+            <div class="transit-line"></div>
+          </div>
+
+          <!-- Slot #3 -->
+          <div class="slot-card">
+            <div class="slot-header">
+              <div class="order-badge">#3</div>
+              <div class="time-badge">13:30 - 15:00</div>
+              <div class="env-badge indoor">Trong nhà</div>
+            </div>
+            <div class="slot-title-row">
+              <div class="poi-title">Ga Đà Lạt</div>
+              <div class="cat-badge">Tham quan</div>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Giờ mở cửa:</span>
+              <span class="meta-val">Mo-Su 07:30-17:00</span>
+              <span class="status-pill verified">Đã xác minh</span>
+            </div>
+            <div class="slot-meta-row">
+              <span class="meta-label">Chi phí:</span>
+              <span class="meta-val" style="color:var(--success);">Miễn phí (0 VNĐ)</span>
+              <span class="status-pill verified">Đã xác minh</span>
+            </div>
+            <div class="source-footer">
+              <span>Nguồn: https://vi.wikipedia.org/wiki/Ga_Đà_Lạt</span>
+              <span>Kiểm tra: 01/11/2026</span>
+            </div>
+            <button class="detail-trigger-btn" aria-label="Xem chi tiết Ga Đà Lạt" onclick="openPoiModal(3)">
+              Xem chi tiết địa điểm
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      // MAP VIEW MODE (PLAN-02)
+      const selectedPoi = pois[selectedPinId] || pois[1];
+      const p1 = pois[1];
+      const p2 = pois[2];
+      const p3 = pois[3];
+
+      const isRouteUnverified = currentScenario === 'route_unknown';
+
+      container.innerHTML = `
+        <div class="map-view-container">
+          <div class="map-controls-row">
+            <div class="map-layer-row">
+              <button class="layer-chip ${currentLayer === 'standard' ? 'active' : ''}" onclick="setLayer('standard')">Tiêu chuẩn</button>
+              <button class="layer-chip ${currentLayer === 'satellite' ? 'active' : ''}" onclick="setLayer('satellite')">Vệ tinh</button>
+              <button class="layer-chip ${currentLayer === 'traffic' ? 'active' : ''}" onclick="setLayer('traffic')">Giao thông</button>
+            </div>
+          </div>
+
+          <!-- Map Canvas with SVG polylines and Pins -->
+          <div class="map-canvas ${currentLayer}" id="mapCanvas">
+            <svg class="route-segment-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Route Segment 1 -> 2 -->
+              <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" 
+                    stroke="${isRouteUnverified ? '#D97706' : '#3F52B4'}" 
+                    stroke-width="2.5" 
+                    stroke-dasharray="${isRouteUnverified ? '4,4' : 'none'}" />
+              <!-- Route Segment 2 -> 3 -->
+              <line x1="${p2.x}" y1="${p2.y}" x2="${p3.x}" y2="${p3.y}" 
+                    stroke="#3F52B4" 
+                    stroke-width="2.5" />
+            </svg>
+
+            <!-- Pin #1 -->
+            <button class="map-pin ${selectedPinId === 1 ? 'selected' : ''}" style="left:${p1.x}%; top:${p1.y}%;" 
+                    aria-label="Điểm #1: ${p1.name_vi}" onclick="selectPin(1)">1</button>
+            <!-- Pin #2 -->
+            <button class="map-pin ${selectedPinId === 2 ? 'selected' : ''}" style="left:${p2.x}%; top:${p2.y}%;" 
+                    aria-label="Điểm #2: ${p2.name_vi}" onclick="selectPin(2)">2</button>
+            <!-- Pin #3 -->
+            <button class="map-pin ${selectedPinId === 3 ? 'selected' : ''}" style="left:${p3.x}%; top:${p3.y}%;" 
+                    aria-label="Điểm #3: ${p3.name_vi}" onclick="selectPin(3)">3</button>
+          </div>
+
+          <!-- Selected Stop Bottom Card -->
+          <div class="selected-stop-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="order-badge">#${selectedPinId}</div>
+                <div style="font-size:16px; font-weight:800; color:var(--title);">${selectedPoi.name_vi}</div>
+              </div>
+              <div class="cat-badge">${selectedPoi.category}</div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:#4B5563;">
+              <span>🕒 ${selectedPoi.start} - ${selectedPoi.end}</span>
+              <span>${selectedPinId > 1 ? (isRouteUnverified && selectedPinId === 2 ? 'Chưa xác minh km (20 phút)' : '4.2 km (18 phút)') : 'Điểm bắt đầu'}</span>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+              <span>Giá: <strong>${selectedPoi.cost === 0 ? 'Miễn phí (0 VNĐ)' : selectedPoi.cost.toLocaleString('vi-VN') + ' VNĐ'}</strong></span>
+              <span>Mở cửa: <strong>${selectedPoi.hours}</strong></span>
+            </div>
+
+            <button class="detail-trigger-btn" aria-label="Xem chi tiết ${selectedPoi.name_vi}" onclick="openPoiModal(${selectedPinId})">
+              Xem chi tiết địa điểm
+            </button>
+          </div>
+
+          <!-- Mandatory Attribution Footer (AC 6) -->
+          <div class="attribution-footer">
+            © OpenStreetMap contributors · Định tuyến: openrouteservice
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function switchMode(mode) {
+    currentMode = mode;
+    document.getElementById('timelineTabBtn').classList.toggle('active', mode === 'timeline');
+    document.getElementById('timelineTabBtn').setAttribute('aria-selected', mode === 'timeline');
+    document.getElementById('mapTabBtn').classList.toggle('active', mode === 'map');
+    document.getElementById('mapTabBtn').setAttribute('aria-selected', mode === 'map');
+    renderView();
+  }
+
+  function switchDay(day) {
+    currentDay = day;
+    const chips = document.querySelectorAll('.day-chip');
+    chips.forEach((c, idx) => {
+      c.classList.toggle('active', idx + 1 === day);
+      c.setAttribute('aria-selected', idx + 1 === day);
+    });
+    renderView();
+  }
+
+  function setLayer(layer) {
+    currentLayer = layer;
+    renderView();
+  }
+
+  function selectPin(id) {
+    selectedPinId = id;
+    renderView();
+  }
+
+  function openPoiModal(id) {
+    const poi = pois[id] || pois[1];
+    document.getElementById('modalPoiTitleVi').textContent = poi.name_vi;
+    document.getElementById('modalPoiTitleEn').textContent = poi.name_en;
+    document.getElementById('modalHighlightContent').textContent = poi.highlight;
+    document.getElementById('modalHours').textContent = poi.hours + ' (Đã xác minh)';
+    document.getElementById('modalCost').textContent = (poi.cost === 0 ? 'Miễn phí (0 VNĐ)' : poi.cost.toLocaleString('vi-VN') + ' VNĐ') + ' (Đã xác minh)';
+    document.getElementById('modalSourceUrl').textContent = poi.source;
+    document.getElementById('poiModalBackdrop').classList.add('open');
+  }
+
+  function closePoiModal(e) {
+    document.getElementById('poiModalBackdrop').classList.remove('open');
+  }
+
+  function toggleScenarioModal() {
+    document.getElementById('scenarioModalBackdrop').classList.toggle('open');
+  }
+
+  function closeScenarioModal() {
+    document.getElementById('scenarioModalBackdrop').classList.remove('open');
+  }
+
+  function setScenario(sc) {
+    currentScenario = sc;
+    closeScenarioModal();
+    renderView();
+  }
+
+  // Initial render
+  renderView();
+</script>
+
+</body>
+</html>
