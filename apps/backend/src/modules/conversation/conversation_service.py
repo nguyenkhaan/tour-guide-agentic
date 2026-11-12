@@ -1,0 +1,411 @@
+"""Deterministic agent session and message service backed by AsyncSession."""
+
+import base64
+import binascii
+import json
+import re
+from datetime import UTC, datetime
+from typing import Any, Literal
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import and_, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.api.dtos.trip_profile import get_enabled_destination_ids
+from src.models.agent_sessions import AgentSessionModel
+from src.models.messages import MessageModel
+from src.modules.conversation.conversation_dto import (
+    AgentSessionPageResponse,
+    AgentSessionResponse,
+    AgentSessionStatus,
+    CreateAgentSessionRequest,
+    CreateMessageRequest,
+    MessagePageResponse,
+    MessageResponse,
+    MessageRole,
+    UpdateAgentSessionRequest,
+)
+
+_REDACTED = "[REDACTED]"
+_SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
+_SENSITIVE_KEY_FRAGMENTS = (
+    "authorization",
+    "auth_header",
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "api_key",
+    "apikey",
+    "credential",
+    "approval_id",
+    "email",
+    "phone",
+    "mobile",
+    "latitude",
+    "longitude",
+    "coordinates",
+    "exact_location",
+)
+_TEXT_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"(?i)(authorization\s*[:=]\s*)(?:bearer\s+)?['\"]?[^\s'\",;]+['\"]?"),
+        rf"\1{_REDACTED}",
+    ),
+    (re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{6,}"), rf"\1{_REDACTED}"),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+        _REDACTED,
+    ),
+    (
+        re.compile(
+            r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|"
+            r"jwt[_-]?secret|password|passwd|secret|token|approval_id)(\s*[:=]\s*)"
+            r"(['\"]?)([^\s'\",;&]+)\3"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            r"\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|"
+            r"ghp_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_-]{10,})\b"
+        ),
+        _REDACTED,
+    ),
+    (re.compile(r"://([^/\s@]+)@"), rf"://{_REDACTED}@"),
+    (re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE), _REDACTED),
+    (re.compile(r"(?<!\d)(?:\+?84|0)(?:[ .-]?\d){9}(?!\d)"), _REDACTED),
+    (re.compile(r"(?<!\d)0\d{11}(?!\d)"), _REDACTED),
+    (
+        re.compile(r"(?<!\d)[+-]?\d{1,2}\.\d{4,}\s*,\s*[+-]?\d{1,3}\.\d{4,}(?!\d)"),
+        _REDACTED,
+    ),
+)
+
+CursorKind = Literal["sessions", "messages"]
+
+
+def _is_sensitive_key(key: str) -> bool:
+    normalized = key.strip().lower()
+    if normalized in _SENSITIVE_KEY_EXACT:
+        return True
+    return any(fragment in normalized for fragment in _SENSITIVE_KEY_FRAGMENTS)
+
+
+def redact_sensitive_text(text: str) -> str:
+    redacted = text
+    for pattern, replacement in _TEXT_REDACTION_PATTERNS:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
+
+
+def _sanitize_value(value: Any) -> Any:
+    if isinstance(value, str):
+        return redact_sensitive_text(value)
+    if isinstance(value, dict):
+        return sanitize_metadata(value)
+    if isinstance(value, list):
+        return [_sanitize_value(item) for item in value]
+    return value
+
+
+def sanitize_metadata(mapping: dict[str, Any]) -> dict[str, Any]:
+    sanitized: dict[str, Any] = {}
+    for key, value in mapping.items():
+        key_str = str(key)
+        if _is_sensitive_key(key_str):
+            sanitized[key_str] = _REDACTED
+        else:
+            sanitized[key_str] = _sanitize_value(value)
+    return sanitized
+
+
+def _encode_cursor(kind: CursorKind, created_at: datetime, record_id: UUID) -> str:
+    ts = created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
+    payload = {
+        "k": kind,
+        "ts": ts.astimezone(UTC).isoformat(),
+        "id": str(record_id),
+    }
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(token: str, expected_kind: CursorKind) -> tuple[datetime, UUID]:
+    if not token or not token.isascii() or len(token) % 4 == 1:
+        raise HTTPException(status_code=422, detail="Invalid pagination cursor")
+    padded = token + ("=" * ((4 - (len(token) % 4)) % 4))
+    try:
+        raw = base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
+        payload = json.loads(raw.decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Cursor payload must be an object")
+        if payload.get("k") != expected_kind:
+            raise ValueError("Cursor kind mismatch")
+        ts_raw = payload.get("ts")
+        id_raw = payload.get("id")
+        if not isinstance(ts_raw, str) or not isinstance(id_raw, str):
+            raise ValueError("Missing cursor fields")
+        parsed_ts = datetime.fromisoformat(ts_raw)
+        if parsed_ts.tzinfo is None:
+            raise ValueError("Cursor timestamp must include timezone")
+        parsed_id = UUID(id_raw)
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        raise HTTPException(status_code=422, detail="Invalid pagination cursor") from None
+    return parsed_ts.astimezone(UTC), parsed_id
+
+
+class ConversationService:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def create_session(
+        self, body: CreateAgentSessionRequest, subject: str
+    ) -> AgentSessionResponse:
+        self._validate_destination(body.destination_id)
+        now = datetime.now(UTC)
+        title = redact_sensitive_text(body.title) if body.title is not None else None
+        row = AgentSessionModel(
+            agent_session_id=uuid4(),
+            user_id=subject,
+            destination_id=body.destination_id,
+            title=title,
+            summary=None,
+            status="active",
+            created_at=now,
+            updated_at=now,
+            archived_at=None,
+        )
+        self.db.add(row)
+        try:
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return self._to_session_response(row)
+
+    async def list_sessions(
+        self,
+        subject: str,
+        *,
+        destination_id: str | None = None,
+        status_filter: AgentSessionStatus | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> AgentSessionPageResponse:
+        self._validate_destination(destination_id)
+        stmt = select(AgentSessionModel).where(AgentSessionModel.user_id == subject)
+        if destination_id is not None:
+            stmt = stmt.where(AgentSessionModel.destination_id == destination_id)
+        if status_filter is not None:
+            stmt = stmt.where(AgentSessionModel.status == status_filter)
+        if cursor is not None:
+            cursor_ts, cursor_id = _decode_cursor(cursor, "sessions")
+            stmt = stmt.where(
+                or_(
+                    AgentSessionModel.created_at < cursor_ts,
+                    and_(
+                        AgentSessionModel.created_at == cursor_ts,
+                        AgentSessionModel.agent_session_id < cursor_id,
+                    ),
+                )
+            )
+        stmt = stmt.order_by(
+            AgentSessionModel.created_at.desc(),
+            AgentSessionModel.agent_session_id.desc(),
+        ).limit(limit + 1)
+
+        result = await self.db.execute(stmt)
+        rows = list(result.scalars().all())
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_cursor = (
+            _encode_cursor("sessions", page_rows[-1].created_at, page_rows[-1].agent_session_id)
+            if has_more and page_rows
+            else None
+        )
+        return AgentSessionPageResponse(
+            items=[self._to_session_response(row) for row in page_rows],
+            next_cursor=next_cursor,
+            has_more=has_more,
+        )
+
+    async def get_session(self, agent_session_id: UUID, subject: str) -> AgentSessionResponse:
+        row = await self._get_owned_session(agent_session_id, subject)
+        return self._to_session_response(row)
+
+    async def update_session(
+        self,
+        agent_session_id: UUID,
+        body: UpdateAgentSessionRequest,
+        subject: str,
+    ) -> AgentSessionResponse:
+        row = await self._get_owned_session(agent_session_id, subject)
+        now = datetime.now(UTC)
+
+        if "title" in body.model_fields_set:
+            row.title = redact_sensitive_text(body.title) if body.title is not None else None
+        if "summary" in body.model_fields_set:
+            row.summary = redact_sensitive_text(body.summary) if body.summary is not None else None
+        if body.status is not None:
+            if body.status == "archived":
+                row.status = "archived"
+                if row.archived_at is None:
+                    row.archived_at = now
+            else:
+                row.status = "active"
+                row.archived_at = None
+        row.updated_at = now
+
+        try:
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return self._to_session_response(row)
+
+    async def delete_session(self, agent_session_id: UUID, subject: str) -> None:
+        row = await self._get_owned_session(agent_session_id, subject)
+        try:
+            await self.db.delete(row)
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
+    async def create_message(
+        self,
+        agent_session_id: UUID,
+        body: CreateMessageRequest,
+        subject: str,
+    ) -> MessageResponse:
+        session = await self._get_owned_session(agent_session_id, subject)
+        if session.status != "active":
+            raise HTTPException(
+                status_code=409,
+                detail="Archived agent session cannot accept new messages",
+            )
+
+        now = datetime.now(UTC)
+        redacted_content = redact_sensitive_text(body.content)
+        metadata_json = sanitize_metadata(
+            {"redacted": True} if redacted_content != body.content else {}
+        )
+
+        row = MessageModel(
+            message_id=uuid4(),
+            agent_session_id=agent_session_id,
+            user_id=subject,
+            role=body.role,
+            content=redacted_content,
+            citations_json=[],
+            metadata_json=metadata_json,
+            run_id=None,
+            created_at=now,
+        )
+        session.updated_at = now
+        self.db.add(row)
+        try:
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return self._to_message_response(row)
+
+    async def list_messages(
+        self,
+        agent_session_id: UUID,
+        subject: str,
+        *,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> MessagePageResponse:
+        await self._get_owned_session(agent_session_id, subject)
+        stmt = select(MessageModel).where(
+            MessageModel.agent_session_id == agent_session_id,
+            MessageModel.user_id == subject,
+        )
+        if cursor is not None:
+            cursor_ts, cursor_id = _decode_cursor(cursor, "messages")
+            stmt = stmt.where(
+                or_(
+                    MessageModel.created_at > cursor_ts,
+                    and_(
+                        MessageModel.created_at == cursor_ts,
+                        MessageModel.message_id > cursor_id,
+                    ),
+                )
+            )
+        stmt = stmt.order_by(
+            MessageModel.created_at.asc(),
+            MessageModel.message_id.asc(),
+        ).limit(limit + 1)
+
+        result = await self.db.execute(stmt)
+        rows = list(result.scalars().all())
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_cursor = (
+            _encode_cursor("messages", page_rows[-1].created_at, page_rows[-1].message_id)
+            if has_more and page_rows
+            else None
+        )
+        return MessagePageResponse(
+            items=[self._to_message_response(row) for row in page_rows],
+            next_cursor=next_cursor,
+            has_more=has_more,
+        )
+
+    async def _get_owned_session(self, agent_session_id: UUID, subject: str) -> AgentSessionModel:
+        result = await self.db.execute(
+            select(AgentSessionModel).where(
+                AgentSessionModel.agent_session_id == agent_session_id,
+                AgentSessionModel.user_id == subject,
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Agent session not found")
+        return row
+
+    @staticmethod
+    def _validate_destination(destination_id: str | None) -> None:
+        if destination_id is not None and destination_id not in get_enabled_destination_ids():
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unsupported or disabled destination_id: {destination_id}",
+            )
+
+    @staticmethod
+    def _to_session_response(row: AgentSessionModel) -> AgentSessionResponse:
+        return AgentSessionResponse.model_validate(
+            {
+                "agent_session_id": row.agent_session_id,
+                "destination_id": row.destination_id,
+                "title": row.title,
+                "summary": row.summary,
+                "status": row.status,
+                "created_at": row.created_at,
+                "updated_at": row.updated_at,
+                "archived_at": row.archived_at,
+            }
+        )
+
+    @staticmethod
+    def _to_message_response(row: MessageModel) -> MessageResponse:
+        role: MessageRole = row.role  # type: ignore[assignment]
+        return MessageResponse(
+            message_id=row.message_id,
+            agent_session_id=row.agent_session_id,
+            role=role,
+            content=row.content,
+            citations_json=list(row.citations_json or []),
+            metadata_json=dict(row.metadata_json or {}),
+            run_id=row.run_id,
+            created_at=row.created_at,
+        )

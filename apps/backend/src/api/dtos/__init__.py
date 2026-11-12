@@ -1,8 +1,10 @@
 from src.api.dtos.agent_session import (
     AgentSessionListResponse,
+    AgentSessionPageResponse,
     AgentSessionResponse,
     AgentSessionStatus,
     CreateAgentSessionRequest,
+    UpdateAgentSessionRequest,
     verify_agent_session_binding,
 )
 from src.api.dtos.auth import (
@@ -35,6 +37,7 @@ from src.api.dtos.itinerary import (
 from src.api.dtos.message import (
     CreateMessageRequest,
     MessageListResponse,
+    MessagePageResponse,
     MessageResponse,
     MessageRole,
 )
@@ -60,6 +63,7 @@ from src.api.dtos.trip_profile_response import (
 
 __all__ = [
     "AgentSessionListResponse",
+    "AgentSessionPageResponse",
     "AgentSessionResponse",
     "AgentSessionStatus",
     "AuthTokenResponse",
@@ -80,6 +84,7 @@ __all__ = [
     "LoginRequest",
     "LogoutRequest",
     "MessageListResponse",
+    "MessagePageResponse",
     "MessageResponse",
     "MessageRole",
     "RefreshTokenRequest",
@@ -93,6 +98,7 @@ __all__ = [
     "TripProfileResponse",
     "TripProfileStatus",
     "TripRoute",
+    "UpdateAgentSessionRequest",
     "UpdateTripProfileRequest",
     "UserRole",
     "UserStatus",
