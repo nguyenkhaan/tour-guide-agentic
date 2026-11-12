@@ -1,3 +1,14 @@
+// Schema application 18 bảng, đồng bộ docs/design/database.md và D-18/D-19.
+// Trạng thái repo 12/11/2026: 0001 tạo trip_states, memory_items,
+// approval_records, trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden.
+// Tất cả 18 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
+// 18/18 bảng trên shared Supabase (xem docs/reports/PS1.3.1-supabase-verification-2026-11-12.md).
+// Điều này không chứng minh API/E2E theo phase đã hoàn thành. Không tạo bảng trùng.
+// Phase sở hữu: P1.3 auth/profile/conversation/media metadata; P2.3
+// trip_alerts/trip_summaries và trip/approval hardening; P3.1 community,
+// moderation, operator, audit, config; 4 bảng baseline tiếp tục được tái sử dụng.
+// Quy tắc migration/version/up-down/test: docs/design/database.md §1.2.
+
 Enum user_role {
   user
   operator

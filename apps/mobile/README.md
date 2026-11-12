@@ -9,7 +9,7 @@
 ### Bước 1.1: Đảm bảo Backend đã sẵn sàng (Cổng `4000`)
 Trước khi chạy Mobile, mở một cửa sổ Terminal tại `apps/backend/`:
 1. Tạo file `apps/backend/.env` từ `.env.example` (nếu chưa có).
-2. Đảm bảo `JWT_SECRET` trong `apps/backend/.env` có độ dài **tối thiểu 32 ký tự** và có biến `SUPPORTED_PROVIDERS=openrouter,openai,anthropic`.
+2. Đảm bảo `ACCESS_SECRET` và `REFRESH_SECRET` trong `apps/backend/.env` khác nhau và mỗi biến có độ dài **tối thiểu 32 ký tự** và có biến `SUPPORTED_PROVIDERS=openrouter,openai,anthropic`.
 3. Khởi động Backend:
    ```powershell
    cd apps/backend

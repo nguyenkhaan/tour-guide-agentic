@@ -52,7 +52,11 @@ beforeAll(async () => {
     ["run", "uvicorn", "src.app:app", "--host", "127.0.0.1", "--port", String(port)],
     {
       cwd: resolve(import.meta.dir, "../../backend"),
-      env: { ...process.env, JWT_SECRET: "integration-test-secret-with-at-least-32-bytes" },
+      env: {
+        ...process.env,
+        ACCESS_SECRET: "integration-access-signing-material-at-least-32-bytes",
+        REFRESH_SECRET: "integration-refresh-signing-material-at-least-32-bytes"
+      },
       stdio: "pipe"
     }
   );

@@ -1,0 +1,121 @@
+import { CalendarDays, ChevronLeft, ChevronRight, Search, X } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Modal, Pressable, Text, TextInput, View } from "react-native";
+
+import { tokens } from "../../theme/tokens";
+import { styles } from "./CalendarView.styles";
+
+type CalendarViewProps = {
+  label: string;
+  value: string;
+  onSelect: (value: string) => void;
+};
+
+const weekdayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const monthFormatter = new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" });
+
+export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
+  const selected = parseDate(value);
+  const [visible, setVisible] = useState(false);
+  const [displayedMonth, setDisplayedMonth] = useState(() => selected ?? new Date());
+  const [monthInput, setMonthInput] = useState(String(displayedMonth.getMonth() + 1));
+  const [yearInput, setYearInput] = useState(String(displayedMonth.getFullYear()));
+  const [jumpError, setJumpError] = useState<string | null>(null);
+  const days = useMemo(() => calendarDays(displayedMonth), [displayedMonth]);
+
+  useEffect(() => {
+    setMonthInput(String(displayedMonth.getMonth() + 1));
+    setYearInput(String(displayedMonth.getFullYear()));
+  }, [displayedMonth]);
+
+  const open = () => {
+    setDisplayedMonth(selected ?? new Date());
+    setVisible(true);
+  };
+  const jumpToMonth = () => {
+    const month = Number(monthInput);
+    const year = Number(yearInput);
+    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > 2100) {
+      setJumpError("Nhập tháng từ 1–12 và năm từ 1900–2100.");
+      return;
+    }
+    setJumpError(null);
+    setDisplayedMonth(new Date(year, month - 1, 1));
+  };
+  const choose = (date: Date) => {
+    onSelect(formatDate(date));
+    setVisible(false);
+  };
+
+  return (
+    <>
+      <Pressable accessibilityLabel={`Mở lịch ${label}`} accessibilityRole="button" onPress={open} style={styles.trigger}>
+        <CalendarDays color={tokens.color.primary} size={21} strokeWidth={2} />
+      </Pressable>
+      <Modal animationType="slide" onRequestClose={() => setVisible(false)} transparent visible={visible}>
+        <Pressable accessibilityLabel="Đóng lịch khi bấm bên ngoài" onPress={() => setVisible(false)} style={styles.overlay}>
+          <Pressable accessibilityLabel={`Chọn ${label}`} accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Chọn {label.toLocaleLowerCase("vi")}</Text>
+              <Pressable accessibilityLabel="Đóng lịch" accessibilityRole="button" onPress={() => setVisible(false)} style={styles.closeButton}><X color={tokens.color.text} size={22} /></Pressable>
+            </View>
+            <View style={styles.monthControls}>
+              <MonthButton direction="previous" onPress={() => setDisplayedMonth((month) => addMonths(month, -1))} />
+              <Text style={styles.monthLabel}>{capitalizeMonth(monthFormatter.format(displayedMonth))}</Text>
+              <MonthButton direction="next" onPress={() => setDisplayedMonth((month) => addMonths(month, 1))} />
+            </View>
+            <View style={styles.jumpControls}>
+              <View style={styles.jumpField}><Text style={styles.jumpLabel}>Tháng</Text><TextInput accessibilityLabel="Nhập tháng" keyboardType="number-pad" maxLength={2} onChangeText={setMonthInput} style={styles.jumpInput} value={monthInput} /></View>
+              <View style={styles.jumpField}><Text style={styles.jumpLabel}>Năm</Text><TextInput accessibilityLabel="Nhập năm" keyboardType="number-pad" maxLength={4} onChangeText={setYearInput} style={styles.jumpInput} value={yearInput} /></View>
+              <Pressable accessibilityLabel="Xem lịch theo tháng năm" accessibilityRole="button" onPress={jumpToMonth} style={styles.jumpButton}><Search color={tokens.color.white} size={18} /><Text style={styles.jumpButtonLabel}>Xem lịch</Text></Pressable>
+            </View>
+            {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>{jumpError}</Text> : null}
+            <View style={styles.grid}>{weekdayLabels.map((day) => <Text key={day} style={styles.weekday}>{day}</Text>)}{days.map((date, index) => <DayButton date={date} key={`${date?.toISOString() ?? "blank"}-${index}`} onSelect={choose} selected={sameDay(date, selected)} />)}</View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+function MonthButton({ direction, onPress }: { direction: "previous" | "next"; onPress: () => void }) {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  return <Pressable accessibilityLabel={direction === "previous" ? "Tháng trước" : "Tháng sau"} accessibilityRole="button" onPress={onPress} style={styles.monthButton}><Icon color={tokens.color.primary} size={22} /></Pressable>;
+}
+
+function DayButton({ date, selected, onSelect }: { date: Date | null; selected: boolean; onSelect: (date: Date) => void }) {
+  if (!date) return <View style={styles.day} />;
+  return <Pressable accessibilityLabel={formatDate(date)} accessibilityRole="button" onPress={() => onSelect(date)} style={[styles.day, selected && styles.daySelected]}><Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{date.getDate()}</Text></Pressable>;
+}
+
+function parseDate(value: string): Date | null {
+  const [day, month, year] = value.split("/").map(Number);
+  if (!day || !month || !year) return null;
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day ? parsed : null;
+}
+
+function formatDate(date: Date): string {
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+}
+
+function calendarDays(month: Date): Array<Date | null> {
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const firstWeekday = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const length = new Date(year, monthIndex + 1, 0).getDate();
+  const dates = [...Array<Date | null>(firstWeekday).fill(null), ...Array.from({ length }, (_, index) => new Date(year, monthIndex, index + 1))];
+  return [...dates, ...Array<Date | null>(42 - dates.length).fill(null)];
+}
+
+function addMonths(month: Date, amount: number): Date {
+  return new Date(month.getFullYear(), month.getMonth() + amount, 1);
+}
+
+function sameDay(left: Date | null, right: Date | null): boolean {
+  return Boolean(left && right && left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate());
+}
+
+function capitalizeMonth(value: string): string {
+  return `${value.charAt(0).toLocaleUpperCase("vi")}${value.slice(1)}`;
+}

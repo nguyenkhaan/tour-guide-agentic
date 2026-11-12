@@ -25,7 +25,7 @@ cp .env.example .env
 Các biến quan trọng:
 - `DATABASE_URL`: Connection string Supabase Postgres (session mode port 5432 hoặc pooler mode port 6543 với `?pgbouncer=true`).
 - `TEST_DATABASE_URL`: Connection string cô lập trỏ tới schema `integration_test` (mật khẩu `app_test_role` dùng chung cho cả nhóm; `scripts/setup_test_db.py` chỉ sinh mới khi chưa có giá trị hoặc khi chạy với `--rotate-password`).
-- `JWT_SECRET`: Chuỗi bí mật ngẫu nhiên tối thiểu 32 ký tự dùng để ký và xác thực JWT.
+- `ACCESS_SECRET` và `REFRESH_SECRET`: Hai chuỗi bí mật ngẫu nhiên khác nhau, mỗi chuỗi tối thiểu 32 ký tự, lần lượt dùng để ký/xác thực access token và refresh token JWT.
 - `QDRANT_URL` và `QDRANT_API_KEY`: Thông tin kết nối Qdrant Cloud Free cluster.
 
 > **Lưu ý bảo mật:** File `.env` không bao giờ được commit vào Git. Script `scripts/check-secrets.sh` sẽ từ chối bất kỳ commit nào chứa `.env` hoặc API key.
@@ -106,7 +106,7 @@ Tất cả các lệnh dưới đây đã được kiểm chứng chạy thành 
 | | Kiểm tra linter | `cd apps/backend && uv run --locked ruff check .` |
 | | Tự động sửa linter (lint fix) | `cd apps/backend && uv run --locked ruff check --fix .` |
 | | Kiểm tra kiểu dữ liệu (type check) | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
-| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph tests.test_rag_preparation tests.test_narration` |
+| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_auth_jwt_flow tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph tests.test_itinerary_validator tests.test_profile_api tests.test_conversation_api tests.test_media_api tests.test_community_ops_api tests.test_community_ops_contract tests.test_trip_state_dto tests.test_trip_workflow_limits tests.test_trip_workflow_graph tests.test_trip_workflow_service tests.test_trip_profile_workflow tests.test_rag_preparation tests.test_context_compaction tests.test_narration` |
 | | Integration test (Supabase isolation) | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | | Preview corpus UC-03 từ root | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |

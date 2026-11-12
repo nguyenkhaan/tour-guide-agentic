@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
+from time import perf_counter
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -17,6 +18,7 @@ from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.harness.contract import HarnessResult
 from src.agentic.workflows.harness.nodes.generate_result import create_generate_result_node
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
@@ -31,9 +33,10 @@ class HarnessResources:
 
 
 class HarnessWorkflow:
-    def __init__(self, graph: Any, context: AuthenticatedRunContext) -> None:
+    def __init__(self, graph: Any, context: AuthenticatedRunContext, trace: TraceRecorder) -> None:
         self._graph = graph
         self._context = context
+        self._trace = trace
 
     async def run(
         self,
@@ -42,11 +45,36 @@ class HarnessWorkflow:
     ) -> HarnessResult:
         if self._context.destination_id is None:
             raise ToolError("invalid_data", "harness")
-        state = await self._graph.ainvoke(
-            {
-                "skill_name": skill_name,
-                "forecast_date": forecast_date.isoformat(),
-            }
+        started = perf_counter()
+        try:
+            state = await self._graph.ainvoke(
+                {
+                    "skill_name": skill_name,
+                    "forecast_date": forecast_date.isoformat(),
+                }
+            )
+        except ToolError as error:
+            await self._trace.record(
+                node="harness_result",
+                event_type="workflow_step",
+                started=started,
+                status="error",
+                metadata={
+                    "action": "preliminary_result",
+                    "code": error.code,
+                    "retryable": error.retryable,
+                },
+            )
+            raise
+        await self._trace.record(
+            node="harness_result",
+            event_type="workflow_step",
+            started=started,
+            status="success",
+            metadata={
+                "action": "preliminary_result",
+                "data_status": "requires_planner_validation",
+            },
         )
         return HarnessResult(
             destination_id=self._context.destination_id,
@@ -63,14 +91,55 @@ def build_harness_workflow(
 ) -> HarnessWorkflow:
     runner = SkillRunner(runtime.context, skills, runtime.trace)
     graph = StateGraph(HarnessState)
-    graph.add_node("load_skill", create_load_skill_node(runner))
-    graph.add_node("prepare_facts", create_prepare_facts_node(runtime, tools, runner))
-    graph.add_node("generate_result", create_generate_result_node(runtime))
+
+    def traced_node(name: str, predecessor: str, operation: Any) -> Any:
+        async def invoke(state: HarnessState) -> dict[str, object]:
+            started = perf_counter()
+            await runtime.trace.record(
+                node=name,
+                event_type="workflow_step",
+                started=started,
+                status="success",
+                metadata={"action": "edge", "source": predecessor},
+            )
+            try:
+                result = await operation(state)
+            except ToolError as error:
+                await runtime.trace.record(
+                    node=name,
+                    event_type="workflow_step",
+                    started=started,
+                    status="error",
+                    metadata={"action": "node", "code": error.code},
+                )
+                raise
+            await runtime.trace.record(
+                node=name,
+                event_type="workflow_step",
+                started=started,
+                status="success",
+                metadata={"action": "node"},
+            )
+            return result
+
+        return invoke
+
+    graph.add_node("load_skill", traced_node("load_skill", "START", create_load_skill_node(runner)))
+    graph.add_node(
+        "prepare_facts",
+        traced_node(
+            "prepare_facts", "load_skill", create_prepare_facts_node(runtime, tools, runner)
+        ),
+    )
+    graph.add_node(
+        "generate_result",
+        traced_node("generate_result", "prepare_facts", create_generate_result_node(runtime)),
+    )
     graph.add_edge(START, "load_skill")
     graph.add_edge("load_skill", "prepare_facts")
     graph.add_edge("prepare_facts", "generate_result")
     graph.add_edge("generate_result", END)
-    return HarnessWorkflow(graph.compile(), runtime.context)
+    return HarnessWorkflow(graph.compile(), runtime.context, runtime.trace)
 
 
 @lru_cache(maxsize=1)

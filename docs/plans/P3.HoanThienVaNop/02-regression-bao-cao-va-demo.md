@@ -51,6 +51,9 @@
 - [ ] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
 - [ ] Chạy E2E community/operation tối thiểu theo role và xác nhận `audit_access_logs` được ghi.
 - [ ] Đối chiếu đủ 18 bảng trong `docs/DATABASE.txt`: bảng có phase owner, migration/model, permission test và endpoint hoặc lý do nội bộ không public.
+- [ ] Dùng `docs/design/application-api-matrix.md` làm danh mục kiểm: từng API đã duyệt có DTO/OpenAPI/generated client không drift, test permission và E2E theo phase; không tính route chỉ đăng ký hoặc DDL/model là bằng chứng E2E.
+- [ ] Đối chiếu `docs/design/database.md` §1.1 với migration thực tế trên shared Supabase: 18 bảng, FK owner/destination, retention đã duyệt, kết quả up/down/re-up trên schema cô lập và test quyền.
+- [ ] Ghi media binary là blocker nếu chưa có quyết định provider/quyền object/retention; xác nhận `POST /api/media` và `GET /api/media/{media_file_id}` vẫn trả capability unavailable cho request hợp lệ, không tuyên bố E2E upload/download thành công.
 
 ## PS3.2.4 — QA: chạy regression eval
 

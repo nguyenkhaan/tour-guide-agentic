@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
 from src.error_models import ErrorEnvelope
-from src.modules.auth.auth_service import get_authenticated_subject
+from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip_profile.trip_profile_dto import (
     CreateTripProfileRequest,
     TripProfileResponse,
@@ -36,17 +36,17 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 )
 async def create_trip_profile(
     body: CreateTripProfileRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TripProfileResponse:
-    return await TripProfileService(db).create(body, subject)
+    return await TripProfileService(db).create(body, current_user.user_id)
 
 
 @router.patch("/{trip_id}/profile", response_model=TripProfileResponse, responses=ERROR_RESPONSES)
 async def update_trip_profile(
     trip_id: UUID,
     body: UpdateTripProfileRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TripProfileResponse:
-    return await TripProfileService(db).update(trip_id, body, subject)
+    return await TripProfileService(db).update(trip_id, body, current_user.user_id)
