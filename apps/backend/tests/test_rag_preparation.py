@@ -1,0 +1,191 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import httpx
+from langchain_core.documents import Document
+
+from scripts.prepare_corpus import _write_embeddings
+from src.services.destination_registry import DestinationRegistry
+from src.services.rag_corpus import MAX_CHUNK_CHARS, _read_document, load_corpus, split_document
+from src.services.rag_embedding import (
+    BATCH_INTERVAL_SECONDS,
+    BATCH_SIZE,
+    EMBEDDING_MODEL,
+    VECTOR_SIZE,
+    EmbeddingError,
+    GeminiEmbedder,
+)
+
+SYNTHETIC_CREDENTIAL = "unit-test"
+APPROVED_DOCUMENTS = frozenset({"da-lat:doc:ga-da-lat:vi", "nha-trang:doc:chua-long-son:vi"})
+
+
+def example_document() -> Document:
+    return Document(
+        id="da-lat:doc:example:vi",
+        page_content="# Ví dụ\n\nĐây là phần mở đầu.\n\n## Lịch sử\n\nNội dung lịch sử.\n",
+        metadata={"destination_id": "da-lat", "lang": "vi", "title": "Ví dụ"},
+    )
+
+
+class CorpusTests(unittest.TestCase):
+    def test_loads_selected_approved_documents_and_skips_empty_documents(self):
+        registry = DestinationRegistry()
+        selection = APPROVED_DOCUMENTS | {"nha-trang:doc:mi-quang-82:vi"}
+        result = load_corpus(registry, selection)
+
+        self.assertEqual({document.id for document in result.documents}, APPROVED_DOCUMENTS)
+        self.assertEqual(result.skipped["nha-trang/mi-quang-82.vi.md"], "Empty document")
+        self.assertTrue(all("source_url" in document.metadata for document in result.documents))
+
+    def test_team_authored_document_requires_its_own_license(self):
+        url = "https://example.org/travel"
+        sources = {
+            "src:general:example": {
+                "destination_id": "general",
+                "url": url,
+                "license": "Unverified",
+                "status": "approved",
+                "reviewer": "test-reviewer",
+            }
+        }
+        markdown = f"""---
+destination_id: da-lat
+doc_id: da-lat:doc:example:vi
+lang: vi
+title: Ví dụ
+source_id: src:general:example
+source_url: {url}
+license: Unverified
+content_origin: team_authored
+document_license: {{document_license}}
+retrieved_at: 2026-11-11
+status: approved
+---
+Nội dung nhóm biên soạn.
+"""
+        with TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            path = folder / "example.vi.md"
+            path.write_text(markdown.format(document_license="null"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Missing license for team-authored document"):
+                _read_document(path, folder, "da-lat", sources, set())
+            path.write_text(markdown.format(document_license="CC BY 4.0"), encoding="utf-8")
+            document = _read_document(path, folder, "da-lat", sources, set())
+            self.assertEqual(document.metadata["license"], "CC BY 4.0")
+            self.assertEqual(document.metadata["source_license"], "Unverified")
+            self.assertEqual(document.metadata["source_url"], url)
+
+    def test_splits_sections_and_preserves_exact_spans(self):
+        document = example_document()
+        document.page_content += "a" * (MAX_CHUNK_CHARS + 10)
+        document.page_content += "\n\n## Nguồn tham khảo\n\nNguồn không dùng để embed.\n"
+        chunks = split_document(document)
+
+        self.assertEqual(chunks[0].metadata["section"], "Tổng quan")
+        self.assertEqual({chunk.metadata["section"] for chunk in chunks[1:]}, {"Lịch sử"})
+        self.assertGreater(len(chunks), 2)
+        for chunk in chunks:
+            left = chunk.metadata["source_start"]
+            right = chunk.metadata["source_end"]
+            self.assertEqual(chunk.page_content, document.page_content[left:right])
+            self.assertLessEqual(len(chunk.page_content), MAX_CHUNK_CHARS)
+        self.assertEqual(
+            [chunk.id for chunk in chunks], [chunk.id for chunk in split_document(document)]
+        )
+
+
+class EmbeddingTests(unittest.TestCase):
+    def test_sends_separate_inputs_and_validates_vector_shape(self):
+        chunks = split_document(example_document())
+
+        def respond(request):
+            self.assertEqual(request.headers["x-goog-api-key"], SYNTHETIC_CREDENTIAL)
+            self.assertTrue(request.url.path.endswith("/gemini-embedding-2:batchEmbedContents"))
+            requests = json.loads(request.content)["requests"]
+            self.assertEqual(len(requests), len(chunks))
+            for item, chunk in zip(requests, chunks, strict=True):
+                self.assertEqual(item["outputDimensionality"], VECTOR_SIZE)
+                self.assertEqual(
+                    item["content"]["parts"],
+                    [{"text": f"title: Ví dụ | text: {chunk.page_content}"}],
+                )
+            return httpx.Response(
+                200, json={"embeddings": [{"values": [1.0] * VECTOR_SIZE} for _ in requests]}
+            )
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            vectors = GeminiEmbedder(client, SYNTHETIC_CREDENTIAL).embed(chunks)
+        self.assertEqual(len(vectors), len(chunks))
+
+    def test_retries_quota_once_and_redacts_provider_body(self):
+        statuses = iter((429, 429))
+
+        def respond(_request):
+            return httpx.Response(
+                next(statuses), headers={"Retry-After": "27"}, text=SYNTHETIC_CREDENTIAL
+            )
+
+        with (
+            httpx.Client(transport=httpx.MockTransport(respond)) as client,
+            patch("src.services.rag_embedding.sleep") as pause,
+        ):
+            with self.assertRaisesRegex(EmbeddingError, r"^Gemini embedding failed \(HTTP 429\)$"):
+                GeminiEmbedder(client, SYNTHETIC_CREDENTIAL).embed(
+                    split_document(example_document())
+                )
+        pause.assert_called_once_with(27)
+
+    def test_waits_between_batches(self):
+        chunk = split_document(example_document())[0]
+        embedder = GeminiEmbedder(httpx.Client(), SYNTHETIC_CREDENTIAL)
+        with (
+            embedder.client,
+            patch.object(embedder, "_embed_batch", side_effect=lambda batch: [[1.0]] * len(batch)),
+            patch("src.services.rag_embedding.sleep") as pause,
+        ):
+            self.assertEqual(len(embedder.embed([chunk] * (BATCH_SIZE + 1))), BATCH_SIZE + 1)
+        pause.assert_called_once_with(BATCH_INTERVAL_SECONDS)
+
+    def test_rejects_invalid_vector_dimensions(self):
+        def respond(_request):
+            return httpx.Response(200, json={"embeddings": [{"values": [1.0]}]})
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            with self.assertRaisesRegex(EmbeddingError, "vector values are invalid"):
+                GeminiEmbedder(client, SYNTHETIC_CREDENTIAL).embed(
+                    split_document(example_document())[:1]
+                )
+
+
+class EmbeddingExportTests(unittest.TestCase):
+    def test_writes_complete_jsonl_and_preserves_existing_export_on_failure(self):
+        document = example_document()
+        document.metadata.update(
+            doc_id=document.id,
+            source_url="https://example.org/travel",
+            license="CC BY 4.0",
+        )
+        chunks = split_document(document)
+        vectors = [[float(index + 1)] * VECTOR_SIZE for index in range(len(chunks))]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "embeddings.jsonl"
+            _write_embeddings(path, chunks, vectors)
+            original = path.read_text(encoding="utf-8")
+            records = [json.loads(line) for line in original.splitlines()]
+            for record, chunk, vector in zip(records, chunks, vectors, strict=True):
+                self.assertEqual(record["point_id"], chunk.id)
+                self.assertEqual(record["text"], chunk.page_content)
+                self.assertEqual(record["vector"], vector)
+                self.assertEqual(record["embedding_model"], EMBEDDING_MODEL)
+                self.assertEqual(record["vector_size"], VECTOR_SIZE)
+                for key, value in chunk.metadata.items():
+                    self.assertEqual(record[key], value)
+
+            with self.assertRaises(ValueError):
+                _write_embeddings(path, chunks, vectors[:-1])
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            self.assertEqual(list(path.parent.iterdir()), [path])

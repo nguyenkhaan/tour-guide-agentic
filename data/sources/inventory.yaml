@@ -469,6 +469,22 @@ sources:
   - "lon"
   notes: "Trích xuất tên địa danh, lịch sử hình thành và kiến trúc công trình"
 
+- source_id: "src:nha-trang:wiki:thap-ba-ponagar"
+  destination_id: "nha-trang"
+  url: "https://vi.wikipedia.org/wiki/Th%C3%A1p_Po_Nagar"
+  publisher: "Wikipedia contributors"
+  data_type: "culture_history"
+  license: "CC BY-SA 4.0"
+  retrieved_at: "2026-11-11"
+  collector: "nhanhoaitran"
+  reviewer: "nhanhoaitran"
+  status: "approved"
+  extracted_fields:
+  - "name_vi"
+  - "history"
+  - "architecture"
+  notes: "Nguồn tiếng Việt cho tài liệu thap-ba-ponagar.vi.md."
+
 - source_id: "src:nha-trang:wiki:vien-hai-duong-hoc"
   destination_id: "nha-trang"
   url: "https://vi.wikipedia.org/wiki/Vi%E1%BB%87n_H%E1%BA%A3i_d%C6%B0%C6%A1ng_h%E1%BB%8Dc"
@@ -1131,7 +1147,8 @@ sources:
   license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
   retrieved_at: "2026-11-11"
   collector: "nhanhoaitran"
-  status: "needs_review"
+  reviewer: "nhanhoaitran"
+  status: "approved"
   extracted_fields:
   - "currency_code"
   - "currency_exchange_at_banks"
@@ -1145,7 +1162,8 @@ sources:
   license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
   retrieved_at: "2026-11-11"
   collector: "nhanhoaitran"
-  status: "needs_review"
+  reviewer: "nhanhoaitran"
+  status: "approved"
   extracted_fields:
   - "temple_dress"
   - "temple_etiquette"
@@ -1159,7 +1177,8 @@ sources:
   license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
   retrieved_at: "2026-11-11"
   collector: "nhanhoaitran"
-  status: "needs_review"
+  reviewer: "nhanhoaitran"
+  status: "approved"
   extracted_fields:
   - "police_113"
   - "fire_114"
@@ -1174,7 +1193,8 @@ sources:
   license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
   retrieved_at: "2026-11-11"
   collector: "nhanhoaitran"
-  status: "needs_review"
+  reviewer: "nhanhoaitran"
+  status: "approved"
   extracted_fields:
   - "tourist_support_phone"
   - "tourism_hotline"
@@ -1188,7 +1208,8 @@ sources:
   license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
   retrieved_at: "2026-11-11"
   collector: "nhanhoaitran"
-  status: "needs_review"
+  reviewer: "nhanhoaitran"
+  status: "approved"
   extracted_fields:
   - "tourist_support_phone"
   notes: "Trang chính thức của Trung tâm niêm yết số 0947 528 000 để liên hệ hỗ trợ du lịch tại Khánh Hòa."

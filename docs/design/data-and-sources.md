@@ -24,6 +24,8 @@ Mỗi địa điểm có ít nhất 60 tài liệu với cả `vi` và `en`; ph�
 
 Corpus này được FastAPI gửi tới Gemini Embedding 2 và lưu vector/metadata ở Qdrant Cloud theo [D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed). Vì dùng API managed Free Tier, inventory chỉ được chứa nội dung công khai, đã rõ quyền sử dụng; không đưa review thật, tên/liên hệ khách, vị trí lịch sử, thông tin sức khỏe, secret hay dữ liệu nội bộ vào corpus hoặc truy vấn embedding.
 
+Với Markdown do nhóm tự viết, đặt `content_origin: team_authored`. Trong front matter, `license` mô tả nguồn tham khảo và phải khớp inventory. `document_license` ghi giấy phép áp dụng cho phần văn bản do nhóm biên soạn, để `null` trong lúc chưa xác nhận. Loader chỉ nhận bài khi tài liệu và nguồn đã được duyệt và giấy phép của văn bản thuộc danh sách được hỗ trợ. Metadata của chunk dùng `license` cho quyền sử dụng văn bản và `source_license` cho quyền của nguồn tham khảo.
+
 Review du khách là tùy chọn. Nếu dùng để thử prompt injection, viết ít nhất 20 review hư cấu và đánh dấu rõ `synthetic: true`; không đưa chúng thành bằng chứng factual hay nguồn khẳng định di sản.
 
 ## Bảng nguồn và giấy phép

@@ -6,9 +6,11 @@ title: "Hỗ trợ khách du lịch Nha Trang"
 section: "Số liên hệ hỗ trợ du khách"
 source_id: "src:nha-trang:khanhhoa:ho-tro-khach-du-lich"
 source_url: "https://ttdhsdl.khanhhoa.gov.vn/"
-license: "Chưa xác nhận giấy phép mở. Dùng làm nguồn tham khảo dữ kiện công khai để nhóm tự biên soạn tài liệu và dẫn nguồn."
+license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-11"
-status: "needs_review"
+status: "approved"
 ---
 
 # Hỗ trợ khách du lịch Nha Trang

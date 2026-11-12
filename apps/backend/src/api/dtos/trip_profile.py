@@ -5,7 +5,6 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
-from src.services.destination_registry import DestinationRegistry
 
 TripRoute = Literal["plan", "ask_user", "unsupported"]
 TripPace = Literal["relaxed", "moderate", "packed"]
@@ -31,6 +30,8 @@ MAX_TRAVELERS = 6
 
 @lru_cache(maxsize=1)
 def get_enabled_destination_ids() -> frozenset[str]:
+    from src.services.destination_registry import DestinationRegistry
+
     registry = DestinationRegistry()
     return frozenset(item.destination_id for item in registry.catalog())
 
