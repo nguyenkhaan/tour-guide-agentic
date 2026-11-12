@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
-import { ItineraryPlaceholderScreen } from "./src/features/trip/ItineraryPlaceholderScreen";
+import { ItineraryScreen } from "./src/features/trip/ItineraryScreen";
 import { PlanGeneratingScreen } from "./src/features/trip/PlanGeneratingScreen";
 import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
 import { TripProfileSummaryScreen } from "./src/features/trip/TripProfileSummaryScreen";
@@ -49,7 +49,7 @@ function TripNavigator() {
         <Stack.Screen name="TripSuggestions" component={TripSuggestionsScreen} />
         <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
-        <Stack.Screen name="Itinerary" component={ItineraryPlaceholderScreen} />
+        <Stack.Screen name="Itinerary" component={ItineraryScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

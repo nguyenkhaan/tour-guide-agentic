@@ -1,3 +1,5 @@
+import type { ItineraryScenarioId } from "../features/trip/models/itineraryContracts";
+
 export type RootStackParamList = {
   CreateTrip: undefined;
   TripBasic: undefined;
@@ -5,5 +7,10 @@ export type RootStackParamList = {
   TripSuggestions: undefined;
   TripProfileSummary: undefined;
   PlanGenerating: undefined;
-  Itinerary: undefined;
+  Itinerary:
+    | {
+        scenario?: ItineraryScenarioId;
+        initialTab?: "timeline" | "map";
+      }
+    | undefined;
 };

@@ -1,0 +1,180 @@
+import { StyleSheet } from "react-native";
+import { tokens } from "../../theme/tokens";
+
+export const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#F7F7FA"
+  },
+  topNav: {
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+    gap: 10
+  },
+  navHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8
+  },
+  backButton: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: "#F3F4F6"
+  },
+  navTitles: {
+    flex: 1,
+    alignItems: "center"
+  },
+  destinationTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#111527"
+  },
+  dateSubtitle: {
+    fontSize: 12,
+    color: "#687087",
+    marginTop: 1
+  },
+  scenarioButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#F2F4FC",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#D9DDEC"
+  },
+  scenarioButtonText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
+  modeToggleRow: {
+    flexDirection: "row",
+    backgroundColor: "#F3F4F6",
+    borderRadius: 10,
+    padding: 3
+  },
+  modeTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 7,
+    borderRadius: 8
+  },
+  activeModeTab: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2
+  },
+  modeTabText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#4B5563"
+  },
+  activeModeTabText: {
+    color: tokens.color.primary,
+    fontWeight: "700"
+  },
+  scrollBody: {
+    flex: 1
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 16
+  },
+  dayOverviewCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    gap: 6
+  },
+  dayOverviewTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  dayThemeText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#111527"
+  },
+  dayMetricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12
+  },
+  dayMetricItem: {
+    fontSize: 12,
+    color: "#687087"
+  },
+  slotsList: {
+    gap: 8
+  },
+  scenarioModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    padding: 20
+  },
+  scenarioModalBackdrop: {
+    ...StyleSheet.absoluteFill
+  },
+  scenarioModalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    gap: 12,
+    maxHeight: "80%"
+  },
+  scenarioModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  scenarioModalTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#111527"
+  },
+  scenarioItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginBottom: 8,
+    gap: 2
+  },
+  activeScenarioItem: {
+    backgroundColor: "#F2F4FC",
+    borderColor: tokens.color.primary
+  },
+  scenarioItemLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#111527"
+  },
+  activeScenarioItemLabel: {
+    color: tokens.color.primary
+  },
+  scenarioItemDesc: {
+    fontSize: 12,
+    color: "#687087"
+  }
+});
