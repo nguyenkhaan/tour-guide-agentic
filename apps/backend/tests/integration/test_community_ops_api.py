@@ -49,6 +49,8 @@ class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             "src.modules.auth.auth_service.get_settings", return_value=settings
         )
         self.settings_patch.start()
+        self.middleware_settings_patch = patch("src.app.get_settings", return_value=settings)
+        self.middleware_settings_patch.start()
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
@@ -56,6 +58,7 @@ class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
 
     async def asyncTearDown(self) -> None:
         await self.client.aclose()
+        self.middleware_settings_patch.stop()
         self.settings_patch.stop()
         await super().asyncTearDown()
 

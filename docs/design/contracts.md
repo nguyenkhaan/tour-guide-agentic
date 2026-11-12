@@ -8,7 +8,13 @@
 
 Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, model provider, Gemini Embedding, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.
 
+Danh mục endpoint, trạng thái hiện có/dự kiến, phase sở hữu và bằng chứng tương ứng nằm tại [ma trận API application](application-api-matrix.md); quyền/FK/retention của 18 bảng nằm tại [sổ cái schema](database.md#11-sổ-cái-18-bảng-và-phase-chịu-trách-nhiệm).
+
 Các route deterministic như register/login/refresh/logout, profile/config CRUD, xem lịch sử, privacy/delete và audit/operation phù hợp đi thẳng từ router tới service. Các route cần agent/model gọi LangGraph qua workflow facade trong backend, rồi chuyển graph result thành response DTO; không trả raw graph state hoặc SQLAlchemy model ra HTTP.
+
+Auth P1.3 dùng `POST /api/auth/register`, `/login`, `/refresh`, `/logout` và `GET /api/auth/session`. Register/login trả access JWT HS256 sống 15 phút cùng refresh token ngẫu nhiên; chỉ hash refresh token và hash scrypt của mật khẩu được lưu trong PostgreSQL. Refresh token sống 7 ngày, rotate thành session mới; dùng lại token đã revoke sẽ thu hồi các session còn active của user. Logout yêu cầu Bearer JWT và refresh token để thu hồi session tương ứng. Middleware xác thực JWT trước các route `/api` cần đăng nhập; các route admin/operator/moderation tiếp tục dùng dependency role đọc role hiện tại từ database. `JWT_SECRET` phải được cấu hình phía backend.
+
+Login dùng advisory transaction lock và audit log để giới hạn 5 lần thất bại trong 15 phút cho mỗi email; lần bị chặn trả `429` theo error envelope D-17. Audit chỉ giữ fingerprint HMAC bằng `JWT_SECRET`, user ID nếu đã xác định và trạng thái `allowed`/`denied`; không giữ email, password hoặc token thô.
 
 Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC được định nghĩa và khóa trong phase triển khai endpoint tương ứng; P1.1 chỉ khóa các contract nền dưới đây.
 

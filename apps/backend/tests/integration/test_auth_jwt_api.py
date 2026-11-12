@@ -1,0 +1,182 @@
+"""JWT auth over HTTP against the isolated Supabase test schema."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
+
+import httpx
+import jwt
+from sqlalchemy import text
+
+from src.app import app
+from src.core.setting import get_settings
+from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+
+TEST_JWT_SECRET = "synthetic-jwt-key-for-isolated-auth-api-tests-only"
+
+
+class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        assert self.test_engine is not None
+        async with self.test_engine.connect() as conn:
+            await self._verify_schema_safety(conn)
+            await conn.execute(text("TRUNCATE TABLE integration_test.audit_access_logs"))
+            await conn.commit()
+        settings = replace(get_settings(), jwt_secret=TEST_JWT_SECRET, app_env="production")
+        self.patches = [
+            patch("src.app.get_settings", return_value=settings),
+            patch("src.app.get_engine", return_value=self.test_engine),
+            patch("src.modules.auth.auth_service.get_settings", return_value=settings),
+        ]
+        for item in self.patches:
+            item.start()
+        self.client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        )
+
+    async def asyncTearDown(self) -> None:
+        await self.client.aclose()
+        for item in reversed(self.patches):
+            item.stop()
+        await super().asyncTearDown()
+
+    @staticmethod
+    def headers(access_token: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {access_token}"}
+
+    async def register(self, email: str) -> dict:
+        response = await self.client.post(
+            "/api/auth/register",
+            json={"email": email, "password": "synthetic-password-123"},
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    async def test_register_login_refresh_logout_and_replay(self) -> None:
+        registered = await self.register("jwt-a@example.test")
+        headers = self.headers(registered["access_token"])
+        session = await self.client.get("/api/auth/session", headers=headers)
+        self.assertEqual(session.status_code, 200, session.text)
+        self.assertEqual(
+            session.json()["user_id"],
+            jwt.decode(registered["access_token"], TEST_JWT_SECRET, algorithms=["HS256"])["sub"],
+        )
+
+        wrong = await self.client.post(
+            "/api/auth/login",
+            json={"email": "jwt-a@example.test", "password": "wrong-password-123"},
+        )
+        self.assertEqual(wrong.status_code, 401)
+        login = await self.client.post(
+            "/api/auth/login",
+            json={"email": "jwt-a@example.test", "password": "synthetic-password-123"},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        logged_in = login.json()
+        refreshed = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": logged_in["refresh_token"]}
+        )
+        self.assertEqual(refreshed.status_code, 200, refreshed.text)
+        rotated = refreshed.json()
+        self.assertNotEqual(rotated["refresh_token"], logged_in["refresh_token"])
+        self.assertEqual(
+            (
+                await self.client.get(
+                    "/api/auth/session", headers=self.headers(logged_in["access_token"])
+                )
+            ).status_code,
+            401,
+        )
+        logout = await self.client.post(
+            "/api/auth/logout",
+            headers=headers,
+            json={"refresh_token": registered["refresh_token"]},
+        )
+        self.assertEqual(logout.status_code, 204, logout.text)
+        self.assertEqual(
+            (await self.client.get("/api/auth/session", headers=headers)).status_code, 401
+        )
+        replay = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": logged_in["refresh_token"]}
+        )
+        self.assertEqual(replay.status_code, 401)
+        self.assertEqual(
+            (
+                await self.client.get(
+                    "/api/auth/session", headers=self.headers(rotated["access_token"])
+                )
+            ).status_code,
+            401,
+        )
+
+    async def test_role_status_owner_expiry_and_legacy_token(self) -> None:
+        user_a = await self.register("jwt-a@example.test")
+        user_b = await self.register("jwt-b@example.test")
+        a_headers = self.headers(user_a["access_token"])
+        b_headers = self.headers(user_b["access_token"])
+        a_profile = await self.client.get("/api/profile", headers=a_headers)
+        b_profile = await self.client.get("/api/profile", headers=b_headers)
+        self.assertEqual(a_profile.status_code, 200, a_profile.text)
+        self.assertEqual(b_profile.status_code, 200, b_profile.text)
+        changed = await self.client.patch(
+            "/api/profile", headers=a_headers, json={"display_name": "User A"}
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(changed.json()["display_name"], "User A")
+        unchanged = await self.client.get("/api/profile", headers=b_headers)
+        self.assertIsNone(unchanged.json()["display_name"])
+        self.assertEqual(
+            (await self.client.get("/api/admin/configs", headers=a_headers)).status_code, 403
+        )
+
+        a_id = jwt.decode(user_a["access_token"], TEST_JWT_SECRET, algorithms=["HS256"])["sub"]
+        legacy = jwt.encode({"sub": a_id}, TEST_JWT_SECRET, algorithm="HS256")
+        expired = jwt.encode(
+            {"sub": a_id, "exp": datetime.now(UTC) - timedelta(seconds=1)},
+            TEST_JWT_SECRET,
+            algorithm="HS256",
+        )
+        for token in (legacy, expired, "malformed.jwt"):
+            response = await self.client.get("/api/profile", headers=self.headers(token))
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as db:
+            await db.execute(
+                text("UPDATE users SET status = 'disabled' WHERE user_id = :uid"),
+                {"uid": a_id},
+            )
+            await db.commit()
+        self.assertEqual(
+            (await self.client.get("/api/profile", headers=a_headers)).status_code, 401
+        )
+        self.assertEqual(
+            (await self.client.get("/api/profile", headers=b_headers)).status_code, 200
+        )
+
+    async def test_login_rate_limit_is_persisted_without_raw_email(self) -> None:
+        await self.register("jwt-rate@example.test")
+        payload = {"email": "jwt-rate@example.test", "password": "wrong-password-123"}
+        for _ in range(5):
+            response = await self.client.post("/api/auth/login", json=payload)
+            self.assertEqual(response.status_code, 401, response.text)
+        locked = await self.client.post(
+            "/api/auth/login",
+            json={"email": payload["email"], "password": "synthetic-password-123"},
+        )
+        self.assertEqual(locked.status_code, 429, locked.text)
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as db:
+            resources = (
+                (
+                    await db.execute(
+                        text("SELECT resource_id FROM audit_access_logs WHERE action = 'login'")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        self.assertEqual(len(resources), 6)
+        self.assertTrue(all("@" not in resource for resource in resources))
