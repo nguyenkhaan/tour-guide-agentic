@@ -233,7 +233,8 @@ class MediaDtoAndOpenApiTests(unittest.TestCase):
 class StorageServiceUnitTests(unittest.TestCase):
     def _storage_settings(self, *, provider: str = "minio", region: str = "us-east-1") -> Settings:
         return Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -668,7 +669,8 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
 
     def test_ac3_s3_storage_operations_validation_redaction_and_factory(self) -> None:
         base_settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -763,7 +765,8 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
 
         # Incomplete settings fail closed without leaking secrets
         incomplete = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -802,7 +805,8 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
 
         # Unsupported provider raises StorageServiceError and maps to HTTP 503 via dependency
         bad_provider = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -834,8 +838,7 @@ class IndependentMediaBoundaryAndSecurityTests(unittest.TestCase):
     """Black-box boundary, auth, ownership spoofing, and rollback HTTP tests."""
 
     def setUp(self) -> None:
-        self.prev_jwt = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
+        use_synthetic_auth(self)
         self.fake_db = _InMemoryMediaAsyncSession()
         self.fake_storage = InMemoryStorageService()
 
@@ -855,16 +858,10 @@ class IndependentMediaBoundaryAndSecurityTests(unittest.TestCase):
     def tearDown(self) -> None:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_storage_service, None)
-        if self.prev_jwt is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self.prev_jwt
 
     def _headers(self, subject: str, *, expired: bool = False) -> dict[str, str]:
-        claims: dict[str, Any] = {"sub": subject}
-        if expired:
-            claims["exp"] = int((datetime.now(UTC) - timedelta(minutes=5)).timestamp())
-        token = jwt.encode(claims, SYNTHETIC_JWT_KEY, algorithm="HS256")
+        lifetime = timedelta(minutes=-5) if expired else timedelta(minutes=5)
+        token = make_access_token(subject, lifetime=lifetime)
         return {"Authorization": f"Bearer {token}"}
 
     def test_auth_rejects_expired_non_bearer_missing_and_whitespace_subjects(self) -> None:
@@ -882,7 +879,7 @@ class IndependentMediaBoundaryAndSecurityTests(unittest.TestCase):
         )
         self.assertEqual(basic_resp.status_code, 401)
 
-        no_sub = jwt.encode({"role": "user"}, SYNTHETIC_JWT_KEY, algorithm="HS256")
+        no_sub = make_access_token("", sub=None)
         no_sub_resp = self.client.get(
             f"/api/media/{uuid4()}",
             headers={"Authorization": f"Bearer {no_sub}"},
