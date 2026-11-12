@@ -71,6 +71,8 @@ FastAPI là cổng duy nhất cho mobile và sở hữu contract HTTP, auth/sess
 
 LangGraph chạy như một module nội bộ của cùng backend tại `apps/backend/src/agentic/`. Graph nằm trong `workflows/`, state schema trong `state/`, tool trong `tools/`, skill trong `skills/`, trace trong `trace/` và lớp model LangChain trong `model/`. Node nhận context đã xác thực và các interface service/tool được cấp rõ; node không tự tạo database session global, không vượt permission và không commit một phần state trong lúc chờ người dùng.
 
+Checkpoint của graph được lưu ở mức ứng dụng trong `trip_states.state_json` (DTO `TripState`), không dùng checkpointer Postgres của LangGraph. Graph điều phối trip (`agentic/workflows/trip/`) chỉ biết Protocol `CheckpointStore`; FastAPI cài đặt nó bằng `TripService.update_trip_state` (lọc owner/destination, compare-and-swap `version`, mỗi lần lưu là một transaction ngắn). Dừng chờ người dùng nghĩa là graph kết thúc với `pending_decision` đã lưu; resume đọc lại checkpoint và trả đúng quyết định đang chờ. Trace event của một run được buffer và ghi sau khi graph kết thúc để không giữ transaction qua model/tool call.
+
 Không tạo top-level `ai/` hoặc deploy AI service riêng trong phạm vi hiện tại. Tách service sẽ tạo thêm trust boundary, xác thực service-to-service, distributed transaction, deployment và trace correlation mà dự án chưa cần. Chỉ xem xét tách sau một quyết định mới ghi rõ lý do vận hành và các contract này.
 
 ## Các luồng quan trọng

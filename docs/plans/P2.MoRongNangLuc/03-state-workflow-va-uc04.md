@@ -34,16 +34,21 @@
 
 ## PS2.3.2 — Backend: dựng LangGraph có checkpoint
 
-- [ ] Ghép các graph UC-01/02/03 đã có vào graph điều phối trip; định nghĩa node incident, approval và response còn thiếu.
-- [ ] Định nghĩa state dùng các contract hiện có, không tạo schema song song khác tên.
-- [ ] Giữ `destination_id` bất biến trong một trip và truyền nó vào mọi node/tool/cache/trace.
-- [ ] Thêm giới hạn hai lần sửa schema, bốn vòng planner và hai vòng reviewer.
-- [ ] Checkpoint trước/sau node có thể dừng hoặc tạo side effect.
-- [ ] Không giữ database transaction mở trong lúc graph dừng chờ người dùng; commit checkpoint rồi đóng session của request.
-- [ ] Ghi progress event cho node, tool, skill, validation, checkpoint và error.
-- [ ] Thêm integration test cho route UC-01, UC-02, UC-03 và nhánh lỗi.
-- [ ] Xác nhận cuối P2 có hơn ba UC chạy được từ ứng dụng: UC-01, UC-02, UC-03 và UC-04.
-- [ ] Graph được gọi qua workflow service của FastAPI; router không import node trực tiếp và graph không tạo database session riêng.
+- [ ] Ghép các graph UC-01/02/03 đã có vào graph điều phối trip; định nghĩa node incident, approval và response còn thiếu. — Còn lại: graph điều phối `agentic/workflows/trip/` đã ghép UC-01 (intake) và có node `respond`/`resume`; `plan` (UC-02), `narrate` (UC-03), `incident`, `approval` hiện là route trả `unavailable`. Ghép planner khi xong PS2.1.4, narration khi xong PS2.2.4; node incident thuộc PS2.3.3, approval thuộc PS2.3.5.
+- [x] Định nghĩa state dùng các contract hiện có, không tạo schema song song khác tên. (`TripState` trong `src/api/dtos/trip_state.py` cho `state_json`; `TripWorkflowState` trong `src/agentic/state/trip.py` dùng lại `TripState`/`IntakeResult`.)
+- [x] Giữ `destination_id` bất biến trong một trip và truyền nó vào mọi node/tool/cache/trace. (Bất biến hiện được bảo đảm bởi `TripProfileService` (409 khi đổi destination) và điều kiện destination của `TripCheckpointStore`/`update_trip_state`; mọi trace của graph mang `destination_id` từ `AuthenticatedRunContext`. Đối chiếu: node `guard_context` hiện so hai giá trị lấy từ cùng bản ghi trip nên chưa chặn trường hợp thực tế nào — PS2.3.3 phải truyền `destination_id` của request vào `TripWorkflow.run(destination_id=...)` để guard có hiệu lực. Node tool/cache mới phải lấy destination từ `deps.context`.)
+- [x] Thêm giới hạn hai lần sửa schema, bốn vòng planner và hai vòng reviewer. (`agentic/workflows/trip/limits.py`; planner/reviewer khi xây phải gọi `ensure_round_available`.)
+- [ ] Checkpoint trước/sau node có thể dừng hoặc tạo side effect. — Còn lại: đã có `save_checkpoint`/`save_checkpoint_update` + `TripCheckpointStore` (CAS version; 409 → `conflict` → HTTP 409, 404 → HTTP 404, trace vẫn được lưu) và test; chưa có node dừng/side effect nào gọi nó. Node incident (PS2.3.3) và approval/booking (PS2.3.5) phải trả kết quả của `save_checkpoint_update` để `TripWorkflowResult.state_version` là version mới.
+- [x] Không giữ database transaction mở trong lúc graph dừng chờ người dùng; commit checkpoint rồi đóng session của request. (`TripWorkflowService` rollback transaction đọc trước khi chạy graph, buffer trace và commit một lần ở cuối.)
+- [x] Ghi progress event cho node, tool, skill, validation, checkpoint và error. (Node: `workflow_step` qua `traced_node`; checkpoint: `event_type=checkpoint` có `state_version`/`checkpoint_ref`; tool/skill/validation dùng `TraceRecorder` sẵn có.)
+- [ ] Thêm integration test cho route UC-01, UC-02, UC-03 và nhánh lỗi. — Còn lại: UC-01 qua graph được phủ bởi `tests/integration/test_trip_profile_api.py` (cần chạy `./scripts/run-ci.sh --all` để xác nhận); route UC-02/UC-03 mới có unit test trả `unavailable`. Viết integration test khi có graph PS2.1.4/PS2.2.4.
+- [ ] Xác nhận cuối P2 có hơn ba UC chạy được từ ứng dụng: UC-01, UC-02, UC-03 và UC-04. — Còn lại: hiện chỉ UC-01 chạy qua graph điều phối; chờ PS2.1.4 (UC-02), PS2.2.4 (UC-03), PS2.3.3 (UC-04).
+- [x] Graph được gọi qua workflow service của FastAPI; router không import node trực tiếp và graph không tạo database session riêng. (`TripWorkflowService` và `TripProfileService` gọi `create_trip_workflow`; graph chỉ nhận `CheckpointStore`/`TraceRecorder`.)
+
+**Ghi chú đối chiếu PS2.3.2 (chưa sửa có chủ đích, kiểm lại khi làm các task sau):**
+
+- [ ] Mỗi lần chạy UC-01 có thêm 2 trace `workflow_step` (`guard_context`, `intake`) từ graph điều phối. Đây là progress event theo yêu cầu, không phải lỗi. Đối chiếu: chạy `./scripts/run-ci.sh --all` để xác nhận `tests/integration/test_trip_profile_api.py` không đếm cứng số event; cập nhật eval/trace checker UC-01 (PS1.2.6, PS3) nếu có so số lượng event.
+- [ ] Graph điều phối (cũng như intake graph) được `compile()` lại ở mỗi request. Chưa tối ưu vì muốn cache phải truyền dependency request-scoped qua config của LangGraph cho mọi graph cùng lúc. Đối chiếu: xử lý trong đợt tối ưu chung khi có số đo latency (P3 regression), áp dụng đồng thời cho `intake`, `harness` và `trip`.
 
 ## PS2.3.3 — Backend: xây incident replanning UC-04
 
