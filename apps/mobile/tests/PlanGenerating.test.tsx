@@ -20,7 +20,7 @@ const itinerary = {
 } as unknown as ItineraryResponse;
 
 function tripApi(createItinerary: TripApi["createItinerary"]): TripApi {
-  return { getDestinations: jest.fn(), createTripProfile: jest.fn(), updateTripProfile: jest.fn(), createItinerary };
+  return { getDestinations: jest.fn(), createTripProfile: jest.fn(), updateTripProfile: jest.fn(), createTripSuggestions: jest.fn(), createItinerary };
 }
 
 function renderScreen(Screen: React.ComponentType<any>, api: TripApi, draft: Partial<TripDraft>) {

@@ -11,10 +11,13 @@ from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip_profile.trip_profile_dto import (
     CreateTripProfileRequest,
+    CreateTripSuggestionsRequest,
     TripProfileResponse,
+    TripSuggestionsResponse,
     UpdateTripProfileRequest,
 )
 from src.modules.trip_profile.trip_profile_service import TripProfileService
+from src.modules.trip_profile.trip_suggestions_service import TripSuggestionsService
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
@@ -50,3 +53,15 @@ async def update_trip_profile(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TripProfileResponse:
     return await TripProfileService(db).update(trip_id, body, current_user.user_id)
+
+
+@router.post(
+    "/{trip_id}/suggestions", response_model=TripSuggestionsResponse, responses=ERROR_RESPONSES
+)
+async def create_trip_suggestions(
+    trip_id: UUID,
+    body: CreateTripSuggestionsRequest,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TripSuggestionsResponse:
+    return await TripSuggestionsService(db).suggest(trip_id, body, current_user.user_id)

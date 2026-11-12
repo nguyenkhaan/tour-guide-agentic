@@ -52,3 +52,7 @@
 - Khi model timeout hoặc không khả dụng sau khi retry, giữ nguyên phiên bản `trip_states` trước đó (nếu đang `PATCH`), ghi sự kiện lỗi vào `trace_events` và trả HTTP `503` theo `ErrorEnvelope` chuẩn (`{path, timestamp, detail}`).
 - Truy cập `trip_id` của người dùng khác trả `404 Not Found` (cô lập chống dò quét).
 - Bước lập lịch trình (UC-02) chỉ chấp nhận đầu vào khi `profile.route == "plan"` và `destination_id` đã khóa.
+
+## 5. Gợi ý POI cho chuyến đi
+
+Sau khi có trip, client có thể yêu cầu gợi ý POI bằng `POST /api/trips/{trip_id}/suggestions` với `{ "expected_version": <version hiện tại> }`. Backend chỉ trả tối đa ba POI từ nguồn đã duyệt thuộc destination của trip; lý do do model tạo dựa trên dữ kiện được cung cấp, tên và nguồn do backend xác minh. API không tạo lịch trình, không lưu lựa chọn hay thay đổi version. Trạng thái `needs_clarification` tiếp tục sử dụng các câu hỏi từ intake; `unsupported` và `temporarily_unavailable` không chứa gợi ý. Version xung đột nhận `409`, trip không thuộc JWT nhận `404`, dữ liệu/model tạm lỗi nhận `503`. Theo quyết định D-21, màn TRIP-03 hiện chỉ hiển thị câu hỏi làm rõ; tích hợp thẻ gợi ý POI lên màn này cần chốt điều chỉnh quyết định sản phẩm trước.
