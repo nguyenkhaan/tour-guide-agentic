@@ -9,7 +9,7 @@ export const tokens = {
     primaryPressed: "#3345AD",
     primarySoft: "#EEF0FF",
     success: "#087443",
-    warning: "#A55D00",
+    warning: "#ffcc00",
     danger: "#B42318",
     border: "#D9DDEC",
     white: "#FFFFFF"

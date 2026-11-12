@@ -1,6 +1,8 @@
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ChevronLeft } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
+import { styles } from "./FormControls.styles";
 
 type TextFieldProps = TextInputProps & {
   label: string;
@@ -22,7 +24,6 @@ export function TextField({ label, hint, error, ...inputProps }: TextFieldProps)
     </View>
   );
 }
-
 type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void };
 
 export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
@@ -43,24 +44,7 @@ type BackButtonProps = { onPress: () => void; label?: string };
 export function BackButton({ onPress, label = "Quay lại" }: BackButtonProps) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={styles.back}>
-      <Text style={styles.backIcon}>‹</Text>
+      <ChevronLeft color={tokens.color.text} size={28} strokeWidth={2} />
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  back: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
-  backIcon: { color: tokens.color.text, fontSize: 36, fontWeight: "300", lineHeight: 38 },
-  chip: { borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, paddingHorizontal: tokens.spacing.md, paddingVertical: 10 },
-  chipLabel: { color: tokens.color.muted, fontSize: 14 },
-  chipLabelSelected: { color: tokens.color.primary, fontWeight: "600" },
-  chipSelected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft },
-  error: { color: tokens.color.danger, fontSize: 13, marginTop: tokens.spacing.xs },
-  field: { gap: tokens.spacing.xs },
-  hint: { color: tokens.color.muted, fontSize: 13 },
-  input: { borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, fontSize: 16, minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md, paddingVertical: 12 },
-  inputError: { borderColor: tokens.color.danger },
-  label: { color: tokens.color.text, fontSize: 15, fontWeight: "600" },
-  multiline: { minHeight: 112, textAlignVertical: "top" },
-  pressed: { opacity: 0.8 }
-});

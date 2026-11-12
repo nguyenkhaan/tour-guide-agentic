@@ -1,16 +1,18 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Heart, Map, Search, UserRound, type LucideIcon } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
+import { styles } from "./BottomNavigator.styles";
 
 export type FooterTab = "explore" | "saved" | "plan" | "profile";
 
 type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) => void };
 
-const tabs: Array<{ id: FooterTab; icon: string; label: string }> = [
-  { id: "explore", icon: "⌕", label: "Khám phá" },
-  { id: "saved", icon: "♡", label: "Đã lưu" },
-  { id: "plan", icon: "⌘", label: "Kế hoạch" },
-  { id: "profile", icon: "◯", label: "Hồ sơ" }
+const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string }> = [
+  { id: "explore", Icon: Search, label: "Khám phá" },
+  { id: "saved", Icon: Heart, label: "Đã lưu" },
+  { id: "plan", Icon: Map, label: "Kế hoạch" },
+  { id: "profile", Icon: UserRound, label: "Hồ sơ" }
 ];
 
 export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
@@ -26,7 +28,7 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
             onPress={() => onSelect?.(tab.id)}
             style={styles.tab}
           >
-            <Text style={[styles.icon, active && styles.active]}>{tab.icon}</Text>
+            <tab.Icon color={active ? tokens.color.primary : tokens.color.muted} size={23} strokeWidth={1.8} />
             <Text style={[styles.label, active && styles.active]}>{tab.label}</Text>
           </Pressable>
         );
@@ -34,11 +36,3 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  active: { color: tokens.color.primary },
-  container: { backgroundColor: tokens.color.white, borderTopColor: tokens.color.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: "row", minHeight: tokens.size.footer },
-  icon: { color: tokens.color.muted, fontSize: 25, lineHeight: 29 },
-  label: { color: tokens.color.muted, fontSize: 11, fontWeight: "600" },
-  tab: { alignItems: "center", flex: 1, gap: tokens.spacing.xxs, justifyContent: "center" }
-});
