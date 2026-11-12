@@ -20,7 +20,7 @@ Mỗi lần chạy có `run_id`, mỗi chuyến có `trip_id` và `destination_i
 
 Trace UC-02 phải đủ mỗi vòng: tool đã gọi → lịch trình/phiên bản → violation → sửa. Trace UC-06 có thông điệp giữa planner và từng reviewer, verdict và vòng. Trace UC-04 có checkpoint trước/sau, pending decision và resume. Với mọi model provider, lấy usage metadata provider trả về; response không có usage phải ghi `token_source=unavailable`, không tự ước lượng bằng số ký tự. Không ghi toàn bộ prompt hoặc knowledge text nếu chứa dữ liệu cá nhân; cần cấu hình lọc theo loại event.
 
-Trace được lưu trong Supabase Postgres 14 ngày theo D-08, sau đó `pg_cron` xóa cứng. Mỗi event model phải có `model_config_version`; event compaction thêm `tokens_before`, `tokens_after`, `summary_ref` và `state_version`. Event weather/routing ghi `destination_id`, `source`, `cache_at?`, `fallback_used` và `data_status`; không ghi API key hoặc tọa độ chính xác.
+Trace được lưu trong Supabase Postgres 14 ngày theo D-08, sau đó `pg_cron` xóa cứng. Mỗi event model phải có `model_config_version`; event compaction thêm `tokens_before`, `tokens_after`, `summary_ref`, `state_version`, `token_source` (`provider` hoặc `estimated`) và `data_status` (`summary_stored` hoặc `summary_from_checkpoint`). Số token trước khi gọi model chỉ dùng để quyết định compaction nên được phép ước lượng khi provider không có bộ đếm, và luôn mang nhãn `estimated`; usage sau khi gọi model vẫn theo quy tắc trên, không ước lượng. Event weather/routing ghi `destination_id`, `source`, `cache_at?`, `fallback_used` và `data_status`; không ghi API key hoặc tọa độ chính xác.
 
 ## Che dữ liệu và quyền xem
 

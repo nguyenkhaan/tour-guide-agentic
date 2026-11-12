@@ -71,13 +71,14 @@
 
 ## PS2.3.4 — Backend: context compaction
 
-- [ ] Lưu `context_window_tokens` theo model config, không hard-code vào business logic.
-- [ ] Tính `effective_prompt_budget = min(12000, floor(context_window_tokens * 0.60))`.
-- [ ] Compact khi input vượt 75% budget và luôn dành ít nhất 2.000 token cho output.
-- [ ] Tóm tắt đủ năm phần: mục tiêu, ràng buộc, slot đã xong, trạng thái hiện tại, vấn đề mở/bước tiếp theo.
-- [ ] Gắn `trip_id`, `destination_id`, `state_version` và reference cần giữ vào summary.
-- [ ] Nếu summary sai schema/version, bỏ summary và đọc checkpoint gốc.
-- [ ] Ghi token trước/sau, model config và summary reference vào trace.
+- [x] Lưu `context_window_tokens` theo model config, không hard-code vào business logic. (`AGENT_CONTEXT_WINDOW_TOKENS` → `AgentModelConfig.context_window_tokens`; thiếu biến thì `build_context_budget` báo lỗi nêu tên biến.)
+- [x] Tính `effective_prompt_budget = min(12000, floor(context_window_tokens * 0.60))`. (`agentic/runtime/context_budget.py`, tính bằng chia nguyên.)
+- [x] Compact khi input vượt 75% budget và luôn dành ít nhất 2.000 token cho output. (`ContextBudget.must_compact`; reserve = `max(2000, AGENT_MAX_OUTPUT_TOKENS)`; window < 4.998 bị từ chối. Đếm token: `agentic/model/token_counter.py`.)
+- [x] Tóm tắt đủ năm phần: mục tiêu, ràng buộc, slot đã xong, trạng thái hiện tại, vấn đề mở/bước tiếp theo. (`CompactionSummary` trong `agentic/state/compaction.py`, dựng bằng code từ `TripState`, câu cho model viết bằng tiếng Anh.)
+- [x] Gắn `trip_id`, `destination_id`, `state_version` và reference cần giữ vào summary. (Không đưa `approval_id` vào reference.)
+- [x] Nếu summary sai schema/version, bỏ summary và đọc checkpoint gốc. (`resolve_compaction_summary` kiểm schema, trip, destination, version; compaction không ghi `trip_states`.)
+- [x] Ghi token trước/sau, model config và summary reference vào trace. (`event_type=compaction`, có `token_source`, `data_status`; không ghi nội dung summary. Test: `tests/test_context_compaction.py`.)
+- [ ] Gọi `prepare_prompt` trước model call của node incident/planner. — Còn lại: chưa có node nào gửi history dài tới model; gắn khi làm PS2.3.3 (incident) và PS2.1.4 (planner). Case "phiên dài buộc compaction" thuộc eval PS2.3.8.
 
 ## PS2.3.5 — Backend: human approval cho mock booking
 

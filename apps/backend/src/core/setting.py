@@ -67,6 +67,21 @@ def get_non_negative_int_env(key: str, default: int) -> int:
     return value
 
 
+def get_optional_positive_int_env(key: str) -> int | None:
+    """Return a positive integer environment value, or None when it is unset or blank."""
+    raw_value = os.getenv(key, "").strip()
+    if not raw_value:
+        return None
+
+    try:
+        value = int(raw_value)
+    except ValueError as error:
+        raise ValueError(f"Environment variable {key} must be an integer") from error
+    if value <= 0:
+        raise ValueError(f"Environment variable {key} must be greater than zero")
+    return value
+
+
 def get_float_env(key: str, default: float) -> float:
     """Return a floating-point environment value or its default."""
     raw_value = get_env_var(key, str(default))
@@ -142,6 +157,10 @@ AGENT_MAX_OUTPUT_TOKENS: int = get_positive_int_env(
     "AGENT_MAX_OUTPUT_TOKENS",
     1024,
 )
+AGENT_CONTEXT_WINDOW_TOKENS: int | None = get_optional_positive_int_env(
+    "AGENT_CONTEXT_WINDOW_TOKENS",
+)
+
 SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
     provider.strip().lower()
     for provider in get_env_var("SUPPORTED_PROVIDERS").split(",")

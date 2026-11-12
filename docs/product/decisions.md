@@ -167,7 +167,7 @@ Khi chạy thật, `check_restricted_area` chỉ trả `active` và chặn lịc
 
 Với mỗi model config, lưu `context_window_tokens` theo provider và đặt `effective_prompt_budget = min(12000, floor(context_window_tokens * 0.60))`. Trước call, đếm token provider của system prompt, history, retrieved chunks và input mới. Nếu phần input vượt `floor(effective_prompt_budget * 0.75)`, compact trước call; luôn dành ít nhất 2.000 token cho output. Không hard-code context window của model cụ thể vào business logic.
 
-Tóm tắt compaction phải có đúng năm phần của UC-04: mục tiêu, ràng buộc, slot đã xong, trạng thái hiện tại, vấn đề mở/bước tiếp theo; thêm `trip_id`, `destination_id`, `state_version` và citation/reference cần giữ. Ghi token trước/sau, model/config và summary ref vào trace. Nếu summary không qua schema hoặc sai `state_version`, bỏ summary, đọc checkpoint gốc và không commit thay đổi.
+Tóm tắt compaction phải có đúng năm phần của UC-04: mục tiêu, ràng buộc, slot đã xong, trạng thái hiện tại, vấn đề mở/bước tiếp theo; thêm `trip_id`, `destination_id`, `state_version` và citation/reference cần giữ. Context window lấy từ `AGENT_CONTEXT_WINDOW_TOKENS`; thiếu biến thì compaction báo lỗi, không dùng giá trị đoán. Token trước call đếm bằng `get_num_tokens_from_messages` của LangChain với provider có tokenizer (`openai`, `anthropic`); provider khác hoặc bộ đếm lỗi thì ước lượng bảo thủ bằng `count_tokens_approximately` (2,5 ký tự/token) và ghi `token_source=estimated`. Tóm tắt được dựng bằng code từ checkpoint, không gọi model. Ghi token trước/sau, model/config và summary ref vào trace. Nếu summary không qua schema hoặc sai `state_version`, bỏ summary, đọc checkpoint gốc và không commit thay đổi.
 
 ## D-14 — registry địa điểm và cổng công bố
 
