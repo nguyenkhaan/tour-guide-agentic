@@ -1,6 +1,6 @@
 # Kiểm tra planner graph: nháp từ model, dữ kiện từ server/tool, validator và vòng sửa tối đa bốn lần.
 import unittest
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
@@ -310,6 +310,33 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("da-lat:poi:002", _slot_ids(result))
         feedback = str(model.inputs[1][-1].content)
         self.assertIn("outside 08:00-21:00", feedback)
+
+    async def test_timezone_aware_draft_times_become_destination_local(self) -> None:
+        vietnam = timezone(timedelta(hours=7))
+        day = [
+            PlannerDraftStop(
+                poi_id="da-lat:poi:001",
+                start_time=time(8, 30, tzinfo=vietnam),
+                end_time=time(10, 0, tzinfo=vietnam),
+            ),
+            PlannerDraftStop.model_validate(
+                {"poi_id": "da-lat:poi:003", "start_time": "03:30:00Z", "end_time": "05:00:00Z"}
+            ),
+        ]
+        agent, _, _ = _agent([_draft(day, _valid_day(), _valid_day())])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        slots = result.itinerary.days[0].slots
+        self.assertEqual(
+            [(slot.start_time, slot.end_time) for slot in slots],
+            [
+                (time(8, 30), time(10, 0)),
+                (time(10, 30), time(12, 0)),
+            ],
+        )
+        self.assertTrue(all(slot.start_time.tzinfo is None for slot in slots))
+        self.assertEqual(result.planner_rounds, 1)
 
     async def test_plan_marks_weather_unavailable_beyond_forecast_window(self) -> None:
         agent, _, _ = _agent([_draft(*[_valid_day()] * 3)], real_weather=True)

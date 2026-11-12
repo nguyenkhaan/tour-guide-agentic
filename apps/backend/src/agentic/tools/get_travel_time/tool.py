@@ -29,13 +29,14 @@ class TravelTimeTool:
         self._api_key = api_key
         self._clock = clock
         self._cache: dict[tuple[str, str, str, str, str], tuple[float, TravelTimeOutput]] = {}
+        self._coordinate_cache: dict[tuple[str, str], dict[str, tuple[float, float]]] = {}
 
     async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
         try:
             destination = self._destinations.get(request.destination_id)
         except ValueError:
             raise ToolError("not_found", SOURCE) from None
-        coordinates = self._coordinates(request.destination_id)
+        coordinates = self._coordinates(request.destination_id, destination.data_version)
         origin = coordinates.get(request.from_poi_id)
         target = coordinates.get(request.to_poi_id)
         if origin is None or target is None:
@@ -75,7 +76,17 @@ class TravelTimeTool:
         self._cache[key] = (now, output)
         return output
 
-    def _coordinates(self, destination_id: str) -> dict[str, tuple[float, float]]:
+    def _coordinates(
+        self, destination_id: str, data_version: str
+    ) -> dict[str, tuple[float, float]]:
+        cached = self._coordinate_cache.get((destination_id, data_version))
+        if cached is not None:
+            return cached
+        coordinates = self._load_coordinates(destination_id)
+        self._coordinate_cache[(destination_id, data_version)] = coordinates
+        return coordinates
+
+    def _load_coordinates(self, destination_id: str) -> dict[str, tuple[float, float]]:
         try:
             path = self._destinations.data_path(destination_id, "poi_path")
             records = yaml.safe_load(path.read_text(encoding="utf-8"))["pois"]

@@ -36,23 +36,35 @@ export function PlanGeneratingScreen({ navigation }: Props) {
   const [error, setError] = useState<PlanError | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(false);
+  const mounted = useRef(true);
   const trip = draft.trip;
 
   const generate = useCallback(async () => {
     if (!trip) return;
     setError(null);
     setElapsed(0);
+    updateDraft({ planningTripId: trip.trip_id });
     try {
       const itinerary = await tripApi.createItinerary(trip.trip_id, trip.version);
-      updateDraft({ itinerary, trip: { ...trip, version: itinerary.version } });
-      navigation.replace("ItineraryResult");
+      updateDraft({ itinerary, planningTripId: null, trip: { ...trip, version: itinerary.version } });
+      // Left the screen meanwhile: keep the result (summary offers it) without jumping screens.
+      if (mounted.current) navigation.replace("ItineraryResult");
     } catch (caught) {
+      updateDraft({ planningTripId: null });
+      if (!mounted.current) return;
       setError({
         message: errorMessage(caught),
         conflict: caught instanceof ApiClientError && caught.kind === "conflict"
       });
     }
   }, [navigation, trip, tripApi, updateDraft]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (started.current) return;

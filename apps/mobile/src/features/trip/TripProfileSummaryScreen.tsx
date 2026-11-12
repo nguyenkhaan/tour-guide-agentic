@@ -28,6 +28,7 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const trip = draft.trip;
   const profile = trip?.profile;
   const ready = trip?.status === "ready_for_plan";
+  const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
   const unsupported = trip?.status === "unsupported";
   const budgetTotal = profile?.budget_vnd?.total;
   const children = profile?.travelers?.children ?? [];
@@ -56,7 +57,8 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
         <ProfileRow label="Ràng buộc" value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"} />
         <View style={ready ? styles.readyNotice : styles.pendingNotice}>{ready ? <CheckCircle2 color={tokens.color.success} size={20} /> : <CircleAlert color={tokens.color.warning} size={20} />}<Text style={styles.noticeText}>{notice}</Text></View>
         <View style={styles.action}>
-          <AppButton disabled={!ready} label="Tạo lịch trình với AI" onPress={() => navigation.navigate("PlanGenerating")} />
+          {draft.itinerary ? <AppButton label="Xem lịch trình" onPress={() => navigation.navigate("ItineraryResult")} variant="soft" /> : null}
+          <AppButton disabled={!ready || planning} label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"} onPress={() => navigation.navigate("PlanGenerating")} />
           {trip?.status === "clarifying" ? <AppButton label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" /> : null}
           <AppButton label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
         </View>

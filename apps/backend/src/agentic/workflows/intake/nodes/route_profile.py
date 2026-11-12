@@ -52,7 +52,11 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
             if value is not None:
                 values[key] = value
         if structured.travelers is not None:
-            values["travelers"] = structured.travelers.model_dump()
+            extracted_notes = (values.get("travelers") or {}).get("mobility_notes")
+            travelers = structured.travelers.model_dump()
+            if travelers["mobility_notes"] is None:
+                travelers["mobility_notes"] = extracted_notes
+            values["travelers"] = travelers
         values["interests"] = list(dict.fromkeys([*structured.interests, *values["interests"]]))
     return TripProfileExtraction.model_validate(values)
 

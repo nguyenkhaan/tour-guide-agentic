@@ -1,4 +1,5 @@
 # Lập lịch trình UC-02: kiểm owner/version/profile, chạy lệnh plan của graph trip rồi lưu itinerary.
+import logging
 import uuid
 from time import perf_counter
 
@@ -18,6 +19,8 @@ from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
 from src.api.dtos.trip_state import TripState
 from src.modules.trip.trip_service import TripService
+
+logger = logging.getLogger(__name__)
 
 _PLANNER_ERROR_STATUS = {
     "conflict": (http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"),
@@ -82,10 +85,10 @@ class TripPlanningService:
                 destination_id=destination_id,
             )
         except Exception:
-            await self._persist_trace(events, user_id)
+            await self._persist_trace_after_failure(events, user_id)
             raise
         if result.planning is None:
-            await self._persist_trace(events, user_id)
+            await self._persist_trace_after_failure(events, user_id)
             code = result.error.code if result.error is not None else "unavailable"
             status_code, detail = _PLANNER_ERROR_STATUS.get(
                 code, (http_status.HTTP_503_SERVICE_UNAVAILABLE, "Itinerary planner is unavailable")
@@ -124,7 +127,7 @@ class TripPlanningService:
             )
             new_version = updated.version
         except Exception:
-            await self._persist_trace(events, user_id)
+            await self._persist_trace_after_failure(events, user_id)
             raise
         await self._persist_trace(events, user_id)
         return ItineraryResponse(
@@ -138,6 +141,13 @@ class TripPlanningService:
             itinerary=planning.itinerary,
             validation=planning.validation,
         )
+
+    async def _persist_trace_after_failure(self, events: list[TraceEvent], user_id: str) -> None:
+        """Best-effort trace on an error path: never replace the original planner/HTTP error."""
+        try:
+            await self._persist_trace(events, user_id)
+        except Exception:
+            logger.warning("Could not persist planner trace after a failed run", exc_info=True)
 
     async def _persist_trace(self, events: list[TraceEvent], user_id: str) -> None:
         """Write buffered events in their own short transaction, also after a failure."""

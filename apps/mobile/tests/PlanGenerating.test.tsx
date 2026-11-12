@@ -6,6 +6,7 @@ import type { ItineraryResponse, TripApi, TripProfileResponse } from "../src/api
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
 import { PlanGeneratingScreen } from "../src/features/trip/PlanGeneratingScreen";
+import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
 
 const trip = { trip_id: "trip-1", version: 2, status: "ready_for_plan" } as TripProfileResponse;
@@ -24,20 +25,23 @@ function tripApi(createItinerary: TripApi["createItinerary"]): TripApi {
 
 function renderScreen(Screen: React.ComponentType<any>, api: TripApi, draft: Partial<TripDraft>) {
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
-  render(
+  return { navigation, ...renderWith(Screen, api, draft, navigation) };
+}
+
+function renderWith(Screen: React.ComponentType<any>, api: TripApi, draft: Partial<TripDraft>, navigation: object) {
+  return render(
     <AuthProvider tripApi={api}>
       <TripDraftProvider initialDraft={{ ...emptyDraft, ...draft }}>
         <Screen navigation={navigation} route={{ key: "k", name: "x" }} />
       </TripDraftProvider>
     </AuthProvider>
   );
-  return navigation;
 }
 
 describe("PlanGeneratingScreen", () => {
   it("calls createItinerary once with the trip version and opens the result", async () => {
     const createItinerary = jest.fn().mockResolvedValue(itinerary);
-    const navigation = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult"));
     expect(createItinerary).toHaveBeenCalledTimes(1);
@@ -46,7 +50,7 @@ describe("PlanGeneratingScreen", () => {
 
   it("on 409 sends the user back to the profile instead of retrying the stale version", async () => {
     const createItinerary = jest.fn().mockRejectedValue(new ApiClientError("conflict", "Trip version conflict", 409));
-    const navigation = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
 
     expect(await screen.findByText("Hồ sơ đã thay đổi hoặc chưa sẵn sàng để lập lịch.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
@@ -62,7 +66,7 @@ describe("PlanGeneratingScreen", () => {
       .fn()
       .mockRejectedValueOnce(new ApiClientError("unavailable", "down", 503))
       .mockResolvedValueOnce(itinerary);
-    const navigation = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
 
     fireEvent.press(await screen.findByRole("button", { name: "Thử lại" }));
 
@@ -75,6 +79,35 @@ describe("PlanGeneratingScreen", () => {
 
     expect(screen.queryByText(/%$/)).toBeNull();
     expect(screen.getByText(/Đã chờ 0:00/)).toBeTruthy();
+  });
+});
+
+describe("planner run in flight", () => {
+  it("does not navigate when the result arrives after the user left the screen", async () => {
+    let resolve: (value: ItineraryResponse) => void = () => undefined;
+    const createItinerary = jest.fn(() => new Promise<ItineraryResponse>((done) => (resolve = done)));
+    const { navigation, unmount } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
+
+    unmount();
+    resolve(itinerary);
+    await Promise.resolve();
+
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("summary disables planning while a run for this trip is in flight", () => {
+    renderScreen(TripProfileSummaryScreen, tripApi(jest.fn()), { trip, planningTripId: "trip-1" });
+
+    const button = screen.getByRole("button", { name: "Đang tạo lịch trình…" });
+    expect(button.props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("summary offers the finished itinerary", () => {
+    const { navigation } = renderScreen(TripProfileSummaryScreen, tripApi(jest.fn()), { trip, itinerary });
+
+    fireEvent.press(screen.getByRole("button", { name: "Xem lịch trình" }));
+
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryResult");
   });
 });
 

@@ -1,5 +1,7 @@
 # Biến draft thành ItineraryDTO: dữ kiện POI từ dữ liệu, chặng di chuyển từ get_travel_time.
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
@@ -12,6 +14,7 @@ from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
 from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.api.dtos.trip_profile import TripProfile
+from src.services.destination_registry import DestinationRegistry
 
 NODE_NAME = "enrich_slots"
 OUTDOOR_TAGS = frozenset(
@@ -22,6 +25,13 @@ POI_CATALOG_SOURCE = "poi_catalog"
 
 def travel_mode(profile: TripProfile) -> TravelMode:
     return "foot-walking" if profile.transport == "walking" else "driving-car"
+
+
+def to_local_time(value: time, zone: ZoneInfo, on: date) -> time:
+    """Model times may carry an offset (e.g. "08:30+07:00", "01:30Z"); slots use naive local time."""
+    if value.tzinfo is None:
+        return value
+    return datetime.combine(on, value).astimezone(zone).time().replace(tzinfo=None)
 
 
 def _cost(poi: PoiSummary, profile: TripProfile) -> tuple[int | None, bool]:
@@ -40,14 +50,16 @@ def _cost(poi: PoiSummary, profile: TripProfile) -> tuple[int | None, bool]:
 ROUTING_OUTAGE_CODES = frozenset({"timeout", "unavailable", "permission_denied"})
 
 
-def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
+def create_enrich_slots_node(
+    runtime: AgentRuntime, tools: AgentToolRegistry, destinations: DestinationRegistry
+):
     # Request-scoped (one node per planner run): legs are reused across repair rounds and an
     # outage stops further routing calls, so a provider failure costs one timeout per run.
     legs: dict[tuple[str, str, str], TravelTimeOutput | None] = {}
     routing_down = False
 
     async def leg(
-        previous: PoiSummary, current: PoiSummary, mode: TravelMode
+        previous: PoiSummary, current: PoiSummary, mode: TravelMode, parent: UUID | None
     ) -> TravelTimeOutput | None:
         nonlocal routing_down
         key = (previous.poi_id, current.poi_id, mode)
@@ -63,6 +75,7 @@ def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
                     "get_travel_time",
                     {"from_poi_id": previous.poi_id, "to_poi_id": current.poi_id, "mode": mode},
                     node=NODE_NAME,
+                    parent_event_id=parent,
                 )
             )
         except ToolError as error:
@@ -79,6 +92,7 @@ def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
         candidates = {item.poi_id: item for item in state.get("candidates") or ()}
         dates = trip_dates(state)
         mode = travel_mode(profile)
+        zone = ZoneInfo(destinations.get(profile.destination_id or "").timezone)
         feedback: list[str] = []
         days: list[DayPlanDTO] = []
         seen_days: set[int] = set()
@@ -94,21 +108,28 @@ def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
             seen_days.add(draft_day.day_number)
             slots: list[SlotDTO] = []
             previous: PoiSummary | None = None
+            day_date = dates[0] + timedelta(days=draft_day.day_number - 1)
             for stop in draft_day.stops:
+                start_time = to_local_time(stop.start_time, zone, day_date)
+                end_time = to_local_time(stop.end_time, zone, day_date)
                 poi = candidates.get(stop.poi_id)
                 if poi is None:
                     feedback.append(f"unknown poi_id {stop.poi_id}")
                     continue
-                if stop.end_time <= stop.start_time:
+                if end_time <= start_time:
                     feedback.append(f"stop {stop.poi_id} must end after it starts")
                     continue
-                if stop.start_time < DAY_START or stop.end_time > DAY_END:
+                if start_time < DAY_START or end_time > DAY_END:
                     feedback.append(
                         f"stop {stop.poi_id} on day {draft_day.day_number} is outside "
                         f"{DAY_START:%H:%M}-{DAY_END:%H:%M}"
                     )
                     continue
-                travel = None if previous is None else await leg(previous, poi, mode)
+                travel = (
+                    None
+                    if previous is None
+                    else await leg(previous, poi, mode, state.get("skill_event_id"))
+                )
                 cost, cost_known = _cost(poi, profile)
                 slots.append(
                     SlotDTO(
@@ -116,8 +137,8 @@ def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
                         poi_id=poi.poi_id,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,
-                        start_time=stop.start_time,
-                        end_time=stop.end_time,
+                        start_time=start_time,
+                        end_time=end_time,
                         travel_minutes_from_prev=(
                             0
                             if previous is None
@@ -147,7 +168,7 @@ def create_enrich_slots_node(runtime: AgentRuntime, tools: AgentToolRegistry):
             days.append(
                 DayPlanDTO(
                     day_number=draft_day.day_number,
-                    date=dates[0] + timedelta(days=draft_day.day_number - 1),
+                    date=day_date,
                     slots=tuple(slots),
                 )
             )

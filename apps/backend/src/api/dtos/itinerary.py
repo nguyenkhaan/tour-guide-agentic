@@ -2,7 +2,7 @@ from datetime import date, time
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.trip_profile import validate_non_blank
@@ -47,6 +47,12 @@ class SlotDTO(BaseModel):
     opening_hours: str | None = None
     opening_hours_status: Literal["verified", "unverified"] = "verified"
     note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_travel_status(self) -> "SlotDTO":
+        if self.travel_minutes_from_prev is None and self.travel_status == "verified":
+            raise ValueError("travel_minutes_from_prev=None requires travel_status='unverified'")
+        return self
 
 
 class DayPlanDTO(BaseModel):

@@ -28,6 +28,8 @@ export type TripDraft = {
   submittedRequest: string | null;
   /** Latest itinerary returned by the planner API. */
   itinerary: ItineraryResponse | null;
+  /** Trip whose planner request is still running; blocks a second concurrent run. */
+  planningTripId: string | null;
 };
 
 type TripDraftContextValue = {
@@ -51,7 +53,8 @@ export const emptyDraft: TripDraft = {
   specialNotes: "",
   trip: null,
   submittedRequest: null,
-  itinerary: null
+  itinerary: null,
+  planningTripId: null
 };
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);

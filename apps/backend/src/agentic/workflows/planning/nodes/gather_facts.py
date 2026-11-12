@@ -34,6 +34,7 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
         async def operation(
             skill_event_id: UUID,
         ) -> tuple[
+            UUID,
             tuple[PoiSummary, ...],
             dict[date, WeatherForecastOutput],
             dict[date, WeatherStatus],
@@ -67,10 +68,18 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
                     if error.code not in WEATHER_UNAVAILABLE_CODES:
                         raise
                     status[day] = "unavailable"
-            return poi.items, weather, status
+            return skill_event_id, poi.items, weather, status
 
-        candidates, weather, status = await skills.run(contract, operation, node=NODE_NAME)
-        return {"candidates": candidates, "weather": weather, "weather_status": status}
+        skill_event_id, candidates, weather, status = await skills.run(
+            contract, operation, node=NODE_NAME
+        )
+        # Travel legs fetched later in enrich_slots are traced as children of this skill call.
+        return {
+            "skill_event_id": skill_event_id,
+            "candidates": candidates,
+            "weather": weather,
+            "weather_status": status,
+        }
 
     return gather_facts
 

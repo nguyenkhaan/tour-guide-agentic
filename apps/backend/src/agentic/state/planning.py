@@ -16,6 +16,7 @@ class PlanningState(TypedDict):
     round: int
     feedback: list[str]
     skill_version: NotRequired[str]
+    skill_event_id: NotRequired[UUID]
     candidates: NotRequired[tuple[PoiSummary, ...]]
     weather: NotRequired[dict[date, WeatherForecastOutput]]
     weather_status: NotRequired[dict[date, WeatherStatus]]
