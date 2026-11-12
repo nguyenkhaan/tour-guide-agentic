@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Button, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Button, Text, View } from "react-native";
 
 import { createTourGuideApi, type StatusApi } from "../../api/client/tourGuideApi";
 import { asApiClientError } from "../../api/client/errors";
 import { tokens } from "../../theme/tokens";
+import { styles } from "./StatusScreen.styles";
 
 type StatusState =
   | { type: "loading" }
@@ -84,10 +85,3 @@ export function StatusScreen({ api = defaultApi }: { api?: StatusApi }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: tokens.spacing.lg, backgroundColor: tokens.color.background },
-  title: { fontSize: 22, fontWeight: "700", textAlign: "center" },
-  message: { color: tokens.color.muted, fontSize: 16, marginTop: tokens.spacing.md, textAlign: "center" },
-  button: { marginTop: tokens.spacing.lg }
-});
