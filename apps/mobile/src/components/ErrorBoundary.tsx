@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
-import { tokens } from "../theme/tokens";
+import { styles } from "./ErrorBoundary.styles";
 
 type ErrorBoundaryProps = { children: ReactNode };
 type ErrorBoundaryState = { hasError: boolean };
@@ -28,9 +28,3 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     );
   }
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: tokens.spacing.lg },
-  title: { color: tokens.color.danger, fontSize: 20, fontWeight: "700" },
-  body: { color: tokens.color.muted, fontSize: 16, marginTop: tokens.spacing.sm }
-});
