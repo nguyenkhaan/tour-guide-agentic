@@ -1,7 +1,10 @@
 # Biến draft thành ItineraryDTO: dữ kiện POI từ dữ liệu, chặng di chuyển từ get_travel_time.
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from pydantic import ValidationError
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
@@ -32,9 +35,13 @@ def travel_mode(profile: TripProfile) -> TravelMode:
 
 
 def to_local_time(value: time, zone: ZoneInfo, on: date) -> time:
-    """Model times may carry an offset (e.g. "08:30+07:00", "01:30Z"); slots use naive local time."""
-    if value.tzinfo is None:
-        return value
+    """Model times may carry an offset (e.g. "08:30+07:00", "08:00:00Z"); slots use naive local time.
+
+    When the model outputs UTC Z (e.g. "08:00:00Z") via RFC 3339 format: "time",
+    it intends 08:00 local wall-clock time. Do not shift it by +7h.
+    """
+    if value.tzinfo is None or value.utcoffset() == timedelta(0):
+        return value.replace(tzinfo=None)
     return datetime.combine(on, value).astimezone(zone).time().replace(tzinfo=None)
 
 
@@ -98,6 +105,7 @@ def create_enrich_slots_node(
             return {"itinerary": None}
         profile = state["profile"]
         candidates = {item.poi_id: item for item in state.get("candidates") or ()}
+        opening_hours_by_poi = state.get("opening_hours_by_poi") or {}
         dates = trip_dates(state)
         mode = travel_mode(profile)
         zone = ZoneInfo(destinations.get(profile.destination_id or "").timezone)
@@ -122,6 +130,20 @@ def create_enrich_slots_node(
                 end_time = to_local_time(stop.end_time, zone, day_date)
                 poi = candidates.get(stop.poi_id)
                 if poi is None:
+                    try:
+                        poi_result = await invoke_tool(
+                            runtime,
+                            tools,
+                            "get_poi",
+                            {"poi_id": stop.poi_id},
+                            node=NODE_NAME,
+                            parent_event_id=state.get("skill_event_id"),
+                        )
+                        poi = PoiSummary.model_validate(poi_result)
+                        candidates[poi.poi_id] = poi
+                    except (ToolError, ValidationError):
+                        poi = None
+                if poi is None:
                     feedback.append(f"unknown poi_id {stop.poi_id}")
                     continue
                 if end_time <= start_time:
@@ -139,6 +161,15 @@ def create_enrich_slots_node(
                     else await leg(previous, poi, mode, state.get("skill_event_id"))
                 )
                 cost, cost_known = _cost(poi, profile)
+                raw_hours = opening_hours_by_poi.get(poi.poi_id)
+                hours_value: str | None
+                hours_status: Literal["verified", "unverified"]
+                if raw_hours is not None:
+                    hours_value = raw_hours
+                    hours_status = "verified"
+                else:
+                    hours_value = poi.opening_hours
+                    hours_status = poi.opening_hours_status
                 slots.append(
                     SlotDTO(
                         slot_id=f"d{draft_day.day_number}-s{len(slots) + 1}",
@@ -167,8 +198,8 @@ def create_enrich_slots_node(
                         cost_source=POI_CATALOG_SOURCE if cost_known else None,
                         price_status="verified" if cost_known else "unverified",
                         is_outdoor=bool(set(poi.tags) & OUTDOOR_TAGS),
-                        opening_hours=poi.opening_hours,
-                        opening_hours_status=poi.opening_hours_status,
+                        opening_hours=hours_value,
+                        opening_hours_status=hours_status,
                         note=stop.note,
                     )
                 )

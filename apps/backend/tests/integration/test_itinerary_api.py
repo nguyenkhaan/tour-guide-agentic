@@ -1,0 +1,926 @@
+"""PS2.1.4 Integration tests for UC-02 Itinerary Planning API against isolated Supabase schema.
+
+Covers:
+- AC-1: Local time normalization without +7h timezone shifts.
+- AC-2: Allowlisted read tools execution, validator_run trace events in database.
+- AC-3: 4-round repair loop and best-effort exhaustion (status="draft" when invalid).
+- AC-4: POST /api/trips/{trip_id}/itinerary contract, version increment, optimistic locking (409),
+        cross-user isolation (404), GET /api/trips destination filtering & validation,
+        and safe TripResponse extraction without state_json or user_id leaks.
+- AC-5: Real end-to-end execution with real LLM (when configured) and database persistence.
+"""
+
+import asyncio
+import socket
+import time as time_module
+from datetime import date, time, timedelta
+from typing import Any, Literal
+from unittest.mock import patch
+from uuid import uuid4
+
+import httpx
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+from sqlalchemy import select
+
+from src.agentic.model.contract import StructuredRunnable
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.workflows.planning.contract import (
+    PlannerDraft,
+    PlannerDraftDay,
+    PlannerDraftStop,
+)
+from src.app import app
+from src.core.setting import AGENT_API_KEY
+from src.models.trace_events import TraceEventModel
+from src.models.trip_states import TripStateModel
+from src.modules.trip.trip_service import TripService
+from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+
+TripLifecycleStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
+
+
+def _valid_day(date_val: date) -> list[PlannerDraftStop]:
+    return [
+        PlannerDraftStop(
+            poi_id="da-lat:poi:001",
+            start_time=time(8, 30),
+            end_time=time(10, 0),
+        ),
+        PlannerDraftStop(
+            poi_id="da-lat:poi:003",
+            start_time=time(10, 30),
+            end_time=time(12, 0),
+        ),
+    ]
+
+
+def _draft_with_z_times() -> PlannerDraft:
+    return PlannerDraft(
+        days=[
+            PlannerDraftDay(
+                day_number=1,
+                stops=[
+                    PlannerDraftStop.model_validate(
+                        {
+                            "poi_id": "da-lat:poi:001",
+                            "start_time": "08:30:00Z",
+                            "end_time": "10:00:00Z",
+                        }
+                    ),
+                    PlannerDraftStop.model_validate(
+                        {
+                            "poi_id": "da-lat:poi:003",
+                            "start_time": "10:30:00Z",
+                            "end_time": "12:00:00Z",
+                        }
+                    ),
+                ],
+            ),
+            PlannerDraftDay(
+                day_number=2,
+                stops=_valid_day(date(2026, 12, 2)),
+            ),
+            PlannerDraftDay(
+                day_number=3,
+                stops=_valid_day(date(2026, 12, 3)),
+            ),
+        ]
+    )
+
+
+class ScriptedPlannerModel:
+    def __init__(self, drafts: list[PlannerDraft | Exception]) -> None:
+        self.drafts = list(drafts)
+        self.call_count = 0
+
+    def structured(self, schema: type[Any]) -> StructuredRunnable:
+        async def invoke(_messages: Any) -> dict[str, Any]:
+            if not self.drafts:
+                raise RuntimeError("No more scripted drafts")
+            item = self.drafts.pop(0)
+            self.call_count += 1
+            if isinstance(item, Exception):
+                raise item
+            return {"raw": AIMessage(content=""), "parsed": item, "parsing_error": None}
+
+        return RunnableLambda(invoke)  # type: ignore[return-value]
+
+
+def _ready_profile(
+    destination_id: str = "da-lat",
+    start: date = date(2026, 12, 1),
+    end: date = date(2026, 12, 3),
+) -> dict[str, Any]:
+    return {
+        "destination_id": destination_id,
+        "requested_destination": "Đà Lạt" if destination_id == "da-lat" else "Nha Trang",
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "travelers": {"adults": 2, "children": []},
+        "budget_vnd": {"total": 5_000_000},
+        "route": "plan",
+        "transport": "car",
+        "interests": ["nature", "food"],
+    }
+
+
+class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.user_a = f"itin-a-{uuid4().hex[:8]}"
+        self.user_b = f"itin-b-{uuid4().hex[:8]}"
+        await self.create_test_users(self.user_a, self.user_b)
+
+        self.client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        )
+
+    async def asyncTearDown(self) -> None:
+        await self.client.aclose()
+        await super().asyncTearDown()
+
+    def bearer(self, user_id: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.create_test_jwt(user_id)}"}
+
+    async def _seed_trip(
+        self,
+        user_id: str,
+        destination_id: str = "da-lat",
+        profile: dict[str, Any] | None = None,
+        status: TripLifecycleStatus = "draft",
+    ) -> TripStateModel:
+        assert self.test_sessionmaker is not None
+        prof = profile or _ready_profile(destination_id)
+        async with self.test_sessionmaker() as session:
+            service = TripService(session)
+            trip = await service.create_trip(
+                user_id,
+                destination_id=destination_id,
+                status=status,
+                title=f"Trip to {destination_id}",
+            )
+            updated = await service.update_trip_state(
+                user_id,
+                trip.trip_id,
+                expected_version=trip.version,
+                state_json={"profile": prof},
+                destination_id=destination_id,
+                status=status,
+            )
+            return updated
+
+    # ------------------------------------------------------------------
+    # AC-4: Contract, Version Increment, Optimistic Locking, Isolation
+    # ------------------------------------------------------------------
+
+    async def test_ac4_create_itinerary_contract_and_persistence(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+        scripted = ScriptedPlannerModel([_draft_with_z_times()])
+
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+
+        self.assertEqual(resp.status_code, 200, resp.text)
+        data = resp.json()
+
+        # Exact schema check
+        expected_keys = {
+            "trip_id",
+            "run_id",
+            "destination_id",
+            "version",
+            "status",
+            "validation_status",
+            "planner_rounds",
+            "weather_status",
+            "itinerary",
+            "validation",
+        }
+        self.assertEqual(set(data.keys()), expected_keys)
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["version"], trip.version + 1)
+        self.assertEqual(data["status"], "planned")
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+
+        # Check PostgreSQL persistence of state_json and status
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            persisted = await session.scalar(
+                select(TripStateModel).where(TripStateModel.trip_id == trip.trip_id)
+            )
+            assert persisted is not None
+            self.assertEqual(persisted.version, trip.version + 1)
+            self.assertEqual(persisted.status, "planned")
+            self.assertIn("itinerary", persisted.state_json)
+            self.assertIn("validation", persisted.state_json["itinerary"])
+
+        # Check GET /api/trips/{trip_id} returns enriched fields without exposing state_json or user_id
+        get_resp = await self.client.get(
+            f"/api/trips/{trip.trip_id}", headers=self.bearer(self.user_a)
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        get_data = get_resp.json()
+        self.assertNotIn("state_json", get_data)
+        self.assertNotIn("user_id", get_data)
+        self.assertIsNotNone(get_data.get("itinerary"))
+        self.assertIsNotNone(get_data.get("validation"))
+        self.assertEqual(get_data.get("planner_rounds"), data["planner_rounds"])
+
+    async def test_ac4_optimistic_locking_rejects_stale_expected_version(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+
+        resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": trip.version + 99},
+        )
+        self.assertEqual(resp.status_code, 409)
+        envelope = resp.json()
+        self.assertEqual(set(envelope.keys()), {"path", "timestamp", "detail"})
+        self.assertEqual(envelope["path"], f"/api/trips/{trip.trip_id}/itinerary")
+        self.assertEqual(envelope["detail"], "Trip version conflict")
+
+    async def test_ac4_cross_user_isolation(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+
+        # User B attempts to plan User A's trip -> 404
+        post_resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_b),
+            json={"expected_version": trip.version},
+        )
+        self.assertEqual(post_resp.status_code, 404)
+        self.assertEqual(set(post_resp.json().keys()), {"path", "timestamp", "detail"})
+
+        # User B attempts to read User A's trip -> 404
+        get_resp = await self.client.get(
+            f"/api/trips/{trip.trip_id}", headers=self.bearer(self.user_b)
+        )
+        self.assertEqual(get_resp.status_code, 404)
+
+    async def test_ac4_list_trips_destination_filter_and_validation(self) -> None:
+        trip_dalat = await self._seed_trip(self.user_a, "da-lat")
+        trip_nhatrang = await self._seed_trip(self.user_a, "nha-trang")
+
+        # 1. List all for user_a
+        resp_all = await self.client.get("/api/trips", headers=self.bearer(self.user_a))
+        self.assertEqual(resp_all.status_code, 200)
+        items_all = resp_all.json()["items"]
+        ids_all = {item["trip_id"] for item in items_all}
+        self.assertIn(str(trip_dalat.trip_id), ids_all)
+        self.assertIn(str(trip_nhatrang.trip_id), ids_all)
+
+        # 2. Filter by da-lat
+        resp_dalat = await self.client.get(
+            "/api/trips?destination_id=da-lat", headers=self.bearer(self.user_a)
+        )
+        self.assertEqual(resp_dalat.status_code, 200)
+        items_dalat = resp_dalat.json()["items"]
+        self.assertTrue(all(item["destination_id"] == "da-lat" for item in items_dalat))
+        self.assertIn(str(trip_dalat.trip_id), {item["trip_id"] for item in items_dalat})
+        self.assertNotIn(str(trip_nhatrang.trip_id), {item["trip_id"] for item in items_dalat})
+
+        # 3. Filter by unsupported destination -> 422
+        resp_invalid = await self.client.get(
+            "/api/trips?destination_id=paris", headers=self.bearer(self.user_a)
+        )
+        self.assertEqual(resp_invalid.status_code, 422)
+        self.assertEqual(set(resp_invalid.json().keys()), {"path", "timestamp", "detail"})
+
+    # ------------------------------------------------------------------
+    # AC-1: Local Time Normalization (Preserving Wall-Clock Time)
+    # ------------------------------------------------------------------
+
+    async def test_ac1_rfc3339_z_times_are_preserved_as_local_wall_clock(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+        scripted = ScriptedPlannerModel([_draft_with_z_times()])
+
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        first_day_slots = resp.json()["itinerary"]["days"][0]["slots"]
+        # In draft, stop 1 was "08:30:00Z" and stop 2 was "10:30:00Z"
+        # They MUST stay "08:30:00" and "10:30:00", NOT shifted to "15:30:00" and "17:30:00"
+        self.assertEqual(first_day_slots[0]["start_time"], "08:30:00")
+        self.assertEqual(first_day_slots[0]["end_time"], "10:00:00")
+        self.assertEqual(first_day_slots[1]["start_time"], "10:30:00")
+        self.assertEqual(first_day_slots[1]["end_time"], "12:00:00")
+
+    # ------------------------------------------------------------------
+    # AC-2: Trace Persistence with validator_run & Skill Tools
+    # ------------------------------------------------------------------
+
+    async def test_ac2_database_persists_validator_run_and_tool_trace_events(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+        scripted = ScriptedPlannerModel([_draft_with_z_times()])
+
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+
+        # Inspect trace_events table in PostgreSQL
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            events = (
+                await session.scalars(
+                    select(TraceEventModel)
+                    .where(TraceEventModel.trip_id == trip.trip_id)
+                    .order_by(TraceEventModel.created_at)
+                )
+            ).all()
+
+        event_types = {e.event_type for e in events}
+        self.assertIn("skill_call", event_types)
+        self.assertIn("validator_run", event_types)
+        self.assertIn("workflow_step", event_types)
+
+        # Inspect validator_run event metadata
+        validator_event = next(e for e in events if e.event_type == "validator_run")
+        self.assertEqual(validator_event.destination_id, "da-lat")
+        self.assertIn("decision", validator_event.payload)
+
+    # ------------------------------------------------------------------
+    # AC-3: Best-Effort Exhaustion Persists status="draft" when Invalid
+    # ------------------------------------------------------------------
+
+    async def test_ac3_four_rounds_exhaustion_marks_draft_status(self) -> None:
+        trip = await self._seed_trip(self.user_a, "da-lat")
+
+        # 4 rounds of completely invalid drafts (outside allowed hours 08:00-21:00)
+        invalid_stop = PlannerDraftStop(
+            poi_id="da-lat:poi:001",
+            start_time=time(3, 0),
+            end_time=time(4, 0),
+        )
+        invalid_draft = PlannerDraft(
+            days=[
+                PlannerDraftDay(day_number=1, stops=[invalid_stop]),
+                PlannerDraftDay(day_number=2, stops=[invalid_stop]),
+                PlannerDraftDay(day_number=3, stops=[invalid_stop]),
+            ]
+        )
+        scripted = ScriptedPlannerModel([invalid_draft] * 4)
+
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["status"], "draft")
+        self.assertEqual(data["validation_status"], "invalid")
+        self.assertFalse(data["validation"]["is_valid"])
+        self.assertEqual(data["planner_rounds"], 4)
+
+        # Database record must be status="draft", not "planned"
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            persisted = await session.scalar(
+                select(TripStateModel).where(TripStateModel.trip_id == trip.trip_id)
+            )
+            assert persisted is not None
+            self.assertEqual(persisted.status, "draft")
+
+    # ------------------------------------------------------------------
+    # AC-5: End-to-End Planning with Scripted LLM & Postgres Persistence
+    # ------------------------------------------------------------------
+
+    async def test_ac5_e2e_itinerary_planning_with_scripted_llm(self) -> None:
+        """Verify real FastAPI app, workflow, tools, and postgres persistence with scripted LLM."""
+        trip = await self._seed_trip(self.user_a, "da-lat")
+        scripted = ScriptedPlannerModel([_draft_with_z_times()])
+
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+
+        self.assertEqual(resp.status_code, 200, f"Scripted planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertEqual(len(data["itinerary"]["days"]), 3)
+
+        # Verify real database persistence
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            persisted = await session.scalar(
+                select(TripStateModel).where(TripStateModel.trip_id == trip.trip_id)
+            )
+            assert persisted is not None
+            self.assertEqual(persisted.version, trip.version + 1)
+            self.assertEqual(persisted.status, "planned")
+            self.assertIn("itinerary", persisted.state_json)
+
+    async def test_ac5_real_e2e_itinerary_planning_without_mocks(self) -> None:
+        """Optional live test: real request against live OpenRouter model & real DB (opt-in)."""
+        import os
+
+        if not os.getenv("RUN_LIVE_LLM_TESTS") or not AGENT_API_KEY:
+            self.skipTest(
+                "Live LLM test skipped (set RUN_LIVE_LLM_TESTS=1 with AGENT_API_KEY to run)"
+            )
+
+        trip = await self._seed_trip(self.user_a, "da-lat")
+
+        resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": trip.version},
+            timeout=90.0,
+        )
+
+        self.assertEqual(resp.status_code, 200, f"Live planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertGreaterEqual(len(data["itinerary"]["days"]), 1)
+
+        # Verify real database persistence
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            persisted = await session.scalar(
+                select(TripStateModel).where(TripStateModel.trip_id == trip.trip_id)
+            )
+            assert persisted is not None
+            self.assertEqual(persisted.version, trip.version + 1)
+            self.assertEqual(persisted.status, "planned")
+            self.assertIn("itinerary", persisted.state_json)
+
+    # ------------------------------------------------------------------
+    # AC-6: Deterministic Multi-Scenario Integration Scenarios Over Real DB
+    # ------------------------------------------------------------------
+
+    async def test_ac6_scenario_a_5_day_da_lat_trip(self) -> None:
+        """Scenario A: 5-Day Da Lat trip repairing from afternoon closing-hour draft."""
+        prof_a = {
+            "destination_id": "da-lat",
+            "requested_destination": "Đà Lạt",
+            "start_date": "2027-01-19",
+            "end_date": "2027-01-23",
+            "travelers": {"adults": 2, "children": []},
+            "budget_vnd": {"total": 10_000_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["nature", "history", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "da-lat", profile=prof_a)
+
+        valid_stops = [
+            PlannerDraftStop(poi_id="da-lat:poi:003", start_time=time(8, 30), end_time=time(10, 0)),
+            PlannerDraftStop(
+                poi_id="da-lat:poi:001", start_time=time(10, 30), end_time=time(12, 0)
+            ),
+        ]
+        # Round 1 draft: Day 1 has stop ending at 17:30 (da-lat:poi:001 closes at 17:00 -> outside_opening_hours)
+        draft_r1 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:003", start_time=time(8, 30), end_time=time(10, 0)
+                        ),
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:001", start_time=time(15, 30), end_time=time(17, 30)
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_stops),
+                PlannerDraftDay(day_number=3, stops=valid_stops),
+                PlannerDraftDay(day_number=4, stops=valid_stops),
+                PlannerDraftDay(day_number=5, stops=valid_stops),
+            ]
+        )
+        # Round 2 draft: Day 1 repaired so stop 2 concludes by 16:30
+        draft_r2 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:003", start_time=time(8, 30), end_time=time(10, 0)
+                        ),
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:001", start_time=time(15, 0), end_time=time(16, 30)
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_stops),
+                PlannerDraftDay(day_number=3, stops=valid_stops),
+                PlannerDraftDay(day_number=4, stops=valid_stops),
+                PlannerDraftDay(day_number=5, stops=valid_stops),
+            ]
+        )
+        scripted = ScriptedPlannerModel([draft_r1, draft_r2])
+
+        start_time = time_module.monotonic()
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario A planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned", f"Scenario A expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertEqual(data["planner_rounds"], 2)
+        self.assertEqual(len(data["itinerary"]["days"]), 5)
+
+        for day in data["itinerary"]["days"]:
+            self.assertGreaterEqual(len(day["slots"]), 1)
+            for slot in day["slots"]:
+                self.assertTrue(slot["slot_id"])
+                self.assertTrue(slot["start_time"] < slot["end_time"])
+                self.assertTrue(slot["poi_id"].startswith("da-lat:poi:"))
+                self.assertEqual(slot["destination_id"], "da-lat")
+
+        print(
+            f"\n[AC-6 Scenario A] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s days={len(data['itinerary']['days'])}"
+        )
+
+    async def test_ac6_scenario_b_near_term_da_lat_trip_with_weather(self) -> None:
+        """Scenario B: Near-term Da Lat trip repairing from rain-risk conflict with weather forecast."""
+        today = date.today()
+        start = today + timedelta(days=1)
+        end = today + timedelta(days=3)
+        prof_b = {
+            "destination_id": "da-lat",
+            "requested_destination": "Đà Lạt",
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "travelers": {"adults": 2, "children": []},
+            "budget_vnd": {"total": 6_000_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["nature", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "da-lat", profile=prof_b)
+
+        # Mock Open-Meteo external response: heavy rain (15mm over hours 9..12) on day 1
+        async def mock_http_request(
+            _self: Any, method: str, url: str, *, source: str, **kwargs: Any
+        ) -> dict[str, Any]:
+            params = kwargs.get("params", {})
+            req_date_str = params.get("start_date") or start.isoformat()
+            is_rainy = req_date_str == start.isoformat()
+            return {
+                "timezone": "Asia/Ho_Chi_Minh",
+                "hourly_units": {
+                    "temperature_2m": "°C",
+                    "precipitation": "mm",
+                    "weather_code": "wmo code",
+                },
+                "hourly": {
+                    "time": [f"{req_date_str}T{hour:02}:00" for hour in range(24)],
+                    "temperature_2m": [22.0] * 24,
+                    "precipitation": [
+                        5.0 if (is_rainy and 8 <= h <= 12) else 0.0 for h in range(24)
+                    ],
+                    "weather_code": [65 if (is_rainy and 8 <= h <= 12) else 1 for h in range(24)],
+                },
+            }
+
+        valid_stops = [
+            PlannerDraftStop(poi_id="da-lat:poi:003", start_time=time(8, 30), end_time=time(10, 0)),
+            PlannerDraftStop(
+                poi_id="da-lat:poi:001", start_time=time(10, 30), end_time=time(12, 0)
+            ),
+        ]
+        # Round 1 draft: Day 1 has 3.5h outdoor stop at da-lat:poi:001 during heavy rain -> weather_hazard_rain error
+        draft_r1 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:001", start_time=time(8, 30), end_time=time(12, 0)
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_stops),
+                PlannerDraftDay(day_number=3, stops=valid_stops),
+            ]
+        )
+        # Round 2 draft: Day 1 repaired to indoor palace da-lat:poi:003 (is_outdoor: False)
+        draft_r2 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="da-lat:poi:003", start_time=time(8, 30), end_time=time(10, 30)
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_stops),
+                PlannerDraftDay(day_number=3, stops=valid_stops),
+            ]
+        )
+        scripted = ScriptedPlannerModel([draft_r1, draft_r2])
+
+        start_time = time_module.monotonic()
+        with (
+            patch.object(ProviderHttpClient, "request", new=mock_http_request),
+            patch(
+                "src.modules.trip.trip_planning_service.create_agent_runtime",
+                side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                    context=context,
+                    model=scripted,  # type: ignore[arg-type]
+                    trace=TraceRecorder(context, trace_sink),
+                    model_provider="fake",
+                    model_name="fake-gpt",
+                ),
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario B planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned", f"Scenario B expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertEqual(data["planner_rounds"], 2)
+        self.assertEqual(len(data["itinerary"]["days"]), 3)
+
+        # Weather forecast check for near-term dates
+        weather_status = data.get("weather_status", {})
+        self.assertEqual(weather_status.get(start.isoformat()), "available")
+        has_available = any(st == "available" for st in weather_status.values())
+        self.assertTrue(
+            has_available,
+            f"Near-term trip must observe weather_status=='available', got: {weather_status}",
+        )
+
+        print(
+            f"\n[AC-6 Scenario B] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s weather={weather_status}"
+        )
+
+    async def test_ac6_scenario_c_constrained_nha_trang_trip(self) -> None:
+        """Scenario C: Constrained Nha Trang trip repairing travel buffer with destination isolation."""
+        prof_c = {
+            "destination_id": "nha-trang",
+            "requested_destination": "Nha Trang",
+            "start_date": "2027-02-10",
+            "end_date": "2027-02-12",
+            "travelers": {"adults": 2, "children": [8]},
+            "budget_vnd": {"total": 3_500_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["beach", "family", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "nha-trang", profile=prof_c)
+
+        valid_nha_trang_stops = [
+            PlannerDraftStop(
+                poi_id="nha-trang:poi:001", start_time=time(8, 30), end_time=time(10, 30)
+            ),
+            PlannerDraftStop(
+                poi_id="nha-trang:poi:002", start_time=time(14, 0), end_time=time(16, 0)
+            ),
+        ]
+        # Round 1 draft: Day 1 has 30 min buffer between Trần Phú (011) and Dốc Lết (014) requiring 45 min
+        draft_r1 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="nha-trang:poi:011", start_time=time(8, 30), end_time=time(10, 0)
+                        ),
+                        PlannerDraftStop(
+                            poi_id="nha-trang:poi:014",
+                            start_time=time(10, 30),
+                            end_time=time(12, 30),
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_nha_trang_stops),
+                PlannerDraftDay(day_number=3, stops=valid_nha_trang_stops),
+            ]
+        )
+        # Round 2 draft: Day 1 repaired so slot 2 starts at 11:00 (giving 60 min buffer >= 45 min)
+        draft_r2 = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        PlannerDraftStop(
+                            poi_id="nha-trang:poi:011", start_time=time(8, 30), end_time=time(10, 0)
+                        ),
+                        PlannerDraftStop(
+                            poi_id="nha-trang:poi:014", start_time=time(11, 0), end_time=time(13, 0)
+                        ),
+                    ],
+                ),
+                PlannerDraftDay(day_number=2, stops=valid_nha_trang_stops),
+                PlannerDraftDay(day_number=3, stops=valid_nha_trang_stops),
+            ]
+        )
+        scripted = ScriptedPlannerModel([draft_r1, draft_r2])
+
+        start_time = time_module.monotonic()
+        with patch(
+            "src.modules.trip.trip_planning_service.create_agent_runtime",
+            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                context=context,
+                model=scripted,  # type: ignore[arg-type]
+                trace=TraceRecorder(context, trace_sink),
+                model_provider="fake",
+                model_name="fake-gpt",
+            ),
+        ):
+            resp = await self.client.post(
+                f"/api/trips/{trip.trip_id}/itinerary",
+                headers=self.bearer(self.user_a),
+                json={"expected_version": trip.version},
+            )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario C planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "nha-trang")
+        self.assertEqual(data["status"], "planned", f"Scenario C expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertEqual(data["planner_rounds"], 2)
+        self.assertEqual(len(data["itinerary"]["days"]), 3)
+
+        for day in data["itinerary"]["days"]:
+            self.assertGreaterEqual(len(day["slots"]), 1)
+            for slot in day["slots"]:
+                self.assertTrue(slot["poi_id"].startswith("nha-trang:poi:"))
+                self.assertEqual(slot["destination_id"], "nha-trang")
+                self.assertTrue(slot["start_time"] < slot["end_time"])
+                self.assertTrue(slot["slot_id"])
+
+        print(
+            f"\n[AC-6 Scenario C] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s days={len(data['itinerary']['days'])}"
+        )
+
+    # ------------------------------------------------------------------
+    # Runtime Smoke & CORS on Ephemeral Port
+    # ------------------------------------------------------------------
+
+    async def test_runtime_smoke_fastapi_uvicorn_ephemeral_port(self) -> None:
+        """Verify real FastAPI uvicorn boot on ephemeral port, health check, CORS, and clean exit."""
+        sock = socket.socket()
+        sock.bind(("", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+
+        proc = await asyncio.create_subprocess_exec(
+            "uv",
+            "run",
+            "uvicorn",
+            "src.app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            base_url = f"http://127.0.0.1:{port}"
+            deadline = time_module.monotonic() + 15
+            ready = False
+            async with httpx.AsyncClient(base_url=base_url) as client:
+                while time_module.monotonic() < deadline:
+                    try:
+                        res = await client.get("/api/health/liveness")
+                        if res.status_code == 200:
+                            ready = True
+                            break
+                    except Exception:
+                        await asyncio.sleep(0.2)
+                self.assertTrue(ready, "uvicorn server did not become ready within 15s")
+
+                readiness_res = await client.get("/api/health/readiness")
+                self.assertEqual(readiness_res.status_code, 200)
+
+                cors_res = await client.options(
+                    "/api/trips",
+                    headers={
+                        "Origin": "http://localhost:8081",
+                        "Access-Control-Request-Method": "POST",
+                    },
+                )
+                self.assertIn(cors_res.status_code, (200, 204))
+        finally:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5.0)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()

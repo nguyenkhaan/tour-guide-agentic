@@ -327,5 +327,152 @@ class ItineraryApiContractTests(unittest.TestCase):
             self.assertIn(name, response["properties"])
 
 
+class LocalTimeNormalizationUnitTests(unittest.TestCase):
+    def test_to_local_time_preserves_wall_clock_for_naive_and_utc_z(self) -> None:
+        from datetime import time, timedelta, timezone
+        from zoneinfo import ZoneInfo
+
+        from src.agentic.workflows.planning.nodes.enrich_slots import to_local_time
+
+        zone = ZoneInfo("Asia/Ho_Chi_Minh")
+        on_date = date(2026, 12, 1)
+
+        # 1. Naive time
+        naive = time(8, 30)
+        self.assertEqual(to_local_time(naive, zone, on_date), time(8, 30))
+
+        # 2. UTC "Z" time (emitted by RFC 3339 strict json format: "time")
+        utc_z = time(8, 30, tzinfo=timezone.utc)
+        self.assertEqual(to_local_time(utc_z, zone, on_date), time(8, 30))
+
+        # 3. Explicit timezone offset (+07:00)
+        vn_time = time(8, 30, tzinfo=timezone(timedelta(hours=7)))
+        self.assertEqual(to_local_time(vn_time, zone, on_date), time(8, 30))
+
+        # 4. Explicit non-local offset (e.g. +09:00 Tokyo time -> converts to +07:00 VN time)
+        tokyo_time = time(10, 30, tzinfo=timezone(timedelta(hours=9)))
+        self.assertEqual(to_local_time(tokyo_time, zone, on_date), time(8, 30))
+
+
+class TripResponseDtoUnitTests(unittest.TestCase):
+    def test_safe_state_extraction_and_field_isolation(self) -> None:
+        from datetime import UTC, datetime
+        from types import SimpleNamespace
+
+        from src.modules.trip.trip_dto import TripResponse
+
+        now = datetime.now(UTC)
+        raw_state = {
+            "profile": _profile(),
+            "itinerary": {
+                "trip_id": str(uuid4()),
+                "destination_id": "da-lat",
+                "days": [],
+            },
+            "validation": {
+                "is_valid": True,
+                "status": "valid",
+                "violations": [],
+                "summary": {
+                    "total_cost_vnd": 0,
+                    "has_incomplete_budget": False,
+                    "total_activity_minutes": {},
+                    "total_walking_distance_m": {},
+                    "unverified_walking_legs": 0,
+                },
+            },
+            "planner_rounds": 2,
+            "weather_status": {"2026-12-01": "available"},
+        }
+
+        # Simulating TripStateModel SQLAlchemy instance with attributes
+        trip_obj = SimpleNamespace(
+            trip_id=uuid4(),
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            title="My Trip",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 3),
+            status="planned",
+            version=3,
+            created_at=now,
+            updated_at=now,
+            expires_at=now,
+            state_json=raw_state,
+        )
+
+        resp = TripResponse.model_validate(trip_obj)
+        self.assertIsNotNone(resp.itinerary)
+        self.assertIsNotNone(resp.validation)
+        self.assertEqual(resp.planner_rounds, 2)
+        self.assertEqual(resp.weather_status, {"2026-12-01": "available"})
+        self.assertNotIn("user_id", resp.model_dump())
+        self.assertNotIn("state_json", resp.model_dump())
+
+    def test_corrupted_state_json_does_not_break_response(self) -> None:
+        from datetime import UTC, datetime
+        from types import SimpleNamespace
+
+        from src.modules.trip.trip_dto import TripResponse
+
+        now = datetime.now(UTC)
+        trip_obj = SimpleNamespace(
+            trip_id=uuid4(),
+            destination_id="da-lat",
+            requested_destination="Đà Lạt",
+            title="My Trip",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 3),
+            status="planned",
+            version=1,
+            created_at=now,
+            updated_at=now,
+            expires_at=now,
+            state_json={"itinerary": "corrupted", "validation": 123},
+        )
+
+        resp = TripResponse.model_validate(trip_obj)
+        self.assertIsNone(resp.itinerary)
+        self.assertIsNone(resp.validation)
+
+
+class ItineraryProgressEventAndDtoExportsTests(unittest.TestCase):
+    def test_itinerary_progress_event_contract(self) -> None:
+        from pydantic import ValidationError
+
+        from src.api.dtos.itinerary import (
+            ItineraryProgressEvent,
+            SlotDTO,
+            SlotResponse,
+            ValidationViolation,
+            Violation,
+            ViolationResponse,
+        )
+
+        self.assertIs(SlotResponse, SlotDTO)
+        self.assertIs(ViolationResponse, Violation)
+        self.assertIs(ValidationViolation, Violation)
+
+        event = ItineraryProgressEvent(
+            stage="draft_itinerary",
+            round=1,
+            status="running",
+            destination_id="da-lat",
+            message="Drafting initial itinerary",
+        )
+        self.assertEqual(event.stage, "draft_itinerary")
+        self.assertEqual(event.round, 1)
+
+        # Forbids extra fields and user_id
+        with self.assertRaises(ValidationError):
+            ItineraryProgressEvent(
+                stage="draft_itinerary",
+                round=1,
+                status="running",
+                destination_id="da-lat",
+                user_id="user-a",  # type: ignore[call-arg]
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

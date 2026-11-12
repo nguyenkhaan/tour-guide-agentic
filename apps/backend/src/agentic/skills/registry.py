@@ -9,7 +9,16 @@ from src.agentic.tools.shared.contract import ToolError
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parents[5] / "skills"
 SKILL_ALLOWLIST = frozenset({"itinerary-planning"})
-ALLOWED_SKILL_TOOLS = frozenset({"search_poi", "get_weather_forecast", "get_travel_time"})
+ALLOWED_SKILL_TOOLS = frozenset(
+    {
+        "search_poi",
+        "get_poi",
+        "get_opening_hours",
+        "check_restricted_area",
+        "get_weather_forecast",
+        "get_travel_time",
+    }
+)
 REQUIRED_SECTIONS = (
     "Description",
     "When to use",

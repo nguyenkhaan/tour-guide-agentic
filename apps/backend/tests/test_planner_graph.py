@@ -322,7 +322,7 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
                 end_time=time(10, 0, tzinfo=vietnam),
             ),
             PlannerDraftStop.model_validate(
-                {"poi_id": "da-lat:poi:003", "start_time": "03:30:00Z", "end_time": "05:00:00Z"}
+                {"poi_id": "da-lat:poi:003", "start_time": "10:30:00Z", "end_time": "12:00:00Z"}
             ),
         ]
         agent, _, _ = _agent([_draft(day, _valid_day(), _valid_day())])

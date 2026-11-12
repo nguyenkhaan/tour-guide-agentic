@@ -27,10 +27,19 @@ SYSTEM_PROMPT = (
     f"{DAY_START:%H:%M} and {DAY_END:%H:%M} local destination time, written as HH:MM "
     "without a timezone offset, in "
     "visiting order, without overlapping times, leaving time to travel between stops and "
-    "respecting known opening_hours. Follow the traveller pace and interests, and keep long "
-    "outdoor visits away from days with heavy rain or thunderstorms. Do not state prices, "
-    "opening hours, travel times, warnings or safety claims in notes; the server adds verified "
-    "facts. When `feedback` is not empty, fix every listed problem."
+    "respecting known opening_hours. Daytime attraction stops in the afternoon MUST conclude "
+    "by 17:00 (e.g. 14:00-16:00, 14:30-16:30 or 15:00-17:00) unless the venue's verified "
+    "opening hours specifically indicate evening operation (like night markets, walking streets "
+    "or illuminated valleys). Never schedule a stop before opening time or after closing time. "
+    "Follow the traveller pace and interests, and keep long outdoor visits away from days with "
+    "heavy rain or thunderstorms. Do not state prices, opening hours, travel times, warnings or "
+    "safety claims in notes; the server adds verified facts. "
+    "When `feedback` is not empty, fix every listed problem. In particular, when resolving "
+    "`outside_opening_hours`, you MUST either pull the `end_time` back to match or precede the "
+    "venue closing time (e.g. adjust afternoon stops to conclude by 16:30 or 17:00), or pick an "
+    "alternate candidate POI whose open hours accommodate the requested time window. "
+    "If `previous_draft` is provided, update it to fix the issues identified in `feedback` while "
+    "keeping valid stops."
 )
 
 
@@ -48,7 +57,7 @@ def build_planner_input(state: PlanningState) -> str:
     profile = state["profile"]
     travelers = profile.travelers
     weather: dict[date, WeatherForecastOutput] = state.get("weather") or {}
-    payload = {
+    payload: dict[str, object] = {
         "trip": {
             "destination_id": profile.destination_id,
             "adults": travelers.adults if travelers else None,
@@ -75,13 +84,17 @@ def build_planner_input(state: PlanningState) -> str:
                 "name": item.name_vi,
                 "category": item.category,
                 "tags": list(item.tags),
-                "opening_hours": item.opening_hours,
+                "opening_hours": (state.get("opening_hours_by_poi") or {}).get(item.poi_id)
+                or item.opening_hours,
                 "avg_visit_minutes": item.avg_visit_minutes,
             }
             for item in state.get("candidates") or ()
         ],
         "feedback": state["feedback"],
     }
+    draft = state.get("draft")
+    if draft is not None and state.get("feedback"):
+        payload["previous_draft"] = draft.model_dump(mode="json")
     return json.dumps(payload, ensure_ascii=False)
 
 
