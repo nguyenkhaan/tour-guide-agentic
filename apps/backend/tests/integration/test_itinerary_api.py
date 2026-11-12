@@ -10,8 +10,11 @@ Covers:
 - AC-5: Real end-to-end execution with real LLM (when configured) and database persistence.
 """
 
-from datetime import date, time
-from typing import Any
+import asyncio
+import socket
+import time as time_module
+from datetime import date, time, timedelta
+from typing import Any, Literal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -34,6 +37,8 @@ from src.models.trace_events import TraceEventModel
 from src.models.trip_states import TripStateModel
 from src.modules.trip.trip_service import TripService
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+
+TripLifecycleStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 
 
 def _valid_day(date_val: date) -> list[PlannerDraftStop]:
@@ -144,7 +149,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         user_id: str,
         destination_id: str = "da-lat",
         profile: dict[str, Any] | None = None,
-        status: str = "draft",
+        status: TripLifecycleStatus = "draft",
     ) -> TripStateModel:
         assert self.test_sessionmaker is not None
         prof = profile or _ready_profile(destination_id)
@@ -439,7 +444,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
     async def test_ac5_real_e2e_itinerary_planning_without_mocks(self) -> None:
         if not AGENT_API_KEY:
-            self.skipTest("AGENT_API_KEY is not configured; skipping live end-to-end model test")
+            self.fail("AGENT_API_KEY is not configured; AC-5 requires real credentials")
 
         trip = await self._seed_trip(self.user_a, "da-lat")
 
@@ -448,7 +453,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             f"/api/trips/{trip.trip_id}/itinerary",
             headers=self.bearer(self.user_a),
             json={"expected_version": trip.version},
-            timeout=45.0,
+            timeout=90.0,
         )
 
         self.assertEqual(resp.status_code, 200, f"Live planning failed: {resp.text}")
@@ -456,8 +461,11 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
-        self.assertIn(data["status"], ("planned", "draft"))
+        self.assertEqual(data["status"], "planned")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
         self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
         self.assertGreaterEqual(len(data["itinerary"]["days"]), 1)
 
         # Verify real database persistence
@@ -468,4 +476,217 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             assert persisted is not None
             self.assertEqual(persisted.version, trip.version + 1)
+            self.assertEqual(persisted.status, "planned")
             self.assertIn("itinerary", persisted.state_json)
+
+    # ------------------------------------------------------------------
+    # AC-6: Realistic Unmocked Live E2E Scenarios Over Real Environment
+    # ------------------------------------------------------------------
+
+    async def test_ac6_scenario_a_5_day_da_lat_trip(self) -> None:
+        if not AGENT_API_KEY:
+            self.fail("AGENT_API_KEY is not configured; AC-6 requires real credentials")
+
+        prof_a = {
+            "destination_id": "da-lat",
+            "requested_destination": "Đà Lạt",
+            "start_date": "2027-01-19",
+            "end_date": "2027-01-23",
+            "travelers": {"adults": 2, "children": []},
+            "budget_vnd": {"total": 10_000_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["nature", "history", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "da-lat", profile=prof_a)
+
+        start_time = time_module.monotonic()
+        resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": trip.version},
+            timeout=180.0,
+        )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario A planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned", f"Scenario A expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertEqual(len(data["itinerary"]["days"]), 5)
+
+        for day in data["itinerary"]["days"]:
+            self.assertGreaterEqual(len(day["slots"]), 1)
+            for slot in day["slots"]:
+                self.assertTrue(slot["slot_id"])
+                self.assertTrue(slot["start_time"] < slot["end_time"])
+                self.assertTrue(slot["poi_id"].startswith("da-lat:poi:"))
+                self.assertEqual(slot["destination_id"], "da-lat")
+
+        print(
+            f"\n[AC-6 Scenario A] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s days={len(data['itinerary']['days'])}"
+        )
+
+    async def test_ac6_scenario_b_near_term_da_lat_trip_with_weather(self) -> None:
+        if not AGENT_API_KEY:
+            self.fail("AGENT_API_KEY is not configured; AC-6 requires real credentials")
+
+        today = date.today()
+        start = today + timedelta(days=1)
+        end = today + timedelta(days=3)
+        prof_b = {
+            "destination_id": "da-lat",
+            "requested_destination": "Đà Lạt",
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "travelers": {"adults": 2, "children": []},
+            "budget_vnd": {"total": 6_000_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["nature", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "da-lat", profile=prof_b)
+
+        start_time = time_module.monotonic()
+        resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": trip.version},
+            timeout=180.0,
+        )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario B planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "da-lat")
+        self.assertEqual(data["status"], "planned", f"Scenario B expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertEqual(len(data["itinerary"]["days"]), 3)
+
+        # Weather forecast check for near-term dates
+        weather_status = data.get("weather_status", {})
+        has_available = any(st == "available" for st in weather_status.values())
+        self.assertTrue(
+            has_available,
+            f"Near-term trip must observe real weather_status=='available', got: {weather_status}",
+        )
+
+        print(
+            f"\n[AC-6 Scenario B] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s weather={weather_status}"
+        )
+
+    async def test_ac6_scenario_c_constrained_nha_trang_trip(self) -> None:
+        if not AGENT_API_KEY:
+            self.fail("AGENT_API_KEY is not configured; AC-6 requires real credentials")
+
+        prof_c = {
+            "destination_id": "nha-trang",
+            "requested_destination": "Nha Trang",
+            "start_date": "2027-02-10",
+            "end_date": "2027-02-12",
+            "travelers": {"adults": 2, "children": [8]},
+            "budget_vnd": {"total": 3_500_000},
+            "route": "plan",
+            "transport": "car",
+            "interests": ["beach", "family", "food"],
+        }
+        trip = await self._seed_trip(self.user_a, "nha-trang", profile=prof_c)
+
+        start_time = time_module.monotonic()
+        resp = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": trip.version},
+            timeout=180.0,
+        )
+        elapsed = time_module.monotonic() - start_time
+
+        self.assertEqual(resp.status_code, 200, f"Scenario C planning failed: {resp.text}")
+        data = resp.json()
+
+        self.assertEqual(data["trip_id"], str(trip.trip_id))
+        self.assertEqual(data["destination_id"], "nha-trang")
+        self.assertEqual(data["status"], "planned", f"Scenario C expected planned, got: {data}")
+        self.assertTrue(data["validation"]["is_valid"])
+        self.assertIn(data["validation_status"], ("valid", "warning"))
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertEqual(len(data["itinerary"]["days"]), 3)
+
+        for day in data["itinerary"]["days"]:
+            self.assertGreaterEqual(len(day["slots"]), 1)
+            for slot in day["slots"]:
+                self.assertTrue(slot["poi_id"].startswith("nha-trang:poi:"))
+                self.assertEqual(slot["destination_id"], "nha-trang")
+
+        print(
+            f"\n[AC-6 Scenario C] status={data['status']} validation={data['validation_status']} "
+            f"rounds={data['planner_rounds']} elapsed={elapsed:.2f}s days={len(data['itinerary']['days'])}"
+        )
+
+    # ------------------------------------------------------------------
+    # Runtime Smoke & CORS on Ephemeral Port
+    # ------------------------------------------------------------------
+
+    async def test_runtime_smoke_fastapi_uvicorn_ephemeral_port(self) -> None:
+        """Verify real FastAPI uvicorn boot on ephemeral port, health check, CORS, and clean exit."""
+        sock = socket.socket()
+        sock.bind(("", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+
+        proc = await asyncio.create_subprocess_exec(
+            "uv",
+            "run",
+            "uvicorn",
+            "src.app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            base_url = f"http://127.0.0.1:{port}"
+            deadline = time_module.monotonic() + 15
+            ready = False
+            async with httpx.AsyncClient(base_url=base_url) as client:
+                while time_module.monotonic() < deadline:
+                    try:
+                        res = await client.get("/api/health/liveness")
+                        if res.status_code == 200:
+                            ready = True
+                            break
+                    except Exception:
+                        await asyncio.sleep(0.2)
+                self.assertTrue(ready, "uvicorn server did not become ready within 15s")
+
+                readiness_res = await client.get("/api/health/readiness")
+                self.assertEqual(readiness_res.status_code, 200)
+
+                cors_res = await client.options(
+                    "/api/trips",
+                    headers={
+                        "Origin": "http://localhost:8081",
+                        "Access-Control-Request-Method": "POST",
+                    },
+                )
+                self.assertIn(cors_res.status_code, (200, 204))
+        finally:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5.0)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
