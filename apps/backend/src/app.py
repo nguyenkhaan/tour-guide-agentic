@@ -80,6 +80,9 @@ def register_exception_handlers(application: FastAPI) -> None:
 
 settings = get_settings()
 app = FastAPI(title="Tour Guide Agent API", version="0.1.0")
+register_exception_handlers(app)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_allowed_origins),
@@ -87,7 +90,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-register_exception_handlers(app)
 
 app.include_router(health_router, prefix="/api")
 app.include_router(destinations_router, prefix="/api")

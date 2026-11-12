@@ -8,7 +8,8 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    jwt_secret: str | None
+    access_secret: str | None
+    refresh_secret: str | None
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
@@ -73,6 +74,21 @@ def get_non_negative_int_env(key: str, default: int) -> int:
     return value
 
 
+def get_optional_positive_int_env(key: str) -> int | None:
+    """Return a positive integer environment value, or None when it is unset or blank."""
+    raw_value = os.getenv(key, "").strip()
+    if not raw_value:
+        return None
+
+    try:
+        value = int(raw_value)
+    except ValueError as error:
+        raise ValueError(f"Environment variable {key} must be an integer") from error
+    if value <= 0:
+        raise ValueError(f"Environment variable {key} must be greater than zero")
+    return value
+
+
 def get_float_env(key: str, default: float) -> float:
     """Return a floating-point environment value or its default."""
     raw_value = get_env_var(key, str(default))
@@ -97,7 +113,9 @@ APP_ENV: str = get_env_var(
     "APP_ENV",
     get_env_var("ENVIRONMENT", "development"),
 )
-JWT_SECRET: str | None = os.getenv("JWT_SECRET")
+# JWT: access and refresh tokens are signed with separate secrets.
+ACCESS_SECRET: str | None = os.getenv("ACCESS_SECRET") or None
+REFRESH_SECRET: str | None = os.getenv("REFRESH_SECRET") or None
 JWT_ALGORITHM: str = get_env_var("JWT_ALGORITHM", "HS256")
 # CORS
 CORS_ALLOWED_ORIGINS: tuple[str, ...] = get_csv_env(
@@ -146,6 +164,10 @@ AGENT_MAX_OUTPUT_TOKENS: int = get_positive_int_env(
     "AGENT_MAX_OUTPUT_TOKENS",
     1024,
 )
+AGENT_CONTEXT_WINDOW_TOKENS: int | None = get_optional_positive_int_env(
+    "AGENT_CONTEXT_WINDOW_TOKENS",
+)
+
 SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
     provider.strip().lower()
     for provider in get_env_var("SUPPORTED_PROVIDERS").split(",")
@@ -167,7 +189,8 @@ STORAGE_PUBLIC_URL_PREFIX: str = get_env_var(
 
 def get_settings() -> Settings:
     return Settings(
-        jwt_secret=os.getenv("JWT_SECRET"),
+        access_secret=os.getenv("ACCESS_SECRET") or None,
+        refresh_secret=os.getenv("REFRESH_SECRET") or None,
         jwt_algorithm=get_env_var("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=get_csv_env(
             "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"

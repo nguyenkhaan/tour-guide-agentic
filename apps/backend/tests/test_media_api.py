@@ -10,7 +10,6 @@ from typing import Any, cast
 from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
 
-import jwt
 import yaml
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException, UploadFile
@@ -39,8 +38,8 @@ from src.modules.media.media_service import (
     MAX_MEDIA_FILE_BYTES,
     MediaService,
 )
+from tests.auth_helpers import make_access_token, use_synthetic_auth
 
-SYNTHETIC_JWT_KEY = "test-only-secret-with-at-least-32-bytes"
 SYNTHETIC_STORAGE_ID = "synthetic-access-id"
 SYNTHETIC_STORAGE_CREDENTIAL = "synthetic-storage-credential"
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -310,8 +309,7 @@ class StorageServiceUnitTests(unittest.TestCase):
 
 class MediaApiHttpTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.prev_jwt = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
+        use_synthetic_auth(self)
         self.fake_db = _InMemoryMediaAsyncSession()
         self.fake_storage = InMemoryStorageService()
 
@@ -335,13 +333,8 @@ class MediaApiHttpTests(unittest.TestCase):
 
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_storage_service, None)
-        if self.prev_jwt is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self.prev_jwt
-
     def _headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode({"sub": subject}, SYNTHETIC_JWT_KEY, algorithm="HS256")
+        token = make_access_token(subject)
         return {"Authorization": f"Bearer {token}"}
 
     def test_media_endpoints_require_authentication(self) -> None:
@@ -468,6 +461,36 @@ class MediaApiHttpTests(unittest.TestCase):
         self.fake_db.committed[media_id].deleted_at = datetime.now(UTC)
         deleted_get = self.client.get(f"/api/media/{media_id}", headers=headers_a)
         self.assertEqual(deleted_get.status_code, 404)
+
+    def test_delete_media_endpoint_and_cleanup(self) -> None:
+        headers_a = self._headers("user_a")
+        headers_b = self._headers("user_b")
+
+        upload_resp = self.client.post(
+            "/api/media",
+            headers=headers_a,
+            files={"file": ("to_delete.png", b"png-bytes", "image/png")},
+            data={"purpose": "chat_attachment"},
+        )
+        self.assertEqual(upload_resp.status_code, 201)
+        media_id = upload_resp.json()["media_file_id"]
+        expected_key = f"user_a/{media_id}/to_delete.png"
+        self.assertIn(expected_key, self.fake_storage.objects)
+
+        # Cross-user delete returns 404
+        bad_delete = self.client.delete(f"/api/media/{media_id}", headers=headers_b)
+        self.assertEqual(bad_delete.status_code, 404)
+        self.assertIn(expected_key, self.fake_storage.objects)
+
+        # Owner delete returns 204 and removes object from storage
+        ok_delete = self.client.delete(f"/api/media/{media_id}", headers=headers_a)
+        self.assertEqual(ok_delete.status_code, 204)
+        self.assertNotIn(expected_key, self.fake_storage.objects)
+        self.assertIn(expected_key, self.fake_storage.deleted_keys)
+
+        # Subsequent GET returns 404
+        get_after = self.client.get(f"/api/media/{media_id}", headers=headers_a)
+        self.assertEqual(get_after.status_code, 404)
 
     def test_storage_unavailable_returns_503_and_rolls_back_db(self) -> None:
         self.fake_storage.fail_on_upload = StorageServiceError("MinIO unreachable")

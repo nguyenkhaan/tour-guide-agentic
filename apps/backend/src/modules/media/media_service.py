@@ -189,6 +189,48 @@ class MediaService:
 
         return self._to_response(row, url=presigned_url)
 
+    async def delete_media(self, media_file_id: UUID, subject: str) -> None:
+        result = await self.db.execute(
+            select(MediaFileModel).where(
+                MediaFileModel.media_file_id == media_file_id,
+                MediaFileModel.user_id == subject,
+                MediaFileModel.deleted_at.is_(None),
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Media file not found",
+            )
+
+        row.deleted_at = datetime.now(UTC)
+        try:
+            await asyncio.to_thread(self.storage.delete_file, row.object_key)
+        except Exception:
+            pass
+
+        await self.db.commit()
+
+    async def delete_user_media(self, user_id: str) -> int:
+        """Clean up all storage objects and soft-delete media metadata for a user."""
+        result = await self.db.execute(
+            select(MediaFileModel).where(
+                MediaFileModel.user_id == user_id,
+                MediaFileModel.deleted_at.is_(None),
+            )
+        )
+        rows = list(result.scalars().all())
+        now = datetime.now(UTC)
+        for row in rows:
+            row.deleted_at = now
+            try:
+                await asyncio.to_thread(self.storage.delete_file, row.object_key)
+            except Exception:
+                pass
+        await self.db.commit()
+        return len(rows)
+
     @staticmethod
     async def _read_validated_bytes(file: UploadFile) -> bytes:
         chunks: list[bytes] = []

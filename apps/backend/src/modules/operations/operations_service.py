@@ -14,7 +14,6 @@ from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import AuditOutcome, OperatorProposalStatus, UserRole
 from src.models.operator_proposals import OperatorProposalModel
 from src.models.system_configs import SystemConfigModel
-from src.models.users import UserModel
 from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
     AuditAccessLogResponse,
@@ -231,18 +230,19 @@ class OperationsService:
 
     async def list_proposals(
         self,
-        current_user: UserModel,
         *,
+        user_id: str,
+        role: str,
         status_filter: OperatorProposalStatusType | None = None,
         destination_id: str | None = None,
     ) -> OperatorProposalListResponse:
         if destination_id is not None:
             self._validate_destination(destination_id)
 
-        is_privileged = current_user.role in {UserRole.OPERATOR.value, UserRole.ADMIN.value}
+        is_privileged = role in {UserRole.OPERATOR.value, UserRole.ADMIN.value}
         stmt = select(OperatorProposalModel)
         if not is_privileged:
-            stmt = stmt.where(OperatorProposalModel.submitted_by_user_id == current_user.user_id)
+            stmt = stmt.where(OperatorProposalModel.submitted_by_user_id == user_id)
         if status_filter is not None:
             stmt = stmt.where(OperatorProposalModel.status == status_filter)
         if destination_id is not None:
@@ -258,7 +258,7 @@ class OperationsService:
         if is_privileged:
             audit_log = AuditAccessLogModel(
                 audit_access_log_id=uuid4(),
-                actor_user_id=current_user.user_id,
+                actor_user_id=user_id,
                 subject_user_id=None,
                 action="list_operator_proposals",
                 resource_type="operator_proposals",

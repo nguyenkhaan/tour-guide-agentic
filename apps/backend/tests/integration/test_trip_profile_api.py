@@ -8,7 +8,6 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
-import jwt
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from sqlalchemy import select
@@ -30,9 +29,12 @@ from src.core.setting import get_settings
 from src.models.trace_events import TraceEventModel
 from src.models.trip_states import TripStateModel
 from src.services.destination_registry import DestinationRegistry
+from tests.auth_helpers import (
+    SYNTHETIC_ACCESS_MATERIAL,
+    SYNTHETIC_REFRESH_MATERIAL,
+    make_access_token,
+)
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
-
-SYNTHETIC_JWT_MATERIAL = "synthetic-jwt-material-for-isolated-tests-only"
 
 
 class FakeModel:
@@ -113,25 +115,29 @@ class TripProfileApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
     async def asyncSetUp(self) -> None:
         await super().asyncSetUp()
         await self.create_test_users("user-a", "user-b")
-        settings = replace(get_settings(), jwt_secret=SYNTHETIC_JWT_MATERIAL)
+        settings = replace(
+            get_settings(),
+            access_secret=SYNTHETIC_ACCESS_MATERIAL,
+            refresh_secret=SYNTHETIC_REFRESH_MATERIAL,
+        )
         self.settings_patch = patch(
             "src.modules.auth.auth_service.get_settings", return_value=settings
         )
         self.settings_patch.start()
+        self.middleware_settings_patch = patch("src.app.get_settings", return_value=settings)
+        self.middleware_settings_patch.start()
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
 
     async def asyncTearDown(self) -> None:
         await self.client.aclose()
+        self.middleware_settings_patch.stop()
         self.settings_patch.stop()
         await super().asyncTearDown()
 
     def headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode(
-            {"sub": subject}, SYNTHETIC_JWT_MATERIAL, algorithm=get_settings().jwt_algorithm
-        )
-        return {"Authorization": f"Bearer {token}"}
+        return {"Authorization": f"Bearer {make_access_token(subject, 'user')}"}
 
     async def create(
         self, route: str, subject: str = "user-a", destination_id: str | None = None

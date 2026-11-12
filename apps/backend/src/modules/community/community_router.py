@@ -6,8 +6,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 
 from src.error_models import ErrorEnvelope
-from src.models.users import UserModel
-from src.modules.auth.auth_service import get_current_user, require_role
+from src.middlewares.auth_middleware import AuthenticatedUser, CurrentUser
+from src.middlewares.role_middleware import role_middleware
+from src.models.base_model import UserRole
 from src.modules.community.community_dependency import get_community_service
 from src.modules.community.community_dto import (
     CreatePlaceReviewRequest,
@@ -50,7 +51,7 @@ PUBLIC_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 )
 async def create_place_review(
     body: CreatePlaceReviewRequest,
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> PlaceReviewResponse:
     return await service.create_review(body, current_user.user_id)
@@ -63,7 +64,7 @@ async def create_place_review(
     responses=ERROR_RESPONSES,
 )
 async def list_my_place_reviews(
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[CommunityService, Depends(get_community_service)],
     destination_id: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
 ) -> PlaceReviewListResponse:
@@ -93,7 +94,7 @@ async def list_public_place_reviews(
 async def update_place_review(
     place_review_id: UUID,
     body: UpdatePlaceReviewRequest,
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> PlaceReviewResponse:
     return await service.update_review(place_review_id, body, current_user.user_id)
@@ -109,7 +110,7 @@ async def update_place_review(
 async def create_review_report(
     place_review_id: UUID,
     body: CreateReviewReportRequest,
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> ReviewReportResponse:
     return await service.report_review(place_review_id, body, current_user.user_id)
@@ -124,7 +125,9 @@ async def create_review_report(
 async def moderate_place_review(
     place_review_id: UUID,
     body: ModerateReviewRequest,
-    current_user: Annotated[UserModel, Depends(require_role("operator", "admin"))],
+    current_user: Annotated[
+        AuthenticatedUser, Depends(role_middleware(UserRole.OPERATOR, UserRole.ADMIN))
+    ],
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> PlaceReviewResponse:
     return await service.moderate_review(place_review_id, body, current_user.user_id)
@@ -138,7 +141,9 @@ async def moderate_place_review(
 )
 async def list_review_moderation_logs(
     place_review_id: UUID,
-    current_user: Annotated[UserModel, Depends(require_role("operator", "admin"))],
+    current_user: Annotated[
+        AuthenticatedUser, Depends(role_middleware(UserRole.OPERATOR, UserRole.ADMIN))
+    ],
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> ModerationLogListResponse:
     return await service.list_moderation_logs(place_review_id, current_user.user_id)
@@ -151,7 +156,9 @@ async def list_review_moderation_logs(
     responses=ERROR_RESPONSES,
 )
 async def list_review_reports(
-    current_user: Annotated[UserModel, Depends(require_role("operator", "admin"))],
+    current_user: Annotated[
+        AuthenticatedUser, Depends(role_middleware(UserRole.OPERATOR, UserRole.ADMIN))
+    ],
     service: Annotated[CommunityService, Depends(get_community_service)],
     status_filter: Annotated[ReviewReportStatusType | None, Query(alias="status")] = None,
     place_review_id: UUID | None = None,
@@ -172,7 +179,9 @@ async def list_review_reports(
 async def update_review_report_status(
     review_report_id: UUID,
     body: UpdateReviewReportStatusRequest,
-    current_user: Annotated[UserModel, Depends(require_role("operator", "admin"))],
+    current_user: Annotated[
+        AuthenticatedUser, Depends(role_middleware(UserRole.OPERATOR, UserRole.ADMIN))
+    ],
     service: Annotated[CommunityService, Depends(get_community_service)],
 ) -> ReviewReportResponse:
     return await service.update_report_status(review_report_id, body, current_user.user_id)

@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from src.error_models import ErrorEnvelope
-from src.modules.trip.trip_dependency import CurrentUserId, TripServiceDep
+from src.middlewares.auth_middleware import CurrentUser
+from src.modules.trip.trip_dependency import TripServiceDep
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
@@ -33,17 +34,19 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
 
 @router.get("", response_model=TripListResponse, responses=_errors(401, 503))
 async def list_trips(
-    user_id: CurrentUserId,
+    current_user: CurrentUser,
     service: TripServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
 ) -> TripListResponse:
-    trips = await service.list_trips(user_id, limit=limit)
+    trips = await service.list_trips(current_user.user_id, limit=limit)
     return TripListResponse(items=[TripResponse.model_validate(trip) for trip in trips])
 
 
 @router.get("/{trip_id}", response_model=TripResponse, responses=_errors(401, 404, 503))
-async def get_trip(trip_id: UUID, user_id: CurrentUserId, service: TripServiceDep) -> TripResponse:
-    return TripResponse.model_validate(await service.get_trip(user_id, trip_id))
+async def get_trip(
+    trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
+) -> TripResponse:
+    return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
 
 
 @router.delete(
@@ -51,8 +54,8 @@ async def get_trip(trip_id: UUID, user_id: CurrentUserId, service: TripServiceDe
     status_code=status.HTTP_204_NO_CONTENT,
     responses=_errors(401, 404, 503),
 )
-async def delete_trip(trip_id: UUID, user_id: CurrentUserId, service: TripServiceDep) -> None:
-    await service.delete_trip(user_id, trip_id)
+async def delete_trip(trip_id: UUID, current_user: CurrentUser, service: TripServiceDep) -> None:
+    await service.delete_trip(current_user.user_id, trip_id)
 
 
 @router.get(
@@ -62,11 +65,11 @@ async def delete_trip(trip_id: UUID, user_id: CurrentUserId, service: TripServic
 )
 async def list_trip_alerts(
     trip_id: UUID,
-    user_id: CurrentUserId,
+    current_user: CurrentUser,
     service: TripServiceDep,
     alert_status: Annotated[TripAlertStatus | None, Query(alias="status")] = None,
 ) -> TripAlertListResponse:
-    alerts = await service.list_alerts(user_id, trip_id, status=alert_status)
+    alerts = await service.list_alerts(current_user.user_id, trip_id, status=alert_status)
     return TripAlertListResponse(items=[TripAlertResponse.model_validate(item) for item in alerts])
 
 
@@ -79,10 +82,12 @@ async def resolve_trip_alert(
     trip_id: UUID,
     trip_alert_id: UUID,
     payload: ResolveTripAlertRequest,
-    user_id: CurrentUserId,
+    current_user: CurrentUser,
     service: TripServiceDep,
 ) -> TripAlertResponse:
-    alert = await service.resolve_alert(user_id, trip_id, trip_alert_id, status=payload.status)
+    alert = await service.resolve_alert(
+        current_user.user_id, trip_id, trip_alert_id, status=payload.status
+    )
     return TripAlertResponse.model_validate(alert)
 
 
@@ -92,9 +97,9 @@ async def resolve_trip_alert(
     responses=_errors(401, 404, 503),
 )
 async def get_trip_summary(
-    trip_id: UUID, user_id: CurrentUserId, service: TripServiceDep
+    trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripSummaryResponse:
-    summary, trip = await service.get_summary(user_id, trip_id)
+    summary, trip = await service.get_summary(current_user.user_id, trip_id)
     return TripSummaryResponse(
         trip_id=summary.trip_id,
         destination_id=summary.destination_id,

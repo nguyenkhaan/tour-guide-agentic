@@ -70,7 +70,7 @@ class TracePayload(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     cached_input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
-    token_source: Literal["provider", "unavailable"] | None = None
+    token_source: Literal["provider", "estimated", "unavailable"] | None = None
 
     api_cost_usd: float | None = Field(default=None, ge=0)
     billing_tier: str | None = Field(default=None, min_length=1, max_length=64)

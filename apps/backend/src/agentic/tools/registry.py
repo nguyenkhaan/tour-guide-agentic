@@ -1,5 +1,8 @@
 # Tạo LangChain StructuredTool chỉ đọc, tự inject destination từ authenticated context.
+from __future__ import annotations
+
 from datetime import date
+from typing import TYPE_CHECKING
 
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
@@ -20,6 +23,9 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.services.destination_registry import DestinationRegistry
 
+if TYPE_CHECKING:
+    from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
+
 READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
 
 
@@ -29,10 +35,12 @@ class AgentToolRegistry:
         destinations: DestinationRegistry,
         poi: PoiSearchTool,
         weather: WeatherForecastTool,
+        knowledge: RetrieveKnowledgeTool | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
         self._weather = weather
+        self._knowledge = knowledge
 
     def for_context(
         self,
@@ -81,7 +89,7 @@ class AgentToolRegistry:
                 raise ToolError("invalid_data", "get_weather_forecast")
             return validated
 
-        return (
+        tools = (
             StructuredTool.from_function(
                 coroutine=search_poi,
                 name="search_poi",
@@ -101,6 +109,9 @@ class AgentToolRegistry:
                 tags=["read-only"],
             ),
         )
+        if self._knowledge is None:
+            return tools
+        return (*tools, self._knowledge.bind(destination_id))
 
     def require(
         self,

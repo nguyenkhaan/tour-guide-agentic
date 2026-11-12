@@ -6,9 +6,11 @@ title: "Đổi tiền khi du lịch tại Đà Lạt"
 section: "Đổi ngoại tệ"
 source_id: "src:general:vietnamtourism:doi-tien"
 source_url: "https://vietnam.travel/things-to-do/currency-and-payments-vietnam/"
-license: "Chưa xác nhận giấy phép mở. Dùng làm nguồn tham khảo dữ kiện công khai để nhóm tự biên soạn tài liệu và dẫn nguồn."
+license: "Chưa xác nhận giấy phép mở. Chỉ dùng để đối chiếu dữ kiện công khai."
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-11"
-status: "needs_review"
+status: "approved"
 ---
 
 # Đổi tiền khi du lịch tại Đà Lạt

@@ -6,7 +6,7 @@ FastAPI service for the Tour Guide Agent MVP (Python 3.12, SQLAlchemy async + as
 
 ```sh
 uv sync
-cp .env.example .env   # then fill DATABASE_URL and JWT_SECRET; .env is never committed
+cp .env.example .env   # then fill DATABASE_URL, ACCESS_SECRET and REFRESH_SECRET; .env is never committed
 ```
 
 ## Database (Supabase Postgres)

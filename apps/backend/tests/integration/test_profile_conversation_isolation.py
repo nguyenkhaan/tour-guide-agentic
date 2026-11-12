@@ -11,7 +11,6 @@ from unittest.mock import patch
 from uuid import UUID
 
 import httpx
-import jwt
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,9 +21,12 @@ from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.models.user_profiles import UserProfileModel
+from tests.auth_helpers import (
+    SYNTHETIC_ACCESS_MATERIAL,
+    SYNTHETIC_REFRESH_MATERIAL,
+    make_access_token,
+)
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
-
-SYNTHETIC_JWT_MATERIAL = "synthetic-jwt-material-for-isolated-tests-only"
 
 
 class ProfileConversationIntegrationTests(IsolatedSupabaseIntegrationTestCase):
@@ -34,25 +36,29 @@ class ProfileConversationIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         self.user_b = f"user-b-{uuid.uuid4().hex[:8]}"
         await self.create_test_users(self.user_a, self.user_b)
 
-        settings = replace(get_settings(), jwt_secret=SYNTHETIC_JWT_MATERIAL)
+        settings = replace(
+            get_settings(),
+            access_secret=SYNTHETIC_ACCESS_MATERIAL,
+            refresh_secret=SYNTHETIC_REFRESH_MATERIAL,
+        )
         self.settings_patch = patch(
             "src.modules.auth.auth_service.get_settings", return_value=settings
         )
         self.settings_patch.start()
+        self.middleware_settings_patch = patch("src.app.get_settings", return_value=settings)
+        self.middleware_settings_patch.start()
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
 
     async def asyncTearDown(self) -> None:
         await self.client.aclose()
+        self.middleware_settings_patch.stop()
         self.settings_patch.stop()
         await super().asyncTearDown()
 
     def headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode(
-            {"sub": subject}, SYNTHETIC_JWT_MATERIAL, algorithm=get_settings().jwt_algorithm
-        )
-        return {"Authorization": f"Bearer {token}"}
+        return {"Authorization": f"Bearer {make_access_token(subject, 'user')}"}
 
     async def test_profile_auto_provision_patch_redaction_and_isolation(self) -> None:
         unauth = await self.client.get("/api/profile")

@@ -5,11 +5,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi.testclient import TestClient
 
 from src.app import app
+from tests.auth_helpers import use_synthetic_auth
 
 
 class HealthEndpointTestCase(unittest.TestCase):
     def setUp(self) -> None:
-        os.environ["JWT_SECRET"] = "test-only-secret-with-at-least-32-bytes"
+        use_synthetic_auth(self)
         self.client = TestClient(app)
 
     def test_liveness_endpoint_remains_intact(self) -> None:
@@ -114,7 +115,7 @@ class HealthEndpointTestCase(unittest.TestCase):
         mock_check_qdrant: MagicMock,
         mock_latest_migration: AsyncMock,
     ) -> None:
-        os.environ["JWT_SECRET"] = "short-secret"
+        os.environ["ACCESS_SECRET"] = "short-secret"
         mock_check_db.return_value = (True, "Connected successfully. Scalar result: 1")
         mock_check_qdrant.return_value = (True, "Connected successfully. Collections count: 1")
         mock_latest_migration.return_value = "0004_empty_migration"
@@ -125,6 +126,7 @@ class HealthEndpointTestCase(unittest.TestCase):
         self.assertEqual(body["status"], "degraded")
         self.assertEqual(body["auth"]["status"], "unavailable")
         self.assertIn("insecurely short", body["auth"]["message"])
+        self.assertIn("ACCESS_SECRET", body["auth"]["message"])
 
     def test_readiness_documented_in_openapi(self) -> None:
         schema = self.client.get("/openapi.json").json()

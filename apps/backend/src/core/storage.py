@@ -2,7 +2,7 @@
 
 import re
 from typing import Any, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import boto3
 from botocore.config import Config
@@ -68,6 +68,7 @@ class S3StorageService:
         settings: Settings | None = None,
         *,
         client: Any | None = None,
+        presign_client: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.endpoint_url = (self.settings.storage_endpoint_url or "").strip()
@@ -77,6 +78,7 @@ class S3StorageService:
         self.region = (self.settings.storage_region or "us-east-1").strip() or "us-east-1"
         self.public_url_prefix = (self.settings.storage_public_url_prefix or "").strip()
         self._client: Any | None = client
+        self._presign_client: Any | None = presign_client
 
     def _redact(self, msg: str) -> str:
         return _redact_storage_message(msg, secrets=(self.secret_key, self.access_key))
@@ -165,11 +167,38 @@ class S3StorageService:
                 f"Failed to upload media object: {self._redact(str(exc))}"
             ) from exc
 
+    def _get_presign_client(self) -> Any:
+        if self._presign_client is not None:
+            return self._presign_client
+        if not self.public_url_prefix:
+            return self._get_client()
+        parsed = urlparse(self.public_url_prefix)
+        if not (parsed.scheme and parsed.netloc):
+            return self._get_client()
+        public_endpoint = f"{parsed.scheme}://{parsed.netloc}"
+        if public_endpoint == self.endpoint_url:
+            return self._get_client()
+        self._presign_client = boto3.client(
+            "s3",
+            endpoint_url=public_endpoint,
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key,
+            region_name=self.region,
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                connect_timeout=5,
+                read_timeout=15,
+                retries={"max_attempts": 2, "mode": "standard"},
+            ),
+        )
+        return self._presign_client
+
     def get_presigned_url(self, object_key: str, expires_in: int = 3600) -> str:
         if expires_in <= 0:
             raise ValueError("expires_in must be positive")
         normalized_key = _normalize_object_key(object_key)
-        client = self._get_client()
+        client = self._get_presign_client()
         try:
             return str(
                 client.generate_presigned_url(

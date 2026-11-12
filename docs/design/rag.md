@@ -12,9 +12,31 @@ FastAPI gọi Gemini Developer API `gemini-embedding-2` với 768 chiều để 
 
 Chỉ corpus công khai, có giấy phép được gửi để embed. Trước mỗi query, server loại PII, secret, vị trí chính xác và memory nhạy cảm. Free Tier của Gemini Embedding và gói miễn phí của model provider có giới hạn quota và chính sách dữ liệu riêng; khi `429`/timeout, giữ nguyên state và trả lỗi có thể thử lại, không tự fallback sang model local. Chi tiết biến môi trường, retry, đo token/chi phí và điều kiện release nằm tại [D-03/D-05](../product/decisions.md#d-03d-05--rag-đã-chốt-api-managed).
 
+## Chuẩn bị và tạo embedding cho corpus
+
+Từ thư mục gốc repo, chạy preview để xem số chunk và lý do bỏ qua từng file. Thêm `--document <doc_id>` nhiều lần để chọn tài liệu mẫu. Thêm `--show-chunks` để đọc nội dung từng chunk ngay trong terminal.
+
+```sh
+uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus
+```
+
+Script đọc đường dẫn từ manifest và chọn tài liệu có nội dung, metadata hợp lệ, nguồn đã duyệt và giấy phép phù hợp. Phần mở đầu dùng mục `Tổng quan` hoặc `Overview`. `source_start` và `source_end` là offset ký tự trên phần thân Markdown đã chuẩn hóa xuống dòng.
+
+Đặt `GEMINI_API_KEY` trong `apps/backend/.env` rồi thêm `--embed --output <đường-dẫn.jsonl>` vào lệnh trên để tạo và lưu vector 768 chiều. Dùng đường dẫn ngoài repo để giữ kết quả trên máy. CLI gửi tối đa 16 chunk mỗi nhóm, chờ 15 giây giữa các nhóm và thử lại tối đa một lần khi gặp lỗi tạm thời. Với HTTP 429, CLI dùng `Retry-After` nếu có hoặc chờ 60 giây.
+
+Mỗi dòng JSONL chứa một chunk với `point_id`, `chunk_id`, nội dung `text`, metadata tài liệu và nguồn, `embedding_model`, `vector_size`, `schema_version` và toàn bộ `vector`. File đích chỉ được cập nhật sau khi tất cả vector được tạo và ghi thành công. Nếu bỏ `--output`, terminal in năm giá trị đầu mỗi vector và kết quả chỉ tồn tại trong bộ nhớ. Bước đưa file vào collection Qdrant versioned chạy riêng.
+
 ## Contract một đoạn truy xuất
 
 Một hit phải có `destination_id`, `chunk_id`, `doc_id`, `poi_id?`, `lang`, `section`, `text`, `source_url`, `license`, `retrieved_at`, `score`, `collection_version`. Qdrant có payload index cho `destination_id`; query thiếu filter này bị từ chối. `section` phải trỏ được về phần trong tài liệu gốc. Không dùng score làm mức độ đúng của nội dung. Review và text nhập từ ngoài là dữ liệu, mọi lời sai khiến trong đó bị bỏ qua.
+
+Tool chỉ đọc `retrieve_knowledge` dùng `destination_id` từ ngữ cảnh đã xác thực khi được gắn vào registry của luồng thuyết minh. Tool nhận câu hỏi và `poi_id` tùy chọn, loại các định danh và secret nhận diện được, từ chối ngữ cảnh riêng tư nhận diện được, rồi gửi câu hỏi công khai tới Gemini theo dạng `task: search result | query: …`. Dạng tài liệu hiện có là `title: … | text: …` và dùng cùng model 768 chiều. Truy vấn top 5 trên `narration_uc03_v1` áp dụng `destination_id` và `poi_id` khi có, để mở bộ lọc ngôn ngữ. Kết quả trả lại các filter đã dùng cùng đoạn bằng chứng, URL và span; khi không có hit, trạng thái là `no_evidence`.
+
+Từ thư mục `apps/backend`, dùng lệnh dưới đây để kiểm retrieval bằng một câu hỏi công khai. Cần `GEMINI_API_KEY`, `QDRANT_URL` và `QDRANT_API_KEY` từ cấu hình backend, cùng collection đã nhập dữ liệu.
+
+```sh
+uv run --locked python -B -m scripts.retrieve_knowledge --destination da-lat --poi da-lat:poi:002 --query "When was Da Lat Railway Station built?"
+```
 
 ## Câu trả lời
 

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import jwt
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
@@ -19,8 +18,8 @@ from src.db import get_db
 from src.models.user_profiles import UserProfileModel
 from src.modules.profile.profile_dto import UpdateUserProfileRequest, UserProfileResponse
 from src.modules.profile.profile_service import ProfileService
+from tests.auth_helpers import SYNTHETIC_AUTH_ENV, make_access_token, use_synthetic_auth
 
-SYNTHETIC_JWT_KEY = "test-only-secret-with-at-least-32-bytes"
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parents[1]
 MOBILE_ROOT = BACKEND_ROOT.parent / "mobile"
@@ -189,8 +188,7 @@ class ProfileDtoAndOpenApiTests(unittest.TestCase):
 
 class ProfileApiHttpTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.prev_jwt = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
+        use_synthetic_auth(self)
         self.fake_db = _InMemoryProfileAsyncSession()
 
         async def _override_get_db() -> AsyncIterator[Any]:
@@ -207,13 +205,9 @@ class ProfileApiHttpTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         app.dependency_overrides.pop(get_db, None)
-        if self.prev_jwt is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self.prev_jwt
 
     def _auth_headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode({"sub": subject}, SYNTHETIC_JWT_KEY, algorithm="HS256")
+        token = make_access_token(subject)
         return {"Authorization": f"Bearer {token}"}
 
     def test_requires_authentication(self) -> None:
@@ -493,12 +487,10 @@ class ProfileServiceRollbackAndRaceTests(unittest.IsolatedAsyncioTestCase):
         async def _override_get_db() -> AsyncIterator[Any]:
             yield fake_db
 
-        prev_jwt = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            with patch.dict(os.environ, {"JWT_SECRET": SYNTHETIC_JWT_KEY}):
-                token = jwt.encode({"sub": "user_a"}, SYNTHETIC_JWT_KEY, algorithm="HS256")
+            with patch.dict(os.environ, SYNTHETIC_AUTH_ENV):
+                token = make_access_token("user_a")
                 client = TestClient(app, raise_server_exceptions=False)
                 resp = client.get("/api/profile", headers={"Authorization": f"Bearer {token}"})
                 self.assertEqual(resp.status_code, 500)
@@ -509,10 +501,6 @@ class ProfileServiceRollbackAndRaceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(fake_db.rollback_calls, 1)
         finally:
             app.dependency_overrides.pop(get_db, None)
-            if prev_jwt is None:
-                os.environ.pop("JWT_SECRET", None)
-            else:
-                os.environ["JWT_SECRET"] = prev_jwt
 
 
 if __name__ == "__main__":

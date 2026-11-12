@@ -9,6 +9,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from src.agentic.model.config import AgentModelConfig
 from src.agentic.model.contract import Output, StructuredRunnable
+from src.agentic.model.token_counter import LangChainTokenCounter
 from src.agentic.runtime.errors import map_model_error
 
 # Provider hỗ trợ JSON Schema strict dùng json_schema; provider còn lại dùng tool calling mặc định.
@@ -94,6 +95,10 @@ class LangChainModelFactory:
             max_retries=self._config.max_retries,
             attempt_timeout_seconds=self._config.timeout_ms / 1000,
         )
+
+    def token_counter(self) -> LangChainTokenCounter:
+        """Count prompt tokens with the same chat model and provider that will answer."""
+        return LangChainTokenCounter(self._chat_model(), provider=self._config.provider)
 
 
 ## Kết quả: mỗi lần gọi model dừng đúng AGENT_TIMEOUT_MS, SDK không tự retry, tổng số lần gọi tối đa hai.

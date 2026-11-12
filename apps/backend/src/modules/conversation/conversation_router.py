@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.error_models import ErrorEnvelope
-from src.modules.auth.auth_service import get_authenticated_subject
+from src.middlewares.auth_middleware import CurrentUser
 from src.modules.conversation.conversation_dependency import get_conversation_service
 from src.modules.conversation.conversation_dto import (
     AgentSessionPageResponse,
@@ -39,15 +39,15 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 )
 async def create_agent_session(
     body: CreateAgentSessionRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
 ) -> AgentSessionResponse:
-    return await service.create_session(body, subject)
+    return await service.create_session(body, current_user.user_id)
 
 
 @router.get("", response_model=AgentSessionPageResponse, responses=ERROR_RESPONSES)
 async def list_agent_sessions(
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
     destination_id: str | None = Query(default=None),
     status_filter: AgentSessionStatus | None = Query(default=None, alias="status"),
@@ -55,7 +55,7 @@ async def list_agent_sessions(
     cursor: str | None = Query(default=None),
 ) -> AgentSessionPageResponse:
     return await service.list_sessions(
-        subject,
+        current_user.user_id,
         destination_id=destination_id,
         status_filter=status_filter,
         limit=limit,
@@ -70,10 +70,10 @@ async def list_agent_sessions(
 )
 async def get_agent_session(
     agent_session_id: UUID,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
 ) -> AgentSessionResponse:
-    return await service.get_session(agent_session_id, subject)
+    return await service.get_session(agent_session_id, current_user.user_id)
 
 
 @router.patch(
@@ -84,10 +84,10 @@ async def get_agent_session(
 async def update_agent_session(
     agent_session_id: UUID,
     body: UpdateAgentSessionRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
 ) -> AgentSessionResponse:
-    return await service.update_session(agent_session_id, body, subject)
+    return await service.update_session(agent_session_id, body, current_user.user_id)
 
 
 @router.delete(
@@ -98,10 +98,10 @@ async def update_agent_session(
 )
 async def delete_agent_session(
     agent_session_id: UUID,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
 ) -> Response:
-    await service.delete_session(agent_session_id, subject)
+    await service.delete_session(agent_session_id, current_user.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -114,10 +114,10 @@ async def delete_agent_session(
 async def create_session_message(
     agent_session_id: UUID,
     body: CreateMessageRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
 ) -> MessageResponse:
-    return await service.create_message(agent_session_id, body, subject)
+    return await service.create_message(agent_session_id, body, current_user.user_id)
 
 
 @router.get(
@@ -127,9 +127,11 @@ async def create_session_message(
 )
 async def list_session_messages(
     agent_session_id: UUID,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
     limit: int = Query(default=20, ge=1, le=100),
     cursor: str | None = Query(default=None),
 ) -> MessagePageResponse:
-    return await service.list_messages(agent_session_id, subject, limit=limit, cursor=cursor)
+    return await service.list_messages(
+        agent_session_id, current_user.user_id, limit=limit, cursor=cursor
+    )

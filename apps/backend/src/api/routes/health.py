@@ -80,15 +80,34 @@ async def get_readiness(response: Response) -> ReadinessResponse:
     )
 
     # 3. Auth configuration check
-    jwt_secret = settings.jwt_secret
     auth_status: Literal["ok", "unavailable", "unconfigured"]
-    if not jwt_secret:
+    missing_secrets = [
+        name
+        for name, value in (
+            ("ACCESS_SECRET", settings.access_secret),
+            ("REFRESH_SECRET", settings.refresh_secret),
+        )
+        if not value
+    ]
+    short_secrets = [
+        name
+        for name, value in (
+            ("ACCESS_SECRET", settings.access_secret),
+            ("REFRESH_SECRET", settings.refresh_secret),
+        )
+        if value and len(value.encode()) < 32
+    ]
+    if missing_secrets:
         auth_status = "unconfigured"
-        auth_msg = "JWT_SECRET is not configured"
+        auth_msg = f"{', '.join(missing_secrets)} is not configured"
         auth_ok = False
-    elif len(jwt_secret) < 32:
+    elif short_secrets:
         auth_status = "unavailable"
-        auth_msg = "JWT_SECRET is insecurely short (must be >= 32 bytes)"
+        auth_msg = f"{', '.join(short_secrets)} is insecurely short (must be >= 32 bytes)"
+        auth_ok = False
+    elif settings.access_secret == settings.refresh_secret:
+        auth_status = "unavailable"
+        auth_msg = "ACCESS_SECRET and REFRESH_SECRET must be different"
         auth_ok = False
     else:
         auth_status = "ok"
