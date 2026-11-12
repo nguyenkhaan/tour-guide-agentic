@@ -1,8 +1,17 @@
 import unittest
+from uuid import uuid4
 
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.runnables import RunnableLambda
+
+from src.agentic.model.contract import Output, StructuredRunnable
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.review.contract import ReviewerPromptInput, ReviewRequest
-from src.agentic.workflows.review.graph import ReviewAgent
+from src.agentic.workflows.review.graph import ReviewAgent, create_review_agent
 from src.api.dtos.review import ReviewReportResponse
 
 
@@ -21,11 +30,85 @@ class FakeReviewerGenerator:
         return response
 
 
+class FakeStructuredReviewModel:
+    """Returns reviewer-specific structured outputs without a provider call."""
+
+    def __init__(self, *, timeout_reviewer: str | None = None) -> None:
+        self.timeout_reviewer = timeout_reviewer
+        self.inputs: list[list[BaseMessage]] = []
+
+    def structured(self, schema: type[Output]) -> StructuredRunnable:
+        async def invoke(messages: list[BaseMessage]) -> dict[str, object]:
+            self.inputs.append(messages)
+            system = str(messages[0].content)
+            reviewer = next(
+                name
+                for name in ("local_expert", "budget_checker", "safety_reviewer")
+                if f"assigned role is {name}" in system
+            )
+            if reviewer == self.timeout_reviewer:
+                raise TimeoutError()
+            findings: list[dict[str, str]] = []
+            if reviewer == "safety_reviewer":
+                findings.append(
+                    {
+                        "slot_ref": "slot-1",
+                        "severity": "high",
+                        "rule": "restricted_area",
+                        "message": "Restricted area is active.",
+                        "suggestion": "Choose another slot.",
+                    }
+                )
+            return {
+                "raw": AIMessage(content=""),
+                "parsed": {
+                    "reviewer": reviewer,
+                    "verdict": "request_changes" if findings else "approve",
+                    "findings": findings,
+                },
+                "parsing_error": None,
+            }
+
+        return RunnableLambda(invoke)
+
+
+def _traced_agent(
+    model: FakeStructuredReviewModel,
+) -> tuple[ReviewAgent, list[TraceEvent]]:
+    context = AuthenticatedRunContext(
+        user_id="user-a",
+        trip_id=uuid4(),
+        destination_id="da-lat",
+    )
+    events: list[TraceEvent] = []
+
+    async def sink(event: TraceEvent) -> None:
+        events.append(event)
+
+    runtime = AgentRuntime(
+        context=context,
+        model=model,
+        trace=TraceRecorder(context, sink),
+        model_provider="test-provider",
+        model_name="test-model",
+    )
+    return create_review_agent(runtime), events
+
+
 def _request() -> ReviewRequest:
     return ReviewRequest(
         destination_id="da-lat",
         itinerary={"destination_id": "da-lat", "days": [{"slots": [{"slot_id": "slot-1"}]}]},
         verified_facts={"source_status": "verified"},
+        review_round=1,
+    )
+
+
+def _request_with_private_fact() -> ReviewRequest:
+    return ReviewRequest(
+        destination_id="da-lat",
+        itinerary={"destination_id": "da-lat", "days": [{"slots": [{"slot_id": "slot-1"}]}]},
+        verified_facts={"private_marker": "PRIVATE_FACT_MUST_NOT_APPEAR_IN_TRACE"},
         review_round=1,
     )
 
@@ -112,3 +195,41 @@ class ReviewWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 },
                 review_round=1,
             )
+
+    async def test_successful_reviewers_record_model_and_finding_traces_without_raw_facts(
+        self,
+    ) -> None:
+        agent, events = _traced_agent(FakeStructuredReviewModel())
+
+        result = await agent.review(_request_with_private_fact())
+
+        self.assertEqual(result.missing_reviewers, ())
+        self.assertEqual(
+            sorted(event.node for event in events if event.event_type == "model_call"),
+            ["budget_checker", "local_expert", "safety_reviewer"],
+        )
+        self.assertEqual(
+            sorted(event.node for event in events if event.event_type == "review_finding"),
+            ["budget_checker", "local_expert", "safety_reviewer"],
+        )
+        self.assertTrue(all(event.destination_id == "da-lat" for event in events))
+        self.assertNotIn(
+            "PRIVATE_FACT_MUST_NOT_APPEAR_IN_TRACE",
+            "\n".join(event.model_dump_json() for event in events),
+        )
+
+    async def test_timeout_records_model_and_workflow_error_without_approval(self) -> None:
+        agent, events = _traced_agent(FakeStructuredReviewModel(timeout_reviewer="budget_checker"))
+
+        result = await agent.review(_request())
+
+        self.assertEqual(result.missing_reviewers, ("budget_checker",))
+        self.assertEqual(result.errors["budget_checker"].code, "timeout")
+        budget_events = [event for event in events if event.node == "budget_checker"]
+        self.assertEqual(
+            [event.event_type for event in budget_events], ["model_call", "workflow_step"]
+        )
+        self.assertEqual(budget_events[0].payload.status, "error")
+        self.assertEqual(budget_events[0].payload.code, "timeout")
+        self.assertEqual(budget_events[1].payload.status, "unavailable")
+        self.assertEqual(budget_events[1].payload.code, "timeout")

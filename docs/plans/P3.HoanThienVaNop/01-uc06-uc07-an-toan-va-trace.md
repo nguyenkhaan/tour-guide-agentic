@@ -29,18 +29,18 @@
 
 ## PS3.1.2 — Backend: hoàn thành multi-agent UC-06
 
-- [ ] Định nghĩa `ReviewStatusResponse`, `ReviewReportResponse` và finding DTO; owner chỉ lấy từ JWT.
+- [x] Định nghĩa `ReviewStatusResponse`, `ReviewReportResponse` và finding DTO; owner chỉ lấy từ JWT.
 - [ ] Tạo local expert chỉ có tool đọc POI, knowledge và travel facts.
 - [ ] Tạo budget checker chỉ đọc chi phí và không coi `null` là 0.
 - [ ] Tạo safety reviewer chỉ đọc vùng hạn chế, mobility và weather.
-- [ ] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
-- [ ] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
+- [x] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
+- [x] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
 - [ ] Cho planner sửa theo findings và review lại tối đa hai vòng.
 - [ ] Nếu còn finding `high`, trình vấn đề cho người dùng và không gắn nhãn an toàn.
 - [ ] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
 - [ ] Thêm test reviewer cố gọi tool vượt quyền, timeout và output sai schema.
-- [ ] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
-- [ ] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
+- [x] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
+- [x] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
 - [ ] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
 - [ ] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
 
