@@ -67,7 +67,16 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         registry = AgentToolRegistry(DestinationRegistry(), poi, _WeatherHandler())
         tools = {tool.name: tool for tool in registry.for_context(_context())}
 
-        self.assertEqual(set(tools), {"search_poi", "get_weather_forecast"})
+        self.assertEqual(
+            set(tools),
+            {
+                "search_poi",
+                "get_weather_forecast",
+                "get_poi",
+                "get_opening_hours",
+                "check_restricted_area",
+            },
+        )
         forbidden = {"destination_id", "user_id", "trip_id", "actor", "approval_id"}
         for tool in tools.values():
             self.assertFalse(forbidden & set(tool.args))
@@ -76,6 +85,18 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.destination_id, "da-lat")
         self.assertIsNotNone(poi.request)
         self.assertEqual(poi.request.destination_id, "da-lat")
+        detail = await tools["get_poi"].ainvoke({"poi_id": "da-lat:poi:002"})
+        self.assertEqual(detail.poi_id, "da-lat:poi:002")
+        self.assertNotIn("lat", detail.model_dump())
+        hours = await tools["get_opening_hours"].ainvoke(
+            {"poi_id": "da-lat:poi:002", "date": datetime.now(UTC).date()}
+        )
+        self.assertIsNone(hours.opening_hours)
+        restriction = await tools["check_restricted_area"].ainvoke({"poi_id": "da-lat:poi:002"})
+        self.assertEqual(restriction.status, "unknown")
+        with self.assertRaises(ToolError) as wrong_poi:
+            await tools["get_poi"].ainvoke({"poi_id": "nha-trang:poi:002"})
+        self.assertEqual(wrong_poi.exception.code, "not_found")
 
     async def test_unknown_tool_and_cross_destination_output_are_denied(self) -> None:
         context = _context()

@@ -10,7 +10,7 @@
 
 ## 1. Luồng xử lý (`TripProfileService` & `IntakeAgent`)
 
-1. **Xác thực & Ngữ cảnh:** FastAPI xác thực Bearer JWT (`get_authenticated_subject`) để lấy `user_id` bất biến từ claim `sub` và khởi tạo `AsyncSession` theo request (`get_db()`).
+1. **Xác thực & Ngữ cảnh:** FastAPI xác thực Bearer JWT (`auth_middleware` → `CurrentUser`) để lấy `user_id` bất biến từ claim `sub` và khởi tạo `AsyncSession` theo request (`get_db()`).
 2. **Trích xuất có cấu trúc:** `IntakeAgent` (`src/modules/trip_profile/`) gọi lớp LangChain multi-provider (`src/agentic/model/`) để trích xuất điểm đến, `start_date`, `end_date`, `travelers` (`adults`, `children`, `mobility_notes`), `budget_vnd` (`total`, `includes`), `interests`, `pace` (`relaxed` | `moderate` | `packed`), `language` (`vi` | `en`) và `hard_constraints`.
 3. **Chuẩn hóa & Kiểm tra Ràng buộc Bằng Mã (`TripProfile` DTO):**
    - Đối chiếu điểm đến với `DestinationRegistry` (chỉ chấp nhận `da-lat` và `nha-trang`).

@@ -1,0 +1,271 @@
+{
+  "destination_id": "nha-trang",
+  "data_version": "2026.11.12",
+  "generated_at": "2026-11-12T14:51:12.136349+00:00",
+  "routes": [
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "walking",
+      "travel_minutes": 171,
+      "distance_m": 14179.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:38.810364+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "walking",
+      "travel_minutes": 27,
+      "distance_m": 2214.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:41.239309+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "walking",
+      "travel_minutes": 40,
+      "distance_m": 3328.0,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:45.851402+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "walking",
+      "travel_minutes": 171,
+      "distance_m": 14179.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:48.208824+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "walking",
+      "travel_minutes": 183,
+      "distance_m": 15233.0,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:50.485679+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "walking",
+      "travel_minutes": 153,
+      "distance_m": 12724.9,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:55.128599+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "walking",
+      "travel_minutes": 27,
+      "distance_m": 2214.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:57.451922+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "walking",
+      "travel_minutes": 183,
+      "distance_m": 15233.0,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:49:59.787818+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "walking",
+      "travel_minutes": 53,
+      "distance_m": 4414.5,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:50:04.460787+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "walking",
+      "travel_minutes": 40,
+      "distance_m": 3328.0,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:50:16.142691+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "walking",
+      "travel_minutes": 153,
+      "distance_m": 12724.9,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:50:18.506558+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "walking",
+      "travel_minutes": 53,
+      "distance_m": 4414.5,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+      "calculated_at": "2026-11-12T14:50:20.865091+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "driving",
+      "travel_minutes": 72,
+      "distance_m": 14579.2,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:25.495530+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "driving",
+      "travel_minutes": 4,
+      "distance_m": 2664.5,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:27.869645+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:001",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "driving",
+      "travel_minutes": 4,
+      "distance_m": 2860.6,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:32.600998+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "driving",
+      "travel_minutes": 72,
+      "distance_m": 14712.3,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:34.890249+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "driving",
+      "travel_minutes": 72,
+      "distance_m": 14875.6,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:37.200555+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:004",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "driving",
+      "travel_minutes": 69,
+      "distance_m": 12360.9,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:41.835412+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "driving",
+      "travel_minutes": 3,
+      "distance_m": 1694.8,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:44.193450+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "driving",
+      "travel_minutes": 73,
+      "distance_m": 15356.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:46.539984+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:005",
+      "to_poi_id": "nha-trang:poi:012",
+      "mode": "driving",
+      "travel_minutes": 7,
+      "distance_m": 4471.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:50:51.223646+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:001",
+      "mode": "driving",
+      "travel_minutes": 5,
+      "distance_m": 3114.4,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:51:02.602424+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:004",
+      "mode": "driving",
+      "travel_minutes": 68,
+      "distance_m": 12159.1,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:51:04.940842+00:00"
+    },
+    {
+      "destination_id": "nha-trang",
+      "from_poi_id": "nha-trang:poi:012",
+      "to_poi_id": "nha-trang:poi:005",
+      "mode": "driving",
+      "travel_minutes": 7,
+      "distance_m": 4358.5,
+      "source": "openrouteservice",
+      "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      "calculated_at": "2026-11-12T14:51:07.209781+00:00"
+    }
+  ]
+}

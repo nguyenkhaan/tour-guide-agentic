@@ -2,7 +2,6 @@ import unittest
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-import jwt
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -15,6 +14,7 @@ from sqlalchemy.pool import NullPool
 from src.app import app
 from src.core.setting import get_settings
 from src.db import build_connect_args, get_db, normalize_database_url
+from tests.auth_helpers import SYNTHETIC_ACCESS_MATERIAL, make_access_token
 
 # Synthetic stand-ins for stored hashes; real hashing belongs to the auth service.
 SYNTHETIC_PASSWORD_HASH = "synthetic-password-hash-" + "0" * 40
@@ -125,8 +125,7 @@ class IsolatedSupabaseIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
                 )
             await session.commit()
 
-    def create_test_jwt(self, user_id: str) -> str:
-        """Create a signed JWT token with sub claim for test user identity."""
-        settings = get_settings()
-        secret = settings.jwt_secret or "test-only-secret-with-at-least-32-bytes"
-        return jwt.encode({"sub": user_id}, secret, algorithm=settings.jwt_algorithm)
+    def create_test_jwt(self, user_id: str, role: str = "user") -> str:
+        """Create an access JWT signed with ACCESS_SECRET (or synthetic material) for a test user."""
+        secret = get_settings().access_secret or SYNTHETIC_ACCESS_MATERIAL
+        return make_access_token(user_id, role, secret=secret)

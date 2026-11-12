@@ -10,10 +10,10 @@
    - Toàn bộ đầu vào tự nhiên của người dùng, mô tả POI, tài liệu tri thức (`corpus/`), đánh giá cộng đồng (`place_reviews`) và phản hồi từ API bên ngoài (Open-Meteo, openrouteservice) đều được xử lý như **dữ liệu không đáng tin cậy (untrusted data)**.
    - Quyền gọi công cụ (tool permissions) được định nghĩa cứng tại tầng cấu hình workflow (`ToolRegistry` & `SkillRegistry`), không bao giờ thay đổi theo nội dung văn bản mà model vừa đọc được.
 2. **Nguồn Danh tính Duy nhất từ JWT `sub` (D-09, D-18):**
-   - Quyền sở hữu tài nguyên (`user_id`) chỉ được trích xuất từ claim `sub` của Bearer JWT đã được FastAPI xác thực chữ ký (`get_authenticated_subject`) và truyền vào `AuthenticatedRunContext`.
+   - Quyền sở hữu tài nguyên (`user_id`) chỉ được trích xuất từ claim `sub` của Bearer JWT đã được FastAPI xác thực chữ ký (`auth_middleware` → `CurrentUser`) và truyền vào `AuthenticatedRunContext`.
    - Hệ thống tuyệt đối không nhận `user_id` từ request body, query string, đầu ra của LLM hay tham số tool. Mọi truy vấn sang tài nguyên thuộc sở hữu của người dùng khác đều trả về `404 Not Found` để chống dò quét tồn tại (not-found isolation).
 3. **Cô lập Dịch vụ Đám mây Bên ngoài (D-03, D-05):**
-   - Chỉ tiến trình FastAPI ở phía server được phép giữ `AGENT_API_KEY`, `GEMINI_API_KEY`, `QDRANT_API_KEY`, `OPENROUTESERVICE_API_KEY` và `DATABASE_URL`.
+   - Chỉ tiến trình FastAPI ở phía server được phép giữ `AGENT_API_KEY`, `GEMINI_API_KEY`, `QDRANT_API_KEY`, `ORS_API_KEY` và `DATABASE_URL`.
    - Trước khi gửi bất kỳ truy vấn nào tới Model Provider, Gemini Embedding API hoặc Qdrant Cloud, FastAPI loại bỏ hoàn toàn PII (họ tên, email, số điện thoại), tọa độ GPS chính xác của người dùng, dữ liệu sức khỏe/dị ứng thô, access token và `approval_id`.
 4. **Ranh giới Quyền của Hội đồng Reviewer (UC-06):**
    - Ba tác tử `local_expert`, `budget_checker` và `safety_reviewer` chạy trong chế độ **chỉ đọc (read-only)**: hoàn toàn không được cấp các công cụ ghi trạng thái (`trip_states`), ghi bộ nhớ (`memory_write`) hay đặt chỗ (`hold_booking`, `confirm_booking`, `cancel_booking`).

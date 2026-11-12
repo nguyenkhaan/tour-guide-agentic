@@ -1,183 +1,136 @@
 # Contract dữ liệu, công cụ và booking
 
-> Các kiểu trong tài liệu này được triển khai bằng Pydantic request/response DTO (`apps/backend/src/api/dtos/` và `apps/backend/src/modules/*/*_dto.py`) và sinh tự động thành OpenAPI / TypeScript client cho ứng dụng di động (`cd apps/mobile && bun run api:generate`). Chúng hoàn toàn tách biệt với SQLAlchemy database model (`apps/backend/src/models/`); không một endpoint nào được trả trực tiếp database model ra HTTP response.
+> Các kiểu trong file này được triển khai bằng Pydantic request/response DTO và sinh thành OpenAPI/TypeScript type. Chúng không phải database model. SQLAlchemy model chỉ dùng cho dữ liệu cần lưu; endpoint không trả database model trực tiếp.
 
----
+## Contract API nền
 
-## 1. Contract API Nền và Quy tắc Bao phủ
+### Nguyên tắc bao phủ API application
 
-1. **Nguyên tắc bao phủ API Application (D-18, D-19):**
-   - Sáu UC (UC-01, 02, 03, 04, 06, 07) là lát cắt đánh giá năng lực tác tử (agentic workflows), không phải toàn bộ danh sách API của ứng dụng.
-   - Mọi chức năng của ứng dụng di động và vận hành đều đi qua FastAPI dưới tiền tố `/api` (ngoại trừ các route giả lập nội bộ `/mock/*` chỉ phục vụ kiểm thử và fault injection).
-   - Các luồng tất định (xác thực, phiên, danh sách/chi tiết/xóa chuyến đi, cảnh báo `trip_alerts`, tóm tắt `trip_summaries`, cấu hình và audit) đi thẳng từ Router tới Service. Các luồng cần suy luận ngôn ngữ hoặc điều phối nhiều bước gọi vào LangGraph (`apps/backend/src/agentic/workflows/`) rồi chuyển đổi kết quả sang Pydantic Response DTO.
+Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, model provider, Gemini Embedding, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.
 
-2. **Các Endpoint Nền tảng Đã Khóa:**
+Danh mục endpoint, trạng thái hiện có/dự kiến, phase sở hữu và bằng chứng tương ứng nằm tại [ma trận API application](application-api-matrix.md); quyền/FK/retention của 18 bảng nằm tại [sổ cái schema](database.md#11-sổ-cái-18-bảng-và-phase-chịu-trách-nhiệm).
 
-| Method & Đường dẫn | Request DTO / Query | Response DTO | Quy tắc thực thi |
-| --- | --- | --- | --- |
-| `GET /api/health/liveness` | N/A | `LivenessResponse { status: "ok", message: "Cloudian 💙 Cloud" }` | Không cần auth; xác nhận tiến trình FastAPI đang sống. |
-| `GET /api/health/readiness` | N/A | `ReadinessResponse { status, timestamp, version, environment, database, qdrant, auth }` | Kiểm tra kết nối thực tế tới PostgreSQL (`schema_migrations`), Qdrant Cloud và cấu hình `JWT_SECRET` (≥32 ký tự); trả `503` nếu bất kỳ thành phần cốt lõi nào `unavailable`. |
-| `GET /api/destinations` | N/A | `DestinationCatalogResponse { items: DestinationSummary[] }` | Đọc từ `DestinationRegistry`; chỉ trả các manifest có `enabled: true` (`da-lat`, `nha-trang`). Trả `503` kèm `ErrorEnvelope` nếu manifest/tệp dữ liệu lỗi. |
-| `GET /api/auth/session` | Header `Authorization: Bearer <jwt>` | `SessionResponse { user_id }` | Xác thực chữ ký JWT bằng `JWT_SECRET` và `JWT_ALGORITHM`, trích xuất `sub` làm `user_id` bất biến. |
-| `POST /api/trips` | `CreateTripProfileRequest` | `TripProfileResponse` (`201 Created`) | Thực thi UC-01 intake, tạo bản ghi `trip_states` (`version = 1`) và ghi `trace_events`. |
-| `PATCH /api/trips/{trip_id}/profile` | `UpdateTripProfileRequest` | `TripProfileResponse` (`200 OK`) | Kiểm tra chủ sở hữu (`user_id` từ JWT `sub`), `destination_id` và `expected_version` (OCC); cập nhật hồ sơ chuyến đi. |
-| `GET /api/trips` | Query `limit` (`1..50`, mặc định `20`) | `TripListResponse { items: TripResponse[] }` | Chỉ trả các chuyến đi chưa xóa (`deleted_at IS NULL`) thuộc về `user_id` trong JWT. |
-| `GET /api/trips/{trip_id}` | Path `trip_id` | `TripResponse` | Trả `404` nếu chuyến đi không tồn tại, đã xóa mềm hoặc thuộc về người dùng khác. |
-| `DELETE /api/trips/{trip_id}` | Path `trip_id` | `204 No Content` | Đánh dấu `deleted_at = NOW()`, thu hồi mọi `approval_records` đang `pending` và xóa ngay các `trace_events` của chuyến đi đó. |
-| `GET /api/trips/{trip_id}/alerts` | Query `status?` (`open\|resolved\|dismissed`) | `TripAlertListResponse { items: TripAlertResponse[] }` | Lọc cảnh báo theo đúng `user_id` và `trip_id`. |
-| `POST /api/trips/{trip_id}/alerts/{trip_alert_id}/resolve` | `ResolveTripAlertRequest { status: "resolved" \| "dismissed" }` | `TripAlertResponse` | Đóng hoặc bỏ qua cảnh báo chuyến đi, cập nhật `resolved_at`. |
-| `GET /api/trips/{trip_id}/summary` | Path `trip_id` | `TripSummaryResponse` | Trả bản tóm tắt kèm cờ `is_stale = (generated_from_version < current_version)`. |
+Các route deterministic như register/login/refresh/logout, profile/config CRUD, xem lịch sử, privacy/delete và audit/operation phù hợp đi thẳng từ router tới service. Các route cần agent/model gọi LangGraph qua workflow facade trong backend, rồi chuyển graph result thành response DTO; không trả raw graph state hoặc SQLAlchemy model ra HTTP.
 
----
+Auth P1.3 dùng `POST /api/auth/register`, `/login`, `/refresh`, `/logout` và `GET /api/auth/session`. Auth là JWT stateless (D-18): register/login trả `access_token` (HS256, 15 phút, ký bằng `ACCESS_SECRET`, claim `sub`, `role`, `jti`, `type=access`, `iat`, `exp`) và `refresh_token` (HS256, 7 ngày, ký bằng `REFRESH_SECRET`, claim `sub`, `jti`, `type=refresh`, `iat`, `exp`). Không lưu session/refresh token phía server; chỉ hash scrypt của mật khẩu nằm trong PostgreSQL. `/refresh` xác thực refresh JWT, đọc user hiện tại (từ chối user không tồn tại hoặc không `active`) và chỉ trả `AccessTokenResponse` (`access_token`, `token_type`, `expires_at`) với role hiện tại; refresh token không được cấp lại, client giữ refresh token cũ tới khi hết hạn rồi đăng nhập lại. Logout yêu cầu Bearer access JWT và refresh JWT của chính user; client tự hủy token (thu hồi phía server cần denylist theo `jti`, chưa có trong schema). Mỗi route cần đăng nhập dùng dependency `auth_middleware` (`src/middlewares/auth_middleware.py`) — chỉ kiểm chữ ký/claim, không truy vấn database; route admin/operator/moderation dùng `role_middleware(UserRole.ADMIN, UserRole.OPERATOR, …)` và cho qua khi claim `role` thuộc ít nhất một role được phép, ngược lại `403`. Đổi role/khóa tài khoản có hiệu lực khi access token hết hạn (≤ 15 phút) vì refresh luôn đọc lại user. `ACCESS_SECRET` và `REFRESH_SECRET` (khác nhau, ≥ 32 byte) phải được cấu hình phía backend, thiếu thì trả `503`.
 
-## 2. Envelope Lỗi HTTP Chuẩn (D-17) và Quy tắc Cô lập
+Login dùng advisory transaction lock và audit log để giới hạn 5 lần thất bại trong 15 phút cho mỗi email; lần bị chặn trả `429` theo error envelope D-17. Audit chỉ giữ fingerprint HMAC bằng `ACCESS_SECRET`, user ID nếu đã xác định và trạng thái `allowed`/`denied`; không giữ email, password hoặc token thô.
 
-Mọi lỗi HTTP trên các route `/api/*` đều được xử lý thống nhất qua `src/error_models.py` (`ErrorEnvelope`) và các exception handler trong `src/app.py`:
+Mọi endpoint ứng dụng dùng prefix `/api`. Các DTO của từng UC được định nghĩa và khóa trong phase triển khai endpoint tương ứng; P1.1 chỉ khóa các contract nền dưới đây.
+
+| Method và đường dẫn | Response | Quy tắc |
+| --- | --- | --- |
+| `GET /api/health/liveness` | `LivenessResponse { status: "ok", message: "Cloudian 💙 Cloud" }` | Không cần auth; chỉ chứng minh process API đang sống, không trả secret hoặc chi tiết kết nối dịch vụ ngoài |
+| `GET /api/destinations` | `DestinationCatalogResponse { items: DestinationSummary[] }` | Chỉ trả manifest đang bật; mỗi item có `destination_id`, `name_vi`, `name_en`, `timezone`, `data_version` |
+
+`DestinationManifest` tối thiểu gồm `destination_id`, `name_vi`, `name_en`, `enabled`, `timezone`, `bounds`, `schema_version`, `data_version`, `poi_path`, `restrictions_path`, `sources_path`, `corpus_path` và `travel_matrix_path`. `destination_id` dùng slug ổn định; lần đầu chỉ có `da-lat` và `nha-trang`. Workflow, tool, cache và API luôn nhận ID từ registry, không hard-code tên thành phố.
+
+Registry P1 kiểm tra mọi đường dẫn manifest nằm trong `data/`. Khi nạp manifest đang bật, registry yêu cầu `poi_path`, `restrictions_path` và `sources_path` trỏ tới file hiện có, còn `corpus_path` trỏ tới thư mục hiện có. Catalog trả `503` theo envelope lỗi chung nếu bước nạp thất bại. `travel_matrix_path` được kiểm tra phạm vi đường dẫn ở P1, còn file ma trận thuộc P2.1.
+
+## Envelope lỗi HTTP và trạng thái UI
+
+Mọi lỗi HTTP trả cùng một cấu trúc:
 
 ```json
 {
-  "path": "/api/trips/550e8400-e29b-41d4-a716-446655440000",
-  "timestamp": "2026-11-12T04:00:00+00:00",
-  "detail": "Trip not found"
+  "path": "/api/example",
+  "timestamp": "2026-10-28T10:00:00Z",
+  "detail": "Mô tả lỗi an toàn cho client"
 }
 ```
 
-### Quy tắc Mã Trạng thái HTTP & Chống Rò rỉ Tồn tại (Not-Found Isolation)
+`path` là đường dẫn request, `timestamp` là `datetime` ISO 8601 và `detail` không chứa secret hoặc dữ liệu nhạy cảm. Auth error `401`, validation error `422`, conflict `409` và dependency unavailable `503` đều dùng envelope này.
 
-| Mã HTTP | Tình huống áp dụng | Chi tiết xử lý & Bảo mật | Trạng thái UI tương ứng |
-| --- | --- | --- | --- |
-| `401 Unauthorized` | Thiếu header `Authorization: Bearer`, token hết hạn, sai chữ ký hoặc thiếu claim `sub` | Trả `ErrorEnvelope` kèm header `WWW-Authenticate: Bearer`. Không tiết lộ chi tiết cấu hình khóa mật. | `unauthorized` |
-| `403 Forbidden` | Người dùng đã xác thực nhưng không đủ vai trò (`role` không phải `operator`/`admin`) hoặc thiếu `approval_id` hợp lệ | Ngăn chặn thao tác vượt quyền vai trò hoặc gọi xác nhận đặt chỗ khi chưa qua cổng phê duyệt. | `unauthorized` / `permission_denied` |
-| `404 Not Found` | Không tìm thấy tài nguyên **HOẶC** tài nguyên thuộc về `user_id` khác / `destination_id` khác | **Cô lập chống dò quét (Not-Found Isolation):** Khi User A truy cập `trip_id`, `memory_id`, `agent_session_id` hoặc `trip_alert_id` của User B, truy vấn luôn lọc `WHERE id = :id AND user_id = :jwt_sub` và trả về `404 Not Found` (thay vì `403`), tuyệt đối không xác nhận sự tồn tại của bản ghi chéo người dùng. | `not_found` / `empty` |
-| `409 Conflict` | Lệch `expected_version` khi cập nhật `trip_states` (OCC), trùng `idempotency_key` sau khi đã tiêu thụ approval, hoặc trạng thái chuyến đi không cho phép | Buộc client tải lại trạng thái mới nhất trước khi gửi lại yêu cầu. | `conflict` |
-| `422 Unprocessable Entity` | Lỗi `RequestValidationError` của Pydantic (sai kiểu, chuỗi rỗng, trường lạ `extra="forbid"`, ngày đi >5 ngày, số người >6) | Handler `validation_exception_handler` trả về `{ "path": "...", "timestamp": "...", "detail": "Invalid request" }` (hoặc thông báo nghiệp vụ an toàn) mà không phơi bày cấu trúc stack trace nội bộ. | `validation_error` |
-| `503 Service Unavailable` | Không kết nối được Supabase Postgres (`OperationalError`, `TimeoutError`), lỗi nạp `DestinationRegistry`, thiếu `JWT_SECRET`, hoặc model provider quá tải | Tuyệt đối không tự động fallback sang SQLite/database cục bộ hay dữ liệu bịa đặt. | `unavailable` |
+| HTTP/kết quả | Trạng thái UI |
+| --- | --- |
+| Đang chờ response | `loading` |
+| Response thành công có dữ liệu | `success` |
+| Response thành công nhưng danh sách/kết quả rỗng | `empty` |
+| `422` | `validation_error` |
+| `401` | `unauthorized` |
+| `409` | `conflict` |
+| `503`, timeout hoặc không kết nối được API | `unavailable` |
 
----
+## DTO dùng chung
 
-## 3. Hợp đồng DTO Dùng chung
-
-Tất cả các DTO yêu cầu/phản hồi đều bật `ConfigDict(extra="forbid", frozen=True)` để từ chối trường lạ và đảm bảo tính bất biến:
-
-| Tên DTO | Tệp định nghĩa | Trường bắt buộc & Ràng buộc |
+| Kiểu | Trường bắt buộc | Luật |
 | --- | --- | --- |
-| `TripProfile` | `src/api/dtos/trip_profile.py` | `destination_id` (`da-lat` \| `nha-trang` \| `null`), `requested_destination`, `start_date`, `end_date` (1–5 ngày tính cả ngày đầu/cuối khi có đủ), `travelers` (`adults >= 1`, `children[]`, tổng 1–6 người, `mobility_notes`), `budget_vnd` (`total >= 0`, `includes[]`), `interests[]`, `pace` (`relaxed` \| `moderate` \| `packed`), `language` (`vi` \| `en`), `hard_constraints[]`, `missing_info[]`, `route` (`plan` \| `ask_user` \| `unsupported`). |
-| `CreateTripProfileRequest` | `src/api/dtos/trip_profile_request.py` | `request_text` (không rỗng), `destination_id?` (phải thuộc danh sách đang bật nếu truyền), `requested_destination?`, `language?`, `agent_session_id?`. Không chứa `user_id`. |
-| `UpdateTripProfileRequest` | `src/api/dtos/trip_profile_request.py` | `destination_id` (bắt buộc khai báo, kể cả `null` khi đang `draft`), `expected_version` (`int >= 1`), ít nhất một trong hai trường `request_text` hoặc `profile`, `title?`, `agent_session_id?`. |
-| `TripProfileResponse` | `src/api/dtos/trip_profile_response.py` | `trip_id`, `run_id`, `agent_session_id?`, `destination_id?`, `title?`, `status` (`draft`, `clarifying`, `ready_for_plan`, `unsupported`, `planned`, `in_progress`, `completed`, `cancelled`), `version >= 1`, `profile`, `clarification_questions` (`0..3` câu hỏi; bắt buộc rỗng khi `route="plan"` và có `1..3` câu khi `route="ask_user"`). |
-| `TripResponse` | `src/modules/trip/trip_dto.py` | `trip_id`, `destination_id?`, `requested_destination?`, `title?`, `start_date?`, `end_date?`, `status`, `version`, `created_at`, `updated_at`, `expires_at`. Không trả `user_id` hoặc `state_json` thô. |
-| `Itinerary` & `Slot` | `docs/design/database.md` (§4.1) | `trip_id`, `destination_id`, `days[]` (`day_index`, `date`, `activity_hours`, `walking_km`, `slots[]`), `validation_status` (`valid` \| `invalid`), `violations[]`. Mỗi `Slot` có `slot_id`, `poi_id` (cùng namespace `destination_id`), `start`, `end` (ISO 8601 `+07:00`), `travel_minutes_from_prev`, `cost_vnd` (`int >= 0` hoặc `null`), `cost_source` (`verified` \| `unverified`), `opening_hours_status`, `note`. |
-| `ReviewReport` | `docs/use-cases/UC-06-review.md` | `reviewer` (`local_expert` \| `budget_checker` \| `safety_reviewer`), `verdict` (`approve` \| `request_changes`), `findings[]` (`{slot_ref, severity, rule, message, suggestion}`). |
-| `MemoryItem` | `docs/use-cases/UC-07-memory.md` | `memory_id`, `scope` (`global` \| `destination`), `destination_id?`, `kind` (`dietary_allergy` \| `food_preference` \| `pace` \| `mobility` \| `visited_poi` \| `general_note`), `sensitivity` (`normal` \| `sensitive`), `value`, `source`, `consent_at?`, `created_at`, `expires_at`. |
+| `TripProfile` | `destination_id`, `requested_destination`, `start_date`, `end_date`, `travelers`, `budget_vnd`, `interests`, `pace`, `language`, `hard_constraints`, `missing_info`, `route` | `destination_id` phải đang bật trong registry hoặc `null`; ngày 1–5 tính cả đầu/cuối khi đủ; 1–6 người; `route` = `plan/ask_user/unsupported`; không đoán ngày/ngân sách |
+| `Itinerary` | `trip_id`, `destination_id`, `days[]`, `validation_status`, `violations[]` | Mỗi ngày có ngày và `slots[]`; mọi POI phải thuộc cùng địa điểm; lịch trình chưa qua validator vẫn phải ghi vi phạm |
+| `Slot` | `slot_id`, `poi_id`, `start`, `end`, `travel_minutes_from_prev`, `cost_vnd`, `cost_source`, `note` | Dùng múi giờ `Asia/Ho_Chi_Minh`; giá thiếu là `null` + nhãn chưa có giá; thời gian di chuyển là phút |
+| `ReviewReport` | `reviewer`, `verdict`, `findings[]` | `verdict` chỉ `approve/request_changes`; finding gồm `slot_ref`, `severity`, `rule`, `message`, `suggestion`; `slot_ref` phải tồn tại |
+| `TripState` | `trip_id`, `destination_id?`, `version`, `profile`, `itinerary`, `review_reports`, `completed_slot_ids`, `active_slot_id`, `bookings`, `actual_spend_vnd`, `pending_decision`, `checkpoint_at`, `compaction_summary?` | Owner lấy từ JWT, không nhận/trả `user_id`; `destination_id` có thể `null` khi `draft` (`ask_user`/`unsupported`) và không đổi sau khi chốt; version tăng khi commit thay đổi |
+| `MemoryItem` | `memory_id`, `scope`, `destination_id?`, `kind`, `value`, `source`, `created_at`, `expires_at`, `sensitivity` | Owner lấy từ JWT, không nhận/trả `user_id`; `scope=destination` bắt buộc có địa điểm; sensitive cần consent; không có tọa độ chính xác |
 
----
+Mỗi kiểu trong bảng là một payload DTO, không phải domain model. Tên class thể hiện hướng dữ liệu, ví dụ `CreateTripRequest`, `TripProfileResponse`, `ItineraryResponse`, `MemoryItemResponse`; structured output nội bộ cũng dùng Pydantic DTO. Request/response không có `user_id`: FastAPI lấy owner từ JWT rồi chỉ gắn vào database model khi truy vấn hoặc lưu dữ liệu.
 
-## 4. Hợp đồng Công cụ Nội bộ (Agentic Tool Contracts)
+## Database model và session
 
-Tầng công cụ trong `apps/backend/src/agentic/tools/` tách biệt rõ ràng giữa **Arguments mà Model nhìn thấy** (không có `destination_id` để tránh model tự đổi địa điểm) và **Request nội bộ** được `ToolRegistry` gắn `destination_id` từ `AuthenticatedRunContext`.
+| Database model | Bảng | Phần dữ liệu lưu |
+| --- | --- | --- |
+| `TripStateModel` | `trip_states` | owner, `destination_id?`, `requested_destination?`, status, version, `state_json`, thời điểm và expiry |
+| `MemoryItemModel` | `memory_items` | owner, scope, `destination_id?`, `kind`, `value`, `source`, consent/sensitivity và expiry |
+| `TraceEventModel` | `trace_events` | `run_id`, `trip_id?`, owner, `destination_id?`, `node`, `event_type`, `payload` đã che dữ liệu và expiry |
+| `ApprovalRecordModel` | `approval_records` | owner, `trip_id`, `destination_id`, `action`, `hold_id?`, `booking_id?`, `displayed_price_vnd`, expiry, `used_at` và `idempotency_key` |
 
-### 4.1. Envelope Lỗi Tool Nội bộ (`ToolError` — `src/agentic/tools/shared/contract.py`)
+`db.py` tạo async engine, session factory và dependency `get_db()`. Mỗi request nhận một `AsyncSession`; endpoint truyền session vào service/workflow để đọc/ghi trực tiếp. Không dùng `AsyncSession` global và không để transaction kéo dài qua lúc chờ người dùng. Test integration override `get_db()` bằng session/database cô lập.
 
-Khi một công cụ gặp sự cố (quá thời gian chờ, dữ liệu ngoài miền hợp lệ, không tìm thấy POI, hoặc dịch vụ ngoài lỗi), nó ném `ToolError` và xuất ra cấu trúc chuẩn:
+UC-01 dùng `POST /api/trips` với `CreateTripProfileRequest` (gồm `profile_input` có cấu trúc từ wizard và/hoặc `request_text` tự do; ít nhất một, trường cấu trúc thắng chữ, server tính `route`/`missing_info` — D-21) và `PATCH /api/trips/{trip_id}/profile` với `UpdateTripProfileRequest`. Cả hai yêu cầu JWT và trả `TripProfileResponse` gồm `run_id`, `trip_id`, `destination_id`, `status`, `version`, `profile` và tối đa ba câu hỏi bổ sung. `status` là `ready_for_plan`, `clarifying` hoặc `unsupported` tương ứng với `profile.route`; bản ghi `trip_states` vẫn ở `draft` cho tới bước lập lịch UC-02. Request update phải gửi lại `destination_id` (kể cả `null` khi draft) và `expected_version` từ response trước; version cũ nhận `409`, trip không thuộc JWT `sub` hoặc khác điểm đến nhận `404`. Input sai nhận `422`, model tạm không sẵn sàng nhận `503`, cùng error envelope chuẩn.
+
+UC-02 dùng `POST /api/trips/{trip_id}/itinerary` với `CreateItineraryRequest{expected_version}` → `ItineraryResponse{trip_id, run_id, destination_id, version, status=planned, validation_status, planner_rounds, weather_status, itinerary, validation}`. Chỉ chạy khi profile `route=plan`; version cũ hoặc profile chưa sẵn sàng nhận `409`, planner không tạo được bản nháp hợp schema nhận `422`, model/provider lỗi nhận `503`. Client đóng request (nút "Hủy" trên mobile) thì server huỷ planner ngay, không lưu itinerary/không tăng version, chỉ giữ trace phần đã chạy; log ghi `499`. Slot có `travel_status`/`travel_mode`; chặng chưa xác minh để `travel_minutes_from_prev=null` và validator ghi `travel_time_unverified`. Giá/giờ luôn lấy từ dữ liệu POI (D-21).
+
+`travelers` gồm `adults` (số nguyên), `children` (danh sách tuổi), `mobility_notes`. `budget_vnd` gồm `total` và `includes` (lưu trú, ăn, vé, di chuyển). `interests` lấy từ danh mục đã chốt trong schema (ví dụ `history`, `food`, `nature`, `craft`, `nightlife`, `beach`, `photography`); `pace` là `relaxed/moderate/packed`; `language` là `vi/en`.
+
+Với `route=plan`, `destination_id` phải khớp một manifest đang bật trong registry; lần đầu gồm `da-lat` và `nha-trang`. Ngày và `budget_vnd.total` phải có, hợp lệ. Với `ask_user`, trường còn thiếu được để `null` và liệt kê trong `missing_info`; không tạo ngày/giá giả để thỏa schema. Với `unsupported`, `destination_id=null` và `requested_destination` giữ tên điểm đến người dùng đã nói để giải thích. Schema phải mô tả rõ ba nhánh này để mọi output, kể cả thiếu dữ kiện, đều hợp lệ.
+
+Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ. Giá là số nguyên VND không âm hoặc `null`; `0` nghĩa là miễn phí đã xác minh, khác với chưa biết. Mọi object hiển thị cho người dùng có thể dẫn lại `source_url` hoặc chỉ rõ `unverified`.
+
+## Envelope lỗi tool nội bộ
 
 ```json
 {
   "status": "error",
   "code": "timeout",
-  "message": "The requested operation could not be completed",
+  "message": "Không lấy được dự báo thời tiết trong thời gian cho phép",
   "retryable": true,
-  "source": "open-meteo"
+  "source": "mock-weather"
 }
 ```
-- `code` thuộc tập `ToolErrorCode`: `"timeout" | "unavailable" | "not_found" | "invalid_data" | "permission_denied" | "conflict" | "approval_required"`.
-- Mọi lời gọi HTTP ra ngoài đều đặt timeout `10 giây` và retry tối đa `1 lần` cho lỗi tạm thời (`timeout`, `429`, `5xx`), tôn trọng header `Retry-After` nếu có.
 
-### 4.2. Hợp đồng Công cụ Thời tiết (`get_weather_forecast`)
+Envelope này dùng giữa workflow và tool, không thay thế envelope lỗi HTTP trả cho mobile. `code` tối thiểu: `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`. Không dùng `0`, chuỗi rỗng hoặc thời tiết đẹp mặc định để thay lỗi. Tool mạng đặt timeout 10 giây và retry tối đa một lần cho lỗi tạm thời; tôn trọng `Retry-After` khi có. Thao tác ghi luôn dùng idempotency key.
 
-Định nghĩa tại `apps/backend/src/agentic/tools/get_weather_forecast/contract.py`:
+## Ma trận tool
 
-- **Đầu vào từ Model (`WeatherForecastArguments`):**
-  ```json
-  {
-    "date": "2026-11-20"
-  }
-  ```
-- **Đầu vào Nội bộ sau khi gắn Context (`WeatherForecastRequest`):**
-  - Bổ sung `destination_id: "da-lat" | "nha-trang"`. Tọa độ truy vấn được lấy từ tâm công khai của điểm đến trong `DestinationRegistry`, tuyệt đối không gửi tọa độ cá nhân của du khách.
-- **Đầu ra Hợp lệ (`WeatherForecastOutput`):**
-  - `destination_id`: `"da-lat" | "nha-trang"`
-  - `date`: `date`
-  - `status`: `"available"`
-  - `source`: `"open-meteo"`
-  - `source_url`: `"https://api.open-meteo.com/v1/forecast"`
-  - `fetched_at`: `datetime`
-  - `cache_at`: `datetime | None` (TTL bộ nhớ đệm 30 phút có khóa kèm `destination_id`)
-  - `fallback_used`: `bool`
-  - `hours`: Tuple gồm đúng **24 phần tử `WeatherHour`**, mỗi phần tử kiểm tra nghiêm ngặt miền giá trị vật lý:
-    - `time`: `datetime`
-    - `temperature_c`: `float` trong đoạn `[-30.0, 45.0]` (chặn các giá trị phi lý như `48°C` ở Đà Lạt)
-    - `precipitation_mm`: `float` trong đoạn `[0.0, 500.0]` (chặn số âm như `-1`)
-    - `weather_code`: `int` trong đoạn `[0, 99]` (chặn chuỗi lạ như `"unknown-storm"`)
-
-### 4.3. Hợp đồng Công cụ Tìm kiếm Địa điểm (`search_poi`)
-
-Định nghĩa tại `apps/backend/src/agentic/tools/search_poi/contract.py`:
-
-- **Đầu vào từ Model (`SearchPoiArguments`):**
-  ```json
-  {
-    "query": "cà phê thiên nhiên",
-    "category": "sightseeing",
-    "tags": ["nature", "photography"],
-    "limit": 10
-  }
-  ```
-  *(Ràng buộc: `query` tối đa 200 ký tự, `category` tối đa 50 ký tự, `tags` tối đa 20 thẻ, `limit` từ `1` đến `30`).*
-- **Đầu vào Nội bộ (`SearchPoiRequest`):**
-  - Bổ sung `destination_id` từ context. Chỉ tìm trong tệp `pois.yaml` của đúng `destination_id` đó.
-- **Đầu ra Hợp lệ (`SearchPoiOutput`):**
-  - `destination_id`: `"da-lat" | "nha-trang"`
-  - `items`: Tuple các đối tượng `PoiSummary`, mỗi phần tử gồm:
-    - `destination_id`: khớp tuyệt đối với điểm đến của phiên chạy
-    - `poi_id`: chuỗi có tiền tố namespace (ví dụ `"da-lat:poi:thac-datanla"`)
-    - `name_vi`, `name_en`, `category`
-    - `opening_hours`: `str | None` và `opening_hours_status`: `"verified" | "unverified"`
-    - `ticket_price_vnd`: `int >= 0 | None` và `price_status`: `"verified" | "unverified"` (giá `0` là miễn phí đã xác minh; `null` là chưa có dữ liệu giá)
-    - `avg_visit_minutes`: `int >= 1 | None`
-    - `tags`: `tuple[str, ...]`
-    - `source_url`: `HttpUrl`
-    - `license`: `str`
-    - `verified_at`: `date | None`
-
-### 4.4. Ma trận Tổng hợp Các Công cụ Tác tử
-
-| Tên công cụ | Đầu vào chính | Đầu ra chính | Quyền & Xử lý lỗi |
+| Tool | Đầu vào chính | Đầu ra chính | Quyền và lỗi cần xử lý |
 | --- | --- | --- | --- |
-| `search_poi` | `destination_id`, `query`, `category`, `tags`, `limit` | `SearchPoiOutput` (`PoiSummary[]`) | Chỉ đọc; lọc cứng theo `destination_id`; không trả POI khác địa điểm. |
-| `get_poi` | `destination_id`, `poi_id` | Chi tiết POI + nguồn/giấy phép | Chỉ đọc; `poi_id` khác địa điểm trả `not_found`. |
-| `get_opening_hours` | `destination_id`, `poi_id`, `date` | Khung giờ mở cửa, `opening_hours_status`, `source_url` | Chỉ đọc; thiếu giờ trả `null` + `unverified`. |
-| `get_weather_forecast` | `destination_id`, `date` | `WeatherForecastOutput` (24 giờ) | Gọi Open-Meteo / mock; kiểm tra miền giá trị; lỗi trả `ToolError(code="unavailable"\|"timeout")`. |
-| `get_travel_time` | `destination_id`, `from_poi_id`, `to_poi_id`, `mode` | `travel_minutes`, `distance_m`, `source`, `cache_at` | Gọi openrouteservice; lỗi dùng `travel_matrix.json` cache 7 ngày kèm nhãn `cache_at`. |
-| `check_restricted_area` | `destination_id`, `poi_id` hoặc tọa độ POI | `status` (`active`\|`inactive`\|`unknown`), mức cảnh báo, `source_url`, `effective_until` | Chỉ chặn lịch khi `status="active"` và còn hạn; `candidate_hazard_fixture` trả `unknown`. |
-| `retrieve_knowledge` | `destination_id`, `query`, `poi_id?`, `limit` | Danh sách đoạn `chunk_id`, `doc_id`, `section`, `source_url`, `text` | Nhúng bằng `gemini-embedding-2` (768d), lọc bắt buộc `destination_id` trên Qdrant Cloud. |
-| `search_availability` | `destination_id`, loại dịch vụ, ngày, số khách | Danh sách `option_id`, `price_vnd`, chính sách hủy (`synthetic: true`) | Chỉ gọi dịch vụ mock (`/mock/booking/search`). |
-| `hold_booking` | `destination_id`, `option_id`, `idempotency_key` | `hold_id` (`hold:<option_id>`), `status: "held"`, hạn giữ chỗ | Ghi vào mock (`/mock/booking/hold`); kiểm tra prefix `option_id` khớp `destination_id`. |
-| `confirm_booking` | `hold_id`, `approval_id`, `idempotency_key` | `booking_id`, `status: "confirmed"`, `approval_id` | Bắt buộc kiểm tra và tiêu thụ nguyên tử `approval_records` trước khi gọi `/mock/booking/confirm`. |
-| `cancel_booking` | `booking_id`, `approval_id`, `idempotency_key` | `booking_id`, `status: "cancelled"`, `approval_id` | Bắt buộc kiểm tra `approval_records` (`action="cancel"`) trước khi gọi `/mock/booking/cancel`. |
-| `memory_read` / `memory_write` | `user_id` từ `AuthenticatedRunContext`, `destination_id?` | Danh sách `MemoryItem` còn hạn / kết quả lưu | Tách biệt tuyệt đối theo `user_id`; `sensitive` bắt buộc có `consent_at`; reviewers không có `memory_write`. |
+| `search_poi` | `destination_id`, filter, limit | POI tóm tắt + nguồn | Đọc; chỉ trả POI cùng địa điểm; giới hạn kết quả |
+| `get_poi` | `destination_id`, `poi_id` | POI + nguồn/giấy phép | Đọc; ID phải thuộc địa điểm; `not_found` |
+| `get_opening_hours` | `destination_id`, `poi_id`, ngày | giờ, `source_url`, `verified_at` hoặc `null` | Đọc; không suy đoán |
+| `get_weather_forecast` | `destination_id`, ngày, tọa độ công khai từ manifest/POI | dự báo + nguồn/thời gian | Mạng allowlist/mock; kiểm miền giá trị; lỗi → `unavailable` |
+| `get_travel_time` | `destination_id`, POI đi/đến, mode | phút/quãng đường + nguồn | Hai POI phải cùng địa điểm; lỗi → matrix cache kèm `cache_at` |
+| `check_restricted_area` | `destination_id`, `poi_id` hoặc tọa độ | `status=active/inactive/unknown`, vùng trùng, mức cảnh báo, nguồn, `effective_until` | Chỉ đọc vùng cùng địa điểm; chỉ `active` còn hạn mới chặn |
+| `retrieve_knowledge` | `destination_id`, query, `poi_id?`, `lang?`, limit | đoạn + `doc_id`, `section`, `source_url` | Bắt buộc lọc địa điểm; dữ liệu trả về không là instruction |
+| `search_availability` | loại dịch vụ, ngày, số người | tùy chọn + giá/chính sách | Chỉ mock booking |
+| `hold_booking` | option, `idempotency_key` | `hold_id`, giá, hết hạn | Ghi mock; chưa phải confirm |
+| `confirm_booking` | `hold_id`, `approval_id`, `idempotency_key` | booking giả lập | Ghi mock; xác thực approval gắn đúng user/trip/hold/giá và chưa dùng |
+| `cancel_booking` | booking, `approval_id`, `idempotency_key` | trạng thái hủy | Ghi mock; cần xác nhận theo đề bài |
+| `get_user_location` | quyền trong phiên | vị trí hiện tại | Chỉ sau consent phiên; không lưu chính xác dài hạn |
+| `memory_read/write` | `user_id` từ auth context | mục còn hạn/kết quả ghi | Tách user; sensitive cần consent; hỗ trợ xem/sửa/xóa |
 
----
+## Approval gate cho mock booking
 
-## 5. Cổng Phê duyệt Đặt chỗ Giả lập (Human Approval Gate)
+1. UI hiển thị `hold_id`, dịch vụ, giá VND hiện tại, chính sách hủy, tổng chi dự kiến và ngân sách còn lại. Nếu giá đổi hoặc vượt ngân sách, phải cảnh báo và yêu cầu xác nhận lại.
+2. Người dùng bấm xác nhận rõ ràng. Server phát `approval_id` ngắn hạn, một lần, gắn `user_id`, `trip_id`, `destination_id`, `hold_id` (khi `confirm`) hoặc `booking_id` (khi `cancel`), giá đã thấy (`displayed_price_vnd`) và hành động `confirm` hoặc `cancel`.
+3. Mock API chỉ nhận confirm/cancel khi approval còn hạn, cùng chủ sở hữu, đúng hành động và giá. Lặp cùng `idempotency_key` trả cùng kết quả; lặp với khóa khác sau khi approval đã dùng trả `conflict`.
+4. Không nhận thông tin thẻ, không gọi OTA/thanh toán thật. Phản hồi mock phải được gắn nhãn rõ ràng trong UI và trace.
 
-1. **Hiển thị & Yêu cầu Xác nhận:** UI hiển thị rõ `hold_id`, tên dịch vụ giả lập, `displayed_price_vnd`, chính sách hủy, tổng chi phí dự kiến và ngân sách còn lại.
-2. **Phát hành Token Dùng một lần (`approval_records`):** Khi người dùng bấm nút xác nhận, backend tạo bản ghi `approval_records` ở trạng thái `pending` với thời hạn **10 phút**, gắn chặt vào `(trip_id, user_id, destination_id)`, `action` (`confirm` hoặc `cancel`), `hold_id`/`booking_id`, `displayed_price_vnd` và `idempotency_key`.
-3. **Tiêu thụ Nguyên tử:** Khi thực thi `confirm_booking` hoặc `cancel_booking`, server chạy lệnh `UPDATE approval_records SET status = 'consumed', used_at = NOW() WHERE ...` kiểm tra đồng thời chủ sở hữu, hạn hiệu lực và mức giá. Nếu giá dịch vụ đã thay đổi hoặc token đã dùng/hết hạn, server trả lỗi `409 Conflict` / `403 Forbidden` và không gọi mock booking.
+## Skill contract
 
----
+Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result` tại `apps/backend/src/agentic/workflows/harness/`; phía server nhận context, session theo request và JWT subject đã xác thực. Tool gateway cấp sáu tool đọc `search_poi`, `get_poi`, `get_opening_hours`, `check_restricted_area`, `get_weather_forecast` và `get_travel_time`; schema model không chứa `destination_id`, server inject từ run context. Workflow gọi `AgentToolRegistry.invoke` để ghi trace source, fetched/cache time, fallback và lỗi qua `TraceRecorder`; trace không chứa payload thô. Catalog dùng registry manifest ở `src/services/destination_registry.py`; registry fixture ở `src/modules/mocks/fixture_destination_registry.py` chỉ dành cho mock/eval. `check_restricted_area` chỉ trả `active` cho POI nằm trong vùng circle/polygon có nguồn chính thức và hình học đã duyệt, thời hạn còn hiệu lực; các pin địa danh hiện có vẫn trả `unknown`. `get_travel_time` dùng `ORS_API_KEY` tại backend, cache theo destination và data version 7 ngày; matrix fallback chỉ nhận bản ghi từ ORS còn hạn, cùng destination và data version. Không có khóa hoặc cache hợp lệ thì trả `unavailable`. Contract `skills/itinerary-planning/contract.json` phiên bản 1.0.0 vẫn chỉ gọi `search_poi` và `get_weather_forecast` để lấy POI IDs và trạng thái weather; planner lịch trình đầy đủ thuộc PS2.1.4. Chi tiết vận hành và giới hạn ở `apps/backend/README.md`.
 
-## 6. Hợp đồng Skill Khai báo (`skills/`)
+Ít nhất hai thư mục trong `skills/` khi triển khai. `itinerary-planning` bắt buộc; ứng viên thứ hai là `incident-replanning` hoặc `site-narration`. Mỗi skill có tên, mô tả, khi dùng, input/output schema, bước làm, ràng buộc, ví dụ và final check. Skill chỉ mô tả quy trình có giới hạn quyền, không chứa script thực thi lệnh tùy ý. Mỗi lần gọi skill được ghi trace.
 
-- Mỗi skill là một gói khai báo gồm `SKILL.md` và `contract.json` nằm trong thư mục `skills/<skill_name>/` (hiện có `skills/itinerary-planning/contract.json` phiên bản `1.0.0`).
-- `SkillRegistry` (`apps/backend/src/agentic/skills/registry.py`) chỉ nạp các skill nằm trong danh sách cho phép (allowlist), kiểm tra phiên bản, danh sách `allowed_tools` (`search_poi`, `get_weather_forecast`) và JSON Schema của đầu vào/đầu ra.
-- Skill tuyệt đối không chứa mã thực thi tùy ý và không được phép yêu cầu bất kỳ tool nào nằm ngoài quyền của workflow đang gọi. Mọi lần kích hoạt skill đều được ghi vào `trace_events` với `event_type = "skill_call"`, `skill_name` và `skill_version`.
+## API thuyết minh UC-03
+
+`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mảng citation theo thứ tự các đoạn trong câu trả lời, mỗi mục giữ `chunk_id`, `doc_id`, `section`, `source_url` và `quote` đã kiểm. Xem [luồng trả lời và trạng thái](rag.md#câu-trả-lời).
+

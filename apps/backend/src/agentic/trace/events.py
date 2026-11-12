@@ -60,6 +60,9 @@ class TracePayload(BaseModel):
 
     provider: ProviderName | None = None
     model: ModelName | None = None
+    resolved_model: ModelName | None = None
+    model_revision: str | None = Field(default=None, min_length=1, max_length=128)
+    provider_request_id: str | None = Field(default=None, min_length=1, max_length=128)
     model_config_version: str | None = Field(
         default=None,
         min_length=1,
@@ -70,7 +73,7 @@ class TracePayload(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     cached_input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
-    token_source: Literal["provider", "unavailable"] | None = None
+    token_source: Literal["provider", "estimated", "unavailable"] | None = None
 
     api_cost_usd: float | None = Field(default=None, ge=0)
     billing_tier: str | None = Field(default=None, min_length=1, max_length=64)
@@ -81,6 +84,7 @@ class TracePayload(BaseModel):
     )
 
     source: str | None = Field(default=None, min_length=1, max_length=128)
+    fetched_at: datetime | None = None
     cache_at: datetime | None = None
     fallback_used: bool | None = None
     data_status: str | None = Field(default=None, min_length=1, max_length=64)
@@ -88,6 +92,7 @@ class TracePayload(BaseModel):
     decision: str | None = Field(default=None, min_length=1, max_length=64)
     rule: str | None = Field(default=None, min_length=1, max_length=128)
     violation_refs: tuple[str, ...] | None = None
+    citation_refs: tuple[str, ...] | None = None
 
     action: str | None = Field(default=None, min_length=1, max_length=64)
     state_version: int | None = Field(default=None, ge=1)

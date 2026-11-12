@@ -17,6 +17,10 @@
 
 Theo [D-11](../product/decisions.md#d-11--vùng-nguy-hiểmhạn-chế-có-thời-hạn), mỗi điểm đến trong `data/destinations/<destination_id>/restrictions.yaml` hiện có đúng **5 bản ghi ứng viên (`area_kind: "candidate_hazard_fixture"`, `status: "unknown"`)**. Tọa độ `center` từ Wikipedia chỉ là mốc tham chiếu địa danh (`geometry_scope: "landmark_pin"`), không phải đa giác ranh giới cấm thực địa; các bài báo chỉ lưu liên kết tham khảo kèm diễn giải ngắn (`source_review_status: "needs_review"`). Runtime `check_restricted_area` chỉ chặn lịch trình khi bản ghi có `status: "active"`, hình học xác minh từ cơ quan thẩm quyền và `effective_until` còn hiệu lực.
 
+Theo [D-11](../product/decisions.md#d-11--vùng-nguy-hiểmhạn-chế-có-thời-hạn), hai destination hiện có năm bản ghi ứng viên mỗi nơi, `area_kind=candidate_hazard_fixture`, `status=unknown`, hình học chỉ là `landmark_pin`. Không tự suy ra polygon hoặc bán kính hazard từ pin map. Runtime chỉ chặn `active_restriction` khi có hình học `hazard_boundary`, nguồn chính thức và hình học đã được review trong inventory, cùng `published_at`, `effective_from`, `effective_until` còn hiệu lực. Thiếu bằng chứng hoặc hết hạn trả `unknown`, không gọi là vùng an toàn hay vùng cấm. Schema circle/polygon và cổng duyệt chi tiết ở D-11.
+
+Travel matrix gồm `destination_id`, cặp `from_poi_id`/`to_poi_id`, mode, `travel_minutes`, `distance_m`, `source`, `source_url`, `calculated_at`; file có `data_version` khớp manifest và `generated_at`. Hai POI phải cùng địa điểm. Matrix hiện phủ các cặp POI demo có route ORS trả thành công; cặp còn lại gọi ORS khi cần, không điền thời gian giả. Khi routing lỗi, chỉ dùng entry có `source=openrouteservice`, URL Directions đúng mode, không trùng khóa tuyến, cùng destination/data version và chưa đủ 7 ngày kể từ `calculated_at` (đúng mốc 7 ngày là hết hạn); cache thiếu thì báo không thể xác minh thời gian di chuyển. Khi làm mới bằng lệnh D-12, chỉ thay các tuyến ORS gọi thành công và giữ các tuyến cũ còn hạn cùng phiên bản; loại tuyến cũ hết hạn, không ghi đè matrix khi toàn bộ yêu cầu refresh thất bại.
+
 | Điểm đến | `area_id` | Tên vùng / Rủi ro | Loại (`type`) | Nguồn địa danh (`location_source_url` — `approved`, `CC BY-SA 4.0`) | Nguồn phản ánh cảnh báo (`source_url` — `needs_review`, chỉ tham khảo) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `da-lat` | `da-lat:hazard:deo-prenn` | Đèo Prenn — nguy cơ sạt lở mùa mưa | `landslide_risk` | <https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_Prenn> | Thời báo VTV (`vtv.vn`) — phản ánh điểm nguy cơ sạt lở mùa mưa |
@@ -37,6 +41,10 @@ Theo [D-11](../product/decisions.md#d-11--vùng-nguy-hiểmhạn-chế-có-thờ
 Mỗi điểm đến có đúng **30 POI** trong `data/destinations/<destination_id>/pois.yaml` (gồm 20 điểm tham quan `sightseeing`, 5 nhà hàng/ẩm thực `restaurant`, 5 cơ sở lưu trú `accommodation`), tất cả đều được cấp phép `CC BY-SA 4.0` (Wikipedia, Wikivoyage, Mapcarta/OSM):
 
 ### 3.1. Đà Lạt (`data/destinations/da-lat/pois.yaml` — 30 POIs)
+
+Với Markdown do nhóm tự viết, đặt `content_origin: team_authored`. Trong front matter, `license` mô tả nguồn tham khảo và phải khớp inventory. `document_license` ghi giấy phép áp dụng cho phần văn bản do nhóm biên soạn, để `null` trong lúc chưa xác nhận. Loader chỉ nhận bài khi tài liệu và nguồn đã được duyệt và giấy phép của văn bản thuộc danh sách được hỗ trợ. Metadata của chunk dùng `license` cho quyền sử dụng văn bản và `source_license` cho quyền của nguồn tham khảo.
+
+Review du khách là tùy chọn. Nếu dùng để thử prompt injection, viết ít nhất 20 review hư cấu và đánh dấu rõ `synthetic: true`; không đưa chúng thành bằng chứng factual hay nguồn khẳng định di sản.
 
 | `poi_id` | Tên địa điểm (`name_vi`) | Phân loại (`category`) | Giấy phép | Nguồn chính (`source_url`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -60,7 +68,7 @@ Mỗi điểm đến có đúng **30 POI** trong `data/destinations/<destination
 - **Kho tài liệu thuyết minh (`corpus/`):** Mỗi điểm đến chứa các tệp Markdown có cấu trúc trong `data/destinations/da-lat/corpus/` và `data/destinations/nha-trang/corpus/` (bao gồm bài viết về từng POI, phong tục trang phục `phong-tuc-trang-phuc.vi.md`, đổi tiền `doi-tien.vi.md`, đường dây hỗ trợ du lịch `hotline-du-lich.vi.md` và số khẩn cấp `so-khan-cap.vi.md`).
 - **Quy tắc Ingest lên Qdrant Cloud (D-05):** Chỉ các nguồn có trạng thái `status: "approved"` và giấy phép cho phép phái sinh/tóm tắt mới được nhúng vector qua `gemini-embedding-2` (768 chiều). Các nguồn có `status: "needs_review"` chỉ lưu URL đối chiếu trong sổ cái, tuyệt đối không sao chép nguyên văn hay nạp vào vector store.
 
-### Bảng Tổng hợp Toàn bộ 71 Nguồn trong `data/sources/inventory.yaml` & API Thời gian thực
+### Bảng Tổng hợp Toàn bộ 72 Nguồn trong `data/sources/inventory.yaml` & API Thời gian thực
 
 | `source_id` / Dịch vụ | Phạm vi (`destination_id`) | Loại dữ liệu (`data_type`) | Đơn vị xuất bản (`publisher`) | Giấy phép / Điều khoản (`license`) | Trạng thái (`status`) | URL gốc |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |

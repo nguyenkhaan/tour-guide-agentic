@@ -6,7 +6,7 @@
 
 ## 1. Nguyên tắc thiết kế và Phạm vi lưu trữ
 
-> **Ranh giới của bốn bảng trong tài liệu này:** `trip_states`, `memory_items`, `approval_records` và `trace_events` là baseline persistence đã triển khai cho các workflow agentic/UC, không phải toàn bộ schema của application. Theo D-18/D-19, application còn cần dữ liệu account/session tự quản và các module đã được schema sản phẩm phê duyệt. Không được dùng cụm “4 bảng cốt lõi cho MVP” để kết luận rằng auth, hội thoại, API application, audit/config hoặc các năng lực ngoài mã UC có thể bị bỏ. Mọi bảng bổ sung phải được duyệt, cập nhật quyết định/schema, migration và model đồng bộ trước khi triển khai.
+> **Ranh giới tài liệu:** Bốn bảng `trip_states`, `memory_items`, `approval_records`, `trace_events` là baseline persistence cho UC. Lược đồ application đầy đủ có 18 bảng trong `docs/DATABASE.txt`. Migration `0001` tạo bốn bảng baseline; `0005` tạo 14 bảng còn lại, `0006` và `0007` harden constraint/quyền. Kết quả kiểm tra chỉ đọc trên shared Supabase ngày 12/11/2026 ở `docs/reports/PS1.3.1-supabase-verification-2026-11-12.md` xác nhận 18/18 bảng và 7 migration applied; việc này chưa chứng minh API/E2E của phase sở hữu đã hoàn tất.
 
 1. **Hệ quản trị CSDL:** Supabase Postgres (PostgreSQL 15+).
 2. **Cơ chế truy cập (D-04, D-15):**
@@ -14,7 +14,7 @@
    - Ứng dụng di động (React Native) tuyệt đối không kết nối trực tiếp tới Supabase/Postgres.
    - Không tạo thêm domain layer hay repository layer. `db.py` cung cấp `get_db()` tạo một `AsyncSession` mới cho từng HTTP request và đóng ngay sau khi request kết thúc; transaction được `commit`/`rollback` tại ranh giới của từng use case. Không giữ transaction mở trong lúc chờ người dùng phản hồi (human-in-the-loop).
 3. **Phạm vi lưu trữ (D-04, D-05, D-14, D-15):**
-   - **Lưu trong Postgres (4 bảng cốt lõi cho MVP):**
+   - **Bốn bảng baseline UC trong Postgres (thuộc lược đồ application 18 bảng):**
      1. `trip_states`: Hồ sơ chuyến đi, lịch trình, kết quả review, tiến độ, đặt chỗ giả lập, checkpoint khôi phục phiên và bản tóm tắt nén ngữ cảnh (UC-01, UC-02, UC-04, UC-06).
      2. `memory_items`: Bộ nhớ dài hạn về sở thích và lưu ý của du khách qua nhiều chuyến đi (UC-07).
      3. `approval_records`: Cổng phê duyệt của người dùng (Human Approval Gate) cho các thao tác đặt chỗ/hủy chỗ giả lập (`confirm_booking`, `cancel_booking`).
@@ -23,17 +23,51 @@
      - Danh mục điểm đến (`manifest.yaml`), POI (`pois.json`), vùng hạn chế (`restrictions.yaml`), nguồn (`sources.yaml`) và ma trận di chuyển (`travel_matrix.json`) được quản lý dạng file versioned tại `data/destinations/<destination_id>/` và nạp qua `DestinationRegistry`.
      - Kho tri thức thuyết minh (RAG corpus) được nhúng vector bằng `gemini-embedding-2` (768 chiều) và lưu trên **Qdrant Cloud Free** (D-05).
 4. **Cô lập dữ liệu theo Chủ sở hữu và Địa điểm (Data & Destination Isolation — D-09, D-14):**
-   - Mọi bảng đều gắn `user_id` lấy trực tiếp từ claim `sub` của JWT đã được FastAPI xác thực. Tuyệt đối không tin cậy `user_id` từ body hoặc query params của client.
-   - Mọi truy vấn đọc/ghi đều phải lọc đồng thời theo `user_id` (owner filter) và `destination_id` (khi đã xác định điểm đến).
+   - Mọi bảng dữ liệu cá nhân gắn owner trực tiếp hoặc qua bản ghi cha; bảng config/audit nội bộ dùng role thay vì owner phổ thông. Owner lấy từ claim `sub` của JWT đã được FastAPI xác thực. Tuyệt đối không tin `user_id` từ body hoặc query params của client.
+   - Mọi truy vấn đọc/ghi dữ liệu cá nhân lọc owner và `destination_id` khi có địa điểm; đối với bảng con thiếu cột destination, join qua bản ghi cha và xác minh cùng owner/destination. Truy vấn public review chỉ đọc bản ghi `status=public` theo `destination_id` và `poi_id`.
    - Từ migration `0006_auth_conversation_hardening`, `user_id` của cả bốn bảng là foreign key tới `users(user_id)` với `ON DELETE CASCADE` (kiểu vẫn là `VARCHAR(128)` khớp JWT `sub`). `trace_events.user_id` vẫn cho phép `NULL` với trace hệ thống. Lược đồ đầy đủ của các bảng application (`users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` …) nằm ở `docs/DATABASE.txt` và migration `0005`/`0006`.
 5. **Chính sách lưu giữ & xóa dữ liệu (Retention Policy — D-08):**
    - `trip_states`: TTL **30 ngày** kể từ `updated_at`. Khi người dùng xóa chuyến đi trên ứng dụng: đánh dấu soft-delete (`deleted_at = NOW()`) để ẩn ngay lập tức khỏi mọi truy vấn, đồng thời xóa các `trace_events` gắn với chuyến đi đó để không lưu lại payload cá nhân; sau đó job định kỳ hard-delete bản ghi chuyến đi.
    - `memory_items`: TTL **90 ngày** đối với sở thích thông thường (`sensitivity = 'normal'`); **30 ngày** đối với dữ liệu nhạy cảm (`sensitivity = 'sensitive'`, bắt buộc có `consent_at`). Nếu người dùng từ chối consent, dữ liệu nhạy cảm chỉ dùng tạm trong phiên (in-memory), không ghi xuống DB.
    - `approval_records`: Hiệu lực ngắn hạn (**10 phút** cho trạng thái `pending`), chỉ dùng một lần duy nhất (`single-use`). Các bản ghi đã dùng/thu hồi (`consumed`, `revoked`) giữ tối đa **30 ngày** để đối soát hoặc xóa cascade theo chuyến đi.
-   - `user_sessions`: không có TTL riêng; hàm purge xóa session có `expires_at < NOW()` (kể cả session đã revoke, được giữ tới khi hết hạn để phát hiện refresh-token reuse). Các bảng application khác (`agent_sessions`, `messages`, `media_files`, …) chưa có quyết định retention nên **không** bị purge tự động.
+   - `user_sessions`: từ 2026-11-12 auth dùng JWT stateless (D-18) nên backend không còn ghi bảng này; bảng và hàm purge (`expires_at < NOW()`) được giữ nguyên cho dữ liệu cũ cho tới khi có migration được duyệt. Các bảng application khác (`agent_sessions`, `messages`, `media_files`, …) chưa có quyết định retention nên **không** bị purge tự động.
    - `trace_events`: TTL **14 ngày**. Toàn bộ PII, tọa độ chính xác của người dùng, dữ liệu sức khỏe, approval token thô và secret phải được che mờ (redacted) hoặc làm thô tới mức thành phố trước khi `INSERT`.
 
 ---
+
+### 1.1. Sổ cái 18 bảng và phase chịu trách nhiệm
+
+Đây là trạng thái schema trong repo ngày 12/11/2026, đã được đối chiếu chỉ đọc với shared Supabase trong báo cáo PS1.3.1. `0001` có 4 bảng; `0005` đã tạo 14 bảng còn lại sớm để mở đường cho module; `0006` thêm owner/FK/quyền, `0007` harden quan hệ trip. Số bảng chưa có DDL/model trong repo hoặc chưa hiện diện trên shared Supabase là **0**, nhưng nhiều API và E2E còn thiếu. Phase sở hữu dưới đây chịu trách nhiệm kết thúc contract, permission, integration/E2E; không tạo lại bảng đã có.
+
+| Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
+| --- | --- | --- | --- |
+| `users` | P1.3; `0005/0006` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
+| `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
+| `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
+| `agent_sessions` | P1.3; `0005` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
+| `messages` | P1.3; `0005/0006` | FK owner → users và FK ghép `(agent_session_id,user_id)` → session; destination qua session | Chưa có TTL |
+| `media_files` | P1.3; `0005` | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL; binary capability bị chặn |
+| `trip_states` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users; lọc destination khi đã xác định, draft có thể NULL | 30 ngày từ cập nhật/soft delete theo D-08 |
+| `memory_items` | P1.1 baseline, P3.1 UC-07; `0001/0006` | FK owner → users; `scope=global` không có destination, `scope=destination` phải có | 90 ngày normal; 30 ngày sensitive có consent |
+| `approval_records` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users và FK ghép trip/owner/destination | Pending 10 phút; consumed/revoked tối đa 30 ngày |
+| `trace_events` | P1.1 baseline, P3.1 viewer; `0001/0006/0007` | FK nullable owner → users cho trace hệ thống; trip trace có owner; destination khi có | 14 ngày, redact payload |
+| `trip_alerts` | P2.3; `0005/0007` | FK ghép trip/owner/destination; lọc cả ba | Cascade khi trip bị xóa; chưa có TTL riêng |
+| `trip_summaries` | P2.3; `0005/0007` | FK ghép trip/owner/destination; version phải khớp trip lúc ghi | Cascade khi trip bị xóa; chưa có TTL riêng |
+| `place_reviews` | P3.1; `0005` | FK owner → users; `destination_id` và POI phải hợp lệ | Chưa có TTL |
+| `review_reports` | P3.1; `0005` | FK `reporter_user_id → users`, FK review; destination qua review | Chưa có TTL |
+| `review_moderation_logs` | P3.1; `0005` | FK moderator → users, FK review; role operator/admin, destination qua review | Chưa có TTL |
+| `operator_proposals` | P3.1; `0005` | FK submitter/reviewer → users; `destination_id` khi đề xuất gắn địa điểm; role quyết định | Chưa có TTL |
+| `audit_access_logs` | P3.1; `0005` | Actor/subject ID là dấu vết, không phải FK; admin-only; không có cột destination, kiểm scope tài nguyên khi có | Chưa có TTL |
+| `system_configs` | P3.1; `0005` | FK updater → users; admin-only, global không có destination | Chưa có TTL |
+
+Các bảng không có TTL riêng không được tự purge; xóa cascade theo FK vẫn áp dụng. Với `media_files` chưa gắn message và `audit_access_logs` không có destination column, service phải kiểm tra phạm vi qua context/record liên quan khi có và không được suy diễn destination từ ID. Nếu không chứng minh được phạm vi, từ chối thao tác.
+
+### 1.2. Quy tắc migration cho phần việc tiếp theo
+
+1. Mỗi thay đổi schema mới là một cặp `NNNN_name.sql` và `NNNN_name.down.sql` có version trong `schema_migrations`. Không sửa migration đã áp dụng và không nhân bản 18 bảng.
+2. Trước khi upgrade shared Supabase, chạy trên schema/database mới cô lập: upgrade từ đầu → kiểm đủ 18 bảng/FK/quyền/retention → chạy lại upgrade không đổi dữ liệu → downgrade đúng cặp mới → upgrade lại. Rollback không được xóa bốn bảng baseline hoặc âm thầm khôi phục policy `auth.uid()`.
+3. Mỗi migration có schema integration test cho forward, rollback, re-upgrade, constraint/owner/destination/role/retention liên quan. Dữ liệu không hợp lệ phải làm migration fail rõ ràng; không tự xóa hoặc sửa dữ liệu để qua migration.
+4. Kiểm shared Supabase bằng `migrate.py status` và backup/plan rollback trước khi áp dụng; sau upgrade chạy lại schema integration/permission test. Không suy ra deployment từ file migration trong repo.
 
 ## 2. Sơ đồ Quan hệ Thực thể (ERD)
 
@@ -618,9 +652,9 @@ RETURNING approval_id, idempotency_key, used_at;
 
 ---
 
-## 6. Kịch bản Khởi tạo Schema Đầy đủ (Complete SQL DDL Migration)
+## 6. Kịch bản SQL baseline cho bốn bảng UC
 
-Kịch bản SQL dưới đây dùng cho migration nền tại `apps/backend/migrations/` trên Supabase Postgres:
+Kịch bản SQL dưới đây mô tả baseline `0001_init` cho bốn bảng UC trên Supabase Postgres; DDL của 14 bảng application còn lại nằm trong `0005_application_schema`, hardening trong `0006`/`0007`. Khi áp dụng, dùng migration versioned trong `apps/backend/migrations/`, không chạy thủ công đoạn minh họa này như toàn bộ schema 18 bảng:
 
 ```sql
 -- Kích hoạt extension sinh UUID chuẩn trên PostgreSQL 15+
@@ -914,7 +948,7 @@ Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **
     3. Bắn `409 Conflict` khi cập nhật `trip_states` với `version` cũ (OCC stale version).
     4. Từ chối `confirm_booking` / `cancel_booking` khi thiếu `approval_id`, sai giá, hết hạn hoặc dùng lại lần 2.
     5. Gọi `SELECT * FROM purge_expired_records(:fixed_future_time)` để xác minh xóa đúng các bản ghi hết hạn.
-    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng bằng `0001`, `0005`, `0006`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
+    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng từ chuỗi migration hiện có `0001`–`0007`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
 
 ---
 

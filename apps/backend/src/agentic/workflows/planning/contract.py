@@ -1,0 +1,52 @@
+# Khai báo schema nháp model trả về và kết quả công khai của planner graph.
+from datetime import date, time
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+
+MAX_PLANNER_ROUNDS = 4
+MAX_STOPS_PER_DAY = 6
+MAX_TRIP_DAYS = 5
+DAY_START = time(8, 0)
+DAY_END = time(21, 0)
+
+WeatherStatus = Literal["available", "unavailable"]
+
+
+class PlannerDraftStop(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    poi_id: str = Field(min_length=1, max_length=100)
+    start_time: time
+    end_time: time
+    note: str | None = Field(default=None, max_length=300)
+
+
+class PlannerDraftDay(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    day_number: int = Field(ge=1)
+    stops: list[PlannerDraftStop] = Field(max_length=MAX_STOPS_PER_DAY)
+
+
+class PlannerDraft(BaseModel):
+    """Model chỉ chọn POI và giờ; giá, giờ mở cửa, di chuyển luôn do server điền."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    days: list[PlannerDraftDay] = Field(min_length=1, max_length=MAX_TRIP_DAYS)
+
+
+class PlanningResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    itinerary: ItineraryDTO
+    validation: ValidationResult
+    planner_rounds: int = Field(ge=1, le=MAX_PLANNER_ROUNDS)
+    weather_status: dict[date, WeatherStatus]
+    skill_version: str
+
+
+## Kết quả: draft của model không có trường dữ kiện; PlanningResult là output duy nhất ra khỏi graph.

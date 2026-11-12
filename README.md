@@ -37,13 +37,14 @@ Bảng chi tiết tất cả các biến trong `apps/backend/.env.example`:
 | `SUPABASE_URL` | Tùy chọn | *(trống)* | Endpoint dự án Supabase (chỉ phục vụ tham chiếu hạ tầng; ứng dụng không dùng Supabase Auth theo D-18). |
 | `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | *(trống)* | Khóa công khai Supabase (nếu cần kiểm tra kết nối hạ tầng). |
 | `SUPABASE_SECRET_KEY` | Tùy chọn | *(trống)* | Khóa quản trị phía server (tuyệt đối không đưa xuống mobile). |
-| `JWT_SECRET` | Có | *(trống)* | Chuỗi bí mật ngẫu nhiên tối thiểu **32 ký tự** để FastAPI ký và xác thực JWT (`sub` là `user_id` bất biến theo D-09). |
+| `ACCESS_SECRET` | Có | *(trống)* | Chuỗi bí mật ngẫu nhiên tối thiểu **32 ký tự** để ký/xác thực access token JWT (`sub` là `user_id` bất biến theo D-09). |
+| `REFRESH_SECRET` | Có | *(trống)* | Chuỗi bí mật riêng, khác `ACCESS_SECRET`, tối thiểu **32 ký tự**, để ký/xác thực refresh token. |
 | `JWT_ALGORITHM` | Có | `HS256` | Thuật toán ký JWT của FastAPI. |
 | `CORS_ALLOWED_ORIGINS` | Có | `http://localhost:8081,http://localhost:19006` | Danh sách origin được phép gọi API (phân tách bằng dấu phẩy). |
 | `GEMINI_API_KEY` | Có (UC-03) | *(trống)* | API key của Google Gemini Developer API, chỉ dùng cho `gemini-embedding-2` (768 chiều) theo D-03/D-05. |
 | `QDRANT_URL` | Có (UC-03) | *(trống)* | Endpoint HTTPS của Qdrant Cloud Free cluster lưu vector tri thức. |
 | `QDRANT_API_KEY` | Có (UC-03) | *(trống)* | API key truy cập Qdrant Cloud cluster từ FastAPI. |
-| `OPENROUTESERVICE_API_KEY` | Có (UC-02) | *(trống)* | API key gọi openrouteservice Standard API để tính thời gian/quãng đường di chuyển (D-06; còn được tham chiếu là `ORS_API_KEY` trong tài liệu thiết kế). |
+| `ORS_API_KEY` | Không bắt buộc (UC-02) | *(trống)* | API key openrouteservice (D-06) cho `get_travel_time`. Vẫn đọc tên cũ `OPENROUTESERVICE_API_KEY`. Thiếu key thì dùng travel matrix có nguồn còn hạn; không có cả hai thì chặng di chuyển là `unverified`. |
 | `AGENT_MODEL_PROVIDER` | Có | `openrouter` | Provider cho lớp LangChain multi-provider (`openrouter`, `openai`, `anthropic` theo D-03). |
 | `AGENT_MODEL` | Có | `openrouter/free` | Tên model sinh văn bản (ghim model cố định khi chạy eval/release). |
 | `AGENT_API_KEY` | Có | *(trống)* | API key tương ứng với `AGENT_MODEL_PROVIDER`. |
@@ -51,7 +52,15 @@ Bảng chi tiết tất cả các biến trong `apps/backend/.env.example`:
 | `AGENT_MAX_RETRIES` | Có | `1` | Số lần thử lại tối đa khi gặp lỗi mạng tạm thời / `429` (`0` hoặc `1`). |
 | `AGENT_TEMPERATURE` | Có | `0` | Nhiệt độ sinh văn bản nhằm đảm bảo tính ổn định cho structured output. |
 | `AGENT_MAX_OUTPUT_TOKENS` | Có | `1024` | Giới hạn token đầu ra của model. |
+| `AGENT_CONTEXT_WINDOW_TOKENS` | Có | *(theo model)* | Context window của model, dùng tính prompt budget và compaction theo D-13. |
 | `SUPPORTED_PROVIDERS` | Có | `openrouter,openai,anthropic` | Danh sách các model provider được phép khởi tạo trong `src/agentic/model/`. |
+| `STORAGE_PROVIDER` | Khi dùng media | `minio` | Provider object storage tương thích S3 (D-20). |
+| `STORAGE_ENDPOINT_URL` | Khi dùng media | *(trống)* | Endpoint S3/MinIO mà backend gọi. |
+| `STORAGE_ACCESS_KEY` | Khi dùng media | *(trống)* | Access key của object storage; chỉ backend giữ. |
+| `STORAGE_SECRET_KEY` | Khi dùng media | *(trống)* | Secret key của object storage; chỉ backend giữ. |
+| `STORAGE_BUCKET_NAME` | Khi dùng media | *(trống)* | Bucket lưu media, object key phân lập theo `user_id`. |
+| `STORAGE_REGION` | Khi dùng media | *(trống)* | Region của bucket. |
+| `STORAGE_PUBLIC_URL_PREFIX` | Không bắt buộc | *(trống)* | Tiền tố URL công khai/LAN cho presigned URL để thiết bị mobile tải được media. |
 
 ### 2.2. Mobile (`apps/mobile/.env`)
 
@@ -129,9 +138,13 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | | Kiểm tra linter | `cd apps/backend && uv run --locked ruff check .` |
 | | Tự động sửa linter (lint fix) | `cd apps/backend && uv run --locked ruff check --fix .` |
 | | Kiểm tra kiểu dữ liệu (type check) | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
-| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph` |
+| | Unit test offline (0 database calls) | `cd apps/backend && uv run --locked python -m unittest tests.test_auth_jwt_flow tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_destination_registry tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph tests.test_itinerary_validator tests.test_profile_api tests.test_conversation_api tests.test_media_api tests.test_community_ops_api tests.test_community_ops_contract tests.test_trip_state_dto tests.test_trip_workflow_limits tests.test_trip_workflow_graph tests.test_trip_workflow_service tests.test_trip_profile_workflow tests.test_rag_preparation tests.test_trip_profile_structured_input tests.test_context_compaction tests.test_agentic_travel_time tests.test_planner_graph tests.test_itinerary_api tests.test_strict_json_schema tests.test_cancel_on_disconnect tests.test_tool_gateway_p2 tests.test_ps1_3_7_foundation_gate tests.test_narration` |
 | | Integration test (Supabase isolation) | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | | Khởi động backend API | `cd apps/backend && uv run python main.py` |
+| | Làm mới travel matrix ORS | `cd apps/backend && uv run --locked python scripts/build_travel_matrix.py --destination <destination_id>` |
+| | Preview corpus UC-03 từ root | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |
+| | Kiểm luồng thuyết minh UC-03 | [Lệnh smoke narration](docs/design/rag.md#câu-trả-lời) |
+| | Kiểm truy xuất UC-03 | [Lệnh truy xuất thử từ backend](docs/design/rag.md#contract-một-đoạn-truy-xuất) |
 | **Mobile** | Cài đặt dependencies | `cd apps/mobile && bun install --frozen-lockfile` |
 | | Kiểm tra linter | `cd apps/mobile && bun run lint` |
 | | Tự động sửa linter (lint fix) | `cd apps/mobile && bun run lint:fix` |

@@ -11,7 +11,9 @@ from src.agentic.tools.shared.contract import ToolError
 
 ALLOWED_ENDPOINTS = frozenset(
     {
-        ("api.open-meteo.com", "/v1/forecast"),
+        ("GET", "api.open-meteo.com", "/v1/forecast"),
+        ("POST", "api.heigit.org", "/openrouteservice/v2/directions/foot-walking"),
+        ("POST", "api.heigit.org", "/openrouteservice/v2/directions/driving-car"),
     }
 )
 
@@ -42,7 +44,7 @@ class ProviderHttpClient:
             or parsed.password
             or parsed.query
             or parsed.fragment
-            or (parsed.hostname, parsed.path) not in ALLOWED_ENDPOINTS
+            or (method.upper(), parsed.hostname, parsed.path) not in ALLOWED_ENDPOINTS
         ):
             raise ToolError("permission_denied", source)
 

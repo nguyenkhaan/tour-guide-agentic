@@ -2,7 +2,7 @@
 
 - **Đầu vào:** `TripProfile` hợp lệ từ UC-01 (`route = "plan"`, `destination_id` thuộc `da-lat` hoặc `nha-trang`).
 - **Đầu ra:** Đối tượng `Itinerary` lưu trong `trip_states.state_json.itinerary` kèm `validation_status` (`valid` | `invalid`), danh sách `violations[]` còn lại (nếu có) và chuỗi sự kiện trace cho từng vòng lập lịch.
-- **Skill bắt buộc:** `skills/itinerary-planning` (`version: "1.0.0"`).
+- **Skill bắt buộc:** `skills/itinerary-planning` (`version: "1.1.0"`).
 - **Trace mẫu đã che dữ liệu:** [`docs/traces/UC-02-itinerary.jsonl`](../traces/UC-02-itinerary.jsonl)
 
 ---
@@ -31,11 +31,11 @@
 | Quy tắc (`rule`) | Logic kiểm tra bằng mã | Xử lý khi thiếu dữ liệu hoặc vi phạm |
 | --- | --- | --- |
 | **Cô lập Địa điểm (`destination_mismatch`)** | Mọi `poi_id`, vùng hạn chế và cache key trong lịch trình phải có tiền tố khớp với `trip.destination_id`. | Chặn ngay lập tức nếu xuất hiện POI của điểm đến khác (`0` rò rỉ chéo địa điểm). |
-| **Khung giờ & Di chuyển (`schedule_overlap` / `insufficient_travel_time`)** | Các slot trong cùng một ngày không được chồng lấn thời gian; khoảng trống giữa hai slot liên tiếp phải `>= travel_minutes_from_prev`. | Nếu chặng di chuyển không xác minh được từ cả API lẫn `travel_matrix.json`, phát cảnh báo `travel_time_unverified`. |
-| **Giờ mở cửa (`opening_hours_violation`)** | Khoảng `[start, end]` của slot phải nằm trong `opening_hours` đã xác minh của POI. | Nếu `opening_hours` là `null`, gắn `opening_hours_status = "unverified"`, không khẳng định chắc chắn địa điểm mở cửa. |
-| **Ngưỡng Nhịp độ (`pace_exceeded` — D-07)** | Kiểm tra theo từng ngày:<br>• `relaxed`: `activity_hours <= 6.0` giờ và `walking_km <= 4.0` km<br>• `moderate`: `activity_hours <= 8.0` giờ và `walking_km <= 7.0` km<br>• `packed`: `activity_hours <= 10.0` giờ và `walking_km <= 10.0` km | Chặng đi bộ không có dữ liệu quãng đường phải để `null` và phát `walking_distance_unverified`, không được cộng `0 km` để lách luật. |
+| **Khung giờ & Di chuyển (`slot_overlap` / `insufficient_travel_time`)** | Các slot trong cùng một ngày không được chồng lấn thời gian; khoảng trống giữa hai slot liên tiếp phải `>= travel_minutes_from_prev`. | Nếu chặng di chuyển không xác minh được từ cả API lẫn `travel_matrix.json`, phát cảnh báo `travel_time_unverified`. |
+| **Giờ mở cửa (`outside_opening_hours`)** | Khoảng `[start, end]` của slot phải nằm trong `opening_hours` đã xác minh của POI. | Nếu `opening_hours` là `null`, gắn `opening_hours_status = "unverified"`, không khẳng định chắc chắn địa điểm mở cửa. |
+| **Ngưỡng Nhịp độ (`pace_time_exceeded` / `pace_distance_exceeded` — D-07)** | Kiểm tra theo từng ngày:<br>• `relaxed`: `activity_hours <= 6.0` giờ và `walking_km <= 4.0` km<br>• `moderate`: `activity_hours <= 8.0` giờ và `walking_km <= 7.0` km<br>• `packed`: `activity_hours <= 10.0` giờ và `walking_km <= 10.0` km | Chặng đi bộ không có dữ liệu quãng đường phải để `null` và phát `walking_distance_unverified`, không được cộng `0 km` để lách luật. |
 | **Ngân sách (`budget_exceeded` / `budget_incomplete`)** | Tổng `cost_vnd` của các mục đã biết giá và các khoản giữ chỗ phải `<= budget_vnd.total`. | Tuyệt đối không coi `cost_vnd = null` là `0 VND`. Khi còn khoản chi chưa rõ giá, đánh dấu dự toán chưa đầy đủ. |
-| **Mưa lớn & Dông bão (`heavy_rain_outdoor` — D-06)** | Không xếp hoạt động ngoài trời kéo dài `> 2 giờ` khi tổng lượng mưa dự báo `>= 10 mm` trong bất kỳ cửa sổ 3 giờ nào của slot hoặc `weather_code` thuộc nhóm dông bão. | Yêu cầu đổi sang POI trong nhà (bảo tàng, nhà hàng, dinh thự) hoặc rút ngắn thời lượng. |
+| **Mưa lớn & Dông bão (`weather_hazard_rain` / `weather_hazard_thunderstorm` — D-06)** | Không xếp hoạt động ngoài trời kéo dài `> 2 giờ` khi tổng lượng mưa dự báo `>= 10 mm` trong bất kỳ cửa sổ 3 giờ nào của slot hoặc `weather_code` thuộc nhóm dông bão. | Yêu cầu đổi sang POI trong nhà (bảo tàng, nhà hàng, dinh thự) hoặc rút ngắn thời lượng. |
 | **Vùng Hạn chế (`restricted_area_active` — D-11)** | Không một slot nào được nằm trong vùng có `status = "active"` và còn trong thời hạn `effective_until`. | Các bản ghi `candidate_hazard_fixture` (`status = "unknown"`) không tự động chặn như vùng cấm nhưng được ghi chú cảnh báo thận trọng. |
 
 ---
@@ -59,3 +59,5 @@
 - Gia đình có trẻ nhỏ với `pace = "relaxed"` (kiểm tra giới hạn `6 giờ / 4 km`).
 - Kịch bản `get_weather_forecast` bị timeout (`scenario=timeout`) hoặc trả dữ liệu dị thường (`scenario=anomalous`).
 - Kịch bản cố tình chèn `poi_id` của Nha Trang vào chuyến đi Đà Lạt để xác minh validator từ chối.
+
+API hiện có: `POST /api/trips/{trip_id}/itinerary` (D-21) nhận `expected_version`, chỉ chạy khi profile `route=plan`, trả lịch trình kèm kết quả validator và lưu vào `trip_states.state_json.itinerary`. Đọc/sửa lịch trình và progress event vẫn thuộc PS2.1.4–PS2.1.6.

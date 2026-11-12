@@ -1,10 +1,20 @@
 # Backend Migrations
 
 Versioned SQL migrations supporting forward application (`upgrade`) and rollback (`downgrade`)
-against the Supabase Postgres instance in `DATABASE_URL`. The schema is owned by `docs/design/database.md`;
-keep the two in sync when the design changes.
+against the Supabase Postgres instance in `DATABASE_URL`. The 18-table inventory is in
+`docs/DATABASE.txt`; ownership, destination, retention and phase rules are in
+`docs/design/database.md` §1.1–1.2. Keep these and D-18/D-19 in sync.
 
 Migration tracking is recorded automatically in the `schema_migrations` table (`version`, `applied_at`).
+All 18 tables have migration DDL and SQLAlchemy models **in the repository**: four from `0001`,
+fourteen from `0005`; `0006`/`0007` harden existing tables. This does not establish
+that shared Supabase has been upgraded or that feature APIs and E2E are complete.
+The read-only shared Supabase check on 2026-11-12 found all seven migrations applied
+and 18/18 application tables in both `public` and `integration_test`; see
+`docs/reports/PS1.3.1-supabase-verification-2026-11-12.md`.
+Future schema changes use a new up/down pair; never edit an applied migration.
+Verify fresh-schema upgrade, repeated upgrade, downgrade and re-upgrade in an isolated
+schema with FK/owner/destination/role/retention integration tests before shared deployment.
 
 | Version | Upgrade Script | Rollback Script (`.down.sql`) | Scope | Where to apply |
 | --- | --- | --- | --- | --- |

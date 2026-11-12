@@ -1,10 +1,30 @@
 # Tạo LangChain StructuredTool chỉ đọc, tự inject destination từ authenticated context.
-from datetime import date
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from time import perf_counter
+from typing import TYPE_CHECKING, Any, Literal
+from uuid import UUID
 
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.check_restricted_area.contract import (
+    RestrictedAreaArguments,
+    RestrictedAreaOutput,
+)
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
+from src.agentic.tools.get_opening_hours.contract import OpeningHoursArguments, OpeningHoursOutput
+from src.agentic.tools.get_opening_hours.tool import GetOpeningHoursTool
+from src.agentic.tools.get_poi.contract import GetPoiArguments
+from src.agentic.tools.get_poi.tool import GetPoiTool
+from src.agentic.tools.get_travel_time.contract import (
+    TravelTimeArguments,
+    TravelTimeOutput,
+    TravelTimeRequest,
+)
+from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastArguments,
     WeatherForecastOutput,
@@ -12,13 +32,18 @@ from src.agentic.tools.get_weather_forecast.contract import (
 )
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.search_poi.contract import (
+    PoiSummary,
     SearchPoiArguments,
     SearchPoiOutput,
     SearchPoiRequest,
 )
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.event_recorder import TraceRecorder
 from src.services.destination_registry import DestinationRegistry
+
+if TYPE_CHECKING:
+    from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
 
@@ -29,10 +54,17 @@ class AgentToolRegistry:
         destinations: DestinationRegistry,
         poi: PoiSearchTool,
         weather: WeatherForecastTool,
+        knowledge: RetrieveKnowledgeTool | None = None,
+        travel: TravelTimeTool | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
         self._weather = weather
+        self._knowledge = knowledge
+        self._get_poi = GetPoiTool(destinations)
+        self._opening_hours = GetOpeningHoursTool(destinations)
+        self._restricted_area = CheckRestrictedAreaTool(destinations)
+        self._travel = travel
 
     def for_context(
         self,
@@ -81,7 +113,46 @@ class AgentToolRegistry:
                 raise ToolError("invalid_data", "get_weather_forecast")
             return validated
 
-        return (
+        async def get_poi(poi_id: str) -> PoiSummary:
+            result = await self._get_poi(destination_id, poi_id)
+            if result.destination_id != destination_id or result.poi_id != poi_id:
+                raise ToolError("invalid_data", "get_poi")
+            return result
+
+        async def get_opening_hours(poi_id: str, date: date) -> OpeningHoursOutput:
+            result = await self._opening_hours(destination_id, poi_id, date)
+            if result.destination_id != destination_id or result.poi_id != poi_id:
+                raise ToolError("invalid_data", "get_opening_hours")
+            return result
+
+        async def check_restricted_area(poi_id: str) -> RestrictedAreaOutput:
+            result = await self._restricted_area(destination_id, poi_id)
+            if result.destination_id != destination_id or result.poi_id != poi_id:
+                raise ToolError("invalid_data", "check_restricted_area")
+            return result
+
+        async def get_travel_time(
+            from_poi_id: str, to_poi_id: str, mode: Literal["walking", "driving"]
+        ) -> TravelTimeOutput:
+            if self._travel is None:
+                raise ToolError("unavailable", "get_travel_time")
+            result = await self._travel(
+                TravelTimeRequest(
+                    destination_id=destination_id,
+                    from_poi_id=from_poi_id,
+                    to_poi_id=to_poi_id,
+                    mode=mode,
+                )
+            )
+            if (
+                result.destination_id != destination_id
+                or result.from_poi_id != from_poi_id
+                or result.to_poi_id != to_poi_id
+            ):
+                raise ToolError("invalid_data", "get_travel_time")
+            return result
+
+        tools: tuple[StructuredTool, ...] = (
             StructuredTool.from_function(
                 coroutine=search_poi,
                 name="search_poi",
@@ -100,7 +171,50 @@ class AgentToolRegistry:
                 metadata={"permission": "read"},
                 tags=["read-only"],
             ),
+            StructuredTool.from_function(
+                coroutine=get_poi,
+                name="get_poi",
+                description="Read one public POI in the authenticated trip destination.",
+                args_schema=GetPoiArguments,
+                infer_schema=False,
+                metadata={"permission": "read"},
+                tags=["read-only"],
+            ),
+            StructuredTool.from_function(
+                coroutine=get_opening_hours,
+                name="get_opening_hours",
+                description="Read sourced opening hours; unverified hours remain null.",
+                args_schema=OpeningHoursArguments,
+                infer_schema=False,
+                metadata={"permission": "read"},
+                tags=["read-only"],
+            ),
+            StructuredTool.from_function(
+                coroutine=check_restricted_area,
+                name="check_restricted_area",
+                description="Check sourced restrictions for a POI; unknown means safety is unverified.",
+                args_schema=RestrictedAreaArguments,
+                infer_schema=False,
+                metadata={"permission": "read"},
+                tags=["read-only"],
+            ),
         )
+        if self._travel is not None:
+            tools = (
+                *tools,
+                StructuredTool.from_function(
+                    coroutine=get_travel_time,
+                    name="get_travel_time",
+                    description="Get sourced POI-to-POI travel time for the authenticated destination.",
+                    args_schema=TravelTimeArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
+        if self._knowledge is None:
+            return tools
+        return (*tools, self._knowledge.bind(destination_id))
 
     def require(
         self,
@@ -111,6 +225,82 @@ class AgentToolRegistry:
             if tool.name == name:
                 return tool
         raise ToolError("permission_denied", "tool_registry")
+
+    async def invoke(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        context: AuthenticatedRunContext,
+        trace: TraceRecorder,
+        node: str,
+        parent_event_id: UUID | None = None,
+    ) -> Any:
+        started = perf_counter()
+        try:
+            tool = self.require(name, context)
+        except ToolError as error:
+            await trace.record(
+                node=node,
+                event_type="guardrail",
+                started=started,
+                status="error",
+                parent_event_id=parent_event_id,
+                metadata={
+                    "code": error.code,
+                    "retryable": error.retryable,
+                    "decision": "denied",
+                    "rule": "tool_allowlist",
+                },
+            )
+            raise
+        try:
+            result = await tool.ainvoke(arguments)
+        except (ToolError, ValidationError) as caught:
+            mapped_error = (
+                caught if isinstance(caught, ToolError) else ToolError("invalid_data", name)
+            )
+            await trace.record(
+                node=node,
+                event_type="tool_call",
+                started=started,
+                status="error",
+                parent_event_id=parent_event_id,
+                metadata={
+                    "tool_name": name,
+                    "code": mapped_error.code,
+                    "retryable": mapped_error.retryable,
+                    "source": mapped_error.source,
+                    "data_status": (
+                        "anomalous"
+                        if name == "get_weather_forecast" and mapped_error.code == "invalid_data"
+                        else None
+                    ),
+                },
+            )
+            raise mapped_error from None
+        fetched_at = (
+            getattr(result, "fetched_at", None)
+            or getattr(result, "calculated_at", None)
+            or getattr(result, "checked_at", None)
+            or datetime.now(UTC)
+        )
+        await trace.record(
+            node=node,
+            event_type="tool_call",
+            started=started,
+            status="success",
+            parent_event_id=parent_event_id,
+            metadata={
+                "tool_name": name,
+                "source": getattr(result, "source", "repo"),
+                "fetched_at": fetched_at,
+                "cache_at": getattr(result, "cache_at", None),
+                "fallback_used": getattr(result, "fallback_used", False),
+                "data_status": getattr(result, "status", "available"),
+            },
+        )
+        return result
 
     def _validate_context(self, context: AuthenticatedRunContext) -> None:
         if context.actor not in READ_ACTORS:
@@ -123,4 +313,4 @@ class AgentToolRegistry:
             raise ToolError("invalid_data", "tool_registry") from None
 
 
-## Kết quả: chỉ trả search_poi và get_weather_forecast với schema không lộ server context.
+## Kết quả: registry cấp các read tools với destination chỉ do server inject.

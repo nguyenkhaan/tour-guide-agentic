@@ -12,7 +12,13 @@ from src.api.routes.destinations import router as destinations_router
 from src.api.routes.health import router as health_router
 from src.core.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
+from src.modules.community.community_router import router as community_router
+from src.modules.conversation.conversation_router import router as conversation_router
+from src.modules.media.media_router import router as media_router
 from src.modules.mocks.mock_router import router as mock_router
+from src.modules.narration.narration_router import router as narration_router
+from src.modules.operations.operations_router import router as operations_router
+from src.modules.profile.profile_router import router as profile_router
 from src.modules.trip.trip_router import router as trip_router
 from src.modules.trip_profile.trip_profile_router import router as trip_profile_router
 
@@ -75,18 +81,26 @@ def register_exception_handlers(application: FastAPI) -> None:
 
 settings = get_settings()
 app = FastAPI(title="Tour Guide Agent API", version="0.1.0")
+register_exception_handlers(app)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_allowed_origins),
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-register_exception_handlers(app)
 
 app.include_router(health_router, prefix="/api")
 app.include_router(destinations_router, prefix="/api")
 app.include_router(auth_router)
+app.include_router(profile_router)
+app.include_router(conversation_router)
+app.include_router(media_router)
 app.include_router(mock_router)
 app.include_router(trip_profile_router)
 app.include_router(trip_router)
+app.include_router(narration_router)
+app.include_router(community_router)
+app.include_router(operations_router)

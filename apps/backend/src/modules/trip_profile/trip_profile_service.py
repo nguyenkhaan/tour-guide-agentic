@@ -14,7 +14,13 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.graph import create_intake_agent
-from src.api.dtos.trip_profile import TripProfile
+from src.agentic.workflows.intake.nodes.validate_profile import (
+    profile_from_client,
+    profile_from_structured,
+)
+from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
+from src.agentic.workflows.trip.graph import create_trip_workflow
+from src.api.dtos.trip_profile import TripProfile, TripProfileInput
 from src.api.dtos.trip_profile_response import TripProfileStatus
 from src.models.agent_sessions import AgentSessionModel
 from src.models.trip_states import TripStateModel
@@ -41,13 +47,23 @@ class TripProfileService:
             destination_id=body.destination_id,
             agent_session_id=body.agent_session_id,
         )
-        profile, questions, events = await self._intake(
-            context,
-            body.request_text,
-            selected_destination_id=body.destination_id,
-            requested_destination=body.requested_destination,
-            preferred_language=body.language,
-        )
+        if body.request_text is None:
+            assert body.profile_input is not None
+            profile, questions = profile_from_structured(
+                body.profile_input,
+                selected_destination_id=body.destination_id,
+                language=body.language,
+            )
+            events = await self._direct_profile_events(context, profile)
+        else:
+            profile, questions, events = await self._intake(
+                context,
+                body.request_text,
+                selected_destination_id=body.destination_id,
+                requested_destination=body.requested_destination,
+                preferred_language=body.language,
+                structured_input=body.profile_input,
+            )
         if body.destination_id is not None and profile.destination_id != body.destination_id:
             raise HTTPException(409, "Selected destination conflicts with trip profile")
         await self._check_session(body.agent_session_id, subject, profile.destination_id)
@@ -100,7 +116,7 @@ class TripProfileService:
             agent_session_id=body.agent_session_id,
         )
         if body.profile is not None:
-            profile, questions = body.profile, self._questions_for_profile(body.profile)
+            profile, questions = profile_from_client(body.profile)
             events = await self._direct_profile_events(context, profile)
         else:
             assert body.request_text is not None
@@ -208,6 +224,7 @@ class TripProfileService:
         requested_destination: str | None = None,
         preferred_language: str | None = None,
         previous_profile: TripProfile | None = None,
+        structured_input: TripProfileInput | None = None,
     ) -> tuple[TripProfile, tuple[str, ...], list[TraceEvent]]:
         events: list[TraceEvent] = []
 
@@ -239,13 +256,38 @@ class TripProfileService:
             status="success",
             metadata={"operation": "intake_input", "data_status": "redacted"},
         )
-        result = await create_intake_agent(runtime).collect(
-            request_text,
-            selected_destination_id=selected_destination_id,
-            requested_destination=requested_destination,
-            preferred_language=preferred_language,
-            previous_profile=previous_profile,
+        workflow = create_trip_workflow(
+            TripWorkflowDeps(
+                context=runtime.context,
+                trace=runtime.trace,
+                intake_agent=create_intake_agent(runtime),
+            )
         )
+        run = await workflow.run(
+            "intake",
+            destination_id=context.destination_id,
+            intake_input=IntakeInput(
+                request_text,
+                selected_destination_id=selected_destination_id,
+                requested_destination=requested_destination,
+                preferred_language=preferred_language,
+                previous_profile=previous_profile,
+                structured_input=structured_input,
+            ),
+        )
+        if run.intake is None:
+            # Only the destination guard stops a run before intake; keep its trace like
+            # the model-error branch below.
+            await self.db.rollback()
+            await self._flush_events(
+                events,
+                context.user_id,
+                context.destination_id,
+                unbound=previous_profile is None,
+            )
+            await self.db.commit()
+            raise HTTPException(409, "Trip destination cannot change")
+        result = run.intake
         await runtime.trace.record(
             node="schema_validation",
             event_type="validator_run",
@@ -329,26 +371,6 @@ class TripProfileService:
                     }
                 )
             )
-
-    @staticmethod
-    def _questions_for_profile(profile: TripProfile) -> tuple[str, ...]:
-        if profile.route != "ask_user":
-            return ()
-        from src.agentic.workflows.intake.nodes.validate_profile import (
-            CLARIFICATION_QUESTIONS,
-        )
-
-        language_index = 1 if profile.language == "en" else 0
-        aliases = {"start_date": "dates", "end_date": "dates", "budget_vnd": "budget"}
-        questions: list[str] = []
-        for item in profile.missing_info:
-            key = aliases.get(item, item)
-            if key not in CLARIFICATION_QUESTIONS:
-                raise HTTPException(422, "Unknown missing profile field")
-            question = CLARIFICATION_QUESTIONS[key][language_index]
-            if question not in questions:
-                questions.append(question)
-        return tuple(questions[:3])
 
     @staticmethod
     def _response(

@@ -51,6 +51,9 @@
 - [ ] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
 - [ ] Chạy E2E community/operation tối thiểu theo role và xác nhận `audit_access_logs` được ghi.
 - [ ] Đối chiếu đủ 18 bảng trong `docs/DATABASE.txt`: bảng có phase owner, migration/model, permission test và endpoint hoặc lý do nội bộ không public.
+- [ ] Dùng `docs/design/application-api-matrix.md` làm danh mục kiểm: từng API đã duyệt có DTO/OpenAPI/generated client không drift, test permission và E2E theo phase; không tính route chỉ đăng ký hoặc DDL/model là bằng chứng E2E.
+- [ ] Đối chiếu `docs/design/database.md` §1.1 với migration thực tế trên shared Supabase: 18 bảng, FK owner/destination, retention đã duyệt, kết quả up/down/re-up trên schema cô lập và test quyền.
+- [ ] Ghi media binary là blocker nếu chưa có quyết định provider/quyền object/retention; xác nhận `POST /api/media` và `GET /api/media/{media_file_id}` vẫn trả capability unavailable cho request hợp lệ, không tuyên bố E2E upload/download thành công.
 
 ## PS3.2.4 — QA: chạy regression eval
 
@@ -79,14 +82,14 @@
 
 - [x] Cập nhật README với setup, biến môi trường, lệnh chạy, dữ liệu, mock, eval và giới hạn.
 - [x] Cập nhật kiến trúc theo code thật; xóa mô tả không còn đúng.
-- [x] Cập nhật contract và từng file UC theo hành vi đã triển khai.
+- [ ] Cập nhật contract và từng file UC theo hành vi đã triển khai.
 - [x] Hoàn thiện bảng nguồn/license cho POI, vùng và corpus.
 - [x] Ghi cách thêm manifest địa điểm mới và cổng dữ liệu/eval phải đạt trước khi bật.
 - [x] Ghi chính sách retention, consent, xóa dữ liệu và quyền trace.
 - [x] Ghi failure mode, cơ chế giảm rủi ro và giới hạn giải pháp.
-- [x] Lưu ít nhất một trace thành công cho mỗi UC trong `docs/traces/`.
+- [ ] Lưu ít nhất một trace thành công cho mỗi UC trong `docs/traces/`.
 - [x] Kiểm tất cả liên kết nội bộ trong docs và không để placeholder/TBD chặn nộp.
-- [x] Cập nhật ma trận API → DTO → service/LangGraph → bảng → test theo hành vi thật; sáu UC không được dùng làm danh sách API đầy đủ.
+- [ ] Cập nhật ma trận API → DTO → service/LangGraph → bảng → test theo hành vi thật; sáu UC không được dùng làm danh sách API đầy đủ.
 
 ## PS3.2.7 — Viết báo cáo PDF
 

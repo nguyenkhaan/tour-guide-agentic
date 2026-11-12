@@ -13,7 +13,7 @@ File này là điểm bắt đầu khi đọc `docs/`. Tài liệu mô tả sả
 | Nhu cầu | Thứ tự đọc đề xuất |
 | --- | --- |
 | Nắm đề bài và phạm vi | [Đề bài gốc](requirement.md) → [quyết định](product/decisions.md) → [đặc tả tổng thể](product/spec.md) |
-| Hiểu kiến trúc và dữ liệu | [Kiến trúc & Ma trận API](design/architecture.md) → [CSDL 18 bảng](design/database.md) → [contract](design/contracts.md) → [dữ liệu và nguồn](design/data-and-sources.md) |
+| Hiểu kiến trúc và dữ liệu | [Kiến trúc](design/architecture.md) → [CSDL](design/database.md) → [ma trận API application](design/application-api-matrix.md) → [contract](design/contracts.md) → [dữ liệu và nguồn](design/data-and-sources.md) |
 | Triển khai một chức năng | [Danh sách use case](use-cases/README.md) → file UC tương ứng → [kế hoạch triển khai](plans/README.md) |
 | Làm mobile | [Đặc tả giao diện](design/interface.md) → [contract](design/contracts.md) → endpoint/OpenAPI trong plan tương ứng |
 | Làm backend/agent | [Kiến trúc](design/architecture.md) → [contract](design/contracts.md) → file UC → plan tương ứng |
@@ -51,11 +51,12 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 ### 3.2. Thiết kế & Lược đồ
 
-- [Kiến trúc logic & Ma trận truy vết API](design/architecture.md) — ranh giới mobile, FastAPI, LangGraph workflow, database, dịch vụ ngoài và bảng ánh xạ Endpoint → DTO → Service → DB → Test.
-- [Thiết kế cơ sở dữ liệu](design/database.md) — lược đồ chi tiết 4 bảng cốt lõi + 14 bảng ứng dụng, ràng buộc, index, OCC, quyền truy cập D-18 và `purge_expired_records()`.
+- [Kiến trúc logic](design/architecture.md) — ranh giới mobile, FastAPI, workflow, database và dịch vụ ngoài.
+- [Thiết kế cơ sở dữ liệu](design/database.md) — schema các bảng lưu trữ, ràng buộc, index, RLS và chính sách dọn dẹp.
 - [Lược đồ tổng thể 18 bảng DBML](DATABASE.txt) — định nghĩa đầy đủ 18 bảng, enum, check constraint và foreign key.
-- [Contract dữ liệu, công cụ và booking](design/contracts.md) — `ErrorEnvelope`, not-found isolation (`404`), DTO dùng chung, tool contracts (`get_weather_forecast`, `search_poi`) và Human Approval Gate.
-- [Dữ liệu theo địa điểm và nguồn](design/data-and-sources.md) — kiểm kê 60 POI, 10 vùng ứng viên D-11, 71 nguồn trong `inventory.yaml` và hướng dẫn 5 bước thêm điểm đến mới.
+- [Ma trận API application](design/application-api-matrix.md) — endpoint → DTO → service/workflow → bảng → phase → test; phân biệt route đã đăng ký, dự kiến và media unavailable.
+- [Contract dữ liệu, công cụ và booking](design/contracts.md) — cấu trúc dữ liệu, tool error và approval gate.
+- [Dữ liệu theo địa điểm và nguồn](design/data-and-sources.md) — manifest, namespace ID, nguồn, license và cổng thêm địa điểm.
 - [Đặc tả trải nghiệm và màn hình](design/interface.md) — navigation, màn hình, trạng thái UI và quyền vị trí.
 - [Thiết kế RAG có trích dẫn](design/rag.md) — ingest, retrieval `gemini-embedding-2` (768d) + Qdrant Cloud, citation checker và no-answer.
 - [An toàn, riêng tư và trường hợp lỗi](design/safety-and-privacy.md) — trust boundary, retention D-08, consent, xóa dữ liệu, kịch bản lỗi (failure modes) và cơ chế giảm thiểu.

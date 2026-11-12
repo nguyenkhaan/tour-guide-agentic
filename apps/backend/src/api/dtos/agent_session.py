@@ -33,6 +33,21 @@ class CreateAgentSessionRequest(BaseModel):
         return self
 
 
+class UpdateAgentSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str | None = Field(default=None, max_length=255)
+    summary: str | None = None
+    status: AgentSessionStatus | None = None
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str | None) -> str | None:
+        if value is not None:
+            validate_non_blank(value, "title")
+        return value
+
+
 class AgentSessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -50,6 +65,14 @@ class AgentSessionListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     items: list[AgentSessionResponse] = Field(default_factory=list)
+
+
+class AgentSessionPageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[AgentSessionResponse] = Field(default_factory=list)
+    next_cursor: str | None = None
+    has_more: bool = False
 
 
 def verify_agent_session_binding(
