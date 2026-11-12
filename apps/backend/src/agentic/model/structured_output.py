@@ -2,12 +2,36 @@
 import math
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel, ValidationError
 
 from src.agentic.model.contract import Output
 from src.agentic.tools.shared.contract import ToolError
+
+
+def strict_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
+    """JSON Schema accepted by strict providers (OpenAI via OpenRouter).
+
+    Strict mode demands every property in ``required`` and ``additionalProperties: false`` on
+    every object, and rejects ``default``. Optional fields keep their nullable type, so the
+    model sends ``null``; the reply is still validated by the Pydantic schema afterwards.
+    """
+
+    def tighten(node: Any) -> Any:
+        if isinstance(node, dict):
+            cleaned = {key: tighten(value) for key, value in node.items() if key != "default"}
+            if cleaned.get("type") == "object" and isinstance(cleaned.get("properties"), dict):
+                cleaned["required"] = list(cleaned["properties"])
+                cleaned["additionalProperties"] = False
+            return cleaned
+        if isinstance(node, list):
+            return [tighten(value) for value in node]
+        return node
+
+    result = tighten(schema.model_json_schema())
+    result["title"] = schema.__name__
+    return cast(dict[str, Any], result)
 
 
 def parse_structured_output(result: dict[str, Any] | BaseModel, schema: type[Output]) -> Output:

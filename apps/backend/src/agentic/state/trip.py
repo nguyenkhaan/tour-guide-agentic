@@ -3,6 +3,7 @@ from typing import NotRequired, TypedDict
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.intake.contract import IntakeResult
+from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.trip.contract import (
     IntakeInput,
     TripCommand,
@@ -23,6 +24,7 @@ class TripWorkflowState(TypedDict):
     intake: NotRequired[IntakeResult]
     pending_decision: NotRequired[PendingDecision | None]
     error: NotRequired[ToolError]
+    planning: NotRequired[PlanningResult]
 
 
 ## Kết quả: state graph dùng lại TripState/IntakeResult có sẵn, không tạo schema song song.

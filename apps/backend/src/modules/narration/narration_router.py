@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
 from src.error_models import ErrorEnvelope
-from src.modules.auth.auth_service import get_authenticated_subject
+from src.middlewares.auth_middleware import CurrentUser
 from src.modules.narration.narration_dto import NarrationRequest, NarrationResponse
 from src.modules.narration.narration_service import NarrationService
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/narration", tags=["narration"])
 )
 async def narrate(
     body: NarrationRequest,
-    subject: Annotated[str, Depends(get_authenticated_subject)],
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> NarrationResponse:
-    return await NarrationService(db).narrate(body, subject)
+    return await NarrationService(db).narrate(body, current_user.user_id)

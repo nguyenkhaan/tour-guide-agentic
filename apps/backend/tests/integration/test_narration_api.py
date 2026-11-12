@@ -10,10 +10,10 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.narration.graph import CitationVerdict, NarrationDraft
 from src.app import app
+from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trace_events import TraceEventModel
-from src.modules.auth.auth_service import get_authenticated_subject
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_narration import FakeModel, draft_fixture, hit_fixture, make_graph
 
@@ -23,8 +23,10 @@ class NarrationApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         await super().asyncSetUp()
         await self.create_test_users("narration-owner", "narration-other")
         self.subject = "narration-owner"
-        app.dependency_overrides[get_authenticated_subject] = lambda: self.subject
-        self.addCleanup(app.dependency_overrides.pop, get_authenticated_subject, None)
+        app.dependency_overrides[auth_middleware] = lambda: AuthenticatedUser(
+            user_id=self.subject, role="user", jti="j"
+        )
+        self.addCleanup(app.dependency_overrides.pop, auth_middleware, None)
         self.session_id = uuid4()
         async with self.test_sessionmaker() as db:
             now = datetime.now(UTC)

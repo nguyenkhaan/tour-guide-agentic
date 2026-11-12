@@ -1,0 +1,184 @@
+import json
+from datetime import UTC, datetime, timedelta
+from math import ceil, isfinite
+from typing import Callable
+
+from pydantic import HttpUrl, ValidationError
+
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.tools.shared.poi_catalog import require_poi
+from src.core.setting import ORS_API_KEY
+from src.services.destination_registry import DestinationRegistry
+
+ORS_BASE = "https://api.heigit.org/openrouteservice/v2/directions/"
+CACHE_LIFETIME = timedelta(days=7)
+PROFILES = {"walking": "foot-walking", "driving": "driving-car"}
+
+
+class TravelTimeTool:
+    def __init__(
+        self,
+        destinations: DestinationRegistry,
+        http: ProviderHttpClient,
+        key_provider: Callable[[], str | None] = lambda: ORS_API_KEY,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._destinations = destinations
+        self._http = http
+        self._key_provider = key_provider
+        self._clock = clock
+        self._cache: dict[tuple[str, str, str, str, str], TravelTimeOutput] = {}
+
+    def _matrix_entry(self, request: TravelTimeRequest, now: datetime) -> TravelTimeOutput | None:
+        path = self._destinations.data_path(request.destination_id, "travel_matrix_path")
+        if not path.is_file():
+            return None
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+            manifest = self._destinations.get(request.destination_id)
+            if document["destination_id"] != request.destination_id:
+                raise ValueError("Travel matrix destination mismatch")
+            if document["data_version"] != manifest.data_version:
+                return None
+            records = document["routes"]
+            if not isinstance(records, list):
+                raise ValueError("Invalid travel matrix")
+            selected = None
+            seen: set[tuple[str, str, str]] = set()
+            for raw in records:
+                if not isinstance(raw, dict):
+                    raise ValueError("Invalid travel matrix entry")
+                if raw.get("destination_id") != request.destination_id:
+                    raise ValueError("Cross-destination matrix entry")
+                from_id, to_id, mode = (raw["from_poi_id"], raw["to_poi_id"], raw["mode"])
+                if not isinstance(from_id, str) or not isinstance(to_id, str):
+                    raise ValueError("Invalid matrix POI ID")
+                if not from_id.startswith(request.destination_id + ":poi:") or not to_id.startswith(
+                    request.destination_id + ":poi:"
+                ):
+                    raise ValueError("Cross-destination matrix POI")
+                if mode not in PROFILES or from_id == to_id:
+                    raise ValueError("Invalid matrix route")
+                route_key = (from_id, to_id, mode)
+                if route_key in seen:
+                    raise ValueError("Duplicate travel matrix route")
+                seen.add(route_key)
+                if route_key == (
+                    request.from_poi_id,
+                    request.to_poi_id,
+                    request.mode,
+                ):
+                    selected = raw
+            if selected is None:
+                return None
+            if (
+                selected["source"] != "openrouteservice"
+                or selected.get("source_url") != ORS_BASE + PROFILES[request.mode]
+            ):
+                raise ValueError("Unverified travel matrix source")
+            calculated_at = datetime.fromisoformat(selected["calculated_at"])
+            if calculated_at.tzinfo is None:
+                raise ValueError("Naive matrix timestamp")
+            if not calculated_at <= now < calculated_at + CACHE_LIFETIME:
+                return None
+            distance = selected["distance_m"]
+            if not isinstance(distance, (int, float)) or not isfinite(distance):
+                raise ValueError("Invalid matrix distance")
+            return TravelTimeOutput(
+                destination_id=request.destination_id,
+                from_poi_id=request.from_poi_id,
+                to_poi_id=request.to_poi_id,
+                mode=request.mode,
+                minutes=selected["travel_minutes"],
+                distance_meters=distance,
+                source="openrouteservice",
+                source_url=HttpUrl(selected["source_url"]),
+                calculated_at=calculated_at,
+                cache_at=calculated_at,
+                fallback_used=True,
+            )
+        except (OSError, KeyError, TypeError, ValueError, ValidationError):
+            raise ToolError("invalid_data", "travel_matrix") from None
+        return None
+
+    async def __call__(
+        self, request: TravelTimeRequest, *, refresh: bool = False
+    ) -> TravelTimeOutput:
+        origin = require_poi(self._destinations, request.destination_id, request.from_poi_id)
+        target = require_poi(self._destinations, request.destination_id, request.to_poi_id)
+        if origin.poi_id == target.poi_id:
+            raise ToolError("invalid_data", "get_travel_time")
+        now = self._clock()
+        key = (
+            request.destination_id,
+            self._destinations.get(request.destination_id).data_version,
+            request.from_poi_id,
+            request.to_poi_id,
+            request.mode,
+        )
+        cached = self._cache.get(key)
+        if not refresh and (
+            cached is not None
+            and cached.calculated_at <= now < cached.calculated_at + CACHE_LIFETIME
+        ):
+            return cached.model_copy(update={"cache_at": cached.calculated_at})
+
+        matrix = None if refresh else self._matrix_entry(request, now)
+        api_key = self._key_provider()
+        if not api_key:
+            if matrix is not None:
+                return matrix
+            raise ToolError("unavailable", "openrouteservice")
+
+        url = ORS_BASE + PROFILES[request.mode]
+        try:
+            payload = await self._http.request(
+                "POST",
+                url,
+                source="openrouteservice",
+                headers={"Authorization": api_key, "Content-Type": "application/json"},
+                json={
+                    "coordinates": [[origin.lon, origin.lat], [target.lon, target.lat]],
+                    "instructions": False,
+                },
+            )
+            routes = payload["routes"]
+            if not isinstance(routes, list) or len(routes) != 1:
+                raise ValueError("Invalid route count")
+            summary = routes[0]["summary"]
+            seconds = summary["duration"]
+            meters = summary["distance"]
+            if any(
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                for value in (seconds, meters)
+            ):
+                raise ValueError("Invalid route values")
+            if not isfinite(seconds) or not isfinite(meters) or seconds <= 0 or meters < 0:
+                raise ValueError("Invalid route range")
+            result = TravelTimeOutput(
+                destination_id=request.destination_id,
+                from_poi_id=request.from_poi_id,
+                to_poi_id=request.to_poi_id,
+                mode=request.mode,
+                minutes=ceil(seconds / 60),
+                distance_meters=meters,
+                source="openrouteservice",
+                source_url=HttpUrl(url),
+                calculated_at=now,
+            )
+        except ToolError as error:
+            if matrix is not None:
+                return matrix
+            if error.code in {"timeout", "unavailable"}:
+                raise ToolError(
+                    "unavailable", "openrouteservice", retryable=error.retryable
+                ) from None
+            raise
+        except (KeyError, TypeError, ValueError, ValidationError, OverflowError):
+            if matrix is not None:
+                return matrix
+            raise ToolError("invalid_data", "openrouteservice") from None
+        self._cache[key] = result
+        return result

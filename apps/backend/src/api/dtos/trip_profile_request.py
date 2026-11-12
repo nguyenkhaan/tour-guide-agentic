@@ -8,6 +8,7 @@ from src.api.dtos.trip_profile import (
     NonEmptyStr,
     TripLanguage,
     TripProfile,
+    TripProfileInput,
     get_enabled_destination_ids,
     validate_non_blank,
 )
@@ -16,7 +17,8 @@ from src.api.dtos.trip_profile import (
 class CreateTripProfileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    request_text: NonEmptyStr
+    request_text: NonEmptyStr | None = None
+    profile_input: TripProfileInput | None = None
     destination_id: DestinationId | None = None
     requested_destination: str | None = Field(default=None, max_length=255)
     language: TripLanguage | None = None
@@ -31,6 +33,8 @@ class CreateTripProfileRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_selected_destination(self) -> Self:
+        if self.request_text is None and self.profile_input is None:
+            raise ValueError("At least one of request_text or profile_input must be provided")
         if (
             self.destination_id is not None
             and self.destination_id not in get_enabled_destination_ids()

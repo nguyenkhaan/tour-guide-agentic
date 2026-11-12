@@ -1,3 +1,4 @@
+
 services:
   mailpit:
     image: axllent/mailpit:v1.27
@@ -12,7 +13,7 @@ services:
       - mailpit-data:/data
 
   minio:
-    image: quay.io/minio/minio:latest
+    image: pgsty/minio:latest
     container_name: tour-guide-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"

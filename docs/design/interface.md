@@ -19,7 +19,7 @@ Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`
 | Màn hình | Hành động chính | Trạng thái đặc biệt |
 | --- | --- | --- |
 | Chọn địa điểm | Xem danh sách từ API catalog và chọn Đà Lạt hoặc Nha Trang | Registry lỗi; địa điểm tạm tắt hoặc chưa được hỗ trợ |
-| Tạo hồ sơ chuyến đi | Nhập tự do, trả lời tối đa 3 câu/lượt, xem và sửa `TripProfile` có địa điểm hiện tại | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
+| Tạo hồ sơ chuyến đi | Wizard TRIP-01/02 kèm chữ tự do tùy chọn; TRIP-03 hiển thị câu hỏi bổ sung thật của agent (tối đa 3 câu/lượt) và gửi câu trả lời; TRIP-04 xem `TripProfile` do server trả (D-21) | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
 | Lịch trình và bản đồ | Xem từng ngày/slot, nguồn, chi phí, vi phạm còn lại, tiến trình validator | Weather/routing lỗi; giờ/giá chưa xác minh |
 | Review của nhóm agent | Xem verdict và findings của local, budget, safety theo slot | High finding chưa giải quyết; vòng review đã hết |
 | Thuyết minh | Chọn POI hoặc dùng vị trí khi đã cho phép, chọn ngắn/chi tiết, xem citation | Không có thông tin; nguồn lỗi; TTS tùy chọn |

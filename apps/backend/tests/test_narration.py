@@ -27,8 +27,8 @@ from src.agentic.workflows.narration.graph import (
 )
 from src.app import app
 from src.db import get_db
+from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.models.agent_sessions import AgentSessionModel
-from src.modules.auth.auth_service import get_authenticated_subject
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -278,7 +278,10 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         async def graph(agent_runtime, destinations):
             yield make_graph(agent_runtime.context, (hit,), model, agent_runtime.trace)
 
-        overrides = {get_db: database, get_authenticated_subject: lambda: "test-user"}
+        overrides = {
+            get_db: database,
+            auth_middleware: lambda: AuthenticatedUser(user_id="test-user", role="user", jti="j"),
+        }
         with (
             patch.dict(app.dependency_overrides, overrides),
             patch(
