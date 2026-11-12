@@ -3,6 +3,7 @@ import unittest
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from langchain_core.runnables import RunnableLambda
 
@@ -14,8 +15,10 @@ from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastRequest,
     WeatherHour,
 )
+from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import SearchPoiOutput, SearchPoiRequest
+from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
@@ -98,6 +101,67 @@ def _workflow(
 
 
 class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_demo_uses_real_poi_fixtures_and_isolated_weather_cache(self) -> None:
+        destinations = DestinationRegistry()
+
+        class FixtureWeatherHttp:
+            def __init__(self) -> None:
+                self.calls: list[dict] = []
+
+            async def request(self, _method, _url, *, source, params):
+                self.calls.append(params)
+                day = params["start_date"]
+                return {
+                    "timezone": params["timezone"],
+                    "hourly_units": {
+                        "temperature_2m": "°C",
+                        "precipitation": "mm",
+                        "weather_code": "wmo code",
+                    },
+                    "hourly": {
+                        "time": [f"{day}T{hour:02}:00" for hour in range(24)],
+                        "temperature_2m": [22.0] * 24,
+                        "precipitation": [0.0] * 24,
+                        "weather_code": [1] * 24,
+                    },
+                }
+
+        http = FixtureWeatherHttp()
+        tools = AgentToolRegistry(
+            destinations, PoiSearchTool(destinations), WeatherForecastTool(destinations, http)
+        )
+        for destination_id in ("da-lat", "nha-trang", "da-lat"):
+            context = AuthenticatedRunContext(
+                user_id="synthetic-user",
+                trip_id=uuid4(),
+                destination_id=destination_id,
+            )
+            events: list[TraceEvent] = []
+
+            async def sink(event: TraceEvent) -> None:
+                events.append(event)
+
+            runtime = AgentRuntime(
+                context=context,
+                model=_Model(),
+                trace=TraceRecorder(context, sink),
+                model_provider="test-provider",
+                model_name="test-model",
+            )
+            workflow = build_harness_workflow(runtime, tools, SkillRegistry())
+            today = datetime.now(ZoneInfo(destinations.get(destination_id).timezone)).date()
+            result = await workflow.run(today)
+            self.assertEqual(result.status, "requires_planner_validation")
+            self.assertEqual(result.weather_status, "available")
+            self.assertTrue(result.poi_ids)
+            self.assertTrue(all(poi.startswith(destination_id + ":poi:") for poi in result.poi_ids))
+            self.assertTrue(all(event.destination_id == destination_id for event in events))
+            skill = next(event for event in events if event.event_type == "skill_call")
+            self.assertEqual(skill.payload.skill_name, "itinerary-planning")
+            self.assertTrue(skill.payload.skill_version)
+        self.assertEqual(len(http.calls), 2)
+        self.assertNotEqual(http.calls[0]["latitude"], http.calls[1]["latitude"])
+
     async def test_bounded_graph_runs_for_both_destinations(self) -> None:
         for destination_id in ("da-lat", "nha-trang"):
             with self.subTest(destination_id=destination_id):
@@ -110,17 +174,40 @@ class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result.weather_status, "available")
                 self.assertEqual(len(model.inputs), 1)
                 ordered = sorted(events, key=lambda event: event.timestamp)
+                self.assertEqual(ordered[-1].node, "harness_result")
+                self.assertEqual(ordered[-1].payload.data_status, "requires_planner_validation")
+                steps = [event for event in events if event.event_type == "workflow_step"]
                 self.assertEqual(
-                    [event.event_type for event in ordered],
+                    [
+                        (event.node, event.payload.action)
+                        for event in steps
+                        if event.payload.action == "edge"
+                    ],
+                    [
+                        ("load_skill", "edge"),
+                        ("prepare_facts", "edge"),
+                        ("generate_result", "edge"),
+                    ],
+                )
+                self.assertEqual(
+                    [event.event_type for event in ordered if event.event_type != "workflow_step"],
                     ["skill_call", "tool_call", "tool_call", "model_call"],
                 )
-                skill_event = ordered[0]
+                skill_event = next(event for event in ordered if event.event_type == "skill_call")
                 self.assertEqual(
-                    [event.payload.tool_name for event in ordered[1:3]],
+                    [
+                        event.payload.tool_name
+                        for event in ordered
+                        if event.event_type == "tool_call"
+                    ],
                     ["search_poi", "get_weather_forecast"],
                 )
                 self.assertTrue(
-                    all(event.parent_event_id == skill_event.event_id for event in ordered[1:3])
+                    all(
+                        event.parent_event_id == skill_event.event_id
+                        for event in ordered
+                        if event.event_type == "tool_call"
+                    )
                 )
                 self.assertTrue(all(event.run_id == context.run_id for event in events))
                 self.assertTrue(all(event.destination_id == destination_id for event in events))
@@ -132,7 +219,12 @@ class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
         )
         result = await workflow.run(datetime.now(UTC).date())
         self.assertEqual(result.weather_status, "unavailable")
-        self.assertEqual(events[1].payload.code, "timeout")
+        self.assertTrue(
+            any(
+                event.event_type == "tool_call" and event.payload.code == "timeout"
+                for event in events
+            )
+        )
 
         reviewer, reviewer_events, _, _ = _workflow(
             "da-lat",
@@ -141,9 +233,9 @@ class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ToolError) as denied:
             await reviewer.run(datetime.now(UTC).date())
         self.assertEqual(denied.exception.code, "permission_denied")
-        self.assertEqual([event.event_type for event in reviewer_events], ["guardrail"])
-        self.assertEqual(reviewer_events[0].node, "load_skill")
-        self.assertEqual(reviewer_events[0].payload.rule, "skill_actor_permission")
+        guardrail = next(event for event in reviewer_events if event.event_type == "guardrail")
+        self.assertEqual(guardrail.node, "load_skill")
+        self.assertEqual(guardrail.payload.rule, "skill_actor_permission")
 
     async def test_model_failure_is_traced_without_raw_input(self) -> None:
         workflow, events, _, _ = _workflow(
@@ -153,8 +245,10 @@ class HarnessGraphTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ToolError) as raised:
             await workflow.run(datetime.now(UTC).date())
         self.assertEqual(raised.exception.code, "timeout")
-        self.assertEqual(events[-1].event_type, "model_call")
-        self.assertEqual(events[-1].payload.code, "timeout")
+        model_event = next(event for event in events if event.event_type == "model_call")
+        self.assertEqual(model_event.payload.code, "timeout")
+        result_event = next(event for event in events if event.node == "harness_result")
+        self.assertEqual(result_event.payload.code, "timeout")
         serialized = "".join(event.model_dump_json() for event in events)
         self.assertNotIn("private prompt", serialized)
         self.assertNotIn("11.123456", serialized)
