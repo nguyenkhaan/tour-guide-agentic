@@ -24,6 +24,8 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
+export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
+export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
   getLiveness(): Promise<Liveness>;
@@ -38,10 +40,12 @@ export type TourGuideApi = {
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
-  listAgentSessions(query?: { status?: "active" | "archived"; cursor?: string }): Promise<AgentSessionPage>;
+  listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
   createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession>;
+  getAgentSession(agentSessionId: string): Promise<AgentSession>;
   updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
-  listSessionMessages(agentSessionId: string): Promise<MessagePage>;
+  deleteAgentSession(agentSessionId: string): Promise<void>;
+  listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
 };
 
@@ -119,7 +123,7 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as UserProfile;
     },
-    async listAgentSessions(query = {}): Promise<AgentSessionPage> {
+    async listAgentSessions(query: ListAgentSessionsQuery = {}): Promise<AgentSessionPage> {
       const response = await client.GET("/api/agent-sessions", { params: { query } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSessionPage;
@@ -137,8 +141,23 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSession;
     },
-    async listSessionMessages(agentSessionId: string): Promise<MessagePage> {
-      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } } });
+    async getAgentSession(agentSessionId: string): Promise<AgentSession> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async deleteAgentSession(agentSessionId: string): Promise<void> {
+      const response = await client.DELETE("/api/agent-sessions/{agent_session_id}", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}/messages", {
+        params: { path: { agent_session_id: agentSessionId }, query }
+      });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as MessagePage;
     },
