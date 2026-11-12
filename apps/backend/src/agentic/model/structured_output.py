@@ -1,4 +1,6 @@
 # Parse kết quả structured output của LangChain và trích usage an toàn, độc lập provider.
+import math
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -43,6 +45,31 @@ def usage_metadata(result: dict[str, Any] | BaseModel) -> dict[str, object]:
         "output_tokens": output_tokens,
         "token_source": "provider" if input_tokens is not None else "unavailable",
     }
+
+
+def provider_metadata(result: dict[str, Any] | BaseModel, provider: str) -> dict[str, object]:
+    raw = result.get("raw") if isinstance(result, dict) else None
+    metadata = getattr(raw, "response_metadata", None)
+    if not isinstance(metadata, Mapping):
+        return {}
+    fields: dict[str, object] = {}
+    for target, value, limit in (
+        ("resolved_model", metadata.get("model_name") or metadata.get("model"), 255),
+        ("model_revision", metadata.get("system_fingerprint"), 128),
+        ("provider_request_id", metadata.get("id") or metadata.get("request_id"), 128),
+    ):
+        if isinstance(value, str) and len(value) <= limit and re.fullmatch(r"[\w./:@-]+", value):
+            fields[target] = value
+    cost = metadata.get("cost")
+    if (
+        provider == "openrouter"
+        and isinstance(cost, (int, float))
+        and not isinstance(cost, bool)
+        and math.isfinite(cost)
+        and cost >= 0
+    ):
+        fields["api_cost_usd"] = cost
+    return fields
 
 
 ## Kết quả: output sai schema luôn thành ToolError invalid_data; usage thiếu giữ token_source=unavailable.

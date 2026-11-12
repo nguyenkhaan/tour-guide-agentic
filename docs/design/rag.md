@@ -2,7 +2,7 @@
 
 ## Luồng dữ liệu
 
-Ingest tài liệu có giấy phép và `destination_id` → chia theo section/đoạn, giữ `doc_id` và span gốc → tạo embedding đa ngôn ngữ → lưu một collection versioned → truy xuất bắt buộc lọc `destination_id`, thêm `poi_id` khi có → soạn câu trả lời từ đoạn lấy được → kiểm citation → hiển thị câu trả lời và nguồn.
+Ingest tài liệu có giấy phép và `destination_id` → chia theo section/đoạn, giữ `doc_id` và span gốc → tạo embedding đa ngôn ngữ → lưu một collection versioned → truy xuất bắt buộc lọc `destination_id`, thêm `poi_id` khi có → soạn câu trả lời → kiểm bằng chứng từng khẳng định → hiển thị câu trả lời và nguồn.
 
 Ngôn ngữ câu hỏi là tiếng Việt hoặc Anh. Retrieval phải hỗ trợ câu hỏi tiếng Anh tìm được nội dung tiếng Việt và ngược lại. Bộ eval sẽ kiểm riêng cặp chéo ngôn ngữ. Nếu bộ lọc `lang` quá chặt làm mất kết quả đúng, có thể truy xuất hai ngôn ngữ rồi xếp hạng lại; quyết định dựa trên Recall@5, không dựa vào cảm giác.
 
@@ -40,7 +40,17 @@ uv run --locked python -B -m scripts.retrieve_knowledge --destination da-lat --p
 
 ## Câu trả lời
 
-Chỉ nói điều được đoạn truy xuất hỗ trợ. Mỗi khẳng định lịch sử/văn hóa quan trọng có citation dạng `[doc_id §section]` liên kết tới `source_url`. Citation checker xác minh ID/section tồn tại và đoạn chứa bằng chứng; citation giả hoặc không hỗ trợ phải sửa hoặc bỏ khẳng định. Không có bằng chứng thì trả lời rõ kho chưa có thông tin, không tự điền niên đại/nhân vật. Tên riêng tiếng Việt giữ dấu. Người dùng chọn bản ngắn khoảng 60 giây đọc hoặc bản chi tiết. TTS là tùy chọn.
+`POST /api/narration` nhận JWT và các trường `destination_id`, `question`, `language` (`vi` hoặc `en`), `mode` (`short` hoặc `detailed`), `poi_id?` và `agent_session_id?`. Khi gửi session, backend kiểm owner, trạng thái và điểm đến trước khi gọi provider và kiểm lại trong transaction lưu hai message cùng citation. Client dùng `status` (`completed`, `insufficient_evidence`, `provider_unavailable`), `retryable` và `progress` để hiển thị kết quả. `progress` là danh sách các bước đã đi qua trong response cuối.
+
+LangGraph gửi câu hỏi, hướng dẫn hệ thống và các hit retrieval vào model. Bản nháp chứa từng khẳng định với một hoặc nhiều `chunk_ids` hỗ trợ. Backend đối chiếu ID với hit của lượt hiện tại rồi gọi model một lượt để kiểm từng khẳng định dựa trên các đoạn mà khẳng định đó trích dẫn. Backend ghép các ý đạt và lấy `doc_id`, `section`, URL cùng văn bản chunk trực tiếp từ hit. Nếu không còn ý nào đạt hoặc checker lỗi, backend báo thiếu thông tin. Câu hỏi khẩn cấp dùng các hit hotline chính thức đã duyệt và kèm lời nhắc liên hệ cơ quan địa phương phù hợp. Trace ghi retrieval, các lượt gọi model và kết quả kiểm. Backend lưu câu hỏi đã lọc, câu trả lời và các nguồn trong hội thoại.
+
+Từ `apps/backend`, kiểm luồng bằng câu hỏi công khai sau. Lệnh dùng cấu hình provider của backend, giữ trace trong bộ nhớ và chỉ đọc Qdrant.
+
+```sh
+uv run --locked python -B -m scripts.smoke_narration --destination da-lat --poi da-lat:poi:002 --language en --query "When was Da Lat Railway Station built?"
+```
+
+Prompt yêu cầu model trả lời trực tiếp từ ngữ cảnh, giữ dấu tên riêng tiếng Việt và dùng ngôn ngữ cùng chế độ ngắn/chi tiết được yêu cầu. Mỗi ý được giữ có citation dạng `[doc_id §section]` liên kết tới `source_url` của đoạn hỗ trợ.
 
 ## Kiểm chứng
 

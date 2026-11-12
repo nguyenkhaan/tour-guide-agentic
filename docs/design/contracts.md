@@ -122,3 +122,7 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 Ít nhất hai thư mục trong `skills/` khi triển khai. `itinerary-planning` bắt buộc; ứng viên thứ hai là `incident-replanning` hoặc `site-narration`. Mỗi skill có tên, mô tả, khi dùng, input/output schema, bước làm, ràng buộc, ví dụ và final check. Skill chỉ mô tả quy trình có giới hạn quyền, không chứa script thực thi lệnh tùy ý. Mỗi lần gọi skill được ghi trace.
 
+## API thuyết minh UC-03
+
+`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mảng citation theo thứ tự các đoạn trong câu trả lời, mỗi mục giữ `chunk_id`, `doc_id`, `section`, `source_url` và `quote` đã kiểm. Xem [luồng trả lời và trạng thái](rag.md#câu-trả-lời).
+

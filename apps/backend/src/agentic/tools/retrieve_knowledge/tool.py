@@ -30,7 +30,8 @@ TOP_K = 5
 PRIVATE_CONTEXT = re.compile(
     r"\b(?:my name is|my (?:home address|phone number|medical|health|password|secret|"
     r"private memory|location|diagnosis|medication|passport|email|api key)|i (?:was diagnosed|"
-    r"take medication|live at)|tôi (?:tên là|bị bệnh|bị chẩn đoán|sống tại|đang ở tọa độ|"
+    r"take medication|live at|have (?:diabetes|asthma|cancer|an allergy))|"
+    r"(?:tôi|mình|em) (?:tên là|bị|mắc|sống tại|đang ở tọa độ|"
     r"đang uống thuốc)|(?:tên|địa chỉ|số điện thoại|vị trí|hồ sơ sức khỏe|bệnh án|"
     r"mật khẩu|ký ức riêng) của (?:tôi|mình))\b|\b(?:bệnh án|hồ sơ sức khỏe|private memory)\s*[:=]",
     re.IGNORECASE,
@@ -53,7 +54,7 @@ SENSITIVE_VALUES = (
 )
 
 
-def _public_query(query: str) -> str:
+def public_query(query: str) -> str:
     text = unicodedata.normalize("NFKC", query)
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
     if PRIVATE_CONTEXT.search(text):
@@ -114,7 +115,7 @@ class RetrieveKnowledgeTool:
         ):
             raise ToolError("invalid_data", TOOL_NAME)
 
-        query = _public_query(request.query)
+        query = public_query(request.query)
         filters = KnowledgeFilters(destination_id=request.destination_id, poi_id=request.poi_id)
         return await asyncio.to_thread(self._search, query, filters)
 

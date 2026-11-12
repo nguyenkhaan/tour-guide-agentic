@@ -95,3 +95,17 @@ test("calls the local FastAPI health endpoint and maps its auth rejection", asyn
     message: "Authentication required"
   });
 });
+
+test("calls the narration endpoint through the generated client", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
+
+  await expect(api.narrate({
+    destination_id: "da-lat",
+    question: "When was Da Lat Railway Station built?",
+    language: "en",
+    mode: "short"
+  })).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+});
