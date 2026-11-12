@@ -6,6 +6,7 @@ import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { DestinationCard } from "../../components/trip/DestinationCard";
 import { BottomNavigator } from "../../components/BottomNavigator";
+import type { FooterTab } from "../../components/BottomNavigator";
 import { BackButton, TextField } from "../../components/FormControls";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import type { components } from "../../api/generated/schema";
@@ -21,6 +22,7 @@ type CreateTripScreenProps = {
   onContinue?: (destination: DestinationSummary) => void;
   onRetryCatalog?: () => void;
   onBack?: () => void;
+  onSelectTab?: (tab: FooterTab) => void;
 };
 
 type DestinationCatalogResponse = components["schemas"]["DestinationCatalogResponse"];
@@ -32,7 +34,8 @@ export function CreateTripScreen({
   catalogState = "ready",
   onContinue,
   onRetryCatalog,
-  onBack
+  onBack,
+  onSelectTab
 }: CreateTripScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -89,7 +92,7 @@ export function CreateTripScreen({
   };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="explore" />}>
+    <AppScreen footer={<BottomNavigator activeTab="explore" onSelect={onSelectTab} />}>
       <View style={styles.header}>
         <BackButton onPress={onBack ?? (() => undefined)} />
         <Text style={styles.navTitle}>Tạo chuyến đi</Text>

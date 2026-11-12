@@ -6,6 +6,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { AuthNavigator } from "./src/features/auth/AuthNavigator";
 import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
+import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
+import { ProfileScreen } from "./src/features/profile/ProfileScreen";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
@@ -42,7 +44,7 @@ function TripNavigator() {
       <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CreateTrip">
-          {({ navigation }) => <CreateTripScreen onBack={() => navigation.goBack()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} />}
+          {({ navigation }) => <CreateTripScreen onBack={() => navigation.goBack()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} onSelectTab={(tab) => { if (tab === "sessions") navigation.navigate("AgentSessions"); if (tab === "profile") navigation.navigate("Profile"); }} />}
         </Stack.Screen>
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />
@@ -50,6 +52,8 @@ function TripNavigator() {
         <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
         <Stack.Screen name="Itinerary" component={ItineraryPlaceholderScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
