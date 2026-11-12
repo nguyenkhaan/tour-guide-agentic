@@ -646,9 +646,9 @@ export interface components {
             /**
              * Role
              * @default user
-             * @enum {string}
+             * @constant
              */
-            role: "user" | "assistant" | "system" | "tool";
+            role: "user";
         };
         /** CreateOperatorProposalRequest */
         CreateOperatorProposalRequest: {

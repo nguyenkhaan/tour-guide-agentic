@@ -7,13 +7,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from src.api.dtos.trip_profile import NonEmptyStr, validate_non_blank
 
 MessageRole = Literal["user", "assistant", "system", "tool"]
+# Clients may only author user turns; assistant/system/tool messages are written by
+# backend code so untrusted input can never be replayed as an instruction.
+ClientMessageRole = Literal["user"]
 
 
 class CreateMessageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     content: NonEmptyStr
-    role: MessageRole = "user"
+    role: ClientMessageRole = "user"
 
     @field_validator("content")
     @classmethod

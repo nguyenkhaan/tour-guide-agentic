@@ -293,9 +293,9 @@ class ProfileConversationIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         bearer_str = "Bearer " + "synthetic.jwt.value123"
         contents = [
             ("user", "Msg 1 ngân sách 5000000 VND"),
-            ("assistant", f"Msg 2 {bearer_str} traveler@example.com 11.9404, 108.4583"),
+            ("user", f"Msg 2 {bearer_str} traveler@example.com 11.9404, 108.4583"),
             ("user", "Msg 3"),
-            ("assistant", "Msg 4"),
+            ("user", "Msg 4"),
         ]
         created_ids: list[str] = []
         for role, content in contents:

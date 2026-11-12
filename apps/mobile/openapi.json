@@ -332,13 +332,8 @@
             "type": "string"
           },
           "role": {
+            "const": "user",
             "default": "user",
-            "enum": [
-              "user",
-              "assistant",
-              "system",
-              "tool"
-            ],
             "title": "Role",
             "type": "string"
           }

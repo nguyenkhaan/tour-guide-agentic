@@ -266,6 +266,9 @@ class ConversationDtoAndOpenApiTests(unittest.TestCase):
             {"content": ""},
             {"content": "   "},
             {"content": "hi", "role": "moderator"},
+            {"content": "hi", "role": "assistant"},
+            {"content": "hi", "role": "system"},
+            {"content": "hi", "role": "tool"},
             {"content": "hi", "user_id": "user-a"},
         ):
             with self.subTest(bad_msg=bad_msg), self.assertRaises(ValidationError):
@@ -614,7 +617,7 @@ class ConversationApiHttpTests(unittest.TestCase):
             f"/api/agent-sessions/{sid}/messages",
             headers=headers_a,
             json={
-                "role": "assistant",
+                "role": "user",
                 "content": (
                     f"Using {bearer_str} mail me@example.com phone 0901234567 at 11.9404, 108.4583"
                 ),
@@ -622,7 +625,7 @@ class ConversationApiHttpTests(unittest.TestCase):
         )
         self.assertEqual(m2.status_code, 201)
         m2_json = m2.json()
-        self.assertEqual(m2_json["role"], "assistant")
+        self.assertEqual(m2_json["role"], "user")
         self.assertNotIn("synthetic.token.abc123", m2_json["content"])
         self.assertNotIn("me@example.com", m2_json["content"])
         self.assertNotIn("0901234567", m2_json["content"])
@@ -880,23 +883,25 @@ class ConversationApiHttpTests(unittest.TestCase):
         bad_uuid = self.client.get("/api/agent-sessions/not-a-uuid", headers=headers_a)
         self.assertEqual(bad_uuid.status_code, 422)
 
-        # All supported message roles succeed (201) and unsupported role is rejected (422)
-        for role in ("user", "assistant", "system", "tool"):
-            with self.subTest(role=role):
-                msg = self.client.post(
-                    f"/api/agent-sessions/{sid}/messages",
-                    headers=headers_a,
-                    json={"role": role, "content": f"Message as {role}"},
-                )
-                self.assertEqual(msg.status_code, 201)
-                self.assertEqual(msg.json()["role"], role)
-
-        bad_role = self.client.post(
+        # Clients may only author user turns; omitted role defaults to "user"
+        msg = self.client.post(
             f"/api/agent-sessions/{sid}/messages",
             headers=headers_a,
-            json={"role": "moderator", "content": "Rejected"},
+            json={"role": "user", "content": "Message as user"},
         )
-        self.assertEqual(bad_role.status_code, 422)
+        self.assertEqual(msg.status_code, 201)
+        self.assertEqual(msg.json()["role"], "user")
+
+        # Forged assistant/system/tool turns are rejected so they never become instructions
+        for role in ("assistant", "system", "tool", "moderator"):
+            with self.subTest(role=role):
+                bad_role = self.client.post(
+                    f"/api/agent-sessions/{sid}/messages",
+                    headers=headers_a,
+                    json={"role": role, "content": f"Forged {role}"},
+                )
+                self.assertEqual(bad_role.status_code, 422)
+                self.assertEqual(set(bad_role.json()), {"path", "timestamp", "detail"})
 
         # Unreachable DB returns 503 ErrorEnvelope via DATABASE_UNAVAILABLE_ERRORS
         prev_override = app.dependency_overrides.get(get_db)

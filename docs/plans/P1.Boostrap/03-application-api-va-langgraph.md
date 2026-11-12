@@ -21,12 +21,12 @@
 
 ## Các luồng chạy song song
 
-| Workstream | Phạm vi | Mốc đồng bộ |
-| --- | --- | --- |
-| Application API | Auth/session, profile, agent session/message, API inventory, database model/migration và OpenAPI | Contract API foundation khóa trước khi mobile tích hợp các màn hình ngoài UC |
-| Agentic/LangGraph | Graph state/node, checkpoint/interrupt và trace | UC-01 giữ contract cũ; nền graph sẵn sàng cho UC-02/03/04/06 |
-| Data/Infrastructure | Kế hoạch migration cho 18 bảng, test schema cô lập, retention và quyền database role FastAPI | Mỗi nhóm bảng có phase phụ trách và rollback trước khi sử dụng |
-| QA/API Integration | Contract test, auth A/B, graph parity, OpenAPI generated client và E2E | Không cho P2 bắt đầu nếu auth/owner hoặc graph parity chưa qua |
+| Workstream          | Phạm vi                                                                                            | Mốc đồng bộ                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Application API     | Auth/session, profile, agent session/message, API inventory, database model/migration và OpenAPI   | Contract API foundation khóa trước khi mobile tích hợp các màn hình ngoài UC |
+| Agentic/LangGraph   | Graph state/node, checkpoint/interrupt và trace                                                    | UC-01 giữ contract cũ; nền graph sẵn sàng cho UC-02/03/04/06                     |
+| Data/Infrastructure | Kế hoạch migration cho 18 bảng, test schema cô lập, retention và quyền database role FastAPI | Mỗi nhóm bảng có phase phụ trách và rollback trước khi sử dụng             |
+| QA/API Integration  | Contract test, auth A/B, graph parity, OpenAPI generated client và E2E                             | Không cho P2 bắt đầu nếu auth/owner hoặc graph parity chưa qua                 |
 
 ## PS1.3.1 — Khóa danh sách API và kế hoạch migration 18 bảng
 
@@ -40,14 +40,14 @@
 
 ## PS1.3.2 — Database: auth, profile và conversation foundation
 
-- [x] Tạo migration kế tiếp cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` đúng schema đã duyệt; không sửa `0001_init.sql` đã tồn tại.
-- [x] Thêm foreign key owner từ các bảng application mới và hardening phù hợp cho bốn bảng hiện có bằng migration mới; giữ kiểu `user_id VARCHAR(128)` tương thích JWT `sub`.
-- [x] Không dùng `auth.uid()` hoặc Supabase Auth policy; thu hồi Data API/public role và chỉ cho database role FastAPI truy cập theo quyết định D-18.
-- [x] Tạo SQLAlchemy model tương ứng trong `apps/backend/src/models/`; endpoint không trả model trực tiếp.
-- [x] Cập nhật setup schema integration test để tạo đủ nhóm bảng P1.3 và giữ public schema không thể bị test role ghi nhầm.
-- [x] Viết test constraint cho email normalized unique, password/refresh token chỉ lưu hash, session revoked/expired, owner foreign key, cascade hợp lý và message ordering.
-- [x] Viết rollback test cho migration mới; downgrade không được xóa hoặc thay đổi bốn bảng P1 đã có.
-- [x] Cập nhật retention procedure cho session hết hạn và dữ liệu application được duyệt; không tự đặt TTL cho bảng chưa có quyết định.
+- [X] Tạo migration kế tiếp cho `users`, `user_sessions`, `user_profiles`, `agent_sessions`, `messages`, `media_files` đúng schema đã duyệt; không sửa `0001_init.sql` đã tồn tại.
+- [X] Thêm foreign key owner từ các bảng application mới và hardening phù hợp cho bốn bảng hiện có bằng migration mới; giữ kiểu `user_id VARCHAR(128)` tương thích JWT `sub`.
+- [X] Không dùng `auth.uid()` hoặc Supabase Auth policy; thu hồi Data API/public role và chỉ cho database role FastAPI truy cập theo quyết định D-18.
+- [X] Tạo SQLAlchemy model tương ứng trong `apps/backend/src/models/`; endpoint không trả model trực tiếp.
+- [X] Cập nhật setup schema integration test để tạo đủ nhóm bảng P1.3 và giữ public schema không thể bị test role ghi nhầm.
+- [X] Viết test constraint cho email normalized unique, password/refresh token chỉ lưu hash, session revoked/expired, owner foreign key, cascade hợp lý và message ordering.
+- [X] Viết rollback test cho migration mới; downgrade không được xóa hoặc thay đổi bốn bảng P1 đã có.
+- [X] Cập nhật retention procedure cho session hết hạn và dữ liệu application được duyệt; không tự đặt TTL cho bảng chưa có quyết định.
 
 > Bằng chứng: `0005_application_schema` (bảng) + `0006_auth_conversation_hardening` (constraint, FK owner P1, retention session, thu hồi quyền D-18); model `apps/backend/src/models/`; `scripts/setup_test_db.py`; test `tests/test_auth_conversation_hardening_migration.py`, `tests/test_models.py`, `tests/test_setup_test_db.py`, `tests/test_retention.py`, `tests/integration/test_auth_conversation_schema.py`. Up/down/re-up và integration test đã chạy trên PostgreSQL 15 cục bộ giả lập role Supabase; cần chạy lại `migrate.py upgrade` và `setup_test_db.py` trên Supabase dùng chung.
 
@@ -79,12 +79,12 @@
 - `GET/POST /api/agent-sessions/{agent_session_id}/messages`
 - Media endpoint chỉ được bật sau khi object-storage provider/retention/quyền upload được duyệt; trước đó chỉ khóa DTO và trả capability unavailable rõ ràng.
 
-- [ ] Tạo DTO cho profile, session summary/detail, message page/create và media metadata; owner không có trong request/response công khai.
-- [ ] Tạo service truy vấn trực tiếp bằng request-scoped `AsyncSession`, luôn lọc owner và destination khi có.
-- [ ] Dùng pagination/cursor ổn định cho session/message list; không tải toàn bộ lịch sử vào một response hoặc graph prompt.
+- [X] Tạo DTO cho profile, session summary/detail, message page/create và media metadata; owner không có trong request/response công khai.
+- [X] Tạo service truy vấn trực tiếp bằng request-scoped `AsyncSession`, luôn lọc owner và destination khi có.
+- [X] Dùng pagination/cursor ổn định cho session/message list; không tải toàn bộ lịch sử vào một response hoặc graph prompt.
 - [ ] Redact nội dung nhạy cảm trước khi lưu summary/metadata; message raw không tự động trở thành instruction hoặc memory dài hạn.
-- [ ] Archive/delete session theo policy đã duyệt; không cascade xóa trip state nếu session hội thoại bị xóa.
-- [ ] Viết test cross-user existence leak, pagination, archive, empty state, message order, invalid destination và database rollback.
+- [X] Archive/delete session theo policy đã duyệt; không cascade xóa trip state nếu session hội thoại bị xóa.
+- [X] Viết test cross-user existence leak, pagination, archive, empty state, message order, invalid destination và database rollback.
 - [ ] Phát OpenAPI và generated client; thêm contract test bảo đảm mobile không tự định nghĩa type song song.
 
 ## PS1.3.5 — Nền LangGraph trong FastAPI
