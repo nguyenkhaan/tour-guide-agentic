@@ -36,6 +36,7 @@ function Consumer() {
     <>
       <Text>{auth.authStatus}</Text>
       <Text>{auth.identity?.email ?? "no-identity"}</Text>
+      <Text>{auth.identity?.expires_at ?? "no-expiry"}</Text>
       <Button title="login" onPress={() => void auth.login({ email: "traveler@example.com", password: "safe-password" })} />
       <Button title="refresh" onPress={() => void auth.refreshAccessToken()} />
       <Button title="logout" onPress={() => void auth.logout().catch(() => undefined)} />
@@ -66,6 +67,19 @@ describe("AuthContext", () => {
     fireEvent.press(screen.getByText("refresh"));
 
     await waitFor(() => expect(screen.getByText("anonymous")).toBeTruthy());
+  });
+
+  it("keeps the session authenticated and updates its expiry when refresh succeeds", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+
+    fireEvent.press(screen.getByText("login"));
+    await waitFor(() => expect(screen.getByText("authenticated")).toBeTruthy());
+    fireEvent.press(screen.getByText("refresh"));
+
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("refresh-token"));
+    expect(screen.getByText("2026-11-12T11:00:00Z")).toBeTruthy();
+    expect(screen.getByText("authenticated")).toBeTruthy();
   });
 
   it("clears local tokens even if logout is unavailable", async () => {
