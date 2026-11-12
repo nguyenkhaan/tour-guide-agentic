@@ -56,6 +56,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Test integration backend | `cd apps/backend && uv run --locked python -m unittest discover -s tests/integration -t . -p "test_*.py" -v` |
 | Khởi động backend API | `cd apps/backend && uv run python main.py` |
 | Preview corpus UC-03 | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |
+| Kiểm truy xuất UC-03 | [Lệnh truy xuất thử từ backend](../design/rag.md#contract-một-đoạn-truy-xuất) |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
 | Lint mobile | `cd apps/mobile && bun run lint` (sửa: `bun run lint:fix`) |
 | Type check mobile | `cd apps/mobile && bun run typecheck` |

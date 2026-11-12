@@ -26,6 +26,8 @@
 
 Preview corpus UC-03 theo D-12 chạy từ root bằng `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus`. Xem [cách chuẩn bị và tạo embedding](../design/rag.md#chuẩn-bị-và-tạo-embedding-cho-corpus).
 
+Lệnh kiểm truy xuất UC-03 của D-12 nằm trong [thiết kế RAG](../design/rag.md#contract-một-đoạn-truy-xuất).
+
 ## Quyết định đã xác nhận với người đặt bài
 
 - Hệ thống có thể mở rộng theo địa điểm; lần triển khai đầu hỗ trợ Đà Lạt và Nha Trang.
