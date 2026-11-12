@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 
@@ -9,20 +9,22 @@ type TextFieldProps = TextInputProps & {
   label: string;
   hint?: string;
   error?: string;
+  leadingIcon?: ReactNode;
 };
 
-export function TextField({ label, hint, error, secureTextEntry, ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, leadingIcon, secureTextEntry, ...inputProps }: TextFieldProps) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const isPasswordField = secureTextEntry === true;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.inputContainer, error && styles.inputError]}>
+        {leadingIcon ? <View style={styles.leadingIcon}>{leadingIcon}</View> : null}
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={tokens.color.muted}
           secureTextEntry={isPasswordField ? !passwordVisible : secureTextEntry}
-          style={[styles.input, isPasswordField && styles.passwordInput, inputProps.multiline && styles.multiline]}
+          style={[styles.input, leadingIcon ? styles.inputWithLeadingIcon : undefined, isPasswordField ? styles.passwordInput : undefined, inputProps.multiline ? styles.multiline : undefined]}
           {...inputProps}
         />
         {isPasswordField ? (

@@ -56,7 +56,9 @@ describe("AuthScreen", () => {
 
     fireEvent.changeText(screen.getByTestId("email-input"), "traveler@example.com");
     fireEvent.changeText(screen.getByTestId("password-input"), "safe-password");
-    fireEvent.press(screen.getByText("Đăng ký"));
+    fireEvent.changeText(screen.getByTestId("confirm-password-input"), "safe-password");
+    fireEvent.press(screen.getByTestId("terms-checkbox"));
+    fireEvent.press(screen.getByRole("button", { name: "Đăng ký" }));
 
     await waitFor(() => expect(screen.getByText("Email này đã được đăng ký. Hãy đăng nhập thay vì tạo tài khoản mới.")).toBeTruthy());
   });
