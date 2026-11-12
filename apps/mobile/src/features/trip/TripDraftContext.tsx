@@ -1,10 +1,12 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
+import type { ItineraryResponse, TripProfileResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
 type Interest = NonNullable<components["schemas"]["TripProfile"]["interests"]>[number];
+type TransportMode = NonNullable<components["schemas"]["TripProfile"]["transport"]>;
 
 export type TripDraft = {
   destination: DestinationSummary | null;
@@ -12,14 +14,20 @@ export type TripDraft = {
   endDate: string;
   adults: number;
   children: number;
-  transport: string | null;
+  /** One entry per child; null until the traveller enters the age (never defaulted). */
+  childAges: (number | null)[];
+  transport: TransportMode | null;
   budgetDescription: string;
   pace: Pace;
   interests: Interest[];
   customInterests: string[];
   specialNotes: string;
-  suggestionSelections: string[];
-  additionalAnswer: string;
+  /** Latest trip profile returned by the intake API. */
+  trip: TripProfileResponse | null;
+  /** Serialized create request that produced `trip`; unchanged input reuses the trip. */
+  submittedRequest: string | null;
+  /** Latest itinerary returned by the planner API. */
+  itinerary: ItineraryResponse | null;
 };
 
 type TripDraftContextValue = {
@@ -28,31 +36,41 @@ type TripDraftContextValue = {
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
 };
 
-const emptyDraft: TripDraft = {
+export const emptyDraft: TripDraft = {
   destination: null,
   startDate: "",
   endDate: "",
   adults: 2,
   children: 0,
+  childAges: [],
   transport: null,
   budgetDescription: "",
   pace: null,
   interests: [],
   customInterests: [],
   specialNotes: "",
-  suggestionSelections: [],
-  additionalAnswer: ""
+  trip: null,
+  submittedRequest: null,
+  itinerary: null
 };
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);
 
-export function TripDraftProvider({ children }: { children: ReactNode }) {
-  const [draft, setDraft] = useState<TripDraft>(emptyDraft);
+function resizeAges(ages: (number | null)[], children: number): (number | null)[] {
+  return Array.from({ length: children }, (_, index) => ages[index] ?? null);
+}
+
+export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
+  const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
   const value = useMemo<TripDraftContextValue>(
     () => ({
       draft,
       resetForDestination: (destination) => setDraft({ ...emptyDraft, destination }),
-      updateDraft: (update) => setDraft((current) => ({ ...current, ...update }))
+      updateDraft: (update) =>
+        setDraft((current) => {
+          const next = { ...current, ...update };
+          return { ...next, childAges: resizeAges(next.childAges, next.children) };
+        })
     }),
     [draft]
   );

@@ -12,6 +12,8 @@ from src.agentic.tools.shared.contract import ToolError
 ALLOWED_ENDPOINTS = frozenset(
     {
         ("api.open-meteo.com", "/v1/forecast"),
+        ("api.heigit.org", "/openrouteservice/v2/directions/foot-walking"),
+        ("api.heigit.org", "/openrouteservice/v2/directions/driving-car"),
     }
 )
 

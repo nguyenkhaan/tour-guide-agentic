@@ -81,6 +81,8 @@
 - [ ] Tách progress event khỏi final response để FE hiển thị tiến trình mà không tự suy diễn trạng thái.
 - [ ] Thêm integration test FastAPI → itinerary graph → `trip_states` → response, gồm success, hết bốn vòng, stale `version`, cross-user và tool unavailable.
 
+> Tiến độ 12/11/2026 (kế hoạch ngoài `docs/superpowers/plans/2026-11-12-intake-planner-main-flow.md`, D-21): đã có planner graph 4 vòng + `ItineraryValidator`, tool `get_travel_time`, `POST /api/trips/{trip_id}/itinerary` và test (`tests.test_planner_graph`, `tests.test_itinerary_api`, `tests.test_agentic_travel_time`). Chưa xong: `get_poi`/`get_opening_hours`/`check_restricted_area`, progress event tách khỏi response, đọc/sửa itinerary, integration test có DB, eval UC-02. Checklist ở trên chưa được tick vì chưa có bằng chứng E2E.
+
 ## PS2.1.5 — Frontend: tích hợp lịch trình và bản đồ với API thật
 
 - [ ] Tạo màn hình lịch trình theo ngày và slot.

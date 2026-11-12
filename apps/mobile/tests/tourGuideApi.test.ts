@@ -70,3 +70,119 @@ describe("TourGuideApi auth requests", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("TourGuideApi trip requests", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  function hangingFetch() {
+    return jest.spyOn(global, "fetch").mockImplementation(
+      (input) =>
+        new Promise((_, reject) => {
+          const signal = (input as Request).signal;
+          signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        })
+    );
+  }
+
+  it("createItinerary posts expected_version to the trip itinerary path", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1", status: "planned" }), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.createItinerary("t-1", 3)).resolves.toEqual({ trip_id: "t-1", status: "planned" });
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({ expected_version: 3 });
+  });
+
+  it("agent calls use the long timeout while auth calls keep 10 seconds", async () => {
+    jest.useFakeTimers();
+    hangingFetch();
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    const login = api.login({ email: "a@b.vn", password: "x" });
+    const itinerary = api.createItinerary("t-1", 1);
+    const loginResult = expect(login).rejects.toMatchObject({ kind: "unavailable" });
+    let itinerarySettled = false;
+    itinerary.catch(() => undefined).finally(() => {
+      itinerarySettled = true;
+    });
+
+    await jest.advanceTimersByTimeAsync(11_000);
+    await loginResult;
+    expect(itinerarySettled).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(600_000);
+    await expect(itinerary).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
+  it("maps 409 from createItinerary to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" },
+        status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await expect(api.createItinerary("t-1", 1)).rejects.toMatchObject({
+      kind: "conflict",
+      message: "Trip version conflict"
+    });
+  });
+
+  it("updateTripProfile patches the profile path with the answer", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1" }), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await api.updateTripProfile("t-1", { destination_id: "da-lat", expected_version: 2, request_text: "5 triệu" });
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/profile");
+    expect(request.method).toBe("PATCH");
+    await expect(request.json()).resolves.toEqual({ destination_id: "da-lat", expected_version: 2, request_text: "5 triệu" });
+  });
+});
+
+describe("TourGuideApi token refresh", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("does not refresh or resend an authenticated request that succeeded", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(true);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1", status: "clarifying" }), {
+        headers: { "content-type": "application/json" },
+        status: 201
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token", refreshAccessToken });
+
+    await api.createTripProfile({ destination_id: "da-lat", request_text: "Đi Đà Lạt" });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh on a non-401 error", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(true);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), { headers: { "content-type": "application/json" }, status: 409 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token", refreshAccessToken });
+
+    await expect(api.createItinerary("t-1", 1)).rejects.toMatchObject({ kind: "conflict" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+});

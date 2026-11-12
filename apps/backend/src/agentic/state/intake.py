@@ -3,7 +3,7 @@ from typing import NotRequired, TypedDict
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.intake.contract import IntakeResult, TripProfileExtraction
-from src.api.dtos.trip_profile import TripProfile
+from src.api.dtos.trip_profile import TripProfile, TripProfileInput
 
 
 class IntakeState(TypedDict):
@@ -13,6 +13,7 @@ class IntakeState(TypedDict):
     requested_destination: NotRequired[str | None]
     preferred_language: NotRequired[str | None]
     previous_profile: NotRequired[TripProfile | None]
+    structured_input: NotRequired[TripProfileInput | None]
     extraction: NotRequired[TripProfileExtraction]
     error: NotRequired[ToolError]
     result: NotRequired[IntakeResult]

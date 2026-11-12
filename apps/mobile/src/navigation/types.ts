@@ -5,5 +5,5 @@ export type RootStackParamList = {
   TripSuggestions: undefined;
   TripProfileSummary: undefined;
   PlanGenerating: undefined;
-  Itinerary: undefined;
+  ItineraryResult: undefined;
 };

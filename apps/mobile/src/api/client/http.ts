@@ -8,6 +8,7 @@ export type AccessTokenRefresher = () => Promise<boolean>;
 export type HttpClientOptions = {
   baseUrl?: string;
   timeoutMs?: number;
+  agentTimeoutMs?: number;
   getAccessToken?: AuthTokenProvider;
   refreshAccessToken?: AccessTokenRefresher;
 };
@@ -60,7 +61,9 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
     try {
       const firstAttempt = requestWithCurrentAccessToken();
       const response = await fetch(firstAttempt.request);
-      if (!shouldRefreshAfterUnauthorized(firstAttempt.request, Boolean(firstAttempt.token))) return response;
+      if (response.status !== 401 || !shouldRefreshAfterUnauthorized(firstAttempt.request, Boolean(firstAttempt.token))) {
+        return response;
+      }
 
       const refreshed = await options.refreshAccessToken?.();
       if (!refreshed) return response;

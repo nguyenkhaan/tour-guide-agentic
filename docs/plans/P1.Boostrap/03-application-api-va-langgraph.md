@@ -113,6 +113,8 @@ apps/backend/src/agentic/
 - [ ] Dùng lại fixture P1.2 để đối chiếu output/route/status trước và sau khi bọc graph; timeout/invalid output không làm mất profile đã commit.
 - [ ] Viết test node không thể gọi tool ngoài allowlist, reviewer context không có write capability và graph không tạo session database global.
 
+> Tiến độ 12/11/2026 (D-21): `AuthenticatedRunContext`, service gọi graph `trip` với context đã xác thực và session theo request đã có cho lệnh `intake` và `plan`; mobile đã gọi `POST/PATCH /api/trips` qua generated client. Checklist chưa tick vì chưa chạy E2E đầy đủ.
+
 ## PS1.3.6 — Mobile/API integration foundation
 
 - [x] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.

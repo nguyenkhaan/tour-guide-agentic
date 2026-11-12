@@ -8,6 +8,12 @@ from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.get_travel_time.contract import (
+    TravelTimeArguments,
+    TravelTimeOutput,
+    TravelTimeRequest,
+)
+from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastArguments,
     WeatherForecastOutput,
@@ -36,11 +42,13 @@ class AgentToolRegistry:
         poi: PoiSearchTool,
         weather: WeatherForecastTool,
         knowledge: RetrieveKnowledgeTool | None = None,
+        travel: TravelTimeTool | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
         self._weather = weather
         self._knowledge = knowledge
+        self._travel = travel
 
     def for_context(
         self,
@@ -89,7 +97,7 @@ class AgentToolRegistry:
                 raise ToolError("invalid_data", "get_weather_forecast")
             return validated
 
-        tools = (
+        tools: tuple[StructuredTool, ...] = (
             StructuredTool.from_function(
                 coroutine=search_poi,
                 name="search_poi",
@@ -109,6 +117,38 @@ class AgentToolRegistry:
                 tags=["read-only"],
             ),
         )
+        travel = self._travel
+        if travel is not None:
+
+            async def get_travel_time(
+                from_poi_id: str, to_poi_id: str, mode: str
+            ) -> TravelTimeOutput:
+                arguments = TravelTimeArguments.model_validate(
+                    {"from_poi_id": from_poi_id, "to_poi_id": to_poi_id, "mode": mode}
+                )
+                result = await travel(
+                    TravelTimeRequest(destination_id=destination_id, **arguments.model_dump())
+                )
+                try:
+                    validated = TravelTimeOutput.model_validate(result.model_dump())
+                except (AttributeError, ValidationError):
+                    raise ToolError("invalid_data", "get_travel_time") from None
+                if validated.destination_id != destination_id:
+                    raise ToolError("invalid_data", "get_travel_time")
+                return validated
+
+            tools = (
+                *tools,
+                StructuredTool.from_function(
+                    coroutine=get_travel_time,
+                    name="get_travel_time",
+                    description="Get route duration and distance between two POIs of the trip destination.",
+                    args_schema=TravelTimeArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
         if self._knowledge is None:
             return tools
         return (*tools, self._knowledge.bind(destination_id))
@@ -134,4 +174,4 @@ class AgentToolRegistry:
             raise ToolError("invalid_data", "tool_registry") from None
 
 
-## Kết quả: chỉ trả search_poi và get_weather_forecast với schema không lộ server context.
+## Kết quả: chỉ trả tool đọc (search_poi, get_weather_forecast, get_travel_time khi được cấu hình) với schema không lộ server context.

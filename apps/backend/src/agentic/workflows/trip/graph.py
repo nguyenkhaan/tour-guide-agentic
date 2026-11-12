@@ -10,12 +10,13 @@ from src.agentic.workflows.trip.contract import (
 )
 from src.agentic.workflows.trip.nodes.guard_context import create_guard_context_node
 from src.agentic.workflows.trip.nodes.intake import create_intake_node
+from src.agentic.workflows.trip.nodes.plan import create_plan_node
 from src.agentic.workflows.trip.nodes.resume import create_resume_node
 from src.agentic.workflows.trip.nodes.traced import NodeUpdate, traced_node
 from src.agentic.workflows.trip.nodes.unavailable import create_unavailable_node
 from src.api.dtos.trip_state import TripState
 
-_UNAVAILABLE_COMMANDS: tuple[TripCommand, ...] = ("plan", "narrate", "incident", "approval")
+_UNAVAILABLE_COMMANDS: tuple[TripCommand, ...] = ("narrate", "incident", "approval")
 
 
 async def _respond(state: TripWorkflowState) -> NodeUpdate:
@@ -36,12 +37,13 @@ class TripWorkflow:
         )
         graph.add_node("intake", traced_node("intake", deps, create_intake_node(deps)))
         graph.add_node("resume", traced_node("resume", deps, create_resume_node()))
+        graph.add_node("plan", traced_node("plan", deps, create_plan_node(deps)))
         for command in _UNAVAILABLE_COMMANDS:
             graph.add_node(command, traced_node(command, deps, create_unavailable_node(command)))
         graph.add_node("respond", _respond)
         graph.add_edge(START, "guard_context")
         graph.add_conditional_edges("guard_context", _after_guard)
-        for command in ("intake", "resume", *_UNAVAILABLE_COMMANDS):
+        for command in ("intake", "resume", "plan", *_UNAVAILABLE_COMMANDS):
             graph.add_edge(command, "respond")
         graph.add_edge("respond", END)
         self._graph = graph.compile()
@@ -73,6 +75,7 @@ class TripWorkflow:
             intake=final.get("intake"),
             pending_decision=final.get("pending_decision"),
             error=final.get("error"),
+            planning=final.get("planning"),
         )
 
 

@@ -1,0 +1,355 @@
+# Kiểm tra planner graph: nháp từ model, dữ kiện từ server/tool, validator và vòng sửa tối đa bốn lần.
+import unittest
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+from uuid import uuid4
+
+import httpx
+from langchain_core.runnables import RunnableLambda
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.skills.registry import SkillRegistry
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastOutput,
+    WeatherForecastRequest,
+    WeatherHour,
+)
+from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.planning.contract import (
+    MAX_PLANNER_ROUNDS,
+    PlannerDraft,
+    PlannerDraftDay,
+    PlannerDraftStop,
+)
+from src.agentic.workflows.planning.graph import build_planner_agent
+from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
+from src.services.destination_registry import DestinationRegistry
+
+START = date(2026, 12, 20)
+
+
+def _stop(poi_id: str, start: tuple[int, int], end: tuple[int, int]) -> PlannerDraftStop:
+    return PlannerDraftStop(poi_id=poi_id, start_time=time(*start), end_time=time(*end))
+
+
+def _draft(*day_stops: list[PlannerDraftStop]) -> PlannerDraft:
+    return PlannerDraft(
+        days=[
+            PlannerDraftDay(day_number=index + 1, stops=stops)
+            for index, stops in enumerate(day_stops)
+        ]
+    )
+
+
+def _valid_day() -> list[PlannerDraftStop]:
+    return [
+        _stop("da-lat:poi:001", (8, 30), (10, 0)),
+        _stop("da-lat:poi:003", (10, 30), (12, 0)),
+    ]
+
+
+def _overlapping_day() -> list[PlannerDraftStop]:
+    return [
+        _stop("da-lat:poi:001", (8, 30), (10, 0)),
+        _stop("da-lat:poi:003", (9, 30), (11, 0)),
+    ]
+
+
+def _profile(*, children: list[int] | None = None, start: date = START) -> TripProfile:
+    return TripProfile(
+        destination_id="da-lat",
+        start_date=start,
+        end_date=start + timedelta(days=2),
+        travelers=Travelers(adults=2, children=children or []),
+        budget_vnd=BudgetVnd(total=5_000_000),
+        interests=["nature", "history"],
+        pace="relaxed",
+        transport="motorbike",
+        missing_info=[],
+        route="plan",
+    )
+
+
+class _Model:
+    def __init__(self, outputs: list[PlannerDraft | Exception]) -> None:
+        self.outputs = outputs
+        self.inputs: list[Any] = []
+
+    def structured(self, schema: type[PlannerDraft]) -> RunnableLambda:
+        async def invoke(value: Any) -> PlannerDraft:
+            self.inputs.append(value)
+            output = self.outputs[min(len(self.inputs), len(self.outputs)) - 1]
+            if isinstance(output, Exception):
+                raise output
+            return output
+
+        return RunnableLambda(invoke)
+
+    def all_content(self) -> str:
+        return "\n".join(str(message.content) for call in self.inputs for message in call)
+
+
+class _Weather:
+    async def __call__(self, request: WeatherForecastRequest) -> WeatherForecastOutput:
+        hour = WeatherHour(
+            time=datetime.combine(request.date, datetime.min.time(), tzinfo=UTC),
+            temperature_c=20.0,
+            precipitation_mm=0.0,
+            weather_code=0,
+        )
+        return WeatherForecastOutput(
+            destination_id=request.destination_id,
+            date=request.date,
+            fetched_at=datetime.now(UTC),
+            hours=tuple(
+                hour.model_copy(update={"time": hour.time + timedelta(hours=offset)})
+                for offset in range(24)
+            ),
+        )
+
+
+class _Travel:
+    def __init__(self, error: ToolError | None = None) -> None:
+        self.error = error
+        self.calls = 0
+
+    async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return TravelTimeOutput(
+            destination_id=request.destination_id,
+            from_poi_id=request.from_poi_id,
+            to_poi_id=request.to_poi_id,
+            mode=request.mode,
+            duration_minutes=15,
+            distance_m=4000,
+            fetched_at=datetime.now(UTC),
+        )
+
+
+def _agent(
+    outputs: list[PlannerDraft | Exception],
+    *,
+    travel_error: ToolError | None = None,
+    real_weather: bool = False,
+) -> tuple[Any, _Model, list[TraceEvent]]:
+    context = AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
+    events: list[TraceEvent] = []
+
+    async def sink(event: TraceEvent) -> None:
+        events.append(event)
+
+    model = _Model(outputs)
+    runtime = AgentRuntime(
+        context=context,
+        model=model,  # type: ignore[arg-type]
+        trace=TraceRecorder(context, sink),
+        model_provider="fake",
+        model_name="fake-planner",
+    )
+    destinations = DestinationRegistry()
+    weather: Any = (
+        WeatherForecastTool(
+            destinations, ProviderHttpClient(httpx.MockTransport(lambda r: httpx.Response(500)))
+        )
+        if real_weather
+        else _Weather()
+    )
+    travel = _Travel(travel_error)
+    tools = AgentToolRegistry(
+        destinations,
+        PoiSearchTool(destinations),
+        weather,
+        travel=travel,  # type: ignore[arg-type]
+    )
+    agent = build_planner_agent(runtime, tools, SkillRegistry(), destinations)
+    agent.travel_fake = travel  # type: ignore[attr-defined]
+    return agent, model, events
+
+
+def _slot_ids(result: Any) -> list[str]:
+    return [slot.poi_id for day in result.itinerary.days for slot in day.slots]
+
+
+class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_valid_first_draft_finishes_in_one_round(self) -> None:
+        agent, _, events = _agent([_draft(_valid_day(), _valid_day(), _valid_day())])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(result.planner_rounds, 1)
+        self.assertEqual(len(result.itinerary.days), 3)
+        first = result.itinerary.days[0].slots[0]
+        self.assertEqual(first.opening_hours, "Mo-Su 07:30-17:00")
+        self.assertEqual(first.poi_name, "Thác Datanla")
+        self.assertEqual(first.cost_vnd, 240_000)
+        self.assertEqual(result.itinerary.days[1].date, START + timedelta(days=1))
+        second = result.itinerary.days[0].slots[1]
+        self.assertEqual((second.travel_minutes_from_prev, second.travel_mode), (15, "driving-car"))
+        self.assertNotEqual(result.validation.status, "invalid")
+        self.assertEqual(result.skill_version, "1.1.0")
+        self.assertIn("skill_call", {event.event_type for event in events})
+
+    async def test_invalid_draft_is_repaired_with_feedback(self) -> None:
+        agent, model, _ = _agent(
+            [_draft(_overlapping_day(), _valid_day(), _valid_day()), _draft(*[_valid_day()] * 3)]
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(result.planner_rounds, 2)
+        self.assertIn("slot_overlap", str(model.inputs[1][-1].content))
+
+    async def test_stops_after_four_rounds_and_returns_best(self) -> None:
+        agent, model, _ = _agent([_draft(_overlapping_day(), _valid_day(), _valid_day())])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(result.planner_rounds, MAX_PLANNER_ROUNDS)
+        self.assertEqual(len(model.inputs), MAX_PLANNER_ROUNDS)
+        self.assertEqual(result.validation.status, "invalid")
+
+    async def test_unknown_or_foreign_poi_is_dropped_and_fed_back(self) -> None:
+        day = [
+            *_valid_day(),
+            _stop("nha-trang:poi:001", (13, 0), (14, 0)),
+            _stop("da-lat:poi:999", (14, 30), (15, 0)),
+        ]
+        overlap_then_foreign = _draft(_overlapping_day(), day, _valid_day())
+        agent, model, _ = _agent([overlap_then_foreign, _draft(*[_valid_day()] * 3)])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        ids = _slot_ids(result)
+        self.assertNotIn("nha-trang:poi:001", ids)
+        self.assertNotIn("da-lat:poi:999", ids)
+        self.assertIn("unknown poi_id nha-trang:poi:001", str(model.inputs[1][-1].content))
+
+    async def test_travel_tool_failure_marks_leg_unverified(self) -> None:
+        agent, _, _ = _agent(
+            [_draft(*[_valid_day()] * 3)], travel_error=ToolError("unavailable", "openrouteservice")
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        slot = result.itinerary.days[0].slots[1]
+        self.assertIsNone(slot.travel_minutes_from_prev)
+        self.assertEqual(slot.travel_status, "unverified")
+        self.assertIn("travel_time_unverified", [v.rule for v in result.validation.violations])
+
+    async def test_routing_outage_is_tried_once_per_run(self) -> None:
+        agent, _, _ = _agent(
+            [_draft(_overlapping_day(), _valid_day(), _valid_day())],
+            travel_error=ToolError("timeout", "openrouteservice", retryable=True),
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(result.planner_rounds, MAX_PLANNER_ROUNDS)
+        self.assertEqual(agent.travel_fake.calls, 1)
+        slots = [slot for day in result.itinerary.days for slot in day.slots[1:]]
+        self.assertTrue(all(slot.travel_status == "unverified" for slot in slots))
+
+    async def test_successful_legs_are_reused_across_rounds(self) -> None:
+        agent, _, _ = _agent([_draft(_overlapping_day(), _valid_day(), _valid_day())])
+
+        await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(agent.travel_fake.calls, 1)
+
+    async def test_duplicate_day_numbers_are_dropped_and_fed_back(self) -> None:
+        duplicate = PlannerDraft(
+            days=[
+                PlannerDraftDay(day_number=1, stops=_overlapping_day()),
+                PlannerDraftDay(day_number=1, stops=_valid_day()),
+                PlannerDraftDay(day_number=2, stops=_valid_day()),
+                PlannerDraftDay(day_number=3, stops=_valid_day()),
+            ]
+        )
+        agent, model, _ = _agent([duplicate, _draft(*[_valid_day()] * 3)])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        numbers = [day.day_number for day in result.itinerary.days]
+        self.assertEqual(numbers, [1, 2, 3])
+        self.assertEqual(result.planner_rounds, 2)
+        self.assertIn("duplicate day_number 1", str(model.inputs[1][-1].content))
+
+    async def test_stops_outside_day_window_are_dropped_and_fed_back(self) -> None:
+        late_day = [*_valid_day(), _stop("da-lat:poi:002", (21, 30), (22, 30))]
+        early_day = [_stop("da-lat:poi:002", (3, 0), (4, 0)), *_valid_day()]
+        agent, model, _ = _agent(
+            [_draft(_overlapping_day(), late_day, early_day), _draft(*[_valid_day()] * 3)]
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertNotIn("da-lat:poi:002", _slot_ids(result))
+        feedback = str(model.inputs[1][-1].content)
+        self.assertIn("outside 08:00-21:00", feedback)
+
+    async def test_plan_marks_weather_unavailable_beyond_forecast_window(self) -> None:
+        agent, _, _ = _agent([_draft(*[_valid_day()] * 3)], real_weather=True)
+        far = datetime.now(UTC).date() + timedelta(days=60)
+
+        result = await agent.plan(_profile(start=far), trip_id=uuid4())
+
+        self.assertEqual(set(result.weather_status.values()), {"unavailable"})
+        self.assertEqual(len(result.weather_status), 3)
+        self.assertEqual(len(result.itinerary.days), 3)
+
+    async def test_children_make_cost_unverified(self) -> None:
+        agent, _, _ = _agent([_draft(*[_valid_day()] * 3)])
+
+        result = await agent.plan(_profile(children=[6]), trip_id=uuid4())
+
+        slots = [slot for day in result.itinerary.days for slot in day.slots]
+        self.assertTrue(all(slot.cost_vnd is None for slot in slots))
+        self.assertTrue(all(slot.price_status == "unverified" for slot in slots))
+
+    async def test_model_never_receives_coordinates(self) -> None:
+        agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])
+
+        await agent.plan(_profile(), trip_id=uuid4())
+
+        content = model.all_content()
+        self.assertIn("da-lat:poi:001", content)
+        self.assertNotIn("11.9028", content)
+        self.assertNotIn("108.4489", content)
+
+    async def test_invalid_schema_round_then_valid(self) -> None:
+        agent, model, _ = _agent([ToolError("invalid_data", "model"), _draft(*[_valid_day()] * 3)])
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(result.planner_rounds, 2)
+        self.assertIn("invalid schema", str(model.inputs[1][-1].content))
+
+    async def test_provider_outage_propagates(self) -> None:
+        agent, _, _ = _agent([ToolError("unavailable", "model", retryable=True)])
+
+        with self.assertRaises(ToolError) as caught:
+            await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(caught.exception.code, "unavailable")
+
+    async def test_no_parsable_draft_raises_invalid_data(self) -> None:
+        agent, _, _ = _agent([ToolError("invalid_data", "model")])
+
+        with self.assertRaises(ToolError) as caught:
+            await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertEqual(caught.exception.code, "invalid_data")
+
+
+if __name__ == "__main__":
+    unittest.main()
