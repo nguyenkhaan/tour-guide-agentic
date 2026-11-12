@@ -1,5 +1,6 @@
 """Read-only UC-01 suggestions based on an owned, versioned trip profile."""
 
+import re
 from datetime import UTC, datetime
 from time import perf_counter
 from uuid import UUID
@@ -12,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.tools.search_poi.contract import PoiSummary, SearchPoiRequest
-from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.tools.search_poi.contract import PoiSummary
+from src.agentic.tools.search_poi.tool import normalize
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import read_pois
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
@@ -31,18 +33,45 @@ from src.services.destination_registry import DestinationRegistry
 
 MAX_CANDIDATES = 20
 
+
+def _apply_hard_constraints(
+    candidates: list[PoiSummary], constraints: list[str]
+) -> list[PoiSummary] | None:
+    excluded: set[str] = set()
+    for constraint in constraints:
+        normalized = normalize(constraint.strip().strip(" .!?\"'“”"))
+        # shortcut: only exact vetted POI exclusions; add other verified rules after schema review.
+        match = re.fullmatch(
+            r"(?:khong ghe|khong den|dung ghe|dung den|tranh|bo qua|"
+            r"do not visit|don't visit|avoid|skip)(?: dia diem)?[: ]+(.+)",
+            normalized,
+        )
+        if match is None:
+            return None
+        name = match.group(1).strip(" .!?\"'“”")
+        found = [
+            poi.poi_id
+            for poi in candidates
+            if name in (normalize(poi.name_vi), normalize(poi.name_en), poi.poi_id)
+        ]
+        if len(found) != 1:
+            return None
+        excluded.add(found[0])
+    return [poi for poi in candidates if poi.poi_id not in excluded]
+
+
 MESSAGES: dict[str, dict[SuggestionStatus, str]] = {
     "vi": {
         "available": "Bạn có thể cân nhắc các địa điểm này khi lập lịch trình.",
         "none": "Chưa tìm thấy địa điểm phù hợp từ dữ liệu hiện có.",
-        "needs_clarification": "Vui lòng hoàn thành các câu hỏi bổ sung trước khi xem gợi ý.",
+        "needs_clarification": "Vui lòng làm rõ thông tin hoặc ràng buộc chưa được xác minh trước khi xem gợi ý.",
         "unsupported": "Điểm đến này hiện nằm ngoài phạm vi hỗ trợ.",
         "temporarily_unavailable": "Dữ liệu điểm đến đang tạm ngừng cung cấp.",
     },
     "en": {
         "available": "Consider these places when planning your trip.",
         "none": "No suitable places were found in the available data.",
-        "needs_clarification": "Please answer the existing clarification questions first.",
+        "needs_clarification": "Please clarify missing details or unverified constraints before viewing suggestions.",
         "unsupported": "This destination is outside the supported area.",
         "temporarily_unavailable": "This destination is temporarily unavailable.",
     },
@@ -70,11 +99,11 @@ class TripSuggestionsService:
         return row
 
     async def _vetted_candidates(
-        self, registry: DestinationRegistry, destination_id: str
-    ) -> list[PoiSummary]:
-        result = await PoiSearchTool(registry)(
-            SearchPoiRequest(destination_id=destination_id, query="", limit=30)
-        )
+        self,
+        registry: DestinationRegistry,
+        destination_id: str,
+        constraints: list[str] | None = None,
+    ) -> list[PoiSummary] | None:
         inventory = yaml.safe_load(
             registry.data_path(destination_id, "sources_path").read_text(encoding="utf-8")
         )
@@ -94,11 +123,13 @@ class TripSuggestionsService:
                 and "name_vi" in source.get("extracted_fields", [])
             ):
                 approved.add((source["url"], source["license"]))
-        return [
+        vetted: list[PoiSummary] = [
             poi
-            for poi in result.items
+            for poi in read_pois(registry, destination_id)
             if poi.verified_at is not None and (str(poi.source_url), poi.license) in approved
-        ][:MAX_CANDIDATES]
+        ]
+        filtered = _apply_hard_constraints(vetted, constraints or [])
+        return filtered[:MAX_CANDIDATES] if filtered is not None else None
 
     async def _flush_events(self, events: list[TraceEvent], subject: str) -> None:
         sink = DatabaseTraceSink(self.db, subject)
@@ -149,8 +180,12 @@ class TripSuggestionsService:
                 else:
                     registry.get(destination_id)
                     profile = TripProfile.model_validate(profile_data)
-                    candidates = await self._vetted_candidates(registry, destination_id)
-                    if not candidates:
+                    candidates = await self._vetted_candidates(
+                        registry, destination_id, profile.hard_constraints
+                    )
+                    if candidates is None:
+                        status = "needs_clarification"
+                    elif not candidates:
                         status = "none"
                     else:
                         try:
@@ -199,6 +234,20 @@ class TripSuggestionsService:
             # A new SELECT and identity refresh detect concurrent profile/destination changes.
             fresh = await self._read_trip(trip_id, subject)
             if fresh.version != body.expected_version or fresh.destination_id != destination_id:
+                await trace.record(
+                    node="trip_suggestions",
+                    event_type="error",
+                    started=perf_counter(),
+                    status="error",
+                    metadata={"code": "conflict"},
+                )
+                # A changed destination cannot accept the previous destination's trip-bound trace.
+                await self._flush_events(
+                    [event.model_copy(update={"trip_id": None}) for event in events]
+                    if fresh.destination_id != destination_id
+                    else events,
+                    subject,
+                )
                 raise HTTPException(409, "Trip version conflict")
             if (
                 not model_failed

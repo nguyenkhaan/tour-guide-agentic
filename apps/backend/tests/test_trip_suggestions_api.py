@@ -13,7 +13,9 @@ from pydantic import ValidationError
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import read_pois
 from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent, TracePayload
 from src.agentic.workflows.suggestions.graph import (
     SuggestionChoice,
     SuggestionsAgent,
@@ -95,14 +97,42 @@ class TripSuggestionsServiceTests(unittest.IsolatedAsyncioTestCase):
         version: int = 2,
         choices: list[SuggestionChoice] | None = None,
         model_error: Exception | None = None,
+        spy: dict[str, Any] | None = None,
     ) -> TripSuggestionsResponse:
         agent = SimpleNamespace(choose=AsyncMock(return_value=choices or []))
+        sink = AsyncMock()
+        if spy is not None:
+            spy.update(agent=agent, sink=sink)
         if model_error is not None:
             agent.choose.side_effect = model_error
+        if spy is not None and spy.get("emit_model_event"):
+
+            async def emit_model_event(_facts: Any, _ids: Any) -> list[SuggestionChoice]:
+                await spy["buffer"](
+                    TraceEvent(
+                        run_id=spy["context"].run_id,
+                        trip_id=TRIP_ID,
+                        user_id="user-a",
+                        destination_id="da-lat",
+                        node="suggestions_model",
+                        event_type="model_call",
+                        payload=TracePayload(status="success", duration_ms=1),
+                    )
+                )
+                return []
+
+            agent.choose.side_effect = emit_model_event
+
+        def runtime(**kwargs: Any) -> SimpleNamespace:
+            if spy is not None:
+                spy["buffer"] = kwargs["trace_sink"]
+                spy["context"] = kwargs["context"]
+            return SimpleNamespace()
+
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_agent_runtime", side_effect=runtime),
             patch(f"{SERVICE}.SuggestionsAgent", return_value=agent),
-            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=sink),
         ):
             response = await TripSuggestionsService(db).suggest(  # type: ignore[arg-type]
                 TRIP_ID, CreateTripSuggestionsRequest(expected_version=version), "user-a"
@@ -148,17 +178,73 @@ class TripSuggestionsServiceTests(unittest.IsolatedAsyncioTestCase):
                 await self.run_service(FakeDb(None))
             self.assertEqual(caught.exception.status_code, 404)
 
-    async def test_change_during_model_conflicts_and_does_not_commit_trace(self) -> None:
+    async def test_change_during_model_conflicts_and_commits_redacted_trace(self) -> None:
         db = FakeDb(row_for(), row_for(version=3))
+        spy: dict[str, Any] = {}
         with self.assertRaises(HTTPException) as caught:
-            await self.run_service(db)
+            await self.run_service(db, spy=spy)
         self.assertEqual(caught.exception.status_code, 409)
-        self.assertEqual(db.commits, 0)
+        self.assertEqual(db.commits, 1)
+        saved = [call.args[0] for call in spy["sink"].await_args_list]
+        self.assertEqual(saved[-1].payload.code, "conflict")
+        self.assertEqual(saved[-1].trip_id, TRIP_ID)
 
     async def test_change_of_destination_during_model_conflicts(self) -> None:
+        db = FakeDb(row_for(), row_for(destination="nha-trang"))
+        spy: dict[str, Any] = {}
         with self.assertRaises(HTTPException) as caught:
-            await self.run_service(FakeDb(row_for(), row_for(destination="nha-trang")))
+            await self.run_service(db, spy=spy)
         self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(db.commits, 1)
+        saved = [call.args[0] for call in spy["sink"].await_args_list]
+        self.assertTrue(saved)
+        self.assertTrue(all(event.trip_id is None for event in saved))
+        self.assertTrue(all(event.destination_id == "da-lat" for event in saved))
+
+    async def test_model_events_also_survive_version_conflict(self) -> None:
+        db = FakeDb(row_for(), row_for(version=3))
+        spy: dict[str, Any] = {"emit_model_event": True}
+        with self.assertRaises(HTTPException):
+            await self.run_service(db, spy=spy)
+        saved = [call.args[0] for call in spy["sink"].await_args_list]
+        self.assertEqual([event.event_type for event in saved], ["model_call", "error"])
+
+    async def test_excludes_named_vetted_poi_without_leaking_constraint_to_model(self) -> None:
+        row = row_for()
+        row.state_json["profile"]["hard_constraints"] = ["Không ghé địa điểm Hồ Tuyền Lâm"]
+        spy: dict[str, Any] = {}
+        response = await self.run_service(FakeDb(row, row), spy=spy)
+        self.assertEqual(response.status, "none")
+        facts, allowed_ids = spy["agent"].choose.await_args.args
+        self.assertNotIn("da-lat:poi:004", allowed_ids)
+        self.assertNotIn("da-lat:poi:004", [poi["poi_id"] for poi in facts["candidates"]])
+        self.assertNotIn("hard_constraints", facts)
+        self.assertNotIn("Hồ Tuyền Lâm", str(facts))
+
+    async def test_unknown_sensitive_constraint_requires_clarification(self) -> None:
+        row = row_for()
+        row.state_json["profile"]["hard_constraints"] = ["Tôi bị dị ứng đậu phộng"]
+        spy: dict[str, Any] = {}
+        response = await self.run_service(FakeDb(row, row), spy=spy)
+        self.assertEqual(response.status, "needs_clarification")
+        spy["agent"].choose.assert_not_awaited()
+        self.assertNotIn("đậu phộng", str(spy["sink"].await_args_list))
+
+    async def test_vetted_poi_after_first_thirty_is_visible(self) -> None:
+        registry = DestinationRegistry()
+        approved = next(p for p in read_pois(registry, "da-lat") if p.poi_id == "da-lat:poi:004")
+        first_thirty = [
+            approved.model_copy(
+                update={"poi_id": f"da-lat:poi:unknown-{i}", "license": "unapproved"}
+            )
+            for i in range(30)
+        ]
+        last = approved.model_copy(update={"poi_id": "da-lat:poi:after-30"})
+        with patch(f"{SERVICE}.read_pois", return_value=(*first_thirty, last)):
+            candidates = await TripSuggestionsService(FakeDb())._vetted_candidates(  # type: ignore[arg-type]
+                registry, "da-lat"
+            )
+        self.assertEqual([poi.poi_id for poi in candidates], ["da-lat:poi:after-30"])
 
     async def test_no_model_for_clarification_or_unsupported(self) -> None:
         for route, expected in (

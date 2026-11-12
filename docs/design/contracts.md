@@ -87,6 +87,8 @@ Với `route=plan`, `destination_id` phải khớp một manifest đang bật tr
 
 Các trường ngày/giờ trả về theo ISO 8601 kèm timezone khi có giờ. Giá là số nguyên VND không âm hoặc `null`; `0` nghĩa là miễn phí đã xác minh, khác với chưa biết. Mọi object hiển thị cho người dùng có thể dẫn lại `source_url` hoặc chỉ rõ `unverified`.
 
+Với API gợi ý UC-01, backend kiểm toàn bộ catalog và danh mục nguồn đã duyệt **trước khi giới hạn 20 ứng viên**. `hard_constraints` chỉ được áp dụng bằng quy tắc xác minh được với POI duy nhất (loại trừ chính xác theo tên/ID); mọi ràng buộc không nhận diện được hoặc nhập nhằng trả `needs_clarification` mà không gọi model. Dữ liệu gửi model chỉ gồm giá trị enum từ profile và metadata POI công khai, không gửi chuỗi ràng buộc thô/nhạy cảm. Khi phát hiện thay đổi version hoặc destination **sau model call**, API trả `409` nhưng vẫn commit trace đã redaction; nếu destination đã đổi, các event của lượt cũ được lưu với `trip_id=null`, giữ `user_id`, `run_id` và destination gốc. Trip không bị thay đổi.
+
 ## Envelope lỗi tool nội bộ
 
 ```json
