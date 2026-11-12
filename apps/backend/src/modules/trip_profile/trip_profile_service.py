@@ -14,6 +14,8 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.graph import create_intake_agent
+from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
+from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.trip_profile import TripProfile
 from src.api.dtos.trip_profile_response import TripProfileStatus
 from src.models.agent_sessions import AgentSessionModel
@@ -239,13 +241,37 @@ class TripProfileService:
             status="success",
             metadata={"operation": "intake_input", "data_status": "redacted"},
         )
-        result = await create_intake_agent(runtime).collect(
-            request_text,
-            selected_destination_id=selected_destination_id,
-            requested_destination=requested_destination,
-            preferred_language=preferred_language,
-            previous_profile=previous_profile,
+        workflow = create_trip_workflow(
+            TripWorkflowDeps(
+                context=runtime.context,
+                trace=runtime.trace,
+                intake_agent=create_intake_agent(runtime),
+            )
         )
+        run = await workflow.run(
+            "intake",
+            destination_id=context.destination_id,
+            intake_input=IntakeInput(
+                request_text,
+                selected_destination_id=selected_destination_id,
+                requested_destination=requested_destination,
+                preferred_language=preferred_language,
+                previous_profile=previous_profile,
+            ),
+        )
+        if run.intake is None:
+            # Only the destination guard stops a run before intake; keep its trace like
+            # the model-error branch below.
+            await self.db.rollback()
+            await self._flush_events(
+                events,
+                context.user_id,
+                context.destination_id,
+                unbound=previous_profile is None,
+            )
+            await self.db.commit()
+            raise HTTPException(409, "Trip destination cannot change")
+        result = run.intake
         await runtime.trace.record(
             node="schema_validation",
             event_type="validator_run",

@@ -5,13 +5,25 @@ from typing import Any
 
 from fastapi import HTTPException
 from fastapi import status as http_status
+from pydantic import ValidationError
 from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import Actor, AuthenticatedRunContext
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.trip.contract import (
+    TripCommand,
+    TripWorkflowDeps,
+    TripWorkflowResult,
+)
+from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.trip_profile import get_enabled_destination_ids
+from src.api.dtos.trip_state import CheckpointReason, TripState
 from src.models.approval_records import ApprovalRecordModel
 from src.models.trace_events import TraceEventModel
 from src.models.trip_alerts import TripAlertModel
@@ -600,3 +612,145 @@ class TripService:
             )
         await self._session.commit()
         return approval
+
+
+# ---------------------------------------------------------------- PS2.3.2 workflow
+
+_TOOL_ERROR_STATUS = {
+    "conflict": http_status.HTTP_409_CONFLICT,
+    "not_found": http_status.HTTP_404_NOT_FOUND,
+    "invalid_data": http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+}
+
+
+class TripCheckpointStore:
+    """``CheckpointStore`` backed by ``trip_states`` (PS2.3.2).
+
+    Each ``save`` is one short compare-and-swap transaction through
+    ``TripService.update_trip_state`` (owner, active trip, version and
+    destination filters), so no transaction spans a pause for the user.
+    """
+
+    def __init__(
+        self,
+        trip_service: TripService,
+        session: AsyncSession,
+        *,
+        user_id: str,
+        trip_id: uuid.UUID,
+        destination_id: str | None,
+    ) -> None:
+        self._trip_service = trip_service
+        self._session = session
+        self._user_id = user_id
+        self._trip_id = trip_id
+        self._destination_id = destination_id
+
+    async def save(
+        self,
+        trip_state: TripState,
+        *,
+        expected_version: int,
+        node: str,
+        reason: CheckpointReason,
+    ) -> int:
+        del node, reason  # Already stamped into trip_state.last_checkpoint by the graph.
+        try:
+            trip = await self._trip_service.update_trip_state(
+                self._user_id,
+                self._trip_id,
+                expected_version=expected_version,
+                state_json=trip_state.model_dump(mode="json"),
+                destination_id=self._destination_id,
+            )
+        except HTTPException as error:
+            # A failed CAS re-reads the trip; close that transaction before the graph goes on.
+            await self._session.rollback()
+            if error.status_code == http_status.HTTP_409_CONFLICT:
+                raise ToolError("conflict", "checkpoint") from None
+            if error.status_code == http_status.HTTP_404_NOT_FOUND:
+                raise ToolError("not_found", "checkpoint") from None
+            if error.status_code == http_status.HTTP_422_UNPROCESSABLE_CONTENT:
+                raise ToolError("invalid_data", "checkpoint") from None
+            raise
+        return trip.version
+
+
+class TripWorkflowService:
+    """FastAPI entry point to the trip orchestration graph (PS2.3.2).
+
+    Reads the owned trip, closes the read transaction before running the graph,
+    buffers trace events (writing them during the run would keep a transaction
+    open across model/tool calls) and persists them once the run ends, also when
+    it fails. UC-01 intake still runs through ``TripProfileService``.
+    """
+
+    def __init__(self, session: AsyncSession, trip_service: TripService | None = None) -> None:
+        self._session = session
+        self._trip_service = trip_service or TripService(session)
+
+    async def run(
+        self, user_id: str, trip_id: uuid.UUID, command: TripCommand
+    ) -> TripWorkflowResult:
+        trip = await self._trip_service.get_trip(user_id, trip_id)
+        raw_state = dict(trip.state_json or {})
+        version = trip.version
+        destination_id = trip.destination_id
+        await self._session.rollback()  # No transaction stays open while the graph runs.
+        try:
+            trip_state = TripState.model_validate(raw_state)
+        except ValidationError:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip state is incompatible",
+            ) from None
+
+        context = AuthenticatedRunContext(
+            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+        )
+        events: list[TraceEvent] = []
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        deps = TripWorkflowDeps(
+            context=context,
+            trace=TraceRecorder(context, buffer),
+            checkpoint=TripCheckpointStore(
+                self._trip_service,
+                self._session,
+                user_id=user_id,
+                trip_id=trip_id,
+                destination_id=destination_id,
+            ),
+        )
+        try:
+            result = await create_trip_workflow(deps).run(
+                command,
+                state_version=version,
+                trip_state=trip_state,
+                destination_id=destination_id,
+            )
+        except ToolError as error:
+            await self._persist_trace(events, user_id)
+            status_code = _TOOL_ERROR_STATUS.get(
+                error.code, http_status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+            raise HTTPException(status_code=status_code, detail="Trip workflow failed") from None
+        except Exception:
+            await self._persist_trace(events, user_id)
+            raise
+        await self._persist_trace(events, user_id)
+        return result
+
+    async def _persist_trace(self, events: list[TraceEvent], user_id: str) -> None:
+        """Write buffered events in their own short transaction."""
+        await self._session.rollback()
+        sink = DatabaseTraceSink(session=self._session, authenticated_subject=user_id)
+        try:
+            for event in events:
+                await sink(event)
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
