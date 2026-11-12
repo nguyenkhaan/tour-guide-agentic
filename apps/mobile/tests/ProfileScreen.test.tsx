@@ -42,7 +42,7 @@ function renderProfile(api: jest.Mocked<TourGuideApi>) {
 
 describe("ProfileScreen", () => {
   it("loads profile fields into the personal-information editor and submits their generated DTO", async () => {
-    const updatedProfile = { ...profile, display_name: "Linh", preferences_json: { food: false, pace: "slow" }, default_budget_vnd: 3_000_000 };
+    const updatedProfile = { ...profile, display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000 };
     const api = createApi({ updateProfile: jest.fn().mockResolvedValue(updatedProfile) });
     renderProfile(api);
 
@@ -50,25 +50,28 @@ describe("ProfileScreen", () => {
     fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
 
     expect(screen.getByLabelText("Ngân sách mặc định (VND)").props.value).toBe("2000000");
-    expect(screen.getByLabelText("Ngôn ngữ").props.value).toBe("vi");
+    expect(screen.getByLabelText("Địa chỉ").props.value).toBe("vi");
     fireEvent.changeText(screen.getByLabelText("Tên hiển thị"), "Linh");
     fireEvent.changeText(screen.getByLabelText("Ngân sách mặc định (VND)"), "3000000");
-    fireEvent.changeText(screen.getByLabelText("Sở thích (JSON)"), '{"food": false, "pace": "slow"}');
+    fireEvent.press(screen.getByRole("button", { name: "Thêm giá trị cho food" }));
+    fireEvent.changeText(screen.getByLabelText("Thêm giá trị cho food"), "phở");
+    fireEvent(screen.getByLabelText("Thêm giá trị cho food"), "endEditing", { nativeEvent: { text: "phở" } });
     fireEvent.press(screen.getByText("Lưu thay đổi"));
 
-    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: false, pace: "slow" }, default_budget_vnd: 3_000_000, locale: "vi" }));
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000, locale: "vi" }));
   });
 
-  it("does not submit an invalid preferences JSON value", async () => {
+  it("omits a group without values when saving", async () => {
     const api = createApi();
     renderProfile(api);
 
     await waitFor(() => expect(screen.getByText("Khách")).toBeTruthy());
     fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
-    fireEvent.changeText(screen.getByLabelText("Sở thích (JSON)"), "not-json");
+    fireEvent.press(screen.getByLabelText("Thêm nhóm sở thích"));
+    fireEvent.changeText(screen.getByLabelText("Tên nhóm sở thích"), "empty");
+    fireEvent(screen.getByLabelText("Tên nhóm sở thích"), "endEditing", { nativeEvent: { text: "empty" } });
     fireEvent.press(screen.getByText("Lưu thay đổi"));
 
-    expect(screen.getByText("Sở thích chưa phải JSON hợp lệ.")).toBeTruthy();
-    expect(api.updateProfile).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ preferences_json: { food: true } })));
   });
 });
