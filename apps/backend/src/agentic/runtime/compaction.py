@@ -65,6 +65,8 @@ def build_compaction_summary(
 ) -> CompactionSummary:
     """Derive the five UC-04 parts from the checkpointed state only; nothing is generated."""
     destination_id = _require_destination(context)
+    if context.trip_id is None:
+        raise ToolError("invalid_data", "compaction")
     try:
         return CompactionSummary(
             trip_id=context.trip_id,

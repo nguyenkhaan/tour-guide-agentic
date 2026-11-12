@@ -24,6 +24,8 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
+export type NarrationRequest = components["schemas"]["NarrationRequest"];
+export type NarrationResponse = components["schemas"]["NarrationResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 
@@ -38,6 +40,7 @@ export type TourGuideApi = {
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
+  narrate(body: NarrationRequest): Promise<NarrationResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
   listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
@@ -52,6 +55,7 @@ export type TourGuideApi = {
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
 export type AuthApi = Pick<TourGuideApi, "getSession" | "register" | "login" | "refresh" | "logout">;
 export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary">;
+export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
   const transport = createConfiguredFetch(options);
@@ -112,6 +116,12 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryResponse;
+    },
+    async narrate(body: NarrationRequest): Promise<NarrationResponse> {
+      // Retrieval + model generation can take longer than the 10 s default: use the agent client.
+      const response = await agentClient.POST("/api/narration", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationResponse;
     },
     async getProfile(): Promise<UserProfile> {
       const response = await client.GET("/api/profile");

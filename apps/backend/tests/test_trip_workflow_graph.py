@@ -212,6 +212,22 @@ class TripWorkflowGraphTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result.error.code, "conflict")
         self.assertEqual(planner.calls, [])
 
+    async def test_plan_without_trip_context_is_rejected(self) -> None:
+        planner = FakePlanner()
+        self.context = AuthenticatedRunContext(
+            user_id="user-a", trip_id=None, destination_id="da-lat"
+        )
+        self.trace = TraceRecorder(self.context, self._sink)
+
+        result = await create_trip_workflow(self.deps(planner=planner)).run(
+            "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()
+        )
+
+        self.assertEqual(result.status, "failed")
+        assert result.error is not None
+        self.assertEqual(result.error.code, "invalid_data")
+        self.assertEqual(planner.calls, [])
+
     async def test_plan_without_planner_is_unavailable(self) -> None:
         result = await create_trip_workflow(self.deps()).run(
             "plan", destination_id="da-lat", state_version=2, trip_state=ready_state()

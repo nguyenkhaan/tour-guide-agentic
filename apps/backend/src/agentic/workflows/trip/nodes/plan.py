@@ -14,8 +14,11 @@ def create_plan_node(deps: TripWorkflowDeps) -> TripNode:
         profile = trip_state.profile if trip_state is not None else None
         if profile is None or profile.route != "plan":
             return {"status": "failed", "error": ToolError("conflict", "plan")}
+        trip_id = deps.context.trip_id
+        if trip_id is None:
+            return {"status": "failed", "error": ToolError("invalid_data", "plan")}
         try:
-            result = await planner.plan(profile, trip_id=deps.context.trip_id)
+            result = await planner.plan(profile, trip_id=trip_id)
         except ToolError as error:
             return {"status": "failed", "error": error}
         return {"status": "completed", "planning": result}

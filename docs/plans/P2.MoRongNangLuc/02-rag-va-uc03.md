@@ -62,9 +62,9 @@
 **Agentic/LangGraph:**
 
 - [ ] Tạo narration graph gồm retrieval → generation → citation check → response/no-answer; các node dùng `retrieve_knowledge` và checker hiện có.
-- [ ] Yêu cầu model qua lớp LangChain multi-provider trả structured output gồm `language`, `answer`, `citations` và `insufficient_evidence`.
+- [ ] Yêu cầu model qua lớp LangChain multi-provider trả `language`, `answer` gồm các khẳng định với `text` và `chunk_ids`, cùng `insufficient_evidence`. Backend dựng `citations` từ các hit đã kiểm.
 - [ ] Chỉ cho model chọn citation từ `chunk_id` của lần retrieval hiện tại.
-- [ ] Kiểm `chunk_id`, `doc_id`, `section` và bằng chứng hỗ trợ từng khẳng định.
+- [ ] Kiểm `chunk_id` thuộc lượt retrieval, lấy `doc_id`, `section` và URL trực tiếp từ hit, rồi kiểm bằng chứng hỗ trợ từng khẳng định.
 - [ ] Nếu citation sai, checker lỗi hoặc bằng chứng không đủ, bỏ khẳng định hoặc trả thông báo thiếu thông tin.
 - [ ] Giữ tên riêng tiếng Việt có dấu và đáp ứng chế độ ngắn/chi tiết.
 - [ ] Với câu hỏi tình huống khẩn cấp, chỉ trả số/hotline từ nguồn chính thức và khuyến nghị liên hệ cơ quan phù hợp; không thay thế tư vấn y tế, pháp lý hoặc visa.

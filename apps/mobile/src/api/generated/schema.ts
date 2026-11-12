@@ -349,6 +349,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/narration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Narrate */
+        post: operations["narrate_api_narration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/proposals": {
         parameters: {
             query?: never;
@@ -777,6 +794,22 @@ export interface components {
             /** Total */
             total?: number | null;
         };
+        /** CitationResponse */
+        CitationResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Doc Id */
+            doc_id: string;
+            /** Quote */
+            quote: string;
+            /** Section */
+            section: string;
+            /**
+             * Source Url
+             * Format: uri
+             */
+            source_url: string;
+        };
         /** ComponentHealth */
         ComponentHealth: {
             /** Latency Ms */
@@ -1106,6 +1139,66 @@ export interface components {
              * Format: uuid
              */
             review_moderation_log_id: string;
+        };
+        /** NarrationProgress */
+        NarrationProgress: {
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "retrieving" | "generating" | "checking_citation" | "responding";
+        };
+        /** NarrationRequest */
+        NarrationRequest: {
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "vi" | "en";
+            /**
+             * Mode
+             * @default short
+             * @enum {string}
+             */
+            mode: "short" | "detailed";
+            /** Poi Id */
+            poi_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** NarrationResponse */
+        NarrationResponse: {
+            /** Answer */
+            answer: string | null;
+            /** Citations */
+            citations: components["schemas"]["CitationResponse"][];
+            /** Destination Id */
+            destination_id: string;
+            /** Insufficient Evidence */
+            insufficient_evidence: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "vi" | "en";
+            /** Progress */
+            progress: components["schemas"]["NarrationProgress"][];
+            /** Retryable */
+            retryable: boolean;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "insufficient_evidence" | "provider_unavailable";
         };
         /** OperatorProposalListResponse */
         OperatorProposalListResponse: {
@@ -3273,6 +3366,75 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    narrate_api_narration_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NarrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrationResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

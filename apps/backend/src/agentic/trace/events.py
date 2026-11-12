@@ -60,6 +60,9 @@ class TracePayload(BaseModel):
 
     provider: ProviderName | None = None
     model: ModelName | None = None
+    resolved_model: ModelName | None = None
+    model_revision: str | None = Field(default=None, min_length=1, max_length=128)
+    provider_request_id: str | None = Field(default=None, min_length=1, max_length=128)
     model_config_version: str | None = Field(
         default=None,
         min_length=1,
@@ -89,6 +92,7 @@ class TracePayload(BaseModel):
     decision: str | None = Field(default=None, min_length=1, max_length=64)
     rule: str | None = Field(default=None, min_length=1, max_length=128)
     violation_refs: tuple[str, ...] | None = None
+    citation_refs: tuple[str, ...] | None = None
 
     action: str | None = Field(default=None, min_length=1, max_length=64)
     state_version: int | None = Field(default=None, ge=1)

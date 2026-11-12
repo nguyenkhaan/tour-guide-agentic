@@ -158,3 +158,17 @@ test("maps validation and invalid token errors accurately", async () => {
     status: 401
   });
 });
+
+test("calls the narration endpoint through the generated client", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000, agentTimeoutMs: 2_000 });
+
+  await expect(api.narrate({
+    destination_id: "da-lat",
+    question: "When was Da Lat Railway Station built?",
+    language: "en",
+    mode: "short"
+  })).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+});
