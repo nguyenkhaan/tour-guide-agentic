@@ -1,6 +1,34 @@
 {
   "components": {
     "schemas": {
+      "AccessTokenResponse": {
+        "additionalProperties": false,
+        "description": "`/api/auth/refresh` result: only a new access token; the client keeps its refresh token.",
+        "properties": {
+          "access_token": {
+            "minLength": 1,
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token_type": {
+            "const": "bearer",
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_at"
+        ],
+        "title": "AccessTokenResponse",
+        "type": "object"
+      },
       "AgentSessionPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -246,6 +274,9 @@
             "title": "Display Name"
           },
           "email": {
+            "examples": [
+              "example@gmail.com"
+            ],
             "maxLength": 320,
             "minLength": 3,
             "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
@@ -273,11 +304,6 @@
             "title": "Role",
             "type": "string"
           },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          },
           "status": {
             "default": "active",
             "enum": [
@@ -296,7 +322,6 @@
           }
         },
         "required": [
-          "session_id",
           "email",
           "access_token",
           "refresh_token",
@@ -766,19 +791,10 @@
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
-          "device_label": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Device Label"
-          },
           "email": {
+            "examples": [
+              "example@gmail.com"
+            ],
             "maxLength": 320,
             "minLength": 3,
             "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
@@ -1330,6 +1346,9 @@
             "title": "Display Name"
           },
           "email": {
+            "examples": [
+              "example@gmail.com"
+            ],
             "maxLength": 320,
             "minLength": 3,
             "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
@@ -3776,7 +3795,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthTokenResponse"
+                  "$ref": "#/components/schemas/AccessTokenResponse"
                 }
               }
             },

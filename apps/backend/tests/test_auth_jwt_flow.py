@@ -1,22 +1,35 @@
-"""JWT issuance and authentication boundary checks without cloud access."""
+"""Stateless JWT issuance and authentication/authorization guards without cloud access."""
 
-import os
 import unittest
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, Mock, patch
-from uuid import uuid4
+from unittest.mock import AsyncMock, Mock
 
 import jwt
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from src.api.dtos.auth import LoginRequest, RegisterRequest
 from src.app import app
+from src.middlewares.auth_middleware import AuthenticatedUser
+from src.middlewares.role_middleware import role_middleware
 from src.models.audit_access_logs import AuditAccessLogModel
+from src.models.base_model import UserRole
 from src.models.user_sessions import UserSessionModel
 from src.models.users import UserModel
-from src.modules.auth.auth_service import AuthService, _hash_password, _verify_password
+from src.modules.auth.auth_service import (
+    AuthService,
+    _hash_password,
+    _verify_password,
+    decode_access_token,
+)
+from tests.auth_helpers import (
+    SYNTHETIC_ACCESS_MATERIAL,
+    SYNTHETIC_REFRESH_MATERIAL,
+    make_token,
+    use_synthetic_auth,
+)
 
-SYNTHETIC_JWT_KEY = "synthetic-jwt-key-for-auth-flow-tests-only-0001"
+ONE_MINUTE = timedelta(minutes=1)
 
 
 class _Result:
@@ -45,16 +58,33 @@ class _MemoryDb:
         pass
 
 
+class _ScalarResult:
+    def __init__(self, value):
+        self.value = value
+
+    def scalar_one_or_none(self):
+        return self.value
+
+    def scalar_one(self):
+        return self.value
+
+
+def _user(status: str = "active", role: str = "user") -> UserModel:
+    now = datetime.now(UTC)
+    return UserModel(
+        user_id="synthetic-user",
+        email="user@example.test",
+        password_hash=_hash_password("correct-password-123"),
+        role=role,
+        status=status,
+        created_at=now,
+        updated_at=now,
+    )
+
+
 class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self._previous_jwt_key = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
-
-    def tearDown(self):
-        if self._previous_jwt_key is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self._previous_jwt_key
+        use_synthetic_auth(self)
 
     async def test_login_rejects_wrong_password_and_inactive_user(self):
         now = datetime.now(UTC)
@@ -79,8 +109,6 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
             ]
         )
         db.commit = AsyncMock()
-        from fastapi import HTTPException
-
         with self.assertRaises(HTTPException) as wrong:
             await AuthService(db).login(
                 LoginRequest(email=user.email, password="wrong-password-123")
@@ -102,20 +130,10 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
         db = Mock()
         db.execute = AsyncMock(side_effect=[_ScalarResult(None), _ScalarResult(5)])
         db.commit = AsyncMock()
-        previous = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
-        from fastapi import HTTPException
-
-        try:
-            with self.assertRaises(HTTPException) as limit:
-                await AuthService(db).login(
-                    LoginRequest(email="user@example.test", password="example-password-123")
-                )
-        finally:
-            if previous is None:
-                os.environ.pop("JWT_SECRET", None)
-            else:
-                os.environ["JWT_SECRET"] = previous
+        with self.assertRaises(HTTPException) as limit:
+            await AuthService(db).login(
+                LoginRequest(email="user@example.test", password="example-password-123")
+            )
         self.assertEqual(limit.exception.status_code, 429)
         self.assertEqual(db.execute.await_count, 2)
         db.commit.assert_awaited_once()
@@ -146,6 +164,12 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
             LoginRequest(email=user.email, password="correct-password-123")
         )
         self.assertEqual(result.email, user.email)
+        self.assertEqual(
+            jwt.decode(result.access_token, SYNTHETIC_ACCESS_MATERIAL, algorithms=["HS256"])[
+                "role"
+            ],
+            "user",
+        )
         events = [call.args[0] for call in db.add.call_args_list]
         audit = next(item for item in events if isinstance(item, AuditAccessLogModel))
         self.assertEqual(audit.outcome, "allowed")
@@ -153,183 +177,162 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(user.email, str(audit.metadata_json) + str(audit.resource_id))
         db.commit.assert_awaited_once()
 
-    async def test_register_hashes_password_and_issues_scoped_jwt(self):
+    async def test_register_issues_access_and_refresh_jwt_with_separate_secrets(self):
         db = _MemoryDb()
-        previous = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
-        try:
-            response = await AuthService(db).register(
-                RegisterRequest(email="USER@example.test", password="example-password-123")
-            )
-        finally:
-            if previous is None:
-                os.environ.pop("JWT_SECRET", None)
-            else:
-                os.environ["JWT_SECRET"] = previous
+        response = await AuthService(db).register(
+            RegisterRequest(email="USER@example.test", password="example-password-123")
+        )
         user = next(item for item in db.added if isinstance(item, UserModel))
-        session = next(item for item in db.added if isinstance(item, UserSessionModel))
         self.assertEqual(user.email, "user@example.test")
-        self.assertNotEqual(user.password_hash, "example-password-123")
         self.assertTrue(_verify_password("example-password-123", user.password_hash))
         self.assertFalse(_verify_password("wrong-password", user.password_hash))
-        self.assertNotEqual(session.refresh_token_hash, response.refresh_token)
+        self.assertFalse(any(isinstance(item, UserSessionModel) for item in db.added))
         self.assertEqual(db.commits, 1)
-        claims = jwt.decode(response.access_token, SYNTHETIC_JWT_KEY, algorithms=["HS256"])
-        self.assertEqual(claims["sub"], user.user_id)
-        self.assertEqual(claims["sid"], str(session.session_id))
-        self.assertEqual(claims["type"], "access")
+
+        access = jwt.decode(response.access_token, SYNTHETIC_ACCESS_MATERIAL, algorithms=["HS256"])
+        refresh = jwt.decode(
+            response.refresh_token, SYNTHETIC_REFRESH_MATERIAL, algorithms=["HS256"]
+        )
+        self.assertEqual(access["sub"], user.user_id)
+        self.assertEqual(access["type"], "access")
+        self.assertEqual(access["role"], "user")
+        self.assertEqual(refresh["sub"], user.user_id)
+        self.assertEqual(refresh["type"], "refresh")
+        self.assertNotIn("role", refresh)
+        self.assertNotIn("sid", access)
+        self.assertTrue(access["jti"] and refresh["jti"])
+        self.assertNotEqual(access["jti"], refresh["jti"])
+        self.assertGreater(refresh["exp"], access["exp"])
         self.assertGreater(response.expires_at, datetime.now(UTC))
+        # Each token only verifies with its own secret.
+        with self.assertRaises(jwt.InvalidSignatureError):
+            jwt.decode(response.access_token, SYNTHETIC_REFRESH_MATERIAL, algorithms=["HS256"])
+        with self.assertRaises(jwt.InvalidSignatureError):
+            jwt.decode(response.refresh_token, SYNTHETIC_ACCESS_MATERIAL, algorithms=["HS256"])
 
-    async def test_refresh_rotates_session(self):
-        user = UserModel(
-            user_id="synthetic-user",
-            email="user@example.test",
-            password_hash="synthetic-hash-value-long-enough-for-model",
-            role="user",
-            status="active",
-            created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC),
-        )
-        session = UserSessionModel(
-            session_id=uuid4(),
-            user_id=user.user_id,
-            refresh_token_hash="a" * 64,
-            device_label=None,
-            created_at=datetime.now(UTC),
-            expires_at=datetime.now(UTC) + timedelta(days=1),
-        )
+    async def test_refresh_issues_only_a_new_access_token_with_current_role(self):
+        user = _user(role="operator")
         db = Mock()
-        db.execute = AsyncMock(
-            side_effect=[_ScalarResult(session), _ScalarResult(user), _ScalarResult(None)]
-        )
-        db.commit = AsyncMock()
-        previous = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
-        try:
-            rotated = await AuthService(db).refresh("synthetic-refresh-token")
-        finally:
-            if previous is None:
-                os.environ.pop("JWT_SECRET", None)
-            else:
-                os.environ["JWT_SECRET"] = previous
-        self.assertIsNotNone(session.revoked_at)
-        self.assertNotEqual(rotated.session_id, session.session_id)
-        self.assertEqual(db.commit.await_count, 1)
-        self.assertEqual(len(db.add.call_args_list), 1)
+        db.execute = AsyncMock(side_effect=[_ScalarResult(user)])
+        refresh_token = make_token(user.user_id, token_type="refresh")
 
-    async def test_replayed_refresh_token_revokes_active_sessions(self):
-        now = datetime.now(UTC)
-        session = UserSessionModel(
-            session_id=uuid4(),
-            user_id="synthetic-user",
-            refresh_token_hash="a" * 64,
-            device_label=None,
-            created_at=now - timedelta(days=1),
-            expires_at=now + timedelta(days=1),
-            revoked_at=now - timedelta(minutes=1),
-        )
+        rotated = await AuthService(db).refresh(refresh_token)
+
+        claims = decode_access_token(rotated.access_token)
+        self.assertEqual(claims.user_id, user.user_id)
+        self.assertEqual(claims.role, "operator")
+        self.assertNotIn("refresh_token", rotated.model_dump())
+        self.assertGreater(rotated.expires_at, datetime.now(UTC))
+        db.add.assert_not_called()
+
+    async def test_refresh_rejects_invalid_tokens_without_database_access(self):
         db = Mock()
-        db.execute = AsyncMock(side_effect=[_ScalarResult(session), _ScalarResult(None)])
-        db.commit = AsyncMock()
-        from fastapi import HTTPException
+        db.execute = AsyncMock()
+        bad_tokens = (
+            "not-a-jwt",
+            make_token("synthetic-user", "user"),  # access token, wrong type and secret
+            make_token("synthetic-user", token_type="refresh", secret=SYNTHETIC_ACCESS_MATERIAL),
+            make_token("synthetic-user", token_type="refresh", jti=None),
+            make_token("synthetic-user", token_type="refresh", lifetime=-ONE_MINUTE),
+        )
+        for token in bad_tokens:
+            with self.subTest(token=token[:12]):
+                with self.assertRaises(HTTPException) as error:
+                    await AuthService(db).refresh(token)
+                self.assertEqual(error.exception.status_code, 401)
+        db.execute.assert_not_awaited()
 
+    async def test_refresh_rejects_inactive_or_missing_user(self):
+        for user in (None, _user(status="banned")):
+            db = Mock()
+            db.execute = AsyncMock(side_effect=[_ScalarResult(user)])
+            with self.assertRaises(HTTPException) as error:
+                await AuthService(db).refresh(make_token("synthetic-user", token_type="refresh"))
+            self.assertEqual(error.exception.status_code, 401)
+
+    def test_logout_requires_the_callers_refresh_token(self):
+        AuthService.logout("synthetic-user", make_token("synthetic-user", token_type="refresh"))
         with self.assertRaises(HTTPException) as error:
-            await AuthService(db).refresh("synthetic-refresh-token")
+            AuthService.logout("other-user", make_token("synthetic-user", token_type="refresh"))
         self.assertEqual(error.exception.status_code, 401)
-        self.assertEqual(db.execute.await_count, 2)
-        db.commit.assert_awaited_once()
-
-
-class _ScalarResult:
-    def __init__(self, value):
-        self.value = value
-
-    def scalar_one_or_none(self):
-        return self.value
-
-    def scalar_one(self):
-        return self.value
 
 
 class AuthMiddlewareTests(unittest.TestCase):
+    def setUp(self):
+        use_synthetic_auth(self)
+        self.client = TestClient(app)
+
+    def _session(self, token: str):
+        return self.client.get("/api/auth/session", headers={"Authorization": f"Bearer {token}"})
+
     def test_login_openapi_documents_rate_limit_envelope(self):
-        with TestClient(app) as client:
-            responses = client.get("/openapi.json").json()["paths"]["/api/auth/login"]["post"][
-                "responses"
-            ]
+        responses = self.client.get("/openapi.json").json()["paths"]["/api/auth/login"]["post"][
+            "responses"
+        ]
         self.assertEqual(
             responses["429"]["content"]["application/json"]["schema"]["$ref"],
             "#/components/schemas/ErrorEnvelope",
         )
 
     def test_private_api_requires_bearer_and_public_routes_remain_public(self):
-        with TestClient(app) as client:
-            denied = client.get("/api/profile")
-            self.assertEqual(denied.status_code, 401)
-            self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
-            self.assertEqual(client.get("/api/health/liveness").status_code, 200)
-            self.assertNotEqual(client.post("/api/auth/register", json={}).status_code, 401)
+        denied = self.client.get("/api/profile")
+        self.assertEqual(denied.status_code, 401)
+        self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+        self.assertEqual(self.client.get("/api/health/liveness").status_code, 200)
+        self.assertNotEqual(self.client.post("/api/auth/register", json={}).status_code, 401)
+
+    def test_valid_access_token_is_accepted_without_database(self):
+        response = self._session(make_token("synthetic-user", "admin"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"user_id": "synthetic-user"})
+
+    def test_rejects_refresh_expired_unsigned_and_incomplete_tokens(self):
+        bad_tokens = {
+            "refresh": make_token("synthetic-user", token_type="refresh"),
+            "expired": make_token("synthetic-user", lifetime=-ONE_MINUTE),
+            "wrong-secret": make_token("synthetic-user", secret=SYNTHETIC_REFRESH_MATERIAL),
+            "no-jti": make_token("synthetic-user", jti=None),
+            "no-role": make_token("synthetic-user", role=None),
+            "unknown-role": make_token("synthetic-user", "superuser"),
+            "garbage": "invalid.jwt",
+        }
+        for name, token in bad_tokens.items():
+            with self.subTest(name):
+                response = self._session(token)
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.json()["detail"], "Authentication required")
 
     def test_invalid_jwt_cannot_reach_role_protected_route(self):
-        with TestClient(app) as client:
-            response = client.get(
-                "/api/admin/configs", headers={"Authorization": "Bearer invalid.jwt"}
-            )
-            self.assertEqual(response.status_code, 401)
-            self.assertEqual(response.json()["path"], "/api/admin/configs")
-
-    def test_revoked_session_jwt_is_rejected_before_route(self):
-        previous = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
-        now = datetime.now(UTC)
-        token = jwt.encode(
-            {
-                "sub": "synthetic-user",
-                "sid": str(uuid4()),
-                "type": "access",
-                "iat": now,
-                "exp": now + timedelta(minutes=5),
-            },
-            SYNTHETIC_JWT_KEY,
-            algorithm="HS256",
+        response = self.client.get(
+            "/api/admin/configs", headers={"Authorization": "Bearer invalid.jwt"}
         )
-        try:
-            with patch(
-                "src.app.get_engine",
-                return_value=_FakeEngine((now, now + timedelta(days=1), "active")),
-            ):
-                with TestClient(app) as client:
-                    response = client.get(
-                        "/api/auth/session", headers={"Authorization": f"Bearer {token}"}
-                    )
-        finally:
-            if previous is None:
-                os.environ.pop("JWT_SECRET", None)
-            else:
-                os.environ["JWT_SECRET"] = previous
         self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["path"], "/api/admin/configs")
+
+    def test_role_protected_route_returns_403_for_disallowed_role(self):
+        for role in ("user", "operator"):
+            with self.subTest(role=role):
+                response = self.client.get(
+                    "/api/admin/configs",
+                    headers={"Authorization": f"Bearer {make_token('u', role)}"},
+                )
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()["detail"], "Insufficient permissions")
 
 
-class _FakeEngine:
-    def __init__(self, row):
-        self.row = row
+class RoleMiddlewareTests(unittest.IsolatedAsyncioTestCase):
+    async def test_allows_any_of_several_roles(self):
+        guard = role_middleware(UserRole.ADMIN, UserRole.OPERATOR)
+        for role in ("admin", "operator"):
+            user = AuthenticatedUser(user_id="u", role=role, jti="j")
+            self.assertIs(await guard(user), user)
+        with self.assertRaises(HTTPException) as denied:
+            await guard(AuthenticatedUser(user_id="u", role="user", jti="j"))
+        self.assertEqual(denied.exception.status_code, 403)
 
-    def connect(self):
-        return _FakeConnection(self.row)
-
-
-class _FakeConnection:
-    def __init__(self, row):
-        self.row = row
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *_args):
-        return None
-
-    async def execute(self, _statement):
-        return self
-
-    def one_or_none(self):
-        return self.row
+    def test_rejects_empty_or_unknown_roles_at_definition(self):
+        with self.assertRaises(ValueError):
+            role_middleware()
+        with self.assertRaises(ValueError):
+            role_middleware("superuser")
+        self.assertIsNotNone(role_middleware("admin", "operator"))

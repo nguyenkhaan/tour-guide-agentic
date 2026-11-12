@@ -1,6 +1,5 @@
 import base64
 import json
-import os
 import unittest
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -9,7 +8,6 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-import jwt
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -31,8 +29,8 @@ from src.modules.conversation.conversation_dto import (
     UpdateAgentSessionRequest,
 )
 from src.modules.conversation.conversation_service import ConversationService
+from tests.auth_helpers import make_access_token, use_synthetic_auth
 
-SYNTHETIC_JWT_KEY = "test-only-secret-with-at-least-32-bytes"
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 MOBILE_ROOT = BACKEND_ROOT.parent / "mobile"
 
@@ -358,8 +356,7 @@ class ConversationDtoAndOpenApiTests(unittest.TestCase):
 
 class ConversationApiHttpTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.prev_jwt = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_KEY
+        use_synthetic_auth(self)
         self.fake_db = _InMemoryConversationAsyncSession()
 
         async def _override_get_db() -> AsyncIterator[Any]:
@@ -376,13 +373,9 @@ class ConversationApiHttpTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         app.dependency_overrides.pop(get_db, None)
-        if self.prev_jwt is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self.prev_jwt
 
     def _headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode({"sub": subject}, SYNTHETIC_JWT_KEY, algorithm="HS256")
+        token = make_access_token(subject)
         return {"Authorization": f"Bearer {token}"}
 
     def test_all_conversation_endpoints_require_authentication(self) -> None:

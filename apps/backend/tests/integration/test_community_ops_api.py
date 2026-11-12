@@ -7,7 +7,6 @@ from unittest.mock import patch
 from uuid import UUID
 
 import httpx
-import jwt
 from sqlalchemy import select, text
 
 from src.app import app
@@ -18,12 +17,16 @@ from src.models.place_reviews import PlaceReviewModel
 from src.models.review_moderation_logs import ReviewModerationLogModel
 from src.models.review_reports import ReviewReportModel
 from src.models.system_configs import SystemConfigModel
+from tests.auth_helpers import (
+    SYNTHETIC_ACCESS_MATERIAL,
+    SYNTHETIC_REFRESH_MATERIAL,
+    make_access_token,
+    make_token,
+)
 from tests.integration.base import (
     SYNTHETIC_PASSWORD_HASH,
     IsolatedSupabaseIntegrationTestCase,
 )
-
-SYNTHETIC_JWT_MATERIAL = "synthetic-jwt-material-for-isolated-tests-only"
 
 COMMUNITY_OPS_TABLES = (
     "review_reports",
@@ -35,6 +38,9 @@ COMMUNITY_OPS_TABLES = (
 )
 
 
+ROLE_BY_USER = {"operator-a": "operator", "admin-a": "admin"}
+
+
 class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
     async def asyncSetUp(self) -> None:
         await super().asyncSetUp()
@@ -44,7 +50,11 @@ class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             await conn.execute(text(f"TRUNCATE TABLE {qualified} RESTART IDENTITY CASCADE;"))
             await conn.commit()
 
-        settings = replace(get_settings(), jwt_secret=SYNTHETIC_JWT_MATERIAL)
+        settings = replace(
+            get_settings(),
+            access_secret=SYNTHETIC_ACCESS_MATERIAL,
+            refresh_secret=SYNTHETIC_REFRESH_MATERIAL,
+        )
         self.settings_patch = patch(
             "src.modules.auth.auth_service.get_settings", return_value=settings
         )
@@ -92,20 +102,18 @@ class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             await session.commit()
 
     def headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode(
-            {"sub": subject}, SYNTHETIC_JWT_MATERIAL, algorithm=get_settings().jwt_algorithm
-        )
-        return {"Authorization": f"Bearer {token}"}
+        return {
+            "Authorization": f"Bearer {make_access_token(subject, ROLE_BY_USER.get(subject, 'user'))}"
+        }
 
     async def test_reviews_reports_and_moderation_persisted_in_postgres(self) -> None:
         await self.seed_role_users()
         assert self.test_sessionmaker is not None
 
-        # Inactive user rejected
+        # Stateless JWT: an inactive user cannot obtain new tokens through refresh.
         disabled_resp = await self.client.post(
-            "/api/reviews",
-            headers=self.headers("disabled-a"),
-            json={"destination_id": "da-lat", "poi_id": "da-lat:poi:001", "body": "Blocked"},
+            "/api/auth/refresh",
+            json={"refresh_token": make_token("disabled-a", token_type="refresh")},
         )
         self.assertEqual(disabled_resp.status_code, 401)
 

@@ -22,8 +22,9 @@ apps/backend/
 │   ├── api/
 │   │   ├── routes/              # HTTP routes (/api prefix): health, destinations
 │   │   └── dtos/                # Pydantic request/response DTOs
+│   ├── middlewares/             # auth_middleware (access JWT → AuthenticatedUser), role_middleware(*roles)
 │   ├── modules/
-│   │   ├── auth/                # self-managed auth: router, service, dependencies, DTOs; JWT sub → user_id
+│   │   ├── auth/                # self-managed stateless JWT auth: router, service, dependency, DTOs; JWT sub → user_id
 │   │   └── mocks/               # mock weather/booking router + fixture registry for fault injection and evals
 │   ├── models/                  # SQLAlchemy mappings (classes end in Model)
 │   ├── services/                # deterministic business services (DestinationRegistry, retention)
@@ -47,7 +48,7 @@ apps/backend/
 - `src/modules/` contains application business modules. Each module has exactly four files: `<module>_service.py` (a class that implements business rules), `<module>_dto.py` (request DTO classes), `<module>_router.py` (the FastAPI `APIRouter`), and `<module>_dependency.py` (dependency-injection providers). Keep module-specific code inside its module rather than scattering it across shared folders.
 - Name DTOs explicitly (`CreateTripRequest`, `TripProfileResponse`); persistence classes end in `Model`. Never return a SQLAlchemy model from an endpoint.
 - `get_db()` opens and closes one session per request. Never share a global session or hold a transaction open while waiting for user input or a LangGraph interrupt.
-- FastAPI owns registration, login, refresh/logout, JWT issuance and verification. Supabase is PostgreSQL only; never use Supabase Auth or `auth.uid()` as identity.
+- FastAPI owns registration, login, refresh/logout, JWT issuance and verification. Auth is stateless: access tokens are signed with `ACCESS_SECRET`, refresh tokens with `REFRESH_SECRET`, both carry `jti`; no server-side session lookup. Supabase is PostgreSQL only; never use Supabase Auth or `auth.uid()` as identity.
 - Schema changes are new migration pairs (`.sql` + `.down.sql`); never edit an applied migration. Shared schema/DTO changes are reviewed by the shared-contract owner and the affected UC owner (D-10).
 
 ## 3. Agentic rules (`src/agentic/`)
@@ -64,7 +65,8 @@ apps/backend/
 
 ## 4. Authentication and data isolation
 
-- Get `user_id` only from the auth dependency in `src/modules/auth/` (validated JWT `sub`) and pass it into services and `AuthenticatedRunContext`; DTOs never carry an owner field.
+- Get `user_id` only from `auth_middleware` (`src/middlewares/auth_middleware.py`, validated access JWT `sub`) and pass it into services and `AuthenticatedRunContext`; DTOs never carry an owner field.
+- Protect role-restricted routes with `Depends(role_middleware(UserRole.ADMIN, UserRole.OPERATOR, ...))`; it allows the request when the JWT `role` claim matches at least one listed role, otherwise `403`.
 - Validate `destination_id` through `DestinationRegistry` and include it in every query, RAG filter, cache key, trace and eval record. Apply owner filters to every state, memory, trace and approval operation.
 - Use versioned state updates, transactions and idempotency keys for writes. On tool failure, keep the previous state.
 
@@ -72,7 +74,7 @@ apps/backend/
 
 - Allowed callers: only this backend calls Supabase, the model provider, Gemini embeddings, Qdrant, Open-Meteo and openrouteservice. HTTP tools use the endpoint allowlist in `src/agentic/tools/shared/http_client.py`, a 10-second timeout and at most one transient retry, with error codes `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`.
 - Send only public licensed data or redacted inputs to the model provider, embedding API and Qdrant: no personal data, precise coordinates, health data, tokens or private memory.
-- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `OPENROUTESERVICE_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
+- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ACCESS_SECRET`, `REFRESH_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `OPENROUTESERVICE_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
 
 ## 6. Commands
 

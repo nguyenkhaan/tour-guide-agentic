@@ -6,8 +6,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 
 from src.error_models import ErrorEnvelope
-from src.models.users import UserModel
-from src.modules.auth.auth_service import get_current_user, require_role
+from src.middlewares.auth_middleware import AuthenticatedUser, CurrentUser
+from src.middlewares.role_middleware import role_middleware
+from src.models.base_model import UserRole
 from src.modules.operations.operations_dependency import get_operations_service
 from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
@@ -43,7 +44,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 )
 async def create_operator_proposal(
     body: CreateOperatorProposalRequest,
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[OperationsService, Depends(get_operations_service)],
 ) -> OperatorProposalResponse:
     return await service.create_proposal(body, current_user.user_id)
@@ -56,13 +57,14 @@ async def create_operator_proposal(
     responses=ERROR_RESPONSES,
 )
 async def list_operator_proposals(
-    current_user: Annotated[UserModel, Depends(get_current_user)],
+    current_user: CurrentUser,
     service: Annotated[OperationsService, Depends(get_operations_service)],
     status_filter: Annotated[OperatorProposalStatusType | None, Query(alias="status")] = None,
     destination_id: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
 ) -> OperatorProposalListResponse:
     return await service.list_proposals(
-        current_user,
+        user_id=current_user.user_id,
+        role=current_user.role,
         status_filter=status_filter,
         destination_id=destination_id,
     )
@@ -77,7 +79,9 @@ async def list_operator_proposals(
 async def review_operator_proposal(
     proposal_id: UUID,
     body: ReviewOperatorProposalRequest,
-    current_user: Annotated[UserModel, Depends(require_role("operator", "admin"))],
+    current_user: Annotated[
+        AuthenticatedUser, Depends(role_middleware(UserRole.OPERATOR, UserRole.ADMIN))
+    ],
     service: Annotated[OperationsService, Depends(get_operations_service)],
 ) -> OperatorProposalResponse:
     return await service.review_proposal(proposal_id, body, current_user.user_id)
@@ -90,7 +94,7 @@ async def review_operator_proposal(
     responses=ERROR_RESPONSES,
 )
 async def list_system_configs(
-    _admin_user: Annotated[UserModel, Depends(require_role("admin"))],
+    _admin_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
     service: Annotated[OperationsService, Depends(get_operations_service)],
 ) -> SystemConfigListResponse:
     return await service.list_configs()
@@ -105,7 +109,7 @@ async def list_system_configs(
 async def upsert_system_config(
     config_key: str,
     body: SystemConfigUpsertRequest,
-    admin_user: Annotated[UserModel, Depends(require_role("admin"))],
+    admin_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
     service: Annotated[OperationsService, Depends(get_operations_service)],
 ) -> SystemConfigResponse:
     return await service.upsert_config(config_key, body, admin_user.user_id)
@@ -118,7 +122,7 @@ async def upsert_system_config(
     responses=ERROR_RESPONSES,
 )
 async def list_audit_access_logs(
-    _admin_user: Annotated[UserModel, Depends(require_role("admin"))],
+    _admin_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
     service: Annotated[OperationsService, Depends(get_operations_service)],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,

@@ -8,7 +8,8 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    jwt_secret: str | None
+    access_secret: str | None
+    refresh_secret: str | None
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
@@ -90,7 +91,9 @@ APP_ENV: str = get_env_var(
     "APP_ENV",
     get_env_var("ENVIRONMENT", "development"),
 )
-JWT_SECRET: str | None = os.getenv("JWT_SECRET")
+# JWT: access and refresh tokens are signed with separate secrets.
+ACCESS_SECRET: str | None = os.getenv("ACCESS_SECRET") or None
+REFRESH_SECRET: str | None = os.getenv("REFRESH_SECRET") or None
 JWT_ALGORITHM: str = get_env_var("JWT_ALGORITHM", "HS256")
 # CORS
 CORS_ALLOWED_ORIGINS: tuple[str, ...] = get_csv_env(
@@ -148,7 +151,8 @@ SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
 
 def get_settings() -> Settings:
     return Settings(
-        jwt_secret=os.getenv("JWT_SECRET"),
+        access_secret=os.getenv("ACCESS_SECRET") or None,
+        refresh_secret=os.getenv("REFRESH_SECRET") or None,
         jwt_algorithm=get_env_var("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=get_csv_env(
             "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"

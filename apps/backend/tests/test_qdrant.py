@@ -30,7 +30,8 @@ class QdrantSettingsTestCase(unittest.TestCase):
 class QdrantClientTestCase(unittest.TestCase):
     def test_get_qdrant_client_raises_when_unconfigured(self) -> None:
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -44,7 +45,8 @@ class QdrantClientTestCase(unittest.TestCase):
     @patch("src.core.qdrant.QdrantClient")
     def test_get_qdrant_client_success(self, mock_client_cls: MagicMock) -> None:
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -79,7 +81,8 @@ class QdrantClientTestCase(unittest.TestCase):
         )
         redacted_value = "custom-known-key"
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,

@@ -8,6 +8,7 @@ from src.api.dtos.agent_session import (
     verify_agent_session_binding,
 )
 from src.api.dtos.auth import (
+    AccessTokenResponse,
     AuthTokenResponse,
     LoginRequest,
     LogoutRequest,
@@ -93,6 +94,7 @@ from src.api.dtos.trip_profile_response import (
 )
 
 __all__ = [
+    "AccessTokenResponse",
     "AgentSessionListResponse",
     "AgentSessionPageResponse",
     "AgentSessionResponse",

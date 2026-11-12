@@ -1,7 +1,7 @@
 """JWT auth over HTTP against the isolated Supabase test schema."""
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest.mock import patch
 
 import httpx
@@ -10,9 +10,8 @@ from sqlalchemy import text
 
 from src.app import app
 from src.core.setting import get_settings
+from tests.auth_helpers import SYNTHETIC_ACCESS_MATERIAL, SYNTHETIC_REFRESH_MATERIAL, make_token
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
-
-TEST_JWT_SECRET = "synthetic-jwt-key-for-isolated-auth-api-tests-only"
 
 
 class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
@@ -23,10 +22,13 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             await self._verify_schema_safety(conn)
             await conn.execute(text("TRUNCATE TABLE integration_test.audit_access_logs"))
             await conn.commit()
-        settings = replace(get_settings(), jwt_secret=TEST_JWT_SECRET, app_env="production")
+        settings = replace(
+            get_settings(),
+            access_secret=SYNTHETIC_ACCESS_MATERIAL,
+            refresh_secret=SYNTHETIC_REFRESH_MATERIAL,
+            app_env="production",
+        )
         self.patches = [
-            patch("src.app.get_settings", return_value=settings),
-            patch("src.app.get_engine", return_value=self.test_engine),
             patch("src.modules.auth.auth_service.get_settings", return_value=settings),
         ]
         for item in self.patches:
@@ -53,15 +55,18 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
-    async def test_register_login_refresh_logout_and_replay(self) -> None:
+    async def test_register_login_refresh_logout_are_stateless(self) -> None:
         registered = await self.register("jwt-a@example.test")
         headers = self.headers(registered["access_token"])
         session = await self.client.get("/api/auth/session", headers=headers)
         self.assertEqual(session.status_code, 200, session.text)
-        self.assertEqual(
-            session.json()["user_id"],
-            jwt.decode(registered["access_token"], TEST_JWT_SECRET, algorithms=["HS256"])["sub"],
+        access = jwt.decode(
+            registered["access_token"], SYNTHETIC_ACCESS_MATERIAL, algorithms=["HS256"]
         )
+        self.assertEqual(session.json()["user_id"], access["sub"])
+        self.assertEqual(access["role"], "user")
+        self.assertTrue(access["jti"])
+        self.assertNotIn("session_id", registered)
 
         wrong = await self.client.post(
             "/api/auth/login",
@@ -79,38 +84,45 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         )
         self.assertEqual(refreshed.status_code, 200, refreshed.text)
         rotated = refreshed.json()
-        self.assertNotEqual(rotated["refresh_token"], logged_in["refresh_token"])
-        self.assertEqual(
-            (
-                await self.client.get(
-                    "/api/auth/session", headers=self.headers(logged_in["access_token"])
-                )
-            ).status_code,
-            401,
-        )
-        logout = await self.client.post(
-            "/api/auth/logout",
-            headers=headers,
-            json={"refresh_token": registered["refresh_token"]},
-        )
-        self.assertEqual(logout.status_code, 204, logout.text)
-        self.assertEqual(
-            (await self.client.get("/api/auth/session", headers=headers)).status_code, 401
-        )
-        replay = await self.client.post(
-            "/api/auth/refresh", json={"refresh_token": logged_in["refresh_token"]}
-        )
-        self.assertEqual(replay.status_code, 401)
+        self.assertNotIn("refresh_token", rotated)
         self.assertEqual(
             (
                 await self.client.get(
                     "/api/auth/session", headers=self.headers(rotated["access_token"])
                 )
             ).status_code,
+            200,
+        )
+        # An access token cannot be used as a refresh token and vice versa.
+        self.assertEqual(
+            (
+                await self.client.post(
+                    "/api/auth/refresh", json={"refresh_token": logged_in["access_token"]}
+                )
+            ).status_code,
             401,
         )
+        self.assertEqual(
+            (
+                await self.client.get(
+                    "/api/auth/session", headers=self.headers(logged_in["refresh_token"])
+                )
+            ).status_code,
+            401,
+        )
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as db:
+            stored = (await db.execute(text("SELECT count(*) FROM user_sessions"))).scalar_one()
+        self.assertEqual(stored, 0)
 
-    async def test_role_status_owner_expiry_and_legacy_token(self) -> None:
+        logout = await self.client.post(
+            "/api/auth/logout",
+            headers=headers,
+            json={"refresh_token": registered["refresh_token"]},
+        )
+        self.assertEqual(logout.status_code, 204, logout.text)
+
+    async def test_role_owner_expiry_and_inactive_refresh(self) -> None:
         user_a = await self.register("jwt-a@example.test")
         user_b = await self.register("jwt-b@example.test")
         a_headers = self.headers(user_a["access_token"])
@@ -130,13 +142,11 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             (await self.client.get("/api/admin/configs", headers=a_headers)).status_code, 403
         )
 
-        a_id = jwt.decode(user_a["access_token"], TEST_JWT_SECRET, algorithms=["HS256"])["sub"]
-        legacy = jwt.encode({"sub": a_id}, TEST_JWT_SECRET, algorithm="HS256")
-        expired = jwt.encode(
-            {"sub": a_id, "exp": datetime.now(UTC) - timedelta(seconds=1)},
-            TEST_JWT_SECRET,
-            algorithm="HS256",
-        )
+        a_id = jwt.decode(user_a["access_token"], SYNTHETIC_ACCESS_MATERIAL, algorithms=["HS256"])[
+            "sub"
+        ]
+        legacy = jwt.encode({"sub": a_id}, SYNTHETIC_ACCESS_MATERIAL, algorithm="HS256")
+        expired = make_token(a_id, lifetime=-timedelta(seconds=1))
         for token in (legacy, expired, "malformed.jwt"):
             response = await self.client.get("/api/profile", headers=self.headers(token))
             self.assertEqual(response.status_code, 401)
@@ -149,9 +159,10 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                 {"uid": a_id},
             )
             await db.commit()
-        self.assertEqual(
-            (await self.client.get("/api/profile", headers=a_headers)).status_code, 401
+        disabled_refresh = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": user_a["refresh_token"]}
         )
+        self.assertEqual(disabled_refresh.status_code, 401)
         self.assertEqual(
             (await self.client.get("/api/profile", headers=b_headers)).status_code, 200
         )

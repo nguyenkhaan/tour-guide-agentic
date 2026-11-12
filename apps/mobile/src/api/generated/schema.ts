@@ -594,6 +594,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccessTokenResponse
+         * @description `/api/auth/refresh` result: only a new access token; the client keeps its refresh token.
+         */
+        AccessTokenResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+        };
         /** AgentSessionPageResponse */
         AgentSessionPageResponse: {
             /**
@@ -687,7 +706,10 @@ export interface components {
             access_token: string;
             /** Display Name */
             display_name?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /**
              * Expires At
@@ -702,11 +724,6 @@ export interface components {
              * @enum {string}
              */
             role: "user" | "operator" | "admin";
-            /**
-             * Session Id
-             * Format: uuid
-             */
-            session_id: string;
             /**
              * Status
              * @default active
@@ -866,9 +883,10 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
-            /** Device Label */
-            device_label?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /** Password */
             password: string;
@@ -1091,7 +1109,10 @@ export interface components {
         RegisterRequest: {
             /** Display Name */
             display_name?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /** Locale */
             locale?: ("vi" | "en") | null;
@@ -2360,7 +2381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthTokenResponse"];
+                    "application/json": components["schemas"]["AccessTokenResponse"];
                 };
             };
             /** @description Unauthorized */

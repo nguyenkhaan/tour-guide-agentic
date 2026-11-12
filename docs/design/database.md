@@ -30,7 +30,7 @@
    - `trip_states`: TTL **30 ngày** kể từ `updated_at`. Khi người dùng xóa chuyến đi trên ứng dụng: đánh dấu soft-delete (`deleted_at = NOW()`) để ẩn ngay lập tức khỏi mọi truy vấn, đồng thời xóa các `trace_events` gắn với chuyến đi đó để không lưu lại payload cá nhân; sau đó job định kỳ hard-delete bản ghi chuyến đi.
    - `memory_items`: TTL **90 ngày** đối với sở thích thông thường (`sensitivity = 'normal'`); **30 ngày** đối với dữ liệu nhạy cảm (`sensitivity = 'sensitive'`, bắt buộc có `consent_at`). Nếu người dùng từ chối consent, dữ liệu nhạy cảm chỉ dùng tạm trong phiên (in-memory), không ghi xuống DB.
    - `approval_records`: Hiệu lực ngắn hạn (**10 phút** cho trạng thái `pending`), chỉ dùng một lần duy nhất (`single-use`). Các bản ghi đã dùng/thu hồi (`consumed`, `revoked`) giữ tối đa **30 ngày** để đối soát hoặc xóa cascade theo chuyến đi.
-   - `user_sessions`: không có TTL riêng; hàm purge xóa session có `expires_at < NOW()` (kể cả session đã revoke, được giữ tới khi hết hạn để phát hiện refresh-token reuse). Các bảng application khác (`agent_sessions`, `messages`, `media_files`, …) chưa có quyết định retention nên **không** bị purge tự động.
+   - `user_sessions`: từ 2026-11-12 auth dùng JWT stateless (D-18) nên backend không còn ghi bảng này; bảng và hàm purge (`expires_at < NOW()`) được giữ nguyên cho dữ liệu cũ cho tới khi có migration được duyệt. Các bảng application khác (`agent_sessions`, `messages`, `media_files`, …) chưa có quyết định retention nên **không** bị purge tự động.
    - `trace_events`: TTL **14 ngày**. Toàn bộ PII, tọa độ chính xác của người dùng, dữ liệu sức khỏe, approval token thô và secret phải được che mờ (redacted) hoặc làm thô tới mức thành phố trước khi `INSERT`.
 
 ---
@@ -42,7 +42,7 @@
 | Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
 | --- | --- | --- | --- |
 | `users` | P1.3; `0005/0006` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
-| `user_sessions` | P1.3; `0005/0006` | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn; revoked giữ tới hạn |
+| `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
 | `agent_sessions` | P1.3; `0005` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
 | `messages` | P1.3; `0005/0006` | FK owner → users và FK ghép `(agent_session_id,user_id)` → session; destination qua session | Chưa có TTL |

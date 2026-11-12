@@ -25,7 +25,7 @@ cp .env.example .env
 Các biến quan trọng:
 - `DATABASE_URL`: Connection string Supabase Postgres (session mode port 5432 hoặc pooler mode port 6543 với `?pgbouncer=true`).
 - `TEST_DATABASE_URL`: Connection string cô lập trỏ tới schema `integration_test` (mật khẩu `app_test_role` dùng chung cho cả nhóm; `scripts/setup_test_db.py` chỉ sinh mới khi chưa có giá trị hoặc khi chạy với `--rotate-password`).
-- `JWT_SECRET`: Chuỗi bí mật ngẫu nhiên tối thiểu 32 ký tự dùng để ký và xác thực JWT.
+- `ACCESS_SECRET` và `REFRESH_SECRET`: Hai chuỗi bí mật ngẫu nhiên khác nhau, mỗi chuỗi tối thiểu 32 ký tự, lần lượt dùng để ký/xác thực access token và refresh token JWT.
 - `QDRANT_URL` và `QDRANT_API_KEY`: Thông tin kết nối Qdrant Cloud Free cluster.
 
 > **Lưu ý bảo mật:** File `.env` không bao giờ được commit vào Git. Script `scripts/check-secrets.sh` sẽ từ chối bất kỳ commit nào chứa `.env` hoặc API key.

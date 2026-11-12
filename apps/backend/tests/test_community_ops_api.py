@@ -2,7 +2,6 @@
 
 import copy
 import operator
-import os
 import unittest
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -11,7 +10,6 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import httpx
-import jwt
 from fastapi import HTTPException
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
@@ -22,16 +20,18 @@ from sqlalchemy.sql.functions import FunctionElement
 
 from src.app import app
 from src.db import get_db
+from src.middlewares.auth_middleware import AuthenticatedUser
+from src.middlewares.role_middleware import role_middleware
 from src.models.audit_access_logs import AuditAccessLogModel
+from src.models.base_model import UserRole
 from src.models.operator_proposals import OperatorProposalModel
 from src.models.place_reviews import PlaceReviewModel
 from src.models.review_moderation_logs import ReviewModerationLogModel
 from src.models.review_reports import ReviewReportModel
 from src.models.system_configs import SystemConfigModel
 from src.models.users import UserModel
-from src.modules.auth.auth_service import get_current_user_role, require_role
+from tests.auth_helpers import make_access_token, use_synthetic_auth
 
-SYNTHETIC_JWT_SECRET = "test-only-secret-with-at-least-32-bytes"
 SYNTHETIC_PASSWORD_HASH = "synthetic-password-hash-" + "0" * 40
 
 
@@ -343,8 +343,7 @@ class InMemoryAsyncSession:
 
 class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        self._prev_jwt_secret = os.environ.get("JWT_SECRET")
-        os.environ["JWT_SECRET"] = SYNTHETIC_JWT_SECRET
+        use_synthetic_auth(self)
         self.db = InMemoryDatabase()
         self.db.seed_user("user-123", role="user", status="active")
         self.db.seed_user("user-456", role="user", status="active")
@@ -373,15 +372,12 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self) -> None:
         await self.client.aclose()
         app.dependency_overrides.pop(get_db, None)
-        if self._prev_jwt_secret is None:
-            os.environ.pop("JWT_SECRET", None)
-        else:
-            os.environ["JWT_SECRET"] = self._prev_jwt_secret
 
-    @staticmethod
-    def auth_headers(subject: str) -> dict[str, str]:
-        token = jwt.encode({"sub": subject}, SYNTHETIC_JWT_SECRET, algorithm="HS256")
-        return {"Authorization": f"Bearer {token}"}
+    def auth_headers(self, subject: str) -> dict[str, str]:
+        """Sign a token carrying the seeded user's role, as login would."""
+        users = {row["user_id"]: row for row in self.db.tables[UserModel]}
+        role = users[subject]["role"] if subject in users else "user"
+        return {"Authorization": f"Bearer {make_access_token(subject, role)}"}
 
     @staticmethod
     def assert_error_envelope(response: httpx.Response, expected_path: str) -> dict[str, Any]:
@@ -396,7 +392,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
     # Authentication & RBAC Dependencies
     # ------------------------------------------------------------------
 
-    async def test_auth_and_inactive_user_enforcement(self) -> None:
+    async def test_auth_middleware_rejects_missing_invalid_and_refresh_tokens(self) -> None:
         unauth = await self.client.post(
             "/api/reviews",
             json={"destination_id": "da-lat", "poi_id": "da-lat:poi:001", "body": "Nice"},
@@ -404,58 +400,42 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(unauth.status_code, 401)
         self.assert_error_envelope(unauth, "/api/reviews")
 
-        bad_jwt = await self.client.post(
-            "/api/reviews",
-            headers={"Authorization": "Bearer not-a-valid-jwt"},
-            json={"destination_id": "da-lat", "poi_id": "da-lat:poi:001", "body": "Nice"},
+        bad_tokens = (
+            "not-a-valid-jwt",
+            make_access_token("user-123", token_type="refresh"),
+            make_access_token("user-123", secret="wrong-signing-material-for-tests-only-00"),
+            make_access_token("user-123", jti=None),
         )
-        self.assertEqual(bad_jwt.status_code, 401)
-
-        ghost = await self.client.post(
-            "/api/reviews",
-            headers=self.auth_headers("non-existent-user"),
-            json={"destination_id": "da-lat", "poi_id": "da-lat:poi:001", "body": "Nice"},
-        )
-        self.assertEqual(ghost.status_code, 401)
-
-        for inactive_uid in ("disabled-user", "banned-user"):
+        for token in bad_tokens:
             resp = await self.client.post(
                 "/api/reviews",
-                headers=self.auth_headers(inactive_uid),
+                headers={"Authorization": f"Bearer {token}"},
                 json={"destination_id": "da-lat", "poi_id": "da-lat:poi:001", "body": "Nice"},
             )
             self.assertEqual(resp.status_code, 401)
-            self.assertEqual(resp.json()["detail"], "User account is inactive")
+            self.assert_error_envelope(resp, "/api/reviews")
 
-    async def test_role_helpers_validate_arguments_and_roles(self) -> None:
+    async def test_role_middleware_validates_arguments_and_allows_any_listed_role(self) -> None:
         with self.assertRaises(ValueError):
-            require_role()
+            role_middleware()
         with self.assertRaises(ValueError):
-            require_role("superuser")  # type: ignore[arg-type]
+            role_middleware("superuser")
 
-        active_user = UserModel(
-            user_id="u",
-            email="u@example.test",
-            password_hash=SYNTHETIC_PASSWORD_HASH,
-            role="operator",
-            status="active",
-            created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC),
-        )
-        self.assertEqual(await get_current_user_role(active_user), "operator")
-
-        bad_role_user = UserModel(
-            user_id="u2",
-            email="u2@example.test",
-            password_hash=SYNTHETIC_PASSWORD_HASH,
-            role="unknown_role",
-            status="active",
-            created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC),
-        )
+        guard = role_middleware(UserRole.ADMIN, UserRole.OPERATOR)
+        for role in ("admin", "operator"):
+            user = AuthenticatedUser(user_id="u", role=role, jti="j")
+            self.assertIs(await guard(user), user)
         with self.assertRaises(HTTPException) as exc:
-            await get_current_user_role(bad_role_user)
+            await guard(AuthenticatedUser(user_id="u", role="user", jti="j"))
         self.assertEqual(exc.exception.status_code, 403)
+
+        # The JWT role claim is authoritative: a user token for an admin account is denied.
+        resp = await self.client.get(
+            "/api/admin/configs",
+            headers={"Authorization": f"Bearer {make_access_token('admin-1', 'user')}"},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assert_error_envelope(resp, "/api/admin/configs")
 
     # ------------------------------------------------------------------
     # AC 1: Place Reviews CRUD & Ownership Isolation

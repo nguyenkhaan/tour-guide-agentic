@@ -345,12 +345,22 @@ class TripProfileDtoTests(unittest.TestCase):
         login_req = LoginRequest(
             email="traveler@example.com",
             password="StrongPassword123!",
-            device_label="iPhone 16",
+        )
+        with self.assertRaises(ValidationError):
+            LoginRequest.model_validate(
+                {
+                    "email": "traveler@example.com",
+                    "password": "StrongPassword123!",
+                    "device_label": "iPhone 16",
+                }
+            )
+        self.assertEqual(
+            LoginRequest.model_json_schema()["properties"]["email"]["examples"],
+            ["example@gmail.com"],
         )
         refresh_req = RefreshTokenRequest(refresh_token=SYNTHETIC_REFRESH_VALUE)
         logout_req = LogoutRequest(refresh_token=SYNTHETIC_REFRESH_VALUE)
         auth_resp = AuthTokenResponse(
-            session_id=session_id,
             email="traveler@example.com",
             display_name="Nguyễn Văn A",
             access_token=SYNTHETIC_ACCESS_VALUE,

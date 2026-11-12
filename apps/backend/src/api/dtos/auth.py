@@ -1,6 +1,5 @@
 from datetime import datetime
 from typing import Annotated, Literal
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -10,7 +9,12 @@ UserRole = Literal["user", "operator", "admin"]
 UserStatus = Literal["active", "disabled", "banned"]
 EmailStrPattern = Annotated[
     str,
-    Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+    Field(
+        min_length=3,
+        max_length=320,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        examples=["example@gmail.com"],
+    ),
 ]
 PlainPassword = Annotated[str, Field(min_length=8, max_length=256)]
 RawRefreshToken = Annotated[str, Field(min_length=16, max_length=512)]
@@ -37,14 +41,11 @@ class LoginRequest(BaseModel):
 
     email: EmailStrPattern
     password: PlainPassword
-    device_label: str | None = Field(default=None, max_length=128)
 
-    @field_validator("password", "device_label")
+    @field_validator("password")
     @classmethod
-    def validate_text_fields(cls, value: str | None, info) -> str | None:
-        if value is not None:
-            validate_non_blank(value, info.field_name)
-        return value
+    def validate_password(cls, value: str) -> str:
+        return validate_non_blank(value, "password")
 
 
 class RefreshTokenRequest(BaseModel):
@@ -72,7 +73,6 @@ class LogoutRequest(BaseModel):
 class AuthTokenResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    session_id: UUID
     email: EmailStrPattern
     display_name: str | None = None
     role: UserRole = "user"
@@ -86,3 +86,22 @@ class AuthTokenResponse(BaseModel):
     @classmethod
     def validate_tokens(cls, value: str, info) -> str:
         return validate_non_blank(value, info.field_name)
+
+
+class AccessTokenResponse(BaseModel):
+    """`/api/auth/refresh` result: only a new access token; the client keeps its refresh token."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    access_token: str = Field(min_length=1)
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+
+    @field_validator("access_token")
+    @classmethod
+    def validate_access_token(cls, value: str) -> str:
+        return validate_non_blank(value, "access_token")
+
+
+class SessionResponse(BaseModel):
+    user_id: str
