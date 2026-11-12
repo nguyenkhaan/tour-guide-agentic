@@ -40,12 +40,15 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
   const configuredFetch: ConfiguredFetch = async (input, init) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const headers = new Headers(init?.headers);
+    const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
     const token = options.getAccessToken?.();
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     try {
-      return await fetch(input, { ...init, headers, signal: controller.signal });
+      // openapi-fetch gives us a Request with JSON headers and body already attached. Preserve
+      // both while adding the cancellation signal and optional Authorization header.
+      const request = new Request(input, { ...init, headers, signal: controller.signal });
+      return await fetch(request);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         throw new ApiClientError("unavailable", "Máy chủ phản hồi quá lâu");

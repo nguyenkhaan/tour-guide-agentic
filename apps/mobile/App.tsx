@@ -4,6 +4,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
+import { AuthNavigator } from "./src/features/auth/AuthNavigator";
+import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
@@ -21,10 +23,16 @@ export default function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <TripDraftProvider><TripNavigator /></TripDraftProvider>
+        <AuthProvider><AppNavigator /></AuthProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
   );
+}
+
+function AppNavigator() {
+  const { authStatus } = useAuth();
+  if (authStatus === "anonymous") return <AuthNavigator />;
+  return <TripDraftProvider><TripNavigator /></TripDraftProvider>;
 }
 
 function TripNavigator() {

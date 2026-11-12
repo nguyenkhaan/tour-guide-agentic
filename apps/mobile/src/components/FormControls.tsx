@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
 import { styles } from "./FormControls.styles";
@@ -10,16 +11,32 @@ type TextFieldProps = TextInputProps & {
   error?: string;
 };
 
-export function TextField({ label, hint, error, ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, secureTextEntry, ...inputProps }: TextFieldProps) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isPasswordField = secureTextEntry === true;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={tokens.color.muted}
-        style={[styles.input, inputProps.multiline && styles.multiline, error && styles.inputError]}
-        {...inputProps}
-      />
+      <View style={[styles.inputContainer, error && styles.inputError]}>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={tokens.color.muted}
+          secureTextEntry={isPasswordField ? !passwordVisible : secureTextEntry}
+          style={[styles.input, isPasswordField && styles.passwordInput, inputProps.multiline && styles.multiline]}
+          {...inputProps}
+        />
+        {isPasswordField ? (
+          <Pressable
+            accessibilityLabel={passwordVisible ? "Ẩn mật khẩu" : "Hiển thị mật khẩu"}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setPasswordVisible((visible) => !visible)}
+            style={styles.passwordToggle}
+          >
+            {passwordVisible ? <EyeOff color={tokens.color.muted} size={21} /> : <Eye color={tokens.color.muted} size={21} />}
+          </Pressable>
+        ) : null}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
