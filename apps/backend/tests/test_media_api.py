@@ -334,6 +334,7 @@ class MediaApiHttpTests(unittest.TestCase):
 
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_storage_service, None)
+
     def _headers(self, subject: str) -> dict[str, str]:
         token = make_access_token(subject)
         return {"Authorization": f"Bearer {token}"}
