@@ -154,8 +154,8 @@ class FoundationGateAC1AuthProfileConversationApiTests(unittest.TestCase):
             "getAgentSession",
             "updateAgentSession",
             "deleteAgentSession",
-            "listMessages",
-            "createMessage",
+            "listSessionMessages",
+            "createSessionMessage",
         )
         for method in required_methods:
             self.assertIn(f"{method}(", content, f"tourGuideApi must export method {method}")

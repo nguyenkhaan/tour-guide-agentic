@@ -1611,3 +1611,76 @@ class OutputStructureAndEdgeCaseTests(unittest.TestCase):
         for violation in mixed_result.violations:
             self.assertTrue(violation.rule)
             self.assertTrue(violation.message)
+
+
+class TravelLegVerificationTests(unittest.TestCase):
+    @staticmethod
+    def _two_slot_itinerary(second: SlotDTO) -> ItineraryDTO:
+        return ItineraryDTO(
+            destination_id="da-lat",
+            days=(
+                DayPlanDTO(
+                    day_number=1,
+                    date=date(2026, 11, 16),
+                    slots=(
+                        _make_slot("slot-1", start_time=time(9, 0), end_time=time(11, 0)),
+                        second,
+                    ),
+                ),
+            ),
+        )
+
+    def test_unverified_travel_leg_warns_and_skips_gap_check(self) -> None:
+        second = _make_slot(
+            "slot-2", poi_id="da-lat:poi:003", start_time=time(11, 0), end_time=time(12, 0)
+        ).model_copy(update={"travel_minutes_from_prev": None, "travel_status": "unverified"})
+
+        result = ItineraryValidator().validate(self._two_slot_itinerary(second))
+        rules = _rules(result)
+
+        self.assertIn("travel_time_unverified", rules)
+        self.assertNotIn("insufficient_travel_time", rules)
+        unverified = [v for v in result.violations if v.rule == "travel_time_unverified"]
+        self.assertEqual(unverified[0].severity, "warning")
+        self.assertEqual(unverified[0].slot_ref, "slot-2")
+
+    def test_driving_leg_does_not_count_as_unverified_walking(self) -> None:
+        second = _make_slot(
+            "slot-2",
+            poi_id="da-lat:poi:003",
+            start_time=time(11, 30),
+            end_time=time(12, 30),
+            travel_minutes_from_prev=15,
+            walking_distance_m_from_prev=None,
+        ).model_copy(update={"travel_mode": "driving-car"})
+
+        result = ItineraryValidator().validate(self._two_slot_itinerary(second))
+
+        self.assertNotIn("walking_distance_unverified", _rules(result))
+        self.assertEqual(result.summary.unverified_walking_legs, 0)
+
+    def test_slot_accepts_nullable_travel_fields(self) -> None:
+        slot = SlotDTO.model_validate(
+            {
+                "slot_id": "d1-s2",
+                "poi_id": "da-lat:poi:003",
+                "poi_name": "Dinh III Bảo Đại",
+                "destination_id": "da-lat",
+                "start_time": "11:00",
+                "end_time": "12:00",
+                "travel_minutes_from_prev": None,
+                "travel_status": "unverified",
+                "travel_mode": "foot-walking",
+            }
+        )
+
+        self.assertIsNone(slot.travel_minutes_from_prev)
+        self.assertEqual(slot.poi_name, "Dinh III Bảo Đại")
+
+
+class SlotTravelInvariantTests(unittest.TestCase):
+    def test_missing_travel_minutes_cannot_be_marked_verified(self) -> None:
+        with self.assertRaises(ValidationError):
+            _make_slot("slot-2").model_copy(update={}).model_validate(
+                {**_make_slot("slot-2").model_dump(), "travel_minutes_from_prev": None}
+            )

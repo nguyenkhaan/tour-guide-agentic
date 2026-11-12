@@ -24,7 +24,7 @@
 ### 2.1. AC 1: Mobile Client Typed Wrapper & OpenAPI Zero-Drift
 - **File triển khai:** `apps/mobile/src/api/client/tourGuideApi.ts`, `apps/mobile/src/api/client/http.ts`.
 - **Nội dung:**
-  - Cung cấp đủ 15 typed wrapper methods phủ toàn bộ hợp đồng API hiện hữu: `getLiveness`, `getSession`, `register`, `login`, `refresh`, `logout`, `getProfile`, `updateProfile`, `listAgentSessions`, `createAgentSession`, `getAgentSession`, `updateAgentSession`, `deleteAgentSession`, `listMessages`, `createMessage`.
+  - Cung cấp đủ 15 typed wrapper methods phủ toàn bộ hợp đồng API hiện hữu: `getLiveness`, `getSession`, `register`, `login`, `refresh`, `logout`, `getProfile`, `updateProfile`, `listAgentSessions`, `createAgentSession`, `getAgentSession`, `updateAgentSession`, `deleteAgentSession`, `listSessionMessages`, `createSessionMessage`.
   - Toàn bộ types tham chiếu trực tiếp từ `apps/mobile/src/api/generated/schema.ts`, không sử dụng bất kỳ interface song song nào.
   - Sửa `createConfiguredFetch` trong `http.ts` để giữ nguyên headers (đặc biệt là `Content-Type: application/json`) khi `input` là instance của `Request`.
 - **Lệnh kiểm tra:**

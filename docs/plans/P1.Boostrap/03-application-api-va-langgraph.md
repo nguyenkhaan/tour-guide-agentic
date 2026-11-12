@@ -117,12 +117,14 @@ apps/backend/src/agentic/
 
 > Bằng chứng PS1.3.5: `apps/backend/src/agentic/`; graph tests `tests/test_intake_agent.py`, `tests/test_trip_workflow_graph.py`, `tests/test_trip_workflow_service.py`, `tests/test_trip_profile_workflow.py`, `tests/test_trip_workflow_limits.py`.
 
+> Tiến độ 12/11/2026 (D-21): `AuthenticatedRunContext`, service gọi graph `trip` với context đã xác thực và session theo request đã có cho lệnh `intake` và `plan`; mobile đã gọi `POST/PATCH /api/trips` qua generated client. Checklist chưa tick vì chưa chạy E2E đầy đủ.
+
 ## PS1.3.6 — Mobile/API integration foundation
 
-- [ ] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.
-- [ ] Tạo navigation guard dựa trên auth session từ FastAPI; không kết nối Supabase trực tiếp.
-- [ ] Tích hợp register/login/logout/refresh và xử lý token expiry/retry mà không ghi token vào log.
-- [ ] Tạo màn hình profile và danh sách hội thoại tối thiểu bằng generated client.
+- [x] Sinh lại TypeScript client sau khi auth/profile/session contracts được khóa.
+- [x] Tạo navigation guard dựa trên auth session từ FastAPI; không kết nối Supabase trực tiếp.
+- [x] Tích hợp register/login/logout/refresh và xử lý token expiry/retry mà không ghi token vào log.
+- [x] Tạo màn hình profile và danh sách hội thoại tối thiểu bằng generated client.
 - [ ] Giữ luồng UC-01 đang có; chỉ thay adapter gọi API nếu generated contract yêu cầu và không đổi UI behavior đã kiểm.
 - [ ] Chạy E2E register → login → tạo agent session → UC-01 → reload session; user B không đọc session/trip của A.
 - [ ] Thêm component/integration test cho `401`, refresh success/failure, empty conversation, archived session và backend unavailable.

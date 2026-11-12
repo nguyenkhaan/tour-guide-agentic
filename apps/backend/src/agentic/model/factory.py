@@ -9,6 +9,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from src.agentic.model.config import AgentModelConfig
 from src.agentic.model.contract import Output, StructuredRunnable
+from src.agentic.model.structured_output import strict_json_schema
 from src.agentic.model.token_counter import LangChainTokenCounter
 from src.agentic.runtime.errors import map_model_error
 
@@ -87,9 +88,13 @@ class LangChainModelFactory:
     def structured(self, schema: type[Output]) -> StructuredRunnable:
         chat = self._chat_model()
         options: dict[str, Any] = {"include_raw": True}
+        target: type[Output] | dict[str, Any] = schema
         if self._config.provider in STRICT_JSON_SCHEMA_PROVIDERS:
+            # Strict mode rejects Pydantic defaults/optional keys; parse_structured_output
+            # validates the returned dict against the Pydantic schema afterwards.
+            target = strict_json_schema(schema)
             options.update(method="json_schema", strict=True)
-        runnable = chat.with_structured_output(schema, **options)
+        runnable = chat.with_structured_output(target, **options)
         return with_transient_retry(
             runnable,
             max_retries=self._config.max_retries,

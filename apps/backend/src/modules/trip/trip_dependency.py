@@ -4,6 +4,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
+from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
 
 
@@ -12,3 +13,12 @@ def get_trip_service(session: Annotated[AsyncSession, Depends(get_db)]) -> TripS
 
 
 TripServiceDep = Annotated[TripService, Depends(get_trip_service)]
+
+
+def get_trip_planning_service(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> TripPlanningService:
+    return TripPlanningService(session)
+
+
+TripPlanningServiceDep = Annotated[TripPlanningService, Depends(get_trip_planning_service)]

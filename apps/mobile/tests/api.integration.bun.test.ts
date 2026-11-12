@@ -121,7 +121,7 @@ test("maps unauthenticated profile and conversation requests to 401 unauthorized
     message: "Authentication required"
   });
 
-  await expect(api.listMessages("00000000-0000-0000-0000-000000000000")).rejects.toMatchObject({
+  await expect(api.listSessionMessages("00000000-0000-0000-0000-000000000000")).rejects.toMatchObject({
     kind: "unauthorized",
     status: 401,
     message: "Authentication required"
@@ -145,18 +145,14 @@ test("maps validation and invalid token errors accurately", async () => {
   const badRt = ["invalid", "jwt", "payload", "123"].join("-");
 
   await expect(
-    api.refresh({
-      refresh_token: badRt
-    })
+    api.refresh(badRt)
   ).rejects.toMatchObject({
     kind: "unauthorized",
     status: 401
   });
 
   await expect(
-    api.logout({
-      refresh_token: badRt
-    })
+    api.logout(badRt)
   ).rejects.toMatchObject({
     kind: "unauthorized",
     status: 401

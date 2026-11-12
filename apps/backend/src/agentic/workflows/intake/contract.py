@@ -11,6 +11,7 @@ from src.api.dtos.trip_profile import (
     BudgetVnd,
     InterestCategory,
     NonEmptyStr,
+    TransportMode,
     TripLanguage,
     TripPace,
     TripProfile,
@@ -47,6 +48,7 @@ class TripProfileExtraction(BaseModel):
     budget_vnd: BudgetVnd = Field(default_factory=BudgetVnd)
     interests: list[InterestCategory] = Field(default_factory=list)
     pace: TripPace | None = None
+    transport: TransportMode | None = None
     language: TripLanguage | None = None
     hard_constraints: list[NonEmptyStr] = Field(default_factory=list)
 

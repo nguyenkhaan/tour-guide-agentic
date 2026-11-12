@@ -2,11 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import { ApiClientError } from "../src/api/client/errors";
-import { createTourGuideApi, type StatusApi } from "../src/api/client/tourGuideApi";
+import { createTourGuideApi, type StatusApi, type TourGuideApi } from "../src/api/client/tourGuideApi";
 import { getApiBaseUrl } from "../src/config/environment";
 import { StatusScreen } from "../src/features/status/StatusScreen";
 
-function buildMockApi(overrides: Partial<StatusApi> = {}): StatusApi {
+function buildMockApi(overrides: Partial<StatusApi> = {}): StatusApi & Partial<TourGuideApi> {
   return {
     getLiveness: jest.fn().mockResolvedValue({ status: "ok", message: "Cloudian 💙 Cloud" }),
     getSession: jest.fn().mockResolvedValue({ user_id: "local-test-user" }),
@@ -75,12 +75,12 @@ function buildMockApi(overrides: Partial<StatusApi> = {}): StatusApi {
       updated_at: "2026-01-02T00:00:00Z"
     }),
     deleteAgentSession: jest.fn().mockResolvedValue(undefined),
-    listMessages: jest.fn().mockResolvedValue({
+    listSessionMessages: jest.fn().mockResolvedValue({
       items: [],
       next_cursor: null,
       total: 0
     }),
-    createMessage: jest.fn().mockResolvedValue({
+    createSessionMessage: jest.fn().mockResolvedValue({
       message_id: "msg-1",
       agent_session_id: "session-1",
       role: "user",
@@ -291,10 +291,10 @@ describe("createTourGuideApi Client Wrapper", () => {
     });
     expect(loggedIn.access_token).toBe("at-2");
 
-    const refreshed = await api.refresh({ refresh_token: "rt-2" });
+    const refreshed = await api.refresh("rt-2");
     expect(refreshed.access_token).toBe("at-3");
 
-    await expect(api.logout({ refresh_token: "rt-2" })).resolves.toBeUndefined();
+    await expect(api.logout("rt-2")).resolves.toBeUndefined();
 
     const profile = await api.getProfile();
     expect(profile.display_name).toBe("User");
@@ -308,7 +308,7 @@ describe("createTourGuideApi Client Wrapper", () => {
     const session = await api.getAgentSession("s-1");
     expect(session.agent_session_id).toBe("s-1");
 
-    const message = await api.createMessage("s-1", { content: "Hello", role: "user" });
+    const message = await api.createSessionMessage("s-1", "Hello");
     expect(message.message_id).toBe("m-1");
   });
 

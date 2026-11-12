@@ -4,6 +4,7 @@ export type ApiErrorKind =
   | "conflict"
   | "unavailable"
   | "server"
+  | "cancelled"
   | "unexpected";
 
 export class ApiClientError extends Error {

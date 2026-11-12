@@ -29,8 +29,10 @@ from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps  #
 from src.agentic.workflows.trip.graph import create_trip_workflow  # noqa: E402
 from src.api.dtos.trip_profile import BudgetVnd  # noqa: E402
 from src.app import app  # noqa: E402
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
 from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry  # noqa: E402
 from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter  # noqa: E402
+from src.services.destination_registry import DestinationRegistry  # noqa: E402
 
 UC01_FIXTURE_EXTRACTIONS: dict[str, TripProfileExtraction] = {
     "uc01-da-lat-nature-v1": TripProfileExtraction(
@@ -297,8 +299,19 @@ def execute(case: dict[str, Any]) -> dict[str, Any]:
     if case["case_id"].startswith("uc01-"):
         return asyncio.run(_execute_uc01(case))
 
+    if case["input"]["operation"] == "restriction":
+        result = asyncio.run(
+            CheckRestrictedAreaTool(DestinationRegistry())(
+                case["destination_id"], case["input"]["poi_id"]
+            )
+        )
+        return {
+            "destination_id": result.destination_id,
+            "tool_status": result.status,
+            "matched_count": len(result.matched_areas),
+        }
     if case["input"]["operation"] != "weather":
-        raise ValueError("The minimal runner currently supports weather cases and uc01 cases only")
+        raise ValueError("Unsupported eval operation")
     with TestClient(app) as client:
         response = client.get(
             "/mock/weather/forecast",

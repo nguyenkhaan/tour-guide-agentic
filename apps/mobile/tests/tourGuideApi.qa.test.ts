@@ -8,7 +8,7 @@ describe("Independent QA: tourGuideApi Client & Error Handling Suite", () => {
     global.fetch = originalFetch;
   });
 
-  it("verifies all remaining methods: updateAgentSession, deleteAgentSession, listMessages", async () => {
+  it("verifies all remaining methods: updateAgentSession, deleteAgentSession, listSessionMessages", async () => {
     const mockResponses: Record<string, { status: number; body?: unknown }> = {
       "/api/agent-sessions/session-xyz": {
         status: 200,
@@ -82,8 +82,8 @@ describe("Independent QA: tourGuideApi Client & Error Handling Suite", () => {
     // Test deleteAgentSession
     await expect(api.deleteAgentSession("session-xyz")).resolves.toBeUndefined();
 
-    // Test listMessages with query parameters
-    const messages = await api.listMessages("session-xyz", { limit: 10, cursor: "cur-1" });
+    // Test listSessionMessages with query parameters
+    const messages = await api.listSessionMessages("session-xyz", { limit: 10, cursor: "cur-1" });
     expect(capturedUrl).toContain("limit=10");
     expect(capturedUrl).toContain("cursor=cur-1");
     expect(messages.items?.length).toBe(1);

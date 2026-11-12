@@ -3,11 +3,14 @@ import { ApiClientError, type ApiErrorKind } from "./errors";
 
 type ErrorEnvelope = { detail?: unknown };
 export type AuthTokenProvider = () => string | undefined;
+export type AccessTokenRefresher = () => Promise<boolean>;
 
 export type HttpClientOptions = {
   baseUrl?: string;
   timeoutMs?: number;
+  agentTimeoutMs?: number;
   getAccessToken?: AuthTokenProvider;
+  refreshAccessToken?: AccessTokenRefresher;
 };
 
 export type ConfiguredFetch = (
@@ -19,6 +22,12 @@ function detailFrom(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return undefined;
   const detail = (value as ErrorEnvelope).detail;
   return typeof detail === "string" ? detail : undefined;
+}
+
+function shouldRefreshAfterUnauthorized(request: Request, hasAccessToken: boolean): boolean {
+  if (!hasAccessToken) return false;
+  const path = new URL(request.url).pathname;
+  return !["/api/auth/login", "/api/auth/register", "/api/auth/refresh"].includes(path);
 }
 
 export function errorKindForStatus(status: number): ApiErrorKind {
@@ -40,22 +49,39 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
   const configuredFetch: ConfiguredFetch = async (input, init) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
-    if (input instanceof Request && init?.headers) {
-      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
-    }
-    const token = options.getAccessToken?.();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const sourceRequest = new Request(input, init);
+    // A caller-supplied signal (e.g. the "Hủy" button) cancels the request; report it as cancelled.
+    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    const cancelByCaller = () => controller.abort();
+    if (callerSignal?.aborted) controller.abort();
+    callerSignal?.addEventListener("abort", cancelByCaller);
+
+    const requestWithCurrentAccessToken = () => {
+      const headers = new Headers(sourceRequest.headers);
+      const token = options.getAccessToken?.();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      return { request: new Request(sourceRequest.clone(), { headers, signal: controller.signal }), token };
+    };
 
     try {
-      return await fetch(input, { ...init, headers, signal: controller.signal });
+      const firstAttempt = requestWithCurrentAccessToken();
+      const response = await fetch(firstAttempt.request);
+      if (response.status !== 401 || !shouldRefreshAfterUnauthorized(firstAttempt.request, Boolean(firstAttempt.token))) {
+        return response;
+      }
+
+      const refreshed = await options.refreshAccessToken?.();
+      if (!refreshed) return response;
+      return await fetch(requestWithCurrentAccessToken().request);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
+        if (callerSignal?.aborted) throw new ApiClientError("cancelled", "Đã hủy yêu cầu");
         throw new ApiClientError("unavailable", "Máy chủ phản hồi quá lâu");
       }
       throw new ApiClientError("unavailable", "Không thể kết nối máy chủ");
     } finally {
       clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", cancelByCaller);
     }
   };
 
