@@ -78,14 +78,12 @@ const sampleTrips: TripResponse[] = [
   }
 ];
 
-function createPlansApi(overrides: Partial<PlansApi> = {}): jest.Mocked<PlansApi> {
+function createPlansApi(overrides: Partial<jest.Mocked<PlansApi>> = {}): jest.Mocked<PlansApi> {
   return {
-    listTrips: jest.fn<Promise<TripListResponse>, []>().mockResolvedValue({ items: [] }),
-    getDestinations: jest
-      .fn<Promise<DestinationCatalog>, []>()
-      .mockResolvedValue(sampleDestinations),
-    getProfile: jest.fn<Promise<UserProfile>, []>().mockResolvedValue(sampleProfile),
-    updateProfile: jest.fn().mockImplementation(async (body) => ({
+    listTrips: jest.fn<ReturnType<PlansApi["listTrips"]>, Parameters<PlansApi["listTrips"]>>().mockResolvedValue({ items: [] }),
+    getDestinations: jest.fn<ReturnType<PlansApi["getDestinations"]>, Parameters<PlansApi["getDestinations"]>>().mockResolvedValue(sampleDestinations),
+    getProfile: jest.fn<ReturnType<PlansApi["getProfile"]>, Parameters<PlansApi["getProfile"]>>().mockResolvedValue(sampleProfile),
+    updateProfile: jest.fn<ReturnType<PlansApi["updateProfile"]>, Parameters<PlansApi["updateProfile"]>>().mockImplementation(async (body) => ({
       ...sampleProfile,
       default_budget_vnd:
         body.default_budget_vnd !== undefined
@@ -123,8 +121,10 @@ function createFullApiMock(plansApi: jest.Mocked<PlansApi>): jest.Mocked<TourGui
     getProfile: plansApi.getProfile,
     updateProfile: plansApi.updateProfile,
     listAgentSessions: jest.fn(),
+    getAgentSession: jest.fn(),
     createAgentSession: jest.fn(),
     updateAgentSession: jest.fn(),
+    deleteAgentSession: jest.fn(),
     listSessionMessages: jest.fn(),
     createSessionMessage: jest.fn()
   };
