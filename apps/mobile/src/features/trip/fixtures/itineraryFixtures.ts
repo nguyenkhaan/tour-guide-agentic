@@ -594,6 +594,557 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         }
       }
     }
+  },
+  "nha-trang": {
+    valid: {
+      trip_id: "3a4b5c6d-7e8f-9a0b-4c5d-6e7f8a9b0c1d",
+      run_id: "run-valid-nha-trang-001",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "valid",
+      planner_rounds: 2,
+      weather_status: {
+        "2026-11-15": "available",
+        "2026-11-16": "available",
+        "2026-11-17": "available"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:002",
+                poi_name: "Viện Hải dương học Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "10:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 40000,
+                cost_source: "https://vi.wikipedia.org/wiki/Vi%E1%BB%87n_H%E1%BA%A3i_d%C6%B0%C6%A1ng_h%E1%BB%8Dc",
+                price_status: "verified",
+                is_outdoor: false,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Khám phá hơn 20.000 mẫu vật sinh vật biển và bộ xương cá voi."
+              },
+              {
+                slot_id: "nt-slot-day1-2",
+                poi_id: "nha-trang:poi:009",
+                poi_name: "Chùa Long Sơn",
+                destination_id: "nha-trang",
+                start_time: "11:00:00",
+                end_time: "12:30:00",
+                travel_minutes_from_prev: 16,
+                walking_distance_m_from_prev: 1200,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "https://vi.wikipedia.org/wiki/Ch%C3%B9a_Long_S%C6%A1n_%28Nha_Trang%29",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Chiêm bái tượng Kim Thân Phật Tổ trên đỉnh đồi Trại Thủy."
+              },
+              {
+                slot_id: "nt-slot-day1-3",
+                poi_id: "nha-trang:poi:010",
+                poi_name: "Tháp Trầm Hương",
+                destination_id: "nha-trang",
+                start_time: "15:00:00",
+                end_time: "16:30:00",
+                travel_minutes_from_prev: 12,
+                walking_distance_m_from_prev: 900,
+                travel_mode: "foot-walking",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 06:00-22:00",
+                opening_hours_status: "verified",
+                note: "Điểm check-in biểu tượng bên quảng trường biển Nha Trang."
+              }
+            ]
+          },
+          {
+            day_number: 2,
+            date: "2026-11-16",
+            slots: [
+              {
+                slot_id: "nt-slot-day2-1",
+                poi_id: "nha-trang:poi:001",
+                poi_name: "Tháp Bà Ponagar",
+                destination_id: "nha-trang",
+                start_time: "08:00:00",
+                end_time: "10:00:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: null,
+                cost_source: null,
+                price_status: "unverified",
+                is_outdoor: true,
+                opening_hours: null,
+                opening_hours_status: "unverified",
+                note: "Quần thể đền tháp Chăm Pa cổ kính nhìn ra sông Cái."
+              },
+              {
+                slot_id: "nt-slot-day2-2",
+                poi_id: "nha-trang:poi:005",
+                poi_name: "Hòn Chồng",
+                destination_id: "nha-trang",
+                start_time: "10:30:00",
+                end_time: "12:00:00",
+                travel_minutes_from_prev: 10,
+                walking_distance_m_from_prev: 850,
+                travel_mode: "foot-walking",
+                travel_status: "verified",
+                cost_vnd: null,
+                cost_source: null,
+                price_status: "unverified",
+                is_outdoor: true,
+                opening_hours: null,
+                opening_hours_status: "unverified",
+                note: "Quần thể đá tự nhiên ven biển nổi tiếng tại Nha Trang."
+              }
+            ]
+          },
+          {
+            day_number: 3,
+            date: "2026-11-17",
+            slots: [
+              {
+                slot_id: "nt-slot-day3-1",
+                poi_id: "nha-trang:poi:011",
+                poi_name: "Bãi biển Trần Phú — bãi biển Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "07:30:00",
+                end_time: "09:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "foot-walking",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: null,
+                opening_hours_status: "unverified",
+                note: "Dạo bộ đón bình minh trên bãi biển trung tâm."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: true,
+        status: "valid",
+        violations: [],
+        summary: {
+          total_cost_vnd: 40000,
+          has_incomplete_budget: false,
+          total_activity_minutes: { "1": 300, "2": 210, "3": 120 },
+          total_walking_distance_m: { "1": 2100, "2": 850, "3": 0 },
+          unverified_walking_legs: 0
+        }
+      }
+    },
+    violations: {
+      trip_id: "4b5c6d7e-8f9a-0b1c-5d6e-7f8a9b0c1d2e",
+      run_id: "run-violations-nha-trang-002",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "invalid",
+      planner_rounds: 3,
+      weather_status: {
+        "2026-11-15": "available"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:002",
+                poi_name: "Viện Hải dương học Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "11:00:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 40000,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: false,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Tham quan Viện Hải dương học."
+              },
+              {
+                slot_id: "nt-slot-day1-2",
+                poi_id: "nha-trang:poi:009",
+                poi_name: "Chùa Long Sơn",
+                destination_id: "nha-trang",
+                start_time: "19:00:00",
+                end_time: "20:30:00",
+                travel_minutes_from_prev: 20,
+                walking_distance_m_from_prev: 1500,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Chùa Long Sơn đóng cửa lúc 18:00."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: false,
+        status: "invalid",
+        violations: [
+          {
+            rule: "outside_opening_hours",
+            severity: "error",
+            slot_ref: "nt-slot-day1-2",
+            message: "Chùa Long Sơn đóng cửa lúc 18:00 (khung giờ xếp 19:00 - 20:30).",
+            suggestion: "Chuyển lịch tham quan Chùa Long Sơn sang buổi sáng."
+          }
+        ],
+        summary: {
+          total_cost_vnd: 40000,
+          has_incomplete_budget: false,
+          total_activity_minutes: { "1": 240 },
+          total_walking_distance_m: { "1": 1500 },
+          unverified_walking_legs: 0
+        }
+      }
+    },
+    null_prices: {
+      trip_id: "5c6d7e8f-9a0b-1c2d-6e7f-8a9b0c1d2e3f",
+      run_id: "run-nullprices-nha-trang-003",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "warning",
+      planner_rounds: 2,
+      weather_status: {
+        "2026-11-15": "available"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:001",
+                poi_name: "Tháp Bà Ponagar",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "10:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: null,
+                cost_source: null,
+                price_status: "unverified",
+                is_outdoor: true,
+                opening_hours: null,
+                opening_hours_status: "unverified",
+                note: "Giá vé và giờ mở cửa chưa được xác minh."
+              },
+              {
+                slot_id: "nt-slot-day1-2",
+                poi_id: "nha-trang:poi:009",
+                poi_name: "Chùa Long Sơn",
+                destination_id: "nha-trang",
+                start_time: "11:00:00",
+                end_time: "12:30:00",
+                travel_minutes_from_prev: 14,
+                walking_distance_m_from_prev: 1100,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Miễn phí vé vào."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: true,
+        status: "warning",
+        violations: [
+          {
+            rule: "RULE_INCOMPLETE_BUDGET",
+            severity: "warning",
+            slot_ref: "nt-slot-day1-1",
+            message: "Một số điểm tham quan tại Nha Trang chưa xác minh giá vé thực tế.",
+            suggestion: "Chuẩn bị thêm ngân sách dự phòng khi tham quan."
+          }
+        ],
+        summary: {
+          total_cost_vnd: 0,
+          has_incomplete_budget: true,
+          total_activity_minutes: { "1": 210 },
+          total_walking_distance_m: { "1": 1100 },
+          unverified_walking_legs: 0
+        }
+      }
+    },
+    route_unknown: {
+      trip_id: "6d7e8f9a-0b1c-2d3e-7f8a-9b0c1d2e3f4a",
+      run_id: "run-routeunknown-nha-trang-004",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "warning",
+      planner_rounds: 2,
+      weather_status: {
+        "2026-11-15": "available"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:002",
+                poi_name: "Viện Hải dương học Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "10:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 40000,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: false,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Viện Hải dương học."
+              },
+              {
+                slot_id: "nt-slot-day1-2",
+                poi_id: "nha-trang:poi:003",
+                poi_name: "VinWonders Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "11:30:00",
+                end_time: "15:00:00",
+                travel_minutes_from_prev: null,
+                walking_distance_m_from_prev: null,
+                travel_mode: null,
+                travel_status: "unverified",
+                cost_vnd: null,
+                cost_source: null,
+                price_status: "unverified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 09:00-20:00",
+                opening_hours_status: "verified",
+                note: "Chưa xác minh thời gian di chuyển sang đảo."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: true,
+        status: "warning",
+        violations: [
+          {
+            rule: "RULE_ROUTE_UNVERIFIED",
+            severity: "warning",
+            slot_ref: "nt-slot-day1-2",
+            message: "Hệ thống định tuyến chưa thể xác minh khoảng cách và thời gian cho chặng này.",
+            suggestion: "Kiểm tra lộ trình cáp treo hoặc phà thực tế trước khi xuất phát."
+          }
+        ],
+        summary: {
+          total_cost_vnd: 40000,
+          has_incomplete_budget: true,
+          total_activity_minutes: { "1": 330 },
+          total_walking_distance_m: { "1": 0 },
+          unverified_walking_legs: 1
+        }
+      }
+    },
+    weather_unavailable: {
+      trip_id: "7e8f9a0b-1c2d-3e4f-8a9b-0c1d2e3f4a5b",
+      run_id: "run-weatherunavail-nha-trang-005",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "warning",
+      planner_rounds: 2,
+      weather_status: {
+        "2026-11-15": "unavailable"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:002",
+                poi_name: "Viện Hải dương học Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "10:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 40000,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: false,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Ưu tiên tham quan không gian trong nhà khi chưa có dự báo thời tiết."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: true,
+        status: "warning",
+        violations: [
+          {
+            rule: "RULE_WEATHER_UNAVAILABLE",
+            severity: "warning",
+            slot_ref: null,
+            message: "Dịch vụ thời tiết không phản hồi cho ngày 2026-11-15 tại Nha Trang.",
+            suggestion: "Ưu tiên các điểm tham quan trong nhà hoặc kiểm tra dự báo địa phương."
+          }
+        ],
+        summary: {
+          total_cost_vnd: 40000,
+          has_incomplete_budget: false,
+          total_activity_minutes: { "1": 120 },
+          total_walking_distance_m: { "1": 0 },
+          unverified_walking_legs: 0
+        }
+      }
+    },
+    max_rounds_exhausted: {
+      trip_id: "8f9a0b1c-2d3e-4f5a-9b0c-1d2e3f4a5b6c",
+      run_id: "run-exhausted-nha-trang-006",
+      destination_id: "nha-trang",
+      version: 2,
+      status: "planned",
+      validation_status: "warning",
+      planner_rounds: 4,
+      weather_status: {
+        "2026-11-15": "available"
+      },
+      itinerary: {
+        destination_id: "nha-trang",
+        days: [
+          {
+            day_number: 1,
+            date: "2026-11-15",
+            slots: [
+              {
+                slot_id: "nt-slot-day1-1",
+                poi_id: "nha-trang:poi:002",
+                poi_name: "Viện Hải dương học Nha Trang",
+                destination_id: "nha-trang",
+                start_time: "08:30:00",
+                end_time: "10:30:00",
+                travel_minutes_from_prev: 0,
+                walking_distance_m_from_prev: 0,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 40000,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: false,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Viện Hải dương học."
+              },
+              {
+                slot_id: "nt-slot-day1-2",
+                poi_id: "nha-trang:poi:009",
+                poi_name: "Chùa Long Sơn",
+                destination_id: "nha-trang",
+                start_time: "18:30:00",
+                end_time: "20:00:00",
+                travel_minutes_from_prev: 18,
+                walking_distance_m_from_prev: 1300,
+                travel_mode: "driving-car",
+                travel_status: "verified",
+                cost_vnd: 0,
+                cost_source: "data/destinations/nha-trang/pois.yaml",
+                price_status: "verified",
+                is_outdoor: true,
+                opening_hours: "Mo-Su 06:00-18:00",
+                opening_hours_status: "verified",
+                note: "Vẫn còn xung đột giờ mở cửa sau 4 vòng điều chỉnh."
+              }
+            ]
+          }
+        ]
+      },
+      validation: {
+        is_valid: false,
+        status: "warning",
+        violations: [
+          {
+            rule: "RULE_OPENING_HOURS",
+            severity: "warning",
+            slot_ref: "nt-slot-day1-2",
+            message: "Planner đã chạy tối đa 4 vòng nhưng vẫn còn xung đột giờ mở cửa tại Chùa Long Sơn.",
+            suggestion: "Bạn có thể điều chỉnh lại thời gian tham quan."
+          }
+        ],
+        summary: {
+          total_cost_vnd: 40000,
+          has_incomplete_budget: false,
+          total_activity_minutes: { "1": 210 },
+          total_walking_distance_m: { "1": 1300 },
+          unverified_walking_legs: 0
+        }
+      }
+    }
   }
 };
 

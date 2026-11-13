@@ -1,0 +1,131 @@
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef
+} from "react";
+import { StyleSheet, View } from "react-native";
+import { WebView, type WebViewMessageEvent, type WebViewProps } from "react-native-webview";
+import { buildOsmMapHtml } from "./mapHtmlBuilder";
+import type {
+  TripMapCanvasHandle,
+  TripMapCanvasProps
+} from "./TripMapCanvas.types";
+
+type MapBridgeCommand =
+  | { type: "SELECT_PIN"; pinId: string }
+  | { type: "ZOOM_IN" }
+  | { type: "ZOOM_OUT" }
+  | { type: "FIT_BOUNDS" };
+
+export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>(
+  function TripMapCanvas(
+    { model, selectedPinId, activeLayer, onSelectPin, variant, testID },
+    ref
+  ) {
+    const webViewRef = useRef<WebView<WebViewProps>>(null);
+    const initialPinRef = useRef<string | null>(selectedPinId);
+
+    const html = useMemo(() => {
+      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
+    }, [model, activeLayer]);
+
+    const dispatchBridgeCommand = useCallback((cmd: MapBridgeCommand) => {
+      const serialized = JSON.stringify(cmd);
+      webViewRef.current?.injectJavaScript(
+        `if (window.__mapBridge) { window.__mapBridge(${serialized}); } true;`
+      );
+    }, []);
+
+    useEffect(() => {
+      if (selectedPinId) {
+        dispatchBridgeCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+      }
+    }, [selectedPinId, dispatchBridgeCommand]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        focusPin: (pinId: string) => {
+          dispatchBridgeCommand({ type: "SELECT_PIN", pinId });
+        },
+        zoomIn: () => {
+          dispatchBridgeCommand({ type: "ZOOM_IN" });
+        },
+        zoomOut: () => {
+          dispatchBridgeCommand({ type: "ZOOM_OUT" });
+        },
+        fitBounds: () => {
+          dispatchBridgeCommand({ type: "FIT_BOUNDS" });
+        }
+      }),
+      [dispatchBridgeCommand]
+    );
+
+    const handleMessage = useCallback(
+      (event: WebViewMessageEvent) => {
+        try {
+          const raw = event.nativeEvent?.data;
+          if (typeof raw !== "string") return;
+          const parsed: unknown = JSON.parse(raw);
+          if (
+            parsed !== null &&
+            typeof parsed === "object" &&
+            "type" in parsed &&
+            parsed.type === "PIN_SELECTED" &&
+            "pinId" in parsed &&
+            typeof parsed.pinId === "string"
+          ) {
+            onSelectPin(parsed.pinId);
+          }
+        } catch {
+          // Ignore malformed WebView messages
+        }
+      },
+      [onSelectPin]
+    );
+
+    return (
+      <View
+        style={[
+          styles.container,
+          variant === "fullscreen" ? styles.fullscreenContainer : styles.inlineContainer
+        ]}
+      >
+        <WebView<WebViewProps>
+          ref={webViewRef}
+          testID={testID ?? "trip-map-canvas"}
+          accessibilityLabel={`Bản đồ ${model.destinationNameVi}`}
+          originWhitelist={["*"]}
+          source={{ html }}
+          onMessage={handleMessage}
+          javaScriptEnabled
+          domStorageEnabled={false}
+          nestedScrollEnabled
+          style={styles.webview}
+        />
+      </View>
+    );
+  }
+);
+
+const styles = StyleSheet.create({
+  container: {
+    width: "100%",
+    overflow: "hidden",
+    borderRadius: 14,
+    backgroundColor: "#E6EFF9"
+  },
+  inlineContainer: {
+    height: 232
+  },
+  fullscreenContainer: {
+    height: 400
+  },
+  webview: {
+    flex: 1,
+    backgroundColor: "transparent"
+  }
+});

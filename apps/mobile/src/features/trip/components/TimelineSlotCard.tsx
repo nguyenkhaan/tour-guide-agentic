@@ -1,21 +1,31 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   AlertCircle,
   AlertTriangle,
+  Camera,
   ChevronRight,
   Clock,
   Compass,
   FileText,
   Home,
+  Landmark,
+  MapPin,
+  Sun,
   Tag,
-  Sun
+  TreePine,
+  Utensils,
+  Waves
 } from "lucide-react-native";
 import type {
   PoiDisplayInfo,
   SlotContract,
   ViolationContract
 } from "../models/itineraryContracts";
-import { formatVnd, getCategoryLabelVi } from "../models/itineraryContracts";
+import {
+  formatVnd,
+  getCategoryLabelVi,
+  isPoiImageVerified
+} from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -24,6 +34,67 @@ interface TimelineSlotCardProps {
   poi?: PoiDisplayInfo | null;
   violations: ViolationContract[];
   onOpenDetail: (poi: PoiDisplayInfo) => void;
+  isSelected?: boolean;
+  onFocusMap?: (slotId: string) => void;
+}
+
+function formatSourceSummary(rawSource: string): string {
+  const trimmed = rawSource.trim();
+  if (!trimmed) return "Dữ liệu điểm đến";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const host = new URL(trimmed).hostname.replace(/^www\./, "");
+      if (host === "vi.wikipedia.org" || host === "en.wikipedia.org") {
+        return "Wikipedia";
+      }
+      if (host === "en.wikivoyage.org") {
+        return "Wikivoyage";
+      }
+      return host;
+    } catch {
+      return "Nguồn xác minh";
+    }
+  }
+  return trimmed;
+}
+
+function getCategoryTileStyle(category: string): {
+  bg: string;
+  fg: string;
+} {
+  switch (category) {
+    case "restaurant":
+    case "food":
+      return { bg: "#FEF3C7", fg: "#B45309" };
+    case "accommodation":
+      return { bg: "#EEF2FF", fg: "#4338CA" };
+    case "nature":
+      return { bg: "#ECFDF5", fg: "#047857" };
+    case "beach":
+      return { bg: "#E0F2FE", fg: "#0369A1" };
+    case "culture":
+      return { bg: "#F3E8FF", fg: "#7E22CE" };
+    default:
+      return { bg: "#F2F4FC", fg: tokens.color.primary };
+  }
+}
+
+function CategoryTileIcon({ category, color }: { category: string; color: string }) {
+  switch (category) {
+    case "restaurant":
+    case "food":
+      return <Utensils size={20} color={color} />;
+    case "accommodation":
+      return <Home size={20} color={color} />;
+    case "nature":
+      return <TreePine size={20} color={color} />;
+    case "beach":
+      return <Waves size={20} color={color} />;
+    case "culture":
+      return <Landmark size={20} color={color} />;
+    default:
+      return <Camera size={20} color={color} />;
+  }
 }
 
 export function TimelineSlotCard({
@@ -31,7 +102,9 @@ export function TimelineSlotCard({
   orderNumber,
   poi,
   violations,
-  onOpenDetail
+  onOpenDetail,
+  isSelected = false,
+  onFocusMap
 }: TimelineSlotCardProps) {
   const isHoursVerified =
     slot.opening_hours_status === "verified" && slot.opening_hours !== null;
@@ -39,26 +112,31 @@ export function TimelineSlotCard({
     slot.price_status === "verified" && slot.cost_vnd !== null;
 
   const titleVi = poi?.name_vi || slot.poi_id;
-  const categoryVi = getCategoryLabelVi(poi?.category || "sightseeing");
+  const category = poi?.category || "sightseeing";
+  const categoryVi = getCategoryLabelVi(category);
+  const tileStyle = getCategoryTileStyle(category);
+  const hasVerifiedImage = isPoiImageVerified(poi);
 
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasErrors = slotViolations.some((v) => v.severity === "error");
 
   const verifiedAt = poi?.verified_at || null;
-  const sourceLabel =
-    slot.cost_source || poi?.source_url || "data/destinations";
+  const rawSource = slot.cost_source || poi?.source_url || "data/destinations";
+  const sourceSummary = formatSourceSummary(rawSource);
 
   return (
     <View
+      accessibilityState={{ selected: Boolean(isSelected) }}
       style={[
         styles.card,
+        isSelected && styles.cardSelected,
         hasErrors && styles.cardErrorBorder
       ]}
       testID="timeline-slot-card"
     >
       {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
       <View style={styles.headerRow}>
-        <View style={styles.orderBadge}>
+        <View style={[styles.orderBadge, isSelected && styles.orderBadgeSelected]}>
           <Text style={styles.orderText}>#{orderNumber}</Text>
         </View>
 
@@ -91,12 +169,27 @@ export function TimelineSlotCard({
         </View>
       </View>
 
-      {/* POI Title & Category Badge */}
-      <View style={styles.titleRow}>
-        <Text style={styles.poiTitle}>{titleVi}</Text>
-        <View style={styles.categoryBadge}>
-          <Tag size={11} color={tokens.color.primary} />
-          <Text style={styles.categoryText}>{categoryVi}</Text>
+      {/* Main Content Row: Left Media Thumbnail / Category Tile + Title & Category */}
+      <View style={styles.heroRow}>
+        {hasVerifiedImage ? (
+          <Image
+            accessibilityLabel={titleVi}
+            resizeMode="cover"
+            source={{ uri: poi.imageUrl }}
+            style={styles.poiThumbnail}
+          />
+        ) : (
+          <View style={[styles.categoryTile, { backgroundColor: tileStyle.bg }]}>
+            <CategoryTileIcon category={category} color={tileStyle.fg} />
+          </View>
+        )}
+
+        <View style={styles.titleCol}>
+          <Text style={styles.poiTitle}>{titleVi}</Text>
+          <View style={styles.categoryBadge}>
+            <Tag size={11} color={tokens.color.primary} />
+            <Text style={styles.categoryText}>{categoryVi}</Text>
+          </View>
         </View>
       </View>
 
@@ -165,7 +258,7 @@ export function TimelineSlotCard({
       {/* Source attribution & Verification Date */}
       <View style={styles.sourceFooter}>
         <Text style={styles.sourceText} numberOfLines={1}>
-          Nguồn: {sourceLabel}
+          Nguồn: {sourceSummary}
         </Text>
         <Text style={styles.dateText}>
           Kiểm tra: {verifiedAt ?? "Chưa xác minh"}
@@ -173,12 +266,12 @@ export function TimelineSlotCard({
       </View>
 
       {/* Note if present */}
-      {slot.note && (
+      {slot.note ? (
         <View style={styles.noteBox}>
           <FileText size={12} color="#687087" />
           <Text style={styles.noteText}>{slot.note}</Text>
         </View>
-      )}
+      ) : null}
 
       {/* Inline Slot Violations */}
       {slotViolations.map((violation, i) => {
@@ -207,27 +300,49 @@ export function TimelineSlotCard({
               </Text>
             </View>
             <Text style={styles.inlineViolationMessage}>{violation.message}</Text>
-            {violation.suggestion && (
+            {violation.suggestion ? (
               <Text style={styles.inlineViolationSuggestion}>
-                💡 {violation.suggestion}
+                Gợi ý: {violation.suggestion}
               </Text>
-            )}
+            ) : null}
           </View>
         );
       })}
 
-      {/* Button to view POI details */}
-      {poi && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Xem chi tiết ${titleVi}`}
-          onPress={() => onOpenDetail(poi)}
-          style={styles.detailButton}
-        >
-          <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
-          <ChevronRight size={15} color={tokens.color.primary} />
-        </Pressable>
-      )}
+      {/* Actions Row: Focus on Map & View POI Details */}
+      <View style={styles.actionsRow}>
+        {onFocusMap ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xem trên bản đồ"
+            onPress={() => onFocusMap(slot.slot_id)}
+            style={styles.focusMapButton}
+            testID={`slot-focus-map-btn-${slot.slot_id}`}
+          >
+            <MapPin size={14} color={isSelected ? "#B22459" : tokens.color.primary} />
+            <Text
+              style={[
+                styles.focusMapButtonText,
+                isSelected && styles.focusMapButtonTextSelected
+              ]}
+            >
+              Định vị
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {poi ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Xem chi tiết ${titleVi}`}
+            onPress={() => onOpenDetail(poi)}
+            style={styles.detailButton}
+          >
+            <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
+            <ChevronRight size={15} color={tokens.color.primary} />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -246,6 +361,14 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1
   },
+  cardSelected: {
+    borderColor: "#B22459",
+    borderWidth: 2,
+    backgroundColor: "#FFF9FB",
+    shadowColor: "#B22459",
+    shadowOpacity: 0.1,
+    elevation: 3
+  },
   cardErrorBorder: {
     borderColor: "#FCA5A5"
   },
@@ -260,6 +383,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3
+  },
+  orderBadgeSelected: {
+    backgroundColor: "#B22459"
   },
   orderText: {
     color: "#FFFFFF",
@@ -304,21 +430,35 @@ const styles = StyleSheet.create({
   textIndoor: {
     color: "#4338CA"
   },
-  titleRow: {
+  heroRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 8,
-    flexWrap: "wrap"
+    alignItems: "center",
+    gap: 12
+  },
+  poiThumbnail: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: "#E5E7EB"
+  },
+  categoryTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  titleCol: {
+    flex: 1,
+    gap: 5
   },
   poiTitle: {
-    flex: 1,
     fontSize: 16,
     fontWeight: "800",
-    color: "#111527",
-    minWidth: 200
+    color: "#111527"
   },
   categoryBadge: {
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -393,11 +533,11 @@ const styles = StyleSheet.create({
   sourceText: {
     flex: 1,
     fontSize: 11,
-    color: "#9C9FAF"
+    color: "#687087"
   },
   dateText: {
     fontSize: 11,
-    color: "#9C9FAF"
+    color: "#687087"
   },
   noteBox: {
     flexDirection: "row",
@@ -452,12 +592,42 @@ const styles = StyleSheet.create({
     color: "#4B5563",
     lineHeight: 15
   },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingTop: 2
+  },
+  focusMapButton: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "#F2F4FC",
+    borderWidth: 1,
+    borderColor: "#D9DDEC"
+  },
+  focusMapButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
+  focusMapButtonTextSelected: {
+    color: "#B22459"
+  },
   detailButton: {
+    minHeight: 44,
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
     gap: 2,
-    paddingTop: 4
+    paddingHorizontal: 8
   },
   detailButtonText: {
     fontSize: 13,

@@ -1,30 +1,65 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Calendar,
+  Camera,
   Clock,
+  Home,
+  Landmark,
   MapPin,
   Shield,
   Sparkles,
   Tag,
   Ticket,
+  TreePine,
+  Utensils,
+  Waves,
   X
 } from "lucide-react-native";
 import type { PoiDisplayInfo } from "../models/itineraryContracts";
-import { formatVnd, getCategoryLabelVi } from "../models/itineraryContracts";
+import {
+  formatVnd,
+  getCategoryLabelVi,
+  isPoiImageVerified
+} from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
 interface PoiDetailSheetProps {
   poi: PoiDisplayInfo | null;
   visible: boolean;
   onClose: () => void;
+  onLocateOnMap?: (poi: PoiDisplayInfo) => void;
 }
 
-export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
+function HeroCategoryBanner({ category }: { category: string }) {
+  switch (category) {
+    case "restaurant":
+    case "food":
+      return <Utensils size={28} color="#B45309" />;
+    case "accommodation":
+      return <Home size={28} color="#4338CA" />;
+    case "nature":
+      return <TreePine size={28} color="#047857" />;
+    case "beach":
+      return <Waves size={28} color="#0369A1" />;
+    case "culture":
+      return <Landmark size={28} color="#7E22CE" />;
+    default:
+      return <Camera size={28} color={tokens.color.primary} />;
+  }
+}
+
+export function PoiDetailSheet({
+  poi,
+  visible,
+  onClose,
+  onLocateOnMap
+}: PoiDetailSheetProps) {
   if (!poi) return null;
 
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
   const isPriceVerified = poi.price_status === "verified" && poi.ticket_price_vnd !== null;
+  const hasVerifiedImage = isPoiImageVerified(poi);
 
   return (
     <Modal
@@ -49,12 +84,38 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
               accessibilityLabel="Đóng"
               onPress={onClose}
               style={styles.closeBtn}
+              testID="poi-detail-close-btn"
             >
               <X size={20} color="#111527" />
             </Pressable>
           </View>
 
           <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {/* Hero Media: Verified Photo OR Clean Category Banner (never unverified <Image>) */}
+            {hasVerifiedImage ? (
+              <View style={styles.heroImageContainer}>
+                <Image
+                  accessibilityLabel={poi.name_vi}
+                  resizeMode="cover"
+                  source={{ uri: poi.imageUrl }}
+                  style={styles.heroImage}
+                />
+                {(poi.imageSourceUrl || poi.imageLicense) ? (
+                  <View style={styles.imageAttributionStrip}>
+                    <Text style={styles.imageAttributionText} numberOfLines={2}>
+                      Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
+                      {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <View style={styles.heroBannerFallback}>
+                <HeroCategoryBanner category={poi.category} />
+                <Text style={styles.heroBannerLabel}>{categoryVi}</Text>
+              </View>
+            )}
+
             {/* Badges Row */}
             <View style={styles.badgeRow}>
               <View style={styles.categoryBadge}>
@@ -71,7 +132,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
             </View>
 
             {/* AI Highlight Section */}
-            {poi.highlight_note && (
+            {poi.highlight_note ? (
               <View style={styles.highlightCard}>
                 <View style={styles.highlightHeader}>
                   <Sparkles size={16} color="#B22459" />
@@ -79,7 +140,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
                 </View>
                 <Text style={styles.highlightContent}>{poi.highlight_note}</Text>
               </View>
-            )}
+            ) : null}
 
             {/* Information Grid */}
             <View style={styles.infoCard}>
@@ -148,7 +209,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
               </View>
 
               {/* Best time to visit if available */}
-              {poi.best_time_to_visit && (
+              {poi.best_time_to_visit ? (
                 <>
                   <View style={styles.rowDivider} />
                   <View style={styles.infoRow}>
@@ -159,11 +220,11 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
                     </View>
                   </View>
                 </>
-              )}
+              ) : null}
             </View>
 
             {/* Tags */}
-            {poi.tags && poi.tags.length > 0 && (
+            {poi.tags && poi.tags.length > 0 ? (
               <View style={styles.tagsContainer}>
                 <Text style={styles.sectionLabel}>Thẻ chủ đề</Text>
                 <View style={styles.tagChipsWrapper}>
@@ -174,7 +235,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
                   ))}
                 </View>
               </View>
-            )}
+            ) : null}
 
             {/* Attribution & Data Verification Section */}
             <View style={styles.attributionCard}>
@@ -200,8 +261,20 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
             </View>
           </ScrollView>
 
-          {/* Bottom Close Button */}
+          {/* Footer CTA Row: Locate on Map + Close */}
           <View style={styles.footer}>
+            {onLocateOnMap ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Định vị trên bản đồ"
+                onPress={() => onLocateOnMap(poi)}
+                style={styles.locateActionBtn}
+              >
+                <MapPin size={16} color={tokens.color.primary} />
+                <Text style={styles.locateActionBtnText}>Định vị trên bản đồ</Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Đóng chi tiết địa điểm"
@@ -230,11 +303,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: "85%",
+    maxHeight: "88%",
     paddingTop: 16,
     paddingBottom: 24,
     paddingHorizontal: 20,
-    gap: 16
+    gap: 14
   },
   header: {
     flexDirection: "row",
@@ -265,7 +338,46 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6"
   },
   scrollContent: {
-    gap: 16
+    gap: 14
+  },
+  heroImageContainer: {
+    borderRadius: 14,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginBottom: 12,
+    backgroundColor: "#F3F4F6"
+  },
+  heroImage: {
+    width: "100%",
+    height: 170
+  },
+  imageAttributionStrip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "#F9FAFB",
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB"
+  },
+  imageAttributionText: {
+    fontSize: 11,
+    color: "#687087"
+  },
+  heroBannerFallback: {
+    height: 92,
+    borderRadius: 14,
+    backgroundColor: "#F2F4FC",
+    borderWidth: 1,
+    borderColor: "#D9DDEC",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginBottom: 12
+  },
+  heroBannerLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#373B51"
   },
   badgeRow: {
     flexDirection: "row",
@@ -437,13 +549,38 @@ const styles = StyleSheet.create({
     color: "#687087"
   },
   footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     paddingTop: 8
   },
+  locateActionBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#EEF2FF",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#C7D2FE",
+    paddingVertical: 12,
+    paddingHorizontal: 12
+  },
+  locateActionBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
   closeActionBtn: {
+    flex: 1,
+    minHeight: 44,
     backgroundColor: tokens.color.primary,
     borderRadius: 12,
     paddingVertical: 12,
-    alignItems: "center"
+    alignItems: "center",
+    justifyContent: "center"
   },
   closeActionBtnText: {
     fontSize: 15,

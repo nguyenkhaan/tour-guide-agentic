@@ -5,6 +5,7 @@ import {
   RefreshControl,
   ScrollView,
   Text,
+  useWindowDimensions,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -66,6 +67,8 @@ type TestState =
   | "error_unavailable"
   | "error_validation";
 
+const TABLET_BREAKPOINT_PX = 720;
+
 const SCENARIO_LABELS: Record<
   ItineraryScenarioId,
   { label: string; desc: string }
@@ -107,6 +110,8 @@ function mapTravelMode(
 export function ItineraryResultScreen({ route, navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const { tripApi } = useAuth();
+  const { width: viewportWidth } = useWindowDimensions();
+  const isTablet = viewportWidth >= TABLET_BREAKPOINT_PX;
 
   const destinationId: DestinationId = toDestinationId(draft.destination?.destination_id);
   const tripId = draft.trip?.trip_id;
@@ -118,14 +123,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     route?.params?.initialTab || "timeline"
   );
   const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
-  const [selectedPoiForDetail, setSelectedPoiForDetail] = useState<PoiDisplayInfo | null>(null);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [selectedDetailContext, setSelectedDetailContext] = useState<{
+    poi: PoiDisplayInfo;
+    slotId: string | null;
+  } | null>(null);
   const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isHydrating, setIsHydrating] = useState<boolean>(
     () => Boolean(!route?.params?.scenario && !draft.itinerary && tripId && tripApi.getTrip)
   );
-  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const hydratedTripIdRef = useRef<string | null>(null);
 
   // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary (never silently fake valid fixture)
@@ -157,6 +165,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setActiveDayNumber(days[0].day_number);
     }
   }, [days, activeDayNumber]);
+
+  useEffect(() => {
+    setSelectedSlotId(null);
+  }, [resolvedDayNumber, selectedScenario, destinationId]);
 
   useEffect(() => {
     if (selectedScenario || draft.itinerary || !tripId || !tripApi.getTrip) {
@@ -265,6 +277,36 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       });
     }
   }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
+
+  const handleSelectSlot = useCallback((slotId: string) => {
+    setSelectedSlotId(slotId);
+  }, []);
+
+  const handleOpenDetailBySlotId = useCallback(
+    (slotId: string) => {
+      const matchedSlot = activeDayPlan?.slots.find((s) => s.slot_id === slotId);
+      if (!matchedSlot) return;
+      const poi = lookupCatalogPoi(destinationId, matchedSlot.poi_id);
+      if (poi) {
+        setSelectedDetailContext({ poi, slotId });
+      }
+    },
+    [activeDayPlan, destinationId]
+  );
+
+  const handleLocateOnMapFromSheet = useCallback(
+    (poi: PoiDisplayInfo) => {
+      const targetSlotId =
+        selectedDetailContext?.slotId ??
+        activeDayPlan?.slots.find((s) => s.poi_id === poi.poi_id)?.slot_id ??
+        null;
+      if (targetSlotId) {
+        setSelectedSlotId(targetSlotId);
+      }
+      setSelectedDetailContext(null);
+    },
+    [selectedDetailContext, activeDayPlan]
+  );
 
   const scenarioModal = (
     <Modal
@@ -517,6 +559,148 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       : null
   };
 
+  const inlineMapNode = mapViewModel ? (
+    <View style={styles.inlineMapSection} testID="inline-trip-map-section">
+      <TripMapView
+        onOpenSlotDetail={handleOpenDetailBySlotId}
+        onSelectSlot={handleSelectSlot}
+        onToggleExpand={() => setActiveTab("map")}
+        selectedSlotId={selectedSlotId}
+        variant="inline"
+        viewModel={mapViewModel}
+      />
+    </View>
+  ) : null;
+
+  const timelineContentBlocks = (
+    <>
+      {/* Day Selector Tabs */}
+      {availableDays.length > 0 ? (
+        <DaySelectorTabs
+          activeDayNumber={resolvedDayNumber}
+          availableDays={availableDays}
+          onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
+        />
+      ) : null}
+
+      {/* Budget & Cost Summary Card */}
+      <CostSummaryCard
+        activeDayNumber={resolvedDayNumber}
+        summary={validationSummary}
+        totalStops={activeDayPlan?.slots.length ?? 0}
+      />
+
+      {/* Weather & Tool Faults Banner */}
+      <WeatherAndToolBanner routingNotice={routingNotice} weather={weatherDayInfo} />
+
+      {/* Validator Violations Header Banner */}
+      <ViolationBanner
+        plannerRoundsExhausted={itinerary.planner_rounds >= 4}
+        plannerRoundsUsed={itinerary.planner_rounds}
+        violations={violations}
+      />
+
+      {/* Day Overview Card */}
+      {activeDayPlan ? (
+        <View style={styles.dayOverviewCard}>
+          <View style={styles.dayOverviewTitleRow}>
+            <Text style={styles.dayThemeText}>
+              Ngày {activeDayPlan.day_number} — Khám phá điểm đến
+            </Text>
+          </View>
+          <View style={styles.dayMetricsRow}>
+            <Text style={styles.dayMetricItem}>
+              {activeDayPlan.slots.length} điểm dừng
+            </Text>
+            <Text style={styles.dayMetricItem}>•</Text>
+            <Text style={styles.dayMetricItem}>
+              Hoạt động:{" "}
+              {validationSummary.total_activity_minutes[activeDayPlan.day_number] === undefined
+                ? "Chưa rõ"
+                : `${validationSummary.total_activity_minutes[activeDayPlan.day_number]} phút`}
+            </Text>
+            <Text style={styles.dayMetricItem}>•</Text>
+            <Text style={styles.dayMetricItem}>
+              {formatWalkingMetersLabel(
+                validationSummary.total_walking_distance_m[activeDayPlan.day_number],
+                validationSummary.unverified_walking_legs
+              )}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Timeline Slot Cards & Transit Pills */}
+      <View style={styles.slotsList}>
+        {activeDayPlan?.slots.map((slot, index) => {
+          const poi = lookupCatalogPoi(destinationId, slot.poi_id);
+          const orderNumber = index + 1;
+          const isSlotSelected = selectedSlotId === slot.slot_id;
+          const isLast = index === (activeDayPlan?.slots.length ?? 0) - 1;
+          const slotContract: SlotContract = {
+            slot_id: slot.slot_id,
+            poi_id: slot.poi_id,
+            destination_id: destinationId,
+            start_time: slot.start_time.slice(0, 5),
+            end_time: slot.end_time.slice(0, 5),
+            travel_minutes_from_prev: slot.travel_minutes_from_prev ?? null,
+            walking_distance_m_from_prev: slot.walking_distance_m_from_prev ?? null,
+            travel_mode: mapTravelMode(slot.travel_mode),
+            route_status:
+              slot.travel_status === "unverified" || slot.travel_minutes_from_prev == null
+                ? "unverified"
+                : "verified",
+            route_source: "openrouteservice",
+            route_verified_at: null,
+            cost_vnd: slot.cost_vnd ?? null,
+            cost_source: slot.cost_source ?? null,
+            price_status:
+              slot.price_status === "unverified" || slot.cost_vnd == null
+                ? "unverified"
+                : "verified",
+            is_outdoor: slot.is_outdoor ?? true,
+            opening_hours: slot.opening_hours ?? null,
+            opening_hours_status:
+              slot.opening_hours_status === "unverified" || slot.opening_hours == null
+                ? "unverified"
+                : "verified",
+            note: slot.note ?? null
+          };
+
+          return (
+            <View key={slot.slot_id}>
+              {index > 0 ? <TransitPill slot={slotContract} /> : null}
+              <View style={styles.timelineSlotRow}>
+                <View style={styles.timelineRailCol}>
+                  <View
+                    style={[
+                      styles.timelineRailDot,
+                      isSlotSelected && styles.timelineRailDotSelected
+                    ]}
+                  />
+                  {!isLast ? <View style={styles.timelineRailLine} /> : null}
+                </View>
+                <View style={styles.timelineCardWrapper}>
+                  <TimelineSlotCard
+                    isSelected={isSlotSelected}
+                    onFocusMap={handleSelectSlot}
+                    onOpenDetail={(detailPoi) =>
+                      setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })
+                    }
+                    orderNumber={orderNumber}
+                    poi={poi}
+                    slot={slotContract}
+                    violations={violations}
+                  />
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </>
+  );
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       {/* Top Header */}
@@ -549,7 +733,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           </Pressable>
         </View>
 
-        {/* Tab Switcher: Timeline vs Map */}
+        {/* Tab Switcher: Timeline (with Integrated Map) vs Fullscreen Map */}
         <View style={styles.modeToggleRow}>
           <Pressable
             accessibilityLabel="Xem Lịch trình"
@@ -583,137 +767,55 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
       {/* Main Body */}
       {activeTab === "timeline" ? (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
-          style={styles.scrollBody}
-        >
-          {/* Day Selector Tabs */}
-          {availableDays.length > 0 && (
-            <DaySelectorTabs
-              activeDayNumber={resolvedDayNumber}
-              availableDays={availableDays}
-              onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
-            />
-          )}
-
-          {/* Budget & Cost Summary Card */}
-          <CostSummaryCard
-            activeDayNumber={resolvedDayNumber}
-            summary={validationSummary}
-            totalStops={activeDayPlan?.slots.length ?? 0}
-          />
-
-          {/* Weather & Tool Faults Banner */}
-          <WeatherAndToolBanner routingNotice={routingNotice} weather={weatherDayInfo} />
-
-          {/* Validator Violations Header Banner */}
-          <ViolationBanner
-            plannerRoundsExhausted={itinerary.planner_rounds >= 4}
-            plannerRoundsUsed={itinerary.planner_rounds}
-            violations={violations}
-          />
-
-          {/* Day Overview Card */}
-          {activeDayPlan && (
-            <View style={styles.dayOverviewCard}>
-              <View style={styles.dayOverviewTitleRow}>
-                <Text style={styles.dayThemeText}>
-                  Ngày {activeDayPlan.day_number} — Khám phá điểm đến
-                </Text>
-              </View>
-              <View style={styles.dayMetricsRow}>
-                <Text style={styles.dayMetricItem}>
-                  {activeDayPlan.slots.length} điểm dừng
-                </Text>
-                <Text style={styles.dayMetricItem}>•</Text>
-                <Text style={styles.dayMetricItem}>
-                  Hoạt động:{" "}
-                  {validationSummary.total_activity_minutes[activeDayPlan.day_number] === undefined
-                    ? "Chưa rõ"
-                    : `${validationSummary.total_activity_minutes[activeDayPlan.day_number]} phút`}
-                </Text>
-                <Text style={styles.dayMetricItem}>•</Text>
-                <Text style={styles.dayMetricItem}>
-                  {formatWalkingMetersLabel(
-                    validationSummary.total_walking_distance_m[activeDayPlan.day_number],
-                    validationSummary.unverified_walking_legs
-                  )}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* Timeline Slot Cards & Transit Pills */}
-          <View style={styles.slotsList}>
-            {activeDayPlan?.slots.map((slot, index) => {
-              const poi = lookupCatalogPoi(destinationId, slot.poi_id);
-              const orderNumber = index + 1;
-              const slotContract: SlotContract = {
-                slot_id: slot.slot_id,
-                poi_id: slot.poi_id,
-                destination_id: destinationId,
-                start_time: slot.start_time.slice(0, 5),
-                end_time: slot.end_time.slice(0, 5),
-                travel_minutes_from_prev: slot.travel_minutes_from_prev ?? null,
-                walking_distance_m_from_prev: slot.walking_distance_m_from_prev ?? null,
-                travel_mode: mapTravelMode(slot.travel_mode),
-                route_status:
-                  slot.travel_status === "unverified" || slot.travel_minutes_from_prev == null
-                    ? "unverified"
-                    : "verified",
-                route_source: "openrouteservice",
-                route_verified_at: null,
-                cost_vnd: slot.cost_vnd ?? null,
-                cost_source: slot.cost_source ?? null,
-                price_status:
-                  slot.price_status === "unverified" || slot.cost_vnd == null
-                    ? "unverified"
-                    : "verified",
-                is_outdoor: slot.is_outdoor ?? true,
-                opening_hours: slot.opening_hours ?? null,
-                opening_hours_status:
-                  slot.opening_hours_status === "unverified" || slot.opening_hours == null
-                    ? "unverified"
-                    : "verified",
-                note: slot.note ?? null
-              };
-
-              return (
-                <View key={slot.slot_id}>
-                  {index > 0 && <TransitPill slot={slotContract} />}
-                  <TimelineSlotCard
-                    onOpenDetail={(detailPoi) => setSelectedPoiForDetail(detailPoi)}
-                    orderNumber={orderNumber}
-                    poi={poi}
-                    slot={slotContract}
-                    violations={violations}
-                  />
-                </View>
-              );
-            })}
+        isTablet ? (
+          <View style={styles.tabletSplitContainer}>
+            <ScrollView
+              contentContainerStyle={styles.tabletTimelineContent}
+              showsVerticalScrollIndicator={false}
+              style={styles.tabletMapPane}
+            >
+              {inlineMapNode}
+            </ScrollView>
+            <ScrollView
+              contentContainerStyle={styles.tabletTimelineContent}
+              refreshControl={
+                <RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />
+              }
+              style={styles.tabletTimelinePane}
+            >
+              {timelineContentBlocks}
+            </ScrollView>
           </View>
-        </ScrollView>
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
+            style={styles.scrollBody}
+          >
+            {inlineMapNode}
+            {timelineContentBlocks}
+          </ScrollView>
+        )
       ) : mapViewModel ? (
         <ScrollView contentContainerStyle={styles.scrollContent} style={styles.scrollBody}>
           <TripMapView
-            model={mapViewModel}
-            onOpenDetail={(poiId) => {
-              const poi = lookupCatalogPoi(destinationId, poiId);
-              if (poi) setSelectedPoiForDetail(poi);
-            }}
+            onOpenSlotDetail={handleOpenDetailBySlotId}
             onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
-            onSelectPin={(pinId) => setSelectedPinId(pinId)}
-            selectedPinId={selectedPinId}
+            onSelectSlot={handleSelectSlot}
+            onToggleExpand={() => setActiveTab("timeline")}
+            selectedSlotId={selectedSlotId}
+            variant="fullscreen"
+            viewModel={mapViewModel}
           />
         </ScrollView>
       ) : null}
 
       {/* POI Detail Sheet Modal */}
       <PoiDetailSheet
-        onClose={() => setSelectedPoiForDetail(null)}
-        poi={selectedPoiForDetail}
-        visible={selectedPoiForDetail !== null}
+        onClose={() => setSelectedDetailContext(null)}
+        onLocateOnMap={handleLocateOnMapFromSheet}
+        poi={selectedDetailContext?.poi ?? null}
+        visible={selectedDetailContext !== null}
       />
 
       {/* Scenario / QA Switcher Modal */}

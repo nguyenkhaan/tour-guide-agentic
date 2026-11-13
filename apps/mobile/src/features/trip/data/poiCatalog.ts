@@ -1,6 +1,8 @@
 // Auto-generated from data/destinations/ da-lat & nha-trang manifests and pois.yaml
 // Do not edit manually. Zero "any".
 
+export type PoiImageStatus = "verified" | "unverified" | "unavailable";
+
 export type CatalogPoi = {
   poi_id: string;
   destination_id: string;
@@ -20,6 +22,10 @@ export type CatalogPoi = {
   verified_at: string;
   highlight_note?: string;
   best_time_to_visit?: string;
+  imageUrl?: string | null;
+  imageStatus?: PoiImageStatus;
+  imageSourceUrl?: string | null;
+  imageLicense?: string | null;
 };
 
 export type DestinationBounds = {

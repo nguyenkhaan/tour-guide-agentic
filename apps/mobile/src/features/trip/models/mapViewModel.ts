@@ -15,9 +15,14 @@ import type {
   Violation,
   ViolationContract
 } from "./itineraryContracts";
-import { formatVnd, getCategoryLabelVi, UNVERIFIED_TRAVEL_LABEL_VI } from "./itineraryContracts";
+import {
+  formatVnd,
+  getCategoryLabelVi,
+  isPoiImageVerified,
+  UNVERIFIED_TRAVEL_LABEL_VI
+} from "./itineraryContracts";
 
-export type MapLayerFilter = "standard" | "satellite" | "traffic" | string;
+export type MapLayerFilter = "standard" | "satellite" | "traffic" | "terrain" | "osm_detail" | string;
 
 export interface MapPinViewModel {
   pinId: string;
@@ -46,6 +51,7 @@ export interface MapPinViewModel {
   verifiedAtLabelVi: string;
   hasErrorViolation: boolean;
   hasWarningViolation: boolean;
+  imageUrl?: string | null;
 }
 
 export interface MapRouteSegmentViewModel {
@@ -76,6 +82,9 @@ export interface MapViewModel {
   activeDateLabel: string;
   availableDays: Array<{ dayNumber: number; dateLabel: string }>;
   bounds: { north: number; south: number; east: number; west: number };
+  center: { lat: number; lon: number };
+  zoomHint: number;
+  activeLayer: MapLayerFilter;
   pins: MapPinViewModel[];
   segments: MapRouteSegmentViewModel[];
   unverifiedStops: UnverifiedStopViewModel[];
@@ -102,10 +111,14 @@ export function buildMapViewModel(
 ): MapViewModel {
   // Support both (itinerary, selectedDayNumber, activeLayer) AND (bundle, poiCatalog, activeDayNumber)
   let activeDayNumber = 1;
+  let activeLayer: MapLayerFilter = "standard";
   let legacyCatalog: Record<string, PoiDisplayInfo> | undefined;
 
   if (typeof arg2 === "number") {
     activeDayNumber = arg2;
+    if (typeof arg3 === "string") {
+      activeLayer = arg3;
+    }
   } else if (arg2 && typeof arg2 === "object") {
     legacyCatalog = arg2;
     if (typeof arg3 === "number") {
@@ -151,6 +164,7 @@ export function buildMapViewModel(
   };
 
   if (!dayPlan || !dayPlan.slots || dayPlan.slots.length === 0) {
+    const emptyViewport = computeCenterAndZoom(defaultBounds);
     return {
       destinationId,
       destinationNameVi,
@@ -159,6 +173,9 @@ export function buildMapViewModel(
       activeDateLabel: dayPlan ? formatDateShort(dayPlan.date) : "",
       availableDays,
       bounds: defaultBounds,
+      center: emptyViewport.center,
+      zoomHint: emptyViewport.zoomHint,
+      activeLayer,
       pins: [],
       segments: [],
       unverifiedStops: [],
@@ -343,7 +360,8 @@ export function buildMapViewModel(
         licenseLabelVi: poi.license || "CC BY-SA 4.0",
         verifiedAtLabelVi: poi.verified_at || "Chưa xác minh",
         hasErrorViolation,
-        hasWarningViolation
+        hasWarningViolation,
+        imageUrl: isPoiImageVerified(poi) ? poi.imageUrl : null
       };
     }
   );
@@ -385,6 +403,8 @@ export function buildMapViewModel(
     });
   }
 
+  const viewport = computeCenterAndZoom(bounds);
+
   return {
     destinationId,
     destinationNameVi,
@@ -393,6 +413,9 @@ export function buildMapViewModel(
     activeDateLabel: `Ngày ${dayPlan.day_number} (${formatDateShort(dayPlan.date)})`,
     availableDays,
     bounds,
+    center: viewport.center,
+    zoomHint: viewport.zoomHint,
+    activeLayer,
     pins,
     segments,
     unverifiedStops,
@@ -401,6 +424,24 @@ export function buildMapViewModel(
       routing: "Định tuyến: openrouteservice"
     }
   };
+}
+
+function computeCenterAndZoom(bounds: {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}): { center: { lat: number; lon: number }; zoomHint: number } {
+  const center = {
+    lat: Math.round(((bounds.north + bounds.south) / 2) * 100000) / 100000,
+    lon: Math.round(((bounds.east + bounds.west) / 2) * 100000) / 100000
+  };
+  const latSpan = Math.max(bounds.north - bounds.south, 0.005);
+  const lonSpan = Math.max(bounds.east - bounds.west, 0.005);
+  const maxSpan = Math.max(latSpan, lonSpan);
+  const rawZoom = Math.floor(Math.log2(360 / maxSpan)) - 1;
+  const zoomHint = Math.max(10, Math.min(16, Number.isFinite(rawZoom) ? rawZoom : 13));
+  return { center, zoomHint };
 }
 
 function formatDateShort(isoDate: string): string {

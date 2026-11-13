@@ -134,6 +134,8 @@ export interface ItineraryBundleContract {
   routing_notice: RoutingNoticeContract;
 }
 
+export type PoiImageStatus = "verified" | "unverified" | "unavailable";
+
 export interface PoiMetadata {
   poi_id: string;
   destination_id: DestinationId;
@@ -153,9 +155,24 @@ export interface PoiMetadata {
   verified_at: string;
   highlight_note?: string;
   best_time_to_visit?: string;
+  imageUrl?: string | null;
+  imageStatus?: PoiImageStatus;
+  imageSourceUrl?: string | null;
+  imageLicense?: string | null;
 }
 
 export type PoiDisplayInfo = PoiMetadata | CatalogPoi;
+
+export function isPoiImageVerified(
+  poi?: PoiDisplayInfo | null
+): poi is PoiDisplayInfo & { imageUrl: string; imageStatus: "verified" } {
+  return Boolean(
+    poi &&
+      poi.imageStatus === "verified" &&
+      typeof poi.imageUrl === "string" &&
+      poi.imageUrl.trim().length > 0
+  );
+}
 
 export function toDestinationId(id?: string | null): DestinationId {
   return id === "nha-trang" ? "nha-trang" : "da-lat";

@@ -1,0 +1,134 @@
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef
+} from "react";
+import { StyleSheet, View } from "react-native";
+import { buildOsmMapHtml } from "./mapHtmlBuilder";
+import type {
+  TripMapCanvasHandle,
+  TripMapCanvasProps
+} from "./TripMapCanvas.types";
+
+type MapBridgeCommand =
+  | { type: "SELECT_PIN"; pinId: string }
+  | { type: "ZOOM_IN" }
+  | { type: "ZOOM_OUT" }
+  | { type: "FIT_BOUNDS" };
+
+export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>(
+  function TripMapCanvas(
+    { model, selectedPinId, activeLayer, onSelectPin, variant, testID },
+    ref
+  ) {
+    const iframeRef = useRef<HTMLIFrameElement>(null);
+    const initialPinRef = useRef<string | null>(selectedPinId);
+
+    const html = useMemo(() => {
+      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
+    }, [model, activeLayer]);
+
+    const postCommand = useCallback((cmd: MapBridgeCommand) => {
+      iframeRef.current?.contentWindow?.postMessage(JSON.stringify(cmd), "*");
+    }, []);
+
+    useEffect(() => {
+      if (selectedPinId) {
+        postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+      }
+    }, [selectedPinId, postCommand]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        focusPin: (pinId: string) => {
+          postCommand({ type: "SELECT_PIN", pinId });
+        },
+        zoomIn: () => {
+          postCommand({ type: "ZOOM_IN" });
+        },
+        zoomOut: () => {
+          postCommand({ type: "ZOOM_OUT" });
+        },
+        fitBounds: () => {
+          postCommand({ type: "FIT_BOUNDS" });
+        }
+      }),
+      [postCommand]
+    );
+
+    useEffect(() => {
+      const handleWindowMessage = (event: MessageEvent) => {
+        if (
+          iframeRef.current?.contentWindow &&
+          event.source !== iframeRef.current.contentWindow
+        ) {
+          return;
+        }
+        try {
+          const parsed: unknown =
+            typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+          if (
+            parsed !== null &&
+            typeof parsed === "object" &&
+            "type" in parsed &&
+            parsed.type === "PIN_SELECTED" &&
+            "pinId" in parsed &&
+            typeof parsed.pinId === "string"
+          ) {
+            onSelectPin(parsed.pinId);
+          }
+        } catch {
+          // Ignore malformed iframe messages
+        }
+      };
+
+      window.addEventListener("message", handleWindowMessage);
+      return () => {
+        window.removeEventListener("message", handleWindowMessage);
+      };
+    }, [onSelectPin]);
+
+    return (
+      <View
+        testID={testID ?? "trip-map-canvas"}
+        accessibilityLabel={`Bản đồ ${model.destinationNameVi}`}
+        style={[
+          styles.container,
+          variant === "fullscreen" ? styles.fullscreenContainer : styles.inlineContainer
+        ]}
+      >
+        <iframe
+          ref={iframeRef}
+          title={`Bản đồ ${model.destinationNameVi}`}
+          srcDoc={html}
+          sandbox="allow-scripts"
+          style={{
+            width: "100%",
+            height: "100%",
+            border: "none",
+            display: "block"
+          }}
+        />
+      </View>
+    );
+  }
+);
+
+const styles = StyleSheet.create({
+  container: {
+    width: "100%",
+    overflow: "hidden",
+    borderRadius: 14,
+    backgroundColor: "#E6EFF9"
+  },
+  inlineContainer: {
+    height: 232
+  },
+  fullscreenContainer: {
+    height: 400
+  }
+});

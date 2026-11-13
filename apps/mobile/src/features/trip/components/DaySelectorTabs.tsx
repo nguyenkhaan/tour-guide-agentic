@@ -49,28 +49,38 @@ export function DaySelectorTabs({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    gap: 8,
-    paddingVertical: 6,
-    paddingRight: 20
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+    paddingRight: 28
   },
   tab: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
     backgroundColor: "#F2F4FC",
     borderWidth: 1,
-    borderColor: "#D1D3DB"
+    borderColor: "#D1D3DB",
+    justifyContent: "center",
+    alignItems: "center"
   },
   activeTab: {
     backgroundColor: tokens.color.primary,
-    borderColor: tokens.color.primary
+    borderColor: tokens.color.primary,
+    shadowColor: tokens.color.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 2
   },
   tabText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: "#373B51"
   },
   activeTabText: {
-    color: "#FFFFFF"
+    color: "#FFFFFF",
+    fontWeight: "700"
   }
 });

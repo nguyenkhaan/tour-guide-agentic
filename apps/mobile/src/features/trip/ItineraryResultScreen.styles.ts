@@ -96,9 +96,61 @@ export const styles = StyleSheet.create({
     flex: 1
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 14
+  },
+  inlineMapSection: {
+    width: "100%"
+  },
+  tabletSplitContainer: {
+    flex: 1,
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingTop: 14,
     gap: 16
+  },
+  tabletMapPane: {
+    width: "44%",
+    maxWidth: 420
+  },
+  tabletTimelinePane: {
+    flex: 1
+  },
+  tabletTimelineContent: {
+    paddingBottom: 24,
+    gap: 14
+  },
+  timelineSlotRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 10
+  },
+  timelineRailCol: {
+    width: 18,
+    alignItems: "center"
+  },
+  timelineRailDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: tokens.color.primary,
+    marginTop: 20
+  },
+  timelineRailDotSelected: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#B22459"
+  },
+  timelineRailLine: {
+    flex: 1,
+    width: 2,
+    backgroundColor: "#D9DDEC",
+    marginTop: 4
+  },
+  timelineCardWrapper: {
+    flex: 1
   },
   dayOverviewCard: {
     backgroundColor: "#FFFFFF",

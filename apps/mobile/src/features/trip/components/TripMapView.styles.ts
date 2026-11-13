@@ -4,7 +4,19 @@ import { tokens } from "../../../theme/tokens";
 export const styles = StyleSheet.create({
   container: {
     backgroundColor: "#F7F7FA",
-    gap: 12
+    gap: 10
+  },
+  inlineContainer: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#D9DDEC",
+    shadowColor: "#111527",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2
   },
   controlsRow: {
     flexDirection: "row",
@@ -15,20 +27,24 @@ export const styles = StyleSheet.create({
   },
   layerToggleRow: {
     flexDirection: "row",
-    backgroundColor: "#E5E7EB",
-    borderRadius: 8,
-    padding: 2
+    backgroundColor: "#EEF0F6",
+    borderRadius: 10,
+    padding: 3,
+    gap: 2
   },
   layerChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center"
   },
   activeLayerChip: {
     backgroundColor: "#FFFFFF",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 2,
     elevation: 1
   },
@@ -41,81 +57,79 @@ export const styles = StyleSheet.create({
     color: tokens.color.primary,
     fontWeight: "700"
   },
-  mapCanvas: {
-    height: 380,
-    backgroundColor: "#E6EFF9",
-    borderRadius: 16,
+  canvasFrame: {
     position: "relative",
+    borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#CBD5E1"
+    borderColor: "#CBD5E1",
+    backgroundColor: "#E6EFF9"
   },
-  satelliteCanvas: {
-    backgroundColor: "#1E293B"
-  },
-  trafficCanvas: {
-    backgroundColor: "#FEF3C7"
-  },
-  gridOverlay: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.15
-  },
-  segmentLine: {
+  floatingControlsCol: {
     position: "absolute",
-    height: 3,
-    backgroundColor: "#3F52B4",
-    borderRadius: 2
+    top: 8,
+    right: 8,
+    gap: 6,
+    zIndex: 20
   },
-  segmentUnverified: {
-    backgroundColor: "#D97706"
-  },
-  segmentBadge: {
-    position: "absolute",
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
+  mapControlBtn: {
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
     borderWidth: 1,
-    borderColor: "#D1D5DB"
-  },
-  segmentBadgeText: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#374151"
-  },
-  pinContainer: {
-    position: "absolute",
-    width: 32,
-    height: 32,
-    marginLeft: -16,
-    marginTop: -16,
+    borderColor: "#D9DDEC",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 10
-  },
-  pinCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#3F52B4",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
+    shadowColor: "#111527",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
     elevation: 4
   },
+  expandFloatingBtn: {
+    borderColor: "#C7D2FE",
+    backgroundColor: "#F5F7FF"
+  },
+  pinStripContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 2
+  },
+  pinChip: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#D9DDEC",
+    paddingHorizontal: 8,
+    paddingVertical: 6
+  },
+  activePinChip: {
+    backgroundColor: "#FDF2F8",
+    borderColor: "#B22459"
+  },
+  errorPinChip: {
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2"
+  },
+  pinCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#3F52B4",
+    alignItems: "center",
+    justifyContent: "center"
+  },
   selectedPinCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#B22459",
-    borderColor: "#FFFFFF",
-    borderWidth: 3,
-    elevation: 6
+    backgroundColor: "#B22459"
   },
   errorPinCircle: {
     backgroundColor: "#DC2626"
@@ -125,18 +139,62 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800"
   },
+  pinChipTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#171B30",
+    maxWidth: 120
+  },
+  activePinChipTitle: {
+    color: "#9D174D",
+    fontWeight: "700"
+  },
+  inlineSelectedChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    paddingHorizontal: 12,
+    paddingVertical: 8
+  },
+  inlineSelectedInfo: {
+    flex: 1,
+    gap: 2
+  },
+  inlineSelectedTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#171B30"
+  },
+  inlineSelectedSub: {
+    fontSize: 11,
+    color: "#4B5563"
+  },
+  inlineChipDetailBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "#EEF2FF"
+  },
+  inlineChipDetailText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
   selectedCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
-    borderColor: "#D1D3DB",
-    gap: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3
+    borderColor: "#E5E7EB",
+    gap: 6
   },
   selectedCardHeader: {
     flexDirection: "row",
@@ -145,9 +203,9 @@ export const styles = StyleSheet.create({
     gap: 8
   },
   selectedOrderBadge: {
-    backgroundColor: "#3F52B4",
+    backgroundColor: "#B22459",
     borderRadius: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2
   },
   selectedOrderText: {
@@ -157,7 +215,7 @@ export const styles = StyleSheet.create({
   },
   selectedTitle: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
     color: "#111527"
   },
@@ -192,14 +250,15 @@ export const styles = StyleSheet.create({
     fontWeight: "600"
   },
   detailActionBtn: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 6,
     backgroundColor: "#EEF2FF",
-    borderRadius: 8,
-    paddingVertical: 8,
-    marginTop: 4
+    borderRadius: 10,
+    paddingVertical: 10,
+    marginTop: 2
   },
   detailActionBtnText: {
     fontSize: 13,
@@ -209,7 +268,7 @@ export const styles = StyleSheet.create({
   unverifiedBanner: {
     backgroundColor: "#FEF3C7",
     borderColor: "#FCD34D",
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8
@@ -221,11 +280,11 @@ export const styles = StyleSheet.create({
   },
   attributionFooter: {
     alignItems: "center",
-    paddingVertical: 4
+    paddingTop: 2
   },
   attributionText: {
     fontSize: 10,
-    color: "#9C9FAF",
+    color: "#687087",
     textAlign: "center"
   }
 });
