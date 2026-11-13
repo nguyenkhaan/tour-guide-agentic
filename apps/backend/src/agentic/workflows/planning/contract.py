@@ -1,10 +1,16 @@
 # Khai báo schema nháp model trả về và kết quả công khai của planner graph.
+from collections.abc import Awaitable, Callable
 from datetime import date, time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+from src.api.dtos.itinerary import (
+    DayWeatherDTO,
+    ItineraryDTO,
+    ItineraryProgressEvent,
+    ValidationResult,
+)
 
 MAX_PLANNER_ROUNDS = 4
 MAX_STOPS_PER_DAY = 6
@@ -13,6 +19,7 @@ DAY_START = time(8, 0)
 DAY_END = time(21, 0)
 
 WeatherStatus = Literal["available", "unavailable"]
+ProgressCallback = Callable[[ItineraryProgressEvent], Awaitable[None] | None]
 
 
 class PlannerDraftStop(BaseModel):
@@ -46,6 +53,7 @@ class PlanningResult(BaseModel):
     validation: ValidationResult
     planner_rounds: int = Field(ge=1, le=MAX_PLANNER_ROUNDS)
     weather_status: dict[date, WeatherStatus]
+    daily_weather: dict[date, DayWeatherDTO] = Field(default_factory=dict)
     skill_version: str
 
 

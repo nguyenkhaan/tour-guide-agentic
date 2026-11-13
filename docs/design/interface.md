@@ -6,7 +6,7 @@
 
 - Người dùng luôn thấy agent đang làm bước nào: hỏi thông tin, lấy nguồn, kiểm lịch trình, review, chờ xác nhận hay gặp lỗi.
 - Dữ kiện có nguồn có thể mở xem nguồn và thời điểm kiểm. Giá/giờ thiếu phải hiện nhãn “chưa xác minh”, không hiển thị thành 0.
-- Bản đồ có POI, thứ tự ngày, tuyến và thời gian di chuyển; nếu dùng tile OpenStreetMap phải ghi attribution đúng.
+- Bản đồ có POI, thứ tự ngày, tuyến và thời gian/quãng đường di chuyển theo Google Maps JS và dữ liệu routing đã xác minh từ backend (ADR `docs/adr/20261113-planning-map-weather-progress.md`).
 - Vị trí mặc định tắt. Nút bật giải thích việc dùng vị trí trong phiên và hiển thị trạng thái quyền; từ chối vẫn dùng được lịch trình và thuyết minh chọn POI thủ công.
 - Nội dung và các nút quan trọng dùng được bằng tiếng Việt/Anh, cỡ chữ dễ đọc, thao tác chạm rõ và có trạng thái tải/lỗi/trống.
 

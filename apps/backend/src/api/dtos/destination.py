@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.api.dtos.weather import DayWeatherDTO
+
 DestinationId = Annotated[str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 
 
@@ -134,3 +136,10 @@ class DestinationRoutePathsResponse(BaseModel):
 
     destination_id: DestinationId
     items: list[DestinationRoutePathItem]
+
+
+class DestinationWeatherResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    destination_id: DestinationId
+    weather: DayWeatherDTO

@@ -3,7 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
+from src.api.dtos.itinerary import (
+    CreateItineraryRequest,
+    ItineraryResponse,
+    ItineraryRunStatusResponse,
+)
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
@@ -138,3 +142,49 @@ async def create_itinerary(
     if result is None:
         return Response(status_code=CLIENT_CLOSED_REQUEST)
     return result
+
+
+@router.post(
+    "/{trip_id}/itinerary/runs",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def start_itinerary_run(
+    trip_id: UUID,
+    payload: CreateItineraryRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Start an asynchronous UC-02 itinerary planning run and return its pollable status."""
+    return await service.start_itinerary_run(current_user.user_id, trip_id, payload)
+
+
+@router.get(
+    "/{trip_id}/itinerary/runs/{run_id}",
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 503),
+)
+async def get_itinerary_run(
+    trip_id: UUID,
+    run_id: UUID,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Poll the live stage, round, and completion result of an owned itinerary planning run."""
+    return await service.get_itinerary_run(current_user.user_id, trip_id, run_id)
+
+
+@router.post(
+    "/{trip_id}/itinerary/runs/{run_id}/cancel",
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 503),
+)
+async def cancel_itinerary_run(
+    trip_id: UUID,
+    run_id: UUID,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Cancel an owned itinerary planning run cleanly without persisting partial state."""
+    return await service.cancel_itinerary_run(current_user.user_id, trip_id, run_id)

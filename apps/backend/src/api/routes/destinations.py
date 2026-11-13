@@ -1,10 +1,20 @@
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastRequest,
+    is_within_forecast_window,
+    summarize_weather_day,
+    unavailable_weather_day,
+)
+from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.tools.shared.poi_catalog import require_poi
@@ -17,6 +27,7 @@ from src.api.dtos.destination import (
     DestinationRoutePathItem,
     DestinationRoutePathsRequest,
     DestinationRoutePathsResponse,
+    DestinationWeatherResponse,
 )
 from src.db import get_db
 from src.error_models import ErrorEnvelope
@@ -227,4 +238,49 @@ async def post_destination_route_paths(
     return DestinationRoutePathsResponse(
         destination_id=manifest.destination_id,
         items=items,
+    )
+
+
+@router.get(
+    "/destinations/{destination_id}/weather",
+    response_model=DestinationWeatherResponse,
+    responses={
+        404: {"model": ErrorEnvelope, "description": "Destination not found"},
+        503: {"model": ErrorEnvelope, "description": "Destination catalog is unavailable"},
+    },
+)
+async def get_destination_weather(
+    destination_id: DestinationId,
+    target_date: date | None = Query(default=None),
+    registry: DestinationRegistry = Depends(get_destination_registry),
+) -> DestinationWeatherResponse:
+    try:
+        manifest = registry.get(destination_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Destination not found") from None
+
+    resolved_date = target_date or datetime.now(ZoneInfo(manifest.timezone)).date()
+    if not is_within_forecast_window(manifest.timezone, resolved_date):
+        return DestinationWeatherResponse(
+            destination_id=manifest.destination_id,
+            weather=unavailable_weather_day(resolved_date, status="out_of_window"),
+        )
+
+    tool = WeatherForecastTool(registry, ProviderHttpClient())
+    try:
+        forecast = await tool(
+            WeatherForecastRequest(
+                destination_id=manifest.destination_id,
+                date=resolved_date,
+            )
+        )
+    except ToolError:
+        return DestinationWeatherResponse(
+            destination_id=manifest.destination_id,
+            weather=unavailable_weather_day(resolved_date, status="unavailable"),
+        )
+
+    return DestinationWeatherResponse(
+        destination_id=manifest.destination_id,
+        weather=summarize_weather_day(forecast),
     )

@@ -2,6 +2,8 @@
 import asyncio
 import logging
 import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from time import perf_counter
 from typing import Literal
 
@@ -12,14 +14,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
+from src.api.dtos.itinerary import (
+    CreateItineraryRequest,
+    DayWeatherDTO,
+    ItineraryProgressEvent,
+    ItineraryResponse,
+    ItineraryRunState,
+    ItineraryRunStatusResponse,
+    ItineraryRunStepStatus,
+    RunStepName,
+    RunStepState,
+)
+from src.api.dtos.trip_profile import TripProfile
 from src.api.dtos.trip_state import TripState
+from src.db import get_sessionmaker
 from src.modules.trip.trip_service import TripService
 
 logger = logging.getLogger(__name__)
@@ -29,20 +45,207 @@ _PLANNER_ERROR_STATUS = {
     "invalid_data": (http_status.HTTP_422_UNPROCESSABLE_CONTENT, "Itinerary planning failed"),
 }
 
+_RUN_STEP_ORDER: tuple[RunStepName, ...] = (
+    "gather_facts",
+    "draft_itinerary",
+    "enrich_slots",
+    "validate_draft",
+)
+_RUN_STEP_MAP: dict[str, RunStepName] = {step: step for step in _RUN_STEP_ORDER}
+_MAX_COMPLETED_RUNS = 200
+
+
+@dataclass
+class _ItineraryRunRecord:
+    run_id: uuid.UUID
+    trip_id: uuid.UUID
+    user_id: str
+    destination_id: str
+    updated_at: datetime
+    status: ItineraryRunState = "running"
+    current_step: RunStepName | None = "gather_facts"
+    round: int = 0
+    steps: dict[RunStepName, ItineraryRunStepStatus] = field(default_factory=dict)
+    result: ItineraryResponse | None = None
+    error_detail: str | None = None
+    task: asyncio.Task[None] | None = None
+
+    @classmethod
+    def create(
+        cls, *, run_id: uuid.UUID, trip_id: uuid.UUID, user_id: str, destination_id: str
+    ) -> "_ItineraryRunRecord":
+        now = datetime.now(UTC)
+        steps = {
+            step: ItineraryRunStepStatus(step=step, status="pending", round=0, updated_at=now)
+            for step in _RUN_STEP_ORDER
+        }
+        return cls(
+            run_id=run_id,
+            trip_id=trip_id,
+            user_id=user_id,
+            destination_id=destination_id,
+            updated_at=now,
+            steps=steps,
+        )
+
+    def apply_progress(self, event: ItineraryProgressEvent) -> None:
+        if self.status != "running":
+            return
+        step_name = _RUN_STEP_MAP.get(event.stage)
+        if step_name is None:
+            return
+        now = datetime.now(UTC)
+        step_state: RunStepState
+        if event.status in ("completed", "warning"):
+            step_state = "completed"
+        elif event.status == "failed":
+            step_state = "failed"
+        else:
+            step_state = "running"
+
+        if step_name == "draft_itinerary" and step_state == "running" and event.round > 1:
+            for later_step in ("enrich_slots", "validate_draft"):
+                self.steps[later_step] = ItineraryRunStepStatus(
+                    step=later_step, status="pending", round=event.round, updated_at=now
+                )
+
+        self.current_step = step_name
+        self.round = event.round
+        self.steps[step_name] = ItineraryRunStepStatus(
+            step=step_name, status=step_state, round=event.round, updated_at=now
+        )
+        self.updated_at = now
+
+    def mark_completed(self, result: ItineraryResponse) -> None:
+        now = datetime.now(UTC)
+        self.status = "completed"
+        self.result = result
+        self.error_detail = None
+        self.updated_at = now
+
+    def mark_failed(self, detail: str) -> None:
+        now = datetime.now(UTC)
+        self.status = "failed"
+        self.result = None
+        self.error_detail = detail
+        if self.current_step is not None:
+            self.steps[self.current_step] = ItineraryRunStepStatus(
+                step=self.current_step, status="failed", round=self.round, updated_at=now
+            )
+        self.updated_at = now
+
+    def mark_cancelled(self) -> None:
+        now = datetime.now(UTC)
+        self.status = "cancelled"
+        self.result = None
+        self.updated_at = now
+
+    def to_response(self) -> ItineraryRunStatusResponse:
+        return ItineraryRunStatusResponse(
+            run_id=self.run_id,
+            trip_id=self.trip_id,
+            destination_id=self.destination_id,
+            status=self.status,
+            current_step=self.current_step,
+            round=self.round,
+            steps=tuple(self.steps[step] for step in _RUN_STEP_ORDER),
+            result=self.result,
+            error_detail=self.error_detail,
+            updated_at=self.updated_at,
+        )
+
+
+class ItineraryRunStore:
+    def __init__(self) -> None:
+        self._runs: dict[uuid.UUID, _ItineraryRunRecord] = {}
+
+    def register(self, record: _ItineraryRunRecord) -> None:
+        self._evict_finished_if_needed()
+        self._runs[record.run_id] = record
+
+    def get_owned(self, user_id: str, trip_id: uuid.UUID, run_id: uuid.UUID) -> _ItineraryRunRecord:
+        record = self._runs.get(run_id)
+        if record is None or record.user_id != user_id or record.trip_id != trip_id:
+            raise HTTPException(http_status.HTTP_404_NOT_FOUND, "Itinerary run not found")
+        return record
+
+    def _evict_finished_if_needed(self) -> None:
+        finished = [run_id for run_id, rec in self._runs.items() if rec.status != "running"]
+        if len(finished) > _MAX_COMPLETED_RUNS:
+            for run_id in finished[: len(finished) - _MAX_COMPLETED_RUNS]:
+                self._runs.pop(run_id, None)
+
+
+_DEFAULT_RUN_STORE = ItineraryRunStore()
+
+
+def _daily_weather_for_planning(planning: PlanningResult) -> dict[date, DayWeatherDTO]:
+    if planning.daily_weather:
+        return dict(planning.daily_weather)
+    return {day.date: day.weather for day in planning.itinerary.days if day.weather is not None}
+
+
+def _build_stored_state(
+    trip_state: TripState, planning: PlanningResult, run_id: uuid.UUID
+) -> TripState:
+    return trip_state.model_copy(
+        update={
+            "itinerary": {
+                "run_id": str(run_id),
+                "planner_rounds": planning.planner_rounds,
+                "weather_status": {
+                    day.isoformat(): status for day, status in planning.weather_status.items()
+                },
+                "itinerary": planning.itinerary.model_dump(mode="json"),
+                "validation": planning.validation.model_dump(mode="json"),
+            }
+        }
+    )
+
+
+def _build_itinerary_response(
+    *,
+    trip_id: uuid.UUID,
+    run_id: uuid.UUID,
+    version: int,
+    plan_status: Literal["draft", "planned"],
+    planning: PlanningResult,
+) -> ItineraryResponse:
+    return ItineraryResponse(
+        trip_id=trip_id,
+        run_id=run_id,
+        destination_id=planning.itinerary.destination_id,
+        version=version,
+        status=plan_status,
+        validation_status=planning.validation.status,
+        planner_rounds=planning.planner_rounds,
+        weather_status=planning.weather_status,
+        daily_weather=_daily_weather_for_planning(planning),
+        itinerary=planning.itinerary,
+        validation=planning.validation,
+    )
+
 
 class TripPlanningService:
-    def __init__(self, db: AsyncSession, trip_service: TripService | None = None) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        trip_service: TripService | None = None,
+        run_store: ItineraryRunStore | None = None,
+    ) -> None:
         self.db = db
+        self._has_custom_trip_service = trip_service is not None
         self._trips = trip_service or TripService(db)
+        self._run_store = run_store or _DEFAULT_RUN_STORE
 
-    async def create_itinerary(
-        self, user_id: str, trip_id: uuid.UUID, body: CreateItineraryRequest
-    ) -> ItineraryResponse:
+    async def _validate_plan_preconditions(
+        self, user_id: str, trip_id: uuid.UUID, expected_version: int
+    ) -> tuple[str, TripState, int]:
         trip = await self._trips.get_trip(user_id, trip_id)
         version = trip.version
         destination_id = trip.destination_id
         raw_state = dict(trip.state_json or {})
-        if version != body.expected_version:
+        if version != expected_version:
             await self.db.rollback()
             raise HTTPException(http_status.HTTP_409_CONFLICT, "Trip version conflict")
         try:
@@ -52,12 +255,24 @@ class TripPlanningService:
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip state is incompatible"
             ) from None
-        if trip_state.profile is None or trip_state.profile.route != "plan":
+        if (
+            trip_state.profile is None
+            or trip_state.profile.route != "plan"
+            or destination_id is None
+        ):
             await self.db.rollback()
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"
             )
         await self.db.rollback()  # No transaction stays open across model/tool calls.
+        return destination_id, trip_state, version
+
+    async def create_itinerary(
+        self, user_id: str, trip_id: uuid.UUID, body: CreateItineraryRequest
+    ) -> ItineraryResponse:
+        destination_id, trip_state, version = await self._validate_plan_preconditions(
+            user_id, trip_id, body.expected_version
+        )
 
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
@@ -102,19 +317,7 @@ class TripPlanningService:
             raise HTTPException(status_code, detail)
 
         planning = result.planning
-        stored = trip_state.model_copy(
-            update={
-                "itinerary": {
-                    "run_id": str(context.run_id),
-                    "planner_rounds": planning.planner_rounds,
-                    "weather_status": {
-                        day.isoformat(): status for day, status in planning.weather_status.items()
-                    },
-                    "itinerary": planning.itinerary.model_dump(mode="json"),
-                    "validation": planning.validation.model_dump(mode="json"),
-                }
-            }
-        )
+        stored = _build_stored_state(trip_state, planning, context.run_id)
         await trace.record(
             node="persist_itinerary",
             event_type="workflow_step",
@@ -138,18 +341,216 @@ class TripPlanningService:
             await self._persist_trace_after_failure(events, user_id)
             raise
         await self._persist_trace(events, user_id)
-        return ItineraryResponse(
+        return _build_itinerary_response(
             trip_id=trip_id,
             run_id=context.run_id,
-            destination_id=planning.itinerary.destination_id,
             version=new_version,
-            status=plan_status,
-            validation_status=planning.validation.status,
-            planner_rounds=planning.planner_rounds,
-            weather_status=planning.weather_status,
-            itinerary=planning.itinerary,
-            validation=planning.validation,
+            plan_status=plan_status,
+            planning=planning,
         )
+
+    async def start_itinerary_run(
+        self, user_id: str, trip_id: uuid.UUID, body: CreateItineraryRequest
+    ) -> ItineraryRunStatusResponse:
+        destination_id, trip_state, version = await self._validate_plan_preconditions(
+            user_id, trip_id, body.expected_version
+        )
+        profile = trip_state.profile
+        assert profile is not None
+
+        context = AuthenticatedRunContext(
+            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+        )
+        events: list[TraceEvent] = []
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        try:
+            runtime = create_agent_runtime(context=context, session=self.db, trace_sink=buffer)
+        except ValueError:
+            raise HTTPException(
+                http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
+            ) from None
+        trace = TraceRecorder(context, buffer)
+        planner = create_planner_agent(runtime)
+
+        record = _ItineraryRunRecord.create(
+            run_id=context.run_id,
+            trip_id=trip_id,
+            user_id=user_id,
+            destination_id=destination_id,
+        )
+        self._run_store.register(record)
+        record.task = asyncio.create_task(
+            self._execute_run(
+                record=record,
+                planner=planner,
+                profile=profile,
+                trip_state=trip_state,
+                version=version,
+                events=events,
+                trace=trace,
+            )
+        )
+        return record.to_response()
+
+    async def get_itinerary_run(
+        self, user_id: str, trip_id: uuid.UUID, run_id: uuid.UUID
+    ) -> ItineraryRunStatusResponse:
+        return self._run_store.get_owned(user_id, trip_id, run_id).to_response()
+
+    async def cancel_itinerary_run(
+        self, user_id: str, trip_id: uuid.UUID, run_id: uuid.UUID
+    ) -> ItineraryRunStatusResponse:
+        record = self._run_store.get_owned(user_id, trip_id, run_id)
+        if record.status == "running":
+            record.mark_cancelled()
+            if record.task is not None and not record.task.done():
+                record.task.cancel()
+        return record.to_response()
+
+    async def _execute_run(
+        self,
+        *,
+        record: _ItineraryRunRecord,
+        planner,
+        profile: TripProfile,
+        trip_state: TripState,
+        version: int,
+        events: list[TraceEvent],
+        trace: TraceRecorder,
+    ) -> None:
+        async def on_progress(event: ItineraryProgressEvent) -> None:
+            record.apply_progress(event)
+
+        try:
+            planning = await planner.plan(
+                profile, trip_id=record.trip_id, progress_callback=on_progress
+            )
+        except asyncio.CancelledError:
+            record.mark_cancelled()
+            await self._persist_trace_for_run(events, record.user_id, suppress_errors=True)
+            return
+        except ToolError as error:
+            await self._persist_trace_for_run(events, record.user_id, suppress_errors=True)
+            _, detail = _PLANNER_ERROR_STATUS.get(
+                error.code,
+                (http_status.HTTP_503_SERVICE_UNAVAILABLE, "Itinerary planner is unavailable"),
+            )
+            record.mark_failed(detail)
+            return
+        except Exception:
+            logger.warning("Unexpected failure in background itinerary run", exc_info=True)
+            await self._persist_trace_for_run(events, record.user_id, suppress_errors=True)
+            record.mark_failed("Itinerary planner is unavailable")
+            return
+
+        if record.status != "running":
+            await self._persist_trace_for_run(events, record.user_id, suppress_errors=True)
+            return
+
+        stored = _build_stored_state(trip_state, planning, record.run_id)
+        await trace.record(
+            node="persist_itinerary",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={"operation": "persist_itinerary", "decision": planning.validation.status},
+        )
+        is_invalid = planning.validation.status == "invalid"
+        plan_status: Literal["draft", "planned"] = "draft" if is_invalid else "planned"
+
+        try:
+            new_version = await self._persist_completed_run(
+                user_id=record.user_id,
+                trip_id=record.trip_id,
+                destination_id=record.destination_id,
+                expected_version=version,
+                stored=stored,
+                plan_status=plan_status,
+                events=events,
+            )
+        except HTTPException as error:
+            record.mark_failed(str(error.detail))
+            return
+        except Exception:
+            logger.warning("Failed to persist completed itinerary run", exc_info=True)
+            record.mark_failed("Could not persist itinerary result")
+            return
+
+        if record.status != "running":
+            return
+
+        response = _build_itinerary_response(
+            trip_id=record.trip_id,
+            run_id=record.run_id,
+            version=new_version,
+            plan_status=plan_status,
+            planning=planning,
+        )
+        record.mark_completed(response)
+
+    async def _persist_completed_run(
+        self,
+        *,
+        user_id: str,
+        trip_id: uuid.UUID,
+        destination_id: str,
+        expected_version: int,
+        stored: TripState,
+        plan_status: Literal["draft", "planned"],
+        events: list[TraceEvent],
+    ) -> int:
+        if self._has_custom_trip_service:
+            updated = await self._trips.update_trip_state(
+                user_id,
+                trip_id,
+                expected_version=expected_version,
+                state_json=stored.model_dump(mode="json"),
+                status=plan_status,
+                destination_id=destination_id,
+            )
+            await self._persist_trace(events, user_id)
+            return updated.version
+
+        async with get_sessionmaker()() as bg_session:
+            bg_trips = TripService(bg_session)
+            try:
+                updated = await bg_trips.update_trip_state(
+                    user_id,
+                    trip_id,
+                    expected_version=expected_version,
+                    state_json=stored.model_dump(mode="json"),
+                    status=plan_status,
+                    destination_id=destination_id,
+                )
+            except Exception:
+                await self._write_trace_to_session(
+                    bg_session, events, user_id, suppress_errors=True
+                )
+                raise
+            await self._write_trace_to_session(bg_session, events, user_id, suppress_errors=False)
+            return updated.version
+
+    async def _persist_trace_for_run(
+        self, events: list[TraceEvent], user_id: str, *, suppress_errors: bool
+    ) -> None:
+        if self._has_custom_trip_service:
+            if suppress_errors:
+                await self._persist_trace_after_failure(events, user_id)
+            else:
+                await self._persist_trace(events, user_id)
+            return
+        try:
+            async with get_sessionmaker()() as bg_session:
+                await self._write_trace_to_session(
+                    bg_session, events, user_id, suppress_errors=suppress_errors
+                )
+        except Exception:
+            if not suppress_errors:
+                raise
+            logger.warning("Could not open DB session for background trace", exc_info=True)
 
     async def _persist_trace_after_failure(self, events: list[TraceEvent], user_id: str) -> None:
         """Best-effort trace on an error path: never replace the original planner/HTTP error."""
@@ -160,15 +561,27 @@ class TripPlanningService:
 
     async def _persist_trace(self, events: list[TraceEvent], user_id: str) -> None:
         """Write buffered events in their own short transaction, also after a failure."""
-        await self.db.rollback()
-        sink = DatabaseTraceSink(session=self.db, authenticated_subject=user_id)
+        await self._write_trace_to_session(self.db, events, user_id, suppress_errors=False)
+
+    async def _write_trace_to_session(
+        self,
+        session: AsyncSession,
+        events: list[TraceEvent],
+        user_id: str,
+        *,
+        suppress_errors: bool,
+    ) -> None:
         try:
+            await session.rollback()
+            sink = DatabaseTraceSink(session=session, authenticated_subject=user_id)
             for event in events:
                 await sink(event)
-            await self.db.commit()
+            await session.commit()
         except Exception:
-            await self.db.rollback()
-            raise
+            await session.rollback()
+            if not suppress_errors:
+                raise
+            logger.warning("Could not persist planner trace after a failed run", exc_info=True)
 
 
-## Kết quả: trả ItineraryResponse và lưu state_json.itinerary + status planned; trace luôn được ghi.
+## Kết quả: trả ItineraryResponse hoặc ItineraryRunStatusResponse và lưu state_json.itinerary + status planned; trace luôn được ghi.
