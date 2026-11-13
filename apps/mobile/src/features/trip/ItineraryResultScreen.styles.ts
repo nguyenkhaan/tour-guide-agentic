@@ -166,18 +166,32 @@ export const styles = StyleSheet.create({
   },
   confirmModalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(17, 21, 39, 0.5)",
+    width: "100%",
+    height: "100%",
+    backgroundColor: "rgba(17, 21, 39, 0.72)",
     justifyContent: "center",
-    padding: 20
+    alignItems: "center",
+    padding: 20,
+    zIndex: 9999,
+    elevation: 24
   },
   confirmModalBackdrop: {
-    ...StyleSheet.absoluteFill
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1
   },
   confirmModalCard: {
+    width: "100%",
+    maxWidth: 400,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     padding: 20,
-    gap: 12
+    gap: 12,
+    zIndex: 2,
+    elevation: 25
   },
   confirmModalTitle: {
     fontSize: 17,

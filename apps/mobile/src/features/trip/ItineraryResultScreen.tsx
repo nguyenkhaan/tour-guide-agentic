@@ -868,7 +868,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       {/* Delete Plan Confirmation Modal */}
       {isDeleteModalOpen ? (
         <Modal
-          animationType="fade"
+          animationType="none"
           transparent
           visible
           onRequestClose={() => {

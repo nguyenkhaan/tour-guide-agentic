@@ -289,20 +289,29 @@ export const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(17, 21, 39, 0.5)",
-    justifyContent: "flex-end"
+    width: "100%",
+    height: "100%",
+    backgroundColor: "rgba(17, 21, 39, 0.55)",
+    justifyContent: "flex-end",
+    zIndex: 9999,
+    elevation: 24
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFill
+    flex: 1,
+    width: "100%"
   },
   layerSheet: {
+    width: "100%",
+    maxHeight: "80%",
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 28,
-    gap: 12
+    gap: 12,
+    zIndex: 2,
+    elevation: 25
   },
   layerSheetHeader: {
     flexDirection: "row",
@@ -357,15 +366,21 @@ export const styles = StyleSheet.create({
   },
   fullscreenOverlay: {
     flex: 1,
-    backgroundColor: "rgba(17, 21, 39, 0.72)",
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 10,
-    paddingVertical: 18,
-    justifyContent: "center"
+    paddingVertical: 14,
+    justifyContent: "center",
+    zIndex: 9999,
+    elevation: 24
   },
   fullscreenCard: {
     flex: 1,
+    width: "100%",
+    height: "100%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 12,
     gap: 10
   },

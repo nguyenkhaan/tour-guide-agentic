@@ -394,7 +394,7 @@ export function TripMapView({
       {/* Map Layer Picker Modal */}
       {isLayerModalOpen ? (
         <Modal
-          animationType="slide"
+          animationType="none"
           transparent
           visible
           onRequestClose={() => setIsLayerModalOpen(false)}
@@ -459,8 +459,8 @@ export function TripMapView({
       {/* Near-Fullscreen Map Modal */}
       {isFullscreenOpen ? (
         <Modal
-          animationType="fade"
-          transparent
+          animationType="none"
+          transparent={false}
           visible
           onRequestClose={() => setIsFullscreenOpen(false)}
         >
