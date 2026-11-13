@@ -1,6 +1,6 @@
-// Schema application 18 bảng, đồng bộ docs/design/database.md và D-18/D-19.
-// Trạng thái repo 12/11/2026: 0001 tạo trip_states, memory_items,
-// approval_records, trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden.
+// Schema application 19 bảng, đồng bộ docs/design/database.md và D-18/D-19.
+// Trạng thái repo: 0001 tạo trip_states, memory_items, approval_records,
+// trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden; 0008 tạo poi_images.
 // Tất cả 18 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
 // 18/18 bảng trên shared Supabase (xem docs/reports/PS1.3.1-supabase-verification-2026-11-12.md).
 // Điều này không chứng minh API/E2E theo phase đã hoàn thành. Không tạo bảng trùng.
@@ -139,6 +139,12 @@ Enum audit_outcome {
   allowed
   denied
   error
+}
+
+Enum poi_image_status {
+  verified
+  unverified
+  unavailable
 }
 
 // 1. Xác thực và hồ sơ
@@ -519,6 +525,37 @@ Table system_configs {
 
   // Chỉ config không nhạy cảm; không secret, token, provider credential,
   // retention hay product/security policy đã khóa trong decisions.md.
+}
+
+// 6. Danh mục ảnh POI đã xác minh (0008_poi_images)
+
+Table poi_images {
+  poi_image_id uuid [pk, default: `gen_random_uuid()`]
+  destination_id varchar(64) [not null]
+  poi_id varchar(128) [not null]
+  image_url text
+  object_key varchar(500)
+  caption_vi text
+  caption_en text
+  source_url text
+  license varchar(128)
+  attribution varchar(255)
+  image_status poi_image_status [not null, default: 'unverified']
+  verified_at timestamptz
+  is_primary boolean [not null, default: false]
+  display_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `NOW()`]
+  updated_at timestamptz [not null, default: `NOW()`]
+
+  checks {
+    `image_status <> 'verified' OR ((image_url IS NOT NULL OR object_key IS NOT NULL) AND source_url IS NOT NULL AND license IS NOT NULL AND verified_at IS NOT NULL)` [name: 'ck_poi_images_verified_requires_source']
+    `display_order >= 0` [name: 'ck_poi_images_display_order']
+  }
+
+  indexes {
+    (destination_id, poi_id, is_primary [desc], display_order [asc]) [name: 'idx_poi_images_dest_poi']
+    (destination_id, poi_id) [unique, name: 'uq_poi_images_primary_per_poi', note: 'Partial unique index WHERE is_primary = TRUE']
+  }
 }
 
 // Foreign-key relationships

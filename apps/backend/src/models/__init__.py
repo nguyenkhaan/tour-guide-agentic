@@ -13,6 +13,7 @@ from src.models.base_model import (
     MessageRole,
     OperatorProposalStatus,
     PlaceReviewStatus,
+    PoiImageStatus,
     ReviewModerationAction,
     ReviewReportReason,
     ReviewReportStatus,
@@ -28,6 +29,7 @@ from src.models.memory_items import MemoryItemModel
 from src.models.messages import MessageModel
 from src.models.operator_proposals import OperatorProposalModel
 from src.models.place_reviews import PlaceReviewModel
+from src.models.poi_images import PoiImageModel
 from src.models.review_moderation_logs import ReviewModerationLogModel
 from src.models.review_reports import ReviewReportModel
 from src.models.system_configs import SystemConfigModel
@@ -59,6 +61,8 @@ __all__ = [
     "OperatorProposalStatus",
     "PlaceReviewModel",
     "PlaceReviewStatus",
+    "PoiImageModel",
+    "PoiImageStatus",
     "ReviewModerationAction",
     "ReviewModerationLogModel",
     "ReviewReportModel",

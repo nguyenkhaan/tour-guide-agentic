@@ -1,9 +1,15 @@
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 import yaml
+from pydantic import ValidationError
 
-from src.api.dtos.destination import DestinationManifest, DestinationSummary
+from src.api.dtos.destination import (
+    DestinationManifest,
+    DestinationPoiSummary,
+    DestinationSummary,
+)
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
@@ -82,3 +88,27 @@ class DestinationRegistry:
             for manifest in self._manifests.values()
             if manifest.enabled
         ]
+
+    def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
+        """Load and validate POI entries strictly belonging to ``destination_id``."""
+        path = self.data_path(destination_id, "poi_path")
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(document, dict) or not isinstance(document.get("pois"), list):
+            raise ValueError("Invalid POI dataset")
+
+        seen_ids: set[str] = set()
+        items: list[dict[str, Any]] = []
+        for raw in document["pois"]:
+            try:
+                summary = DestinationPoiSummary.model_validate(raw)
+            except ValidationError:
+                raise ValueError("Invalid POI record") from None
+            if summary.destination_id != destination_id:
+                raise ValueError("POI destination_id mismatch")
+            if not summary.poi_id.startswith(f"{destination_id}:"):
+                raise ValueError("Invalid POI namespace")
+            if summary.poi_id in seen_ids:
+                raise ValueError("Duplicate POI identifier")
+            seen_ids.add(summary.poi_id)
+            items.append(summary.model_dump(exclude={"primary_image"}))
+        return items

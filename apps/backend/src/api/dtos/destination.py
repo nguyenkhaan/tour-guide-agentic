@@ -1,4 +1,6 @@
-from typing import Annotated, Self
+from datetime import datetime
+from typing import Annotated, Literal, Self
+from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -52,3 +54,47 @@ class DestinationManifest(DestinationSummary):
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError("Invalid destination timezone") from None
         return self
+
+
+class DestinationPoiImageSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    poi_image_id: UUID | None = None
+    image_url: str | None = None
+    caption_vi: str | None = None
+    caption_en: str | None = None
+    source_url: str | None = None
+    license: str | None = None
+    attribution: str | None = None
+    image_status: Literal["verified", "unverified", "unavailable"] = "unverified"
+    verified_at: datetime | None = None
+
+
+class DestinationPoiSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    poi_id: str = Field(min_length=1)
+    destination_id: DestinationId
+    name_vi: str = Field(min_length=1)
+    name_en: str = Field(min_length=1)
+    category: str = Field(min_length=1)
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    opening_hours: str | None = None
+    opening_hours_status: Literal["verified", "unverified"] = "unverified"
+    ticket_price_vnd: int | None = None
+    price_status: Literal["verified", "unverified"] = "unverified"
+    avg_visit_minutes: int | None = None
+    tags: list[str] = Field(default_factory=list)
+    source_url: str = Field(min_length=1)
+    license: str = Field(min_length=1)
+    verified_at: str = Field(min_length=1)
+    primary_image: DestinationPoiImageSummary | None = None
+
+
+class DestinationPoiCatalogResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    destination_id: DestinationId
+    bounds: DestinationBounds
+    items: list[DestinationPoiSummary]
