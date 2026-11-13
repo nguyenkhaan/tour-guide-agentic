@@ -11,7 +11,10 @@ import {
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
 import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
-import { buildOsmMapHtml } from "../src/features/trip/components/mapHtmlBuilder";
+import {
+  buildGoogleMapHtml,
+  buildOsmMapHtml
+} from "../src/features/trip/components/mapHtmlBuilder";
 import { mockPoiCatalog } from "../src/features/trip/data/poiCatalog";
 import { getItineraryFixture, getScenarioBundle } from "../src/features/trip/fixtures/itineraryFixtures";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
@@ -155,13 +158,19 @@ describe("buildMapViewModel — Road Waypoints & Unverified Truthfulness", () =>
     expect(secondSeg.waypoints).toEqual([]);
   });
 
-  it("keeps waypoints empty and hasRoadGeometry=false on route_unknown unverified segments even if override contains matching POI pair", () => {
+  it("upgrades initially unverified segments when verified routePaths override is provided, and stays empty without override", () => {
     const bundle = getScenarioBundle("da-lat", "route_unknown");
+    const withoutOverride = buildMapViewModel(bundle, mockPoiCatalog, 1);
+    const unverifiedWithoutOverride = withoutOverride.segments.find((seg) => seg.isUnverified);
+    expect(unverifiedWithoutOverride).toBeDefined();
+    expect(unverifiedWithoutOverride?.hasRoadGeometry).toBe(false);
+    expect(unverifiedWithoutOverride?.waypoints).toEqual([]);
+
     const routePathsOverride: Record<string, Array<{ lat: number; lon: number }>> = {
       "da-lat:poi:001->da-lat:poi:002": SAMPLE_DALAT_ROAD_WAYPOINTS
     };
 
-    const model = buildMapViewModel(
+    const withOverride = buildMapViewModel(
       bundle,
       mockPoiCatalog,
       1,
@@ -170,15 +179,14 @@ describe("buildMapViewModel — Road Waypoints & Unverified Truthfulness", () =>
       routePathsOverride
     );
 
-    const unverifiedSeg = model.segments.find((seg) => seg.isUnverified);
-    expect(unverifiedSeg).toBeDefined();
-    expect(unverifiedSeg?.hasRoadGeometry).toBe(false);
-    expect(unverifiedSeg?.waypoints).toEqual([]);
+    const hydratedSeg = withOverride.segments[0];
+    expect(hydratedSeg.hasRoadGeometry).toBe(true);
+    expect(hydratedSeg.waypoints).toEqual(SAMPLE_DALAT_ROAD_WAYPOINTS);
   });
 });
 
-describe("buildOsmMapHtml — Leaflet Rendering, Multi-Point Polylines & Preserved Selectors", () => {
-  it("uses Leaflet (L.map, L.tileLayer, L.marker, L.polyline, fitBounds) and embeds multi-point waypoints", () => {
+describe("buildGoogleMapHtml & buildOsmMapHtml Alias — Google Maps JS, Offline Fallback & Multi-Point Polylines", () => {
+  it("uses Google Maps JS API when apiKey is provided, embeds multi-point waypoints, and omits OSM/ORS attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const routePathsOverride: Record<string, Array<{ lat: number; lon: number }>> = {
       "da-lat:poi:001->da-lat:poi:002": SAMPLE_DALAT_ROAD_WAYPOINTS
@@ -192,16 +200,10 @@ describe("buildOsmMapHtml — Leaflet Rendering, Multi-Point Polylines & Preserv
       routePathsOverride
     );
 
-    const html = buildOsmMapHtml(model, model.pins[0].pinId, "standard");
+    const html = buildGoogleMapHtml(model, model.pins[0].pinId, "standard", "test-google-maps-key");
 
-    // Leaflet engine primitives (self-contained without external CDN script dependencies)
-    expect(html).toContain("L.map");
-    expect(html).toContain("L.tileLayer");
-    expect(html).toContain("L.marker");
-    expect(html).toContain("L.polyline");
-    expect(html).toContain("fitBounds");
-    expect(html).not.toContain("unpkg.com");
-    expect(html).not.toContain("cdn.jsdelivr.net");
+    expect(html).toContain("maps.googleapis.com/maps/api/js");
+    expect(html).toContain("test-google-maps-key");
 
     // Multi-point road waypoints embedded in map payload (intermediate vertices not in POI catalog)
     expect(html).toContain("11.9154");
@@ -209,26 +211,21 @@ describe("buildOsmMapHtml — Leaflet Rendering, Multi-Point Polylines & Preserv
     expect(html).toContain("11.9287");
     expect(html).toContain("108.4531");
 
-    // Retained DOM selectors and mandatory attribution
-    expect(html).toContain("pin-btn");
-    expect(html).toContain("seg-pill");
-    expect(html).toContain("empty-banner");
-    expect(html).toContain("map-attribution");
-    expect(html).toContain("© OpenStreetMap contributors");
-    expect(html).toContain("Định tuyến: openrouteservice");
+    // Zero OSM/ORS attribution
+    expect(html).not.toContain("OpenStreetMap contributors");
+    expect(html).not.toContain("Định tuyến: openrouteservice");
   });
 
-  it("renders unverified route_unknown segments with dashed amber styling and without fake road vertices", () => {
+  it("renders offline interactive fallback with unverified #F59E0B styling when apiKey is empty", () => {
     const bundle = getScenarioBundle("da-lat", "route_unknown");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
     const html = buildOsmMapHtml(model, null, "standard");
 
-    expect(html).toContain("L.map");
-    expect(html).toContain("L.polyline");
+    expect(html).toContain("<!DOCTYPE html");
     expect(html).toContain("#F59E0B");
     expect(html).toContain("Chưa xác minh di chuyển");
-    expect(html).toContain("© OpenStreetMap contributors");
-    expect(html).toContain("Định tuyến: openrouteservice");
+    expect(html).not.toContain("OpenStreetMap contributors");
+    expect(html).not.toContain("Định tuyến: openrouteservice");
   });
 });
 
@@ -339,15 +336,15 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
 
     await waitFor(() => {
       const html = getLatestMockWebViewProps()?.source?.html ?? "";
-      expect(html).toContain("L.polyline");
       expect(html).toContain("11.9154");
       expect(html).toContain("108.4508");
       expect(html).toContain("11.9361");
       expect(html).toContain("108.4422");
+      expect(html).not.toContain("OpenStreetMap contributors");
     });
   });
 
-  it("skips legs with travel_status === 'unverified' when calling getDestinationRoutePaths", async () => {
+  it("requests getDestinationRoutePaths for all consecutive POI legs including initially unverified legs", async () => {
     const baseDay1 = validFixture.itinerary.days[0];
     const mixedFixture: ItineraryResponse = {
       ...validFixture,
@@ -372,7 +369,7 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
       }
     };
 
-    const verifiedItem = {
+    const verifiedItem1 = {
       from_poi_id: "da-lat:poi:001",
       to_poi_id: "da-lat:poi:002",
       mode: "driving" as const,
@@ -380,14 +377,30 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
       route_coordinates: SAMPLE_DALAT_ROAD_TUPLES,
       distance_m: 1400,
       travel_minutes: 18,
-      source: "openrouteservice",
-      source_url: "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
+      source: "google_routes",
+      source_url: null,
+      calculated_at: "2026-11-13T10:00:00Z"
+    };
+    const verifiedItem2 = {
+      from_poi_id: "da-lat:poi:002",
+      to_poi_id: "da-lat:poi:003",
+      mode: "driving" as const,
+      path_status: "verified" as const,
+      route_coordinates: [
+        [11.9417, 108.4549],
+        [11.9361, 108.4422],
+        [11.9304, 108.4294]
+      ] as Array<[number, number]>,
+      distance_m: 1100,
+      travel_minutes: 15,
+      source: "google_routes",
+      source_url: null,
       calculated_at: "2026-11-13T10:00:00Z"
     };
 
     const getDestinationRoutePaths = jest.fn().mockResolvedValue({
       destination_id: "da-lat",
-      items: [verifiedItem]
+      items: [verifiedItem1, verifiedItem2]
     });
     const tripApi: TripApi = {
       getDestinations: jest.fn(),
@@ -409,17 +422,18 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
       from_poi_id: string;
       to_poi_id: string;
     }>;
-    expect(requestedLegs).toEqual([
-      expect.objectContaining({
-        from_poi_id: "da-lat:poi:001",
-        to_poi_id: "da-lat:poi:002"
-      })
-    ]);
-    expect(
-      requestedLegs.some(
-        (leg) => leg.from_poi_id === "da-lat:poi:002" && leg.to_poi_id === "da-lat:poi:003"
-      )
-    ).toBe(false);
+    expect(requestedLegs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          from_poi_id: "da-lat:poi:001",
+          to_poi_id: "da-lat:poi:002"
+        }),
+        expect.objectContaining({
+          from_poi_id: "da-lat:poi:002",
+          to_poi_id: "da-lat:poi:003"
+        })
+      ])
+    );
   });
 
   it("degrades gracefully without crashing when getDestinationRoutePaths rejects", async () => {

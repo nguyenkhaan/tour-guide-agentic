@@ -102,7 +102,8 @@ describe("Phase 2 PlansList navigation & tripId hydration", () => {
     );
 
     await waitFor(() => expect(tripApi.getTrip).toHaveBeenCalledWith("trip-from-list"));
-    expect(await screen.findByTestId("tab-timeline")).toBeTruthy();
+    expect(await screen.findByTestId("itinerary-result-screen")).toBeTruthy();
+    expect(screen.queryByTestId("tab-timeline")).toBeNull();
 
     fireEvent.press(screen.getByTestId("bottom-tab-plan"));
     expect(navigation.navigate).toHaveBeenCalledWith("PlansList");

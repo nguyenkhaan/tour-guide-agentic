@@ -28,9 +28,9 @@ describe("buildMapViewModel", () => {
     expect(model.pins.length).toBe(bundle.days[0].slots.length);
     expect(model.segments.length).toBe(bundle.days[0].slots.length - 1);
 
-    // Verify mandatory attribution
-    expect(model.attribution.tiles).toBe("© OpenStreetMap contributors");
-    expect(model.attribution.routing).toBe("Định tuyến: openrouteservice");
+    // Verify OSM/ORS attribution is removed per Phase 3 AC 1
+    expect(model.attribution?.tiles ?? "").not.toContain("OpenStreetMap");
+    expect(model.attribution?.routing ?? "").not.toContain("openrouteservice");
 
     // Pins order check
     model.pins.forEach((pin, index) => {
@@ -76,7 +76,7 @@ describe("buildMapViewModel", () => {
     expect(model.pins).toEqual([]);
     expect(model.segments).toEqual([]);
     expect(model.bounds).toBeDefined();
-    expect(model.attribution.tiles).toBe("© OpenStreetMap contributors");
+    expect(model.attribution?.tiles ?? "").not.toContain("OpenStreetMap");
   });
 });
 
@@ -86,7 +86,7 @@ describe("TripMapView Component", () => {
     return buildMapViewModel(bundle, mockPoiCatalog, 1);
   };
 
-  it("renders pins, segments, layer toggles, and mandatory OpenStreetMap attribution", () => {
+  it("renders pins, compact layer picker button, and zero OpenStreetMap/ORS attribution", () => {
     const model = createTestModel();
     render(<TripMapView model={model} />);
 
@@ -95,25 +95,26 @@ describe("TripMapView Component", () => {
     expect(screen.getByText("2")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
 
-    // Map layer controls
-    expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
-    expect(screen.getByText("Vệ tinh")).toBeTruthy();
-    expect(screen.getByText("Giao thông")).toBeTruthy();
+    // Compact layer picker button (Phase 3 AC 3)
+    expect(screen.getByTestId("map-layer-picker-btn")).toBeTruthy();
 
-    // Attribution footer (mandatory AC 6)
-    expect(
-      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
-    ).toBeTruthy();
+    // OSM/ORS attribution removed (Phase 3 AC 1)
+    expect(screen.queryByText(/OpenStreetMap contributors/i)).toBeNull();
+    expect(screen.queryByText(/Định tuyến:\s*openrouteservice/i)).toBeNull();
+    expect(screen.queryByTestId("map-attribution-text")).toBeNull();
   });
 
-  it("switches map layer when layer chip is pressed", () => {
+  it("switches map layer via map-layer-picker-btn and map-layer-modal", () => {
     const model = createTestModel();
     render(<TripMapView model={model} />);
 
-    const satelliteBtn = screen.getByRole("button", { name: "Vệ tinh" });
-    fireEvent.press(satelliteBtn);
+    fireEvent.press(screen.getByTestId("map-layer-picker-btn"));
+    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
 
-    expect(satelliteBtn.props.accessibilityState.selected).toBe(true);
+    const satelliteOption = screen.getByTestId("map-layer-option-satellite");
+    fireEvent.press(satelliteOption);
+
+    expect(screen.queryByTestId("map-layer-modal")).toBeNull();
   });
 
   it("displays selected stop card with POI info and triggers onOpenDetail", () => {
@@ -271,17 +272,16 @@ function assertTouchTargetAtLeast44(element: {
   }
 }
 
-describe("buildOsmMapHtml — Web Mercator Projection, Layers, Unverified Stops & Attribution", () => {
-  it("generates HTML with real OpenStreetMap slippy tile URLs, exact pin coordinates, and attribution", () => {
+describe("buildOsmMapHtml (Phase 3 alias) — Google Maps / Offline Fallback, Unverified Stops & No OSM Attribution", () => {
+  it("generates HTML with exact pin coordinates, active highlight, and zero OSM/ORS attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
     const html = buildOsmMapHtml(model, model.pins[0].pinId, "standard");
 
     expect(html).toContain("<!DOCTYPE html");
-    expect(html).toContain("tile.openstreetmap.org");
-    expect(html).toContain("© OpenStreetMap contributors");
-    expect(html).toContain("openrouteservice");
+    expect(html).not.toContain("OpenStreetMap contributors");
+    expect(html).not.toContain("Định tuyến: openrouteservice");
 
     for (const pin of model.pins) {
       expect(pin.coordinates).not.toBeNull();
@@ -294,7 +294,7 @@ describe("buildOsmMapHtml — Web Mercator Projection, Layers, Unverified Stops 
     expect(html.toUpperCase()).toContain("#B22459");
   });
 
-  it("changes tile configuration across activeLayer options while preserving attribution", () => {
+  it("changes map layer configuration across activeLayer options without emitting OSM attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -305,7 +305,7 @@ describe("buildOsmMapHtml — Web Mercator Projection, Layers, Unverified Stops 
     expect(standardHtml).not.toBe(satelliteHtml);
     expect(standardHtml).not.toBe(trafficHtml);
     for (const variantHtml of [standardHtml, satelliteHtml, trafficHtml]) {
-      expect(variantHtml).toContain("© OpenStreetMap contributors");
+      expect(variantHtml).not.toContain("OpenStreetMap contributors");
     }
   });
 
@@ -342,7 +342,7 @@ describe("buildOsmMapHtml — Web Mercator Projection, Layers, Unverified Stops 
 
     const html = buildOsmMapHtml(emptyModel, null, "standard");
     expect(html).toContain("<html");
-    expect(html).toContain("© OpenStreetMap contributors");
+    expect(html).not.toContain("OpenStreetMap contributors");
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("undefined");
   });
@@ -449,41 +449,36 @@ describe("TripMapView — Extended Surface (TripMapCanvas, Zoom/Fit, Expand/Coll
 
     expect(screen.getByTestId("trip-map-view")).toBeTruthy();
     expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
-    const attributionNode = screen.getByTestId("map-attribution-text");
-    expect(attributionNode).toBeTruthy();
-    const attributionText = Array.isArray(attributionNode.props.children)
-      ? attributionNode.props.children.join("")
-      : String(attributionNode.props.children);
-    expect(attributionText).toBe(
-      "© OpenStreetMap contributors · Định tuyến: openrouteservice"
-    );
+    expect(screen.queryByTestId("map-attribution-text")).toBeNull();
+    expect(screen.queryByText(/OpenStreetMap contributors/i)).toBeNull();
 
     const zoomInBtn = screen.getByTestId("map-zoom-in-btn");
     const zoomOutBtn = screen.getByTestId("map-zoom-out-btn");
     const fitBoundsBtn = screen.getByTestId("map-fit-bounds-btn");
     const expandBtn = screen.getByTestId("map-expand-button");
+    const layerPickerBtn = screen.getByTestId("map-layer-picker-btn");
 
     assertTouchTargetAtLeast44(zoomInBtn);
     assertTouchTargetAtLeast44(zoomOutBtn);
     assertTouchTargetAtLeast44(fitBoundsBtn);
     assertTouchTargetAtLeast44(expandBtn);
-
-    expect(
-      screen.getByRole("button", { name: "Mở rộng bản đồ" })
-    ).toBeTruthy();
+    assertTouchTargetAtLeast44(layerPickerBtn);
 
     fireEvent.press(zoomInBtn);
     fireEvent.press(zoomOutBtn);
     fireEvent.press(fitBoundsBtn);
     fireEvent.press(expandBtn);
 
-    expect(onToggleExpand).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("map-fullscreen-modal")).toBeTruthy();
+    const collapseBtn = screen.getByTestId("map-collapse-button");
+    assertTouchTargetAtLeast44(collapseBtn);
+    fireEvent.press(collapseBtn);
+    expect(screen.queryByTestId("map-fullscreen-modal")).toBeNull();
   });
 
-  it("renders collapse label in fullscreen variant and invokes onSelectSlot / onOpenSlotDetail", () => {
+  it("opens slot detail directly when a pin is pressed on TripMapView", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
-    const onToggleExpand = jest.fn();
     const onSelectSlot = jest.fn();
     const onOpenSlotDetail = jest.fn();
 
@@ -493,28 +488,14 @@ describe("TripMapView — Extended Surface (TripMapCanvas, Zoom/Fit, Expand/Coll
         selectedSlotId={model.pins[0].slotId}
         onSelectSlot={onSelectSlot}
         onOpenSlotDetail={onOpenSlotDetail}
-        variant="fullscreen"
-        onToggleExpand={onToggleExpand}
       />
     );
-
-    expect(
-      screen.getByRole("button", { name: "Thu gọn bản đồ" })
-    ).toBeTruthy();
-
-    fireEvent.press(screen.getByTestId("map-expand-button"));
-    expect(onToggleExpand).toHaveBeenCalledTimes(1);
 
     const pin2Btn = screen.getByRole("button", {
       name: `Điểm #2: ${model.pins[1].titleVi}`
     });
     fireEvent.press(pin2Btn);
     expect(onSelectSlot).toHaveBeenCalledWith(model.pins[1].slotId);
-
-    const detailBtn = screen.getByRole("button", {
-      name: `Xem chi tiết ${model.pins[0].titleVi}`
-    });
-    fireEvent.press(detailBtn);
-    expect(onOpenSlotDetail).toHaveBeenCalledWith(model.pins[0].slotId);
+    expect(onOpenSlotDetail).toHaveBeenCalledWith(model.pins[1].slotId);
   });
 });
