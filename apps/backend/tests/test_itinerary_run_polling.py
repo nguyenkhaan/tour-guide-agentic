@@ -1,0 +1,617 @@
+"""Blind spec-first tests for async itinerary run polling, progress callbacks, and cancellation."""
+
+import asyncio
+import unittest
+from collections.abc import Awaitable, Callable
+from datetime import UTC, date, datetime, time, timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, patch
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from langchain_core.runnables import RunnableLambda
+from pydantic import ValidationError
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.skills.registry import SkillRegistry
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastOutput,
+    WeatherForecastRequest,
+    WeatherHour,
+)
+from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.intake.contract import TripProfileExtraction
+from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
+from src.agentic.workflows.planning.contract import (
+    PlannerDraft,
+    PlannerDraftDay,
+    PlannerDraftStop,
+    PlanningResult,
+)
+from src.agentic.workflows.planning.graph import build_planner_agent
+from src.api.dtos.itinerary import (
+    CreateItineraryRequest,
+    ItineraryDTO,
+    ItineraryProgressEvent,
+    ValidationResult,
+    ValidationSummary,
+)
+from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
+from src.app import app
+from src.modules.trip.trip_dependency import get_trip_planning_service
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.services.destination_registry import DestinationRegistry
+from tests.auth_helpers import bearer_headers, use_synthetic_auth
+from tests.test_trip_workflow_service import FakeSession, FakeTripService
+
+SERVICE = "src.modules.trip.trip_planning_service"
+START_DATE = date(2026, 12, 20)
+
+
+def _profile_dict(route: str = "plan") -> dict[str, Any]:
+    extraction = TripProfileExtraction.model_validate(
+        {
+            "destination_id": "da-lat",
+            "start_date": START_DATE,
+            "end_date": START_DATE + timedelta(days=2),
+            "travelers": {"adults": 2},
+            "budget_vnd": {"total": 5_000_000 if route == "plan" else None},
+        }
+    )
+    return build_trip_profile(extraction)[0].model_dump(mode="json")
+
+
+def _planner_profile() -> TripProfile:
+    return TripProfile(
+        destination_id="da-lat",
+        start_date=START_DATE,
+        end_date=START_DATE + timedelta(days=2),
+        travelers=Travelers(adults=2, children=[]),
+        budget_vnd=BudgetVnd(total=5_000_000),
+        interests=["nature", "history"],
+        pace="relaxed",
+        transport="motorbike",
+        missing_info=[],
+        route="plan",
+    )
+
+
+def _stop(poi_id: str, start: tuple[int, int], end: tuple[int, int]) -> PlannerDraftStop:
+    return PlannerDraftStop(poi_id=poi_id, start_time=time(*start), end_time=time(*end))
+
+
+def _valid_day() -> list[PlannerDraftStop]:
+    return [
+        _stop("da-lat:poi:001", (8, 30), (10, 0)),
+        _stop("da-lat:poi:003", (10, 30), (12, 0)),
+    ]
+
+
+def _overlapping_day() -> list[PlannerDraftStop]:
+    return [
+        _stop("da-lat:poi:001", (8, 30), (10, 0)),
+        _stop("da-lat:poi:003", (9, 30), (11, 0)),
+    ]
+
+
+def _draft(*day_stops: list[PlannerDraftStop]) -> PlannerDraft:
+    return PlannerDraft(
+        days=[
+            PlannerDraftDay(day_number=idx + 1, stops=stops) for idx, stops in enumerate(day_stops)
+        ]
+    )
+
+
+def _planning_result(trip_id: UUID) -> PlanningResult:
+    return PlanningResult(
+        itinerary=ItineraryDTO(trip_id=str(trip_id), destination_id="da-lat", days=()),
+        validation=ValidationResult(
+            is_valid=True,
+            status="valid",
+            violations=(),
+            summary=ValidationSummary(
+                total_cost_vnd=240_000,
+                has_incomplete_budget=False,
+                total_activity_minutes={1: 180},
+                total_walking_distance_m={1: 0},
+                unverified_walking_legs=0,
+            ),
+        ),
+        planner_rounds=2,
+        weather_status={START_DATE: "available"},
+        skill_version="1.1.0",
+    )
+
+
+class _FakeModel:
+    def __init__(self, outputs: list[PlannerDraft]) -> None:
+        self.outputs = outputs
+        self.calls = 0
+
+    def structured(self, schema: type[PlannerDraft]) -> RunnableLambda:
+        async def invoke(_value: Any) -> PlannerDraft:
+            idx = min(self.calls, len(self.outputs) - 1)
+            self.calls += 1
+            return self.outputs[idx]
+
+        return RunnableLambda(invoke)
+
+
+class _FakeWeatherTool:
+    async def __call__(self, request: WeatherForecastRequest) -> WeatherForecastOutput:
+        hour = WeatherHour(
+            time=datetime.combine(request.date, datetime.min.time(), tzinfo=UTC),
+            temperature_c=20.0,
+            precipitation_mm=0.0,
+            weather_code=0,
+        )
+        return WeatherForecastOutput(
+            destination_id=request.destination_id,
+            date=request.date,
+            fetched_at=datetime.now(UTC),
+            hours=tuple(
+                hour.model_copy(update={"time": hour.time + timedelta(hours=offset)})
+                for offset in range(24)
+            ),
+        )
+
+
+class _FakeTravelTool:
+    async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        return TravelTimeOutput(
+            destination_id=request.destination_id,
+            from_poi_id=request.from_poi_id,
+            to_poi_id=request.to_poi_id,
+            mode=request.mode,
+            minutes=15,
+            distance_meters=3500.0,
+            source="google-routes",
+            source_url=None,
+            calculated_at=datetime.now(UTC),
+        )
+
+
+def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
+    context = AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
+    events: list[TraceEvent] = []
+
+    async def sink(event: TraceEvent) -> None:
+        events.append(event)
+
+    runtime = AgentRuntime(
+        context=context,
+        model=_FakeModel(outputs),  # type: ignore[arg-type]
+        trace=TraceRecorder(context, sink),
+        model_provider="fake",
+        model_name="fake-planner",
+    )
+    destinations = DestinationRegistry()
+    tools = AgentToolRegistry(
+        destinations,
+        PoiSearchTool(destinations),
+        _FakeWeatherTool(),
+        travel=_FakeTravelTool(),  # type: ignore[arg-type]
+    )
+    return build_planner_agent(runtime, tools, SkillRegistry(), destinations)
+
+
+class ItineraryRunDtoTests(unittest.TestCase):
+    def test_run_status_and_step_dtos_enforce_strict_schema_and_bounds(self) -> None:
+        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+
+        now = datetime.now(UTC)
+        step = ItineraryRunStepStatus(
+            step="gather_facts",
+            status="completed",
+            round=1,
+            updated_at=now,
+        )
+        run_status = ItineraryRunStatusResponse(
+            run_id=uuid4(),
+            trip_id=uuid4(),
+            destination_id="da-lat",
+            status="running",
+            current_step="draft_itinerary",
+            round=1,
+            steps=(step,),
+            result=None,
+            error_detail=None,
+            updated_at=now,
+        )
+        self.assertEqual(run_status.status, "running")
+        self.assertEqual(run_status.current_step, "draft_itinerary")
+        self.assertNotIn("user_id", run_status.model_dump())
+
+        with self.assertRaises(ValidationError):
+            ItineraryRunStepStatus(
+                step="gather_facts",
+                status="running",
+                round=5,
+                updated_at=now,
+            )
+
+        with self.assertRaises(ValidationError):
+            ItineraryRunStatusResponse(
+                run_id=uuid4(),
+                trip_id=uuid4(),
+                destination_id="da-lat",
+                status="running",
+                round=1,
+                steps=(step,),
+                updated_at=now,
+                user_id="user-a",  # type: ignore[call-arg]
+            )
+
+
+class PlannerProgressCallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_planner_emits_real_stage_and_round_progress_events(self) -> None:
+        agent = _build_test_planner(
+            [
+                _draft(_overlapping_day(), _valid_day(), _valid_day()),
+                _draft(_valid_day(), _valid_day(), _valid_day()),
+            ]
+        )
+        observed: list[ItineraryProgressEvent] = []
+
+        async def on_progress(event: ItineraryProgressEvent) -> None:
+            observed.append(event)
+
+        result = await agent.plan(
+            _planner_profile(), trip_id=uuid4(), progress_callback=on_progress
+        )
+
+        self.assertEqual(result.planner_rounds, 2)
+        stages = [event.stage for event in observed]
+        self.assertIn("gather_facts", stages)
+        self.assertIn("draft_itinerary", stages)
+        self.assertIn("enrich_slots", stages)
+        self.assertIn("validate_draft", stages)
+        self.assertTrue(all(event.destination_id == "da-lat" for event in observed))
+
+        # Round 1 transitions must precede round 2 draft/enrich/validate transitions.
+        self.assertLess(stages.index("gather_facts"), stages.index("draft_itinerary"))
+        self.assertLess(stages.index("draft_itinerary"), stages.index("enrich_slots"))
+        self.assertLess(stages.index("enrich_slots"), stages.index("validate_draft"))
+        rounds_for_draft = [event.round for event in observed if event.stage == "draft_itinerary"]
+        self.assertIn(1, rounds_for_draft)
+        self.assertIn(2, rounds_for_draft)
+
+    async def test_planner_supports_sync_progress_callback_and_default_none(self) -> None:
+        agent = _build_test_planner([_draft(_valid_day(), _valid_day(), _valid_day())])
+        sync_events: list[ItineraryProgressEvent] = []
+
+        def on_sync(event: ItineraryProgressEvent) -> None:
+            sync_events.append(event)
+
+        result = await agent.plan(_planner_profile(), trip_id=uuid4(), progress_callback=on_sync)
+        self.assertEqual(result.planner_rounds, 1)
+        self.assertGreaterEqual(len(sync_events), 4)
+
+        default_result = await agent.plan(_planner_profile(), trip_id=uuid4())
+        self.assertEqual(default_result.planner_rounds, 1)
+
+
+class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
+    def _service(
+        self, *, route: str = "plan"
+    ) -> tuple[TripPlanningService, FakeTripService, list[str]]:
+        log: list[str] = []
+        trips = FakeTripService(log, {"profile": _profile_dict(route)})
+        return TripPlanningService(FakeSession(log), trips), trips, log  # type: ignore[arg-type]
+
+    async def test_start_poll_and_complete_tracks_live_steps_and_persists_result(self) -> None:
+        service, trips, _ = self._service()
+        gate_enrich = asyncio.Event()
+        gate_finish = asyncio.Event()
+
+        class ControlledPlanner:
+            async def plan(
+                self,
+                profile: TripProfile,
+                *,
+                trip_id: UUID,
+                progress_callback: Callable[[ItineraryProgressEvent], Awaitable[None] | None]
+                | None = None,
+            ) -> PlanningResult:
+                assert progress_callback is not None
+                for stage, status, round_num in (
+                    ("gather_facts", "running", 0),
+                    ("gather_facts", "completed", 0),
+                    ("draft_itinerary", "running", 1),
+                ):
+                    maybe = progress_callback(
+                        ItineraryProgressEvent(
+                            stage=stage,
+                            round=round_num,
+                            status=status,
+                            destination_id=profile.destination_id,
+                        )
+                    )
+                    if asyncio.iscoroutine(maybe):
+                        await maybe
+                gate_enrich.set()
+                await gate_finish.wait()
+                for stage, status, round_num in (
+                    ("draft_itinerary", "completed", 1),
+                    ("enrich_slots", "running", 1),
+                    ("validate_draft", "completed", 1),
+                ):
+                    maybe = progress_callback(
+                        ItineraryProgressEvent(
+                            stage=stage,
+                            round=round_num,
+                            status=status,
+                            destination_id=profile.destination_id,
+                        )
+                    )
+                    if asyncio.iscoroutine(maybe):
+                        await maybe
+                return _planning_result(trip_id)
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=ControlledPlanner()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            self.assertEqual(started.status, "running")
+            self.assertEqual(started.trip_id, trips.row.trip_id)
+            self.assertEqual(started.destination_id, "da-lat")
+            self.assertGreaterEqual(len(started.steps), 4)
+
+            await asyncio.wait_for(gate_enrich.wait(), timeout=2.0)
+            running_snapshot = await service.get_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(running_snapshot.status, "running")
+            self.assertEqual(running_snapshot.current_step, "draft_itinerary")
+            self.assertEqual(running_snapshot.round, 1)
+            self.assertIsNone(running_snapshot.result)
+
+            gate_finish.set()
+            final_snapshot = running_snapshot
+            for _ in range(40):
+                final_snapshot = await service.get_itinerary_run(
+                    "user-a", trips.row.trip_id, started.run_id
+                )
+                if final_snapshot.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+
+        self.assertEqual(final_snapshot.status, "completed")
+        assert final_snapshot.result is not None
+        self.assertEqual(final_snapshot.result.status, "planned")
+        self.assertEqual(final_snapshot.result.version, 6)
+        self.assertEqual(final_snapshot.result.planner_rounds, 2)
+        self.assertEqual(len(trips.update_calls), 1)
+        self.assertEqual(trips.update_calls[0]["status"], "planned")
+
+    async def test_start_rejects_stale_version_and_non_plan_profile_with_409(self) -> None:
+        service_stale, trips_stale, _ = self._service()
+        with self.assertRaises(HTTPException) as stale_err:
+            await service_stale.start_itinerary_run(
+                "user-a", trips_stale.row.trip_id, CreateItineraryRequest(expected_version=4)
+            )
+        self.assertEqual(stale_err.exception.status_code, 409)
+        self.assertEqual(trips_stale.update_calls, [])
+
+        service_ask, trips_ask, _ = self._service(route="ask_user")
+        with self.assertRaises(HTTPException) as profile_err:
+            await service_ask.start_itinerary_run(
+                "user-a", trips_ask.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+        self.assertEqual(profile_err.exception.status_code, 409)
+        self.assertEqual(trips_ask.update_calls, [])
+
+    async def test_owner_and_trip_isolation_and_clean_cancellation(self) -> None:
+        service, trips, _ = self._service()
+        started_event = asyncio.Event()
+
+        class HangingPlanner:
+            async def plan(
+                self,
+                profile: TripProfile,
+                *,
+                trip_id: UUID,
+                progress_callback: Any = None,
+            ) -> PlanningResult:
+                started_event.set()
+                await asyncio.sleep(10)
+                raise AssertionError("Cancelled run must not reach completion")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=HangingPlanner()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(started_event.wait(), timeout=2.0)
+
+            # Foreign user receives 404 on poll and cancel; run remains unaffected.
+            with self.assertRaises(HTTPException) as foreign_poll:
+                await service.get_itinerary_run("user-b", trips.row.trip_id, started.run_id)
+            self.assertEqual(foreign_poll.exception.status_code, 404)
+
+            with self.assertRaises(HTTPException) as foreign_cancel:
+                await service.cancel_itinerary_run("user-b", trips.row.trip_id, started.run_id)
+            self.assertEqual(foreign_cancel.exception.status_code, 404)
+
+            # Wrong trip_id for same owner also receives 404.
+            with self.assertRaises(HTTPException) as wrong_trip:
+                await service.get_itinerary_run("user-a", uuid4(), started.run_id)
+            self.assertEqual(wrong_trip.exception.status_code, 404)
+
+            cancelled = await service.cancel_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(cancelled.status, "cancelled")
+
+            # Wait briefly to confirm background task stays cancelled and never writes trip_states.
+            await asyncio.sleep(0.05)
+            after_cancel = await service.get_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(after_cancel.status, "cancelled")
+            self.assertEqual(trips.update_calls, [])
+
+    async def test_background_tool_failure_marks_run_failed_without_persisting(self) -> None:
+        service, trips, _ = self._service()
+
+        class FailingPlanner:
+            async def plan(
+                self,
+                profile: TripProfile,
+                *,
+                trip_id: UUID,
+                progress_callback: Any = None,
+            ) -> PlanningResult:
+                raise ToolError("unavailable", "planner")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=FailingPlanner()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            snapshot = started
+            for _ in range(40):
+                snapshot = await service.get_itinerary_run(
+                    "user-a", trips.row.trip_id, started.run_id
+                )
+                if snapshot.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+
+        self.assertEqual(snapshot.status, "failed")
+        self.assertIsNone(snapshot.result)
+        self.assertTrue(snapshot.error_detail)
+        self.assertEqual(trips.update_calls, [])
+
+
+class AsyncItineraryRunsHttpAndOpenApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        use_synthetic_auth(self)
+        self.service = SimpleNamespace(
+            create_itinerary=AsyncMock(),
+            start_itinerary_run=AsyncMock(),
+            get_itinerary_run=AsyncMock(),
+            cancel_itinerary_run=AsyncMock(),
+        )
+        app.dependency_overrides[get_trip_planning_service] = lambda: self.service
+        self.addCleanup(app.dependency_overrides.pop, get_trip_planning_service, None)
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.trip_id = uuid4()
+        self.run_id = uuid4()
+
+    def test_run_endpoints_require_bearer_auth_and_forbid_extra_body_fields(self) -> None:
+        unauth = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/runs", json={"expected_version": 1}
+        )
+        self.assertEqual(unauth.status_code, 401)
+        self.assertEqual(set(unauth.json()), {"path", "timestamp", "detail"})
+
+        unauth_poll = self.client.get(f"/api/trips/{self.trip_id}/itinerary/runs/{self.run_id}")
+        self.assertEqual(unauth_poll.status_code, 401)
+
+        unauth_cancel = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/runs/{self.run_id}/cancel"
+        )
+        self.assertEqual(unauth_cancel.status_code, 401)
+
+        extra = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/runs",
+            json={"expected_version": 1, "user_id": "attacker"},
+            headers=bearer_headers("user-a"),
+        )
+        self.assertEqual(extra.status_code, 422)
+        self.service.start_itinerary_run.assert_not_called()
+
+    def test_run_endpoints_pass_jwt_sub_and_map_status_responses(self) -> None:
+        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+
+        now = datetime.now(UTC)
+        payload = ItineraryRunStatusResponse(
+            run_id=self.run_id,
+            trip_id=self.trip_id,
+            destination_id="da-lat",
+            status="running",
+            current_step="gather_facts",
+            round=0,
+            steps=(
+                ItineraryRunStepStatus(
+                    step="gather_facts", status="running", round=0, updated_at=now
+                ),
+            ),
+            result=None,
+            error_detail=None,
+            updated_at=now,
+        )
+        self.service.start_itinerary_run.return_value = payload
+        self.service.get_itinerary_run.return_value = payload
+        self.service.cancel_itinerary_run.return_value = payload.model_copy(
+            update={"status": "cancelled"}
+        )
+
+        start_resp = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/runs",
+            json={"expected_version": 5},
+            headers=bearer_headers("user-a"),
+        )
+        self.assertIn(start_resp.status_code, (200, 202))
+        self.assertEqual(start_resp.json()["run_id"], str(self.run_id))
+        self.assertEqual(start_resp.json()["status"], "running")
+        self.assertNotIn("user_id", start_resp.json())
+        self.assertEqual(
+            self.service.start_itinerary_run.call_args.args[:2], ("user-a", self.trip_id)
+        )
+
+        poll_resp = self.client.get(
+            f"/api/trips/{self.trip_id}/itinerary/runs/{self.run_id}",
+            headers=bearer_headers("user-a"),
+        )
+        self.assertEqual(poll_resp.status_code, 200)
+        self.assertEqual(
+            self.service.get_itinerary_run.call_args.args, ("user-a", self.trip_id, self.run_id)
+        )
+
+        cancel_resp = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/runs/{self.run_id}/cancel",
+            headers=bearer_headers("user-a"),
+        )
+        self.assertEqual(cancel_resp.status_code, 200)
+        self.assertEqual(cancel_resp.json()["status"], "cancelled")
+        self.assertEqual(
+            self.service.cancel_itinerary_run.call_args.args, ("user-a", self.trip_id, self.run_id)
+        )
+
+    def test_openapi_exposes_async_run_endpoints_and_schemas(self) -> None:
+        schema = app.openapi()
+        paths = schema["paths"]
+        self.assertIn("/api/trips/{trip_id}/itinerary/runs", paths)
+        self.assertIn("/api/trips/{trip_id}/itinerary/runs/{run_id}", paths)
+        self.assertIn("/api/trips/{trip_id}/itinerary/runs/{run_id}/cancel", paths)
+
+        start_op = paths["/api/trips/{trip_id}/itinerary/runs"]["post"]
+        self.assertTrue(start_op["security"])
+        run_schema = schema["components"]["schemas"]["ItineraryRunStatusResponse"]
+        self.assertNotIn("user_id", run_schema["properties"])
+        for prop in ("run_id", "trip_id", "destination_id", "status", "steps", "round"):
+            self.assertIn(prop, run_schema["properties"])
+
+
+if __name__ == "__main__":
+    unittest.main()
