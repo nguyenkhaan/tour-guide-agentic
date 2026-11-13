@@ -643,13 +643,13 @@ export function getScenarioBundle(
       travel_mode: s.travel_mode === "foot-walking" ? "walking" : "car",
       route_status: s.travel_status === "unverified" ? "unverified" : "verified",
       route_source: "openrouteservice",
-      route_verified_at: "15/11/2026",
+      route_verified_at: null,
       cost_vnd: s.cost_vnd ?? null,
       cost_source: s.cost_source ?? null,
-      price_status: s.price_status === "unverified" ? "unverified" : "verified",
+      price_status: s.price_status === "unverified" || s.cost_vnd == null ? "unverified" : "verified",
       is_outdoor: s.is_outdoor ?? true,
       opening_hours: s.opening_hours ?? null,
-      opening_hours_status: s.opening_hours_status === "unverified" ? "unverified" : "verified",
+      opening_hours_status: s.opening_hours_status === "unverified" || s.opening_hours == null ? "unverified" : "verified",
       note: s.note ?? null
     }))
     };
@@ -692,7 +692,7 @@ export function getScenarioBundle(
     routing_notice: {
       status: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "unavailable" : "ok",
       source: "openrouteservice",
-      verified_at: "15/11/2026",
+      verified_at: null,
       message_vi: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "Lộ trình chưa xác minh" : null,
       next_action_vi: (fixture.validation?.summary?.unverified_walking_legs ?? 0) > 0 ? "Kiểm tra trước khi khởi hành" : null
     }

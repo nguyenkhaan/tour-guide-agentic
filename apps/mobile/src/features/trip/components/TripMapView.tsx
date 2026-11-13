@@ -62,6 +62,7 @@ export function TripMapView({
                   accessibilityRole="button"
                   accessibilityState={{ selected: isDayActive }}
                   accessibilityLabel={`Xem ngày ${d.dayNumber}`}
+                  hitSlop={8}
                   onPress={() => onSelectDay(d.dayNumber)}
                   style={[
                     styles.layerChip,
@@ -87,6 +88,7 @@ export function TripMapView({
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: activeLayer === "standard" }}
+            hitSlop={8}
             onPress={() => setActiveLayer("standard")}
             style={[
               styles.layerChip,
@@ -106,6 +108,7 @@ export function TripMapView({
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: activeLayer === "satellite" }}
+            hitSlop={8}
             onPress={() => setActiveLayer("satellite")}
             style={[
               styles.layerChip,
@@ -125,6 +128,7 @@ export function TripMapView({
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: activeLayer === "traffic" }}
+            hitSlop={8}
             onPress={() => setActiveLayer("traffic")}
             style={[
               styles.layerChip,
@@ -182,6 +186,7 @@ export function TripMapView({
               key={pin.pinId}
               accessibilityRole="button"
               accessibilityLabel={`Điểm #${pin.orderNumber}: ${pin.titleVi}`}
+              hitSlop={8}
               onPress={() => onSelectPin?.(pin.pinId)}
               style={[
                 styles.pinContainer,

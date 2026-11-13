@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -7,6 +7,7 @@ import {
   Text,
   View
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ArrowLeft,
   ChevronDown,
@@ -121,25 +122,86 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isHydrating, setIsHydrating] = useState<boolean>(
+    () => Boolean(!route?.params?.scenario && !draft.itinerary && tripId && tripApi.getTrip)
+  );
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const hydratedTripIdRef = useRef<string | null>(null);
 
-  // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary, else fallback to valid fixture
-  const itinerary: ItineraryResponse = useMemo(() => {
+  // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary (never silently fake valid fixture)
+  const itinerary: ItineraryResponse | null = useMemo(() => {
     if (selectedScenario) {
       return getItineraryFixture(selectedScenario, destinationId);
     }
-    if (draft.itinerary) {
-      return draft.itinerary;
-    }
-    return getItineraryFixture("valid", destinationId);
+    return draft.itinerary ?? null;
   }, [selectedScenario, destinationId, draft.itinerary]);
 
-  const days = itinerary.itinerary?.days || [];
+  const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
 
   const activeDayPlan = useMemo(
     () => days.find((d) => d.day_number === activeDayNumber) || days[0],
     [days, activeDayNumber]
   );
+
+  const resolvedDayNumber = activeDayPlan?.day_number ?? 1;
+
+  useEffect(() => {
+    if (days.length === 0) {
+      if (activeDayNumber !== 1) {
+        setActiveDayNumber(1);
+      }
+      return;
+    }
+    const hasActiveDay = days.some((d) => d.day_number === activeDayNumber);
+    if (!hasActiveDay) {
+      setActiveDayNumber(days[0].day_number);
+    }
+  }, [days, activeDayNumber]);
+
+  useEffect(() => {
+    if (selectedScenario || draft.itinerary || !tripId || !tripApi.getTrip) {
+      setIsHydrating(false);
+      return;
+    }
+    if (hydratedTripIdRef.current === tripId) {
+      setIsHydrating(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsHydrating(true);
+    setTestState("ready");
+
+    void (async () => {
+      try {
+        const updatedTrip = await tripApi.getTrip!(tripId);
+        if (cancelled) return;
+        hydratedTripIdRef.current = tripId;
+        const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
+        if (updatedItinerary) {
+          updateDraft({ itinerary: updatedItinerary });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        hydratedTripIdRef.current = tripId;
+        if (err instanceof ApiClientError) {
+          if (err.kind === "unauthorized") setTestState("error_unauthorized");
+          else if (err.kind === "conflict") setTestState("error_conflict");
+          else setTestState("error_unavailable");
+        } else {
+          setTestState("error_unavailable");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsHydrating(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedScenario, draft.itinerary, tripId, tripApi, updateDraft]);
 
   const availableDays = useMemo(
     () =>
@@ -155,8 +217,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 
   const mapViewModel = useMemo(
-    () => buildMapViewModel(itinerary, activeDayNumber),
-    [itinerary, activeDayNumber]
+    () => (itinerary ? buildMapViewModel(itinerary, resolvedDayNumber) : null),
+    [itinerary, resolvedDayNumber]
   );
 
   const destinationNameVi =
@@ -180,88 +242,230 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       if (updatedItinerary) {
         updateDraft({ itinerary: updatedItinerary });
       }
+      setTestState("ready");
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.kind === "unauthorized") setTestState("error_unauthorized");
         else if (err.kind === "conflict") setTestState("error_conflict");
         else setTestState("error_unavailable");
+      } else {
+        setTestState("error_unavailable");
       }
     } finally {
       setIsRefreshing(false);
     }
   }, [tripId, tripApi, updateDraft]);
 
-  // Handle error & async states
-  if (testState === "loading") {
-    return (
-      <View style={styles.root}>
-        <ScreenLoader label="Đang tải và tối ưu lịch trình AI..." />
-      </View>
-    );
-  }
+  const handleRetryFromError = useCallback(() => {
+    setTestState("ready");
+    if (!itinerary && !selectedScenario && tripId && tripApi.getTrip) {
+      setIsHydrating(true);
+      void handleRefresh().finally(() => {
+        setIsHydrating(false);
+      });
+    }
+  }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
 
-  if (testState === "empty" || (!draft.itinerary && !selectedScenario && days.length === 0)) {
-    return (
-      <View style={styles.root}>
-        <EmptyState
-          actionLabel="Quay lại hồ sơ"
-          message="Chưa có lịch trình nào được tạo cho chuyến đi này."
-          onRetry={() => navigation.navigate("TripProfileSummary")}
-          title="Chưa có lịch trình"
-        />
+  const scenarioModal = (
+    <Modal
+      animationType="fade"
+      onRequestClose={() => setIsScenarioModalOpen(false)}
+      transparent
+      visible={isScenarioModalOpen}
+    >
+      <View style={styles.scenarioModalOverlay} testID="scenario-modal">
+        <Pressable onPress={() => setIsScenarioModalOpen(false)} style={styles.scenarioModalBackdrop} />
+
+        <View style={styles.scenarioModalContent}>
+          <View style={styles.scenarioModalHeader}>
+            <Text style={styles.scenarioModalTitle}>Chọn kịch bản kiểm thử (Issue #41)</Text>
+            <Pressable
+              accessibilityLabel="Đóng modal"
+              accessibilityRole="button"
+              onPress={() => setIsScenarioModalOpen(false)}
+              style={styles.scenarioCloseButton}
+            >
+              <X color="#687087" size={20} />
+            </Pressable>
+          </View>
+
+          <ScrollView>
+            {(Object.keys(SCENARIO_LABELS) as ItineraryScenarioId[]).map((key) => {
+              const item = SCENARIO_LABELS[key];
+              const isActive = selectedScenario === key;
+
+              return (
+                <Pressable
+                  accessibilityLabel={`Chọn kịch bản ${item.label}`}
+                  accessibilityRole="button"
+                  key={key}
+                  onPress={() => {
+                    setSelectedScenario(key);
+                    setTestState("ready");
+                    setIsScenarioModalOpen(false);
+                  }}
+                  style={[styles.scenarioItem, isActive && styles.activeScenarioItem]}
+                >
+                  <Text style={[styles.scenarioItemLabel, isActive && styles.activeScenarioItemLabel]}>
+                    {item.label}
+                  </Text>
+                  <Text style={styles.scenarioItemDesc}>{item.desc}</Text>
+                </Pressable>
+              );
+            })}
+
+            <Pressable
+              accessibilityLabel="Trạng thái Lỗi 401 (Unauthorized)"
+              accessibilityRole="button"
+              onPress={() => {
+                setTestState("error_unauthorized");
+                setIsScenarioModalOpen(false);
+              }}
+              style={styles.scenarioItem}
+            >
+              <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi 401 Unauthorized</Text>
+              <Text style={styles.scenarioItemDesc}>Hiển thị RetryState xác thực</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="Trạng thái Lỗi 409 (Conflict)"
+              accessibilityRole="button"
+              onPress={() => {
+                setTestState("error_conflict");
+                setIsScenarioModalOpen(false);
+              }}
+              style={styles.scenarioItem}
+            >
+              <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi 409 Conflict</Text>
+              <Text style={styles.scenarioItemDesc}>Hiển thị RetryState xung đột phiên</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="Trạng thái Không có lịch trình (Empty)"
+              accessibilityRole="button"
+              onPress={() => {
+                setTestState("empty");
+                setIsScenarioModalOpen(false);
+              }}
+              style={styles.scenarioItem}
+            >
+              <Text style={styles.scenarioItemLabel}>Kiểm thử: Không có lịch trình (Empty)</Text>
+              <Text style={styles.scenarioItemDesc}>Hiển thị EmptyState</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="Trạng thái Lỗi 503 (Unavailable)"
+              accessibilityRole="button"
+              onPress={() => {
+                setTestState("error_unavailable");
+                setIsScenarioModalOpen(false);
+              }}
+              style={styles.scenarioItem}
+            >
+              <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi dịch vụ 503</Text>
+              <Text style={styles.scenarioItemDesc}>Hiển thị RetryState</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="Trạng thái Đang tải (Loading)"
+              accessibilityRole="button"
+              onPress={() => {
+                setTestState("loading");
+                setIsScenarioModalOpen(false);
+              }}
+              style={styles.scenarioItem}
+            >
+              <Text style={styles.scenarioItemLabel}>Kiểm thử: Đang tải (ScreenLoader)</Text>
+              <Text style={styles.scenarioItemDesc}>Hiển thị ScreenLoader</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
       </View>
+    </Modal>
+  );
+
+  // Handle error & async states
+  if (testState === "loading" || isHydrating) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+        <ScreenLoader label="Đang tải và tối ưu lịch trình AI..." />
+      </SafeAreaView>
     );
   }
 
   if (testState === "error_unauthorized") {
     return (
-      <View style={styles.root}>
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
         <RetryState
           actionLabel="Thử lại"
           message="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-          onRetry={() => setTestState("ready")}
+          onRetry={handleRetryFromError}
           title="Lỗi xác thực (401)"
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (testState === "error_conflict") {
     return (
-      <View style={styles.root}>
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
         <RetryState
           actionLabel="Tải lại bản mới nhất"
           message="Lịch trình đang được chỉnh sửa bởi phiên khác."
-          onRetry={() => setTestState("ready")}
+          onRetry={handleRetryFromError}
           title="Xung đột dữ liệu (409)"
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (testState === "error_unavailable") {
     return (
-      <View style={styles.root}>
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
         <RetryState
           actionLabel="Thử lại"
           message="Hệ thống cơ sở dữ liệu địa điểm hoặc AI planner đang bảo trì."
-          onRetry={() => setTestState("ready")}
+          onRetry={handleRetryFromError}
           title="Dịch vụ không khả dụng (503)"
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (testState === "error_validation") {
     return (
-      <View style={styles.root}>
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
         <RetryState
           actionLabel="Quay lại"
           message="Yêu cầu lịch trình không đúng quy cách hoặc thiếu thông tin điểm đến."
-          onRetry={() => setTestState("ready")}
+          onRetry={handleRetryFromError}
           title="Lỗi dữ liệu (422)"
         />
-      </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (testState === "empty" || !itinerary || days.length === 0) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+        <View style={styles.emptyWrapper}>
+          <EmptyState
+            actionLabel="Quay lại hồ sơ"
+            message="Chưa có lịch trình nào được tạo cho chuyến đi này."
+            onRetry={() => navigation.navigate("TripProfileSummary")}
+            title="Chưa có lịch trình"
+          />
+          <Pressable
+            accessibilityLabel="Xem kịch bản mẫu"
+            accessibilityRole="button"
+            onPress={() => setIsScenarioModalOpen(true)}
+            style={styles.emptySecondaryButton}
+          >
+            <Text style={styles.emptySecondaryButtonText}>Xem kịch bản mẫu</Text>
+          </Pressable>
+        </View>
+        {scenarioModal}
+      </SafeAreaView>
     );
   }
 
@@ -306,7 +510,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const routingNotice = {
     status: (validationSummary.unverified_walking_legs > 0 ? "unavailable" : "ok") as "ok" | "unavailable",
     source: "openrouteservice",
-    verified_at: "15/11/2026",
+    verified_at: null,
     message_vi: validationSummary.unverified_walking_legs > 0 ? "Khoảng cách/tuyến đường chưa xác minh" : null,
     next_action_vi: validationSummary.unverified_walking_legs > 0
       ? "Hành động tiếp theo: Kiểm tra lộ trình thực tế tại điểm đến hoặc chọn phương tiện taxi/xe máy"
@@ -314,7 +518,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   };
 
   return (
-    <View style={styles.root} testID="itinerary-result-screen">
+    <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       {/* Top Header */}
       <View style={styles.topNav}>
         <View style={styles.navHeaderRow}>
@@ -387,7 +591,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           {/* Day Selector Tabs */}
           {availableDays.length > 0 && (
             <DaySelectorTabs
-              activeDayNumber={activeDayNumber}
+              activeDayNumber={resolvedDayNumber}
               availableDays={availableDays}
               onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
             />
@@ -395,7 +599,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
           {/* Budget & Cost Summary Card */}
           <CostSummaryCard
-            activeDayNumber={activeDayNumber}
+            activeDayNumber={resolvedDayNumber}
             summary={validationSummary}
             totalStops={activeDayPlan?.slots.length ?? 0}
           />
@@ -459,13 +663,19 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     ? "unverified"
                     : "verified",
                 route_source: "openrouteservice",
-                route_verified_at: "15/11/2026",
+                route_verified_at: null,
                 cost_vnd: slot.cost_vnd ?? null,
                 cost_source: slot.cost_source ?? null,
-                price_status: slot.price_status === "unverified" ? "unverified" : "verified",
+                price_status:
+                  slot.price_status === "unverified" || slot.cost_vnd == null
+                    ? "unverified"
+                    : "verified",
                 is_outdoor: slot.is_outdoor ?? true,
                 opening_hours: slot.opening_hours ?? null,
-                opening_hours_status: slot.opening_hours_status === "unverified" ? "unverified" : "verified",
+                opening_hours_status:
+                  slot.opening_hours_status === "unverified" || slot.opening_hours == null
+                    ? "unverified"
+                    : "verified",
                 note: slot.note ?? null
               };
 
@@ -484,7 +694,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             })}
           </View>
         </ScrollView>
-      ) : (
+      ) : mapViewModel ? (
         <ScrollView contentContainerStyle={styles.scrollContent} style={styles.scrollBody}>
           <TripMapView
             model={mapViewModel}
@@ -497,7 +707,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             selectedPinId={selectedPinId}
           />
         </ScrollView>
-      )}
+      ) : null}
 
       {/* POI Detail Sheet Modal */}
       <PoiDetailSheet
@@ -507,116 +717,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       />
 
       {/* Scenario / QA Switcher Modal */}
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setIsScenarioModalOpen(false)}
-        transparent
-        visible={isScenarioModalOpen}
-      >
-        <View style={styles.scenarioModalOverlay} testID="scenario-modal">
-          <Pressable onPress={() => setIsScenarioModalOpen(false)} style={styles.scenarioModalBackdrop} />
-
-          <View style={styles.scenarioModalContent}>
-            <View style={styles.scenarioModalHeader}>
-              <Text style={styles.scenarioModalTitle}>Chọn kịch bản kiểm thử (Issue #41)</Text>
-              <Pressable accessibilityLabel="Đóng modal" accessibilityRole="button" onPress={() => setIsScenarioModalOpen(false)}>
-                <X color="#687087" size={20} />
-              </Pressable>
-            </View>
-
-            <ScrollView>
-              {(Object.keys(SCENARIO_LABELS) as ItineraryScenarioId[]).map((key) => {
-                const item = SCENARIO_LABELS[key];
-                const isActive = (selectedScenario ?? "valid") === key;
-
-                return (
-                  <Pressable
-                    accessibilityLabel={`Chọn kịch bản ${item.label}`}
-                    accessibilityRole="button"
-                    key={key}
-                    onPress={() => {
-                      setSelectedScenario(key);
-                      setTestState("ready");
-                      setIsScenarioModalOpen(false);
-                    }}
-                    style={[styles.scenarioItem, isActive && styles.activeScenarioItem]}
-                  >
-                    <Text style={[styles.scenarioItemLabel, isActive && styles.activeScenarioItemLabel]}>
-                      {item.label}
-                    </Text>
-                    <Text style={styles.scenarioItemDesc}>{item.desc}</Text>
-                  </Pressable>
-                );
-              })}
-
-              <Pressable
-                accessibilityLabel="Trạng thái Lỗi 401 (Unauthorized)"
-                accessibilityRole="button"
-                onPress={() => {
-                  setTestState("error_unauthorized");
-                  setIsScenarioModalOpen(false);
-                }}
-                style={styles.scenarioItem}
-              >
-                <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi 401 Unauthorized</Text>
-                <Text style={styles.scenarioItemDesc}>Hiển thị RetryState xác thực</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Trạng thái Lỗi 409 (Conflict)"
-                accessibilityRole="button"
-                onPress={() => {
-                  setTestState("error_conflict");
-                  setIsScenarioModalOpen(false);
-                }}
-                style={styles.scenarioItem}
-              >
-                <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi 409 Conflict</Text>
-                <Text style={styles.scenarioItemDesc}>Hiển thị RetryState xung đột phiên</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Trạng thái Không có lịch trình (Empty)"
-                accessibilityRole="button"
-                onPress={() => {
-                  setTestState("empty");
-                  setIsScenarioModalOpen(false);
-                }}
-                style={styles.scenarioItem}
-              >
-                <Text style={styles.scenarioItemLabel}>Kiểm thử: Không có lịch trình (Empty)</Text>
-                <Text style={styles.scenarioItemDesc}>Hiển thị EmptyState</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Trạng thái Lỗi 503 (Unavailable)"
-                accessibilityRole="button"
-                onPress={() => {
-                  setTestState("error_unavailable");
-                  setIsScenarioModalOpen(false);
-                }}
-                style={styles.scenarioItem}
-              >
-                <Text style={styles.scenarioItemLabel}>Kiểm thử: Lỗi dịch vụ 503</Text>
-                <Text style={styles.scenarioItemDesc}>Hiển thị RetryState</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Trạng thái Đang tải (Loading)"
-                accessibilityRole="button"
-                onPress={() => {
-                  setTestState("loading");
-                  setIsScenarioModalOpen(false);
-                }}
-                style={styles.scenarioItem}
-              >
-                <Text style={styles.scenarioItemLabel}>Kiểm thử: Đang tải (ScreenLoader)</Text>
-                <Text style={styles.scenarioItemDesc}>Hiển thị ScreenLoader</Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      {scenarioModal}
 
       {/* Bottom Navigator */}
       <BottomNavigator
@@ -627,7 +728,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           if (tab === "profile") navigation.navigate("Profile");
         }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

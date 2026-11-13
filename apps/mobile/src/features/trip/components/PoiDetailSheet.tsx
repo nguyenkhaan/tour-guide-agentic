@@ -25,7 +25,6 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
   const isPriceVerified = poi.price_status === "verified" && poi.ticket_price_vnd !== null;
-  const isFree = poi.ticket_price_vnd === 0;
 
   return (
     <Modal
@@ -125,25 +124,25 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
                   <Text
                     style={[
                       styles.infoValue,
-                      poi.ticket_price_vnd === null && styles.textUnverified
+                      !isPriceVerified && styles.textUnverified
                     ]}
                   >
-                    {formatVnd(poi.ticket_price_vnd)}
+                    {isPriceVerified ? formatVnd(poi.ticket_price_vnd) : "Chưa xác minh giá"}
                   </Text>
                 </View>
                 <View
                   style={[
                     styles.verifyPill,
-                    isPriceVerified || isFree ? styles.verifyPillOk : styles.verifyPillWarning
+                    isPriceVerified ? styles.verifyPillOk : styles.verifyPillWarning
                   ]}
                 >
                   <Text
                     style={[
                       styles.verifyPillText,
-                      isPriceVerified || isFree ? styles.textOk : styles.textWarning
+                      isPriceVerified ? styles.textOk : styles.textWarning
                     ]}
                   >
-                    {isPriceVerified || isFree ? "Đã xác minh" : "Chưa xác minh"}
+                    {isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}
                   </Text>
                 </View>
               </View>
@@ -196,7 +195,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
 
               <Text style={styles.attrRow}>
                 <Text style={styles.attrLabel}>Ngày xác minh: </Text>
-                <Text style={styles.attrValue}>{poi.verified_at}</Text>
+                <Text style={styles.attrValue}>{poi.verified_at || "Chưa xác minh"}</Text>
               </Text>
             </View>
           </ScrollView>

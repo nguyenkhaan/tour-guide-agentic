@@ -333,13 +333,15 @@ export function buildMapViewModel(
         travelMinutesFromPrev: travelMinutes,
         legSummaryVi,
         isRouteUnverified,
-        costLabelVi: formatVnd(costVnd),
+        costLabelVi: isCostUnverified ? "Chưa xác minh giá" : formatVnd(costVnd),
         isCostUnverified,
-        openingHoursLabelVi: slot.opening_hours || poi.opening_hours || "Chưa xác minh",
+        openingHoursLabelVi: isHoursUnverified
+          ? "Chưa xác minh"
+          : slot.opening_hours || poi.opening_hours || "Chưa xác minh",
         isHoursUnverified,
         sourceLabelVi: poi.source_url || slot.cost_source || "data/destinations",
         licenseLabelVi: poi.license || "CC BY-SA 4.0",
-        verifiedAtLabelVi: poi.verified_at || "01/11/2026",
+        verifiedAtLabelVi: poi.verified_at || "Chưa xác minh",
         hasErrorViolation,
         hasWarningViolation
       };

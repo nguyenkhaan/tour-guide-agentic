@@ -20,8 +20,12 @@ export function CostSummaryCard({
   activeDayNumber,
   totalStops
 }: CostSummaryCardProps) {
-  const activityMinutes = summary.total_activity_minutes[activeDayNumber] ?? 0;
-  const activityHours = Math.round((activityMinutes / 60) * 10) / 10;
+  const rawActivityMinutes: number | undefined =
+    summary.total_activity_minutes[activeDayNumber];
+  const activityLabel =
+    typeof rawActivityMinutes === "number"
+      ? `${Math.round((rawActivityMinutes / 60) * 10) / 10}h`
+      : "Chưa rõ";
   const walkingLabel = formatWalkingKmLabel(
     summary.total_walking_distance_m[activeDayNumber],
     summary.unverified_walking_legs
@@ -39,7 +43,7 @@ export function CostSummaryCard({
 
         <View style={styles.statCol}>
           <Clock size={18} color={tokens.color.primary} />
-          <Text style={styles.statValue}>{activityHours}h</Text>
+          <Text style={styles.statValue}>{activityLabel}</Text>
           <Text style={styles.statLabel}>Thời gian</Text>
         </View>
 

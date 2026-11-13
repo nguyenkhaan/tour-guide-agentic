@@ -180,5 +180,34 @@ export const styles = StyleSheet.create({
   scenarioItemDesc: {
     fontSize: 12,
     color: "#687087"
+  },
+  scenarioCloseButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22
+  },
+  emptyWrapper: {
+    flex: 1,
+    paddingBottom: 24
+  },
+  emptySecondaryButton: {
+    alignSelf: "center",
+    minHeight: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#D9DDEC",
+    backgroundColor: "#F2F4FC",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16
+  },
+  emptySecondaryButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: tokens.color.primary
   }
 });

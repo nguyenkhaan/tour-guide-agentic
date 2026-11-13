@@ -5,6 +5,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { ItineraryResponse, TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
+import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { PlanGeneratingScreen } from "../src/features/trip/PlanGeneratingScreen";
 import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
@@ -156,7 +157,8 @@ describe("planner run in flight", () => {
 
 describe("ItineraryResultScreen", () => {
   it("renders the real timeline and map experience with destination header", () => {
-    renderScreen(ItineraryResultScreen, tripApi(jest.fn()), { trip, itinerary });
+    const populatedItinerary = getItineraryFixture("valid", "da-lat");
+    renderScreen(ItineraryResultScreen, tripApi(jest.fn()), { trip, itinerary: populatedItinerary });
 
     expect(screen.getByText("Đà Lạt")).toBeTruthy();
     expect(screen.getByText("Lịch trình")).toBeTruthy();

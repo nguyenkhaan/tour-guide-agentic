@@ -83,7 +83,9 @@ export function TransitPill({
                   <Text style={styles.distanceText}>{formattedDistance}</Text>
                 )}
                 <Text style={styles.sourceText}>
-                  ({slot.route_source || "openrouteservice"} · {slot.route_verified_at || "01/11/2026"})
+                  {slot.route_verified_at
+                    ? `(${slot.route_source || "openrouteservice"} · ${slot.route_verified_at})`
+                    : `(${slot.route_source || "openrouteservice"})`}
                 </Text>
               </View>
             )}

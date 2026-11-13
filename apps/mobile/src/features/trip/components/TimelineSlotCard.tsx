@@ -37,7 +37,6 @@ export function TimelineSlotCard({
     slot.opening_hours_status === "verified" && slot.opening_hours !== null;
   const isPriceVerified =
     slot.price_status === "verified" && slot.cost_vnd !== null;
-  const isFreeEntry = slot.cost_vnd === 0;
 
   const titleVi = poi?.name_vi || slot.poi_id;
   const categoryVi = getCategoryLabelVi(poi?.category || "sightseeing");
@@ -45,7 +44,7 @@ export function TimelineSlotCard({
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasErrors = slotViolations.some((v) => v.severity === "error");
 
-  const verifiedAt = poi?.verified_at || "01/11/2026";
+  const verifiedAt = poi?.verified_at || null;
   const sourceLabel =
     slot.cost_source || poi?.source_url || "data/destinations";
 
@@ -137,15 +136,15 @@ export function TimelineSlotCard({
         <Text
           style={[
             styles.costValue,
-            slot.cost_vnd === null && styles.unverifiedCostValue
+            !isPriceVerified && styles.unverifiedCostValue
           ]}
         >
-          {formatVnd(slot.cost_vnd)}
+          {isPriceVerified ? formatVnd(slot.cost_vnd) : "Chưa xác minh giá"}
         </Text>
         <View
           style={[
             styles.statusPill,
-            isPriceVerified || isFreeEntry
+            isPriceVerified
               ? styles.statusPillVerified
               : styles.statusPillUnverified
           ]}
@@ -153,12 +152,12 @@ export function TimelineSlotCard({
           <Text
             style={[
               styles.statusPillText,
-              isPriceVerified || isFreeEntry
+              isPriceVerified
                 ? styles.statusTextVerified
                 : styles.statusTextUnverified
             ]}
           >
-            {isPriceVerified || isFreeEntry ? "Đã xác minh" : "Chưa xác minh"}
+            {isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}
           </Text>
         </View>
       </View>
@@ -168,7 +167,9 @@ export function TimelineSlotCard({
         <Text style={styles.sourceText} numberOfLines={1}>
           Nguồn: {sourceLabel}
         </Text>
-        <Text style={styles.dateText}>Kiểm tra: {verifiedAt}</Text>
+        <Text style={styles.dateText}>
+          Kiểm tra: {verifiedAt ?? "Chưa xác minh"}
+        </Text>
       </View>
 
       {/* Note if present */}
