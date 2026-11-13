@@ -1,5 +1,5 @@
 import { Bot, MessageCircleQuestion } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { asApiClientError, type ApiClientError } from "../../api/client/errors";
@@ -30,8 +30,9 @@ function errorMessage(error: ApiClientError): string {
 export function TripSuggestionsScreen({ navigation }: Props) {
   const { draft, updateDraft, dirty } = useTripDraft();
   const { tripApi } = useAuth();
-  const { response, loading, error: suggestionsError, retry } = useTripSuggestions();
   const [submitting, setSubmitting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const { response, loading, error: suggestionsError, retry } = useTripSuggestions({ enabled: !submitting && !leaving });
   const [submitError, setSubmitError] = useState<ApiClientError | null>(null);
   const submitLock = useRef(false);
   const trip = draft.trip;
@@ -45,6 +46,13 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   const conflict = submitError?.kind === "conflict" || suggestionsError?.kind === "conflict";
   const hasChanges = Boolean(draft.additionalAnswer.trim()) || selected.length > 0;
   const canRetry = (error: ApiClientError) => !["conflict", "unauthorized", "validation_error"].includes(error.kind);
+
+  useEffect(() => navigation.addListener?.("focus", () => setLeaving(false)), [navigation]);
+
+  const showSummary = () => {
+    setLeaving(true);
+    navigation.navigate("TripProfileSummary");
+  };
 
   const submitAnswer = async () => {
     if (!trip || !hasChanges || submitLock.current || conflict) return;
@@ -60,8 +68,12 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         request_text: [answer, preferences].filter(Boolean).join("\n")
       });
       if (latestTrip.current?.trip_id !== trip.trip_id || latestTrip.current.version !== trip.version) return;
+      // A ready profile means this submission saved optional POIs/preferences.
+      // A clarification that only just became ready still gets its first POI suggestions.
+      const finished = ready && updated.profile.route === "plan";
+      if (finished) setLeaving(true);
       updateDraft({ trip: updated, itinerary: null, tripSuggestions: null, selectedSuggestionIds: [], additionalAnswer: "" });
-      // Remain on TRIP-03: another clarification round or real suggestions now use the new version.
+      if (finished) navigation.navigate("TripProfileSummary");
     } catch (caught) {
       if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
     } finally {
@@ -97,7 +109,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
           <TextField label="Câu trả lời của bạn" multiline editable={!submitting} onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })} placeholder="Nhập câu trả lời hoặc mong muốn khác…" value={draft.additionalAnswer} />
           {submitError ? <RetryState title="Chưa gửi được câu trả lời" message={errorMessage(submitError)} onRetry={canRetry(submitError) ? () => { void submitAnswer(); } : undefined} /> : null}
           <AppButton disabled={!hasChanges || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
-          {ready ? <AppButton label="Xem hồ sơ chuyến đi" disabled={submitting || hasChanges || conflict || dirty} onPress={() => navigation.navigate("TripProfileSummary")} /> : null}
+          {ready ? <AppButton label="Xem hồ sơ chuyến đi" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
         </> : null}
       </>}
       <View style={styles.action}>

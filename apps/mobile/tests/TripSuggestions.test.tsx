@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import type { ComponentProps } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { StrictMode, type ComponentProps } from "react";
 import { ApiClientError } from "../src/api/client/errors";
 import type { TripApi, TripProfileResponse, TripSuggestionsResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
@@ -15,15 +15,25 @@ const available: TripSuggestionsResponse = {
   trip_id: trip.trip_id, run_id: "synthetic-suggestions-run", profile_version: 2, destination_id: "da-lat", status: "available", message: "Các địa điểm phù hợp từ dữ liệu đã duyệt.",
   items: [{ poi_id: "da-lat:poi:004", name: "Hồ Tuyền Lâm", reason: "Phù hợp sở thích thiên nhiên.", source_url: "https://example.org/synthetic-source" }]
 };
-function makeApi(): jest.Mocked<TripApi> {
+function makeApi(): jest.Mocked<TripApi & Required<Pick<TripApi, "createTripSuggestions">>> {
   return { getDestinations: jest.fn(), createTripProfile: jest.fn(), updateTripProfile: jest.fn(), createItinerary: jest.fn(), createTripSuggestions: jest.fn().mockResolvedValue(available) };
 }
-function mount(api: TripApi, currentTrip = trip) {
+
+it("sends only one suggestions request during StrictMode effect replay", async () => {
+  const api = makeApi();
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) };
+  const props = { navigation, route: {} } as unknown as ComponentProps<typeof TripSuggestionsScreen>;
+  render(<StrictMode><AuthProvider tripApi={api}><TripDraftProvider initialDraft={{ ...emptyDraft, trip }}><TripSuggestionsScreen {...props} /></TripDraftProvider></AuthProvider></StrictMode>);
+  await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" });
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);
+});
+function mount(api: TripApi, currentTrip = trip) {
+  const listeners = new Map<string, () => void>();
+  const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })), addListener: jest.fn((event: string, listener: () => void) => { listeners.set(event, listener); return () => { listeners.delete(event); }; }) };
   const props = { navigation, route: {} } as unknown as ComponentProps<typeof TripSuggestionsScreen>;
   const tree = (show: boolean) => <AuthProvider tripApi={api}><TripDraftProvider initialDraft={{ ...emptyDraft, trip: currentTrip }}>{show ? <TripSuggestionsScreen {...props} /> : null}</TripDraftProvider></AuthProvider>;
   const view = render(tree(true));
-  return { navigation, hide: () => view.rerender(tree(false)), show: () => view.rerender(tree(true)) };
+  return { navigation, hide: () => view.rerender(tree(false)), show: () => view.rerender(tree(true)), focus: () => act(() => { listeners.get("focus")?.(); }) };
 }
 it("requests real suggestions using the current trip version and renders API names, reasons and source", async () => {
   const api = makeApi(); mount(api);
@@ -67,7 +77,7 @@ it.each(["conflict", "unauthorized"] as const)("does not retry blindly after %s"
   expect(screen.queryByText("sensitive internal response")).toBeNull();
   if (kind === "conflict") expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(true);
 });
-it("saves POI choices as optional preferences, then reloads suggestions with the new profile version", async () => {
+it("saves POI choices and opens the summary without requesting suggestions for the new version", async () => {
   const api = makeApi();
   api.updateTripProfile.mockResolvedValue({ ...trip, version: 3 });
   api.createTripSuggestions.mockResolvedValueOnce(available).mockResolvedValue({ ...available, profile_version: 3 });
@@ -75,13 +85,13 @@ it("saves POI choices as optional preferences, then reloads suggestions with the
   fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
   expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
-  await waitFor(() => expect(api.createTripSuggestions).toHaveBeenLastCalledWith(trip.trip_id, 3, expect.any(AbortSignal)));
+  await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
   expect(api.updateTripProfile).toHaveBeenCalledWith(trip.trip_id, expect.objectContaining({ expected_version: 2, request_text: expect.stringContaining("Hồ Tuyền Lâm") }));
   expect(api.updateTripProfile.mock.calls[0][1].request_text).toContain("không bắt buộc");
   expect(api.updateTripProfile.mock.calls[0][1]).not.toHaveProperty("start_date");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(false));
-  fireEvent.press(screen.getByText("Xem hồ sơ chuyến đi"));
-  expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
+  expect(api.updateTripProfile).toHaveBeenCalledTimes(1);
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);
+  expect(api.createTripSuggestions).toHaveBeenLastCalledWith(trip.trip_id, 2, expect.any(AbortSignal));
 });
 it("retains choices and answer after PATCH failure", async () => {
   const api = makeApi(); api.updateTripProfile.mockRejectedValue(new ApiClientError("unavailable", "offline"));
@@ -92,6 +102,45 @@ it("retains choices and answer after PATCH failure", async () => {
   await screen.findByText("Chưa gửi được câu trả lời");
   expect(screen.getByDisplayValue("Đi nhẹ nhàng")).toBeTruthy();
   expect(screen.getByRole("checkbox", { name: "Hồ Tuyền Lâm" }).props.accessibilityState.checked).toBe(true);
+});
+
+it("only loads suggestions for the updated profile when the user explicitly comes back from summary", async () => {
+  const api = makeApi();
+  api.updateTripProfile.mockResolvedValue({ ...trip, version: 3 });
+  api.createTripSuggestions.mockResolvedValueOnce(available).mockResolvedValue({ ...available, profile_version: 3 });
+  const view = mount(api);
+  fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
+  fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
+  await waitFor(() => expect(view.navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);
+  view.focus();
+  await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" });
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(2);
+  expect(api.createTripSuggestions).toHaveBeenLastCalledWith(trip.trip_id, 3, expect.any(AbortSignal));
+});
+
+it("does not fetch suggestions again after a retried load and failed save", async () => {
+  const api = makeApi();
+  api.createTripSuggestions.mockRejectedValueOnce(new ApiClientError("unavailable", "offline"));
+  api.updateTripProfile.mockRejectedValue(new ApiClientError("unavailable", "offline"));
+  mount(api);
+  fireEvent.press(await screen.findByText("Thử lại"));
+  fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
+  fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
+  await screen.findByText("Chưa gửi được câu trả lời");
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(2); // Initial error + explicit retry only.
+  expect(screen.getByRole("checkbox", { name: "Hồ Tuyền Lâm" }).props.accessibilityState.checked).toBe(true);
+});
+
+it("asks again rather than navigating if saving the selection reveals missing data", async () => {
+  const api = makeApi();
+  api.updateTripProfile.mockResolvedValue({ ...trip, version: 3, status: "clarifying", profile: { ...trip.profile, route: "ask_user", missing_info: ["budget"] }, clarification_questions: ["Xác nhận lại ngân sách?"] });
+  const { navigation } = mount(api);
+  fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
+  fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
+  await screen.findByText("Xác nhận lại ngân sách?");
+  expect(navigation.navigate).not.toHaveBeenCalled();
+  expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);
 });
 it("reuses cached suggestions and choices when revisiting the same profile version", async () => {
   const api = makeApi(); const view = mount(api);
@@ -107,11 +156,12 @@ it("does not render suggestions returned for another trip or version", async () 
   expect(screen.queryByRole("checkbox")).toBeNull();
 });
 
-it("shows loading and cancels the pending request when leaving the screen", () => {
+it("shows loading and cancels the pending request when leaving the screen", async () => {
   const api = makeApi();
   api.createTripSuggestions.mockImplementation(() => new Promise(() => undefined));
   const view = mount(api);
   expect(screen.getByText("Đang tìm gợi ý phù hợp…")).toBeTruthy();
+  await waitFor(() => expect(api.createTripSuggestions).toHaveBeenCalledTimes(1));
   const signal = api.createTripSuggestions.mock.calls[0][2];
   view.hide();
   expect(signal?.aborted).toBe(true);
