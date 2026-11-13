@@ -364,6 +364,19 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
     fireEvent.press(screen.getByTestId("tab-map"));
     expect(screen.getByTestId("trip-map-view")).toBeTruthy();
   });
+
+  it("does not invent 22°C, Nắng nhẹ, 75%, or 0 mm when weather_status only reports available", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getByText("Dự báo thời tiết khả dụng")).toBeTruthy();
+    expect(screen.getByText("Nguồn: Open-Meteo")).toBeTruthy();
+    expect(screen.getByText("Đã kiểm tra")).toBeTruthy();
+
+    expect(screen.queryByText(/22°C/)).toBeNull();
+    expect(screen.queryByText(/Nắng nhẹ/)).toBeNull();
+    expect(screen.queryByText(/75%/)).toBeNull();
+    expect(screen.queryByText(/0 mm/)).toBeNull();
+  });
 });
 
 describe("Fix Round 2: contract formatters", () => {

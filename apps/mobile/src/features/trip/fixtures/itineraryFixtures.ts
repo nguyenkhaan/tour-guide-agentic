@@ -611,22 +611,28 @@ export function getScenarioBundle(
 ): ItineraryBundleContract {
   const fixture = getItineraryFixture(scenario, destinationId);
   const destId: DestinationId = destinationId === "nha-trang" ? "nha-trang" : "da-lat";
-  const days: DayPlanContract[] = (fixture.itinerary?.days || []).map((d) => ({
-    day_number: d.day_number,
-    date: d.date,
-    theme_vi: `Ngày ${d.day_number}`,
-    weather: {
-      status: "ok",
-      temp_c: 22,
-      condition_vi: "Nắng nhẹ",
-      humidity_pct: 70,
-      precipitation_mm_3h: 0,
-      source: "Open-Meteo",
-      verified_at: "15/11/2026",
-      error_detail: null,
-      next_action_vi: null
-    },
-    slots: (d.slots || []).map((s): SlotContract => ({
+  const days: DayPlanContract[] = (fixture.itinerary?.days || []).map((d) => {
+    const isWeatherAvailable = fixture.weather_status?.[d.date] === "available";
+    return {
+      day_number: d.day_number,
+      date: d.date,
+      theme_vi: `Ngày ${d.day_number}`,
+      weather: {
+        status: isWeatherAvailable ? "ok" : "unavailable",
+        temp_c: null,
+        condition_vi: isWeatherAvailable
+          ? "Dự báo thời tiết khả dụng"
+          : "Không có dự báo thời tiết",
+        humidity_pct: null,
+        precipitation_mm_3h: null,
+        source: "Open-Meteo",
+        verified_at: null,
+        error_detail: isWeatherAvailable ? null : "Không nhận được phản hồi từ Open-Meteo",
+        next_action_vi: isWeatherAvailable
+          ? null
+          : "Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà"
+      },
+      slots: (d.slots || []).map((s): SlotContract => ({
       slot_id: s.slot_id,
       poi_id: s.poi_id,
       destination_id: destId,
@@ -646,7 +652,8 @@ export function getScenarioBundle(
       opening_hours_status: s.opening_hours_status === "unverified" ? "unverified" : "verified",
       note: s.note ?? null
     }))
-  }));
+    };
+  });
 
   const violations: ViolationContract[] = (fixture.validation?.violations || []).map((v) => ({
     rule: v.rule,

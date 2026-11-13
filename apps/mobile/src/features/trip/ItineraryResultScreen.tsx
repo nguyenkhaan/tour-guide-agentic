@@ -283,21 +283,24 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     suggestion: v.suggestion ?? null
   }));
 
-  const isWeatherUnavailable =
-    activeDayPlan && itinerary.weather_status?.[activeDayPlan.date] === "unavailable";
+  const isWeatherAvailable = Boolean(
+    activeDayPlan && itinerary.weather_status?.[activeDayPlan.date] === "available"
+  );
 
   const weatherDayInfo = {
-    status: (isWeatherUnavailable ? "unavailable" : "ok") as "ok" | "unavailable",
-    temp_c: isWeatherUnavailable ? null : 22,
-    condition_vi: isWeatherUnavailable ? "Không có dự báo thời tiết" : "Nắng nhẹ, se lạnh",
-    humidity_pct: isWeatherUnavailable ? null : 75,
-    precipitation_mm_3h: isWeatherUnavailable ? null : 0,
+    status: (isWeatherAvailable ? "ok" : "unavailable") as "ok" | "unavailable",
+    temp_c: null,
+    condition_vi: isWeatherAvailable
+      ? "Dự báo thời tiết khả dụng"
+      : "Không có dự báo thời tiết",
+    humidity_pct: null,
+    precipitation_mm_3h: null,
     source: "Open-Meteo",
-    verified_at: isWeatherUnavailable ? null : "15/11/2026",
-    error_detail: isWeatherUnavailable ? "Không nhận được phản hồi từ Open-Meteo" : null,
-    next_action_vi: isWeatherUnavailable
-      ? "Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà"
-      : null
+    verified_at: null,
+    error_detail: isWeatherAvailable ? null : "Không nhận được phản hồi từ Open-Meteo",
+    next_action_vi: isWeatherAvailable
+      ? null
+      : "Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà"
   };
 
   const routingNotice = {

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { CloudAlert, CloudSun, Droplets, Navigation, RefreshCw } from "lucide-react-native";
+import { CheckCircle, CloudAlert, CloudSun, Droplets, Navigation, RefreshCw } from "lucide-react-native";
 import type { RoutingNoticeContract, WeatherDayInfo } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
@@ -35,15 +35,23 @@ export function WeatherAndToolBanner({
             <Text style={styles.weatherSourceText}>
               {isWeatherUnavailable
                 ? "Dữ liệu thời tiết chưa xác minh"
-                : `Nguồn: ${weather.source} · ${weather.verified_at || "01/11/2026"}`}
+                : weather.verified_at
+                  ? `Nguồn: ${weather.source} · ${weather.verified_at}`
+                  : `Nguồn: ${weather.source}`}
             </Text>
           </View>
           {weather.temp_c !== null ? (
             <Text style={styles.tempText}>{weather.temp_c}°C</Text>
+          ) : !isWeatherUnavailable ? (
+            <View style={styles.verifiedBadge}>
+              <CheckCircle size={12} color={tokens.color.success} />
+              <Text style={styles.verifiedBadgeText}>Đã kiểm tra</Text>
+            </View>
           ) : null}
         </View>
 
-        {!isWeatherUnavailable && (
+        {!isWeatherUnavailable &&
+          (weather.humidity_pct !== null || weather.precipitation_mm_3h !== null) && (
           <View style={styles.weatherDetails}>
             {weather.humidity_pct !== null && (
               <View style={styles.detailItem}>
@@ -131,6 +139,22 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "800",
     color: tokens.color.primary
+  },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4
+  },
+  verifiedBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: tokens.color.success
   },
   weatherDetails: {
     flexDirection: "row",
