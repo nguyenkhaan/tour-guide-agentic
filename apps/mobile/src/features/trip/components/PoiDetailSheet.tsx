@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Calendar,
@@ -54,12 +55,19 @@ export function PoiDetailSheet({
   onClose,
   onLocateOnMap
 }: PoiDetailSheetProps) {
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setImageLoadFailed(false);
+  }, [poi?.poi_id, poi?.imageUrl]);
+
   if (!poi) return null;
 
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
   const isPriceVerified = poi.price_status === "verified" && poi.ticket_price_vnd !== null;
-  const hasVerifiedImage = isPoiImageVerified(poi);
+  const verifiedImageUrl =
+    isPoiImageVerified(poi) && !imageLoadFailed ? poi.imageUrl : null;
 
   return (
     <Modal
@@ -92,12 +100,13 @@ export function PoiDetailSheet({
 
           <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Hero Media: Verified Photo OR Clean Category Banner (never unverified <Image>) */}
-            {hasVerifiedImage ? (
+            {verifiedImageUrl ? (
               <View style={styles.heroImageContainer}>
                 <Image
                   accessibilityLabel={poi.name_vi}
+                  onError={() => setImageLoadFailed(true)}
                   resizeMode="cover"
-                  source={{ uri: poi.imageUrl }}
+                  source={{ uri: verifiedImageUrl }}
                   style={styles.heroImage}
                 />
                 {(poi.imageSourceUrl || poi.imageLicense) ? (

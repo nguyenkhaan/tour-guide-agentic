@@ -107,7 +107,8 @@ type AnyViolation = Violation | ViolationContract;
 export function buildMapViewModel(
   itineraryInput: MapInputItinerary,
   arg2?: number | Record<string, PoiDisplayInfo>,
-  arg3?: number | string
+  arg3?: number | string,
+  poiCatalogOverride?: Record<string, PoiDisplayInfo>
 ): MapViewModel {
   // Support both (itinerary, selectedDayNumber, activeLayer) AND (bundle, poiCatalog, activeDayNumber)
   let activeDayNumber = 1;
@@ -212,9 +213,10 @@ export function buildMapViewModel(
 
   dayPlan.slots.forEach((slot: AnySlot, index: number) => {
     const orderNumber = index + 1;
+    const overridePoi = poiCatalogOverride?.[slot.poi_id];
     const catalogPoi = lookupCatalogPoi(destinationId, slot.poi_id);
     const poi: PoiDisplayInfo | null =
-      catalogPoi || (legacyCatalog ? legacyCatalog[slot.poi_id] : null);
+      overridePoi || catalogPoi || (legacyCatalog ? legacyCatalog[slot.poi_id] : null);
 
     const slotTitle =
       "poi_name" in slot && typeof slot.poi_name === "string"

@@ -26,6 +26,7 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
   ) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const initialPinRef = useRef<string | null>(selectedPinId);
+    const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
       return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
@@ -36,7 +37,8 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     }, []);
 
     useEffect(() => {
-      if (selectedPinId) {
+      if (selectedPinId && selectedPinId !== prevSelectedPinRef.current) {
+        prevSelectedPinRef.current = selectedPinId;
         postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
       }
     }, [selectedPinId, postCommand]);

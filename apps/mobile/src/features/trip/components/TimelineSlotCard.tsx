@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   AlertCircle,
@@ -115,7 +116,14 @@ export function TimelineSlotCard({
   const category = poi?.category || "sightseeing";
   const categoryVi = getCategoryLabelVi(category);
   const tileStyle = getCategoryTileStyle(category);
-  const hasVerifiedImage = isPoiImageVerified(poi);
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setImageLoadFailed(false);
+  }, [poi?.poi_id, poi?.imageUrl]);
+
+  const verifiedImageUrl =
+    isPoiImageVerified(poi) && !imageLoadFailed ? poi.imageUrl : null;
 
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasErrors = slotViolations.some((v) => v.severity === "error");
@@ -171,11 +179,12 @@ export function TimelineSlotCard({
 
       {/* Main Content Row: Left Media Thumbnail / Category Tile + Title & Category */}
       <View style={styles.heroRow}>
-        {hasVerifiedImage ? (
+        {verifiedImageUrl ? (
           <Image
             accessibilityLabel={titleVi}
+            onError={() => setImageLoadFailed(true)}
             resizeMode="cover"
-            source={{ uri: poi.imageUrl }}
+            source={{ uri: verifiedImageUrl }}
             style={styles.poiThumbnail}
           />
         ) : (

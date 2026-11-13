@@ -20,6 +20,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError } from "../../api/client/errors";
+import type { DestinationPoiSummary } from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import type { RootStackParamList } from "../../navigation/types";
@@ -33,6 +34,7 @@ import type {
   ItineraryResponse,
   ItineraryScenarioId,
   PoiDisplayInfo,
+  PoiMetadata,
   SlotContract,
   SlotDTO,
   ValidationSummaryContract,
@@ -134,6 +136,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [isHydrating, setIsHydrating] = useState<boolean>(
     () => Boolean(!route?.params?.scenario && !draft.itinerary && tripId && tripApi.getTrip)
   );
+  const [poiCatalogById, setPoiCatalogById] = useState<Record<string, PoiDisplayInfo>>({});
   const hydratedTripIdRef = useRef<string | null>(null);
 
   // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary (never silently fake valid fixture)
@@ -215,6 +218,41 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     };
   }, [selectedScenario, draft.itinerary, tripId, tripApi, updateDraft]);
 
+  useEffect(() => {
+    setPoiCatalogById({});
+    if (!tripApi.getDestinationPois) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const catalog = await tripApi.getDestinationPois!(destinationId);
+        if (cancelled || !catalog?.items) return;
+
+        const nextMap: Record<string, PoiDisplayInfo> = {};
+        for (const item of catalog.items) {
+          const fallback = lookupCatalogPoi(destinationId, item.poi_id);
+          nextMap[item.poi_id] = mergeDestinationPoiSummary(destinationId, item, fallback);
+        }
+        setPoiCatalogById(nextMap);
+      } catch {
+        // Non-fatal: keep verified local catalog fallback without fabricating images
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, tripApi]);
+
+  const resolvePoi = useCallback(
+    (poiId: string): PoiDisplayInfo | null =>
+      poiCatalogById[poiId] ?? lookupCatalogPoi(destinationId, poiId),
+    [poiCatalogById, destinationId]
+  );
+
   const availableDays = useMemo(
     () =>
       days.map((d) => {
@@ -229,8 +267,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 
   const mapViewModel = useMemo(
-    () => (itinerary ? buildMapViewModel(itinerary, resolvedDayNumber) : null),
-    [itinerary, resolvedDayNumber]
+    () =>
+      itinerary
+        ? buildMapViewModel(itinerary, resolvedDayNumber, undefined, poiCatalogById)
+        : null,
+    [itinerary, resolvedDayNumber, poiCatalogById]
   );
 
   const destinationNameVi =
@@ -286,12 +327,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     (slotId: string) => {
       const matchedSlot = activeDayPlan?.slots.find((s) => s.slot_id === slotId);
       if (!matchedSlot) return;
-      const poi = lookupCatalogPoi(destinationId, matchedSlot.poi_id);
+      const poi = resolvePoi(matchedSlot.poi_id);
       if (poi) {
         setSelectedDetailContext({ poi, slotId });
       }
     },
-    [activeDayPlan, destinationId]
+    [activeDayPlan, resolvePoi]
   );
 
   const handleLocateOnMapFromSheet = useCallback(
@@ -633,7 +674,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       {/* Timeline Slot Cards & Transit Pills */}
       <View style={styles.slotsList}>
         {activeDayPlan?.slots.map((slot, index) => {
-          const poi = lookupCatalogPoi(destinationId, slot.poi_id);
+          const poi = resolvePoi(slot.poi_id);
           const orderNumber = index + 1;
           const isSlotSelected = selectedSlotId === slot.slot_id;
           const isLast = index === (activeDayPlan?.slots.length ?? 0) - 1;
@@ -814,7 +855,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       <PoiDetailSheet
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={handleLocateOnMapFromSheet}
-        poi={selectedDetailContext?.poi ?? null}
+        poi={
+          selectedDetailContext
+            ? (poiCatalogById[selectedDetailContext.poi.poi_id] ?? selectedDetailContext.poi)
+            : null
+        }
         visible={selectedDetailContext !== null}
       />
 
@@ -832,6 +877,46 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       />
     </SafeAreaView>
   );
+}
+
+function mergeDestinationPoiSummary(
+  destinationId: DestinationId,
+  item: DestinationPoiSummary,
+  fallback: PoiDisplayInfo | null
+): PoiMetadata {
+  const primaryImage = item.primary_image ?? null;
+  const imageStatus = primaryImage?.image_status ?? "unavailable";
+  const verifiedUrl =
+    imageStatus === "verified" &&
+    typeof primaryImage?.image_url === "string" &&
+    primaryImage.image_url.trim().length > 0
+      ? primaryImage.image_url.trim()
+      : null;
+
+  return {
+    poi_id: item.poi_id,
+    destination_id: toDestinationId(item.destination_id || destinationId),
+    name_vi: item.name_vi || fallback?.name_vi || item.poi_id,
+    name_en: item.name_en || fallback?.name_en || item.poi_id,
+    category: item.category || fallback?.category || "sightseeing",
+    lat: item.lat,
+    lon: item.lon,
+    opening_hours: item.opening_hours ?? fallback?.opening_hours ?? null,
+    opening_hours_status: item.opening_hours_status,
+    ticket_price_vnd: item.ticket_price_vnd ?? fallback?.ticket_price_vnd ?? null,
+    price_status: item.price_status,
+    avg_visit_minutes: item.avg_visit_minutes ?? fallback?.avg_visit_minutes ?? null,
+    tags: item.tags ?? fallback?.tags ?? [],
+    source_url: item.source_url || fallback?.source_url || "",
+    license: item.license || fallback?.license || "",
+    verified_at: item.verified_at || fallback?.verified_at || "",
+    highlight_note: fallback?.highlight_note,
+    best_time_to_visit: fallback?.best_time_to_visit,
+    imageUrl: verifiedUrl,
+    imageStatus,
+    imageSourceUrl: primaryImage?.source_url ?? primaryImage?.attribution ?? null,
+    imageLicense: primaryImage?.license ?? null
+  };
 }
 
 function formatDate(isoDate: string): string {

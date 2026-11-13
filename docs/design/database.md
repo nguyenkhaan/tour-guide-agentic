@@ -59,6 +59,7 @@
 | `operator_proposals` | P3.1; `0005` | FK submitter/reviewer → users; `destination_id` khi đề xuất gắn địa điểm; role quyết định | Chưa có TTL |
 | `audit_access_logs` | P3.1; `0005` | Actor/subject ID là dấu vết, không phải FK; admin-only; không có cột destination, kiểm scope tài nguyên khi có | Chưa có TTL |
 | `system_configs` | P3.1; `0005` | FK updater → users; admin-only, global không có destination | Chưa có TTL |
+| `poi_images` | P2.1; `0008` | Công khai đã xác minh nguồn/giấy phép; lọc theo `destination_id` và `poi_id` | Chưa có TTL |
 
 Các bảng không có TTL riêng không được tự purge; xóa cascade theo FK vẫn áp dụng. Với `media_files` chưa gắn message và `audit_access_logs` không có destination column, service phải kiểm tra phạm vi qua context/record liên quan khi có và không được suy diễn destination từ ID. Nếu không chứng minh được phạm vi, từ chối thao tác.
 
@@ -352,6 +353,37 @@ Bên cạnh 4 bảng cốt lõi cho workflow tác tử (`trip_states`, `memory_i
 | **5. Vận hành & Audit** | `operator_proposals` | `operator_proposal_id UUID` | `submitted_by_user_id -> users(user_id)`, `reviewed_by_user_id -> users(user_id)`, `status IN ('pending','approved','rejected','withdrawn')` | `idx_operator_proposals_status_created`, `idx_operator_proposals_destination_created` — Đề xuất cập nhật dữ liệu vận hành theo `destination_id`. |
 | | `audit_access_logs` | `audit_access_log_id UUID` | `outcome IN ('allowed','denied','error')`, lưu `actor_user_id`, `subject_user_id`, `action`, `resource_type`, `resource_id`, `metadata` | `idx_audit_access_logs_actor_created`, `idx_audit_access_logs_subject_created`, `idx_audit_access_logs_resource_created` — Nhật ký kiểm toán truy cập và thao tác nhạy cảm. |
 | | `system_configs` | `config_key VARCHAR(128)` | `updated_by_user_id -> users(user_id)` | PK index — Lưu cấu hình hệ thống không nhạy cảm (`value_json`, `description`); cấm lưu secret/token. |
+
+### 3.6. Bảng `poi_images` (Migration `0008_poi_images`)
+
+Lưu trữ siêu dữ liệu ảnh địa điểm đã xác minh nguồn và giấy phép theo từng `destination_id` và `poi_id`, phục vụ catalog `GET /api/destinations/{destination_id}/pois` và tuân thủ quy tắc trung thực dữ liệu (`AGENTS.md` §5, D-14, D-18).
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `poi_image_id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Khóa chính bản ghi ảnh POI. |
+| `destination_id` | `VARCHAR(64)` | `NOT NULL` | Mã điểm đến (ví dụ `da-lat`, `nha-trang`), dùng cô lập truy vấn theo D-14. |
+| `poi_id` | `VARCHAR(128)` | `NOT NULL` | Mã POI gắn namespace (`<destination_id>:poi:...`). |
+| `image_url` | `TEXT` | `NULL` | URL ảnh công khai đã kiểm tra nguồn (không tự bịa). |
+| `object_key` | `VARCHAR(500)` | `NULL` | Khóa đối tượng lưu trữ nội bộ nếu phục vụ từ object storage. |
+| `caption_vi` | `TEXT` | `NULL` | Chú thích tiếng Việt. |
+| `caption_en` | `TEXT` | `NULL` | Chú thích tiếng Anh. |
+| `source_url` | `TEXT` | `NULL` | URL nguồn gốc nơi lấy ảnh. |
+| `license` | `VARCHAR(128)` | `NULL` | Giấy phép sử dụng ảnh (ví dụ `CC BY-SA 4.0`). |
+| `attribution` | `VARCHAR(255)` | `NULL` | Ghi công tác giả/nguồn theo yêu cầu giấy phép. |
+| `image_status` | `VARCHAR(32)` | `NOT NULL DEFAULT 'unverified'`, `ck_poi_images_status` (`verified` \| `unverified` \| `unavailable`) | Trạng thái xác minh ảnh. |
+| `verified_at` | `TIMESTAMPTZ` | `NULL` | Thời điểm xác minh nguồn và giấy phép. |
+| `is_primary` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Đánh dấu ảnh đại diện chính của POI. |
+| `display_order` | `INTEGER` | `NOT NULL DEFAULT 0`, `ck_poi_images_display_order` (`display_order >= 0`) | Thứ tự hiển thị khi có nhiều ảnh. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Thời điểm tạo bản ghi. |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Thời điểm cập nhật bản ghi gần nhất. |
+
+- **Ràng buộc & Chỉ mục:**
+  - `ck_poi_images_status`: `image_status IN ('verified', 'unverified', 'unavailable')`.
+  - `ck_poi_images_verified_requires_source`: Khi `image_status = 'verified'`, bắt buộc có `(image_url IS NOT NULL OR object_key IS NOT NULL)`, `source_url IS NOT NULL`, `license IS NOT NULL`, và `verified_at IS NOT NULL`.
+  - `ck_poi_images_display_order`: `display_order >= 0`.
+  - `idx_poi_images_dest_poi`: `(destination_id, poi_id, is_primary DESC, display_order ASC)` phục vụ truy vấn ảnh theo điểm đến và POI.
+  - `uq_poi_images_primary_per_poi`: `UNIQUE (destination_id, poi_id) WHERE is_primary = TRUE` bảo đảm mỗi POI chỉ có tối đa một ảnh chính.
+  - Quyền Data API (`anon`, `authenticated`, `service_role`) bị thu hồi (`REVOKE ALL PRIVILEGES ON TABLE poi_images`) theo D-18; migration `0008` chỉ tạo schema và không chèn URL ảnh giả lập.
 
 ---
 
@@ -917,7 +949,7 @@ Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý t�
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **18 bảng** trong `docs/DATABASE.txt` sang 18 Declarative Models trong `apps/backend/src/models/`:
+Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **19 bảng** (`18` bảng application từ `0001`/`0005` và `poi_images` từ `0008`) trong `docs/DATABASE.txt` sang 19 Declarative Models trong `apps/backend/src/models/`:
 
 | SQLAlchemy Model | Tệp mã nguồn | Tên bảng | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |
@@ -939,6 +971,7 @@ Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **
 | `OperatorProposalModel` | `src/models/operator_proposals.py` | `operator_proposals` | Lưu đề xuất cập nhật dữ liệu vận hành theo điểm đến. |
 | `AuditAccessLogModel` | `src/models/audit_access_logs.py` | `audit_access_logs` | Lưu nhật ký kiểm toán truy cập và thao tác quản trị (`allowed`, `denied`, `error`). |
 | `SystemConfigModel` | `src/models/system_configs.py` | `system_configs` | Lưu cấu hình hệ thống không nhạy cảm theo `config_key`. |
+| `PoiImageModel` | `src/models/poi_images.py` | `poi_images` | Lưu siêu dữ liệu ảnh POI đã xác minh nguồn/giấy phép theo `destination_id` và `poi_id` (`0008_poi_images`). |
 
 - **Quy tắc bất biến:**
   - Endpoint FastAPI **không bao giờ** trả trực tiếp `TripStateModel`, `MemoryItemModel`, `ApprovalRecordModel` hay `TraceEventModel` ra HTTP response, mà luôn chuyển đổi sang các Pydantic Response DTO tương ứng tại `apps/backend/src/api/dtos/` (không chứa trường `user_id`).

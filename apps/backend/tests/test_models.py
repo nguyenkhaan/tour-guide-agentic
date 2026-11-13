@@ -204,6 +204,24 @@ EXPECTED_TABLE_COLUMNS = {
         "updated_by_user_id",
         "updated_at",
     },
+    "poi_images": {
+        "poi_image_id",
+        "destination_id",
+        "poi_id",
+        "image_url",
+        "object_key",
+        "caption_vi",
+        "caption_en",
+        "source_url",
+        "license",
+        "attribution",
+        "image_status",
+        "verified_at",
+        "is_primary",
+        "display_order",
+        "created_at",
+        "updated_at",
+    },
 }
 
 EXPECTED_ENUMS = {
@@ -245,6 +263,7 @@ EXPECTED_ENUMS = {
     "ReviewModerationAction": {"approve", "reject", "hide", "restore"},
     "OperatorProposalStatus": {"pending", "approved", "rejected", "withdrawn"},
     "AuditOutcome": {"allowed", "denied", "error"},
+    "PoiImageStatus": {"verified", "unverified", "unavailable"},
 }
 
 EXPECTED_PRIMARY_KEYS = {
@@ -266,6 +285,7 @@ EXPECTED_PRIMARY_KEYS = {
     "operator_proposals": "operator_proposal_id",
     "audit_access_logs": "audit_access_log_id",
     "system_configs": "config_key",
+    "poi_images": "poi_image_id",
 }
 
 EXPECTED_FOREIGN_KEYS = {
@@ -503,6 +523,11 @@ class ModelMetadataTestCase(unittest.TestCase):
             "review_moderation_logs": {"ck_review_moderation_logs_action"},
             "operator_proposals": {"ck_operator_proposals_status"},
             "audit_access_logs": {"ck_audit_access_logs_outcome"},
+            "poi_images": {
+                "ck_poi_images_status",
+                "ck_poi_images_verified_requires_source",
+                "ck_poi_images_display_order",
+            },
         }
         for table_name, expected_names in expected.items():
             with self.subTest(table=table_name):
@@ -540,6 +565,10 @@ class ModelMetadataTestCase(unittest.TestCase):
                 "idx_audit_access_logs_actor_created",
                 "idx_audit_access_logs_subject_created",
                 "idx_audit_access_logs_resource_created",
+            },
+            "poi_images": {
+                "idx_poi_images_dest_poi",
+                "uq_poi_images_primary_per_poi",
             },
         }
         for table_name, expected_names in expected.items():
