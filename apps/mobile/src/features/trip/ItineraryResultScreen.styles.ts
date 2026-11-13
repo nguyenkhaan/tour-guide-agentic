@@ -22,7 +22,10 @@ export const styles = StyleSheet.create({
     gap: 8
   },
   backButton: {
-    padding: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 8,
     backgroundColor: "#F3F4F6"
   },
@@ -45,7 +48,8 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     backgroundColor: "#F2F4FC",
-    paddingHorizontal: 8,
+    minHeight: 44,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,

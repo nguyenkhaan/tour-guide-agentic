@@ -50,7 +50,12 @@ describe("buildMapViewModel", () => {
 
     const unverifiedSeg = model.segments.find((s) => s.isUnverified);
     expect(unverifiedSeg).toBeDefined();
-    expect(unverifiedSeg?.distanceLabelVi).toBe("Chưa xác minh km");
+    expect(unverifiedSeg?.distanceLabelVi).toBe("Chưa xác minh di chuyển");
+    expect(unverifiedSeg?.durationLabelVi).toBe("Chưa xác minh di chuyển");
+    expect(unverifiedSeg?.summaryLabelVi).toBe("Chưa xác minh di chuyển");
+    expect(unverifiedSeg?.summaryLabelVi).not.toMatch(/0 phút/);
+    expect(model.pins[1].travelMinutesFromPrev).toBeNull();
+    expect(model.pins[1].legSummaryVi).toBe("Chưa xác minh di chuyển");
   });
 
   it("handles empty day plan gracefully without throwing", () => {
@@ -170,6 +175,8 @@ describe("TripMapView Component", () => {
       />
     );
 
-    expect(screen.getAllByText(/Chưa xác minh km/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/0 phút/)).toBeNull();
+    expect(screen.queryByText(/Chưa xác minh km/)).toBeNull();
   });
 });

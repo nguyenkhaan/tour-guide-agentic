@@ -1,7 +1,12 @@
 import { StyleSheet, Text, View } from "react-native";
 import { AlertTriangle, CheckCircle, Clock, Footprints, Landmark, MapPin } from "lucide-react-native";
 import type { ValidationSummaryContract } from "../models/itineraryContracts";
-import { formatVnd } from "../models/itineraryContracts";
+import {
+  formatKnownTotalShort,
+  formatKnownTotalVnd,
+  formatVnd,
+  formatWalkingKmLabel
+} from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
 interface CostSummaryCardProps {
@@ -17,11 +22,13 @@ export function CostSummaryCard({
 }: CostSummaryCardProps) {
   const activityMinutes = summary.total_activity_minutes[activeDayNumber] ?? 0;
   const activityHours = Math.round((activityMinutes / 60) * 10) / 10;
-  const walkingMeters = summary.total_walking_distance_m[activeDayNumber] ?? 0;
-  const walkingKm = Math.round((walkingMeters / 1000) * 10) / 10;
+  const walkingLabel = formatWalkingKmLabel(
+    summary.total_walking_distance_m[activeDayNumber],
+    summary.unverified_walking_legs
+  );
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} testID="cost-summary-card">
       {/* 4-column quick stats */}
       <View style={styles.statsGrid}>
         <View style={styles.statCol}>
@@ -38,16 +45,14 @@ export function CostSummaryCard({
 
         <View style={styles.statCol}>
           <Footprints size={18} color={tokens.color.primary} />
-          <Text style={styles.statValue}>{walkingKm} km</Text>
+          <Text style={styles.statValue}>{walkingLabel}</Text>
           <Text style={styles.statLabel}>Đi bộ</Text>
         </View>
 
         <View style={styles.statCol}>
           <Landmark size={18} color={tokens.color.primary} />
           <Text style={styles.statValue}>
-            {summary.total_cost_vnd > 0
-              ? `${Math.round(summary.total_cost_vnd / 1000)}k`
-              : "0k"}
+            {formatKnownTotalShort(summary.total_cost_vnd, summary.has_incomplete_budget)}
           </Text>
           <Text style={styles.statLabel}>Vé/Chi phí</Text>
         </View>
@@ -58,7 +63,9 @@ export function CostSummaryCard({
       {/* Budget & Cost Truthfulness Section */}
       <View style={styles.budgetRow}>
         <Text style={styles.costTitle}>Tổng chi đã biết:</Text>
-        <Text style={styles.costAmount}>{formatVnd(summary.total_cost_vnd)}</Text>
+        <Text style={styles.costAmount}>
+          {formatKnownTotalVnd(summary.total_cost_vnd, summary.has_incomplete_budget)}
+        </Text>
       </View>
 
       {summary.budget_limit_vnd ? (

@@ -16,7 +16,7 @@ export function WeatherAndToolBanner({
   const isRoutingUnavailable = routingNotice.status === "unavailable";
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID="weather-and-tool-banner">
       {/* Weather Card */}
       <View
         style={[

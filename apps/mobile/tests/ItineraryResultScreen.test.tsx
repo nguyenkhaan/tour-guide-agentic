@@ -5,7 +5,14 @@ import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse } f
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
 import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
-import { formatVnd, getCategoryLabelVi } from "../src/features/trip/models/itineraryContracts";
+import {
+  formatKnownTotalShort,
+  formatKnownTotalVnd,
+  formatVnd,
+  formatWalkingKmLabel,
+  formatWalkingMetersLabel,
+  getCategoryLabelVi
+} from "../src/features/trip/models/itineraryContracts";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 
@@ -314,5 +321,62 @@ describe("AC 7: Scenario Switcher Modal & AsyncState Error States", () => {
 
     fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
     expect(screen.getByText("Đà Lạt")).toBeTruthy();
+  });
+});
+
+describe("Fix Round 2: unknown values are never rendered as zero", () => {
+  it("route_unknown does not show 0 phút, 0 km or Đi bộ: 0 m", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="route_unknown" />);
+
+    expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Đi bộ: Chưa xác minh")).toBeTruthy();
+    expect(screen.queryByText(/(^|\D)0 phút/)).toBeNull();
+    expect(screen.queryByText(/(^|\D)0 km/)).toBeNull();
+    expect(screen.queryByText(/Đi bộ: 0 m/)).toBeNull();
+  });
+
+  it("null_prices with known total 0 and incomplete budget does not claim free or 0k", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+
+    expect(screen.getByText("Chưa có khoản nào được xác minh")).toBeTruthy();
+    expect(screen.getByText("Chưa rõ")).toBeTruthy();
+    expect(screen.queryByText("0k")).toBeNull();
+    expect(screen.getByTestId("cost-summary-card")).toBeTruthy();
+  });
+
+  it("exposes documented testID anchors", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
+
+    for (const id of [
+      "itinerary-result-screen",
+      "tab-timeline",
+      "tab-map",
+      "day-selector-tabs",
+      "cost-summary-card",
+      "weather-and-tool-banner",
+      "violation-banner",
+      "scenario-switcher-button"
+    ]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.press(screen.getByTestId("tab-map"));
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+  });
+});
+
+describe("Fix Round 2: contract formatters", () => {
+  it("qualifies partial walking and incomplete cost totals", () => {
+    expect(formatWalkingKmLabel(0, 1)).toBe("Chưa xác minh");
+    expect(formatWalkingKmLabel(undefined, 0)).toBe("Chưa xác minh");
+    expect(formatWalkingKmLabel(1400, 1)).toBe("≥ 1.4 km");
+    expect(formatWalkingKmLabel(1400, 0)).toBe("1.4 km");
+    expect(formatWalkingMetersLabel(1400, 2)).toBe("Đi bộ: ≥ 1400 m (chưa đủ dữ liệu)");
+    expect(formatKnownTotalVnd(0, true)).toBe("Chưa có khoản nào được xác minh");
+    expect(formatKnownTotalVnd(150000, true)).toBe("150.000 VNĐ (chưa đầy đủ)");
+    expect(formatKnownTotalVnd(0, false)).toBe("Miễn phí (0 VNĐ)");
+    expect(formatKnownTotalShort(0, true)).toBe("Chưa rõ");
+    expect(formatKnownTotalShort(150000, true)).toBe("≥ 150k");
   });
 });

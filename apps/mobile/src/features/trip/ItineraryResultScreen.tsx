@@ -37,6 +37,7 @@ import type {
   ViolationContract
 } from "./models/itineraryContracts";
 import {
+  formatWalkingMetersLabel,
   toDestinationId,
   tripResponseToItineraryResponse
 } from "./models/itineraryContracts";
@@ -310,7 +311,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} testID="itinerary-result-screen">
       {/* Top Header */}
       <View style={styles.topNav}>
         <View style={styles.navHeaderRow}>
@@ -333,6 +334,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             accessibilityRole="button"
             onPress={() => setIsScenarioModalOpen(true)}
             style={styles.scenarioButton}
+            testID="scenario-switcher-button"
           >
             <Sparkles color={tokens.color.primary} size={13} />
             <Text style={styles.scenarioButtonText}>Kịch bản</Text>
@@ -347,6 +349,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             accessibilityRole="button"
             accessibilityState={{ selected: activeTab === "timeline" }}
             onPress={() => setActiveTab("timeline")}
+            testID="tab-timeline"
             style={[styles.modeTab, activeTab === "timeline" && styles.activeModeTab]}
           >
             <List color={activeTab === "timeline" ? tokens.color.primary : "#687087"} size={16} />
@@ -360,6 +363,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             accessibilityRole="button"
             accessibilityState={{ selected: activeTab === "map" }}
             onPress={() => setActiveTab("map")}
+            testID="tab-map"
             style={[styles.modeTab, activeTab === "map" && styles.activeModeTab]}
           >
             <MapIcon color={activeTab === "map" ? tokens.color.primary : "#687087"} size={16} />
@@ -417,11 +421,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 </Text>
                 <Text style={styles.dayMetricItem}>•</Text>
                 <Text style={styles.dayMetricItem}>
-                  Hoạt động: {validationSummary.total_activity_minutes[activeDayPlan.day_number] ?? 180} phút
+                  Hoạt động:{" "}
+                  {validationSummary.total_activity_minutes[activeDayPlan.day_number] === undefined
+                    ? "Chưa rõ"
+                    : `${validationSummary.total_activity_minutes[activeDayPlan.day_number]} phút`}
                 </Text>
                 <Text style={styles.dayMetricItem}>•</Text>
                 <Text style={styles.dayMetricItem}>
-                  Đi bộ: {validationSummary.total_walking_distance_m[activeDayPlan.day_number] ?? 0} m
+                  {formatWalkingMetersLabel(
+                    validationSummary.total_walking_distance_m[activeDayPlan.day_number],
+                    validationSummary.unverified_walking_legs
+                  )}
                 </Text>
               </View>
             </View>
@@ -438,10 +448,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 destination_id: destinationId,
                 start_time: slot.start_time.slice(0, 5),
                 end_time: slot.end_time.slice(0, 5),
-                travel_minutes_from_prev: slot.travel_minutes_from_prev ?? 0,
+                travel_minutes_from_prev: slot.travel_minutes_from_prev ?? null,
                 walking_distance_m_from_prev: slot.walking_distance_m_from_prev ?? null,
                 travel_mode: mapTravelMode(slot.travel_mode),
-                route_status: slot.travel_status === "unverified" ? "unverified" : "verified",
+                route_status:
+                  slot.travel_status === "unverified" || slot.travel_minutes_from_prev == null
+                    ? "unverified"
+                    : "verified",
                 route_source: "openrouteservice",
                 route_verified_at: "15/11/2026",
                 cost_vnd: slot.cost_vnd ?? null,
@@ -497,7 +510,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         transparent
         visible={isScenarioModalOpen}
       >
-        <View style={styles.scenarioModalOverlay}>
+        <View style={styles.scenarioModalOverlay} testID="scenario-modal">
           <Pressable onPress={() => setIsScenarioModalOpen(false)} style={styles.scenarioModalBackdrop} />
 
           <View style={styles.scenarioModalContent}>

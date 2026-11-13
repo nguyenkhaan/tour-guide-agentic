@@ -1,5 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
 import { AlertTriangle, Bike, Car, Footprints } from "lucide-react-native";
+import {
+  formatTravelMinutes,
+  UNVERIFIED_TRAVEL_LABEL_VI
+} from "../models/itineraryContracts";
 import type { SlotContract } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
@@ -12,9 +16,12 @@ export function TransitPill({
   slot,
   isRoutingUnavailableGlobal = false
 }: TransitPillProps) {
+  const travelMinutesLabel = formatTravelMinutes(slot.travel_minutes_from_prev);
+  const isTravelUnknown =
+    slot.route_status === "unverified" || travelMinutesLabel === null;
   const isUnverified =
     isRoutingUnavailableGlobal ||
-    slot.route_status === "unverified" ||
+    isTravelUnknown ||
     slot.walking_distance_m_from_prev === null;
 
   const mode = slot.travel_mode || "car";
@@ -47,31 +54,40 @@ export function TransitPill({
           isUnverified ? styles.pillUnverified : styles.pillVerified
         ]}
       >
-        <View style={styles.leftGroup}>
-          {renderIcon()}
-          <Text style={[styles.durationText, isUnverified && styles.textWarning]}>
-            {slot.travel_minutes_from_prev} phút
-          </Text>
-        </View>
-
-        <Text style={styles.dot}>•</Text>
-
-        {isUnverified ? (
+        {isTravelUnknown ? (
           <View style={styles.unverifiedGroup}>
-            <AlertTriangle size={12} color="#D97706" />
-            <Text style={styles.unverifiedText}>
-              Khoảng cách/tuyến đường chưa xác minh
-            </Text>
+            {renderIcon()}
+            <Text style={styles.unverifiedText}>{UNVERIFIED_TRAVEL_LABEL_VI}</Text>
           </View>
         ) : (
-          <View style={styles.verifiedGroup}>
-            {formattedDistance && (
-              <Text style={styles.distanceText}>{formattedDistance}</Text>
+          <>
+            <View style={styles.leftGroup}>
+              {renderIcon()}
+              <Text style={[styles.durationText, isUnverified && styles.textWarning]}>
+                {travelMinutesLabel}
+              </Text>
+            </View>
+
+            <Text style={styles.dot}>•</Text>
+
+            {isUnverified ? (
+              <View style={styles.unverifiedGroup}>
+                <AlertTriangle size={12} color="#D97706" />
+                <Text style={styles.unverifiedText}>
+                  Khoảng cách/tuyến đường chưa xác minh
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.verifiedGroup}>
+                {formattedDistance && (
+                  <Text style={styles.distanceText}>{formattedDistance}</Text>
+                )}
+                <Text style={styles.sourceText}>
+                  ({slot.route_source || "openrouteservice"} · {slot.route_verified_at || "01/11/2026"})
+                </Text>
+              </View>
             )}
-            <Text style={styles.sourceText}>
-              ({slot.route_source || "openrouteservice"} · {slot.route_verified_at || "01/11/2026"})
-            </Text>
-          </View>
+          </>
         )}
       </View>
 

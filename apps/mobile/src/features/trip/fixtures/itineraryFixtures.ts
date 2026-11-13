@@ -632,7 +632,7 @@ export function getScenarioBundle(
       destination_id: destId,
       start_time: s.start_time.slice(0, 5),
       end_time: s.end_time.slice(0, 5),
-      travel_minutes_from_prev: s.travel_minutes_from_prev ?? 0,
+      travel_minutes_from_prev: s.travel_minutes_from_prev ?? null,
       walking_distance_m_from_prev: s.walking_distance_m_from_prev ?? null,
       travel_mode: s.travel_mode === "foot-walking" ? "walking" : "car",
       route_status: s.travel_status === "unverified" ? "unverified" : "verified",

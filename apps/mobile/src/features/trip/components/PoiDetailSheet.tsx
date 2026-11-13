@@ -37,7 +37,7 @@ export function PoiDetailSheet({ poi, visible, onClose }: PoiDetailSheetProps) {
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <View style={styles.sheetContainer}>
+        <View style={styles.sheetContainer} testID="poi-detail-sheet">
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleCol}>
@@ -258,8 +258,11 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 20,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22,
     backgroundColor: "#F3F4F6"
   },
   scrollContent: {

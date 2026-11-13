@@ -47,6 +47,7 @@ export function ViolationBanner({
     <View
       accessibilityRole="alert"
       accessibilityLabel="Cảnh báo vi phạm lịch trình"
+      testID="violation-banner"
       style={[styles.container, hasErrors ? styles.errorBorder : styles.warningBorder]}
     >
       {/* 4-Round Exhaustion Notice */}

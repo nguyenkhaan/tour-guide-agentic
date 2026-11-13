@@ -67,7 +67,7 @@ export interface SlotContract {
   destination_id: DestinationId;
   start_time: string; // "HH:MM"
   end_time: string; // "HH:MM"
-  travel_minutes_from_prev: number;
+  travel_minutes_from_prev: number | null;
   walking_distance_m_from_prev: number | null;
   travel_mode?: "car" | "motorcycle" | "walking";
   route_status?: VerificationStatus;
@@ -182,6 +182,66 @@ export function formatVnd(amount: number | null | undefined): string {
     return "Miễn phí (0 VNĐ)";
   }
   return `${amount.toLocaleString("vi-VN")} VNĐ`;
+}
+
+export const UNVERIFIED_TRAVEL_LABEL_VI = "Chưa xác minh di chuyển";
+export const UNVERIFIED_LABEL_VI = "Chưa xác minh";
+
+/**
+ * Walking total for one day. Never turns missing/unverified data into a bare 0:
+ * returns null when nothing is known, otherwise the known meters and whether
+ * the figure is only a lower bound.
+ */
+export function resolveWalkingTotal(
+  meters: number | null | undefined,
+  unverifiedWalkingLegs: number
+): { meters: number | null; isPartial: boolean } {
+  const hasUnverified = unverifiedWalkingLegs > 0;
+  if (meters === null || meters === undefined) {
+    return { meters: null, isPartial: true };
+  }
+  if (hasUnverified && meters === 0) {
+    return { meters: null, isPartial: true };
+  }
+  return { meters, isPartial: hasUnverified };
+}
+
+export function formatWalkingKmLabel(
+  meters: number | null | undefined,
+  unverifiedWalkingLegs: number
+): string {
+  const walking = resolveWalkingTotal(meters, unverifiedWalkingLegs);
+  if (walking.meters === null) return UNVERIFIED_LABEL_VI;
+  const km = Math.round((walking.meters / 1000) * 10) / 10;
+  return walking.isPartial ? `≥ ${km} km` : `${km} km`;
+}
+
+export function formatWalkingMetersLabel(
+  meters: number | null | undefined,
+  unverifiedWalkingLegs: number
+): string {
+  const walking = resolveWalkingTotal(meters, unverifiedWalkingLegs);
+  if (walking.meters === null) return `Đi bộ: ${UNVERIFIED_LABEL_VI}`;
+  return walking.isPartial
+    ? `Đi bộ: ≥ ${walking.meters} m (chưa đủ dữ liệu)`
+    : `Đi bộ: ${walking.meters} m`;
+}
+
+/** Aggregate known cost; "free" is only claimed for a verified complete budget. */
+export function formatKnownTotalVnd(totalKnownCostVnd: number, hasIncompleteBudget: boolean): string {
+  if (!hasIncompleteBudget) return formatVnd(totalKnownCostVnd);
+  if (totalKnownCostVnd === 0) return "Chưa có khoản nào được xác minh";
+  return `${totalKnownCostVnd.toLocaleString("vi-VN")} VNĐ (chưa đầy đủ)`;
+}
+
+export function formatKnownTotalShort(totalKnownCostVnd: number, hasIncompleteBudget: boolean): string {
+  if (hasIncompleteBudget && totalKnownCostVnd === 0) return "Chưa rõ";
+  const short = `${Math.round(totalKnownCostVnd / 1000)}k`;
+  return hasIncompleteBudget ? `≥ ${short}` : short;
+}
+
+export function formatTravelMinutes(minutes: number | null | undefined): string | null {
+  return minutes === null || minutes === undefined ? null : `${minutes} phút`;
 }
 
 export function getCategoryLabelVi(category: string): string {

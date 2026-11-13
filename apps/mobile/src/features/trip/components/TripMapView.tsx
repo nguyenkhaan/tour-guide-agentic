@@ -49,7 +49,7 @@ export function TripMapView({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID="trip-map-view">
       {/* Controls Row: Day Pills & Layer Toggle */}
       <View style={styles.controlsRow}>
         {onSelectDay && model.availableDays.length > 1 ? (
@@ -240,9 +240,7 @@ export function TripMapView({
                     activePin.isRouteUnverified && styles.unverifiedText
                   ]}
                 >
-                  {activePin.distanceFromPrevKm !== null
-                    ? `${activePin.distanceFromPrevKm} km (${activePin.travelMinutesFromPrev} phút)`
-                    : `${activePin.travelMinutesFromPrev} phút (Chưa xác minh km)`}
+                  {activePin.legSummaryVi}
                 </Text>
               </View>
             )}
@@ -348,7 +346,7 @@ function RenderRouteSegment({
         ]}
       >
         <Text style={styles.segmentBadgeText}>
-          {segment.distanceLabelVi} • {segment.durationLabelVi}
+          {segment.summaryLabelVi}
         </Text>
       </View>
     </>

@@ -15,7 +15,7 @@ import type {
   Violation,
   ViolationContract
 } from "./itineraryContracts";
-import { formatVnd, getCategoryLabelVi } from "./itineraryContracts";
+import { formatVnd, getCategoryLabelVi, UNVERIFIED_TRAVEL_LABEL_VI } from "./itineraryContracts";
 
 export type MapLayerFilter = "standard" | "satellite" | "traffic" | string;
 
@@ -33,7 +33,9 @@ export interface MapPinViewModel {
   hasVerifiedCoordinates: boolean;
   normalizedPosition: { xPercent: number; yPercent: number };
   distanceFromPrevKm: number | null;
-  travelMinutesFromPrev: number;
+  travelMinutesFromPrev: number | null;
+  /** Per-leg summary shown to users; never contains a fabricated 0. */
+  legSummaryVi: string;
   isRouteUnverified: boolean;
   costLabelVi: string;
   isCostUnverified: boolean;
@@ -54,6 +56,7 @@ export interface MapRouteSegmentViewModel {
   toPos: { xPercent: number; yPercent: number };
   distanceLabelVi: string;
   durationLabelVi: string;
+  summaryLabelVi: string;
   isUnverified: boolean;
 }
 
@@ -297,7 +300,16 @@ export function buildMapViewModel(
           ? Math.round((walkingM / 1000) * 10) / 10
           : null;
 
-      const travelMinutes = slot.travel_minutes_from_prev ?? 0;
+      const travelMinutes = slot.travel_minutes_from_prev ?? null;
+      const isLegUnverified =
+        travelMinutes === null ||
+        ("route_status" in slot && slot.route_status === "unverified") ||
+        ("travel_status" in slot && slot.travel_status === "unverified");
+      const legSummaryVi = isLegUnverified
+        ? UNVERIFIED_TRAVEL_LABEL_VI
+        : distanceFromPrevKm !== null
+          ? `${distanceFromPrevKm} km (${travelMinutes} phút)`
+          : `${travelMinutes} phút (Chưa xác minh km)`;
 
       const slotTitle =
         "poi_name" in slot && typeof slot.poi_name === "string"
@@ -319,6 +331,7 @@ export function buildMapViewModel(
         normalizedPosition: { xPercent, yPercent },
         distanceFromPrevKm,
         travelMinutesFromPrev: travelMinutes,
+        legSummaryVi,
         isRouteUnverified,
         costLabelVi: formatVnd(costVnd),
         isCostUnverified,
@@ -346,11 +359,16 @@ export function buildMapViewModel(
       toSlot.travel_minutes_from_prev === null ||
       routingNoticeStatus === "unavailable";
 
-    const distLabel =
-      toPin.distanceFromPrevKm !== null
+    const isLegUnknown =
+      toPin.travelMinutesFromPrev === null ||
+      (("route_status" in toSlot && toSlot.route_status === "unverified") ||
+        ("travel_status" in toSlot && toSlot.travel_status === "unverified"));
+    const distLabel = isLegUnknown
+      ? UNVERIFIED_TRAVEL_LABEL_VI
+      : toPin.distanceFromPrevKm !== null
         ? `${toPin.distanceFromPrevKm} km`
         : "Chưa xác minh km";
-    const durLabel = `${toPin.travelMinutesFromPrev} phút`;
+    const durLabel = isLegUnknown ? UNVERIFIED_TRAVEL_LABEL_VI : `${toPin.travelMinutesFromPrev} phút`;
 
     segments.push({
       segmentId: `segment-${fromPin.orderNumber}-${toPin.orderNumber}`,
@@ -360,6 +378,7 @@ export function buildMapViewModel(
       toPos: toPin.normalizedPosition,
       distanceLabelVi: distLabel,
       durationLabelVi: durLabel,
+      summaryLabelVi: isLegUnknown ? UNVERIFIED_TRAVEL_LABEL_VI : `${distLabel} • ${durLabel}`,
       isUnverified
     });
   }

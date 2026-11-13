@@ -55,6 +55,7 @@ export function TimelineSlotCard({
         styles.card,
         hasErrors && styles.cardErrorBorder
       ]}
+      testID="timeline-slot-card"
     >
       {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
       <View style={styles.headerRow}>

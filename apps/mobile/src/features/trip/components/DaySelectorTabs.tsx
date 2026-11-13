@@ -22,6 +22,7 @@ export function DaySelectorTabs({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
+      testID="day-selector-tabs"
       contentContainerStyle={styles.container}
     >
       {availableDays.map((day) => {
@@ -49,7 +50,8 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     gap: 8,
-    paddingVertical: 6
+    paddingVertical: 6,
+    paddingRight: 20
   },
   tab: {
     paddingHorizontal: 14,
