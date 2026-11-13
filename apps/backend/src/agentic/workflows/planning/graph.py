@@ -18,7 +18,7 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
-from src.agentic.workflows.planning.contract import MAX_PLANNER_ROUNDS, PlanningResult
+from src.agentic.workflows.planning.contract import MAX_PLANNER_ROUNDS, PlannerDraft, PlanningResult
 from src.agentic.workflows.planning.nodes.draft_itinerary import create_draft_itinerary_node
 from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slots_node
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
@@ -47,7 +47,14 @@ class PlannerAgent:
         self._graph = graph
         self._runtime = runtime
 
-    async def plan(self, profile: TripProfile, *, trip_id: UUID) -> PlanningResult:
+    async def plan(
+        self,
+        profile: TripProfile,
+        *,
+        trip_id: UUID,
+        feedback: list[str] | None = None,
+        previous_draft: PlannerDraft | None = None,
+    ) -> PlanningResult:
         if (
             profile.route != "plan"
             or profile.destination_id != self._runtime.context.destination_id
@@ -58,7 +65,8 @@ class PlannerAgent:
                 "profile": profile,
                 "trip_id": trip_id,
                 "round": 0,
-                "feedback": [],
+                "feedback": feedback or [],
+                "draft": previous_draft,
             }
         )
         best = state.get("best")

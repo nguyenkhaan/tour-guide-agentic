@@ -4,10 +4,15 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response, status
 
 from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
+from src.api.dtos.review import ReviewStatusResponse
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
-from src.modules.trip.trip_dependency import TripPlanningServiceDep, TripServiceDep
+from src.modules.trip.trip_dependency import (
+    TripPlanningServiceDep,
+    TripReviewServiceDep,
+    TripServiceDep,
+)
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
@@ -52,6 +57,17 @@ async def get_trip(
     trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
+
+
+@router.get(
+    "/{trip_id}/reviews",
+    response_model=ReviewStatusResponse,
+    responses=_errors(401, 404, 409, 503),
+)
+async def get_trip_reviews(
+    trip_id: UUID, current_user: CurrentUser, service: TripReviewServiceDep
+) -> ReviewStatusResponse:
+    return await service.get_status(current_user.user_id, trip_id)
 
 
 @router.delete(
