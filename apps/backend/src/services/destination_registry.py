@@ -59,6 +59,10 @@ class DestinationRegistry:
             raise ValueError("Unsupported or disabled destination")
         return manifest
 
+    def is_known_disabled(self, destination_id: str) -> bool:
+        manifest = self._manifests.get(destination_id)
+        return manifest is not None and not manifest.enabled
+
     def data_path(self, destination_id: str, field: str) -> Path:
         if field not in {
             "poi_path",

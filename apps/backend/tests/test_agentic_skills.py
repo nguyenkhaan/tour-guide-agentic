@@ -28,7 +28,14 @@ class SkillRegistryTests(unittest.TestCase):
         self.assertEqual([contract.name for contract in contracts], ["itinerary-planning"])
         self.assertEqual(
             contracts[0].allowed_tools,
-            ("search_poi", "get_weather_forecast", "get_travel_time"),
+            (
+                "search_poi",
+                "get_poi",
+                "get_opening_hours",
+                "check_restricted_area",
+                "get_weather_forecast",
+                "get_travel_time",
+            ),
         )
         for name in ("other", "../itinerary-planning", "/tmp/skill"):
             with self.subTest(name=name), self.assertRaises(ToolError) as raised:

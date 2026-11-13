@@ -121,6 +121,37 @@ describe("TourGuideApi trip requests", () => {
     await expect(request.json()).resolves.toEqual({ expected_version: 3 });
   });
 
+  it("createTripSuggestions posts the version and uses the authenticated agent client", async () => {
+    const payload = {
+      trip_id: "t-1", run_id: "r-1", profile_version: 3, destination_id: "da-lat",
+      status: "none", message: "No suitable places", items: []
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.createTripSuggestions("t-1", 3)).resolves.toEqual(payload);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/suggestions");
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("authorization")).toBe("Bearer token");
+    await expect(request.json()).resolves.toEqual({ expected_version: 3 });
+  });
+
+  it("createTripSuggestions maps an obsolete version to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" }, status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    await expect(api.createTripSuggestions("t-1", 1)).rejects.toMatchObject({
+      kind: "conflict", message: "Trip version conflict"
+    });
+  });
+
   it("agent calls use the long timeout while auth calls keep 10 seconds", async () => {
     jest.useFakeTimers();
     hangingFetch();
@@ -224,6 +255,23 @@ describe("TourGuideApi cancellation", () => {
     await Promise.resolve();
     controller.abort();
 
+    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
+    expect(fetchSignal?.aborted).toBe(true);
+  });
+
+  it("aborts an in-flight suggestions request", async () => {
+    let fetchSignal: AbortSignal | undefined;
+    jest.spyOn(global, "fetch").mockImplementation(
+      (input) => new Promise((_, reject) => {
+        fetchSignal = (input as Request).signal;
+        fetchSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const controller = new AbortController();
+    const pending = api.createTripSuggestions("t-1", 1, controller.signal);
+    await Promise.resolve();
+    controller.abort();
     await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
     expect(fetchSignal?.aborted).toBe(true);
   });

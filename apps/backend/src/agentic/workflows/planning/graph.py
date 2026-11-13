@@ -124,7 +124,8 @@ def build_planner_agent(
         traced("enrich_slots", create_enrich_slots_node(runtime, tools, destinations)),
     )
     graph.add_node(
-        "validate_draft", traced("validate_draft", create_validate_draft_node(destinations))
+        "validate_draft",
+        traced("validate_draft", create_validate_draft_node(destinations, runtime)),
     )
     graph.add_edge(START, "load_skill")
     graph.add_edge("load_skill", "gather_facts")

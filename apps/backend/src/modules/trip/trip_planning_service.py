@@ -3,6 +3,7 @@ import asyncio
 import logging
 import uuid
 from time import perf_counter
+from typing import Literal
 
 from fastapi import HTTPException
 from fastapi import status as http_status
@@ -121,13 +122,15 @@ class TripPlanningService:
             status="success",
             metadata={"operation": "persist_itinerary", "decision": planning.validation.status},
         )
+        is_invalid = planning.validation.status == "invalid"
+        plan_status: Literal["draft", "planned"] = "draft" if is_invalid else "planned"
         try:
             updated = await self._trips.update_trip_state(
                 user_id,
                 trip_id,
                 expected_version=version,
                 state_json=stored.model_dump(mode="json"),
-                status="planned",
+                status=plan_status,
                 destination_id=destination_id,
             )
             new_version = updated.version
@@ -140,6 +143,7 @@ class TripPlanningService:
             run_id=context.run_id,
             destination_id=planning.itinerary.destination_id,
             version=new_version,
+            status=plan_status,
             validation_status=planning.validation.status,
             planner_rounds=planning.planner_rounds,
             weather_status=planning.weather_status,
