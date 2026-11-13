@@ -20,6 +20,7 @@ import type {
 } from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../navigation/types";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
@@ -932,12 +933,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       {/* Bottom Navigator */}
       <BottomNavigator
         activeTab="plan"
-        onSelect={(tab) => {
-          if (tab === "explore") navigation.navigate("CreateTrip");
-          if (tab === "sessions") navigation.navigate("AgentSessions");
-          if (tab === "plan") navigation.navigate("PlansList");
-          if (tab === "profile") navigation.navigate("Profile");
-        }}
+        onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")}
       />
     </SafeAreaView>
   );

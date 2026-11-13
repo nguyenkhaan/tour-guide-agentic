@@ -4,7 +4,10 @@ from langgraph.graph import END
 from src.agentic.state.intake import IntakeState
 from src.agentic.workflows.intake.contract import IntakeResult, TripProfileExtraction
 from src.agentic.workflows.intake.nodes.extract_profile import MAX_SCHEMA_REPAIRS
-from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
+from src.agentic.workflows.intake.nodes.validate_profile import (
+    build_trip_profile,
+    destination_id_for_name,
+)
 
 
 def merge_extraction(state: IntakeState) -> TripProfileExtraction:
@@ -14,6 +17,10 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
     requested = state.get("requested_destination")
     language = state.get("preferred_language")
     values = extraction.model_dump()
+    # Models often copy an enabled destination's own name ("Đà Lạt") into
+    # requested_destination with destination_id=null; that is not a different place.
+    if values["destination_id"] is None:
+        values["destination_id"] = destination_id_for_name(values["requested_destination"])
     if previous is not None:
         old = previous.model_dump()
         for key in (

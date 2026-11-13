@@ -327,10 +327,11 @@ class TripProfileService:
                 unbound=previous_profile is None,
             )
             await self.db.commit()
-            raise HTTPException(
-                503 if result.error.retryable else 422,
-                "Trip profile extraction failed",
-            )
+            # Only schema-invalid model output is a 422; provider/auth/config failures are
+            # server-side and must not look like bad client input.
+            if result.error.code == "invalid_data":
+                raise HTTPException(422, "Trip profile extraction failed")
+            raise HTTPException(503, "Agent model is unavailable")
         assert result.profile is not None
         await runtime.trace.record(
             node="route_profile",

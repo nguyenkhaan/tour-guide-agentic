@@ -1,4 +1,5 @@
 # Kiểm tra deterministic extraction thành TripProfile: địa điểm đang bật, ngày 1–5, số khách và ngân sách.
+import unicodedata
 from datetime import date
 
 from src.agentic.workflows.intake.contract import ExtractedTravelers, TripProfileExtraction
@@ -123,6 +124,27 @@ def is_unsupported_destination(extraction: TripProfileExtraction) -> bool:
     return (
         extraction.requested_destination is not None and enabled_destination_id(extraction) is None
     )
+
+
+def _destination_key(name: str) -> str:
+    folded = unicodedata.normalize("NFD", name.casefold().replace("đ", "d"))
+    return "".join(char for char in folded if char.isalnum() and not unicodedata.combining(char))
+
+
+def destination_id_for_name(name: str | None) -> str | None:
+    """Map a place name to an enabled destination via its registry id/name_vi/name_en."""
+    if not name:
+        return None
+    key = _destination_key(name)
+    if not key:
+        return None
+    from src.services.destination_registry import DestinationRegistry
+
+    for item in DestinationRegistry().catalog():
+        names = (item.destination_id, item.name_vi, item.name_en)
+        if key in {_destination_key(value) for value in names}:
+            return item.destination_id
+    return None
 
 
 def enabled_destination_id(extraction: TripProfileExtraction) -> str | None:
