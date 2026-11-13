@@ -80,15 +80,15 @@
 
 ## PS3.2.6 — Hoàn thiện tài liệu repo
 
-- [ ] Cập nhật README với setup, biến môi trường, lệnh chạy, dữ liệu, mock, eval và giới hạn.
-- [ ] Cập nhật kiến trúc theo code thật; xóa mô tả không còn đúng.
+- [x] Cập nhật README với setup, biến môi trường, lệnh chạy, dữ liệu, mock, eval và giới hạn.
+- [x] Cập nhật kiến trúc theo code thật; xóa mô tả không còn đúng.
 - [ ] Cập nhật contract và từng file UC theo hành vi đã triển khai.
-- [ ] Hoàn thiện bảng nguồn/license cho POI, vùng và corpus.
-- [ ] Ghi cách thêm manifest địa điểm mới và cổng dữ liệu/eval phải đạt trước khi bật.
-- [ ] Ghi chính sách retention, consent, xóa dữ liệu và quyền trace.
-- [ ] Ghi failure mode, cơ chế giảm rủi ro và giới hạn giải pháp.
+- [x] Hoàn thiện bảng nguồn/license cho POI, vùng và corpus.
+- [x] Ghi cách thêm manifest địa điểm mới và cổng dữ liệu/eval phải đạt trước khi bật.
+- [x] Ghi chính sách retention, consent, xóa dữ liệu và quyền trace.
+- [x] Ghi failure mode, cơ chế giảm rủi ro và giới hạn giải pháp.
 - [ ] Lưu ít nhất một trace thành công cho mỗi UC trong `docs/traces/`.
-- [ ] Kiểm tất cả liên kết nội bộ trong docs và không để placeholder/TBD chặn nộp.
+- [x] Kiểm tất cả liên kết nội bộ trong docs và không để placeholder/TBD chặn nộp.
 - [ ] Cập nhật ma trận API → DTO → service/LangGraph → bảng → test theo hành vi thật; sáu UC không được dùng làm danh sách API đầy đủ.
 
 ## PS3.2.7 — Viết báo cáo PDF

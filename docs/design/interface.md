@@ -12,6 +12,10 @@
 
 ## Trạng thái UI dùng chung
 
+Ngày CalendarView/nhập tay được kiểm hợp lệ, đổi từ `DD/MM/YYYY` thành ISO `YYYY-MM-DD` trong `profile_input` khi tạo trip bằng wizard. API cũng giữ tương thích với cặp `start_date`/`end_date` ở cấp request. Backend dùng ngày đã chọn sau validation thay vì yêu cầu model đọc lại; câu trả lời bổ sung chỉ gửi `request_text`, không gửi kèm cặp ngày cũ từ form.
+
+Bottom navigation chuyển giữa bốn tab Khám phá, Kế hoạch, Hội thoại và Hồ sơ. Mỗi tab giữ stack riêng trong phiên ứng dụng; đổi tab không push màn hình vào stack của tab đang mở và không reset dữ liệu nhập. Tab Kế hoạch mở lại đúng bước đang làm; Back (kể cả Android Back) lùi trong stack tạo trip, không đi qua lịch sử đổi tab. Bắt đầu trip mới tạo lại riêng stack Kế hoạch với Chọn điểm đến → Thiết lập cơ bản; các bước tiếp theo được push theo luồng. Trang chọn điểm đến ở gốc stack không hiển thị nút Back. Đăng xuất hủy các stack cùng dữ liệu phiên.
+
 Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`, `empty`, `validation_error`, `unauthorized`, `conflict`, `unavailable`. Mobile map `422` thành `validation_error`, `401` thành `unauthorized`, `409` thành `conflict`, và `503`/timeout/mất kết nối thành `unavailable`. Nội dung lỗi lấy từ `detail` trong error envelope dùng chung; không tự phân tích chuỗi lỗi riêng cho từng màn hình.
 
 ## Màn hình tối thiểu
@@ -19,7 +23,7 @@ Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`
 | Màn hình | Hành động chính | Trạng thái đặc biệt |
 | --- | --- | --- |
 | Chọn địa điểm | Xem danh sách từ API catalog và chọn Đà Lạt hoặc Nha Trang | Registry lỗi; địa điểm tạm tắt hoặc chưa được hỗ trợ |
-| Tạo hồ sơ chuyến đi | Nhập tự do, trả lời tối đa 3 câu/lượt, xem và sửa `TripProfile` có địa điểm hiện tại | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
+| Tạo hồ sơ chuyến đi | Wizard TRIP-01/02 kèm chữ tự do tùy chọn; TRIP-03 hiển thị câu hỏi bổ sung thật (tối đa 3 câu/lượt), rồi các thẻ POI thật khi profile đã đủ dữ kiện; TRIP-04 xem `TripProfile` do server trả (D-21) | Thiếu/mâu thuẫn; điểm đến ngoài phạm vi |
 | Lịch trình và bản đồ | Xem từng ngày/slot, nguồn, chi phí, vi phạm còn lại, tiến trình validator | Weather/routing lỗi; giờ/giá chưa xác minh |
 | Review của nhóm agent | Xem verdict và findings của local, budget, safety theo slot | High finding chưa giải quyết; vòng review đã hết |
 | Thuyết minh | Chọn POI hoặc dùng vị trí khi đã cho phép, chọn ngắn/chi tiết, xem citation | Không có thông tin; nguồn lỗi; TTS tùy chọn |
@@ -27,6 +31,8 @@ Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`
 | Booking giả lập | Xem giá/chính sách/ngân sách, hold, xác nhận hoặc hủy | Giá đổi; approval hết hạn; giao dịch giả lập |
 | Sở thích và riêng tư | Xem/sửa/xóa từng memory, quản lý vị trí, xóa trip data | Mục nhạy cảm cần consent riêng; mục hết hạn |
 | Tiến trình và eval | Xem run_id, node, tool, review, trạng thái eval tổng hợp | Trace che dữ liệu; không lộ gold answers |
+
+Luồng mobile UC-01 nối catalog ở HOME-02, gửi field có cấu trúc của TRIP-01/02 qua `profile_input` và phần nhập tự do qua `request_text`, hỏi lại tại TRIP-03 và hiển thị profile backend ở TRIP-04. Bản nháp chỉ giữ trong bộ nhớ của phiên ứng dụng. Khi có trẻ em, form yêu cầu nhập tuổi từng trẻ; không tự điền tuổi, ngân sách hoặc giá trị còn thiếu. TRIP-03 tải POI thật qua API gợi ý khi profile đã sẵn sàng, hiển thị thẻ chọn có tên/lý do/nguồn, loading, retry, empty, unsupported, tạm tắt và conflict. Gợi ý được cache trong bộ nhớ theo trip/version; lựa chọn và câu trả lời được giữ khi request lỗi. `needs_clarification` do ràng buộc chưa hỗ trợ chỉ có message: không tự tạo câu hỏi giả, cho chỉnh sửa hoặc xem profile mà không chọn POI. Người dùng có thể tiếp tục TRIP-04 không chọn gợi ý; nếu đã chọn/nhập thêm thì phải gửi PATCH thành công trước. Không lưu thêm key vào database. PLAN-05 đã gọi planner API thật từ UC-02 và chuyển tới `ItineraryResult` khi thành công; có xử lý lỗi/hủy và giữ kết quả khi người dùng quay lại hồ sơ. Conflict chặn ghi đè; API đọc trip hiện chỉ có metadata nên chưa tải lại được toàn bộ profile. Lỗi/timeout có retry nhưng tạo mới chưa có bảo đảm idempotency từ server, không tự động retry POST khi mất mạng. Các trạng thái node chưa có progress API, UI chỉ hiển thị đang xử lý/thời gian chờ.
 
 ## Tiêu chí hoàn thành UI
 

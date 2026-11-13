@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from src.core.setting import (
     AGENT_API_KEY,
+    AGENT_CONTEXT_WINDOW_TOKENS,
     AGENT_MAX_OUTPUT_TOKENS,
     AGENT_MAX_RETRIES,
     AGENT_MODEL,
@@ -22,6 +23,8 @@ class AgentModelConfig:
     max_retries: int
     temperature: float
     max_output_tokens: int
+    # None until AGENT_CONTEXT_WINDOW_TOKENS is set; required only by context compaction.
+    context_window_tokens: int | None = None
 
 
 def get_agent_model_config() -> AgentModelConfig:
@@ -53,6 +56,7 @@ def get_agent_model_config() -> AgentModelConfig:
         max_retries=AGENT_MAX_RETRIES,
         temperature=AGENT_TEMPERATURE,
         max_output_tokens=AGENT_MAX_OUTPUT_TOKENS,
+        context_window_tokens=AGENT_CONTEXT_WINDOW_TOKENS,
     )
 
 

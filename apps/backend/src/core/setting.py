@@ -8,7 +8,8 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    jwt_secret: str | None
+    access_secret: str | None
+    refresh_secret: str | None
     jwt_algorithm: str
     cors_allowed_origins: tuple[str, ...]
     database_url: str | None
@@ -17,6 +18,13 @@ class Settings:
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
+    storage_provider: str = "minio"
+    storage_endpoint_url: str = "http://localhost:9000"
+    storage_access_key: str = "minioadmin"
+    storage_secret_key: str = "minioadmin123"
+    storage_bucket_name: str = "tour-guide-media"
+    storage_region: str = "us-east-1"
+    storage_public_url_prefix: str = "http://localhost:9000/tour-guide-media"
 
 
 class _NoArg:
@@ -66,6 +74,21 @@ def get_non_negative_int_env(key: str, default: int) -> int:
     return value
 
 
+def get_optional_positive_int_env(key: str) -> int | None:
+    """Return a positive integer environment value, or None when it is unset or blank."""
+    raw_value = os.getenv(key, "").strip()
+    if not raw_value:
+        return None
+
+    try:
+        value = int(raw_value)
+    except ValueError as error:
+        raise ValueError(f"Environment variable {key} must be an integer") from error
+    if value <= 0:
+        raise ValueError(f"Environment variable {key} must be greater than zero")
+    return value
+
+
 def get_float_env(key: str, default: float) -> float:
     """Return a floating-point environment value or its default."""
     raw_value = get_env_var(key, str(default))
@@ -90,7 +113,9 @@ APP_ENV: str = get_env_var(
     "APP_ENV",
     get_env_var("ENVIRONMENT", "development"),
 )
-JWT_SECRET: str | None = os.getenv("JWT_SECRET")
+# JWT: access and refresh tokens are signed with separate secrets.
+ACCESS_SECRET: str | None = os.getenv("ACCESS_SECRET") or None
+REFRESH_SECRET: str | None = os.getenv("REFRESH_SECRET") or None
 JWT_ALGORITHM: str = get_env_var("JWT_ALGORITHM", "HS256")
 # CORS
 CORS_ALLOWED_ORIGINS: tuple[str, ...] = get_csv_env(
@@ -107,6 +132,10 @@ TEST_DB_SCHEMA: str = get_env_var(
 # Qdrant
 QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
 QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
+
+# Routing (openrouteservice); optional — missing key falls back to the sourced travel matrix,
+# otherwise travel legs stay unverified. OPENROUTESERVICE_API_KEY is the legacy name.
+ORS_API_KEY: str | None = os.getenv("ORS_API_KEY") or os.getenv("OPENROUTESERVICE_API_KEY") or None
 
 # Agent / LLM
 AGENT_MODEL_PROVIDER: str = get_env_var(
@@ -139,6 +168,10 @@ AGENT_MAX_OUTPUT_TOKENS: int = get_positive_int_env(
     "AGENT_MAX_OUTPUT_TOKENS",
     1024,
 )
+AGENT_CONTEXT_WINDOW_TOKENS: int | None = get_optional_positive_int_env(
+    "AGENT_CONTEXT_WINDOW_TOKENS",
+)
+
 SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
     provider.strip().lower()
     for provider in get_env_var("SUPPORTED_PROVIDERS").split(",")
@@ -146,9 +179,22 @@ SUPPORTED_PROVIDERS: frozenset[str] = frozenset(
 )
 
 
+# Storage (MinIO / S3)
+STORAGE_PROVIDER: str = get_env_var("STORAGE_PROVIDER", "minio")
+STORAGE_ENDPOINT_URL: str = get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000")
+STORAGE_ACCESS_KEY: str = get_env_var("STORAGE_ACCESS_KEY", "minioadmin")
+STORAGE_SECRET_KEY: str = get_env_var("STORAGE_SECRET_KEY", "minioadmin123")
+STORAGE_BUCKET_NAME: str = get_env_var("STORAGE_BUCKET_NAME", "tour-guide-media")
+STORAGE_REGION: str = get_env_var("STORAGE_REGION", "us-east-1")
+STORAGE_PUBLIC_URL_PREFIX: str = get_env_var(
+    "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
+)
+
+
 def get_settings() -> Settings:
     return Settings(
-        jwt_secret=os.getenv("JWT_SECRET"),
+        access_secret=os.getenv("ACCESS_SECRET") or None,
+        refresh_secret=os.getenv("REFRESH_SECRET") or None,
         jwt_algorithm=get_env_var("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=get_csv_env(
             "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"
@@ -159,4 +205,13 @@ def get_settings() -> Settings:
         qdrant_url=os.getenv("QDRANT_URL") or None,
         qdrant_api_key=os.getenv("QDRANT_API_KEY") or None,
         app_env=os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or "development",
+        storage_provider=get_env_var("STORAGE_PROVIDER", "minio"),
+        storage_endpoint_url=get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000"),
+        storage_access_key=get_env_var("STORAGE_ACCESS_KEY", "minioadmin"),
+        storage_secret_key=get_env_var("STORAGE_SECRET_KEY", "minioadmin123"),
+        storage_bucket_name=get_env_var("STORAGE_BUCKET_NAME", "tour-guide-media"),
+        storage_region=get_env_var("STORAGE_REGION", "us-east-1"),
+        storage_public_url_prefix=get_env_var(
+            "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
+        ),
     )

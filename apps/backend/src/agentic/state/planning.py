@@ -1,19 +1,30 @@
-"""Serializable LangGraph state for planner ↔ reviewer coordination."""
-
+# Khai báo state của planner graph; không chứa session, API key, tọa độ hoặc raw model output.
+from datetime import date
 from typing import NotRequired, TypedDict
+from uuid import UUID
 
-from src.agentic.workflows.planning_review.contract import (
-    PlanningDraft,
-    PlanningReviewResult,
-)
-from src.agentic.workflows.review.contract import ReviewWorkflowResult
-from src.api.dtos.itinerary import ValidationResult
+from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
+from src.agentic.tools.search_poi.contract import PoiSummary
+from src.agentic.workflows.planning.contract import PlannerDraft, WeatherStatus
+from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+from src.api.dtos.trip_profile import TripProfile
 
 
-class PlanningReviewState(TypedDict):
-    current_draft: PlanningDraft
-    review_round: int
-    review_results: tuple[ReviewWorkflowResult, ...]
-    validation: NotRequired[ValidationResult]
-    latest_review: NotRequired[ReviewWorkflowResult]
-    result: NotRequired[PlanningReviewResult]
+class PlanningState(TypedDict):
+    profile: TripProfile
+    trip_id: UUID
+    round: int
+    feedback: list[str]
+    skill_version: NotRequired[str]
+    skill_event_id: NotRequired[UUID]
+    candidates: NotRequired[tuple[PoiSummary, ...]]
+    opening_hours_by_poi: NotRequired[dict[str, str | None]]
+    weather: NotRequired[dict[date, WeatherForecastOutput]]
+    weather_status: NotRequired[dict[date, WeatherStatus]]
+    draft: NotRequired[PlannerDraft | None]
+    itinerary: NotRequired[ItineraryDTO | None]
+    validation: NotRequired[ValidationResult | None]
+    best: NotRequired[tuple[ItineraryDTO, ValidationResult] | None]
+
+
+## Kết quả: state chỉ giữ profile đã kiểm, facts công khai, draft hiện tại và bản tốt nhất.

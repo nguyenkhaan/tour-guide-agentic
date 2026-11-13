@@ -156,7 +156,8 @@ class GetDbTestCase(unittest.TestCase):
 class CheckDatabaseConnectionTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_check_database_connection_unconfigured(self) -> None:
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=None,
@@ -177,7 +178,8 @@ class CheckDatabaseConnectionTestCase(unittest.IsolatedAsyncioTestCase):
 
         mock_db_url = "postgresql://user:pass@localhost:5432/postgres"
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=mock_db_url,
@@ -201,7 +203,8 @@ class CheckDatabaseConnectionTestCase(unittest.IsolatedAsyncioTestCase):
             "postgresql://postgres.demo:secret-db-pass-123@aws-0.pooler.supabase.com:5432/postgres"
         )
         settings = Settings(
-            jwt_secret=None,
+            access_secret=None,
+            refresh_secret=None,
             jwt_algorithm="HS256",
             cors_allowed_origins=(),
             database_url=mock_db_url,

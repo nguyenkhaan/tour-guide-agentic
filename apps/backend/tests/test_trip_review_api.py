@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from src.api.dtos.review import ReviewStatusResponse
 from src.app import app
-from src.modules.auth.auth_service import get_authenticated_subject
+from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.modules.trip.trip_dependency import get_trip_review_service
 
 
@@ -59,7 +59,9 @@ class TripReviewApiTests(unittest.TestCase):
         self.addCleanup(app.dependency_overrides.clear)
 
     def _override(self, service: FakeTripReviewService, *, user_id: str = "user-from-jwt") -> None:
-        app.dependency_overrides[get_authenticated_subject] = lambda: user_id
+        app.dependency_overrides[auth_middleware] = lambda: AuthenticatedUser(
+            user_id=user_id, role="traveler", jti="test-jti"
+        )
         app.dependency_overrides[get_trip_review_service] = lambda: service
 
     def test_returns_owner_scoped_reports_and_no_owner_field(self) -> None:

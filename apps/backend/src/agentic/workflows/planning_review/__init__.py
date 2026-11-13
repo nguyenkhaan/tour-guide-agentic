@@ -1,1 +1,1 @@
-"""Bounded planner and UC-06 reviewer coordination workflow."""
+"""UC-02 planner to UC-06 review-board coordination."""

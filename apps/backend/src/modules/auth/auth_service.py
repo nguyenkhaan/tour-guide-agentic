@@ -2,19 +2,19 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, cast
+from typing import Any, Literal, cast
 
 import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import HTTPException, status
 from jwt import InvalidTokenError
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.dtos.auth import (
+    AccessTokenResponse,
     AuthTokenResponse,
     LoginRequest,
     RegisterRequest,
@@ -26,28 +26,129 @@ from src.api.dtos.auth import (
     UserStatus as UserStatusType,
 )
 from src.core.setting import get_settings
-from src.db import get_db
 from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import UserRole, UserStatus
 from src.models.user_profiles import UserProfileModel
-from src.models.user_sessions import UserSessionModel
 from src.models.users import UserModel
 
 ACCESS_LIFETIME = timedelta(minutes=15)
 REFRESH_LIFETIME = timedelta(days=7)
 LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
 LOGIN_MAX_FAILURES = 5
+MIN_SECRET_BYTES = 32
+SUPPORTED_JWT_ALGORITHM = "HS256"
+VALID_USER_ROLES: frozenset[str] = frozenset(role.value for role in UserRole)
+REQUIRED_TOKEN_CLAIMS = ["sub", "jti", "type", "iat", "exp"]
+
+TokenType = Literal["access", "refresh"]
 
 
-def _auth_settings() -> tuple[str, str]:
+@dataclass(frozen=True)
+class JwtSecrets:
+    access_secret: str
+    refresh_secret: str
+    algorithm: str
+
+
+@dataclass(frozen=True)
+class TokenClaims:
+    """Validated claims shared by access and refresh tokens."""
+
+    user_id: str
+    jti: str
+    role: str | None
+
+
+def get_jwt_secrets() -> JwtSecrets:
+    """Return the signing configuration or answer 503 when it is missing or unsafe."""
     settings = get_settings()
+    access_secret = settings.access_secret
+    refresh_secret = settings.refresh_secret
     if (
-        not settings.jwt_secret
-        or len(settings.jwt_secret.encode()) < 32
-        or settings.jwt_algorithm != "HS256"
+        not access_secret
+        or not refresh_secret
+        or len(access_secret.encode()) < MIN_SECRET_BYTES
+        or len(refresh_secret.encode()) < MIN_SECRET_BYTES
+        or access_secret == refresh_secret
+        or settings.jwt_algorithm != SUPPORTED_JWT_ALGORITHM
     ):
-        raise HTTPException(status_code=503, detail="Authentication service is not configured")
-    return settings.jwt_secret, settings.jwt_algorithm
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is not configured",
+        )
+    return JwtSecrets(access_secret, refresh_secret, settings.jwt_algorithm)
+
+
+def _unauthorized(detail: str = "Authentication required") -> HTTPException:
+    return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+
+
+def _encode_token(
+    *,
+    user_id: str,
+    token_type: TokenType,
+    issued_at: datetime,
+    expires_at: datetime,
+    secret: str,
+    algorithm: str,
+    role: str | None = None,
+) -> str:
+    payload: dict[str, Any] = {
+        "sub": user_id,
+        "jti": uuid.uuid4().hex,
+        "type": token_type,
+        "iat": issued_at,
+        "exp": expires_at,
+    }
+    if role is not None:
+        payload["role"] = role
+    return jwt.encode(payload, secret, algorithm=algorithm)
+
+
+def _decode_token(token: str, *, token_type: TokenType) -> TokenClaims:
+    jwt_secrets = get_jwt_secrets()
+    secret = jwt_secrets.access_secret if token_type == "access" else jwt_secrets.refresh_secret
+    try:
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[jwt_secrets.algorithm],
+            options={"require": REQUIRED_TOKEN_CLAIMS},
+        )
+    except InvalidTokenError:
+        raise _unauthorized() from None
+
+    subject = payload.get("sub")
+    jti = payload.get("jti")
+    role = payload.get("role")
+    if (
+        payload.get("type") != token_type
+        or not isinstance(subject, str)
+        or not subject.strip()
+        or subject != subject.strip()
+        or len(subject) > 128
+        or not isinstance(jti, str)
+        or not jti.strip()
+        or len(jti) > 64
+    ):
+        raise _unauthorized()
+    if token_type == "access" and role not in VALID_USER_ROLES:
+        raise _unauthorized()
+    return TokenClaims(
+        user_id=subject,
+        jti=jti,
+        role=role if token_type == "access" else None,
+    )
+
+
+def decode_access_token(token: str) -> TokenClaims:
+    """Verify an access JWT (ACCESS_SECRET) and return its claims; 401 when invalid."""
+    return _decode_token(token, token_type="access")
+
+
+def decode_refresh_token(token: str) -> TokenClaims:
+    """Verify a refresh JWT (REFRESH_SECRET) and return its claims; 401 when invalid."""
+    return _decode_token(token, token_type="refresh")
 
 
 def _hash_password(password: str, salt: bytes | None = None) -> str:
@@ -67,17 +168,13 @@ def _verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def _token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 class AuthService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
     @staticmethod
     def _login_fingerprint(email: str) -> str:
-        secret, _ = _auth_settings()
+        secret = get_jwt_secrets().access_secret
         return hmac.new(secret.encode(), email.encode(), hashlib.sha256).hexdigest()
 
     def _audit_login(
@@ -97,41 +194,35 @@ class AuthService:
             )
         )
 
-    async def _issue(
-        self,
-        user: UserModel,
-        *,
-        device_label: str | None = None,
-        display_name: str | None = None,
-    ) -> AuthTokenResponse:
-        secret, algorithm = _auth_settings()
-        now = datetime.now(UTC)
-        session_id = uuid.uuid4()
-        refresh_token = secrets.token_urlsafe(48)
-        self.db.add(
-            UserSessionModel(
-                session_id=session_id,
-                user_id=user.user_id,
-                refresh_token_hash=_token_hash(refresh_token),
-                device_label=device_label,
-                created_at=now,
-                expires_at=now + REFRESH_LIFETIME,
-            )
-        )
+    @staticmethod
+    def _issue_access(user: UserModel, now: datetime) -> tuple[str, datetime]:
+        jwt_secrets = get_jwt_secrets()
         access_expiry = now + ACCESS_LIFETIME
-        access_token = jwt.encode(
-            {
-                "sub": user.user_id,
-                "sid": str(session_id),
-                "type": "access",
-                "iat": now,
-                "exp": access_expiry,
-            },
-            secret,
-            algorithm=algorithm,
+        access_token = _encode_token(
+            user_id=user.user_id,
+            token_type="access",
+            issued_at=now,
+            expires_at=access_expiry,
+            secret=jwt_secrets.access_secret,
+            algorithm=jwt_secrets.algorithm,
+            role=user.role,
+        )
+        return access_token, access_expiry
+
+    def _issue(self, user: UserModel, *, display_name: str | None = None) -> AuthTokenResponse:
+        """Sign a stateless access/refresh JWT pair; nothing is stored server-side."""
+        jwt_secrets = get_jwt_secrets()
+        now = datetime.now(UTC)
+        access_token, access_expiry = self._issue_access(user, now)
+        refresh_token = _encode_token(
+            user_id=user.user_id,
+            token_type="refresh",
+            issued_at=now,
+            expires_at=now + REFRESH_LIFETIME,
+            secret=jwt_secrets.refresh_secret,
+            algorithm=jwt_secrets.algorithm,
         )
         return AuthTokenResponse(
-            session_id=session_id,
             email=user.email,
             display_name=display_name,
             role=cast(UserRoleType, user.role),
@@ -140,6 +231,14 @@ class AuthService:
             refresh_token=refresh_token,
             expires_at=access_expiry,
         )
+
+    async def _display_name(self, user_id: str) -> str | None:
+        profile = (
+            await self.db.execute(
+                select(UserProfileModel).where(UserProfileModel.user_id == user_id)
+            )
+        ).scalar_one_or_none()
+        return profile.display_name if profile else None
 
     async def register(self, body: RegisterRequest) -> AuthTokenResponse:
         email = body.email.strip().lower()
@@ -177,7 +276,7 @@ class AuthService:
                 updated_at=now,
             )
         )
-        result = await self._issue(user, display_name=body.display_name)
+        result = self._issue(user, display_name=body.display_name)
         try:
             await self.db.commit()
         except IntegrityError as exc:
@@ -227,181 +326,30 @@ class AuthService:
             self._audit_login(fingerprint=fingerprint, user_id=user.user_id, allowed=False, now=now)
             await self.db.commit()
             raise HTTPException(status_code=401, detail="User account is inactive")
-        profile = (
-            await self.db.execute(
-                select(UserProfileModel).where(UserProfileModel.user_id == user.user_id)
-            )
-        ).scalar_one_or_none()
-        result = await self._issue(
-            user,
-            device_label=body.device_label,
-            display_name=profile.display_name if profile else None,
-        )
+        result = self._issue(user, display_name=await self._display_name(user.user_id))
         self._audit_login(fingerprint=fingerprint, user_id=user.user_id, allowed=True, now=now)
         await self.db.commit()
         return result
 
-    async def refresh(self, refresh_token: str) -> AuthTokenResponse:
-        now = datetime.now(UTC)
-        session = (
-            await self.db.execute(
-                select(UserSessionModel)
-                .where(UserSessionModel.refresh_token_hash == _token_hash(refresh_token))
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-        if session is None:
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
-        if session.revoked_at is not None:
-            await self.db.execute(
-                update(UserSessionModel)
-                .where(
-                    UserSessionModel.user_id == session.user_id,
-                    UserSessionModel.revoked_at.is_(None),
-                )
-                .values(revoked_at=now)
-            )
-            await self.db.commit()
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
-        if session.expires_at <= now:
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
+    async def refresh(self, refresh_token: str) -> AccessTokenResponse:
+        """Exchange a valid refresh JWT for a new access JWT carrying the user's current role.
+
+        The refresh token is not rotated: the client keeps it until it expires.
+        """
+        claims = decode_refresh_token(refresh_token)
         user = (
-            await self.db.execute(select(UserModel).where(UserModel.user_id == session.user_id))
+            await self.db.execute(select(UserModel).where(UserModel.user_id == claims.user_id))
         ).scalar_one_or_none()
         if user is None or user.status != UserStatus.ACTIVE.value:
-            raise HTTPException(status_code=401, detail="Authentication required")
-        session.revoked_at = now
-        session.last_used_at = now
-        profile = (
-            await self.db.execute(
-                select(UserProfileModel).where(UserProfileModel.user_id == user.user_id)
-            )
-        ).scalar_one_or_none()
-        result = await self._issue(
-            user,
-            device_label=session.device_label,
-            display_name=profile.display_name if profile else None,
-        )
-        await self.db.commit()
-        return result
+            raise _unauthorized()
+        access_token, access_expiry = self._issue_access(user, datetime.now(UTC))
+        return AccessTokenResponse(access_token=access_token, expires_at=access_expiry)
 
-    async def logout(self, user_id: str, refresh_token: str) -> None:
-        now = datetime.now(UTC)
-        await self.db.execute(
-            update(UserSessionModel)
-            .where(
-                UserSessionModel.user_id == user_id,
-                UserSessionModel.refresh_token_hash == _token_hash(refresh_token),
-                UserSessionModel.revoked_at.is_(None),
-            )
-            .values(revoked_at=now)
-        )
-        await self.db.commit()
+    @staticmethod
+    def logout(user_id: str, refresh_token: str) -> None:
+        """Stateless logout: the client discards its tokens; the refresh JWT must be the caller's.
 
-
-bearer_scheme = HTTPBearer(auto_error=False)
-BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]
-VALID_USER_ROLES: frozenset[str] = frozenset(role.value for role in UserRole)
-
-
-def get_authenticated_subject(credentials: BearerCredentials) -> str:
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
-        )
-
-    settings = get_settings()
-    if (
-        not settings.jwt_secret
-        or len(settings.jwt_secret.encode("utf-8")) < 32
-        or settings.jwt_algorithm != "HS256"
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication service is not configured",
-        )
-
-    try:
-        payload = jwt.decode(
-            credentials.credentials,
-            settings.jwt_secret,
-            algorithms=[settings.jwt_algorithm],
-            options={"require": ["sub"]},
-        )
-    except InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
-        ) from None
-
-    subject = payload.get("sub")
-    if payload.get("type") not in (None, "access"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
-        )
-    if (
-        not isinstance(subject, str)
-        or not subject.strip()
-        or subject != subject.strip()
-        or len(subject) > 128
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
-        )
-    return subject
-
-
-async def get_current_user(
-    subject: Annotated[str, Depends(get_authenticated_subject)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> UserModel:
-    result = await db.execute(select(UserModel).where(UserModel.user_id == subject))
-    user = result.scalar_one_or_none()
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-        )
-    if user.status != UserStatus.ACTIVE.value:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is inactive",
-        )
-    return user
-
-
-async def get_current_user_role(
-    current_user: Annotated[UserModel, Depends(get_current_user)],
-) -> UserRoleType:
-    if current_user.role not in VALID_USER_ROLES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions",
-        )
-    return cast(UserRoleType, current_user.role)
-
-
-def require_role(
-    *allowed_roles: UserRoleType,
-) -> Callable[[UserModel], Awaitable[UserModel]]:
-    if not allowed_roles:
-        raise ValueError("At least one allowed role is required")
-    allowed = frozenset(allowed_roles)
-    if not allowed.issubset(VALID_USER_ROLES):
-        raise ValueError("Unsupported role specified")
-
-    async def _require_allowed_role(
-        current_user: Annotated[UserModel, Depends(get_current_user)],
-    ) -> UserModel:
-        if current_user.status != UserStatus.ACTIVE.value:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User account is inactive",
-            )
-        if current_user.role not in allowed:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
-            )
-        return current_user
-
-    return _require_allowed_role
+        Server-side revocation would need a `jti` denylist, which is not part of the schema.
+        """
+        if decode_refresh_token(refresh_token).user_id != user_id:
+            raise _unauthorized()

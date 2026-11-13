@@ -8,6 +8,7 @@ from src.api.dtos.agent_session import (
     verify_agent_session_binding,
 )
 from src.api.dtos.auth import (
+    AccessTokenResponse,
     AuthTokenResponse,
     LoginRequest,
     LogoutRequest,
@@ -42,14 +43,22 @@ from src.api.dtos.destination import (
 )
 from src.api.dtos.health import LivenessResponse
 from src.api.dtos.itinerary import (
+    CreateItineraryRequest,
     DayPlanDTO,
     ItineraryDTO,
+    ItineraryProgressEvent,
+    ItineraryResponse,
+    ProgressStage,
+    ProgressStatus,
     RuleSeverity,
     SlotDTO,
+    SlotResponse,
     ValidationResult,
     ValidationStatus,
     ValidationSummary,
+    ValidationViolation,
     Violation,
+    ViolationResponse,
 )
 from src.api.dtos.message import (
     CreateMessageRequest,
@@ -93,6 +102,7 @@ from src.api.dtos.trip_profile_response import (
 )
 
 __all__ = [
+    "AccessTokenResponse",
     "AgentSessionListResponse",
     "AgentSessionPageResponse",
     "AgentSessionResponse",
@@ -109,6 +119,7 @@ __all__ = [
     "CreatePlaceReviewRequest",
     "CreateReviewReportRequest",
     "CreateTripProfileRequest",
+    "CreateItineraryRequest",
     "DayPlanDTO",
     "DestinationBounds",
     "DestinationCatalogResponse",
@@ -117,6 +128,8 @@ __all__ = [
     "DestinationSummary",
     "InterestCategory",
     "ItineraryDTO",
+    "ItineraryProgressEvent",
+    "ItineraryResponse",
     "LivenessResponse",
     "LoginRequest",
     "LogoutRequest",
@@ -134,6 +147,8 @@ __all__ = [
     "PlaceReviewListResponse",
     "PlaceReviewResponse",
     "PlaceReviewStatusType",
+    "ProgressStage",
+    "ProgressStatus",
     "RefreshTokenRequest",
     "RegisterRequest",
     "ReviewOperatorProposalRequest",
@@ -144,6 +159,7 @@ __all__ = [
     "ReviewReportStatusType",
     "RuleSeverity",
     "SlotDTO",
+    "SlotResponse",
     "SystemConfigListResponse",
     "SystemConfigResponse",
     "SystemConfigUpsertRequest",
@@ -163,7 +179,9 @@ __all__ = [
     "ValidationResult",
     "ValidationStatus",
     "ValidationSummary",
+    "ValidationViolation",
     "Violation",
+    "ViolationResponse",
     "get_enabled_destination_ids",
     "verify_agent_session_binding",
 ]

@@ -28,7 +28,14 @@ class SkillRegistryTests(unittest.TestCase):
         self.assertEqual([contract.name for contract in contracts], ["itinerary-planning"])
         self.assertEqual(
             contracts[0].allowed_tools,
-            ("search_poi", "get_weather_forecast"),
+            (
+                "search_poi",
+                "get_poi",
+                "get_opening_hours",
+                "check_restricted_area",
+                "get_weather_forecast",
+                "get_travel_time",
+            ),
         )
         for name in ("other", "../itinerary-planning", "/tmp/skill"):
             with self.subTest(name=name), self.assertRaises(ToolError) as raised:
@@ -69,7 +76,7 @@ class SkillRunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[0].node, "prepare_facts")
         self.assertEqual(events[0].event_id, seen_parent[0])
         self.assertEqual(events[0].payload.skill_name, "itinerary-planning")
-        self.assertEqual(events[0].payload.skill_version, "1.0.0")
+        self.assertEqual(events[0].payload.skill_version, "1.1.0")
 
     async def test_denied_skill_is_recorded_as_guardrail(self) -> None:
         cases = (

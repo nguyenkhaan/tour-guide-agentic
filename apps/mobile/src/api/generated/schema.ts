@@ -274,7 +274,8 @@ export interface paths {
         get: operations["get_media_api_media__media_file_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Media */
+        delete: operations["delete_media_api_media__media_file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -342,6 +343,23 @@ export interface paths {
         get: operations["list_review_moderation_logs_api_moderation_reviews__place_review_id__logs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/narration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Narrate */
+        post: operations["narrate_api_narration_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -556,6 +574,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/itinerary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Itinerary
+         * @description Run the UC-02 planner for a profile with route=plan; may take minutes.
+         *
+         *     Closing the request (mobile "Hủy") cancels the planner; nothing is saved.
+         */
+        post: operations["create_itinerary_api_trips__trip_id__itinerary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/profile": {
         parameters: {
             query?: never;
@@ -580,13 +620,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Trip Reviews
-         * @description Return the owner-scoped UC-06 board status for one trip.
-         */
+        /** Get Trip Reviews */
         get: operations["get_trip_reviews_api_trips__trip_id__reviews_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Trip Suggestions */
+        post: operations["create_trip_suggestions_api_trips__trip_id__suggestions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -614,6 +668,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccessTokenResponse
+         * @description `/api/auth/refresh` result: only a new access token; the client keeps its refresh token.
+         */
+        AccessTokenResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+        };
         /** AgentSessionPageResponse */
         AgentSessionPageResponse: {
             /**
@@ -707,7 +780,10 @@ export interface components {
             access_token: string;
             /** Display Name */
             display_name?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /**
              * Expires At
@@ -723,11 +799,6 @@ export interface components {
              */
             role: "user" | "operator" | "admin";
             /**
-             * Session Id
-             * Format: uuid
-             */
-            session_id: string;
-            /**
              * Status
              * @default active
              * @enum {string}
@@ -740,12 +811,38 @@ export interface components {
              */
             token_type: "bearer";
         };
+        /** Body_upload_media_api_media_post */
+        Body_upload_media_api_media_post: {
+            /** File */
+            file: string;
+            /**
+             * Purpose
+             * @default chat_attachment
+             */
+            purpose: string;
+        };
         /** BudgetVnd */
         BudgetVnd: {
             /** Includes */
             includes?: ("stay" | "food" | "tickets" | "transport")[];
             /** Total */
             total?: number | null;
+        };
+        /** CitationResponse */
+        CitationResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Doc Id */
+            doc_id: string;
+            /** Quote */
+            quote: string;
+            /** Section */
+            section: string;
+            /**
+             * Source Url
+             * Format: uri
+             */
+            source_url: string;
         };
         /** ComponentHealth */
         ComponentHealth: {
@@ -765,6 +862,11 @@ export interface components {
             destination_id?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** CreateItineraryRequest */
+        CreateItineraryRequest: {
+            /** Expected Version */
+            expected_version: number;
         };
         /** CreateMessageRequest */
         CreateMessageRequest: {
@@ -817,12 +919,22 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Language */
             language?: ("vi" | "en") | null;
+            profile_input?: components["schemas"]["TripProfileInput"] | null;
             /** Request Text */
-            request_text: string;
+            request_text?: string | null;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+        };
+        /** CreateTripSuggestionsRequest */
+        CreateTripSuggestionsRequest: {
+            /** Expected Version */
+            expected_version: number;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -837,6 +949,18 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** DayPlanDTO */
+        DayPlanDTO: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Number */
+            day_number: number;
+            /** Slots */
+            slots: components["schemas"]["SlotDTO"][];
         };
         /** DestinationCatalogResponse */
         DestinationCatalogResponse: {
@@ -873,6 +997,54 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ItineraryDTO */
+        ItineraryDTO: {
+            /** Days */
+            days: components["schemas"]["DayPlanDTO"][];
+            /** Destination Id */
+            destination_id: string;
+            /** Trip Id */
+            trip_id?: string | null;
+        };
+        /**
+         * ItineraryResponse
+         * @description Planner output for mobile; never carries user_id or raw trip state.
+         */
+        ItineraryResponse: {
+            /** Destination Id */
+            destination_id: string;
+            itinerary: components["schemas"]["ItineraryDTO"];
+            /** Planner Rounds */
+            planner_rounds: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @default planned
+             * @enum {string}
+             */
+            status: "planned" | "draft";
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            validation: components["schemas"]["ValidationResult"];
+            /**
+             * Validation Status
+             * @enum {string}
+             */
+            validation_status: "valid" | "invalid" | "warning";
+            /** Version */
+            version: number;
+            /** Weather Status */
+            weather_status: {
+                [key: string]: "available" | "unavailable";
+            };
+        };
         /** LivenessResponse */
         LivenessResponse: {
             /** Message */
@@ -886,9 +1058,10 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
-            /** Device Label */
-            device_label?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /** Password */
             password: string;
@@ -918,6 +1091,8 @@ export interface components {
             original_filename?: string | null;
             /** Purpose */
             purpose: string;
+            /** Url */
+            url?: string | null;
         };
         /** MessagePageResponse */
         MessagePageResponse: {
@@ -1007,6 +1182,66 @@ export interface components {
              * Format: uuid
              */
             review_moderation_log_id: string;
+        };
+        /** NarrationProgress */
+        NarrationProgress: {
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "retrieving" | "generating" | "checking_citation" | "responding";
+        };
+        /** NarrationRequest */
+        NarrationRequest: {
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "vi" | "en";
+            /**
+             * Mode
+             * @default short
+             * @enum {string}
+             */
+            mode: "short" | "detailed";
+            /** Poi Id */
+            poi_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** NarrationResponse */
+        NarrationResponse: {
+            /** Answer */
+            answer: string | null;
+            /** Citations */
+            citations: components["schemas"]["CitationResponse"][];
+            /** Destination Id */
+            destination_id: string;
+            /** Insufficient Evidence */
+            insufficient_evidence: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "vi" | "en";
+            /** Progress */
+            progress: components["schemas"]["NarrationProgress"][];
+            /** Retryable */
+            retryable: boolean;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "insufficient_evidence" | "provider_unavailable";
         };
         /** OperatorProposalListResponse */
         OperatorProposalListResponse: {
@@ -1111,7 +1346,10 @@ export interface components {
         RegisterRequest: {
             /** Display Name */
             display_name?: string | null;
-            /** Email */
+            /**
+             * Email
+             * @example example@gmail.com
+             */
             email: string;
             /** Locale */
             locale?: ("vi" | "en") | null;
@@ -1126,10 +1364,7 @@ export interface components {
              */
             status: "resolved" | "dismissed";
         };
-        /**
-         * ReviewFindingResponse
-         * @description One reviewer finding tied to a concrete itinerary slot.
-         */
+        /** ReviewFindingResponse */
         ReviewFindingResponse: {
             /** Message */
             message: string;
@@ -1160,10 +1395,7 @@ export interface components {
             /** Items */
             items?: components["schemas"]["src__api__dtos__community__ReviewReportResponse"][];
         };
-        /**
-         * ReviewStatusResponse
-         * @description Safe UC-06 status returned for one owner-scoped trip.
-         */
+        /** ReviewStatusResponse */
         ReviewStatusResponse: {
             /**
              * Completion Status
@@ -1198,6 +1430,67 @@ export interface components {
         SessionResponse: {
             /** User Id */
             user_id: string;
+        };
+        /** SlotDTO */
+        SlotDTO: {
+            /** Cost Source */
+            cost_source?: string | null;
+            /** Cost Vnd */
+            cost_vnd?: number | null;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /**
+             * Is Outdoor
+             * @default false
+             */
+            is_outdoor: boolean;
+            /** Note */
+            note?: string | null;
+            /** Opening Hours */
+            opening_hours?: string | null;
+            /**
+             * Opening Hours Status
+             * @default verified
+             * @enum {string}
+             */
+            opening_hours_status: "verified" | "unverified";
+            /** Poi Id */
+            poi_id: string;
+            /** Poi Name */
+            poi_name?: string | null;
+            /**
+             * Price Status
+             * @default verified
+             * @enum {string}
+             */
+            price_status: "verified" | "unverified";
+            /** Slot Id */
+            slot_id: string;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /**
+             * Travel Minutes From Prev
+             * @default 0
+             */
+            travel_minutes_from_prev: number | null;
+            /** Travel Mode */
+            travel_mode?: ("foot-walking" | "driving-car") | null;
+            /**
+             * Travel Status
+             * @default verified
+             * @enum {string}
+             */
+            travel_status: "verified" | "unverified";
+            /** Walking Distance M From Prev */
+            walking_distance_m_from_prev?: number | null;
         };
         /** SystemConfigListResponse */
         SystemConfigListResponse: {
@@ -1318,6 +1611,25 @@ export interface components {
             route: "plan" | "ask_user" | "unsupported";
             /** Start Date */
             start_date?: string | null;
+            /** Transport */
+            transport?: ("motorbike" | "car" | "bus" | "walking") | null;
+            travelers?: components["schemas"]["Travelers"] | null;
+        };
+        /**
+         * TripProfileInput
+         * @description Structured fields collected by the mobile wizard; every field is optional.
+         */
+        TripProfileInput: {
+            /** End Date */
+            end_date?: string | null;
+            /** Interests */
+            interests?: ("history" | "food" | "nature" | "craft" | "nightlife" | "beach" | "photography" | "cafe" | "wellness" | "family")[];
+            /** Pace */
+            pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Transport */
+            transport?: ("motorbike" | "car" | "bus" | "walking") | null;
             travelers?: components["schemas"]["Travelers"] | null;
         };
         /** TripProfileResponse */
@@ -1368,6 +1680,13 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            itinerary?: components["schemas"]["ItineraryDTO"] | null;
+            /** Planner Rounds */
+            planner_rounds?: number | null;
+            /** Profile */
+            profile?: {
+                [key: string]: unknown;
+            } | null;
             /** Requested Destination */
             requested_destination: string | null;
             /** Start Date */
@@ -1389,8 +1708,50 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            validation?: components["schemas"]["ValidationResult"] | null;
             /** Version */
             version: number;
+            /** Weather Status */
+            weather_status?: {
+                [key: string]: "available" | "unavailable";
+            } | null;
+        };
+        /** TripSuggestion */
+        TripSuggestion: {
+            /** Name */
+            name: string;
+            /** Poi Id */
+            poi_id: string;
+            /** Reason */
+            reason: string;
+            /** Source Url */
+            source_url?: string | null;
+        };
+        /** TripSuggestionsResponse */
+        TripSuggestionsResponse: {
+            /** Destination Id */
+            destination_id: string | null;
+            /** Items */
+            items: components["schemas"]["TripSuggestion"][];
+            /** Message */
+            message: string;
+            /** Profile Version */
+            profile_version: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "none" | "needs_clarification" | "unsupported" | "temporarily_unavailable";
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /**
          * TripSummaryResponse
@@ -1448,11 +1809,15 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Expected Version */
             expected_version: number;
             profile?: components["schemas"]["TripProfile"] | null;
             /** Request Text */
             request_text?: string | null;
+            /** Start Date */
+            start_date?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -1468,18 +1833,6 @@ export interface components {
             preferences_json?: {
                 [key: string]: unknown;
             } | null;
-        };
-        /** UploadMediaRequest */
-        UploadMediaRequest: {
-            /** Mime Type */
-            mime_type: string;
-            /** Original Filename */
-            original_filename?: string | null;
-            /**
-             * Purpose
-             * @default chat_attachment
-             */
-            purpose: string;
         };
         /** UserProfileResponse */
         UserProfileResponse: {
@@ -1517,6 +1870,52 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValidationResult */
+        ValidationResult: {
+            /** Is Valid */
+            is_valid: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "invalid" | "warning";
+            summary: components["schemas"]["ValidationSummary"];
+            /** Violations */
+            violations: components["schemas"]["Violation"][];
+        };
+        /** ValidationSummary */
+        ValidationSummary: {
+            /** Has Incomplete Budget */
+            has_incomplete_budget: boolean;
+            /** Total Activity Minutes */
+            total_activity_minutes: {
+                [key: string]: number;
+            };
+            /** Total Cost Vnd */
+            total_cost_vnd: number;
+            /** Total Walking Distance M */
+            total_walking_distance_m: {
+                [key: string]: number;
+            };
+            /** Unverified Walking Legs */
+            unverified_walking_legs: number;
+        };
+        /** Violation */
+        Violation: {
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+            /** Slot Ref */
+            slot_ref?: string | null;
+            /** Suggestion */
+            suggestion?: string | null;
+        };
         /** ReviewReportResponse */
         src__api__dtos__community__ReviewReportResponse: {
             /**
@@ -1551,10 +1950,7 @@ export interface components {
              */
             status: "open" | "reviewing" | "resolved" | "rejected";
         };
-        /**
-         * ReviewReportResponse
-         * @description Validated output from exactly one read-only reviewer.
-         */
+        /** ReviewReportResponse */
         src__api__dtos__review__ReviewReportResponse: {
             /**
              * Findings
@@ -2454,7 +2850,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthTokenResponse"];
+                    "application/json": components["schemas"]["AccessTokenResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -2698,7 +3094,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadMediaRequest"];
+                "multipart/form-data": components["schemas"]["Body_upload_media_api_media_post"];
             };
         };
         responses: {
@@ -2713,6 +3109,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2769,6 +3174,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2776,6 +3190,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_media_api_media__media_file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */
@@ -3057,6 +3527,75 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    narrate_api_narration_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NarrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrationResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3794,6 +4333,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                destination_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3819,16 +4359,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Request validation failed */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3964,7 +4504,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4020,7 +4560,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4080,7 +4620,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4143,7 +4683,78 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_itinerary_api_trips__trip_id__itinerary_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4272,7 +4883,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description State changed, destination missing or request conflicts */
+            /** @description State changed, profile not ready, destination missing or request conflicts */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4290,7 +4901,87 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_trip_suggestions_api_trips__trip_id__suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTripSuggestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSuggestionsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4348,7 +5039,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Database or authentication service is unavailable */
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

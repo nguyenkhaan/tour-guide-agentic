@@ -1,1 +1,1 @@
-"""UC-06 bounded, read-only itinerary review workflow."""
+"""Read-only UC-06 reviewer board."""

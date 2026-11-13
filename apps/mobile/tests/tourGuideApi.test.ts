@@ -1,0 +1,278 @@
+import { createTourGuideApi } from "../src/api/client/tourGuideApi";
+
+describe("TourGuideApi auth requests", () => {
+  it("maps intake timeout without replaying the write", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation((input) => new Promise((_resolve, reject) => {
+      (input as Request).signal.addEventListener("abort", () => reject(new DOMException("Synthetic timeout", "AbortError")));
+    }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", timeoutMs: 5 });
+    await expect(api.createTrip({ request_text: "Synthetic request" })).rejects.toMatchObject({ kind: "unavailable" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+  it("does not refresh or replay a successful trip write", async () => {
+    const refreshAccessToken = jest.fn();
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(JSON.stringify({ trip_id: "synthetic-trip" }), { status: 201, headers: { "content-type": "application/json" } }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "synthetic-access", refreshAccessToken });
+    await api.createTrip({ request_text: "Synthetic trip request" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect((fetchSpy.mock.calls[0][0] as Request).method).toBe("POST");
+  });
+  it("sends the login DTO as JSON without transforming the password", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+          token_type: "bearer",
+          expires_at: "2026-11-12T10:00:00Z",
+          email: "nguyenkhaan@gmail.com",
+          role: "user",
+          status: "active"
+        }),
+        { headers: { "content-type": "application/json" }, status: 200 }
+      )
+    );
+
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    await api.login({ email: "nguyenkhaan@gmail.com", password: "cloudian" });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [input, init] = fetchSpy.mock.calls[0];
+    const request = input as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/auth/login");
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("content-type")).toContain("application/json");
+    await expect(request.json()).resolves.toEqual({ email: "nguyenkhaan@gmail.com", password: "cloudian" });
+    expect(init).toBeUndefined();
+  });
+
+  it("refreshes once and retries a protected request with the new access token", async () => {
+    let accessToken = "expired-access-token";
+    const refreshAccessToken = jest.fn().mockImplementation(async () => {
+      accessToken = "fresh-access-token";
+      return true;
+    });
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Authentication required" }), { headers: { "content-type": "application/json" }, status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ user_id: "traveler-1" }), { headers: { "content-type": "application/json" }, status: 200 }));
+
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => accessToken,
+      refreshAccessToken
+    });
+
+    await expect(api.getSession()).resolves.toEqual({ user_id: "traveler-1" });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect((fetchSpy.mock.calls[0][0] as Request).headers.get("authorization")).toBe("Bearer expired-access-token");
+    expect((fetchSpy.mock.calls[1][0] as Request).headers.get("authorization")).toBe("Bearer fresh-access-token");
+  });
+
+  it("does not retry when refresh fails", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(false);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Authentication required" }), { headers: { "content-type": "application/json" }, status: 401 })
+    );
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => "expired-access-token",
+      refreshAccessToken
+    });
+
+    await expect(api.getSession()).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TourGuideApi trip requests", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  function hangingFetch() {
+    return jest.spyOn(global, "fetch").mockImplementation(
+      (input) =>
+        new Promise((_, reject) => {
+          const signal = (input as Request).signal;
+          signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        })
+    );
+  }
+
+  it("createItinerary posts expected_version to the trip itinerary path", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1", status: "planned" }), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.createItinerary("t-1", 3)).resolves.toEqual({ trip_id: "t-1", status: "planned" });
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({ expected_version: 3 });
+  });
+
+  it("createTripSuggestions posts the version and uses the authenticated agent client", async () => {
+    const payload = {
+      trip_id: "t-1", run_id: "r-1", profile_version: 3, destination_id: "da-lat",
+      status: "none", message: "No suitable places", items: []
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.createTripSuggestions("t-1", 3)).resolves.toEqual(payload);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/suggestions");
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("authorization")).toBe("Bearer token");
+    await expect(request.json()).resolves.toEqual({ expected_version: 3 });
+  });
+
+  it("createTripSuggestions maps an obsolete version to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" }, status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    await expect(api.createTripSuggestions("t-1", 1)).rejects.toMatchObject({
+      kind: "conflict", message: "Trip version conflict"
+    });
+  });
+
+  it("agent calls use the long timeout while auth calls keep 10 seconds", async () => {
+    jest.useFakeTimers();
+    hangingFetch();
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    const login = api.login({ email: "a@b.vn", password: "x" });
+    const itinerary = api.createItinerary("t-1", 1);
+    const loginResult = expect(login).rejects.toMatchObject({ kind: "unavailable" });
+    let itinerarySettled = false;
+    itinerary.catch(() => undefined).finally(() => {
+      itinerarySettled = true;
+    });
+
+    await jest.advanceTimersByTimeAsync(11_000);
+    await loginResult;
+    expect(itinerarySettled).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(600_000);
+    await expect(itinerary).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
+  it("maps 409 from createItinerary to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" },
+        status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await expect(api.createItinerary("t-1", 1)).rejects.toMatchObject({
+      kind: "conflict",
+      message: "Trip version conflict"
+    });
+  });
+
+  it("updateTripProfile patches the profile path with the answer", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1" }), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await api.updateTripProfile("t-1", { destination_id: "da-lat", expected_version: 2, request_text: "5 triệu" });
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/profile");
+    expect(request.method).toBe("PATCH");
+    await expect(request.json()).resolves.toEqual({ destination_id: "da-lat", expected_version: 2, request_text: "5 triệu" });
+  });
+});
+
+describe("TourGuideApi token refresh", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("does not refresh or resend an authenticated request that succeeded", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(true);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1", status: "clarifying" }), {
+        headers: { "content-type": "application/json" },
+        status: 201
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token", refreshAccessToken });
+
+    await api.createTripProfile({ destination_id: "da-lat", request_text: "Đi Đà Lạt" });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh on a non-401 error", async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue(true);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), { headers: { "content-type": "application/json" }, status: 409 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token", refreshAccessToken });
+
+    await expect(api.createItinerary("t-1", 1)).rejects.toMatchObject({ kind: "conflict" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("TourGuideApi cancellation", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("aborts the in-flight itinerary request and reports cancelled", async () => {
+    let fetchSignal: AbortSignal | undefined;
+    jest.spyOn(global, "fetch").mockImplementation(
+      (input) =>
+        new Promise((_, reject) => {
+          fetchSignal = (input as Request).signal;
+          fetchSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const controller = new AbortController();
+
+    const pending = api.createItinerary("t-1", 1, controller.signal);
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
+    expect(fetchSignal?.aborted).toBe(true);
+  });
+
+  it("aborts an in-flight suggestions request", async () => {
+    let fetchSignal: AbortSignal | undefined;
+    jest.spyOn(global, "fetch").mockImplementation(
+      (input) => new Promise((_, reject) => {
+        fetchSignal = (input as Request).signal;
+        fetchSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const controller = new AbortController();
+    const pending = api.createTripSuggestions("t-1", 1, controller.signal);
+    await Promise.resolve();
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
+    expect(fetchSignal?.aborted).toBe(true);
+  });
+});
