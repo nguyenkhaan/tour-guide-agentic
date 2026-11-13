@@ -1,13 +1,13 @@
 # Backend Migrations
 
 Versioned SQL migrations supporting forward application (`upgrade`) and rollback (`downgrade`)
-against the Supabase Postgres instance in `DATABASE_URL`. The 18-table inventory is in
+against the Supabase Postgres instance in `DATABASE_URL`. The 19-table inventory is in
 `docs/DATABASE.txt`; ownership, destination, retention and phase rules are in
 `docs/design/database.md` §1.1–1.2. Keep these and D-18/D-19 in sync.
 
 Migration tracking is recorded automatically in the `schema_migrations` table (`version`, `applied_at`).
-All 18 tables have migration DDL and SQLAlchemy models **in the repository**: four from `0001`,
-fourteen from `0005`; `0006`/`0007` harden existing tables. This does not establish
+All 18 baseline/application tables from `0001`/`0005` plus `poi_images` from `0008` have migration DDL and SQLAlchemy models **in the repository**: four from `0001`,
+fourteen from `0005`; `0006`/`0007` harden existing tables; `0008` adds `poi_images`. This does not establish
 that shared Supabase has been upgraded or that feature APIs and E2E are complete.
 The read-only shared Supabase check on 2026-11-12 found all seven migrations applied
 and 18/18 application tables in both `public` and `integration_test`; see
@@ -25,6 +25,7 @@ schema with FK/owner/destination/role/retention integration tests before shared 
 | `0005_application_schema` | `0005_application_schema.sql` | `0005_application_schema.down.sql` | 14 application tables (`users` … `system_configs`); drops the 0002 `auth.uid()` policies and disables RLS on the four P1 tables (D-18); revokes table privileges from `anon`/`authenticated`. Rollback drops only the 14 new tables and does not restore the policies | Any PostgreSQL 15+ (role revoke needs Supabase roles) |
 | `0006_auth_conversation_hardening` | `0006_auth_conversation_hardening.sql` | `0006_auth_conversation_hardening.down.sql` | PS1.3.2: normalized email check, hash-length checks, session lifetime checks, same-owner `messages` FK, stable message order index, owner FK `user_id → users` on the four P1 tables, `purge_expired_records()` also deletes expired `user_sessions`, revokes Data API roles (`anon`, `authenticated`, `service_role`) on tables, function and default privileges. Rollback removes only these constraints/indexes, restores the 0001 purge function and does not re-grant privileges | Any PostgreSQL 15+ (role revoke skipped when roles do not exist) |
 | `0007_trip_state_checkpoint` | `0007_trip_state_checkpoint.sql` | `0007_trip_state_checkpoint.down.sql` | PS2.3.1: unique `(trip_id, user_id, destination_id)` on `trip_states`; `approval_records`, `trip_alerts`, `trip_summaries` reference it with a same-owner/same-destination composite FK (`ON DELETE CASCADE`), replacing their single-column trip FK; `approval_records` `used_at`/lifetime checks; `trip_alerts` `resolved_at` check; trigger `trg_trip_summaries_version` rejects a snapshot whose `generated_from_version` differs from the current trip version; `trace_events` trip rows require `user_id`. No column or retention change. Rollback restores the single-column FKs | Any PostgreSQL 15+ |
+| `0008_poi_images` | `0008_poi_images.sql` | `0008_poi_images.down.sql` | Creates `poi_images` table for verified, licensed POI images per `destination_id` and `poi_id`, with truthfulness checks (`ck_poi_images_status`, `ck_poi_images_verified_requires_source`, `ck_poi_images_display_order`), lookup/primary indexes (`idx_poi_images_dest_poi`, `uq_poi_images_primary_per_poi`), and `anon`/`authenticated`/`service_role` privilege revocations (D-18). Inserts zero rows. Rollback drops those indexes and `poi_images` | Any PostgreSQL 15+ |
 
 `0002_supabase_rls_cron` policies use `auth.uid()` and are superseded by `0005` (D-18): FastAPI is the only database client and owner filters are enforced in service code. The `pg_cron` schedule from `0002` stays valid and calls the `purge_expired_records()` defined by `0006`.
 

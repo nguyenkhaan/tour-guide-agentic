@@ -1,0 +1,171 @@
+import { StyleSheet, Text, View } from "react-native";
+import { AlertTriangle, Bike, Car, Footprints } from "lucide-react-native";
+import {
+  formatTravelMinutes,
+  UNVERIFIED_TRAVEL_LABEL_VI
+} from "../models/itineraryContracts";
+import type { SlotContract } from "../models/itineraryContracts";
+import { tokens } from "../../../theme/tokens";
+
+interface TransitPillProps {
+  slot: SlotContract;
+  isRoutingUnavailableGlobal?: boolean;
+}
+
+export function TransitPill({
+  slot,
+  isRoutingUnavailableGlobal = false
+}: TransitPillProps) {
+  const travelMinutesLabel = formatTravelMinutes(slot.travel_minutes_from_prev);
+  const isTravelUnknown =
+    slot.route_status === "unverified" || travelMinutesLabel === null;
+  const isUnverified =
+    isRoutingUnavailableGlobal ||
+    isTravelUnknown ||
+    slot.walking_distance_m_from_prev === null;
+
+  const mode = slot.travel_mode || "car";
+  const renderIcon = () => {
+    switch (mode) {
+      case "walking":
+        return <Footprints size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+      case "motorcycle":
+        return <Bike size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+      case "car":
+      default:
+        return <Car size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+    }
+  };
+
+  const formattedDistance =
+    slot.walking_distance_m_from_prev !== null
+      ? slot.walking_distance_m_from_prev >= 1000
+        ? `${Math.round((slot.walking_distance_m_from_prev / 1000) * 10) / 10} km`
+        : `${slot.walking_distance_m_from_prev} m`
+      : null;
+
+  return (
+    <View style={styles.outerContainer}>
+      <View style={styles.verticalLine} />
+
+      <View
+        style={[
+          styles.pillContainer,
+          isUnverified ? styles.pillUnverified : styles.pillVerified
+        ]}
+      >
+        {isTravelUnknown ? (
+          <View style={styles.unverifiedGroup}>
+            {renderIcon()}
+            <Text style={styles.unverifiedText}>{UNVERIFIED_TRAVEL_LABEL_VI}</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.leftGroup}>
+              {renderIcon()}
+              <Text style={[styles.durationText, isUnverified && styles.textWarning]}>
+                {travelMinutesLabel}
+              </Text>
+            </View>
+
+            <Text style={styles.dot}>•</Text>
+
+            {isUnverified ? (
+              <View style={styles.unverifiedGroup}>
+                <AlertTriangle size={12} color="#D97706" />
+                <Text style={styles.unverifiedText}>
+                  Khoảng cách/tuyến đường chưa xác minh
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.verifiedGroup}>
+                {formattedDistance && (
+                  <Text style={styles.distanceText}>{formattedDistance}</Text>
+                )}
+                <Text style={styles.sourceText}>
+                  {slot.route_verified_at
+                    ? `(${slot.route_source || "openrouteservice"} · ${slot.route_verified_at})`
+                    : `(${slot.route_source || "openrouteservice"})`}
+                </Text>
+              </View>
+            )}
+          </>
+        )}
+      </View>
+
+      <View style={styles.verticalLine} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  outerContainer: {
+    alignItems: "center",
+    marginVertical: 4
+  },
+  verticalLine: {
+    width: 2,
+    height: 10,
+    backgroundColor: "#D1D3DB"
+  },
+  pillContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
+    maxWidth: "92%"
+  },
+  pillVerified: {
+    backgroundColor: "#F2F4FC",
+    borderColor: "#D9DDEC"
+  },
+  pillUnverified: {
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FDE68A"
+  },
+  leftGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  durationText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1F2937"
+  },
+  dot: {
+    fontSize: 12,
+    color: "#9C9FAF"
+  },
+  verifiedGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4
+  },
+  distanceText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#373B51"
+  },
+  sourceText: {
+    fontSize: 10,
+    color: "#687087"
+  },
+  unverifiedGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  unverifiedText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#B45309"
+  },
+  textWarning: {
+    color: "#B45309"
+  }
+});
