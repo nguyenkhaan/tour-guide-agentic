@@ -1,4 +1,7 @@
 import type { MapLayerFilter, MapViewModel } from "../models/mapViewModel";
+import { buildOsmMapHtml } from "./osmMapHtmlBuilder";
+
+export { buildOsmMapHtml };
 
 interface SerializedPin {
   pinId: string;
@@ -791,13 +794,15 @@ export function buildGoogleMapHtml(
 }
 
 /**
- * Backward-compatible alias delegating to `buildGoogleMapHtml` (emits zero OSM/ORS attribution).
+ * Use the keyless Leaflet renderer unless a Google Maps client key is configured.
  */
-export function buildOsmMapHtml(
+export function buildTripMapHtml(
   model: MapViewModel,
   selectedPinId: string | null,
   activeLayer: MapLayerFilter,
   googleMapsApiKey?: string
 ): string {
-  return buildGoogleMapHtml(model, selectedPinId, activeLayer, googleMapsApiKey);
+  return googleMapsApiKey?.trim()
+    ? buildGoogleMapHtml(model, selectedPinId, activeLayer, googleMapsApiKey)
+    : buildOsmMapHtml(model, selectedPinId, activeLayer);
 }

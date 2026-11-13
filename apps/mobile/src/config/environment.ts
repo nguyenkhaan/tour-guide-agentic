@@ -17,5 +17,5 @@ export function getApiBaseUrl(rawUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? "
 /** Agent calls (intake, planner) can run for minutes; other requests keep the 10 s default. */
 export const AGENT_REQUEST_TIMEOUT_MS = 600_000;
 
-/** Optional Google Maps JS key for client map rendering (empty string when unset). */
+/** Optional public Google Maps JS key; without it the map uses Leaflet + OpenStreetMap. */
 export const GOOGLE_MAPS_API_KEY: string = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";

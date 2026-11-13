@@ -8,8 +8,8 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewProps } from "react-native-webview";
-import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
-import { buildGoogleMapHtml } from "./mapHtmlBuilder";
+import { getApiBaseUrl, GOOGLE_MAPS_API_KEY } from "../../../config/environment";
+import { buildTripMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
   TripMapCanvasProps
@@ -32,7 +32,7 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildGoogleMapHtml(
+      return buildTripMapHtml(
         model,
         latestSelectedPinRef.current,
         activeLayer,
@@ -122,10 +122,12 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           testID={testID ?? "trip-map-canvas"}
           accessibilityLabel={`Bản đồ ${model.destinationNameVi}`}
           originWhitelist={["*"]}
-          source={{ html }}
+          source={{ html, baseUrl: `${getApiBaseUrl()}/` }}
           onLoadEnd={handleLoadEnd}
           onMessage={handleMessage}
           javaScriptEnabled
+          applicationNameForUserAgent="TourGuideAgent/0.1"
+          cacheEnabled
           domStorageEnabled={false}
           nestedScrollEnabled
           style={styles.webview}

@@ -26,6 +26,7 @@ import { TripMapCanvas } from "./TripMapCanvas";
 import type { TripMapCanvasHandle } from "./TripMapCanvas.types";
 import { styles } from "./TripMapView.styles";
 import { tokens } from "../../../theme/tokens";
+import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
 
 export interface TripMapViewProps {
   viewModel?: MapViewModel;
@@ -79,6 +80,7 @@ export function TripMapView({
   onToggleExpand
 }: TripMapViewProps) {
   const resolvedModel = viewModel ?? model;
+  const usesGoogleMaps = Boolean(GOOGLE_MAPS_API_KEY.trim());
   const [activeLayer, setActiveLayer] = useState<MapLayer>("standard");
   const [isLayerModalOpen, setIsLayerModalOpen] = useState(false);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
@@ -213,7 +215,7 @@ export function TripMapView({
         </View>
       ) : null}
 
-      {/* Google Maps Interactive Canvas + Floating Controls */}
+      {/* Interactive map canvas + floating controls */}
       <View style={styles.canvasFrame}>
         <TripMapCanvas
           ref={canvasRef}
@@ -419,18 +421,26 @@ export function TripMapView({
 
               {MAP_LAYER_OPTIONS.map((layerOpt) => {
                 const isSelected = activeLayer === layerOpt.id;
+                const isDisabled = layerOpt.id === "traffic" && !usesGoogleMaps;
+                const description = isDisabled
+                  ? "Không khả dụng với bản đồ OpenStreetMap"
+                  : layerOpt.id === "satellite" && !usesGoogleMaps
+                    ? "Ảnh vệ tinh Esri World Imagery"
+                    : layerOpt.desc;
                 return (
                   <Pressable
                     key={layerOpt.id}
                     testID={`map-layer-option-${layerOpt.id}`}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
+                    accessibilityState={{ selected: isSelected, disabled: isDisabled }}
+                    disabled={isDisabled}
                     onPress={() => {
                       setActiveLayer(layerOpt.id);
                       setIsLayerModalOpen(false);
                     }}
                     style={[
                       styles.layerOptionBtn,
+                      isDisabled && styles.layerOptionDisabled,
                       isSelected && styles.layerOptionBtnActive
                     ]}
                   >
@@ -443,7 +453,7 @@ export function TripMapView({
                       >
                         {layerOpt.label}
                       </Text>
-                      <Text style={styles.layerOptionDesc}>{layerOpt.desc}</Text>
+                      <Text style={styles.layerOptionDesc}>{description}</Text>
                     </View>
                     {isSelected ? (
                       <Check size={18} color={tokens.color.primary} />

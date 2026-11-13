@@ -98,7 +98,7 @@ export function TransitPill({
                 ) : null}
                 {slot.route_verified_at ? (
                   <Text style={styles.sourceText}>
-                    ({slot.route_source || "Google Routes"} · {slot.route_verified_at})
+                    ({slot.route_source || "Nguồn chưa xác minh"} · {slot.route_verified_at})
                   </Text>
                 ) : null}
               </View>

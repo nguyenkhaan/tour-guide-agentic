@@ -272,15 +272,15 @@ function assertTouchTargetAtLeast44(element: {
   }
 }
 
-describe("buildOsmMapHtml (Phase 3 alias) — Google Maps / Offline Fallback, Unverified Stops & No OSM Attribution", () => {
-  it("generates HTML with exact pin coordinates, active highlight, and zero OSM/ORS attribution", () => {
+describe("buildOsmMapHtml — Leaflet, Unverified Stops & OSM Attribution", () => {
+  it("generates HTML with exact pin coordinates, active highlight, and OSM attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
     const html = buildOsmMapHtml(model, model.pins[0].pinId, "standard");
 
     expect(html).toContain("<!DOCTYPE html");
-    expect(html).not.toContain("OpenStreetMap contributors");
+    expect(html).toContain("OpenStreetMap contributors");
     expect(html).not.toContain("Định tuyến: openrouteservice");
 
     for (const pin of model.pins) {
@@ -294,7 +294,7 @@ describe("buildOsmMapHtml (Phase 3 alias) — Google Maps / Offline Fallback, Un
     expect(html.toUpperCase()).toContain("#B22459");
   });
 
-  it("changes map layer configuration across activeLayer options without emitting OSM attribution", () => {
+  it("preserves satellite imagery and falls back to streets for unsupported traffic", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -303,9 +303,9 @@ describe("buildOsmMapHtml (Phase 3 alias) — Google Maps / Offline Fallback, Un
     const trafficHtml = buildOsmMapHtml(model, null, "traffic");
 
     expect(standardHtml).not.toBe(satelliteHtml);
-    expect(standardHtml).not.toBe(trafficHtml);
+    expect(standardHtml).toBe(trafficHtml);
     for (const variantHtml of [standardHtml, satelliteHtml, trafficHtml]) {
-      expect(variantHtml).not.toContain("OpenStreetMap contributors");
+      expect(variantHtml).toContain("OpenStreetMap contributors");
     }
   });
 
@@ -342,9 +342,11 @@ describe("buildOsmMapHtml (Phase 3 alias) — Google Maps / Offline Fallback, Un
 
     const html = buildOsmMapHtml(emptyModel, null, "standard");
     expect(html).toContain("<html");
-    expect(html).not.toContain("OpenStreetMap contributors");
-    expect(html).not.toContain("NaN");
-    expect(html).not.toContain("undefined");
+    expect(html).toContain("OpenStreetMap contributors");
+    const payload = html.match(/var payload = (.+);/)?.[1] ?? "";
+    expect(JSON.parse(payload).pins).toEqual([]);
+    expect(payload).not.toContain("NaN");
+    expect(payload).not.toContain("undefined");
   });
 });
 

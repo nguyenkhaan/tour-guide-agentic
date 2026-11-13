@@ -274,7 +274,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
     expect(trafficHtml).toContain("TrafficLayer");
   });
 
-  it("falls back cleanly to interactive offline SVG/Canvas renderer when apiKey is empty and buildOsmMapHtml delegates without OSM attribution", () => {
+  it("retains Google offline SVG and supports a separate Leaflet renderer with attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -287,7 +287,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
 
     const aliasHtml = buildOsmMapHtml(model, model.pins[0].pinId, "standard");
     expect(aliasHtml).toContain("<!DOCTYPE html");
-    expect(aliasHtml).not.toContain("OpenStreetMap contributors");
+    expect(aliasHtml).toContain("OpenStreetMap contributors");
     expect(aliasHtml).not.toContain("Định tuyến: openrouteservice");
   });
 
@@ -445,7 +445,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
 });
 
 describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () => {
-  it("opens map-layer-modal via map-layer-picker-btn and selects Tiêu chuẩn / Vệ tinh / Giao thông", () => {
+  it("opens map-layer-modal, disables unavailable live traffic, and selects satellite", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -460,6 +460,9 @@ describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () =>
     expect(screen.getByTestId("map-layer-option-traffic")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("map-layer-option-traffic"));
+    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
+    expect(screen.getByText("Không khả dụng với bản đồ OpenStreetMap")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("map-layer-option-satellite"));
     expect(screen.queryByTestId("map-layer-modal")).toBeNull();
   });
 

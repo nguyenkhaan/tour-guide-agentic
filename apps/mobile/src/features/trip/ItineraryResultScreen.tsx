@@ -294,7 +294,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               const legData: HydratedRouteLeg = {
                 waypoints,
                 distanceMeters: item.distance_m ?? null,
-                durationMinutes: item.travel_minutes ?? null
+                durationMinutes: item.travel_minutes ?? null,
+                source: item.source ?? null,
+                calculatedAt: item.calculated_at ?? null
               };
               nextPaths[`${item.from_poi_id}->${item.to_poi_id}`] = legData;
             }
@@ -608,7 +610,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const routingNotice = {
     status: (validationSummary.unverified_walking_legs > 0 ? "unavailable" : "ok") as "ok" | "unavailable",
-    source: "Google Routes",
+    source: mapViewModel?.attribution.routing || "Dịch vụ định tuyến",
     verified_at: null,
     message_vi: validationSummary.unverified_walking_legs > 0 ? "Khoảng cách/tuyến đường chưa xác minh" : null,
     next_action_vi: validationSummary.unverified_walking_legs > 0
@@ -714,8 +716,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               slot.travel_status === "unverified" || slot.travel_minutes_from_prev == null
                 ? "unverified"
                 : "verified",
-            route_source: null,
-            route_verified_at: null,
+            route_source: hydratedLeg?.source ?? null,
+            route_verified_at: hydratedLeg?.calculatedAt ?? null,
             cost_vnd: slot.cost_vnd ?? null,
             cost_source: slot.cost_source ?? null,
             price_status:

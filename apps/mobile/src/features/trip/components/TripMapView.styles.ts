@@ -348,6 +348,9 @@ export const styles = StyleSheet.create({
     backgroundColor: "#EEF2FF",
     borderColor: tokens.color.primary
   },
+  layerOptionDisabled: {
+    opacity: 0.5
+  },
   layerOptionTextCol: {
     flex: 1,
     gap: 2

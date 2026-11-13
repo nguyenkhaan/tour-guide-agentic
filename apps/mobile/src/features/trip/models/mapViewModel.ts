@@ -72,6 +72,8 @@ export interface HydratedRouteLeg {
   waypoints: Array<{ lat: number; lon: number }>;
   distanceMeters?: number | null;
   durationMinutes?: number | null;
+  source?: string | null;
+  calculatedAt?: string | null;
 }
 
 export type RoutePathsOverride = Record<
@@ -486,7 +488,10 @@ export function buildMapViewModel(
     unverifiedStops,
     attribution: {
       tiles: "",
-      routing: ""
+      routing: [...new Set(Object.values(routePathsOverride ?? {})
+        .filter((leg): leg is HydratedRouteLeg => !Array.isArray(leg))
+        .map((leg) => leg.source)
+        .filter((source): source is string => Boolean(source)))].join(" · ")
     }
   };
 }

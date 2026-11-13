@@ -8,7 +8,7 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
-import { buildGoogleMapHtml } from "./mapHtmlBuilder";
+import { buildTripMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
   TripMapCanvasProps
@@ -31,7 +31,7 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildGoogleMapHtml(
+      return buildTripMapHtml(
         model,
         latestSelectedPinRef.current,
         activeLayer,
@@ -129,7 +129,8 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           title={`Bản đồ ${model.destinationNameVi}`}
           srcDoc={html}
           onLoad={handleIframeLoad}
-          sandbox="allow-scripts"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="strict-origin-when-cross-origin"
           style={{
             width: "100%",
             height: "100%",

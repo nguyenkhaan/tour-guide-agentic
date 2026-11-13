@@ -185,7 +185,7 @@ describe("buildMapViewModel — Road Waypoints & Unverified Truthfulness", () =>
   });
 });
 
-describe("buildGoogleMapHtml & buildOsmMapHtml Alias — Google Maps JS, Offline Fallback & Multi-Point Polylines", () => {
+describe("Google Maps and Leaflet renderers — Multi-Point Polylines", () => {
   it("uses Google Maps JS API when apiKey is provided, embeds multi-point waypoints, and omits OSM/ORS attribution", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const routePathsOverride: Record<string, Array<{ lat: number; lon: number }>> = {
@@ -216,7 +216,7 @@ describe("buildGoogleMapHtml & buildOsmMapHtml Alias — Google Maps JS, Offline
     expect(html).not.toContain("Định tuyến: openrouteservice");
   });
 
-  it("renders offline interactive fallback with unverified #F59E0B styling when apiKey is empty", () => {
+  it("renders Leaflet with OSM attribution and unverified #F59E0B styling without a key", () => {
     const bundle = getScenarioBundle("da-lat", "route_unknown");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
     const html = buildOsmMapHtml(model, null, "standard");
@@ -224,7 +224,7 @@ describe("buildGoogleMapHtml & buildOsmMapHtml Alias — Google Maps JS, Offline
     expect(html).toContain("<!DOCTYPE html");
     expect(html).toContain("#F59E0B");
     expect(html).toContain("Chưa xác minh di chuyển");
-    expect(html).not.toContain("OpenStreetMap contributors");
+    expect(html).toContain("OpenStreetMap contributors");
     expect(html).not.toContain("Định tuyến: openrouteservice");
   });
 });
@@ -340,7 +340,8 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
       expect(html).toContain("108.4508");
       expect(html).toContain("11.9361");
       expect(html).toContain("108.4422");
-      expect(html).not.toContain("OpenStreetMap contributors");
+      expect(html).toContain("OpenStreetMap contributors");
+      expect(html).toContain("openrouteservice");
     });
   });
 

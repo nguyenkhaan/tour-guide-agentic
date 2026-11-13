@@ -2,6 +2,7 @@
 
 - **Status:** `Accepted`
 - **Date:** `2026-11-13`
+- **Amendment (2026-11-13):** User approved restoring Leaflet + OSM because the team cannot obtain a Google Maps key. The map provider choice below supersedes the initial Google-only UI decision; weather, routing, database and polling contracts stay unchanged.
 - **Related Spec:** `.pipeline/planning-refactor-p1-backend/spec.md` (PR / Feature: `planning-ux-map-refactor`)
 - **Supersedes:** `NONE` (Updates `docs/product/decisions.md` D-06 & D-21)
 
@@ -25,13 +26,14 @@ The handed-over `feat-ps2-1-5-frontend-timeline-map` implementation exhibits thr
 
 ### Decision Area A — Map Library & Routing Engine
 
-1. **Option A1 (Chosen): Google Maps JS API (WebView/iframe) + Backend Google Routes API (with `travel_matrix.json` & `ORS_API_KEY` fallback)**
+1. **Option A1 (Optional when configured): Google Maps JS API (WebView/iframe) + Backend Google Routes API (with `travel_matrix.json` & `ORS_API_KEY` fallback)**
    - *Good:* Works immediately in Expo Go, iOS/Android, and Web/Playwright without native binary rebuild (`expo prebuild`); provides genuine Google Standard, Satellite, and Live Traffic (`TrafficLayer`); Google Routes API (`routes.googleapis.com/directions/v2:computeRoutes`) computes complete road polylines, duration, and distance across all POI pairs.
    - *Bad:* Requires `GOOGLE_MAPS_API_KEY` (backend) and `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (mobile); slight WebView memory overhead compared to native map views.
 2. **Option A2 (Rejected): `react-native-maps` (`PROVIDER_GOOGLE` native) + Web Google Maps JS**
    - *Rejected because:* Requires Expo Development Build (`expo prebuild` / EAS build), cannot run custom Google Maps native config in stock Expo Go, and still requires a separate Web implementation.
-3. **Option A3 (Rejected): Keep Leaflet 1.9.4 + OSM tiles**
-   - *Rejected because:* OSM tiles lack real-time live traffic data and public OSM tile servers throttle WebView requests.
+3. **Option A3 (Chosen without a Google client key): Leaflet 1.9.4 + OSM tiles**
+   - Uses the existing bundled Leaflet assets in WebView/iframe; no new dependency or Google key is needed. The map retains POI selection, zoom, fit, fullscreen and backend road geometry. Existing satellite imagery uses Esri World Imagery with attribution. Live traffic is disabled with an explicit unavailable description; it is not approximated by a different tile style.
+   - OSM copyright attribution is visible and linked. Native WebView identifies the app and keeps HTTP caching enabled; web iframe inherits the host origin and allows the normal Referer. No tile prefetch/bulk downloads. Public tiles are best-effort; tile failures show a message and a user-triggered retry while keeping markers and routes. Follow the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) before broader deployment.
 
 ### Decision Area B — Weather Forecast Source & UI
 
@@ -51,15 +53,15 @@ The handed-over `feat-ps2-1-5-frontend-timeline-map` implementation exhibits thr
 
 ## 4. Decision Outcome
 
-Chosen options: **Google Maps JS API + Backend Google Routes API (with ORS/cache fallback)**, **Open-Meteo `DayWeatherDTO`**, and **Async Run + Fast Polling**, approved by Human Partner at Gate 1 (2026-11-13) because they satisfy complete route/distance reliability, real-time live traffic, zero-rebuild Expo Go + Web E2E parity, and reliable mobile progress tracking.
+Chosen options after the user-approved amendment: **Leaflet + OSM when `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` is absent; optional Google Maps JS when configured**, **unchanged server routing (Google Routes, then ORS, then valid matrix cache)**, **Open-Meteo `DayWeatherDTO`**, and **Async Run + Fast Polling**. No database migration or backend API change is needed for restoring the renderer.
 
 ### Consequences
-- **Good:** Guarantees road polylines & distances across all transport modes, enables real daily weather display, and provides live AI step status.
-- **Bad:** Requires configuring `GOOGLE_MAPS_API_KEY` (backend) and `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (mobile) in local `.env` for live Google Maps/Routes calls (tests and unconfigured environments fall back cleanly without crashing).
+- **Good:** A real street map works without Google credentials; existing weather, progress and review features are preserved.
+- **Limitations:** OSM tiles and Esri imagery need network access. For fresh verified road polylines, duration and distance without Google, configure `ORS_API_KEY` only in the backend. Without a working provider or unexpired matrix, keep travel data unverified; do not invent metrics or road geometry. Google live traffic remains available only with a configured Google client key.
 
 ## 5. Architectural Invariants (Verifiable Constraints)
 
 - All routing calculations (polylines, duration, distance) MUST pass through FastAPI (`GOOGLE_MAPS_API_KEY` / `ORS_API_KEY` / `travel_matrix.json`); server keys MUST NEVER be exposed to mobile.
 - Every `SlotDTO` MUST support `travel_distance_m_from_prev: int | None` across all transport modes (`foot-walking`, `driving-car`), never coercing unverified distances or costs to `0`.
 - `PlanGeneratingScreen` MUST NOT display internal LangGraph node identifiers (`gather_facts`, `draft_itinerary`, `enrich_slots`, `validate_draft`) in user-facing text and MUST update steps from backend run polling.
-- Tapping any map pin MUST open `PoiDetailSheet`; `PoiDetailSheet` MUST provide a Google Maps external link; `ViolationBanner` MUST be placed at the bottom of `ItineraryResultScreen` and default to collapsed; OSM/ORS attribution line is removed from UI.
+- Tapping any map pin MUST open `PoiDetailSheet`; its external Google Maps link remains a normal URL and does not require an API key. `ViolationBanner` stays at the bottom of `ItineraryResultScreen` and defaults to collapsed. OSM and imagery attribution MUST be visible on their maps; route source and verification time come from backend metadata rather than a hard-coded Google label.

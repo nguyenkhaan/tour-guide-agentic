@@ -8,7 +8,7 @@ export interface WebViewMessageEvent {
 }
 
 export interface MockWebViewProps {
-  source?: { html?: string; uri?: string };
+  source?: { html?: string; uri?: string; baseUrl?: string };
   onMessage?: (event: WebViewMessageEvent) => void;
   testID?: string;
   accessibilityLabel?: string;

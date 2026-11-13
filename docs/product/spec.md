@@ -77,6 +77,8 @@ Các nhóm lệnh còn lại cần chốt theo contract sau:
 | Eval | Một lệnh chạy toàn bộ eval, tự khởi động mock và xuất kết quả có cấu trúc |
 | Build | Một lệnh tạo bản build chạy được |
 
+Bản đồ (D-06, cập nhật 13/11/2026): mobile dùng Leaflet 1.9.4 đóng gói sẵn và tile OpenStreetMap khi không có `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; có key thì giữ Google Maps JS. Attribution có link luôn hiển thị trên bản đồ OSM; ảnh vệ tinh Esri ghi nguồn riêng. Giao thông trực tiếp chỉ bật khi dùng Google. Routing tiếp tục qua FastAPI (Google Routes nếu có key, openrouteservice hoặc matrix còn hạn); không có dữ liệu hợp lệ phải giữ `unverified`. Polling, weather, review và database không đổi.
+
 ## 5. Cấu trúc dự kiến
 
 | Đường dẫn | Trách nhiệm |

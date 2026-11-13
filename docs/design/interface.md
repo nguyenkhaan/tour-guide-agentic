@@ -6,7 +6,7 @@
 
 - Người dùng luôn thấy agent đang làm bước nào: hỏi thông tin, lấy nguồn, kiểm lịch trình, review, chờ xác nhận hay gặp lỗi.
 - Dữ kiện có nguồn có thể mở xem nguồn và thời điểm kiểm. Giá/giờ thiếu phải hiện nhãn “chưa xác minh”, không hiển thị thành 0.
-- Bản đồ có POI, thứ tự ngày, tuyến và thời gian/quãng đường di chuyển theo Google Maps JS và dữ liệu routing đã xác minh từ backend (ADR `docs/adr/20261113-planning-map-weather-progress.md`).
+- Bản đồ có POI, thứ tự ngày, tuyến và thời gian/quãng đường di chuyển từ backend. Thiếu Google key thì dùng Leaflet + OpenStreetMap với attribution có link; có key thì dùng Google Maps JS. Giữ chọn POI, zoom, căn giữa, toàn màn hình và ảnh vệ tinh; lớp giao thông trực tiếp bị vô hiệu hóa khi dùng OSM. Khi tải tile lỗi, hiện thông báo kiểm tra Internet/DNS và nút thử lại, vẫn giữ POI/tuyến hiện có; cảnh báo tự tắt khi các tile lỗi đã tải lại thành công hoặc rời vùng nhìn. Native WebView nạp HTML với `baseUrl` lấy từ cấu hình API của app (ADR `docs/adr/20261113-planning-map-weather-progress.md`).
 - Vị trí mặc định tắt. Nút bật giải thích việc dùng vị trí trong phiên và hiển thị trạng thái quyền; từ chối vẫn dùng được lịch trình và thuyết minh chọn POI thủ công.
 - Nội dung và các nút quan trọng dùng được bằng tiếng Việt/Anh, cỡ chữ dễ đọc, thao tác chạm rõ và có trạng thái tải/lỗi/trống.
 
