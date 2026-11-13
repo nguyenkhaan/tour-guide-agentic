@@ -196,6 +196,71 @@ class ReviewWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 review_round=1,
             )
 
+        with self.assertRaisesRegex(ValueError, "cross-destination POI"):
+            ReviewRequest(
+                destination_id="da-lat",
+                itinerary={
+                    "destination_id": "da-lat",
+                    "days": [
+                        {
+                            "slots": [
+                                {
+                                    "slot_id": "slot-1",
+                                    "poi_id": "nha-trang:poi:001",
+                                    "destination_id": "nha-trang",
+                                }
+                            ]
+                        }
+                    ],
+                },
+                review_round=1,
+            )
+
+    async def test_reviewer_inputs_are_role_scoped_and_keep_null_cost_unverified(self) -> None:
+        generator = FakeReviewerGenerator(
+            {
+                "local_expert": _report("local_expert"),
+                "budget_checker": _report("budget_checker"),
+                "safety_reviewer": _report("safety_reviewer"),
+            }
+        )
+        request = ReviewRequest(
+            destination_id="da-lat",
+            itinerary={
+                "destination_id": "da-lat",
+                "days": [
+                    {
+                        "slots": [
+                            {
+                                "slot_id": "slot-1",
+                                "poi_id": "da-lat:poi:002",
+                                "cost_vnd": None,
+                                "price_status": "unverified",
+                                "travel_status": "unverified",
+                                "is_outdoor": True,
+                            }
+                        ]
+                    }
+                ],
+            },
+            verified_facts={
+                "knowledge": {"status": "no_evidence"},
+                "restrictions": {"da-lat:poi:002": "unknown"},
+                "mobility": "avoid steep steps",
+                "weather_status": {"2026-12-01": "unavailable"},
+            },
+            review_round=1,
+        )
+
+        await ReviewAgent(generator).review(request)
+        inputs = {item.reviewer: item.verified_facts for item in generator.inputs}
+        self.assertEqual(inputs["budget_checker"]["costs"][0]["cost_vnd"], None)
+        self.assertEqual(inputs["budget_checker"]["null_cost_semantics"], "unverified_not_zero")
+        self.assertIn("poi_and_travel", inputs["local_expert"])
+        self.assertNotIn("costs", inputs["local_expert"])
+        self.assertEqual(inputs["safety_reviewer"]["mobility"], "avoid steep steps")
+        self.assertEqual(inputs["safety_reviewer"]["restrictions"]["da-lat:poi:002"], "unknown")
+
     async def test_successful_reviewers_record_model_and_finding_traces_without_raw_facts(
         self,
     ) -> None:

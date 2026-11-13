@@ -35,6 +35,13 @@ class ReviewRequest(BaseModel):
             raise ValueError("Review itinerary must contain slots")
         if self.itinerary.get("destination_id") not in (None, self.destination_id):
             raise ValueError("Review itinerary destination does not match context")
+        for slot in _slot_facts(self.itinerary):
+            slot_destination = slot.get("destination_id")
+            poi_id = slot.get("poi_id")
+            if slot_destination not in (None, self.destination_id) or (
+                isinstance(poi_id, str) and not poi_id.startswith(f"{self.destination_id}:poi:")
+            ):
+                raise ValueError("Review itinerary contains a cross-destination POI")
         return self
 
 
@@ -65,10 +72,92 @@ class _State(TypedDict):
 
 
 _ROLE_INSTRUCTIONS: dict[ReviewerName, str] = {
-    "local_expert": "Check local plausibility and travel facts only when source-backed facts support them.",
-    "budget_checker": "Check total cost and missing prices. A null price is unverified, never zero.",
-    "safety_reviewer": "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts.",
+    "local_expert": (
+        "Check POI identity, local plausibility, source-backed knowledge and travel facts. "
+        "Only the read-only POI, knowledge and travel facts supplied for this role are in scope."
+    ),
+    "budget_checker": (
+        "Check only source-backed ticket costs and budget completeness. A null price means "
+        "unverified, never zero; report it rather than estimating or approving a total."
+    ),
+    "safety_reviewer": (
+        "Check supplied restriction results, traveller mobility needs and weather. Unknown "
+        "restriction or unavailable weather is not evidence of safety."
+    ),
 }
+
+
+def _slot_facts(itinerary: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    """Extract only the public, source-backed slot fields relevant to review."""
+    facts: list[dict[str, Any]] = []
+    for day in itinerary.get("days", []):
+        if not isinstance(day, dict):
+            continue
+        for slot in day.get("slots", []):
+            if isinstance(slot, dict) and isinstance(slot.get("slot_id"), str):
+                facts.append(slot)
+    return tuple(facts)
+
+
+def _facts_for_reviewer(reviewer: ReviewerName, request: ReviewRequest) -> dict[str, Any]:
+    """Minimise reviewer context and preserve unknown values as explicit data."""
+    slots = _slot_facts(request.itinerary)
+    upstream = request.verified_facts
+    if reviewer == "local_expert":
+        return {
+            "poi_and_travel": [
+                {
+                    key: slot.get(key)
+                    for key in (
+                        "slot_id",
+                        "poi_id",
+                        "poi_name",
+                        "destination_id",
+                        "travel_minutes_from_prev",
+                        "travel_status",
+                        "travel_mode",
+                    )
+                }
+                for slot in slots
+            ],
+            "knowledge": upstream.get("knowledge", {}),
+        }
+    if reviewer == "budget_checker":
+        return {
+            "costs": [
+                {
+                    "slot_id": slot.get("slot_id"),
+                    "poi_id": slot.get("poi_id"),
+                    "cost_vnd": slot.get("cost_vnd"),
+                    "price_status": slot.get("price_status"),
+                }
+                for slot in slots
+            ],
+            "null_cost_semantics": "unverified_not_zero",
+        }
+    raw_restrictions = upstream.get("restrictions", {})
+    restrictions = (
+        {
+            poi_id: status
+            for poi_id, status in raw_restrictions.items()
+            if isinstance(poi_id, str) and poi_id.startswith(f"{request.destination_id}:poi:")
+        }
+        if isinstance(raw_restrictions, dict)
+        else {}
+    )
+    return {
+        "restrictions": restrictions,
+        "mobility": upstream.get("mobility", None),
+        "weather": upstream.get("weather", upstream.get("weather_status", {})),
+        "outdoor_slots": [
+            {
+                "slot_id": slot.get("slot_id"),
+                "poi_id": slot.get("poi_id"),
+                "is_outdoor": slot.get("is_outdoor"),
+            }
+            for slot in slots
+        ],
+    }
 
 
 class LangChainReviewerGenerator:
@@ -107,7 +196,7 @@ def _node(reviewer: ReviewerName, generator: ReviewerGenerator, runtime: AgentRu
                     reviewer=reviewer,
                     destination_id=request.destination_id,
                     itinerary=request.itinerary,
-                    verified_facts=request.verified_facts,
+                    verified_facts=_facts_for_reviewer(reviewer, request),
                     review_round=request.review_round,
                 ),
             )

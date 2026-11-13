@@ -20,7 +20,7 @@ class PlannerReviewAdapter:
 
     def initial(self, result: PlanningResult) -> ReviewDraft:
         self.latest_result = result
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
+        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
 
     async def revise_for_review_findings(
         self,
@@ -41,7 +41,7 @@ class PlannerReviewAdapter:
             previous_draft=_to_planner_draft(draft),
         )
         self.latest_result = result
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
+        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
 
 
 def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
@@ -64,11 +64,14 @@ def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
     )
 
 
-def _facts(result: PlanningResult) -> dict[str, object]:
+def _facts(result: PlanningResult, profile: Any) -> dict[str, object]:
+    slots = [slot for day in result.itinerary.days for slot in day.slots]
     return {
         "planner_validation": result.validation.model_dump(mode="json"),
         "weather_status": {
             day.isoformat(): status for day, status in result.weather_status.items()
         },
+        "mobility": (profile.travelers.mobility_notes if profile.travelers is not None else None),
+        "restrictions": {slot.poi_id: "unknown" for slot in slots},
         "facts_status": "source_backed",
     }

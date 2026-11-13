@@ -47,6 +47,25 @@ if TYPE_CHECKING:
 
 READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
 
+# Reviewer permissions are narrower than the planner's.  This is enforced by
+# the registry, never by model instructions or caller-supplied arguments.
+ACTOR_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
+    "planner": frozenset(
+        {
+            "search_poi",
+            "get_weather_forecast",
+            "get_poi",
+            "get_opening_hours",
+            "check_restricted_area",
+            "get_travel_time",
+            "retrieve_knowledge",
+        }
+    ),
+    "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
+    "budget_reviewer": frozenset({"get_poi"}),
+    "safety_reviewer": frozenset({"get_poi", "check_restricted_area", "get_weather_forecast"}),
+}
+
 
 class AgentToolRegistry:
     def __init__(
@@ -212,9 +231,9 @@ class AgentToolRegistry:
                     tags=["read-only"],
                 ),
             )
-        if self._knowledge is None:
-            return tools
-        return (*tools, self._knowledge.bind(destination_id))
+        if self._knowledge is not None:
+            tools = (*tools, self._knowledge.bind(destination_id))
+        return tuple(tool for tool in tools if tool.name in ACTOR_TOOL_ALLOWLIST[context.actor])
 
     def require(
         self,

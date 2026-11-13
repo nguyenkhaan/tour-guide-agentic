@@ -42,6 +42,18 @@ class ReviewRequest(BaseModel):
         itinerary_destination = self.itinerary.get("destination_id")
         if itinerary_destination is not None and itinerary_destination != self.destination_id:
             raise ValueError("Itinerary destination_id does not match review destination")
+        for day in self.itinerary.get("days", []):
+            if not isinstance(day, dict):
+                continue
+            for slot in day.get("slots", []):
+                if not isinstance(slot, dict):
+                    continue
+                slot_destination = slot.get("destination_id")
+                poi_id = slot.get("poi_id")
+                if slot_destination not in (None, self.destination_id) or (
+                    isinstance(poi_id, str) and not poi_id.startswith(f"{self.destination_id}:poi:")
+                ):
+                    raise ValueError("Review itinerary contains a cross-destination POI")
         return self
 
 
