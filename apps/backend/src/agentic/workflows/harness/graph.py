@@ -13,6 +13,7 @@ from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.harness import HarnessState
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
@@ -24,6 +25,7 @@ from src.agentic.workflows.harness.contract import HarnessResult
 from src.agentic.workflows.harness.nodes.generate_result import create_generate_result_node
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
 from src.agentic.workflows.harness.nodes.prepare_facts import create_prepare_facts_node
+from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -145,16 +147,20 @@ def build_harness_workflow(
 
 @lru_cache(maxsize=1)
 def get_harness_resources() -> HarnessResources:
+    from src.modules.booking.booking_service import BookingService
+
     destinations = DestinationRegistry()
     http = ProviderHttpClient()
     skills = SkillRegistry()
     skills.check_all()
+    booking_service = BookingService(gateway=mock_booking_gateway)
     return HarnessResources(
         tools=AgentToolRegistry(
             destinations,
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
             travel=TravelTimeTool(destinations, http),
+            booking=BookingToolSet(booking_service),
         ),
         skills=skills,
     )

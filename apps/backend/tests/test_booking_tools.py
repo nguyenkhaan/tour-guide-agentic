@@ -123,6 +123,42 @@ class MockBookingGatewayTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             gateway.get_booking(confirmed.booking_id, "da-lat", **SCOPE)
 
+    def test_price_change_via_gateway(self) -> None:
+        gateway = _gateway()
+        gateway.set_price("da-lat", 1_200_000)
+        options = gateway.search_availability("da-lat")
+        self.assertEqual(options[0].price_vnd, 1_200_000)
+        hold = gateway.hold_booking("da-lat", options[0].option_id, "price-key", **SCOPE)
+        self.assertEqual(hold.price_vnd, 1_200_000)
+
+        updated_hold = gateway.update_hold_price(hold.hold_id, 1_350_000)
+        self.assertEqual(updated_hold.price_vnd, 1_350_000)
+        self.assertEqual(gateway.get_hold(hold.hold_id, "da-lat", **SCOPE).price_vnd, 1_350_000)
+
+    def test_confirm_and_cancel_idempotency_on_gateway(self) -> None:
+        gateway = _gateway()
+        option = gateway.search_availability("da-lat")[0]
+        hold = gateway.hold_booking("da-lat", option.option_id, "hold-idemp", **SCOPE)
+        booking1 = gateway.confirm_booking(
+            hold.hold_id, "da-lat", hold.price_vnd, idempotency_key="conf-key-1", **SCOPE
+        )
+        # Repeating same confirm idempotency key returns same MockBooking
+        booking2 = gateway.confirm_booking(
+            hold.hold_id, "da-lat", hold.price_vnd, idempotency_key="conf-key-1", **SCOPE
+        )
+        self.assertEqual(booking1.booking_id, booking2.booking_id)
+
+        # Repeating cancel idempotency key returns same MockBooking
+        cancelled1 = gateway.cancel_booking(
+            booking1.booking_id, "da-lat", idempotency_key="canc-key-1", **SCOPE
+        )
+        cancelled2 = gateway.cancel_booking(
+            booking1.booking_id, "da-lat", idempotency_key="canc-key-1", **SCOPE
+        )
+        self.assertEqual(cancelled1.status, "cancelled")
+        self.assertEqual(cancelled2.status, "cancelled")
+        self.assertEqual(cancelled1.booking_id, cancelled2.booking_id)
+
 
 class BookingDtoTests(unittest.TestCase):
     def test_confirm_requires_uuid_approval(self) -> None:

@@ -1385,6 +1385,24 @@ export interface components {
                 [key: string]: "available" | "unavailable";
             };
         };
+        /** ItineraryReviewReportResponse */
+        ItineraryReviewReportResponse: {
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ReviewFindingResponse"][];
+            /**
+             * Reviewer
+             * @enum {string}
+             */
+            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "approve" | "request_changes";
+        };
         /** LivenessResponse */
         LivenessResponse: {
             /** Message */
@@ -1733,7 +1751,41 @@ export interface components {
         /** ReviewReportListResponse */
         ReviewReportListResponse: {
             /** Items */
-            items?: components["schemas"]["src__api__dtos__community__ReviewReportResponse"][];
+            items?: components["schemas"]["ReviewReportResponse"][];
+        };
+        /** ReviewReportResponse */
+        ReviewReportResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Place Review Id
+             * Format: uuid
+             */
+            place_review_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
+            /** Reporter User Id */
+            reporter_user_id: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /**
+             * Review Report Id
+             * Format: uuid
+             */
+            review_report_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "reviewing" | "resolved" | "rejected";
         };
         /** ReviewStatusResponse */
         ReviewStatusResponse: {
@@ -1755,7 +1807,7 @@ export interface components {
              * Reports
              * @default []
              */
-            reports: components["schemas"]["src__api__dtos__review__ReviewReportResponse"][];
+            reports: components["schemas"]["ItineraryReviewReportResponse"][];
             /** Review Round */
             review_round: number;
             /**
@@ -2280,58 +2332,6 @@ export interface components {
             slot_ref?: string | null;
             /** Suggestion */
             suggestion?: string | null;
-        };
-        /** ReviewReportResponse */
-        src__api__dtos__community__ReviewReportResponse: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Detail */
-            detail?: string | null;
-            /**
-             * Place Review Id
-             * Format: uuid
-             */
-            place_review_id: string;
-            /**
-             * Reason
-             * @enum {string}
-             */
-            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
-            /** Reporter User Id */
-            reporter_user_id: string;
-            /** Resolved At */
-            resolved_at?: string | null;
-            /**
-             * Review Report Id
-             * Format: uuid
-             */
-            review_report_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "reviewing" | "resolved" | "rejected";
-        };
-        /** ReviewReportResponse */
-        src__api__dtos__review__ReviewReportResponse: {
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["ReviewFindingResponse"][];
-            /**
-             * Reviewer
-             * @enum {string}
-             */
-            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "approve" | "request_changes";
         };
     };
     responses: never;
@@ -3771,7 +3771,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
+                    "application/json": components["schemas"]["ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -4684,7 +4684,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
+                    "application/json": components["schemas"]["ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */

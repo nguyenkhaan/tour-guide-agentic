@@ -36,6 +36,7 @@ from src.modules.booking.booking_dto import (
 )
 from src.modules.mocks.mock_booking import (
     BookingHold,
+    BookingOperationRecord,
     MockBooking,
     MockBookingGateway,
     mock_booking_gateway,
@@ -72,24 +73,43 @@ def _budget_remaining(trip_state: TripState, planned_cost_vnd: int) -> int | Non
 class BookingService:
     def __init__(
         self,
-        db: AsyncSession,
+        db: AsyncSession | None = None,
         trips: TripService | None = None,
         gateway: MockBookingGateway | None = None,
     ) -> None:
         self._db = db
-        self._trips = trips or TripService(db)
+        self._trips = trips or (TripService(db) if db is not None else None)
         self._gateway = gateway or mock_booking_gateway
+
+    @property
+    def db(self) -> AsyncSession:
+        if self._db is None:
+            raise RuntimeError("BookingService requires an active database session")
+        return self._db
+
+    @property
+    def trips(self) -> TripService:
+        if self._trips is None:
+            raise RuntimeError("BookingService requires an active TripService")
+        return self._trips
 
     async def search_availability(
         self, user_id: str, trip_id: uuid.UUID, body: SearchAvailabilityRequest
     ) -> SearchAvailabilityResponse:
         del body  # One synthetic stay option per destination.
-        trip = await self._trips.get_trip(user_id, trip_id)
-        destination_id = self._destination(trip)
-        trip_state = self._trip_state(trip)
-        planned_cost = _confirmed_cost(trip_state)
+        if self._trips is not None:
+            trip = await self._trips.get_trip(user_id, trip_id)
+            destination_id = self._destination(trip)
+            trip_state = self._trip_state(trip)
+            planned_cost = _confirmed_cost(trip_state)
+            budget_remaining = _budget_remaining(trip_state, planned_cost)
+            if self._db is not None:
+                await self._db.rollback()
+        else:
+            destination_id = "da-lat"
+            planned_cost = 0
+            budget_remaining = None
         options = self._gateway.search_availability(destination_id)
-        await self._db.rollback()
         return SearchAvailabilityResponse(
             trip_id=trip_id,
             destination_id=destination_id,
@@ -103,15 +123,19 @@ class BookingService:
                 for option in options
             ],
             total_planned_cost_vnd=planned_cost,
-            budget_remaining_vnd=_budget_remaining(trip_state, planned_cost),
+            budget_remaining_vnd=budget_remaining,
         )
 
     async def hold_booking(
         self, user_id: str, trip_id: uuid.UUID, body: HoldBookingRequest
     ) -> HoldBookingResponse:
-        trip = await self._trips.get_trip(user_id, trip_id)
-        destination_id = self._destination(trip)
-        trip_state = self._trip_state(trip)
+        if self._trips is not None:
+            trip = await self._trips.get_trip(user_id, trip_id)
+            destination_id = self._destination(trip)
+            trip_state = self._trip_state(trip)
+        else:
+            destination_id = body.option_id.split(":")[0] if ":" in body.option_id else "da-lat"
+            trip_state = TripState()
         option = self._gateway.search_availability(destination_id)[0]
         try:
             hold = self._gateway.hold_booking(
@@ -122,11 +146,18 @@ class BookingService:
                 trip_id=str(trip_id),
             )
         except ToolError as error:
-            await self._db.rollback()
+            if self._db is not None:
+                await self._db.rollback()
             raise self._http_error(error) from None
-        await self._db.rollback()
-        planned_cost = _confirmed_cost(trip_state)
+        if self._db is not None:
+            await self._db.rollback()
+        planned_cost = _confirmed_cost(trip_state) + hold.price_vnd
         budget_remaining = _budget_remaining(trip_state, planned_cost)
+        over_budget = (
+            trip_state.profile is not None
+            and trip_state.profile.budget_vnd.total is not None
+            and planned_cost > trip_state.profile.budget_vnd.total
+        )
         return HoldBookingResponse(
             trip_id=trip_id,
             destination_id=destination_id,
@@ -136,8 +167,8 @@ class BookingService:
             cancellation_policy=option.cancellation_policy,
             total_planned_cost_vnd=planned_cost,
             budget_remaining_vnd=budget_remaining,
-            over_budget=budget_remaining is not None and hold.price_vnd > budget_remaining,
-            price_changed=self._price_changed(hold.price_vnd, option.price_vnd),
+            over_budget=over_budget,
+            price_changed=self._price_changed(current=option.price_vnd, previous=hold.price_vnd),
             expires_at=hold.expires_at,
         )
 
@@ -152,7 +183,7 @@ class BookingService:
             raise HTTPException(
                 http_status.HTTP_422_UNPROCESSABLE_CONTENT, "A booking_id is required to cancel"
             )
-        trip = await self._trips.get_trip(user_id, trip_id)
+        trip = await self.trips.get_trip(user_id, trip_id)
         destination_id = self._destination(trip)
         try:
             if body.action == "confirm":
@@ -174,9 +205,9 @@ class BookingService:
             if price_vnd != body.displayed_price_vnd:
                 raise ToolError("conflict", "mock_booking")
         except ToolError as error:
-            await self._db.rollback()
+            await self.db.rollback()
             raise self._http_error(error) from None
-        approval = await self._trips.create_approval(
+        approval = await self.trips.create_approval(
             user_id,
             trip_id,
             action=body.action,
@@ -197,14 +228,60 @@ class BookingService:
     async def confirm_booking(
         self, user_id: str, trip_id: uuid.UUID, body: ConfirmBookingRequest
     ) -> BookingRecordResponse:
-        trip = await self._trips.get_trip(user_id, trip_id)
+        trip = await self.trips.get_trip(user_id, trip_id)
         destination_id = self._destination(trip)
         trip_state = self._trip_state(trip)
         version = trip.version
+
+        # Idempotency check: repeating with the same key returns identical result.
+        cached = self._gateway.get_confirm_idempotency(
+            destination_id, body.idempotency_key, user_id=user_id, trip_id=str(trip_id)
+        )
+        if cached is not None:
+            if cached.booking.hold_id != body.hold_id or cached.approval_id != str(
+                body.approval_id
+            ):
+                await self.db.rollback()
+                raise HTTPException(
+                    http_status.HTTP_409_CONFLICT,
+                    "Idempotency key was already used for a different booking approval",
+                )
+            await self.db.rollback()
+            return BookingRecordResponse(
+                trip_id=trip_id,
+                destination_id=destination_id,
+                booking_id=cached.booking.booking_id,
+                hold_id=cached.booking.hold_id,
+                status=cached.booking.status,  # type: ignore[arg-type]
+                price_vnd=cached.booking.price_vnd,
+                total_planned_cost_vnd=cached.total_planned_cost_vnd,
+                budget_remaining_vnd=cached.budget_remaining_vnd,
+                over_budget=cached.over_budget,
+            )
+
         hold = await self._guarded_hold(destination_id, body.hold_id, user_id, trip_id)
-        if hold.price_vnd != self._gateway.search_availability(destination_id)[0].price_vnd:
-            await self._db.rollback()
-            raise HTTPException(http_status.HTTP_409_CONFLICT, "Booking price changed")
+        current_option = self._gateway.search_availability(destination_id)[0]
+        if hold.price_vnd != current_option.price_vnd:
+            new_price = current_option.price_vnd
+            self._gateway.update_hold_price(hold.hold_id, new_price)
+            new_planned = _confirmed_cost(trip_state) + new_price
+            new_remaining = _budget_remaining(trip_state, new_planned)
+            is_over = (
+                trip_state.profile is not None
+                and trip_state.profile.budget_vnd.total is not None
+                and new_planned > trip_state.profile.budget_vnd.total
+            )
+            price_change = self._price_changed(current=new_price, previous=hold.price_vnd)
+            await self.db.rollback()
+            detail = (
+                f"Booking price changed ({price_change}): "
+                f"new_price_vnd={new_price}, "
+                f"total_planned_cost_vnd={new_planned}, "
+                f"budget_remaining_vnd={new_remaining}, "
+                f"over_budget={str(is_over).lower()}"
+            )
+            raise HTTPException(http_status.HTTP_409_CONFLICT, detail)
+
         booking: MockBooking | None = None
         try:
             await self._consume(
@@ -221,14 +298,35 @@ class BookingService:
                 hold.price_vnd,
                 user_id=user_id,
                 trip_id=str(trip_id),
+                idempotency_key=body.idempotency_key,
             )
-            return await self._persist(
+            response = await self._persist(
                 user_id, trip_id, destination_id, version, trip_state, booking
             )
+            self._gateway.record_confirm_idempotency(
+                destination_id,
+                body.idempotency_key,
+                BookingOperationRecord(
+                    booking=booking,
+                    approval_id=str(body.approval_id),
+                    total_planned_cost_vnd=response.total_planned_cost_vnd,
+                    budget_remaining_vnd=response.budget_remaining_vnd,
+                    over_budget=response.over_budget,
+                ),
+                user_id=user_id,
+                trip_id=str(trip_id),
+            )
+            return response
         except Exception as error:
-            await self._db.rollback()
+            await self.db.rollback()
             if booking is not None:
-                self._gateway.restore_booking(booking.booking_id, booking, None)
+                self._gateway.restore_booking(
+                    booking.booking_id,
+                    booking,
+                    None,
+                    idempotency_key=body.idempotency_key,
+                    action="confirm",
+                )
             if isinstance(error, ToolError):
                 raise self._http_error(error) from None
             raise
@@ -236,10 +334,37 @@ class BookingService:
     async def cancel_booking(
         self, user_id: str, trip_id: uuid.UUID, body: CancelBookingRequest
     ) -> BookingRecordResponse:
-        trip = await self._trips.get_trip(user_id, trip_id)
+        trip = await self.trips.get_trip(user_id, trip_id)
         destination_id = self._destination(trip)
         trip_state = self._trip_state(trip)
         version = trip.version
+
+        # Idempotency check: repeating with the same key returns identical result.
+        cached = self._gateway.get_cancel_idempotency(
+            destination_id, body.idempotency_key, user_id=user_id, trip_id=str(trip_id)
+        )
+        if cached is not None:
+            if cached.booking.booking_id != body.booking_id or cached.approval_id != str(
+                body.approval_id
+            ):
+                await self.db.rollback()
+                raise HTTPException(
+                    http_status.HTTP_409_CONFLICT,
+                    "Idempotency key was already used for a different booking cancellation",
+                )
+            await self.db.rollback()
+            return BookingRecordResponse(
+                trip_id=trip_id,
+                destination_id=destination_id,
+                booking_id=cached.booking.booking_id,
+                hold_id=cached.booking.hold_id,
+                status=cached.booking.status,  # type: ignore[arg-type]
+                price_vnd=cached.booking.price_vnd,
+                total_planned_cost_vnd=cached.total_planned_cost_vnd,
+                budget_remaining_vnd=cached.budget_remaining_vnd,
+                over_budget=cached.over_budget,
+            )
+
         previous: MockBooking | None = None
         cancelled: MockBooking | None = None
         try:
@@ -257,15 +382,39 @@ class BookingService:
                 booking_id=body.booking_id,
             )
             cancelled = self._gateway.cancel_booking(
-                body.booking_id, destination_id, user_id=user_id, trip_id=str(trip_id)
+                body.booking_id,
+                destination_id,
+                user_id=user_id,
+                trip_id=str(trip_id),
+                idempotency_key=body.idempotency_key,
             )
-            return await self._persist(
+            response = await self._persist(
                 user_id, trip_id, destination_id, version, trip_state, cancelled
             )
+            self._gateway.record_cancel_idempotency(
+                destination_id,
+                body.idempotency_key,
+                BookingOperationRecord(
+                    booking=cancelled,
+                    approval_id=str(body.approval_id),
+                    total_planned_cost_vnd=response.total_planned_cost_vnd,
+                    budget_remaining_vnd=response.budget_remaining_vnd,
+                    over_budget=response.over_budget,
+                ),
+                user_id=user_id,
+                trip_id=str(trip_id),
+            )
+            return response
         except Exception as error:
-            await self._db.rollback()
-            if cancelled is not None:
-                self._gateway.restore_booking(cancelled.booking_id, cancelled, previous)
+            await self.db.rollback()
+            if cancelled is not None and previous is not None:
+                self._gateway.restore_booking(
+                    cancelled.booking_id,
+                    cancelled,
+                    previous,
+                    idempotency_key=body.idempotency_key,
+                    action="cancel",
+                )
             if isinstance(error, ToolError):
                 raise self._http_error(error) from None
             raise
@@ -288,7 +437,7 @@ class BookingService:
                 hold_id, destination_id, user_id=user_id, trip_id=str(trip_id)
             )
         except ToolError as error:
-            await self._db.rollback()
+            await self.db.rollback()
             raise self._http_error(error) from None
 
     async def _consume(
@@ -303,7 +452,7 @@ class BookingService:
         booking_id: str | None = None,
     ) -> None:
         try:
-            await self._trips.consume_approval(
+            await self.trips.consume_approval(
                 user_id,
                 trip_id,
                 approval_id,
@@ -314,7 +463,7 @@ class BookingService:
                 commit=False,
             )
         except HTTPException:
-            await self._db.rollback()
+            await self.db.rollback()
             raise
 
     async def _persist(
@@ -342,7 +491,7 @@ class BookingService:
         updated_state = trip_state.model_copy(
             update={"bookings": bookings, "actual_spend_vnd": _confirmed_cost_from(bookings)}
         )
-        await self._trips.update_trip_state(
+        await self.trips.update_trip_state(
             user_id,
             trip_id,
             expected_version=version,
@@ -364,10 +513,10 @@ class BookingService:
             status="success",
             metadata={"action": booking.status, "rule": "mock_booking"},
         )
-        sink = DatabaseTraceSink(self._db, user_id)
+        sink = DatabaseTraceSink(self.db, user_id)
         for event in events:
             await sink(event)
-        await self._db.commit()
+        await self.db.commit()
         planned_cost = _confirmed_cost_from(bookings)
         budget_remaining = _budget_remaining(trip_state, planned_cost)
         return BookingRecordResponse(

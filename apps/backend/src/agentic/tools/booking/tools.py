@@ -36,17 +36,22 @@ class BookingToolSet:
     def __init__(
         self,
         service: Any,
-        context: AuthenticatedRunContext,
+        context: AuthenticatedRunContext | None = None,
         approval_provider: ApprovalProvider | None = None,
     ) -> None:
         self._service = service
         self._context = context
         self._approval_provider = approval_provider
 
-    def for_context(self) -> tuple[StructuredTool, ...]:
-        context = self._context
-        if context.trip_id is None or context.destination_id is None:
+    def for_context(
+        self, context: AuthenticatedRunContext | None = None
+    ) -> tuple[StructuredTool, ...]:
+        effective_context = context or self._context
+        if effective_context is None:
             raise ToolError("invalid_data", "booking_tools")
+        if effective_context.trip_id is None or effective_context.destination_id is None:
+            raise ToolError("invalid_data", "booking_tools")
+        run_context = effective_context
 
         async def search_availability(service_type: str = "stay") -> SearchAvailabilityOutput:
             from typing import Literal, cast
@@ -56,8 +61,8 @@ class BookingToolSet:
             if service_type != "stay":
                 raise ToolError("invalid_data", "search_availability")
             result = await self._service.search_availability(
-                context.user_id,
-                context.trip_id,
+                run_context.user_id,
+                run_context.trip_id,
                 SearchAvailabilityRequest(service_type=cast(Literal["stay"], service_type)),
             )
             return SearchAvailabilityOutput(
@@ -77,8 +82,8 @@ class BookingToolSet:
             from src.modules.booking.booking_dto import HoldBookingRequest
 
             result = await self._service.hold_booking(
-                context.user_id,
-                context.trip_id,
+                run_context.user_id,
+                run_context.trip_id,
                 HoldBookingRequest(option_id=option_id, idempotency_key=idempotency_key),
             )
             return HoldBookingOutput(
@@ -97,8 +102,8 @@ class BookingToolSet:
 
             approval_id = await self._approval("confirm")
             result = await self._service.confirm_booking(
-                context.user_id,
-                context.trip_id,
+                run_context.user_id,
+                run_context.trip_id,
                 ConfirmBookingRequest(
                     hold_id=hold_id,
                     approval_id=approval_id,
@@ -119,8 +124,8 @@ class BookingToolSet:
 
             approval_id = await self._approval("cancel")
             result = await self._service.cancel_booking(
-                context.user_id,
-                context.trip_id,
+                run_context.user_id,
+                run_context.trip_id,
                 CancelBookingRequest(
                     booking_id=booking_id,
                     approval_id=approval_id,

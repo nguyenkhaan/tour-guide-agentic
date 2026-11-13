@@ -11,6 +11,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.planning import PlanningState
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
@@ -24,6 +25,7 @@ from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slot
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
 from src.api.dtos.trip_profile import TripProfile
+from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -146,10 +148,13 @@ def build_planner_agent(
 
 @lru_cache(maxsize=1)
 def get_planner_resources() -> PlannerResources:
+    from src.modules.booking.booking_service import BookingService
+
     destinations = DestinationRegistry()
     http = ProviderHttpClient()
     skills = SkillRegistry()
     skills.check_all()
+    booking_service = BookingService(gateway=mock_booking_gateway)
     return PlannerResources(
         destinations=destinations,
         tools=AgentToolRegistry(
@@ -157,15 +162,19 @@ def get_planner_resources() -> PlannerResources:
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
             travel=TravelTimeTool(destinations, http),
+            booking=BookingToolSet(booking_service),
         ),
         skills=skills,
     )
 
 
-def create_planner_agent(runtime: AgentRuntime) -> PlannerAgent:
+def create_planner_agent(runtime: AgentRuntime, booking_service: Any | None = None) -> PlannerAgent:
     """Ghép planner graph với runtime request-scoped và tool/skill dùng chung an toàn."""
     resources = get_planner_resources()
-    return build_planner_agent(runtime, resources.tools, resources.skills, resources.destinations)
+    tools = resources.tools
+    if booking_service is not None:
+        tools = tools.with_booking(BookingToolSet(booking_service, runtime.context))
+    return build_planner_agent(runtime, tools, resources.skills, resources.destinations)
 
 
 ## Kết quả: trả PlanningResult bản tốt nhất; không draft nào parse được → ToolError invalid_data.

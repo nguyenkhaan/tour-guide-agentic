@@ -1740,6 +1740,42 @@
         "title": "ItineraryResponse",
         "type": "object"
       },
+      "ItineraryReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "reviewer": {
+            "enum": [
+              "local_expert",
+              "budget_checker",
+              "safety_reviewer"
+            ],
+            "title": "Reviewer",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "approve",
+              "request_changes"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict"
+        ],
+        "title": "ItineraryReviewReportResponse",
+        "type": "object"
+      },
       "LivenessResponse": {
         "properties": {
           "message": {
@@ -2628,13 +2664,91 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+              "$ref": "#/components/schemas/ReviewReportResponse"
             },
             "title": "Items",
             "type": "array"
           }
         },
         "title": "ReviewReportListResponse",
+        "type": "object"
+      },
+      "ReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "place_review_id": {
+            "format": "uuid",
+            "title": "Place Review Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "spam",
+              "abuse",
+              "irrelevant",
+              "false_information",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "reporter_user_id": {
+            "title": "Reporter User Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "review_report_id": {
+            "format": "uuid",
+            "title": "Review Report Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "reviewing",
+              "resolved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_report_id",
+          "place_review_id",
+          "reporter_user_id",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "ReviewReportResponse",
         "type": "object"
       },
       "ReviewStatusResponse": {
@@ -2673,7 +2787,7 @@
           "reports": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/src__api__dtos__review__ReviewReportResponse"
+              "$ref": "#/components/schemas/ItineraryReviewReportResponse"
             },
             "title": "Reports",
             "type": "array"
@@ -4334,120 +4448,6 @@
           "message"
         ],
         "title": "Violation",
-        "type": "object"
-      },
-      "src__api__dtos__community__ReviewReportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "place_review_id": {
-            "format": "uuid",
-            "title": "Place Review Id",
-            "type": "string"
-          },
-          "reason": {
-            "enum": [
-              "spam",
-              "abuse",
-              "irrelevant",
-              "false_information",
-              "other"
-            ],
-            "title": "Reason",
-            "type": "string"
-          },
-          "reporter_user_id": {
-            "title": "Reporter User Id",
-            "type": "string"
-          },
-          "resolved_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolved At"
-          },
-          "review_report_id": {
-            "format": "uuid",
-            "title": "Review Report Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "open",
-              "reviewing",
-              "resolved",
-              "rejected"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "review_report_id",
-          "place_review_id",
-          "reporter_user_id",
-          "reason",
-          "status",
-          "created_at"
-        ],
-        "title": "ReviewReportResponse",
-        "type": "object"
-      },
-      "src__api__dtos__review__ReviewReportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "findings": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ReviewFindingResponse"
-            },
-            "title": "Findings",
-            "type": "array"
-          },
-          "reviewer": {
-            "enum": [
-              "local_expert",
-              "budget_checker",
-              "safety_reviewer"
-            ],
-            "title": "Reviewer",
-            "type": "string"
-          },
-          "verdict": {
-            "enum": [
-              "approve",
-              "request_changes"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reviewer",
-          "verdict"
-        ],
-        "title": "ReviewReportResponse",
         "type": "object"
       }
     },
@@ -6435,7 +6435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+                  "$ref": "#/components/schemas/ReviewReportResponse"
                 }
               }
             },
@@ -7660,7 +7660,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+                  "$ref": "#/components/schemas/ReviewReportResponse"
                 }
               }
             },

@@ -22,6 +22,7 @@ from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
 from src.api.dtos.trip_state import TripState
+from src.modules.booking.booking_service import BookingService
 from src.modules.trip.trip_service import TripService
 
 logger = logging.getLogger(__name__)
@@ -76,7 +77,8 @@ class TripPlanningService:
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
             ) from None
         trace = TraceRecorder(context, buffer)
-        planner_agent = create_planner_agent(runtime)
+        booking_service = BookingService(self.db, trips=self._trips)
+        planner_agent = create_planner_agent(runtime, booking_service=booking_service)
         workflow = create_trip_workflow(
             TripWorkflowDeps(context=context, trace=trace, planner_agent=planner_agent)
         )

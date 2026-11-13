@@ -465,7 +465,7 @@ class FoundationGateAC6ArchitectureBoundariesTests(unittest.TestCase):
         src_dir = BACKEND_ROOT / "src"
         for py_file in src_dir.rglob("*.py"):
             rel = py_file.relative_to(src_dir)
-            if not str(rel).startswith("agentic/"):
+            if not rel.as_posix().startswith("agentic/"):
                 content = py_file.read_text(encoding="utf-8")
                 self.assertNotIn(
                     "import langgraph",
