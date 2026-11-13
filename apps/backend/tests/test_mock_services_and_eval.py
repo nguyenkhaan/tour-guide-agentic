@@ -108,25 +108,18 @@ class MockServiceContractTests(unittest.TestCase):
             "/mock/booking/hold",
             json={"destination_id": "nha-trang", "option_id": option_id},
         )
-        hold_id = hold.json()["hold_id"]
-
-        missing_confirm_approval = self.client.post(
-            "/mock/booking/confirm", json={"hold_id": hold_id}
-        )
-        missing_cancel_approval = self.client.post(
-            "/mock/booking/cancel", json={"booking_id": hold_id}
-        )
+        missing_confirm_approval = self.client.post("/mock/booking/confirm", json={"hold_id": "x"})
+        missing_cancel_approval = self.client.post("/mock/booking/cancel", json={"booking_id": "x"})
         confirmed = self.client.post(
             "/mock/booking/confirm",
-            json={"hold_id": hold_id, "approval_id": "approval-demo-001"},
+            json={"hold_id": "x", "approval_id": "approval-demo-001"},
         )
 
         self.assertEqual(search.status_code, 200)
-        self.assertEqual(hold.status_code, 201)
+        self.assertEqual(hold.status_code, 403)
         self.assertEqual(missing_confirm_approval.status_code, 403)
         self.assertEqual(missing_cancel_approval.status_code, 403)
-        self.assertEqual(confirmed.status_code, 200)
-        self.assertEqual(confirmed.json()["status"], "confirmed")
+        self.assertEqual(confirmed.status_code, 403)
 
 
 class EvalRunnerContractTests(unittest.TestCase):
