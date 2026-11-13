@@ -27,7 +27,7 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error } = useTripDraft();
   const trip = draft.trip;
   const profile = trip?.profile;
-  const ready = trip?.status === "ready_for_plan" && !dirty && !error;
+  const ready = trip?.status === "ready_for_plan" && !dirty && !error && !draft.additionalAnswer.trim() && draft.selectedSuggestionIds.length === 0;
   const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
   const unsupported = trip?.status === "unsupported";
   const budgetTotal = profile?.budget_vnd?.total;

@@ -8,8 +8,9 @@ import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummar
 import { TripCatalogScreen } from "../src/features/trip/TripCatalogScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
-const mockApi = { createAgentSession: jest.fn(), createTrip: jest.fn(), updateTrip: jest.fn(), getDestinations: jest.fn() };
-jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, tripApi: { updateTripProfile: mockApi.updateTrip } }) }));
+const mockApi = { createAgentSession: jest.fn(), createTrip: jest.fn(), updateTrip: jest.fn(), getDestinations: jest.fn(), createTripSuggestions: jest.fn() };
+const mockTripApi = { updateTripProfile: mockApi.updateTrip, createTripSuggestions: mockApi.createTripSuggestions };
+jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, tripApi: mockTripApi }) }));
 const tabDispatch = jest.fn();
 const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: () => ({ dispatch: tabDispatch }) };
 const props = { navigation, route: {} } as unknown as React.ComponentProps<typeof TripSuggestionsScreen>;
@@ -45,6 +46,7 @@ async function submit() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockApi.createAgentSession.mockResolvedValue({ agent_session_id: "synthetic-session" });
+  mockApi.createTripSuggestions.mockImplementation(async (id: string, version: number) => ({ trip_id: id, profile_version: version, status: "none", message: "Chưa có gợi ý", items: [] }));
 });
 
 it("uses the real response profile, keeps natural budget and never invents children's ages", async () => {

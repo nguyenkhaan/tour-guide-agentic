@@ -32,15 +32,15 @@ export function TripPreferencesScreen({ navigation }: Props) {
     const requestKey = JSON.stringify(request);
     if (draft.trip && draft.submittedRequest === requestKey) {
       // Same wizard input: continue with the existing trip instead of creating another one.
-      navigation.navigate(draft.trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+      navigation.navigate("TripSuggestions");
       return;
     }
     setSubmitting(true);
     setSubmitError(null);
     try {
       const trip = await tripApi.createTripProfile(request);
-      updateDraft({ trip, submittedRequest: requestKey, itinerary: null });
-      navigation.navigate(trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+      updateDraft({ trip, submittedRequest: requestKey, itinerary: null, tripSuggestions: null, selectedSuggestionIds: [] });
+      navigation.navigate("TripSuggestions");
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Không thể gửi hồ sơ chuyến đi");
     } finally {

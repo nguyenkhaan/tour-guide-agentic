@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 
-import type { ItineraryResponse, TripProfileResponse } from "../../api/client/tourGuideApi";
+import type { ItineraryResponse, TripProfileResponse, TripSuggestionsResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 import { asApiClientError, type ApiClientError } from "../../api/client/errors";
 import { useAuth } from "../auth/AuthContext";
@@ -26,6 +26,8 @@ export type TripDraft = {
   customInterests: string[];
   specialNotes: string;
   additionalAnswer: string;
+  tripSuggestions: TripSuggestionsResponse | null;
+  selectedSuggestionIds: string[];
   /** Latest trip profile returned by the intake API. */
   trip: TripProfileResponse | null;
   /** Serialized create request that produced `trip`; unchanged input reuses the trip. */
@@ -63,6 +65,8 @@ export const emptyDraft: TripDraft = {
   customInterests: [],
   specialNotes: "",
   additionalAnswer: "",
+  tripSuggestions: null,
+  selectedSuggestionIds: [],
   trip: null,
   submittedRequest: null,
   itinerary: null,
@@ -128,7 +132,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       retryRequest: () => submit(lastAction.current),
       resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
       updateDraft: (update) => {
-        if (Object.keys(update).some((key) => !["additionalAnswer", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
+        if (Object.keys(update).some((key) => !["additionalAnswer", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
         if (update.trip) setDirty(false);
         setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
       }

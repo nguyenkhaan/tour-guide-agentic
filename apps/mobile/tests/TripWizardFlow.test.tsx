@@ -63,7 +63,7 @@ function fakeTripApi(overrides: Partial<TripApi> = {}): TripApi {
     createTripProfile: jest.fn().mockResolvedValue(clarifying),
     updateTripProfile: jest.fn().mockResolvedValue(ready),
     createItinerary: jest.fn(),
-    createTripSuggestions: jest.fn(),
+    createTripSuggestions: jest.fn().mockResolvedValue({ trip_id: "trip-1", profile_version: 2, run_id: "run-suggestions", destination_id: "da-lat", status: "none", message: "Chưa có gợi ý phù hợp.", items: [] }),
     ...overrides
   };
 }
@@ -85,6 +85,12 @@ function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initia
 }
 
 describe("trip wizard wired to the intake API", () => {
+  it("routes a ready profile through TRIP-03 instead of skipping POI suggestions", async () => {
+    const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue(ready) });
+    const navigation = renderScreen(TripPreferencesScreen, api);
+    fireEvent.press(screen.getByText("Tiếp tục: AI hỗ trợ"));
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripSuggestions"));
+  });
   it("blocks continue until every child age is entered", () => {
     renderScreen(TripBasicScreen, fakeTripApi(), { ...draft, children: 1, childAges: [null] });
     const next = screen.getByRole("button", { name: "Tiếp theo: Sở thích" });
@@ -113,7 +119,8 @@ describe("trip wizard wired to the intake API", () => {
     fireEvent.changeText(screen.getByLabelText("Câu trả lời của bạn"), "5 triệu");
     fireEvent.press(screen.getByRole("button", { name: "Gửi câu trả lời" }));
 
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
+    await waitFor(() => expect(tripApi.createTripSuggestions).toHaveBeenCalledWith("trip-1", 2, expect.any(AbortSignal)));
+    expect(navigation.navigate).not.toHaveBeenCalled();
     expect(tripApi.updateTripProfile).toHaveBeenCalledWith("trip-1", {
       destination_id: "da-lat",
       expected_version: 1,

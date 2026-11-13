@@ -205,7 +205,7 @@ Ngày 12/11/2026 nhóm chốt cách nối FE/BE cho luồng chính UC-01 → UC-
 
 1. Giữ wizard TRIP-01 → TRIP-04, không làm màn chat.
 2. `POST /api/trips` nhận `profile_input` có cấu trúc và/hoặc `request_text` (ít nhất một). Trường cấu trúc thắng chữ tự do khi cùng một trường; server (không phải client) tính `route`/`missing_info`, kể cả khi `PATCH .../profile` gửi `profile`.
-3. TRIP-03 hiển thị `clarification_questions` thật của intake agent; người dùng trả lời bằng chữ qua `PATCH /api/trips/{trip_id}/profile` cho đến khi `ready_for_plan` hoặc `unsupported`. Gợi ý POI thuộc UC-02, không ở TRIP-03.
+3. Cập nhật theo yêu cầu ngày 13/11/2026: luồng wizard luôn đi qua TRIP-03. Profile chưa đủ dữ kiện hiển thị tối đa ba `clarification_questions` và gửi câu trả lời qua `PATCH /api/trips/{trip_id}/profile`; khi `route=plan`, màn hình gọi `POST /api/trips/{trip_id}/suggestions` với version hiện tại và hiển thị các POI thật có nguồn. Chọn POI là mong muốn tùy chọn, gửi bằng lời tự nhiên qua PATCH, không tự biến thành ràng buộc cứng hoặc lịch trình đã xác nhận. Cho tiếp tục TRIP-04 mà không chọn POI; trạng thái unsupported/tạm tắt/conflict phải được xử lý rõ.
 4. `POST /api/trips/{trip_id}/itinerary` chạy lệnh `plan` của graph `trip` (planner `load_skill → gather_facts → draft_itinerary → enrich_slots → validate_draft`), tối đa 4 vòng; hết vòng trả bản ít lỗi nhất kèm violation, không gắn nhãn hợp lệ. Endpoint chạy đồng bộ; streaming progress để PS2.1.6.
 5. Tool `get_travel_time` gọi openrouteservice (bảng nhà cung cấp ở trên). Lỗi/thiếu key → chặng `travel_status="unverified"`, `travel_minutes_from_prev=null`; không dùng khoảng cách đường chim bay.
 6. Giờ mở cửa, giá vé lấy từ dữ liệu POI, không từ model; thiếu thì `null` + `unverified`. Có trẻ em thì chi phí vé để `null` vì giá vé trẻ em chưa có nguồn.
@@ -214,7 +214,7 @@ Ngày 12/11/2026 nhóm chốt cách nối FE/BE cho luồng chính UC-01 → UC-
 9. Màn kết quả tạm in JSON phản hồi planner; màn chi tiết/bản đồ thuộc PS2.1.5.
 10. Màn chờ lập lịch có nút "Hủy": mobile huỷ request, server phát hiện client ngắt kết nối và huỷ task planner (không lưu gì), người dùng quay lại TRIP-04 để sửa hồ sơ.
 
-Hệ quả: TRIP-03 không còn gợi ý POI cứng; một request lập lịch có thể kéo dài vài phút; Nha Trang hiện có ít POI có giờ/giá nên lịch trình chứa nhiều mục chưa xác minh cho tới khi bổ sung dữ liệu có nguồn.
+Hệ quả: TRIP-03 dùng câu hỏi và gợi ý POI từ API thật, không hard-code địa điểm; kết quả gợi ý được giữ trong phiên theo `trip_id`/`profile_version`. Một request lập lịch có thể kéo dài vài phút; Nha Trang hiện có ít POI có giờ/giá nên lịch trình chứa nhiều mục chưa xác minh cho tới khi bổ sung dữ liệu có nguồn.
 
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
