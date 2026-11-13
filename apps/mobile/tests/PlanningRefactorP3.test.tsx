@@ -41,6 +41,7 @@ import type {
 import {
   buildMapViewModel,
   type HydratedRouteLeg,
+  type MapViewModel,
   type RoutePathsOverride
 } from "../src/features/trip/models/mapViewModel";
 import { getLatestMockWebViewProps, resetMockWebViewProps } from "./mocks/reactNativeWebview";
@@ -504,7 +505,7 @@ describe("Phase 3 AC 4: PoiDetailSheet Google Maps Link & Weather Forecast Card"
   };
 
   it("opens external Google Maps search URL via Linking.openURL when poi-open-google-maps-btn is pressed", () => {
-    const openUrlSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const openUrlSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 
     render(<PoiDetailSheet visible poi={samplePoi} onClose={jest.fn()} />);
 
@@ -656,7 +657,7 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
   it("surfaces error and stays on screen when deleteTrip rejects with 401/404/503", async () => {
     for (const errCase of [
       new ApiClientError("unauthorized", "Phiên đăng nhập hết hạn", 401),
-      new ApiClientError("not_found", "Không tìm thấy kế hoạch", 404),
+      new ApiClientError("unexpected", "Không tìm thấy kế hoạch", 404),
       new ApiClientError("unavailable", "Máy chủ tạm gián đoạn", 503)
     ]) {
       const deleteTrip = jest.fn().mockRejectedValue(errCase);

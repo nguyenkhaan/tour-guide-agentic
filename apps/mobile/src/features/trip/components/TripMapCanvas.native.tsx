@@ -8,7 +8,8 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewProps } from "react-native-webview";
-import { buildOsmMapHtml } from "./mapHtmlBuilder";
+import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
+import { buildGoogleMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
   TripMapCanvasProps
@@ -22,7 +23,7 @@ type MapBridgeCommand =
 
 export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>(
   function TripMapCanvas(
-    { model, selectedPinId, activeLayer, onSelectPin, variant, testID },
+    { model, selectedPinId, activeLayer, onSelectPin, variant, testID, googleMapsApiKey },
     ref
   ) {
     const webViewRef = useRef<WebView<WebViewProps>>(null);
@@ -31,8 +32,13 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildOsmMapHtml(model, latestSelectedPinRef.current, activeLayer);
-    }, [model, activeLayer]);
+      return buildGoogleMapHtml(
+        model,
+        latestSelectedPinRef.current,
+        activeLayer,
+        googleMapsApiKey ?? GOOGLE_MAPS_API_KEY
+      );
+    }, [model, activeLayer, googleMapsApiKey]);
 
     const dispatchBridgeCommand = useCallback((cmd: MapBridgeCommand) => {
       const serialized = JSON.stringify(cmd);
@@ -85,11 +91,17 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
             parsed !== null &&
             typeof parsed === "object" &&
             "type" in parsed &&
-            parsed.type === "PIN_SELECTED" &&
-            "pinId" in parsed &&
-            typeof parsed.pinId === "string"
+            parsed.type === "PIN_SELECTED"
           ) {
-            onSelectPin(parsed.pinId);
+            const targetPinId =
+              "pinId" in parsed && typeof parsed.pinId === "string"
+                ? parsed.pinId
+                : "slotId" in parsed && typeof parsed.slotId === "string"
+                  ? parsed.slotId
+                  : null;
+            if (targetPinId) {
+              onSelectPin(targetPinId);
+            }
           }
         } catch {
           // Ignore malformed WebView messages
@@ -134,7 +146,8 @@ const styles = StyleSheet.create({
     height: 232
   },
   fullscreenContainer: {
-    height: 400
+    flex: 1,
+    minHeight: 400
   },
   webview: {
     flex: 1,

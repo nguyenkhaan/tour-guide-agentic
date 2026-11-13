@@ -68,7 +68,16 @@ export interface MapRouteSegmentViewModel {
   isUnverified: boolean;
 }
 
-export type RoutePathsOverride = Record<string, Array<{ lat: number; lon: number }>>;
+export interface HydratedRouteLeg {
+  waypoints: Array<{ lat: number; lon: number }>;
+  distanceMeters?: number | null;
+  durationMinutes?: number | null;
+}
+
+export type RoutePathsOverride = Record<
+  string,
+  Array<{ lat: number; lon: number }> | HydratedRouteLeg
+>;
 
 export interface UnverifiedStopViewModel {
   slotId: string;
@@ -201,8 +210,8 @@ export function buildMapViewModel(
       segments: [],
       unverifiedStops: [],
       attribution: {
-        tiles: "© OpenStreetMap contributors",
-        routing: "Định tuyến: openrouteservice"
+        tiles: "",
+        routing: ""
       }
     };
   }
@@ -302,7 +311,7 @@ export function buildMapViewModel(
 
   // Build pins for verified stops
   const pins: MapPinViewModel[] = processedSlots.map(
-    ({ slot, poi, orderNumber, lat, lon }) => {
+    ({ slot, poi, orderNumber, lat, lon }, index) => {
       const normX = (lon - bounds.west) / effectiveLonSpan;
       const normY = (bounds.north - lat) / effectiveLatSpan;
 
@@ -319,11 +328,31 @@ export function buildMapViewModel(
         (v: AnyViolation) => v.severity === "warning"
       );
 
+      const prevSlot = index > 0 ? processedSlots[index - 1].slot : null;
+      const hydratedFromPrev = prevSlot
+        ? parseRoutePathOverride(routePathsOverride?.[`${prevSlot.poi_id}->${slot.poi_id}`])
+        : null;
+      const hasHydratedLeg = hydratedFromPrev !== null;
+
+      const slotDistanceM =
+        ("travel_distance_m_from_prev" in slot && slot.travel_distance_m_from_prev != null
+          ? slot.travel_distance_m_from_prev
+          : slot.walking_distance_m_from_prev) ?? null;
+      const resolvedDistanceM = slotDistanceM ?? hydratedFromPrev?.distanceMeters ?? null;
+      const distanceFromPrevKm =
+        resolvedDistanceM !== null
+          ? Math.round((resolvedDistanceM / 1000) * 10) / 10
+          : null;
+
+      const travelMinutes =
+        slot.travel_minutes_from_prev ?? hydratedFromPrev?.durationMinutes ?? null;
+      const isLegUnverified =
+        travelMinutes === null ||
+        (!hasHydratedLeg &&
+          (("route_status" in slot && slot.route_status === "unverified") ||
+            ("travel_status" in slot && slot.travel_status === "unverified")));
       const isRouteUnverified =
-        ("route_status" in slot && slot.route_status === "unverified") ||
-        ("travel_status" in slot && slot.travel_status === "unverified") ||
-        slot.travel_minutes_from_prev === null ||
-        routingNoticeStatus === "unavailable";
+        isLegUnverified || (!hasHydratedLeg && routingNoticeStatus === "unavailable");
 
       const costVnd = slot.cost_vnd ?? null;
       const isCostUnverified =
@@ -333,17 +362,6 @@ export function buildMapViewModel(
         slot.opening_hours_status === "unverified" ||
         slot.opening_hours === null;
 
-      const walkingM = slot.walking_distance_m_from_prev ?? null;
-      const distanceFromPrevKm =
-        walkingM !== null
-          ? Math.round((walkingM / 1000) * 10) / 10
-          : null;
-
-      const travelMinutes = slot.travel_minutes_from_prev ?? null;
-      const isLegUnverified =
-        travelMinutes === null ||
-        ("route_status" in slot && slot.route_status === "unverified") ||
-        ("travel_status" in slot && slot.travel_status === "unverified");
       const legSummaryVi = isLegUnverified
         ? UNVERIFIED_TRAVEL_LABEL_VI
         : distanceFromPrevKm !== null
@@ -396,38 +414,44 @@ export function buildMapViewModel(
     const fromSlot = processedSlots[i].slot;
     const toSlot = processedSlots[i + 1].slot;
 
-    const isUnverified =
-      ("route_status" in toSlot && toSlot.route_status === "unverified") ||
-      ("travel_status" in toSlot && toSlot.travel_status === "unverified") ||
-      toSlot.travel_minutes_from_prev === null ||
-      routingNoticeStatus === "unavailable";
+    const routeKey = `${fromSlot.poi_id}->${toSlot.poi_id}`;
+    const hydrated = parseRoutePathOverride(routePathsOverride?.[routeKey]);
+    const verifiedWaypoints = hydrated?.waypoints ?? [];
+    const hasRoadGeometry = verifiedWaypoints.length >= 2;
+    const hasHydratedMetrics =
+      hydrated !== null &&
+      (hasRoadGeometry ||
+        hydrated.distanceMeters !== null ||
+        hydrated.durationMinutes !== null);
 
-    const isLegUnknown =
-      toPin.travelMinutesFromPrev === null ||
+    const toSlotDistanceM =
+      ("travel_distance_m_from_prev" in toSlot && toSlot.travel_distance_m_from_prev != null
+        ? toSlot.travel_distance_m_from_prev
+        : toSlot.walking_distance_m_from_prev) ?? null;
+    const resolvedDistanceM = toSlotDistanceM ?? hydrated?.distanceMeters ?? null;
+    const resolvedDistanceKm =
+      resolvedDistanceM !== null
+        ? Math.round((resolvedDistanceM / 1000) * 10) / 10
+        : toPin.distanceFromPrevKm;
+    const resolvedTravelMinutes =
+      toSlot.travel_minutes_from_prev ?? hydrated?.durationMinutes ?? toPin.travelMinutesFromPrev;
+
+    const isUnverified =
+      !hasHydratedMetrics &&
       (("route_status" in toSlot && toSlot.route_status === "unverified") ||
-        ("travel_status" in toSlot && toSlot.travel_status === "unverified"));
+        ("travel_status" in toSlot && toSlot.travel_status === "unverified") ||
+        toSlot.travel_minutes_from_prev === null ||
+        routingNoticeStatus === "unavailable");
+
+    const isLegUnknown = resolvedTravelMinutes === null;
     const distLabel = isLegUnknown
       ? UNVERIFIED_TRAVEL_LABEL_VI
-      : toPin.distanceFromPrevKm !== null
-        ? `${toPin.distanceFromPrevKm} km`
+      : resolvedDistanceKm !== null
+        ? `${resolvedDistanceKm} km`
         : "Chưa xác minh km";
-    const durLabel = isLegUnknown ? UNVERIFIED_TRAVEL_LABEL_VI : `${toPin.travelMinutesFromPrev} phút`;
-
-    const routeKey = `${fromSlot.poi_id}->${toSlot.poi_id}`;
-    const rawWaypoints = !isUnverified ? routePathsOverride?.[routeKey] : undefined;
-    const verifiedWaypoints = Array.isArray(rawWaypoints)
-      ? rawWaypoints
-          .filter(
-            (pt) =>
-              pt != null &&
-              typeof pt.lat === "number" &&
-              typeof pt.lon === "number" &&
-              Number.isFinite(pt.lat) &&
-              Number.isFinite(pt.lon)
-          )
-          .map((pt) => ({ lat: pt.lat, lon: pt.lon }))
-      : [];
-    const hasRoadGeometry = !isUnverified && verifiedWaypoints.length >= 2;
+    const durLabel = isLegUnknown
+      ? UNVERIFIED_TRAVEL_LABEL_VI
+      : `${resolvedTravelMinutes} phút`;
 
     segments.push({
       segmentId: `segment-${fromPin.orderNumber}-${toPin.orderNumber}`,
@@ -461,10 +485,49 @@ export function buildMapViewModel(
     segments,
     unverifiedStops,
     attribution: {
-      tiles: "© OpenStreetMap contributors",
-      routing: "Định tuyến: openrouteservice"
+      tiles: "",
+      routing: ""
     }
   };
+}
+
+function parseRoutePathOverride(
+  entry: Array<{ lat: number; lon: number }> | HydratedRouteLeg | undefined
+): {
+  waypoints: Array<{ lat: number; lon: number }>;
+  distanceMeters: number | null;
+  durationMinutes: number | null;
+} | null {
+  if (!entry) return null;
+  const rawPoints = Array.isArray(entry) ? entry : entry.waypoints;
+  const waypoints = Array.isArray(rawPoints)
+    ? rawPoints
+        .filter(
+          (pt) =>
+            pt != null &&
+            typeof pt.lat === "number" &&
+            typeof pt.lon === "number" &&
+            Number.isFinite(pt.lat) &&
+            Number.isFinite(pt.lon)
+        )
+        .map((pt) => ({ lat: pt.lat, lon: pt.lon }))
+    : [];
+  const distanceMeters =
+    !Array.isArray(entry) &&
+    typeof entry.distanceMeters === "number" &&
+    Number.isFinite(entry.distanceMeters)
+      ? entry.distanceMeters
+      : null;
+  const durationMinutes =
+    !Array.isArray(entry) &&
+    typeof entry.durationMinutes === "number" &&
+    Number.isFinite(entry.durationMinutes)
+      ? entry.durationMinutes
+      : null;
+  if (waypoints.length < 2 && distanceMeters === null && durationMinutes === null) {
+    return null;
+  }
+  return { waypoints, distanceMeters, durationMinutes };
 }
 
 function computeCenterAndZoom(bounds: {

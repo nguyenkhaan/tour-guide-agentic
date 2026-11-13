@@ -57,6 +57,25 @@ export const styles = StyleSheet.create({
     color: tokens.color.primary,
     fontWeight: "700"
   },
+  layerPickerBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#EEF2FF",
+    borderWidth: 1,
+    borderColor: "#C7D2FE"
+  },
+  layerPickerBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
   canvasFrame: {
     position: "relative",
     borderRadius: 14,
@@ -138,16 +157,6 @@ export const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800"
-  },
-  pinChipTitle: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#171B30",
-    maxWidth: 120
-  },
-  activePinChipTitle: {
-    color: "#9D174D",
-    fontWeight: "700"
   },
   inlineSelectedChip: {
     flexDirection: "row",
@@ -278,13 +287,115 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16
   },
-  attributionFooter: {
-    alignItems: "center",
-    paddingTop: 2
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(17, 21, 39, 0.5)",
+    justifyContent: "flex-end"
   },
-  attributionText: {
-    fontSize: 10,
-    color: "#687087",
-    textAlign: "center"
+  modalBackdrop: {
+    ...StyleSheet.absoluteFill
+  },
+  layerSheet: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+    gap: 12
+  },
+  layerSheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  layerSheetTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#111527"
+  },
+  layerCloseBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22,
+    backgroundColor: "#F3F4F6"
+  },
+  layerOptionBtn: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF"
+  },
+  layerOptionBtnActive: {
+    backgroundColor: "#EEF2FF",
+    borderColor: tokens.color.primary
+  },
+  layerOptionTextCol: {
+    flex: 1,
+    gap: 2
+  },
+  layerOptionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111527"
+  },
+  layerOptionTitleActive: {
+    color: tokens.color.primary
+  },
+  layerOptionDesc: {
+    fontSize: 12,
+    color: "#687087"
+  },
+  fullscreenOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(17, 21, 39, 0.72)",
+    paddingHorizontal: 10,
+    paddingVertical: 18,
+    justifyContent: "center"
+  },
+  fullscreenCard: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 12,
+    gap: 10
+  },
+  fullscreenHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8
+  },
+  fullscreenTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#111527"
+  },
+  fullscreenHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  collapseBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  fullscreenCanvasFrame: {
+    flex: 1,
+    minHeight: 320
   }
 });

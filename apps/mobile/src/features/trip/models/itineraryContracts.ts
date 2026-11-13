@@ -5,6 +5,7 @@ import type { CatalogPoi } from "../data/poiCatalog";
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
 export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
 export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
+export type DayWeatherDTO = components["schemas"]["DayWeatherDTO"];
 export type SlotDTO = components["schemas"]["SlotDTO"];
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
@@ -69,6 +70,7 @@ export interface SlotContract {
   end_time: string; // "HH:MM"
   travel_minutes_from_prev: number | null;
   walking_distance_m_from_prev: number | null;
+  travel_distance_m_from_prev?: number | null;
   travel_mode?: "car" | "motorcycle" | "walking";
   route_status?: VerificationStatus;
   route_source?: string | null;

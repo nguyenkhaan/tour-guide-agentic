@@ -189,6 +189,15 @@ export function PlansListScreen({
     void loadTrips();
   }, [loadTrips]);
 
+  useEffect(() => {
+    if (typeof navigation?.addListener !== "function") {
+      return undefined;
+    }
+    return navigation.addListener("focus", () => {
+      void loadTrips();
+    });
+  }, [loadTrips, navigation]);
+
   const openCreateModal = useCallback(
     async (preselectId?: string) => {
       const requestSeq = ++createLoadSeqRef.current;
@@ -626,6 +635,7 @@ export function PlansListScreen({
                       accessibilityLabel="Lưu làm mặc định cho hồ sơ"
                       accessibilityRole="switch"
                       accessibilityState={{ checked: saveAsDefault }}
+                      hitSlop={8}
                       onPress={() => setSaveAsDefault((current) => !current)}
                       style={[styles.switchTrack, saveAsDefault && styles.switchTrackActive]}
                       testID="save-profile-default-toggle"

@@ -10,19 +10,33 @@ import { tokens } from "../../../theme/tokens";
 interface TransitPillProps {
   slot: SlotContract;
   isRoutingUnavailableGlobal?: boolean;
+  hydratedDistanceMeters?: number | null;
+  hydratedDurationMinutes?: number | null;
 }
 
 export function TransitPill({
   slot,
-  isRoutingUnavailableGlobal = false
+  isRoutingUnavailableGlobal = false,
+  hydratedDistanceMeters = null,
+  hydratedDurationMinutes = null
 }: TransitPillProps) {
-  const travelMinutesLabel = formatTravelMinutes(slot.travel_minutes_from_prev);
+  const effectiveMinutes = slot.travel_minutes_from_prev ?? hydratedDurationMinutes ?? null;
+  const travelMinutesLabel = formatTravelMinutes(effectiveMinutes);
+  const effectiveDistanceM =
+    slot.travel_distance_m_from_prev ??
+    slot.walking_distance_m_from_prev ??
+    hydratedDistanceMeters ??
+    null;
+
+  const hasHydratedMetrics =
+    hydratedDistanceMeters !== null || hydratedDurationMinutes !== null;
   const isTravelUnknown =
-    slot.route_status === "unverified" || travelMinutesLabel === null;
+    (!hasHydratedMetrics && slot.route_status === "unverified") ||
+    travelMinutesLabel === null;
   const isUnverified =
-    isRoutingUnavailableGlobal ||
+    (!hasHydratedMetrics && isRoutingUnavailableGlobal) ||
     isTravelUnknown ||
-    slot.walking_distance_m_from_prev === null;
+    effectiveDistanceM === null;
 
   const mode = slot.travel_mode || "car";
   const renderIcon = () => {
@@ -38,10 +52,10 @@ export function TransitPill({
   };
 
   const formattedDistance =
-    slot.walking_distance_m_from_prev !== null
-      ? slot.walking_distance_m_from_prev >= 1000
-        ? `${Math.round((slot.walking_distance_m_from_prev / 1000) * 10) / 10} km`
-        : `${slot.walking_distance_m_from_prev} m`
+    effectiveDistanceM !== null
+      ? effectiveDistanceM >= 1000
+        ? `${Math.round((effectiveDistanceM / 1000) * 10) / 10} km`
+        : `${effectiveDistanceM} m`
       : null;
 
   return (
@@ -79,14 +93,14 @@ export function TransitPill({
               </View>
             ) : (
               <View style={styles.verifiedGroup}>
-                {formattedDistance && (
+                {formattedDistance ? (
                   <Text style={styles.distanceText}>{formattedDistance}</Text>
-                )}
-                <Text style={styles.sourceText}>
-                  {slot.route_verified_at
-                    ? `(${slot.route_source || "openrouteservice"} · ${slot.route_verified_at})`
-                    : `(${slot.route_source || "openrouteservice"})`}
-                </Text>
+                ) : null}
+                {slot.route_verified_at ? (
+                  <Text style={styles.sourceText}>
+                    ({slot.route_source || "Google Routes"} · {slot.route_verified_at})
+                  </Text>
+                ) : null}
               </View>
             )}
           </>

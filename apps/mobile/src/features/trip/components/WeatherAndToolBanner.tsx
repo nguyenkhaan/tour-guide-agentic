@@ -1,81 +1,186 @@
 import { StyleSheet, Text, View } from "react-native";
-import { CheckCircle, CloudAlert, CloudSun, Droplets, Navigation, RefreshCw } from "lucide-react-native";
+import {
+  CheckCircle,
+  CloudAlert,
+  CloudSun,
+  Droplets,
+  Navigation,
+  RefreshCw,
+  Sun
+} from "lucide-react-native";
+import type { DayWeatherDTO } from "../../../api/client/tourGuideApi";
 import type { RoutingNoticeContract, WeatherDayInfo } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 
-interface WeatherAndToolBannerProps {
+export interface WeatherAndToolBannerProps {
   weather: WeatherDayInfo;
+  dayWeather?: DayWeatherDTO | null;
+  destinationName?: string;
   routingNotice: RoutingNoticeContract;
+}
+
+function renderForecastIcon(weatherCode: number | null | undefined) {
+  if (weatherCode === 0 || weatherCode === 1) {
+    return <Sun size={24} color="#D97706" />;
+  }
+  if (typeof weatherCode === "number" && weatherCode >= 51) {
+    return <Droplets size={24} color="#0284C7" />;
+  }
+  return <CloudSun size={24} color={tokens.color.primary} />;
+}
+
+function formatTempRange(
+  minC: number | null | undefined,
+  maxC: number | null | undefined
+): string | null {
+  const hasMin = typeof minC === "number" && Number.isFinite(minC);
+  const hasMax = typeof maxC === "number" && Number.isFinite(maxC);
+  if (hasMin && hasMax) {
+    return `${minC}°C – ${maxC}°C`;
+  }
+  if (hasMax) return `${maxC}°C`;
+  if (hasMin) return `${minC}°C`;
+  return null;
 }
 
 export function WeatherAndToolBanner({
   weather,
+  dayWeather,
+  destinationName,
   routingNotice
 }: WeatherAndToolBannerProps) {
-  const isWeatherUnavailable = weather.status === "unavailable";
+  const isWeatherUnavailable = dayWeather
+    ? dayWeather.status === "unavailable"
+    : weather.status === "unavailable";
+  const isOutOfWindow = dayWeather?.status === "out_of_window";
   const isRoutingUnavailable = routingNotice.status === "unavailable";
 
-  return (
-    <View style={styles.container} testID="weather-and-tool-banner">
-      {/* Weather Card */}
+  const renderDayWeatherCard = (dw: DayWeatherDTO) => {
+    const tempRangeLabel =
+      dw.status === "available"
+        ? formatTempRange(dw.temp_min_c, dw.temp_max_c)
+        : null;
+    const sourceSuffix = destinationName ? ` · ${destinationName}` : "";
+
+    return (
       <View
+        testID="weather-forecast-card"
         style={[
           styles.weatherCard,
-          isWeatherUnavailable && styles.weatherCardUnavailable
+          dw.status === "unavailable" && styles.weatherCardUnavailable,
+          dw.status === "out_of_window" && styles.weatherCardOutOfWindow
         ]}
       >
         <View style={styles.weatherHeader}>
-          {isWeatherUnavailable ? (
+          {dw.status === "unavailable" ? (
             <CloudAlert size={22} color="#DC2626" />
+          ) : dw.status === "out_of_window" ? (
+            <CloudAlert size={22} color="#D97706" />
           ) : (
-            <CloudSun size={22} color={tokens.color.primary} />
+            renderForecastIcon(dw.weather_code)
           )}
+
           <View style={styles.weatherTitleCol}>
-            <Text style={styles.weatherCondition}>{weather.condition_vi}</Text>
+            <Text style={styles.weatherCondition}>
+              {dw.status === "available"
+                ? dw.condition_vi || dw.condition_en || "Dự báo thời tiết khả dụng"
+                : dw.status === "out_of_window"
+                  ? "Ngoài phạm vi dự báo (tối đa 15 ngày)"
+                  : "Không khả dụng"}
+            </Text>
             <Text style={styles.weatherSourceText}>
-              {isWeatherUnavailable
-                ? "Dữ liệu thời tiết chưa xác minh"
-                : weather.verified_at
-                  ? `Nguồn: ${weather.source} · ${weather.verified_at}`
-                  : `Nguồn: ${weather.source}`}
+              {dw.status === "unavailable"
+                ? `Nguồn: Open-Meteo${sourceSuffix} · Dữ liệu thời tiết chưa xác minh`
+                : `Nguồn: Open-Meteo${sourceSuffix}`}
             </Text>
           </View>
-          {weather.temp_c !== null ? (
-            <Text style={styles.tempText}>{weather.temp_c}°C</Text>
-          ) : !isWeatherUnavailable ? (
-            <View style={styles.verifiedBadge}>
-              <CheckCircle size={12} color={tokens.color.success} />
-              <Text style={styles.verifiedBadgeText}>Đã kiểm tra</Text>
-            </View>
+
+          {tempRangeLabel ? (
+            <Text style={styles.tempRangeText}>{tempRangeLabel}</Text>
           ) : null}
         </View>
 
-        {!isWeatherUnavailable &&
-          (weather.humidity_pct !== null || weather.precipitation_mm_3h !== null) && (
+        {dw.status === "available" &&
+        typeof dw.precipitation_mm === "number" &&
+        Number.isFinite(dw.precipitation_mm) ? (
           <View style={styles.weatherDetails}>
-            {weather.humidity_pct !== null && (
-              <View style={styles.detailItem}>
-                <Droplets size={14} color="#687087" />
-                <Text style={styles.detailText}>Độ ẩm: {weather.humidity_pct}%</Text>
-              </View>
-            )}
-            {weather.precipitation_mm_3h !== null && (
-              <View style={styles.detailItem}>
-                <Text style={styles.detailText}>
-                  Lượng mưa (3h): {weather.precipitation_mm_3h} mm
-                </Text>
-              </View>
-            )}
+            <View style={styles.detailItem}>
+              <Droplets size={14} color="#0284C7" />
+              <Text style={styles.detailText}>
+                Lượng mưa: {dw.precipitation_mm} mm
+              </Text>
+            </View>
           </View>
-        )}
-
-        {isWeatherUnavailable && weather.next_action_vi && (
-          <View style={styles.nextActionBox}>
-            <RefreshCw size={14} color="#DC2626" />
-            <Text style={styles.nextActionText}>{weather.next_action_vi}</Text>
-          </View>
-        )}
+        ) : null}
       </View>
+    );
+  };
+
+  return (
+    <View style={styles.container} testID="weather-and-tool-banner">
+      {dayWeather ? (
+        renderDayWeatherCard(dayWeather)
+      ) : (
+        <View
+          testID="weather-forecast-card"
+          style={[
+            styles.weatherCard,
+            isWeatherUnavailable && styles.weatherCardUnavailable
+          ]}
+        >
+          <View style={styles.weatherHeader}>
+            {isWeatherUnavailable ? (
+              <CloudAlert size={22} color="#DC2626" />
+            ) : (
+              <CloudSun size={22} color={tokens.color.primary} />
+            )}
+            <View style={styles.weatherTitleCol}>
+              <Text style={styles.weatherCondition}>{weather.condition_vi}</Text>
+              <Text style={styles.weatherSourceText}>
+                {isWeatherUnavailable
+                  ? "Dữ liệu thời tiết chưa xác minh"
+                  : weather.verified_at
+                    ? `Nguồn: ${weather.source} · ${weather.verified_at}`
+                    : `Nguồn: ${weather.source}`}
+              </Text>
+            </View>
+            {weather.temp_c !== null ? (
+              <Text style={styles.tempText}>{weather.temp_c}°C</Text>
+            ) : !isWeatherUnavailable && !isOutOfWindow ? (
+              <View style={styles.verifiedBadge}>
+                <CheckCircle size={12} color={tokens.color.success} />
+                <Text style={styles.verifiedBadgeText}>Đã kiểm tra</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {!isWeatherUnavailable &&
+            (weather.humidity_pct !== null || weather.precipitation_mm_3h !== null) && (
+              <View style={styles.weatherDetails}>
+                {weather.humidity_pct !== null && (
+                  <View style={styles.detailItem}>
+                    <Droplets size={14} color="#687087" />
+                    <Text style={styles.detailText}>Độ ẩm: {weather.humidity_pct}%</Text>
+                  </View>
+                )}
+                {weather.precipitation_mm_3h !== null && (
+                  <View style={styles.detailItem}>
+                    <Text style={styles.detailText}>
+                      Lượng mưa (3h): {weather.precipitation_mm_3h} mm
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+          {isWeatherUnavailable && weather.next_action_vi && (
+            <View style={styles.nextActionBox}>
+              <RefreshCw size={14} color="#DC2626" />
+              <Text style={styles.nextActionText}>{weather.next_action_vi}</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {/* Routing Fault Alert (if routing fails or is unverified) */}
       {isRoutingUnavailable && (
@@ -117,6 +222,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#FEF2F2",
     borderColor: "#FECACA"
   },
+  weatherCardOutOfWindow: {
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FDE68A"
+  },
   weatherHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -137,6 +246,11 @@ const styles = StyleSheet.create({
   },
   tempText: {
     fontSize: 22,
+    fontWeight: "800",
+    color: tokens.color.primary
+  },
+  tempRangeText: {
+    fontSize: 15,
     fontWeight: "800",
     color: tokens.color.primary
   },

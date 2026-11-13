@@ -27,6 +27,7 @@ import {
   getCategoryLabelVi,
   isPoiImageVerified
 } from "../models/itineraryContracts";
+import { VIOLATION_RULE_NAMES_VI } from "./ViolationBanner";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -305,7 +306,8 @@ export function TimelineSlotCard({
                   isError ? styles.textError : styles.textWarning
                 ]}
               >
-                {isError ? "Lỗi lịch trình:" : "Lưu ý:"}
+                {VIOLATION_RULE_NAMES_VI[violation.rule] ||
+                  (isError ? "Lỗi lịch trình:" : "Lưu ý:")}
               </Text>
             </View>
             <Text style={styles.inlineViolationMessage}>{violation.message}</Text>
