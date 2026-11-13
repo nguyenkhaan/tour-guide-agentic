@@ -1,5 +1,6 @@
 # Lấy POI ứng viên và dự báo từng ngày trong phạm vi skill; thời tiết lỗi thành unavailable.
 from datetime import date, timedelta
+from typing import Literal
 from uuid import UUID
 
 from src.agentic.runtime.dependencies import AgentRuntime
@@ -7,12 +8,19 @@ from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.check_restricted_area.contract import RestrictedAreaOutput
 from src.agentic.tools.get_opening_hours.contract import OpeningHoursOutput
-from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastOutput,
+    is_within_forecast_window,
+    summarize_weather_day,
+    unavailable_weather_day,
+)
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import PoiSummary, SearchPoiOutput
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.planning.contract import WeatherStatus
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
+from src.api.dtos.itinerary import DayWeatherDTO
+from src.services.destination_registry import DestinationRegistry
 
 NODE_NAME = "gather_facts"
 SKILL_NAME = "itinerary-planning"
@@ -28,11 +36,21 @@ def trip_dates(state: PlanningState) -> list[date]:
     return [profile.start_date + timedelta(days=offset) for offset in range(days)]
 
 
-def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, skills: SkillRunner):
+def create_gather_facts_node(
+    runtime: AgentRuntime,
+    tools: AgentToolRegistry,
+    skills: SkillRunner,
+    destinations: DestinationRegistry | None = None,
+):
     async def gather_facts(state: PlanningState) -> dict[str, object]:
         contract = await skills.require(SKILL_NAME, node=NODE_NAME)
         dates = trip_dates(state)
         profile = state["profile"]
+        dest_timezone = (
+            destinations.get(profile.destination_id).timezone
+            if destinations is not None and profile.destination_id
+            else "Asia/Ho_Chi_Minh"
+        )
 
         async def operation(
             skill_event_id: UUID,
@@ -42,6 +60,7 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
             dict[str, str | None],
             dict[date, WeatherForecastOutput],
             dict[date, WeatherStatus],
+            dict[date, DayWeatherDTO],
         ]:
             poi_items: list[PoiSummary] = []
             if profile.interests:
@@ -132,9 +151,10 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
 
             weather: dict[date, WeatherForecastOutput] = {}
             status: dict[date, WeatherStatus] = {}
+            daily_weather: dict[date, DayWeatherDTO] = {}
             for day in dates:
                 try:
-                    weather[day] = WeatherForecastOutput.model_validate(
+                    forecast = WeatherForecastOutput.model_validate(
                         await invoke_tool(
                             runtime,
                             tools,
@@ -144,17 +164,26 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
                             parent_event_id=skill_event_id,
                         )
                     )
+                    weather[day] = forecast
                     status[day] = "available"
+                    daily_weather[day] = summarize_weather_day(forecast)
                 except ToolError as error:
                     if error.code not in WEATHER_UNAVAILABLE_CODES:
                         raise
                     status[day] = "unavailable"
+                    day_status: Literal["out_of_window", "unavailable"] = (
+                        "unavailable"
+                        if is_within_forecast_window(dest_timezone, day)
+                        else "out_of_window"
+                    )
+                    daily_weather[day] = unavailable_weather_day(day, status=day_status)
             return (
                 skill_event_id,
                 tuple(updated_candidates),
                 opening_hours_by_poi,
                 weather,
                 status,
+                daily_weather,
             )
 
         (
@@ -163,6 +192,7 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
             opening_hours_by_poi,
             weather,
             status,
+            daily_weather,
         ) = await skills.run(contract, operation, node=NODE_NAME)
         # Travel legs fetched later in enrich_slots are traced as children of this skill call.
         return {
@@ -171,6 +201,7 @@ def create_gather_facts_node(runtime: AgentRuntime, tools: AgentToolRegistry, sk
             "opening_hours_by_poi": opening_hours_by_poi,
             "weather": weather,
             "weather_status": status,
+            "daily_weather": daily_weather,
         }
 
     return gather_facts

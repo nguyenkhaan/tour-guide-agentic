@@ -1,17 +1,21 @@
 import { useRef, useState } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   Text,
   View
 } from "react-native";
 import {
+  Check,
   Clock,
   Compass,
   ExternalLink,
   Footprints,
+  Layers,
   Minus,
-  Plus
+  Plus,
+  X
 } from "lucide-react-native";
 import type {
   MapLayerFilter,
@@ -22,6 +26,7 @@ import { TripMapCanvas } from "./TripMapCanvas";
 import type { TripMapCanvasHandle } from "./TripMapCanvas.types";
 import { styles } from "./TripMapView.styles";
 import { tokens } from "../../../theme/tokens";
+import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
 
 export interface TripMapViewProps {
   viewModel?: MapViewModel;
@@ -39,6 +44,28 @@ export interface TripMapViewProps {
 
 type MapLayer = "standard" | "satellite" | "traffic";
 
+const MAP_LAYER_OPTIONS: Array<{
+  id: MapLayer;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: "standard",
+    label: "Tiêu chuẩn",
+    desc: "Bản đồ đường phố rõ nét theo lộ trình"
+  },
+  {
+    id: "satellite",
+    label: "Vệ tinh",
+    desc: "Ảnh vệ tinh kết hợp nhãn địa điểm"
+  },
+  {
+    id: "traffic",
+    label: "Giao thông",
+    desc: "Hiển thị tình trạng giao thông trực tiếp"
+  }
+];
+
 export function TripMapView({
   viewModel,
   model,
@@ -53,8 +80,12 @@ export function TripMapView({
   onToggleExpand
 }: TripMapViewProps) {
   const resolvedModel = viewModel ?? model;
+  const usesGoogleMaps = Boolean(GOOGLE_MAPS_API_KEY.trim());
   const [activeLayer, setActiveLayer] = useState<MapLayer>("standard");
+  const [isLayerModalOpen, setIsLayerModalOpen] = useState(false);
+  const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const canvasRef = useRef<TripMapCanvasHandle>(null);
+  const fullscreenCanvasRef = useRef<TripMapCanvasHandle>(null);
 
   if (!resolvedModel) {
     return null;
@@ -70,22 +101,62 @@ export function TripMapView({
     resolvedModel.pins[0];
 
   const handleSelectPinById = (pinId: string) => {
-    const matched = resolvedModel.pins.find((p) => p.pinId === pinId);
+    const matched = resolvedModel.pins.find(
+      (p) => p.pinId === pinId || p.slotId === pinId
+    );
     if (!matched) return;
     canvasRef.current?.focusPin(matched.pinId);
+    fullscreenCanvasRef.current?.focusPin(matched.pinId);
     onSelectPin?.(matched.pinId);
     onSelectSlot?.(matched.slotId);
+    onOpenSlotDetail?.(matched.slotId);
   };
 
   const isInline = variant === "inline";
-  const expandLabel = variant === "fullscreen" ? "Thu gọn bản đồ" : "Mở rộng bản đồ";
+
+  const renderPinStrip = () =>
+    resolvedModel.pins.length > 0 ? (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.pinStripContainer}
+      >
+        {resolvedModel.pins.map((pin) => {
+          const isSelected = activePin?.pinId === pin.pinId;
+          return (
+            <Pressable
+              key={pin.pinId}
+              accessibilityRole="button"
+              accessibilityLabel={`Điểm #${pin.orderNumber}: ${pin.titleVi}`}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => handleSelectPinById(pin.pinId)}
+              style={[
+                styles.pinChip,
+                isSelected && styles.activePinChip,
+                pin.hasErrorViolation && styles.errorPinChip
+              ]}
+            >
+              <View
+                style={[
+                  styles.pinCircle,
+                  isSelected && styles.selectedPinCircle,
+                  pin.hasErrorViolation && styles.errorPinCircle
+                ]}
+              >
+                <Text style={styles.pinNumber}>{pin.orderNumber}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    ) : null;
 
   return (
     <View
       style={[styles.container, isInline && styles.inlineContainer]}
       testID="trip-map-view"
     >
-      {/* Controls Row: Day Pills & Layer Toggle */}
+      {/* Controls Row: Day Pills & Compact Layer Picker */}
       <View style={styles.controlsRow}>
         {onSelectDay && resolvedModel.availableDays.length > 1 ? (
           <View style={styles.layerToggleRow}>
@@ -116,42 +187,20 @@ export function TripMapView({
               );
             })}
           </View>
-        ) : null}
+        ) : (
+          <View />
+        )}
 
-        {/* Layer toggle chips */}
-        <View style={styles.layerToggleRow}>
-          {(
-            [
-              { id: "standard", label: "Tiêu chuẩn" },
-              { id: "satellite", label: "Vệ tinh" },
-              { id: "traffic", label: "Giao thông" }
-            ] satisfies Array<{ id: MapLayer; label: string }>
-          ).map((layerOpt) => {
-            const isActive = activeLayer === layerOpt.id;
-            return (
-              <Pressable
-                key={layerOpt.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isActive }}
-                hitSlop={8}
-                onPress={() => setActiveLayer(layerOpt.id)}
-                style={[
-                  styles.layerChip,
-                  isActive && styles.activeLayerChip
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.layerChipText,
-                    isActive && styles.activeLayerChipText
-                  ]}
-                >
-                  {layerOpt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Pressable
+          testID="map-layer-picker-btn"
+          accessibilityRole="button"
+          accessibilityLabel="Chọn lớp bản đồ"
+          onPress={() => setIsLayerModalOpen(true)}
+          style={styles.layerPickerBtn}
+        >
+          <Layers size={16} color={tokens.color.primary} />
+          <Text style={styles.layerPickerBtnText}>Lớp bản đồ</Text>
+        </Pressable>
       </View>
 
       {/* Unverified Coordinates Callout Strip */}
@@ -166,7 +215,7 @@ export function TripMapView({
         </View>
       ) : null}
 
-      {/* Real OpenStreetMap Interactive Canvas + Floating Controls */}
+      {/* Interactive map canvas + floating controls */}
       <View style={styles.canvasFrame}>
         <TripMapCanvas
           ref={canvasRef}
@@ -210,58 +259,25 @@ export function TripMapView({
             <Compass size={18} color="#171B30" />
           </Pressable>
 
-          {onToggleExpand ? (
-            <Pressable
-              testID="map-expand-button"
-              accessibilityRole="button"
-              accessibilityLabel={expandLabel}
-              onPress={onToggleExpand}
-              style={[styles.mapControlBtn, styles.expandFloatingBtn]}
-            >
-              <ExternalLink size={17} color={tokens.color.primary} />
-            </Pressable>
-          ) : null}
+          <Pressable
+            testID="map-expand-button"
+            accessibilityRole="button"
+            accessibilityLabel="Mở rộng bản đồ"
+            onPress={() => {
+              setIsFullscreenOpen(true);
+              onToggleExpand?.();
+            }}
+            style={[styles.mapControlBtn, styles.expandFloatingBtn]}
+          >
+            <ExternalLink size={17} color={tokens.color.primary} />
+          </Pressable>
         </View>
       </View>
 
       {/* Accessible Quick-Select Pin Strip (Verified Stops Only) */}
-      {resolvedModel.pins.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pinStripContainer}
-        >
-          {resolvedModel.pins.map((pin) => {
-            const isSelected = activePin?.pinId === pin.pinId;
-            return (
-              <Pressable
-                key={pin.pinId}
-                accessibilityRole="button"
-                accessibilityLabel={`Điểm #${pin.orderNumber}: ${pin.titleVi}`}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => handleSelectPinById(pin.pinId)}
-                style={[
-                  styles.pinChip,
-                  isSelected && styles.activePinChip,
-                  pin.hasErrorViolation && styles.errorPinChip
-                ]}
-              >
-                <View
-                  style={[
-                    styles.pinCircle,
-                    isSelected && styles.selectedPinCircle,
-                    pin.hasErrorViolation && styles.errorPinCircle
-                  ]}
-                >
-                  <Text style={styles.pinNumber}>{pin.orderNumber}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
+      {renderPinStrip()}
 
-      {/* Selected Stop Card (Full in fullscreen/standalone, Compact chip in inline) */}
+      {/* Selected Stop Card (Full in standalone, Compact chip in inline) */}
       {activePin ? (
         isInline ? (
           <View style={styles.inlineSelectedChip}>
@@ -377,12 +393,160 @@ export function TripMapView({
         )
       ) : null}
 
-      {/* Mandatory Attribution Footer */}
-      <View style={styles.attributionFooter}>
-        <Text style={styles.attributionText} testID="map-attribution-text">
-          {`${resolvedModel.attribution.tiles} · ${resolvedModel.attribution.routing}`}
-        </Text>
-      </View>
+      {/* Map Layer Picker Modal */}
+      {isLayerModalOpen ? (
+        <Modal
+          animationType="none"
+          transparent
+          visible
+          onRequestClose={() => setIsLayerModalOpen(false)}
+        >
+          <View style={styles.modalOverlay} testID="map-layer-modal">
+            <Pressable
+              style={styles.modalBackdrop}
+              onPress={() => setIsLayerModalOpen(false)}
+            />
+            <View style={styles.layerSheet}>
+              <View style={styles.layerSheetHeader}>
+                <Text style={styles.layerSheetTitle}>Chọn kiểu bản đồ</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đóng chọn lớp bản đồ"
+                  onPress={() => setIsLayerModalOpen(false)}
+                  style={styles.layerCloseBtn}
+                >
+                  <X size={18} color="#171B30" />
+                </Pressable>
+              </View>
+
+              {MAP_LAYER_OPTIONS.map((layerOpt) => {
+                const isSelected = activeLayer === layerOpt.id;
+                const isDisabled = layerOpt.id === "traffic" && !usesGoogleMaps;
+                const description = isDisabled
+                  ? "Không khả dụng với bản đồ OpenStreetMap"
+                  : layerOpt.id === "satellite" && !usesGoogleMaps
+                    ? "Ảnh vệ tinh Esri World Imagery"
+                    : layerOpt.desc;
+                return (
+                  <Pressable
+                    key={layerOpt.id}
+                    testID={`map-layer-option-${layerOpt.id}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected, disabled: isDisabled }}
+                    disabled={isDisabled}
+                    onPress={() => {
+                      setActiveLayer(layerOpt.id);
+                      setIsLayerModalOpen(false);
+                    }}
+                    style={[
+                      styles.layerOptionBtn,
+                      isDisabled && styles.layerOptionDisabled,
+                      isSelected && styles.layerOptionBtnActive
+                    ]}
+                  >
+                    <View style={styles.layerOptionTextCol}>
+                      <Text
+                        style={[
+                          styles.layerOptionTitle,
+                          isSelected && styles.layerOptionTitleActive
+                        ]}
+                      >
+                        {layerOpt.label}
+                      </Text>
+                      <Text style={styles.layerOptionDesc}>{description}</Text>
+                    </View>
+                    {isSelected ? (
+                      <Check size={18} color={tokens.color.primary} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+
+      {/* Near-Fullscreen Map Modal */}
+      {isFullscreenOpen ? (
+        <Modal
+          animationType="none"
+          transparent={false}
+          visible
+          onRequestClose={() => setIsFullscreenOpen(false)}
+        >
+          <View style={styles.fullscreenOverlay} testID="map-fullscreen-modal">
+            <View style={styles.fullscreenCard}>
+              <View style={styles.fullscreenHeader}>
+                <Text style={styles.fullscreenTitle} numberOfLines={1}>
+                  Bản đồ {resolvedModel.destinationNameVi} · {resolvedModel.activeDateLabel}
+                </Text>
+                <View style={styles.fullscreenHeaderActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Đổi lớp bản đồ"
+                    onPress={() => setIsLayerModalOpen(true)}
+                    style={styles.layerPickerBtn}
+                  >
+                    <Layers size={16} color={tokens.color.primary} />
+                    <Text style={styles.layerPickerBtnText}>Lớp</Text>
+                  </Pressable>
+
+                  <Pressable
+                    testID="map-collapse-button"
+                    accessibilityRole="button"
+                    accessibilityLabel="Thu gọn bản đồ"
+                    onPress={() => setIsFullscreenOpen(false)}
+                    style={styles.collapseBtn}
+                  >
+                    <X size={20} color="#171B30" />
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={[styles.canvasFrame, styles.fullscreenCanvasFrame]}>
+                <TripMapCanvas
+                  ref={fullscreenCanvasRef}
+                  model={resolvedModel}
+                  selectedPinId={activePin?.pinId ?? null}
+                  activeLayer={activeLayer satisfies MapLayerFilter}
+                  onSelectPin={handleSelectPinById}
+                  variant="fullscreen"
+                  testID="trip-map-fullscreen-canvas"
+                />
+
+                <View style={styles.floatingControlsCol}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Phóng to bản đồ"
+                    onPress={() => fullscreenCanvasRef.current?.zoomIn()}
+                    style={styles.mapControlBtn}
+                  >
+                    <Plus size={18} color="#171B30" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Thu nhỏ bản đồ"
+                    onPress={() => fullscreenCanvasRef.current?.zoomOut()}
+                    style={styles.mapControlBtn}
+                  >
+                    <Minus size={18} color="#171B30" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Căn giữa toàn bộ điểm dừng"
+                    onPress={() => fullscreenCanvasRef.current?.fitBounds()}
+                    style={styles.mapControlBtn}
+                  >
+                    <Compass size={18} color="#171B30" />
+                  </Pressable>
+                </View>
+              </View>
+
+              {renderPinStrip()}
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </View>
   );
 }

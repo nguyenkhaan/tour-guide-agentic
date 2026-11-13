@@ -229,6 +229,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/destinations/{destination_id}/route-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Destination Route Paths */
+        post: operations["post_destination_route_paths_api_destinations__destination_id__route_paths_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/destinations/{destination_id}/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Destination Weather */
+        get: operations["get_destination_weather_api_destinations__destination_id__weather_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health/liveness": {
         parameters: {
             query?: never;
@@ -613,6 +647,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/itinerary/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Itinerary Run
+         * @description Start an asynchronous UC-02 itinerary planning run and return its pollable status.
+         */
+        post: operations["start_itinerary_run_api_trips__trip_id__itinerary_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Itinerary Run
+         * @description Poll the live stage, round, and completion result of an owned itinerary planning run.
+         */
+        get: operations["get_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Itinerary Run
+         * @description Cancel an owned itinerary planning run cleanly without persisting partial state.
+         */
+        post: operations["cancel_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/profile": {
         parameters: {
             query?: never;
@@ -978,6 +1072,36 @@ export interface components {
             day_number: number;
             /** Slots */
             slots: components["schemas"]["SlotDTO"][];
+            weather?: components["schemas"]["DayWeatherDTO"] | null;
+        };
+        /** DayWeatherDTO */
+        DayWeatherDTO: {
+            /** Condition En */
+            condition_en?: string | null;
+            /** Condition Vi */
+            condition_vi?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fetched At */
+            fetched_at?: string | null;
+            /** Precipitation Mm */
+            precipitation_mm?: number | null;
+            /** Source */
+            source?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "unavailable" | "out_of_window";
+            /** Temp Max C */
+            temp_max_c?: number | null;
+            /** Temp Min C */
+            temp_min_c?: number | null;
+            /** Weather Code */
+            weather_code?: number | null;
         };
         /** DestinationBounds */
         DestinationBounds: {
@@ -1072,6 +1196,66 @@ export interface components {
             /** Verified At */
             verified_at: string;
         };
+        /** DestinationRouteLegRequest */
+        DestinationRouteLegRequest: {
+            /** From Poi Id */
+            from_poi_id: string;
+            /**
+             * Mode
+             * @default walking
+             * @enum {string}
+             */
+            mode: "walking" | "driving";
+            /** To Poi Id */
+            to_poi_id: string;
+        };
+        /** DestinationRoutePathItem */
+        DestinationRoutePathItem: {
+            /** Calculated At */
+            calculated_at?: string | null;
+            /** Distance M */
+            distance_m?: number | null;
+            /** From Poi Id */
+            from_poi_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walking" | "driving";
+            /**
+             * Path Status
+             * @enum {string}
+             */
+            path_status: "verified" | "unavailable";
+            /** Route Coordinates */
+            route_coordinates?: [
+                number,
+                number
+            ][] | null;
+            /**
+             * Source
+             * @default openrouteservice
+             */
+            source: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** To Poi Id */
+            to_poi_id: string;
+            /** Travel Minutes */
+            travel_minutes?: number | null;
+        };
+        /** DestinationRoutePathsRequest */
+        DestinationRoutePathsRequest: {
+            /** Legs */
+            legs: components["schemas"]["DestinationRouteLegRequest"][];
+        };
+        /** DestinationRoutePathsResponse */
+        DestinationRoutePathsResponse: {
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["DestinationRoutePathItem"][];
+        };
         /** DestinationSummary */
         DestinationSummary: {
             /** Data Version */
@@ -1084,6 +1268,12 @@ export interface components {
             name_vi: string;
             /** Timezone */
             timezone: string;
+        };
+        /** DestinationWeatherResponse */
+        DestinationWeatherResponse: {
+            /** Destination Id */
+            destination_id: string;
+            weather: components["schemas"]["DayWeatherDTO"];
         };
         /** ErrorEnvelope */
         ErrorEnvelope: {
@@ -1116,6 +1306,10 @@ export interface components {
          * @description Planner output for mobile; never carries user_id or raw trip state.
          */
         ItineraryResponse: {
+            /** Daily Weather */
+            daily_weather?: {
+                [key: string]: components["schemas"]["DayWeatherDTO"];
+            };
             /** Destination Id */
             destination_id: string;
             itinerary: components["schemas"]["ItineraryDTO"];
@@ -1149,6 +1343,63 @@ export interface components {
             weather_status: {
                 [key: string]: "available" | "unavailable";
             };
+        };
+        /** ItineraryRunStatusResponse */
+        ItineraryRunStatusResponse: {
+            /** Current Step */
+            current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft") | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Error Detail */
+            error_detail?: string | null;
+            result?: components["schemas"]["ItineraryResponse"] | null;
+            /**
+             * Round
+             * @default 1
+             */
+            round: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "cancelled";
+            /** Steps */
+            steps: components["schemas"]["ItineraryRunStepStatus"][];
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ItineraryRunStepStatus */
+        ItineraryRunStepStatus: {
+            /** Round */
+            round: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "completed" | "failed";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** LivenessResponse */
         LivenessResponse: {
@@ -1581,6 +1832,8 @@ export interface components {
              * Format: time
              */
             start_time: string;
+            /** Travel Distance M From Prev */
+            travel_distance_m_from_prev?: number | null;
             /**
              * Travel Minutes From Prev
              * @default 0
@@ -3180,6 +3433,110 @@ export interface operations {
                 };
             };
             /** @description Destination catalog or database is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    post_destination_route_paths_api_destinations__destination_id__route_paths_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationRoutePathsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationRoutePathsResponse"];
+                };
+            };
+            /** @description Destination not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid POI or route leg */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_destination_weather_api_destinations__destination_id__weather_get: {
+        parameters: {
+            query?: {
+                target_date?: string | null;
+            };
+            header?: never;
+            path: {
+                destination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationWeatherResponse"];
+                };
+            };
+            /** @description Destination not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4906,6 +5263,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_itinerary_run_api_trips__trip_id__itinerary_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryRunStatusResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryRunStatusResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryRunStatusResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Database, authentication or agent service is unavailable */

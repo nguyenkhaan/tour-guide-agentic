@@ -14,4 +14,5 @@ export interface TripMapCanvasProps {
   onSelectPin: (pinId: string) => void;
   variant: "inline" | "fullscreen";
   testID?: string;
+  googleMapsApiKey?: string;
 }

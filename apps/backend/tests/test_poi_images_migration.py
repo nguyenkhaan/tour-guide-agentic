@@ -5,8 +5,6 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-from src.models.poi_images import PoiImageModel as DirectPoiImageModel
-
 from src.core.migrations import (
     MigrationRunner,
     discover_migrations,
@@ -14,6 +12,7 @@ from src.core.migrations import (
 )
 from src.models import Base, PoiImageModel, PoiImageStatus
 from src.models.base_model import PoiImageStatus as BasePoiImageStatus
+from src.models.poi_images import PoiImageModel as DirectPoiImageModel
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 UP_PATH = MIGRATIONS_DIR / "0008_poi_images.sql"

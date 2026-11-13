@@ -9,13 +9,17 @@ from pydantic import ValidationError
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput
+from src.agentic.tools.get_weather_forecast.contract import (
+    summarize_weather_day,
+    unavailable_weather_day,
+)
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.planning.contract import DAY_END, DAY_START
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
-from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO, TravelMode
+from src.api.dtos.itinerary import DayPlanDTO, DayWeatherDTO, ItineraryDTO, SlotDTO, TravelMode
 from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
 
@@ -106,6 +110,8 @@ def create_enrich_slots_node(
         profile = state["profile"]
         candidates = {item.poi_id: item for item in state.get("candidates") or ()}
         opening_hours_by_poi = state.get("opening_hours_by_poi") or {}
+        daily_weather = state.get("daily_weather") or {}
+        raw_weather = state.get("weather") or {}
         dates = trip_dates(state)
         mode = travel_mode(profile)
         zone = ZoneInfo(destinations.get(profile.destination_id or "").timezone)
@@ -194,6 +200,9 @@ def create_enrich_slots_node(
                             if travel is not None and mode == "foot-walking"
                             else None
                         ),
+                        travel_distance_m_from_prev=(
+                            round(travel.distance_meters) if travel is not None else None
+                        ),
                         cost_vnd=cost,
                         cost_source=POI_CATALOG_SOURCE if cost_known else None,
                         price_status="verified" if cost_known else "unverified",
@@ -204,11 +213,20 @@ def create_enrich_slots_node(
                     )
                 )
                 previous = poi
+            day_weather: DayWeatherDTO | None = daily_weather.get(day_date)
+            if day_weather is None:
+                forecast = raw_weather.get(day_date)
+                day_weather = (
+                    summarize_weather_day(forecast)
+                    if forecast is not None
+                    else unavailable_weather_day(day_date)
+                )
             days.append(
                 DayPlanDTO(
                     day_number=draft_day.day_number,
                     date=day_date,
                     slots=tuple(slots),
+                    weather=day_weather,
                 )
             )
         itinerary = ItineraryDTO(

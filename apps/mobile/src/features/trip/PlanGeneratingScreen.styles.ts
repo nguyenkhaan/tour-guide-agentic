@@ -25,6 +25,17 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     padding: tokens.spacing.lg
   },
+  roundBadge: {
+    backgroundColor: tokens.color.primarySoft,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4
+  },
+  roundBadgeText: {
+    color: tokens.color.primary,
+    fontSize: 12,
+    fontWeight: "700"
+  },
   stageText: {
     color: tokens.color.text,
     fontSize: 14,
@@ -47,7 +58,7 @@ export const styles = StyleSheet.create({
     borderColor: tokens.color.border,
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
-    gap: 8,
+    gap: 10,
     padding: tokens.spacing.md
   },
   stageRow: {
@@ -60,11 +71,35 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13
   },
+  stageLabelActive: {
+    fontWeight: "700"
+  },
+  stageLabelDone: {
+    color: tokens.color.success
+  },
+  stageLabelFailed: {
+    color: tokens.color.danger,
+    fontWeight: "700"
+  },
+  stageStatusPill: {
+    color: tokens.color.muted,
+    fontSize: 11,
+    fontWeight: "600"
+  },
   stageDot: {
-    backgroundColor: tokens.color.primary,
-    borderRadius: 4,
-    height: 8,
-    width: 8
+    backgroundColor: tokens.color.border,
+    borderRadius: 5,
+    height: 10,
+    width: 10
+  },
+  stageDotRunning: {
+    backgroundColor: tokens.color.primary
+  },
+  stageDotCompleted: {
+    backgroundColor: tokens.color.success
+  },
+  stageDotFailed: {
+    backgroundColor: tokens.color.danger
   },
   destinationCard: {
     backgroundColor: "#F0F4FF",

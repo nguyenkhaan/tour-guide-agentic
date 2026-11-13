@@ -6,6 +6,8 @@ import { asApiClientError, type ApiClientError } from "../../api/client/errors";
 import { useAuth } from "../auth/AuthContext";
 import { describeTrip, selectedTripDates } from "./tripRequest";
 
+import type { ProfileTravelDefaults } from "./tripProfileDefaults";
+
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
 type Interest = NonNullable<components["schemas"]["TripProfile"]["interests"]>[number];
@@ -48,6 +50,7 @@ type TripDraftContextValue = {
   retryRequest(): Promise<boolean>;
   draft: TripDraft;
   resetForDestination: (destination: DestinationSummary) => void;
+  applyProfileDefaults: (destination: DestinationSummary, defaults: ProfileTravelDefaults) => void;
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
 };
 
@@ -131,6 +134,10 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       submitAnswer: () => submit("answer"),
       retryRequest: () => submit(lastAction.current),
       resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
+      applyProfileDefaults: (destination, defaults) => {
+        generation.current += 1; revision.current += 1; setDirty(true); setError(null); sessionId.current = null;
+        setDraft({ ...emptyDraft, destination, ...defaults, interests: [...defaults.interests], customInterests: [...defaults.customInterests], childAges: resizeAges(defaults.childAges, defaults.children) });
+      },
       updateDraft: (update) => {
         if (Object.keys(update).some((key) => !["additionalAnswer", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
         if (update.trip) setDirty(false);

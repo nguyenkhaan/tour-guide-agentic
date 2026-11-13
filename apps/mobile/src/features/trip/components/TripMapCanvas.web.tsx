@@ -7,7 +7,8 @@ import {
   useRef
 } from "react";
 import { StyleSheet, View } from "react-native";
-import { buildOsmMapHtml } from "./mapHtmlBuilder";
+import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
+import { buildTripMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
   TripMapCanvasProps
@@ -21,25 +22,39 @@ type MapBridgeCommand =
 
 export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>(
   function TripMapCanvas(
-    { model, selectedPinId, activeLayer, onSelectPin, variant, testID },
+    { model, selectedPinId, activeLayer, onSelectPin, variant, testID, googleMapsApiKey },
     ref
   ) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const initialPinRef = useRef<string | null>(selectedPinId);
+    const latestSelectedPinRef = useRef<string | null>(selectedPinId);
+    latestSelectedPinRef.current = selectedPinId;
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
-    }, [model, activeLayer]);
+      return buildTripMapHtml(
+        model,
+        latestSelectedPinRef.current,
+        activeLayer,
+        googleMapsApiKey ?? GOOGLE_MAPS_API_KEY
+      );
+    }, [model, activeLayer, googleMapsApiKey]);
 
     const postCommand = useCallback((cmd: MapBridgeCommand) => {
       iframeRef.current?.contentWindow?.postMessage(JSON.stringify(cmd), "*");
     }, []);
 
+    const handleIframeLoad = useCallback(() => {
+      if (latestSelectedPinRef.current) {
+        postCommand({ type: "SELECT_PIN", pinId: latestSelectedPinRef.current });
+      }
+    }, [postCommand]);
+
     useEffect(() => {
-      if (selectedPinId && selectedPinId !== prevSelectedPinRef.current) {
+      if (selectedPinId !== prevSelectedPinRef.current) {
         prevSelectedPinRef.current = selectedPinId;
-        postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        if (selectedPinId) {
+          postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        }
       }
     }, [selectedPinId, postCommand]);
 
@@ -77,11 +92,17 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
             parsed !== null &&
             typeof parsed === "object" &&
             "type" in parsed &&
-            parsed.type === "PIN_SELECTED" &&
-            "pinId" in parsed &&
-            typeof parsed.pinId === "string"
+            parsed.type === "PIN_SELECTED"
           ) {
-            onSelectPin(parsed.pinId);
+            const targetPinId =
+              "pinId" in parsed && typeof parsed.pinId === "string"
+                ? parsed.pinId
+                : "slotId" in parsed && typeof parsed.slotId === "string"
+                  ? parsed.slotId
+                  : null;
+            if (targetPinId) {
+              onSelectPin(targetPinId);
+            }
           }
         } catch {
           // Ignore malformed iframe messages
@@ -107,7 +128,9 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           ref={iframeRef}
           title={`Bản đồ ${model.destinationNameVi}`}
           srcDoc={html}
-          sandbox="allow-scripts"
+          onLoad={handleIframeLoad}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="strict-origin-when-cross-origin"
           style={{
             width: "100%",
             height: "100%",
@@ -131,6 +154,7 @@ const styles = StyleSheet.create({
     height: 232
   },
   fullscreenContainer: {
-    height: 400
+    flex: 1,
+    minHeight: 400
   }
 });

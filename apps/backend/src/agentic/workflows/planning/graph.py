@@ -1,4 +1,6 @@
 # Biên dịch planner graph load_skill → gather_facts → draft → enrich → validate, sửa tối đa bốn vòng.
+import inspect
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 from time import perf_counter
@@ -18,13 +20,49 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
-from src.agentic.workflows.planning.contract import MAX_PLANNER_ROUNDS, PlannerDraft, PlanningResult
+from src.agentic.workflows.planning.contract import (
+    MAX_PLANNER_ROUNDS,
+    PlannerDraft,
+    PlanningResult,
+    ProgressCallback,
+)
 from src.agentic.workflows.planning.nodes.draft_itinerary import create_draft_itinerary_node
 from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slots_node
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
+from src.api.dtos.itinerary import ItineraryProgressEvent, ProgressStage, ProgressStatus
 from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
+
+_progress_callback_var: ContextVar[ProgressCallback | None] = ContextVar(
+    "planner_progress_callback", default=None
+)
+_PROGRESS_STAGE_MAP: dict[str, ProgressStage] = {
+    "gather_facts": "gather_facts",
+    "draft_itinerary": "draft_itinerary",
+    "enrich_slots": "enrich_slots",
+    "validate_draft": "validate_draft",
+}
+
+
+async def _emit_progress(
+    stage: ProgressStage,
+    round_num: int,
+    status: ProgressStatus,
+    destination_id: str,
+) -> None:
+    callback = _progress_callback_var.get()
+    if callback is None:
+        return
+    event = ItineraryProgressEvent(
+        stage=stage,
+        round=max(0, min(round_num, MAX_PLANNER_ROUNDS)),
+        status=status,
+        destination_id=destination_id,
+    )
+    maybe = callback(event)
+    if inspect.isawaitable(maybe):
+        await maybe
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +90,7 @@ class PlannerAgent:
         profile: TripProfile,
         *,
         trip_id: UUID,
+        progress_callback: ProgressCallback | None = None,
         feedback: list[str] | None = None,
         previous_draft: PlannerDraft | None = None,
     ) -> PlanningResult:
@@ -60,15 +99,19 @@ class PlannerAgent:
             or profile.destination_id != self._runtime.context.destination_id
         ):
             raise ToolError("conflict", "planner")
-        state = await self._graph.ainvoke(
-            {
-                "profile": profile,
-                "trip_id": trip_id,
-                "round": 0,
-                "feedback": feedback or [],
-                "draft": previous_draft,
-            }
-        )
+        token = _progress_callback_var.set(progress_callback)
+        try:
+            state = await self._graph.ainvoke(
+                {
+                    "profile": profile,
+                    "trip_id": trip_id,
+                    "round": 0,
+                    "feedback": feedback or [],
+                    "draft": previous_draft,
+                }
+            )
+        finally:
+            _progress_callback_var.reset(token)
         best = state.get("best")
         if best is None:
             raise ToolError("invalid_data", "planner")
@@ -78,6 +121,7 @@ class PlannerAgent:
             validation=validation,
             planner_rounds=state["round"],
             weather_status=state["weather_status"],
+            daily_weather=state.get("daily_weather") or {},
             skill_version=state["skill_version"],
         )
 
@@ -94,9 +138,20 @@ def build_planner_agent(
     def traced(name: str, operation: Any) -> Any:
         async def invoke(state: PlanningState) -> dict[str, object]:
             started = perf_counter()
+            dest_id = state["profile"].destination_id or runtime.context.destination_id or ""
+            running_round = (
+                min(state["round"] + 1, MAX_PLANNER_ROUNDS)
+                if name == "draft_itinerary"
+                else state["round"]
+            )
+            stage = _PROGRESS_STAGE_MAP.get(name)
+            if stage is not None:
+                await _emit_progress(stage, running_round, "running", dest_id)
             try:
                 result = await operation(state)
             except ToolError as error:
+                if stage is not None:
+                    await _emit_progress(stage, running_round, "failed", dest_id)
                 await runtime.trace.record(
                     node=name,
                     event_type="workflow_step",
@@ -105,6 +160,13 @@ def build_planner_agent(
                     metadata={"action": "node", "code": error.code},
                 )
                 raise
+            completed_round = (
+                result["round"]
+                if isinstance(result, dict) and isinstance(result.get("round"), int)
+                else running_round
+            )
+            if stage is not None:
+                await _emit_progress(stage, completed_round, "completed", dest_id)
             await runtime.trace.record(
                 node=name,
                 event_type="workflow_step",
@@ -122,7 +184,8 @@ def build_planner_agent(
         traced("load_skill", lambda state: load_skill({"skill_name": SKILL_NAME})),
     )
     graph.add_node(
-        "gather_facts", traced("gather_facts", create_gather_facts_node(runtime, tools, runner))
+        "gather_facts",
+        traced("gather_facts", create_gather_facts_node(runtime, tools, runner, destinations)),
     )
     graph.add_node(
         "draft_itinerary", traced("draft_itinerary", create_draft_itinerary_node(runtime))

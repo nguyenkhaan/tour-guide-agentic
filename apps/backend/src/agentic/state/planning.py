@@ -6,7 +6,7 @@ from uuid import UUID
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.workflows.planning.contract import PlannerDraft, WeatherStatus
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+from src.api.dtos.itinerary import DayWeatherDTO, ItineraryDTO, ValidationResult
 from src.api.dtos.trip_profile import TripProfile
 
 
@@ -21,6 +21,7 @@ class PlanningState(TypedDict):
     opening_hours_by_poi: NotRequired[dict[str, str | None]]
     weather: NotRequired[dict[date, WeatherForecastOutput]]
     weather_status: NotRequired[dict[date, WeatherStatus]]
+    daily_weather: NotRequired[dict[date, DayWeatherDTO]]
     draft: NotRequired[PlannerDraft | None]
     itinerary: NotRequired[ItineraryDTO | None]
     validation: NotRequired[ValidationResult | None]

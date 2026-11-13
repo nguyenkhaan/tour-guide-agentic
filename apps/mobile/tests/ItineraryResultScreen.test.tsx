@@ -1,5 +1,5 @@
 import React from "react";
-import { Dimensions, Image, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Dimensions, Image, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -216,11 +216,12 @@ describe("AC 2: Data Truthfulness — Verified vs 0 VNĐ vs null Costs & Incompl
 });
 
 describe("AC 3: Transit Pills & Unverified Opening Hours", () => {
-  it("renders transit pills with duration and route info between consecutive slots", () => {
+  it("renders transit pills with duration between consecutive slots and no OSM/ORS attribution", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     expect(screen.getAllByText(/phút/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/openrouteservice/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/OpenStreetMap contributors/i)).toBeNull();
+    expect(screen.queryByText(/Định tuyến:\s*openrouteservice/i)).toBeNull();
   });
 
   it("renders 'Giờ mở cửa: Chưa xác minh' when opening hours are unverified", () => {
@@ -274,17 +275,19 @@ describe("AC 5: Tool Fault Handling (Routing Unknown & Weather Unavailable)", ()
   });
 });
 
-describe("AC 6: Map Toggle, Route Map View & POI Detail Modal", () => {
-  it("switches to map view when 'Bản đồ' tab is pressed", () => {
+describe("AC 6: Unified Map + Timeline View, Layer Modal & POI Detail Modal", () => {
+  it("renders unified map and timeline without separate map tab, and opens map layer modal", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
-    const mapTab = screen.getByRole("button", { name: "Xem Bản đồ" });
-    fireEvent.press(mapTab);
+    expect(screen.queryByTestId("tab-map")).toBeNull();
+    expect(screen.queryByTestId("tab-timeline")).toBeNull();
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
 
-    expect(
-      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
-    ).toBeTruthy();
+    fireEvent.press(screen.getByTestId("map-layer-picker-btn"));
+    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
     expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
+    expect(screen.getByText("Vệ tinh")).toBeTruthy();
+    expect(screen.getByText("Giao thông")).toBeTruthy();
   });
 
   it("opens and closes POI detail sheet (PLAN-03)", () => {
@@ -303,36 +306,51 @@ describe("AC 6: Map Toggle, Route Map View & POI Detail Modal", () => {
   });
 });
 
-describe("AC 7: Scenario Switcher Modal & AsyncState Error States", () => {
-  it("opens scenario switcher modal and allows selecting different scenarios", () => {
+describe("AC 7: Clean Production Screen (No Dev Switcher) & AsyncState Error States", () => {
+  it("never renders dev-only scenario switcher button", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
-    const scenarioBtn = screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" });
-    fireEvent.press(scenarioBtn);
-
-    expect(screen.getByText("Chọn kịch bản kiểm thử (Issue #41)")).toBeTruthy();
-
-    const weatherItem = screen.getByRole("button", {
-      name: "Chọn kịch bản Lỗi thời tiết (Weather)"
-    });
-    fireEvent.press(weatherItem);
-
-    expect(screen.getByText("Không có dự báo thời tiết")).toBeTruthy();
+    expect(screen.queryByTestId("scenario-switcher-button")).toBeNull();
+    expect(screen.queryByTestId("scenario-modal")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chọn kịch bản kiểm thử" })).toBeNull();
   });
 
-  it("handles AsyncState error triggers from modal", () => {
-    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+  it("handles AsyncState 503 error and retry when getTrip fails", async () => {
+    const getTrip = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiClientError("unavailable", "Hệ thống cơ sở dữ liệu địa điểm hoặc AI planner đang bảo trì.", 503)
+      )
+      .mockResolvedValueOnce({
+        trip_id: "trip-retry-1",
+        destination_id: "da-lat",
+        version: 2,
+        status: "planned",
+        planner_rounds: 2,
+        created_at: "2026-11-15T00:00:00Z",
+        expires_at: "2026-11-20T00:00:00Z",
+        start_date: "2026-11-15",
+        end_date: "2026-11-17",
+        requested_destination: "Đà Lạt",
+        profile: { budget_vnd: 250000, pace: "moderate" },
+        weather_status: { "2026-11-15": "available" },
+        itinerary: validFixture.itinerary,
+        title: "Chuyến đi Đà Lạt",
+        updated_at: "2026-11-15T00:00:00Z",
+        validation: validFixture.validation
+      } as TripResponse);
 
-    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" }));
-    fireEvent.press(screen.getByRole("button", { name: "Trạng thái Lỗi 503 (Unavailable)" }));
+    renderUnseededItineraryScreen(
+      {
+        trip: { trip_id: "trip-retry-1", version: 2, destination_id: "da-lat", status: "planned" } as TripProfileResponse,
+        itinerary: null
+      },
+      createMockTripApi({ getTrip })
+    );
 
-    expect(screen.getByText("Dịch vụ không khả dụng (503)")).toBeTruthy();
-    expect(
-      screen.getByText("Hệ thống cơ sở dữ liệu địa điểm hoặc AI planner đang bảo trì.")
-    ).toBeTruthy();
-
+    await waitFor(() => expect(screen.getByText("Dịch vụ không khả dụng (503)")).toBeTruthy());
     fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
-    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Đà Lạt")).toBeTruthy());
   });
 });
 
@@ -356,33 +374,27 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
     expect(screen.getByTestId("cost-summary-card")).toBeTruthy();
   });
 
-  it("exposes documented testID anchors", () => {
+  it("exposes documented Phase 3 testID anchors and omits removed tab/dev anchors", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
 
     for (const id of [
       "itinerary-result-screen",
-      "tab-timeline",
-      "tab-map",
       "day-selector-tabs",
       "cost-summary-card",
       "weather-and-tool-banner",
       "violation-banner",
-      "scenario-switcher-button"
+      "trip-map-view"
     ]) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
+    expect(screen.queryByTestId("tab-timeline")).toBeNull();
+    expect(screen.queryByTestId("tab-map")).toBeNull();
+    expect(screen.queryByTestId("scenario-switcher-button")).toBeNull();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.press(screen.getByTestId("tab-map"));
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
-
-    fireEvent.press(screen.getByTestId("tab-timeline"));
     fireEvent.press(screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" }));
     expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Đóng chi tiết địa điểm" }));
-
-    fireEvent.press(screen.getByTestId("scenario-switcher-button"));
-    expect(screen.getByTestId("scenario-modal")).toBeTruthy();
   });
 
   it("does not invent 22°C, Nắng nhẹ, 75%, or 0 mm when weather_status only reports available", () => {
@@ -446,18 +458,16 @@ function renderUnseededItineraryScreen(initialDraft: Partial<TripDraft>, customA
 }
 
 describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake dates, and activeDayNumber sync", () => {
-  it("renders EmptyState when draft.itinerary is null and no tripId exists, and allows opening scenario modal", () => {
+  it("renders EmptyState when draft.itinerary is null and no tripId exists", () => {
     const { navigation } = renderUnseededItineraryScreen({ itinerary: null, trip: null });
 
     expect(screen.getByText("Chưa có lịch trình")).toBeTruthy();
     expect(screen.getByText("Chưa có lịch trình nào được tạo cho chuyến đi này.")).toBeTruthy();
     expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.queryByTestId("scenario-modal")).toBeNull();
 
     fireEvent.press(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
     expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
-
-    fireEvent.press(screen.getByRole("button", { name: "Xem kịch bản mẫu" }));
-    expect(screen.getByTestId("scenario-modal")).toBeTruthy();
   });
 
   it("hydrates itinerary on mount via tripApi.getTrip(tripId) when draft.itinerary is null", async () => {
@@ -647,7 +657,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     };
 
     const transitView = render(<TransitPill slot={slotWithoutDates} />);
-    expect(transitView.getByText("(openrouteservice)")).toBeTruthy();
+    expect(transitView.getByText(/15 phút/)).toBeTruthy();
     expect(transitView.queryByText(/01\/11\/2026/)).toBeNull();
     expect(transitView.queryByText(/15\/11\/2026/)).toBeNull();
 
@@ -665,14 +675,63 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     expect(slotView.queryByText(/15\/11\/2026/)).toBeNull();
   });
 
-  it("resets stale activeDayNumber when switching from Day 2 of valid to 1-day null_prices and avoids 0h fallback", () => {
-    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+  it("resets stale activeDayNumber when itinerary shrinks from 3-day valid to 1-day null_prices and avoids 0h fallback", () => {
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+    const mockRoute = {
+      key: "itinerary-route",
+      name: "ItineraryResult" as const,
+      params: undefined
+    };
+    const api = createMockTripApi();
+
+    function SwitchHarness() {
+      const { updateDraft } = useTripDraft();
+      return (
+        <>
+          <Pressable
+            testID="test-switch-null-prices"
+            onPress={() => updateDraft({ itinerary: getItineraryFixture("null_prices", "da-lat") })}
+          >
+            <Text>Switch</Text>
+          </Pressable>
+          <ItineraryResultScreen navigation={mockNavigation as never} route={mockRoute as never} />
+        </>
+      );
+    }
+
+    render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: {
+              trip_id: "trip-1",
+              version: 2,
+              destination_id: "da-lat",
+              status: "planned"
+            } as TripProfileResponse,
+            startDate: "2026-11-15",
+            endDate: "2026-11-17",
+            adults: 2,
+            itinerary: validFixture
+          }}
+        >
+          <SwitchHarness />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
 
     fireEvent.press(screen.getByRole("tab", { name: "Ngày 2 (16/11)" }));
     expect(screen.getByText("Hồ Tuyền Lâm")).toBeTruthy();
 
-    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" }));
-    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản Chi phí chưa xác minh (null)" }));
+    fireEvent.press(screen.getByTestId("test-switch-null-prices"));
 
     expect(screen.getByText("Ngày 1 (15/11)")).toBeTruthy();
     expect(screen.getByText("3.5h")).toBeTruthy();
@@ -731,11 +790,10 @@ describe("PS2.1.5 AC 1: Integrated Inline Map Visible by Default on Mobile & Tab
     expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
     expect(screen.getByTestId("trip-map-view")).toBeTruthy();
     expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
-    expect(screen.getByTestId("map-attribution-text")).toBeTruthy();
+    expect(screen.queryByTestId("map-attribution-text")).toBeNull();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
-    ).toBeTruthy();
+    expect(screen.queryByText(/OpenStreetMap contributors/i)).toBeNull();
+    expect(screen.queryByText(/Định tuyến:\s*openrouteservice/i)).toBeNull();
   });
 
   it("renders integrated inline map and timeline on Tablet viewport (768x1024)", () => {
@@ -791,22 +849,21 @@ describe("PS2.1.5 AC 3: Bidirectional Map <-> Timeline Synchronization & Fullscr
     expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
   });
 
-  it("expands to fullscreen PLAN-02 map mode via map-expand-button and collapses back cleanly", () => {
+  it("expands to map-fullscreen-modal via map-expand-button and collapses back via map-collapse-button", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     const expandBtn = screen.getByTestId("map-expand-button");
     assertInteractiveTouchTarget(expandBtn);
-    expect(screen.getByRole("button", { name: "Mở rộng bản đồ" })).toBeTruthy();
 
     fireEvent.press(expandBtn);
 
-    expect(screen.queryByTestId("inline-trip-map-section")).toBeNull();
-    expect(screen.queryAllByTestId("timeline-slot-card")).toHaveLength(0);
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Thu gọn bản đồ" })).toBeTruthy();
+    expect(screen.getByTestId("map-fullscreen-modal")).toBeTruthy();
+    const collapseBtn = screen.getByTestId("map-collapse-button");
+    assertInteractiveTouchTarget(collapseBtn);
 
-    fireEvent.press(screen.getByTestId("map-expand-button"));
+    fireEvent.press(collapseBtn);
 
+    expect(screen.queryByTestId("map-fullscreen-modal")).toBeNull();
     expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
   });

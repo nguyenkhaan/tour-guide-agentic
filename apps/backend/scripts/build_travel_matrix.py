@@ -27,7 +27,7 @@ from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegist
 
 
 def _route_record(result: TravelTimeOutput) -> dict:
-    return {
+    record: dict = {
         "destination_id": result.destination_id,
         "from_poi_id": result.from_poi_id,
         "to_poi_id": result.to_poi_id,
@@ -38,6 +38,9 @@ def _route_record(result: TravelTimeOutput) -> dict:
         "source_url": str(result.source_url) if result.source_url else None,
         "calculated_at": result.calculated_at.isoformat(),
     }
+    if result.route_coordinates is not None:
+        record["route_coordinates"] = [[lat, lon] for lat, lon in result.route_coordinates]
+    return record
 
 
 async def build_matrix(destination_id: str) -> tuple[int, int]:

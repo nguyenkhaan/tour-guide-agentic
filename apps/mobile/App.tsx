@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
 import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessionDetailScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
+import { PlansListScreen } from "./src/features/trip/PlansListScreen";
 import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
@@ -63,10 +64,11 @@ function ExploreStack() {
 
 function PlanStack() {
   return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator initialRouteName="PlansList" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CreateTrip">
           {({ navigation }) => <CatalogEntry navigation={navigation} activeTab="plan" />}
         </Stack.Screen>
+        <Stack.Screen name="PlansList" component={PlansListScreen} />
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />
         <Stack.Screen name="TripSuggestions" component={TripSuggestionsScreen} />
@@ -92,6 +94,6 @@ function CatalogEntry({ navigation, activeTab }: { navigation: NativeStackNaviga
   const { resetForDestination } = useTripDraft();
   return <TripCatalogScreen activeTab={activeTab} onContinue={(destination) => {
     resetForDestination(destination);
-    startTripFlow(navigation);
+    startTripFlow(navigation, destination.destination_id);
   }} onSelectTab={(tab) => navigateFooterTab(navigation, tab, activeTab)} />;
 }

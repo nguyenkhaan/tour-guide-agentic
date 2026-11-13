@@ -1,4 +1,7 @@
 import type { MapLayerFilter, MapViewModel } from "../models/mapViewModel";
+import { buildOsmMapHtml } from "./osmMapHtmlBuilder";
+
+export { buildOsmMapHtml };
 
 interface SerializedPin {
   pinId: string;
@@ -20,50 +23,58 @@ interface SerializedSegment {
   segmentId: string;
   fromOrder: number;
   toOrder: number;
+  fromPinId: string;
+  toPinId: string;
   fromLat: number;
   fromLon: number;
   toLat: number;
   toLon: number;
+  waypoints: Array<[number, number]>;
+  hasRoadGeometry: boolean;
   summaryLabelVi: string;
   isUnverified: boolean;
 }
 
-interface TileLayerConfig {
-  id: string;
-  template: string;
-  fallbackTemplate: string;
+interface GoogleLayerConfig {
+  id: "standard" | "satellite" | "traffic";
+  mapTypeId: "roadmap" | "hybrid";
+  enableTraffic: boolean;
   canvasBg: string;
-  tileFilter: string;
+  gridColor: string;
+  labelVi: string;
 }
 
-function resolveTileLayerConfig(activeLayer: MapLayerFilter): TileLayerConfig {
+function resolveGoogleLayerConfig(activeLayer: MapLayerFilter): GoogleLayerConfig {
   switch (activeLayer) {
     case "satellite":
     case "terrain":
       return {
         id: "satellite",
-        template: "https://tile.opentopomap.org/{z}/{x}/{y}.png",
-        fallbackTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        canvasBg: "#D7E4D8",
-        tileFilter: "contrast(1.04) saturate(1.1)"
+        mapTypeId: "hybrid",
+        enableTraffic: false,
+        canvasBg: "#1E293B",
+        gridColor: "rgba(148, 163, 184, 0.22)",
+        labelVi: "Vệ tinh"
       };
     case "traffic":
     case "osm_detail":
       return {
         id: "traffic",
-        template: "https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-        fallbackTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        canvasBg: "#F2EFE9",
-        tileFilter: "contrast(1.06) saturate(1.15)"
+        mapTypeId: "roadmap",
+        enableTraffic: true,
+        canvasBg: "#EEF2F6",
+        gridColor: "rgba(100, 116, 139, 0.2)",
+        labelVi: "Giao thông"
       };
     case "standard":
     default:
       return {
         id: "standard",
-        template: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        fallbackTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        mapTypeId: "roadmap",
+        enableTraffic: false,
         canvasBg: "#E6EFF9",
-        tileFilter: "none"
+        gridColor: "rgba(148, 163, 184, 0.26)",
+        labelVi: "Tiêu chuẩn"
       };
   }
 }
@@ -91,13 +102,14 @@ function safeFinite(value: number | null | undefined, fallback: number): number 
 }
 
 /**
- * Generates a self-contained Web Mercator OpenStreetMap Slippy-Tile + SVG interactive map HTML document.
- * Driven strictly by the normalized MapViewModel boundary (never raw backend payloads or secrets).
+ * Generates an interactive Google Maps JS API HTML document for WebView/iframe,
+ * falling back cleanly to an interactive offline SVG renderer when the client key is unset or offline.
  */
-export function buildOsmMapHtml(
+export function buildGoogleMapHtml(
   model: MapViewModel,
   selectedPinId: string | null,
-  activeLayer: MapLayerFilter
+  activeLayer: MapLayerFilter,
+  googleMapsApiKey?: string
 ): string {
   const verifiedPins: SerializedPin[] = [];
   const pinByOrder = new Map<number, SerializedPin>();
@@ -134,16 +146,35 @@ export function buildOsmMapHtml(
     const fromPin = pinByOrder.get(seg.fromOrder);
     const toPin = pinByOrder.get(seg.toOrder);
     if (!fromPin || !toPin) continue;
+
+    const isUnverified = Boolean(seg.isUnverified);
+    const verifiedWaypoints: Array<[number, number]> =
+      !isUnverified && seg.hasRoadGeometry && Array.isArray(seg.waypoints)
+        ? seg.waypoints
+            .filter(
+              (pt) =>
+                pt != null &&
+                Number.isFinite(pt.lat) &&
+                Number.isFinite(pt.lon)
+            )
+            .map((pt) => [pt.lat, pt.lon])
+        : [];
+    const hasRoadGeometry = !isUnverified && verifiedWaypoints.length >= 2;
+
     serializedSegments.push({
       segmentId: seg.segmentId,
       fromOrder: seg.fromOrder,
       toOrder: seg.toOrder,
+      fromPinId: fromPin.pinId,
+      toPinId: toPin.pinId,
       fromLat: fromPin.lat,
       fromLon: fromPin.lon,
       toLat: toPin.lat,
       toLon: toPin.lon,
+      waypoints: hasRoadGeometry ? verifiedWaypoints : [],
+      hasRoadGeometry,
       summaryLabelVi: seg.summaryLabelVi,
-      isUnverified: Boolean(seg.isUnverified)
+      isUnverified
     });
   }
 
@@ -163,8 +194,9 @@ export function buildOsmMapHtml(
   );
   const zoomHint = safeFinite(model.zoomHint, 13);
 
-  const layerConfig = resolveTileLayerConfig(activeLayer);
-  const attributionText = `${model.attribution.tiles} · ${model.attribution.routing}`;
+  const layerConfig = resolveGoogleLayerConfig(activeLayer);
+  const trimmedKey = typeof googleMapsApiKey === "string" ? googleMapsApiKey.trim() : "";
+  const hasGoogleKey = trimmedKey.length > 0;
 
   const payload = {
     destinationNameVi: model.destinationNameVi,
@@ -179,13 +211,18 @@ export function buildOsmMapHtml(
   };
 
   const serializedPayload = serializeForInlineScript(payload);
+  const googleMapsScriptTag = hasGoogleKey
+    ? `<script async defer src="https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
+        trimmedKey
+      )}&callback=__initGoogleMap" onerror="window.__activateOfflineFallback && window.__activateOfflineFallback()"></script>`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>${escapeHtmlText(model.destinationNameVi)} — OpenStreetMap</title>
+  <title>${escapeHtmlText(model.destinationNameVi)} — Google Maps</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -200,294 +237,194 @@ export function buildOsmMapHtml(
       position: relative;
       width: 100%;
       height: 100%;
-      overflow: hidden;
-      cursor: grab;
+      background: ${layerConfig.canvasBg};
       touch-action: none;
-      background:
-        linear-gradient(to right, rgba(68, 88, 197, 0.06) 1px, transparent 1px) 0 0 / 48px 48px,
-        linear-gradient(to bottom, rgba(68, 88, 197, 0.06) 1px, transparent 1px) 0 0 / 48px 48px,
-        ${layerConfig.canvasBg};
     }
-    #map-root.is-dragging { cursor: grabbing; }
-    #tile-layer, #route-svg, #pin-layer {
+    #google-map-canvas {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
+      display: none;
     }
-    #tile-layer {
-      pointer-events: none;
-      filter: ${layerConfig.tileFilter};
+    #offline-map-canvas {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: ${layerConfig.canvasBg};
     }
-    .osm-tile {
-      position: absolute;
-      border: 0;
+    #offline-svg {
+      width: 100%;
+      height: 100%;
       display: block;
-      opacity: 0.96;
+    }
+    #offline-pins-layer {
+      position: absolute;
+      inset: 0;
       pointer-events: none;
     }
-    #route-svg {
-      pointer-events: none;
-      z-index: 4;
-    }
-    .seg-halo {
-      fill: none;
-      stroke: rgba(255, 255, 255, 0.9);
-      stroke-width: 6;
-      stroke-linecap: round;
-    }
-    .seg-line {
-      fill: none;
-      stroke: #3F52B4;
-      stroke-width: 3.5;
-      stroke-linecap: round;
-    }
-    .seg-line.is-unverified {
-      stroke: #D97706;
-      stroke-dasharray: 6, 6;
-    }
-    #pin-layer {
-      z-index: 8;
-      pointer-events: none;
+    .pin-marker-wrap {
+      position: absolute;
+      transform: translate(-50%, -82%);
+      pointer-events: auto;
     }
     .pin-btn {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      pointer-events: auto;
+      position: relative;
+      min-width: 44px;
+      min-height: 44px;
       border: 0;
       background: transparent;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
+      justify-content: flex-start;
       cursor: pointer;
-      padding: 4px;
-      min-width: 44px;
-      min-height: 44px;
-      justify-content: center;
-      z-index: 9;
+      padding: 0;
+      outline: none;
     }
-    .pin-btn.is-selected {
-      z-index: 11;
-    }
-    .pin-dot {
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: #3F52B4;
+    .pin-teardrop {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      background: #2563EB;
       border: 2.5px solid #FFFFFF;
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 800;
+      transform: rotate(-45deg);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 3px 8px rgba(17, 21, 39, 0.3);
-      transition: transform 0.16s ease, background-color 0.16s ease;
+      box-shadow: 0 3px 10px rgba(17, 21, 39, 0.34);
+      transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+      margin-top: 2px;
+      flex-shrink: 0;
     }
-    .pin-dot.is-error {
+    .pin-teardrop.is-error {
       background: #DC2626;
     }
-    .pin-dot.is-selected {
+    .pin-teardrop.is-selected {
       background: #B22459;
-      transform: scale(1.16);
-      box-shadow: 0 0 0 4px rgba(178, 36, 89, 0.24), 0 4px 12px rgba(17, 21, 39, 0.35);
+      transform: rotate(-45deg) scale(1.14);
+      box-shadow: 0 0 0 4px rgba(178, 36, 89, 0.28), 0 5px 14px rgba(17, 21, 39, 0.4);
+    }
+    .pin-num {
+      transform: rotate(45deg);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
     }
     .pin-label {
-      max-width: 104px;
+      margin-top: 5px;
+      max-width: 112px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       color: #171B30;
       font-size: 10px;
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 999px;
       border: 1px solid #D9DDEC;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
     }
     .pin-btn.is-selected .pin-label {
       background: #B22459;
       color: #FFFFFF;
       border-color: #B22459;
     }
-    .seg-pill {
+    .seg-pill-wrap {
       position: absolute;
       transform: translate(-50%, -50%);
-      background: rgba(255, 255, 255, 0.95);
+      pointer-events: auto;
+    }
+    .seg-pill {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid #D9DDEC;
       border-radius: 999px;
       padding: 2px 7px;
       font-size: 9px;
       font-weight: 700;
-      color: #374151;
-      pointer-events: none;
+      color: #1F2937;
       white-space: nowrap;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-      z-index: 6;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+      cursor: pointer;
     }
     .seg-pill.is-unverified {
       color: #92400E;
       border-color: #FCD34D;
       background: #FEF3C7;
     }
+    .offline-line-unverified {
+      stroke: #F59E0B;
+      stroke-width: 3.5;
+      stroke-dasharray: 6, 8;
+      stroke-linecap: round;
+      fill: none;
+    }
+    #layer-badge {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 650;
+      background: rgba(255, 255, 255, 0.92);
+      color: #171B30;
+      border: 1px solid #D9DDEC;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: none;
+    }
     #empty-banner {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      background: rgba(255,255,255,0.92);
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid #D9DDEC;
       border-radius: 12px;
       padding: 10px 14px;
       font-size: 12px;
       font-weight: 600;
       color: #4B5563;
-      z-index: 9;
+      z-index: 650;
       display: none;
-    }
-    #attribution-pill {
-      position: absolute;
-      right: 8px;
-      bottom: 6px;
-      z-index: 12;
-      background: rgba(255, 255, 255, 0.88);
-      color: #4B5563;
-      font-size: 9px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 6px;
-      border: 1px solid rgba(209, 213, 219, 0.8);
       pointer-events: none;
     }
   </style>
 </head>
 <body>
-  <div id="map-root" role="region" aria-label="Bản đồ tương tác OpenStreetMap">
-    <div id="tile-layer"></div>
-    <svg id="route-svg" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div id="pin-layer"></div>
+  <div id="map-root" role="region" aria-label="Bản đồ tương tác Google Maps" data-layer="${escapeHtmlText(
+    layerConfig.id
+  )}" data-map-type="${escapeHtmlText(layerConfig.mapTypeId)}">
+    <div id="google-map-canvas"></div>
+    <div id="offline-map-canvas">
+      <svg id="offline-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="offline-pins-layer"></div>
+    </div>
+    <div id="layer-badge">${escapeHtmlText(layerConfig.labelVi)}</div>
     <div id="empty-banner">Chưa có điểm có toạ độ xác minh</div>
-    <div id="attribution-pill">${escapeHtmlText(attributionText)}</div>
   </div>
+  ${googleMapsScriptTag}
   <script>
     (function() {
-      var TILE_SIZE = 256;
       var payload = ${serializedPayload};
       var state = {
-        centerLat: payload.center.lat,
-        centerLon: payload.center.lon,
-        zoom: payload.zoomHint,
         selectedPinId: payload.selectedPinId,
-        layer: payload.layer
+        zoomFactor: 1,
+        panX: 0,
+        panY: 0,
+        googleReady: false,
+        gMap: null,
+        gMarkers: [],
+        gPolylines: [],
+        trafficLayer: null
       };
 
-      var root = document.getElementById("map-root");
-      var tileLayer = document.getElementById("tile-layer");
-      var routeSvg = document.getElementById("route-svg");
-      var pinLayer = document.getElementById("pin-layer");
       var emptyBanner = document.getElementById("empty-banner");
-
-      function clampLat(lat) {
-        return Math.max(-85.0511, Math.min(85.0511, lat));
-      }
-
-      function lonToWorldX(lon, zoom) {
-        return ((lon + 180) / 360) * Math.pow(2, zoom) * TILE_SIZE;
-      }
-
-      function latToWorldY(lat, zoom) {
-        var rad = (clampLat(lat) * Math.PI) / 180;
-        var merc = Math.log(Math.tan(Math.PI / 4 + rad / 2));
-        return ((1 - merc / Math.PI) / 2) * Math.pow(2, zoom) * TILE_SIZE;
-      }
-
-      function worldXToLon(wx, zoom) {
-        return (wx / (Math.pow(2, zoom) * TILE_SIZE)) * 360 - 180;
-      }
-
-      function worldYToLat(wy, zoom) {
-        var n = Math.PI - (2 * Math.PI * wy) / (Math.pow(2, zoom) * TILE_SIZE);
-        return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-      }
-
-      function getViewportSize() {
-        var w = root.clientWidth || window.innerWidth || 360;
-        var h = root.clientHeight || window.innerHeight || 232;
-        return { width: Math.max(120, w), height: Math.max(120, h) };
-      }
-
-      function getSafePadding(vp) {
-        return {
-          top: Math.min(56, Math.max(52, Math.floor(vp.height * 0.24))),
-          bottom: Math.min(58, Math.max(52, Math.floor(vp.height * 0.24))),
-          left: Math.min(62, Math.max(52, Math.floor(vp.width * 0.18))),
-          right: Math.min(84, Math.max(72, Math.floor(vp.width * 0.25)))
-        };
-      }
-
-      function computePinBounds() {
-        if (payload.pins.length === 0) {
-          return payload.bounds;
-        }
-        var minLat = payload.pins[0].lat;
-        var maxLat = payload.pins[0].lat;
-        var minLon = payload.pins[0].lon;
-        var maxLon = payload.pins[0].lon;
-        for (var i = 1; i < payload.pins.length; i++) {
-          var p = payload.pins[i];
-          if (p.lat < minLat) minLat = p.lat;
-          if (p.lat > maxLat) maxLat = p.lat;
-          if (p.lon < minLon) minLon = p.lon;
-          if (p.lon > maxLon) maxLon = p.lon;
-        }
-        return { north: maxLat, south: minLat, east: maxLon, west: minLon };
-      }
-
-      function fitBounds() {
-        var vp = getViewportSize();
-        var pad = getSafePadding(vp);
-        var availW = Math.max(40, vp.width - pad.left - pad.right);
-        var availH = Math.max(40, vp.height - pad.top - pad.bottom);
-        var b = computePinBounds();
-
-        var zoom = 13.5;
-        if (payload.pins.length === 1) {
-          zoom = 14;
-        } else {
-          var wx1 = lonToWorldX(b.west, 0);
-          var wx2 = lonToWorldX(b.east, 0);
-          var wy1 = latToWorldY(b.north, 0);
-          var wy2 = latToWorldY(b.south, 0);
-          var spanX0 = Math.max(Math.abs(wx2 - wx1), 0.00001);
-          var spanY0 = Math.max(Math.abs(wy2 - wy1), 0.00001);
-          var zoomX = Math.log(availW / spanX0) / Math.LN2;
-          var zoomY = Math.log(availH / spanY0) / Math.LN2;
-          zoom = Math.max(8, Math.min(16, Math.min(zoomX, zoomY)));
-        }
-
-        state.zoom = zoom;
-        var midWorldX = (lonToWorldX(b.west, zoom) + lonToWorldX(b.east, zoom)) / 2;
-        var midWorldY = (latToWorldY(b.north, zoom) + latToWorldY(b.south, zoom)) / 2;
-        var targetScreenX = pad.left + availW / 2;
-        var targetScreenY = pad.top + availH / 2;
-        var centerWorldX = midWorldX + (vp.width / 2 - targetScreenX);
-        var centerWorldY = midWorldY + (vp.height / 2 - targetScreenY);
-
-        state.centerLon = worldXToLon(centerWorldX, zoom);
-        state.centerLat = clampLat(worldYToLat(centerWorldY, zoom));
-        renderMap();
-      }
-
-      function projectPoint(lat, lon, vp, centerWorldX, centerWorldY) {
-        var wx = lonToWorldX(lon, state.zoom);
-        var wy = latToWorldY(lat, state.zoom);
-        return {
-          x: vp.width / 2 + (wx - centerWorldX),
-          y: vp.height / 2 + (wy - centerWorldY)
-        };
-      }
+      emptyBanner.style.display = payload.pins.length === 0 ? "block" : "none";
 
       function postToHost(messageObj) {
         var serialized = JSON.stringify(messageObj);
@@ -499,243 +436,334 @@ export function buildOsmMapHtml(
         }
       }
 
-      function buildTileUrl(template, z, x, y) {
-        return template
-          .replace("{z}", String(z))
-          .replace("{x}", String(x))
-          .replace("{y}", String(y));
+      function escapeText(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
       }
 
-      function renderTiles(vp, centerWorldX, centerWorldY) {
-        tileLayer.textContent = "";
-        var tileZoom = Math.max(1, Math.min(18, Math.floor(state.zoom)));
-        var tileScale = Math.pow(2, state.zoom - tileZoom);
-        var scaledTileSize = TILE_SIZE * tileScale;
-        var maxTile = Math.pow(2, tileZoom);
-        var topLeftX = centerWorldX - vp.width / 2;
-        var topLeftY = centerWorldY - vp.height / 2;
-        var startTileX = Math.floor(topLeftX / scaledTileSize);
-        var endTileX = Math.floor((topLeftX + vp.width) / scaledTileSize);
-        var startTileY = Math.floor(topLeftY / scaledTileSize);
-        var endTileY = Math.floor((topLeftY + vp.height) / scaledTileSize);
-
-        for (var ty = startTileY; ty <= endTileY; ty++) {
-          if (ty < 0 || ty >= maxTile) continue;
-          for (var tx = startTileX; tx <= endTileX; tx++) {
-            var wrappedX = ((tx % maxTile) + maxTile) % maxTile;
-            var img = document.createElement("img");
-            img.className = "osm-tile";
-            img.alt = "";
-            img.draggable = false;
-            img.style.width = Math.ceil(scaledTileSize) + 1 + "px";
-            img.style.height = Math.ceil(scaledTileSize) + 1 + "px";
-            img.style.left = Math.round(tx * scaledTileSize - topLeftX) + "px";
-            img.style.top = Math.round(ty * scaledTileSize - topLeftY) + "px";
-            img.src = buildTileUrl(state.layer.template, tileZoom, wrappedX, ty);
-            img.onerror = (function(tileEl, tz, twx, tty) {
-              return function() {
-                if (!tileEl.dataset.fallbackApplied && state.layer.fallbackTemplate !== state.layer.template) {
-                  tileEl.dataset.fallbackApplied = "1";
-                  tileEl.src = buildTileUrl(state.layer.fallbackTemplate, tz, twx, tty);
-                } else {
-                  tileEl.style.display = "none";
-                }
-              };
-            })(img, tileZoom, wrappedX, ty);
-            tileLayer.appendChild(img);
+      function findPinById(pinId) {
+        for (var i = 0; i < payload.pins.length; i++) {
+          if (payload.pins[i].pinId === pinId || payload.pins[i].slotId === pinId) {
+            return payload.pins[i];
           }
         }
+        return null;
       }
 
-      function rectsOverlap(a, b) {
-        return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+      function projectPoint(lat, lon, width, height) {
+        var latSpan = Math.max(payload.bounds.north - payload.bounds.south, 0.005);
+        var lonSpan = Math.max(payload.bounds.east - payload.bounds.west, 0.005);
+        var padX = width * 0.14;
+        var padY = height * 0.16;
+        var baseX = padX + ((lon - payload.bounds.west) / lonSpan) * (width - padX * 2);
+        var baseY = padY + ((payload.bounds.north - lat) / latSpan) * (height - padY * 2);
+        var cx = width / 2;
+        var cy = height / 2;
+        return {
+          x: cx + (baseX - cx) * state.zoomFactor + state.panX,
+          y: cy + (baseY - cy) * state.zoomFactor + state.panY
+        };
       }
 
-      function isBoxClear(box, obstacles, vp) {
-        if (box.left < 6 || box.top < 6 || box.right > vp.width - 6 || box.bottom > vp.height - 24) {
-          return false;
+      function midpointOnPoints(pts) {
+        if (!pts || pts.length === 0) return { x: 0, y: 0 };
+        if (pts.length === 1) return pts[0];
+        var total = 0;
+        var segLens = [];
+        for (var i = 0; i < pts.length - 1; i++) {
+          var dx = pts[i + 1].x - pts[i].x;
+          var dy = pts[i + 1].y - pts[i].y;
+          var len = Math.sqrt(dx * dx + dy * dy);
+          segLens.push(len);
+          total += len;
         }
-        for (var i = 0; i < obstacles.length; i++) {
-          if (rectsOverlap(box, obstacles[i])) {
-            return false;
+        if (total <= 0) return pts[Math.floor(pts.length / 2)];
+        var half = total / 2;
+        var acc = 0;
+        for (var j = 0; j < segLens.length; j++) {
+          if (acc + segLens[j] >= half && segLens[j] > 0) {
+            var r = (half - acc) / segLens[j];
+            return {
+              x: pts[j].x + (pts[j + 1].x - pts[j].x) * r,
+              y: pts[j].y + (pts[j + 1].y - pts[j].y) * r
+            };
           }
+          acc += segLens[j];
         }
-        return true;
+        return pts[Math.floor(pts.length / 2)];
       }
 
-      function renderMap() {
-        var vp = getViewportSize();
-        var centerWorldX = lonToWorldX(state.centerLon, state.zoom);
-        var centerWorldY = latToWorldY(state.centerLat, state.zoom);
+      function renderOfflineCanvas() {
+        var container = document.getElementById("offline-map-canvas");
+        var svg = document.getElementById("offline-svg");
+        var pinsLayer = document.getElementById("offline-pins-layer");
+        if (!container || !svg || !pinsLayer) return;
 
-        renderTiles(vp, centerWorldX, centerWorldY);
+        var width = container.clientWidth || 360;
+        var height = container.clientHeight || 232;
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
 
-        routeSvg.setAttribute("viewBox", "0 0 " + vp.width + " " + vp.height);
-        routeSvg.textContent = "";
-        pinLayer.textContent = "";
-
-        if (payload.pins.length === 0) {
-          emptyBanner.style.display = "block";
-        } else {
-          emptyBanner.style.display = "none";
+        var svgMarkup = [];
+        for (var gx = 40; gx < width; gx += 48) {
+          svgMarkup.push('<line x1="' + gx + '" y1="0" x2="' + gx + '" y2="' + height + '" stroke="' + payload.layer.gridColor + '" stroke-width="1" />');
+        }
+        for (var gy = 40; gy < height; gy += 48) {
+          svgMarkup.push('<line x1="0" y1="' + gy + '" x2="' + width + '" y2="' + gy + '" stroke="' + payload.layer.gridColor + '" stroke-width="1" />');
         }
 
-        var obstacles = [
-          { left: vp.width - 60, right: vp.width, top: 4, bottom: 204 },
-          { left: vp.width - 260, right: vp.width, top: vp.height - 26, bottom: vp.height }
-        ];
+        var overlaysHtml = [];
+        for (var s = 0; s < payload.segments.length; s++) {
+          var seg = payload.segments[s];
+          var rawPts = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
+            ? seg.waypoints
+            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          var screenPts = [];
+          var pathParts = [];
+          for (var k = 0; k < rawPts.length; k++) {
+            var p = projectPoint(rawPts[k][0], rawPts[k][1], width, height);
+            screenPts.push(p);
+            pathParts.push((k === 0 ? "M " : "L ") + p.x.toFixed(1) + " " + p.y.toFixed(1));
+          }
+          var dAttr = pathParts.join(" ");
+          var isHighlighted = state.selectedPinId != null && (seg.fromPinId === state.selectedPinId || seg.toPinId === state.selectedPinId);
 
-        var projectedPins = [];
-        for (var j = 0; j < payload.pins.length; j++) {
-          var pin = payload.pins[j];
-          var pt = projectPoint(pin.lat, pin.lon, vp, centerWorldX, centerWorldY);
-          projectedPins.push({ pin: pin, pt: pt });
-          obstacles.push({
-            left: pt.x - 56,
-            right: pt.x + 56,
-            top: pt.y - 28,
-            bottom: pt.y + 32
+          svgMarkup.push('<path d="' + dAttr + '" stroke="#FFFFFF" stroke-width="' + (isHighlighted ? 8 : 6) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9" />');
+          if (seg.isUnverified) {
+            svgMarkup.push('<path d="' + dAttr + '" class="offline-line-unverified" stroke="#F59E0B" stroke-width="3.5" stroke-dasharray="6, 8" stroke-linecap="round" fill="none" />');
+          } else {
+            svgMarkup.push('<path d="' + dAttr + '" stroke="' + (isHighlighted ? "#1D4ED8" : "#2563EB") + '" stroke-width="' + (isHighlighted ? 5 : 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" />');
+          }
+
+          var mid = midpointOnPoints(screenPts);
+          var pillCls = seg.isUnverified ? "seg-pill is-unverified" : "seg-pill";
+          overlaysHtml.push(
+            '<div class="seg-pill-wrap" style="left:' + mid.x.toFixed(1) + 'px;top:' + mid.y.toFixed(1) + 'px;">' +
+              '<button type="button" class="' + pillCls + '" data-target-pin="' + escapeText(seg.toPinId) + '">' + escapeText(seg.summaryLabelVi) + '</button>' +
+            '</div>'
+          );
+        }
+
+        svg.innerHTML = svgMarkup.join("");
+
+        for (var i = 0; i < payload.pins.length; i++) {
+          var pin = payload.pins[i];
+          var pt = projectPoint(pin.lat, pin.lon, width, height);
+          var isSelected = state.selectedPinId === pin.pinId;
+          var btnCls = isSelected ? "pin-btn is-selected" : "pin-btn";
+          var dropCls = "pin-teardrop" + (isSelected ? " is-selected" : "") + (pin.hasErrorViolation ? " is-error" : "");
+          overlaysHtml.push(
+            '<div class="pin-marker-wrap" style="left:' + pt.x.toFixed(1) + 'px;top:' + pt.y.toFixed(1) + 'px;z-index:' + (isSelected ? 500 : 100 + i) + ';">' +
+              '<button type="button" class="' + btnCls + '" data-pin-id="' + escapeText(pin.pinId) + '" aria-label="' + escapeText("Điểm #" + pin.orderNumber + ": " + pin.titleVi) + '">' +
+                '<span class="' + dropCls + '"><span class="pin-num">' + String(pin.orderNumber) + '</span></span>' +
+                '<span class="pin-label">' + escapeText(pin.titleVi) + '</span>' +
+              '</button>' +
+            '</div>'
+          );
+        }
+
+        pinsLayer.innerHTML = overlaysHtml.join("");
+
+        var pinButtons = pinsLayer.querySelectorAll("[data-pin-id]");
+        for (var b = 0; b < pinButtons.length; b++) {
+          pinButtons[b].addEventListener("click", function(ev) {
+            var pid = ev.currentTarget.getAttribute("data-pin-id");
+            if (pid) selectPin(pid, true, false);
           });
         }
+        var pillButtons = pinsLayer.querySelectorAll("[data-target-pin]");
+        for (var c = 0; c < pillButtons.length; c++) {
+          pillButtons[c].addEventListener("click", function(ev) {
+            var pid = ev.currentTarget.getAttribute("data-target-pin");
+            if (pid) selectPin(pid, true, true);
+          });
+        }
+      }
 
-        for (var i = 0; i < payload.segments.length; i++) {
-          var seg = payload.segments[i];
-          var p1 = projectPoint(seg.fromLat, seg.fromLon, vp, centerWorldX, centerWorldY);
-          var p2 = projectPoint(seg.toLat, seg.toLon, vp, centerWorldX, centerWorldY);
+      function clearGoogleOverlays() {
+        for (var i = 0; i < state.gMarkers.length; i++) {
+          state.gMarkers[i].setMap(null);
+        }
+        state.gMarkers = [];
+        for (var j = 0; j < state.gPolylines.length; j++) {
+          state.gPolylines[j].setMap(null);
+        }
+        state.gPolylines = [];
+      }
 
-          var halo = document.createElementNS("http://www.w3.org/2000/svg", "line");
-          halo.setAttribute("x1", String(Math.round(p1.x)));
-          halo.setAttribute("y1", String(Math.round(p1.y)));
-          halo.setAttribute("x2", String(Math.round(p2.x)));
-          halo.setAttribute("y2", String(Math.round(p2.y)));
-          halo.setAttribute("class", "seg-halo");
-          routeSvg.appendChild(halo);
+      function renderGoogleOverlays() {
+        if (!state.googleReady || !state.gMap || !window.google || !window.google.maps) return;
+        clearGoogleOverlays();
 
-          var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-          line.setAttribute("x1", String(Math.round(p1.x)));
-          line.setAttribute("y1", String(Math.round(p1.y)));
-          line.setAttribute("x2", String(Math.round(p2.x)));
-          line.setAttribute("y2", String(Math.round(p2.y)));
-          line.setAttribute("class", seg.isUnverified ? "seg-line is-unverified" : "seg-line");
-          if (seg.isUnverified) {
-            line.setAttribute("stroke-dasharray", "6,6");
+        for (var s = 0; s < payload.segments.length; s++) {
+          var seg = payload.segments[s];
+          var rawPts = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
+            ? seg.waypoints
+            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          var path = [];
+          for (var k = 0; k < rawPts.length; k++) {
+            path.push({ lat: rawPts[k][0], lng: rawPts[k][1] });
           }
-          routeSvg.appendChild(line);
-
-          var dx = p2.x - p1.x;
-          var dy = p2.y - p1.y;
-          var segLen = Math.sqrt(dx * dx + dy * dy);
-          if (segLen >= 42) {
-            var pillW = Math.min(136, Math.max(60, seg.summaryLabelVi.length * 5.8 + 16));
-            var pillH = 20;
-            var nx = -dy / segLen;
-            var ny = dx / segLen;
-            var tValues = [0.5, 0.36, 0.64];
-            var offsets = [0, 18, -18, 28, -28, 38, -38];
-            var placedPos = null;
-
-            for (var ti = 0; ti < tValues.length && !placedPos; ti++) {
-              var t = tValues[ti];
-              var bx = p1.x + dx * t;
-              var by = p1.y + dy * t;
-              for (var oi = 0; oi < offsets.length; oi++) {
-                var off = offsets[oi];
-                var cx = bx + nx * off;
-                var cy = by + ny * off;
-                var box = {
-                  left: cx - pillW / 2,
-                  right: cx + pillW / 2,
-                  top: cy - pillH / 2,
-                  bottom: cy + pillH / 2
-                };
-                if (isBoxClear(box, obstacles, vp)) {
-                  placedPos = { cx: cx, cy: cy, box: box };
-                  obstacles.push(box);
-                  break;
-                }
-              }
-            }
-
-            if (placedPos) {
-              var pill = document.createElement("div");
-              pill.className = seg.isUnverified ? "seg-pill is-unverified" : "seg-pill";
-              pill.style.left = Math.round(placedPos.cx) + "px";
-              pill.style.top = Math.round(placedPos.cy) + "px";
-              pill.textContent = seg.summaryLabelVi;
-              pinLayer.appendChild(pill);
-            }
-          }
+          var isHighlighted = state.selectedPinId != null && (seg.fromPinId === state.selectedPinId || seg.toPinId === state.selectedPinId);
+          var polyline = new window.google.maps.Polyline({
+            path: path,
+            map: state.gMap,
+            strokeColor: seg.isUnverified ? "#F59E0B" : (isHighlighted ? "#1D4ED8" : "#2563EB"),
+            strokeOpacity: seg.isUnverified ? 0.3 : 0.96,
+            strokeWeight: seg.isUnverified ? 3.5 : (isHighlighted ? 5.5 : 4.5),
+            icons: seg.isUnverified
+              ? [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.95, scale: 3 }, offset: "0", repeat: "12px" }]
+              : []
+          });
+          state.gPolylines.push(polyline);
         }
 
-        for (var k = 0; k < projectedPins.length; k++) {
-          var item = projectedPins[k];
-          var pinItem = item.pin;
-          var pinPt = item.pt;
-          var isSelected = state.selectedPinId === pinItem.pinId;
-
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = isSelected ? "pin-btn is-selected" : "pin-btn";
-          btn.style.left = Math.round(pinPt.x) + "px";
-          btn.style.top = Math.round(pinPt.y) + "px";
-          btn.setAttribute("aria-label", "Điểm #" + pinItem.orderNumber + ": " + pinItem.titleVi);
-          btn.setAttribute("data-pin-id", pinItem.pinId);
-
-          var dot = document.createElement("span");
-          dot.className = "pin-dot" + (isSelected ? " is-selected" : "") + (pinItem.hasErrorViolation ? " is-error" : "");
-          dot.textContent = String(pinItem.orderNumber);
-
-          var label = document.createElement("span");
-          label.className = "pin-label";
-          label.textContent = pinItem.titleVi;
-
-          btn.appendChild(dot);
-          btn.appendChild(label);
-
-          btn.addEventListener("click", (function(selectedPin) {
-            return function(ev) {
-              ev.stopPropagation();
-              state.selectedPinId = selectedPin.pinId;
-              renderMap();
-              postToHost({
-                type: "PIN_SELECTED",
-                pinId: selectedPin.pinId,
-                slotId: selectedPin.slotId
-              });
+        for (var i = 0; i < payload.pins.length; i++) {
+          var pin = payload.pins[i];
+          var isSelected = state.selectedPinId === pin.pinId;
+          var fillColor = isSelected ? "#B22459" : (pin.hasErrorViolation ? "#DC2626" : "#2563EB");
+          var marker = new window.google.maps.Marker({
+            position: { lat: pin.lat, lng: pin.lon },
+            map: state.gMap,
+            title: pin.titleVi,
+            label: {
+              text: String(pin.orderNumber),
+              color: "#FFFFFF",
+              fontWeight: "800",
+              fontSize: "12px"
+            },
+            icon: {
+              path: window.google.maps.SymbolPath.CIRCLE,
+              scale: isSelected ? 16 : 14,
+              fillColor: fillColor,
+              fillOpacity: 1,
+              strokeColor: "#FFFFFF",
+              strokeWeight: 2.5
+            },
+            zIndex: isSelected ? 1000 : 100 + i
+          });
+          marker.addListener("click", (function(targetPinId) {
+            return function() {
+              selectPin(targetPinId, true, false);
             };
-          })(pinItem));
+          })(pin.pinId));
+          state.gMarkers.push(marker);
+        }
+      }
 
-          pinLayer.appendChild(btn);
+      function fitGoogleBounds() {
+        if (!state.googleReady || !state.gMap || !window.google || !window.google.maps) return;
+        if (payload.pins.length === 0) {
+          state.gMap.setCenter({ lat: payload.center.lat, lng: payload.center.lon });
+          state.gMap.setZoom(payload.zoomHint);
+          return;
+        }
+        if (payload.pins.length === 1 && payload.segments.length === 0) {
+          state.gMap.setCenter({ lat: payload.pins[0].lat, lng: payload.pins[0].lon });
+          state.gMap.setZoom(14);
+          return;
+        }
+        var bounds = new window.google.maps.LatLngBounds();
+        for (var i = 0; i < payload.pins.length; i++) {
+          bounds.extend({ lat: payload.pins[i].lat, lng: payload.pins[i].lon });
+        }
+        for (var j = 0; j < payload.segments.length; j++) {
+          var seg = payload.segments[j];
+          for (var k = 0; k < seg.waypoints.length; k++) {
+            bounds.extend({ lat: seg.waypoints[k][0], lng: seg.waypoints[k][1] });
+          }
+        }
+        state.gMap.fitBounds(bounds, 44);
+      }
+
+      window.__activateOfflineFallback = function() {
+        state.googleReady = false;
+        var gCanvas = document.getElementById("google-map-canvas");
+        var oCanvas = document.getElementById("offline-map-canvas");
+        if (gCanvas) gCanvas.style.display = "none";
+        if (oCanvas) oCanvas.style.display = "block";
+        renderOfflineCanvas();
+      };
+
+      window.__initGoogleMap = function() {
+        if (!window.google || !window.google.maps) {
+          window.__activateOfflineFallback();
+          return;
+        }
+        var gCanvas = document.getElementById("google-map-canvas");
+        var oCanvas = document.getElementById("offline-map-canvas");
+        if (gCanvas) gCanvas.style.display = "block";
+        if (oCanvas) oCanvas.style.display = "none";
+
+        state.gMap = new window.google.maps.Map(gCanvas, {
+          center: { lat: payload.center.lat, lng: payload.center.lon },
+          zoom: payload.zoomHint,
+          mapTypeId: payload.layer.mapTypeId,
+          disableDefaultUI: true,
+          zoomControl: false,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false
+        });
+        if (payload.layer.enableTraffic && window.google.maps.TrafficLayer) {
+          state.trafficLayer = new window.google.maps.TrafficLayer();
+          state.trafficLayer.setMap(state.gMap);
+        }
+        state.googleReady = true;
+        fitGoogleBounds();
+        renderGoogleOverlays();
+      };
+
+      function selectPin(pinId, notifyHost, shouldPan) {
+        var matched = findPinById(pinId);
+        state.selectedPinId = matched ? matched.pinId : pinId;
+        if (state.googleReady && state.gMap) {
+          renderGoogleOverlays();
+          if (matched && shouldPan) {
+            state.gMap.panTo({ lat: matched.lat, lng: matched.lon });
+          }
+        } else {
+          renderOfflineCanvas();
+        }
+        if (matched && notifyHost) {
+          postToHost({
+            type: "PIN_SELECTED",
+            pinId: matched.pinId,
+            slotId: matched.slotId
+          });
         }
       }
 
       function handleCommand(cmd) {
         if (!cmd || typeof cmd.type !== "string") return;
         if (cmd.type === "SELECT_PIN" && typeof cmd.pinId === "string") {
-          state.selectedPinId = cmd.pinId;
-          var vp = getViewportSize();
-          var pad = getSafePadding(vp);
-          var centerWorldX = lonToWorldX(state.centerLon, state.zoom);
-          var centerWorldY = latToWorldY(state.centerLat, state.zoom);
-          for (var i = 0; i < payload.pins.length; i++) {
-            if (payload.pins[i].pinId === cmd.pinId) {
-              var pt = projectPoint(payload.pins[i].lat, payload.pins[i].lon, vp, centerWorldX, centerWorldY);
-              if (pt.x < pad.left || pt.x > vp.width - pad.right || pt.y < pad.top || pt.y > vp.height - pad.bottom) {
-                state.centerLat = payload.pins[i].lat;
-                state.centerLon = payload.pins[i].lon;
-              }
-              break;
-            }
-          }
-          renderMap();
+          selectPin(cmd.pinId, false, true);
         } else if (cmd.type === "ZOOM_IN") {
-          state.zoom = Math.min(18, state.zoom + 1);
-          renderMap();
+          if (state.googleReady && state.gMap) {
+            state.gMap.setZoom((state.gMap.getZoom() || payload.zoomHint) + 1);
+          } else {
+            state.zoomFactor = Math.min(3.5, state.zoomFactor * 1.25);
+            renderOfflineCanvas();
+          }
         } else if (cmd.type === "ZOOM_OUT") {
-          state.zoom = Math.max(5, state.zoom - 1);
-          renderMap();
+          if (state.googleReady && state.gMap) {
+            state.gMap.setZoom(Math.max(3, (state.gMap.getZoom() || payload.zoomHint) - 1));
+          } else {
+            state.zoomFactor = Math.max(0.6, state.zoomFactor / 1.25);
+            renderOfflineCanvas();
+          }
         } else if (cmd.type === "FIT_BOUNDS") {
-          fitBounds();
+          if (state.googleReady && state.gMap) {
+            fitGoogleBounds();
+          } else {
+            state.zoomFactor = 1;
+            state.panX = 0;
+            state.panY = 0;
+            renderOfflineCanvas();
+          }
         }
       }
 
@@ -745,46 +773,36 @@ export function buildOsmMapHtml(
           var parsed = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
           handleCommand(parsed);
         } catch (_err) {
-          // Ignore malformed external postMessage payloads
+          // Ignore malformed postMessage payloads
         }
       });
 
-      // Drag to pan
-      var dragging = false;
-      var dragStartX = 0;
-      var dragStartY = 0;
-      var startWorldX = 0;
-      var startWorldY = 0;
-
-      root.addEventListener("pointerdown", function(e) {
-        if (e.target && e.target.closest && e.target.closest(".pin-btn")) return;
-        dragging = true;
-        dragStartX = e.clientX;
-        dragStartY = e.clientY;
-        startWorldX = lonToWorldX(state.centerLon, state.zoom);
-        startWorldY = latToWorldY(state.centerLat, state.zoom);
-        root.classList.add("is-dragging");
+      window.addEventListener("resize", function() {
+        if (state.googleReady && state.gMap && window.google && window.google.maps) {
+          window.google.maps.event.trigger(state.gMap, "resize");
+          fitGoogleBounds();
+        } else {
+          renderOfflineCanvas();
+        }
       });
 
-      window.addEventListener("pointermove", function(e) {
-        if (!dragging) return;
-        var dx = e.clientX - dragStartX;
-        var dy = e.clientY - dragStartY;
-        state.centerLon = worldXToLon(startWorldX - dx, state.zoom);
-        state.centerLat = clampLat(worldYToLat(startWorldY - dy, state.zoom));
-        renderMap();
-      });
-
-      window.addEventListener("pointerup", function() {
-        if (!dragging) return;
-        dragging = false;
-        root.classList.remove("is-dragging");
-      });
-
-      window.addEventListener("resize", fitBounds);
-      fitBounds();
+      renderOfflineCanvas();
     })();
   </script>
 </body>
 </html>`;
+}
+
+/**
+ * Use the keyless Leaflet renderer unless a Google Maps client key is configured.
+ */
+export function buildTripMapHtml(
+  model: MapViewModel,
+  selectedPinId: string | null,
+  activeLayer: MapLayerFilter,
+  googleMapsApiKey?: string
+): string {
+  return googleMapsApiKey?.trim()
+    ? buildGoogleMapHtml(model, selectedPinId, activeLayer, googleMapsApiKey)
+    : buildOsmMapHtml(model, selectedPinId, activeLayer);
 }

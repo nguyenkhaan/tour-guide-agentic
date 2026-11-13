@@ -2,6 +2,12 @@ import type { ItineraryScenarioId } from "../features/trip/models/itineraryContr
 
 export type RootStackParamList = {
   CreateTrip: undefined;
+  PlansList:
+    | {
+        openCreate?: boolean;
+        preselectedDestinationId?: string;
+      }
+    | undefined;
   TripBasic: undefined;
   TripPreferences: undefined;
   TripSuggestions: undefined;
@@ -9,6 +15,7 @@ export type RootStackParamList = {
   PlanGenerating: undefined;
   ItineraryResult:
     | {
+        tripId?: string;
         scenario?: ItineraryScenarioId;
         initialTab?: "timeline" | "map";
       }

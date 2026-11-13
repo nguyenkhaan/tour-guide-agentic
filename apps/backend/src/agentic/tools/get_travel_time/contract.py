@@ -24,8 +24,9 @@ class TravelTimeOutput(ToolPayload):
     mode: Literal["walking", "driving"]
     minutes: int = Field(ge=1, strict=True)
     distance_meters: float = Field(ge=0, strict=True)
-    source: str = Field(min_length=1)
+    source: Literal["openrouteservice", "google-routes"]
     source_url: HttpUrl | None
     calculated_at: datetime
     cache_at: datetime | None = None
     fallback_used: bool = False
+    route_coordinates: tuple[tuple[float, float], ...] | None = None

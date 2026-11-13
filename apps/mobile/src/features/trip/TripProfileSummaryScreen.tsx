@@ -42,6 +42,7 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
       ? `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`
       : "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
 
+
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Tổng quan</Text><View style={styles.headerSpacer} /></View>

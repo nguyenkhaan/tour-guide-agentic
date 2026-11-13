@@ -27,6 +27,7 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
             key={tab.id}
             onPress={() => onSelect?.(tab.id)}
             style={styles.tab}
+            testID={`bottom-tab-${tab.id}`}
           >
             <tab.Icon color={active ? tokens.color.primary : tokens.color.muted} size={23} strokeWidth={1.8} />
             <Text style={[styles.label, active && styles.active]}>{tab.label}</Text>

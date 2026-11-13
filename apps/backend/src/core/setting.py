@@ -25,6 +25,7 @@ class Settings:
     storage_bucket_name: str = "tour-guide-media"
     storage_region: str = "us-east-1"
     storage_public_url_prefix: str = "http://localhost:9000/tour-guide-media"
+    google_maps_api_key: str | None = None
 
 
 class _NoArg:
@@ -133,8 +134,10 @@ TEST_DB_SCHEMA: str = get_env_var(
 QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
 QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
 
-# Routing (openrouteservice); optional — missing key falls back to the sourced travel matrix,
-# otherwise travel legs stay unverified. OPENROUTESERVICE_API_KEY is the legacy name.
+# Routing (Google Routes primary + openrouteservice fallback); optional — missing keys fall back
+# to the sourced travel matrix, otherwise travel legs stay unverified.
+GOOGLE_MAPS_API_KEY: str | None = os.getenv("GOOGLE_MAPS_API_KEY") or None
+# OPENROUTESERVICE_API_KEY is the legacy name.
 ORS_API_KEY: str | None = os.getenv("ORS_API_KEY") or os.getenv("OPENROUTESERVICE_API_KEY") or None
 
 # Agent / LLM
@@ -214,4 +217,5 @@ def get_settings() -> Settings:
         storage_public_url_prefix=get_env_var(
             "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
         ),
+        google_maps_api_key=os.getenv("GOOGLE_MAPS_API_KEY") or None,
     )

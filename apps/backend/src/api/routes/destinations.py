@@ -1,14 +1,33 @@
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.get_travel_time.tool import TravelTimeTool
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastRequest,
+    is_within_forecast_window,
+    summarize_weather_day,
+    unavailable_weather_day,
+)
+from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.tools.shared.poi_catalog import require_poi
 from src.api.dtos.destination import (
     DestinationCatalogResponse,
     DestinationId,
     DestinationPoiCatalogResponse,
     DestinationPoiImageSummary,
     DestinationPoiSummary,
+    DestinationRoutePathItem,
+    DestinationRoutePathsRequest,
+    DestinationRoutePathsResponse,
+    DestinationWeatherResponse,
 )
 from src.db import get_db
 from src.error_models import ErrorEnvelope
@@ -121,4 +140,147 @@ async def get_destination_pois(
         destination_id=manifest.destination_id,
         bounds=manifest.bounds,
         items=items,
+    )
+
+
+def _route_item_from_output(output: TravelTimeOutput) -> DestinationRoutePathItem:
+    coords = (
+        list(output.route_coordinates)
+        if output.route_coordinates is not None and len(output.route_coordinates) >= 2
+        else None
+    )
+    return DestinationRoutePathItem(
+        from_poi_id=output.from_poi_id,
+        to_poi_id=output.to_poi_id,
+        mode=output.mode,
+        path_status="verified" if coords is not None else "unavailable",
+        route_coordinates=coords,
+        distance_m=output.distance_meters,
+        travel_minutes=output.minutes,
+        source=output.source,
+        source_url=str(output.source_url) if output.source_url else None,
+        calculated_at=output.calculated_at,
+    )
+
+
+@router.post(
+    "/destinations/{destination_id}/route-paths",
+    response_model=DestinationRoutePathsResponse,
+    responses={
+        404: {"model": ErrorEnvelope, "description": "Destination not found"},
+        422: {"model": ErrorEnvelope, "description": "Invalid POI or route leg"},
+        503: {"model": ErrorEnvelope, "description": "Destination catalog is unavailable"},
+    },
+)
+async def post_destination_route_paths(
+    destination_id: DestinationId,
+    payload: DestinationRoutePathsRequest,
+    registry: DestinationRegistry = Depends(get_destination_registry),
+) -> DestinationRoutePathsResponse:
+    try:
+        manifest = registry.get(destination_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Destination not found") from None
+
+    for leg in payload.legs:
+        for poi_id in (leg.from_poi_id, leg.to_poi_id):
+            try:
+                require_poi(registry, manifest.destination_id, poi_id)
+            except ToolError as error:
+                if error.code == "not_found":
+                    raise HTTPException(
+                        status_code=422,
+                        detail="POI does not belong to destination catalog",
+                    ) from None
+                raise HTTPException(
+                    status_code=503,
+                    detail="Destination catalog is unavailable",
+                ) from None
+
+    tool = TravelTimeTool(registry, ProviderHttpClient())
+    items: list[DestinationRoutePathItem] = []
+    for leg in payload.legs:
+        request = TravelTimeRequest(
+            destination_id=manifest.destination_id,
+            from_poi_id=leg.from_poi_id,
+            to_poi_id=leg.to_poi_id,
+            mode=leg.mode,
+        )
+        try:
+            cached = tool.cached_matrix_entry(request)
+        except ToolError:
+            cached = None
+
+        if (
+            cached is not None
+            and cached.route_coordinates is not None
+            and len(cached.route_coordinates) >= 2
+        ):
+            items.append(_route_item_from_output(cached))
+            continue
+
+        try:
+            result = await tool(request)
+        except ToolError:
+            items.append(
+                DestinationRoutePathItem(
+                    from_poi_id=leg.from_poi_id,
+                    to_poi_id=leg.to_poi_id,
+                    mode=leg.mode,
+                    path_status="unavailable",
+                    route_coordinates=None,
+                )
+            )
+            continue
+
+        items.append(_route_item_from_output(result))
+
+    return DestinationRoutePathsResponse(
+        destination_id=manifest.destination_id,
+        items=items,
+    )
+
+
+@router.get(
+    "/destinations/{destination_id}/weather",
+    response_model=DestinationWeatherResponse,
+    responses={
+        404: {"model": ErrorEnvelope, "description": "Destination not found"},
+        503: {"model": ErrorEnvelope, "description": "Destination catalog is unavailable"},
+    },
+)
+async def get_destination_weather(
+    destination_id: DestinationId,
+    target_date: date | None = Query(default=None),
+    registry: DestinationRegistry = Depends(get_destination_registry),
+) -> DestinationWeatherResponse:
+    try:
+        manifest = registry.get(destination_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Destination not found") from None
+
+    resolved_date = target_date or datetime.now(ZoneInfo(manifest.timezone)).date()
+    if not is_within_forecast_window(manifest.timezone, resolved_date):
+        return DestinationWeatherResponse(
+            destination_id=manifest.destination_id,
+            weather=unavailable_weather_day(resolved_date, status="out_of_window"),
+        )
+
+    tool = WeatherForecastTool(registry, ProviderHttpClient())
+    try:
+        forecast = await tool(
+            WeatherForecastRequest(
+                destination_id=manifest.destination_id,
+                date=resolved_date,
+            )
+        )
+    except ToolError:
+        return DestinationWeatherResponse(
+            destination_id=manifest.destination_id,
+            weather=unavailable_weather_day(resolved_date, status="unavailable"),
+        )
+
+    return DestinationWeatherResponse(
+        destination_id=manifest.destination_id,
+        weather=summarize_weather_day(forecast),
     )

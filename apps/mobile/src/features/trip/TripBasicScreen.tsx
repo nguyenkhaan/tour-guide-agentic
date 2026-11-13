@@ -29,6 +29,7 @@ export function TripBasicScreen({ navigation }: Props) {
     updateDraft({ childAges: draft.childAges.map((current, position) => (position === index ? age : current)) });
   };
 
+
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Thiết lập</Text><View style={styles.headerSpacer} /></View>

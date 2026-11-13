@@ -820,6 +820,16 @@
             },
             "title": "Slots",
             "type": "array"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayWeatherDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -828,6 +838,121 @@
           "slots"
         ],
         "title": "DayPlanDTO",
+        "type": "object"
+      },
+      "DayWeatherDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "condition_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition En"
+          },
+          "condition_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition Vi"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "unavailable",
+              "out_of_window"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "temp_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Max C"
+          },
+          "temp_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Min C"
+          },
+          "weather_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Code"
+          }
+        },
+        "required": [
+          "date",
+          "status"
+        ],
+        "title": "DayWeatherDTO",
         "type": "object"
       },
       "DestinationBounds": {
@@ -1156,6 +1281,194 @@
         "title": "DestinationPoiSummary",
         "type": "object"
       },
+      "DestinationRouteLegRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "walking",
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id"
+        ],
+        "title": "DestinationRouteLegRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathItem": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculated At"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "path_status": {
+            "enum": [
+              "verified",
+              "unavailable"
+            ],
+            "title": "Path Status",
+            "type": "string"
+          },
+          "route_coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Coordinates"
+          },
+          "source": {
+            "default": "openrouteservice",
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id",
+          "mode",
+          "path_status"
+        ],
+        "title": "DestinationRoutePathItem",
+        "type": "object"
+      },
+      "DestinationRoutePathsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRouteLegRequest"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legs"
+        ],
+        "title": "DestinationRoutePathsRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRoutePathItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination_id",
+          "items"
+        ],
+        "title": "DestinationRoutePathsResponse",
+        "type": "object"
+      },
       "DestinationSummary": {
         "additionalProperties": false,
         "properties": {
@@ -1192,6 +1505,25 @@
           "data_version"
         ],
         "title": "DestinationSummary",
+        "type": "object"
+      },
+      "DestinationWeatherResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/DayWeatherDTO"
+          }
+        },
+        "required": [
+          "destination_id",
+          "weather"
+        ],
+        "title": "DestinationWeatherResponse",
         "type": "object"
       },
       "ErrorEnvelope": {
@@ -1268,6 +1600,16 @@
         "additionalProperties": false,
         "description": "Planner output for mobile; never carries user_id or raw trip state.",
         "properties": {
+          "daily_weather": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DayWeatherDTO"
+            },
+            "propertyNames": {
+              "format": "date"
+            },
+            "title": "Daily Weather",
+            "type": "object"
+          },
           "destination_id": {
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
@@ -1344,6 +1686,147 @@
           "validation"
         ],
         "title": "ItineraryResponse",
+        "type": "object"
+      },
+      "ItineraryRunStatusResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "current_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gather_facts",
+                  "draft_itinerary",
+                  "enrich_slots",
+                  "validate_draft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ItineraryRunStepStatus"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "trip_id",
+          "destination_id",
+          "status",
+          "steps",
+          "updated_at"
+        ],
+        "title": "ItineraryRunStatusResponse",
+        "type": "object"
+      },
+      "ItineraryRunStepStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "round": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "gather_facts",
+              "draft_itinerary",
+              "enrich_slots",
+              "validate_draft"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "status",
+          "round",
+          "updated_at"
+        ],
+        "title": "ItineraryRunStepStatus",
         "type": "object"
       },
       "LivenessResponse": {
@@ -2428,6 +2911,18 @@
             "format": "time",
             "title": "Start Time",
             "type": "string"
+          },
+          "travel_distance_m_from_prev": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Distance M From Prev"
           },
           "travel_minutes_from_prev": {
             "anyOf": [
@@ -5544,6 +6039,159 @@
         ]
       }
     },
+    "/api/destinations/{destination_id}/route-paths": {
+      "post": {
+        "operationId": "post_destination_route_paths_api_destinations__destination_id__route_paths_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DestinationRoutePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationRoutePathsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid POI or route leg"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Post Destination Route Paths",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/weather": {
+      "get": {
+        "operationId": "get_destination_weather_api_destinations__destination_id__weather_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationWeatherResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Get Destination Weather",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
     "/api/health/liveness": {
       "get": {
         "operationId": "get_liveness_api_health_liveness_get",
@@ -7898,6 +8546,283 @@
           }
         ],
         "summary": "Create Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs": {
+      "post": {
+        "description": "Start an asynchronous UC-02 itinerary planning run and return its pollable status.",
+        "operationId": "start_itinerary_run_api_trips__trip_id__itinerary_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Itinerary Run",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}": {
+      "get": {
+        "description": "Poll the live stage, round, and completion result of an owned itinerary planning run.",
+        "operationId": "get_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itinerary Run",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}/cancel": {
+      "post": {
+        "description": "Cancel an owned itinerary planning run cleanly without persisting partial state.",
+        "operationId": "cancel_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Itinerary Run",
         "tags": [
           "trips"
         ]
