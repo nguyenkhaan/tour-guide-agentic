@@ -363,6 +363,14 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
 
     fireEvent.press(screen.getByTestId("tab-map"));
     expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("tab-timeline"));
+    fireEvent.press(screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Đóng chi tiết địa điểm" }));
+
+    fireEvent.press(screen.getByTestId("scenario-switcher-button"));
+    expect(screen.getByTestId("scenario-modal")).toBeTruthy();
   });
 
   it("does not invent 22°C, Nắng nhẹ, 75%, or 0 mm when weather_status only reports available", () => {

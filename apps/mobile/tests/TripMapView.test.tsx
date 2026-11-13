@@ -179,4 +179,61 @@ describe("TripMapView Component", () => {
     expect(screen.queryByText(/0 phút/)).toBeNull();
     expect(screen.queryByText(/Chưa xác minh km/)).toBeNull();
   });
+
+  it("places unknown POI IDs in unverifiedStops without inventing fallback coordinates", () => {
+    const bundle = getScenarioBundle("da-lat", "valid");
+    const withUnknownPoi = {
+      ...bundle,
+      days: [
+        {
+          ...bundle.days[0],
+          slots: [
+            bundle.days[0].slots[0],
+            {
+              ...bundle.days[0].slots[1],
+              slot_id: "slot-unknown-poi",
+              poi_id: "da-lat:poi:999"
+            }
+          ]
+        }
+      ]
+    };
+
+    const model = buildMapViewModel(withUnknownPoi, mockPoiCatalog, 1);
+
+    expect(model.pins).toHaveLength(1);
+    expect(model.unverifiedStops).toHaveLength(1);
+    expect(model.unverifiedStops[0].poiId).toBe("da-lat:poi:999");
+
+    render(<TripMapView model={model} />);
+    expect(screen.getByLabelText("Các điểm chưa xác minh toạ độ")).toBeTruthy();
+    expect(screen.getByText(/da-lat:poi:999/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Điểm #2/ })).toBeNull();
+  });
+
+  it("derives coastal_bay geographyHint for Nha Trang catalog POIs", () => {
+    const bundle = getScenarioBundle("nha-trang", "valid");
+    const nhaTrangBundle = {
+      ...bundle,
+      days: [
+        {
+          ...bundle.days[0],
+          slots: [
+            {
+              ...bundle.days[0].slots[0],
+              destination_id: "nha-trang" as const,
+              poi_id: "nha-trang:poi:001"
+            }
+          ]
+        }
+      ]
+    };
+
+    const model = buildMapViewModel(nhaTrangBundle, mockPoiCatalog, 1);
+
+    expect(model.destinationId).toBe("nha-trang");
+    expect(model.geographyHint).toBe("coastal_bay");
+    expect(model.pins).toHaveLength(1);
+    expect(model.pins[0].coordinates).not.toBeNull();
+  });
 });
