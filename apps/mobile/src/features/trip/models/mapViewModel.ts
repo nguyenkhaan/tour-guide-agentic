@@ -60,11 +60,15 @@ export interface MapRouteSegmentViewModel {
   toOrder: number;
   fromPos: { xPercent: number; yPercent: number };
   toPos: { xPercent: number; yPercent: number };
+  waypoints: Array<{ lat: number; lon: number }>;
+  hasRoadGeometry: boolean;
   distanceLabelVi: string;
   durationLabelVi: string;
   summaryLabelVi: string;
   isUnverified: boolean;
 }
+
+export type RoutePathsOverride = Record<string, Array<{ lat: number; lon: number }>>;
 
 export interface UnverifiedStopViewModel {
   slotId: string;
@@ -107,23 +111,39 @@ type AnyViolation = Violation | ViolationContract;
 export function buildMapViewModel(
   itineraryInput: MapInputItinerary,
   arg2?: number | Record<string, PoiDisplayInfo>,
-  arg3?: number | string,
-  poiCatalogOverride?: Record<string, PoiDisplayInfo>
+  arg3?: number | MapLayerFilter,
+  arg4?: Record<string, PoiDisplayInfo> | MapLayerFilter,
+  arg5?: Record<string, PoiDisplayInfo>,
+  routePathsOverride?: RoutePathsOverride
 ): MapViewModel {
-  // Support both (itinerary, selectedDayNumber, activeLayer) AND (bundle, poiCatalog, activeDayNumber)
+  // Support both:
+  // 1) (itinerary, selectedDayNumber, activeLayer?, poiCatalogOverride?, _unused?, routePathsOverride?)
+  // 2) (bundle, poiCatalog, activeDayNumber?, activeLayer?, poiCatalogOverride?, routePathsOverride?)
   let activeDayNumber = 1;
   let activeLayer: MapLayerFilter = "standard";
   let legacyCatalog: Record<string, PoiDisplayInfo> | undefined;
+  let poiCatalogOverride: Record<string, PoiDisplayInfo> | undefined;
 
   if (typeof arg2 === "number") {
     activeDayNumber = arg2;
     if (typeof arg3 === "string") {
       activeLayer = arg3;
     }
+    if (arg4 && typeof arg4 === "object") {
+      poiCatalogOverride = arg4;
+    } else if (arg5 && typeof arg5 === "object") {
+      poiCatalogOverride = arg5;
+    }
   } else if (arg2 && typeof arg2 === "object") {
     legacyCatalog = arg2;
     if (typeof arg3 === "number") {
       activeDayNumber = arg3;
+    }
+    if (typeof arg4 === "string") {
+      activeLayer = arg4;
+    }
+    if (arg5 && typeof arg5 === "object") {
+      poiCatalogOverride = arg5;
     }
   }
 
@@ -373,6 +393,7 @@ export function buildMapViewModel(
   for (let i = 0; i < pins.length - 1; i++) {
     const fromPin = pins[i];
     const toPin = pins[i + 1];
+    const fromSlot = processedSlots[i].slot;
     const toSlot = processedSlots[i + 1].slot;
 
     const isUnverified =
@@ -392,12 +413,30 @@ export function buildMapViewModel(
         : "Chưa xác minh km";
     const durLabel = isLegUnknown ? UNVERIFIED_TRAVEL_LABEL_VI : `${toPin.travelMinutesFromPrev} phút`;
 
+    const routeKey = `${fromSlot.poi_id}->${toSlot.poi_id}`;
+    const rawWaypoints = !isUnverified ? routePathsOverride?.[routeKey] : undefined;
+    const verifiedWaypoints = Array.isArray(rawWaypoints)
+      ? rawWaypoints
+          .filter(
+            (pt) =>
+              pt != null &&
+              typeof pt.lat === "number" &&
+              typeof pt.lon === "number" &&
+              Number.isFinite(pt.lat) &&
+              Number.isFinite(pt.lon)
+          )
+          .map((pt) => ({ lat: pt.lat, lon: pt.lon }))
+      : [];
+    const hasRoadGeometry = !isUnverified && verifiedWaypoints.length >= 2;
+
     segments.push({
       segmentId: `segment-${fromPin.orderNumber}-${toPin.orderNumber}`,
       fromOrder: fromPin.orderNumber,
       toOrder: toPin.orderNumber,
       fromPos: fromPin.normalizedPosition,
       toPos: toPin.normalizedPosition,
+      waypoints: hasRoadGeometry ? verifiedWaypoints : [],
+      hasRoadGeometry,
       distanceLabelVi: distLabel,
       durationLabelVi: durLabel,
       summaryLabelVi: isLegUnknown ? UNVERIFIED_TRAVEL_LABEL_VI : `${distLabel} • ${durLabel}`,

@@ -26,11 +26,12 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     ref
   ) {
     const webViewRef = useRef<WebView<WebViewProps>>(null);
-    const initialPinRef = useRef<string | null>(selectedPinId);
+    const latestSelectedPinRef = useRef<string | null>(selectedPinId);
+    latestSelectedPinRef.current = selectedPinId;
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
+      return buildOsmMapHtml(model, latestSelectedPinRef.current, activeLayer);
     }, [model, activeLayer]);
 
     const dispatchBridgeCommand = useCallback((cmd: MapBridgeCommand) => {
@@ -40,10 +41,18 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
       );
     }, []);
 
+    const handleLoadEnd = useCallback(() => {
+      if (latestSelectedPinRef.current) {
+        dispatchBridgeCommand({ type: "SELECT_PIN", pinId: latestSelectedPinRef.current });
+      }
+    }, [dispatchBridgeCommand]);
+
     useEffect(() => {
-      if (selectedPinId && selectedPinId !== prevSelectedPinRef.current) {
+      if (selectedPinId !== prevSelectedPinRef.current) {
         prevSelectedPinRef.current = selectedPinId;
-        dispatchBridgeCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        if (selectedPinId) {
+          dispatchBridgeCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        }
       }
     }, [selectedPinId, dispatchBridgeCommand]);
 
@@ -102,6 +111,7 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           accessibilityLabel={`Bản đồ ${model.destinationNameVi}`}
           originWhitelist={["*"]}
           source={{ html }}
+          onLoadEnd={handleLoadEnd}
           onMessage={handleMessage}
           javaScriptEnabled
           domStorageEnabled={false}

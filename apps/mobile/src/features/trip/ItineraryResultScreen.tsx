@@ -20,7 +20,10 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError } from "../../api/client/errors";
-import type { DestinationPoiSummary } from "../../api/client/tourGuideApi";
+import type {
+  DestinationPoiSummary,
+  DestinationRouteLegInput
+} from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import type { RootStackParamList } from "../../navigation/types";
@@ -45,7 +48,7 @@ import {
   toDestinationId,
   tripResponseToItineraryResponse
 } from "./models/itineraryContracts";
-import { buildMapViewModel } from "./models/mapViewModel";
+import { buildMapViewModel, type RoutePathsOverride } from "./models/mapViewModel";
 import { DaySelectorTabs } from "./components/DaySelectorTabs";
 import { CostSummaryCard } from "./components/CostSummaryCard";
 import { WeatherAndToolBanner } from "./components/WeatherAndToolBanner";
@@ -137,6 +140,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     () => Boolean(!route?.params?.scenario && !draft.itinerary && tripId && tripApi.getTrip)
   );
   const [poiCatalogById, setPoiCatalogById] = useState<Record<string, PoiDisplayInfo>>({});
+  const [routePathsByKey, setRoutePathsByKey] = useState<RoutePathsOverride>({});
   const hydratedTripIdRef = useRef<string | null>(null);
 
   // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary (never silently fake valid fixture)
@@ -247,6 +251,86 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     };
   }, [destinationId, tripApi]);
 
+  useEffect(() => {
+    setRoutePathsByKey({});
+    if (!itinerary || !tripApi.getDestinationRoutePaths) {
+      return;
+    }
+
+    const itineraryDays = itinerary.itinerary?.days ?? [];
+    const seenKeys = new Set<string>();
+    const legs: DestinationRouteLegInput[] = [];
+
+    for (const day of itineraryDays) {
+      const slots = day.slots ?? [];
+      for (let idx = 0; idx < slots.length - 1; idx++) {
+        const fromSlot = slots[idx];
+        const toSlot = slots[idx + 1];
+        if (!fromSlot?.poi_id || !toSlot?.poi_id || fromSlot.poi_id === toSlot.poi_id) {
+          continue;
+        }
+        if (toSlot.travel_status === "unverified" || toSlot.travel_minutes_from_prev == null) {
+          continue;
+        }
+        const key = `${fromSlot.poi_id}->${toSlot.poi_id}`;
+        if (seenKeys.has(key)) {
+          continue;
+        }
+        seenKeys.add(key);
+        const mode: "walking" | "driving" =
+          toSlot.travel_mode === "driving-car" ? "driving" : "walking";
+        legs.push({
+          from_poi_id: fromSlot.poi_id,
+          to_poi_id: toSlot.poi_id,
+          mode
+        });
+      }
+    }
+
+    if (legs.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const batch = legs.slice(0, 25);
+
+    void (async () => {
+      try {
+        const response = await tripApi.getDestinationRoutePaths!(destinationId, batch);
+        if (cancelled || !response?.items) return;
+
+        const nextPaths: RoutePathsOverride = {};
+        for (const item of response.items) {
+          if (
+            item.path_status === "verified" &&
+            Array.isArray(item.route_coordinates) &&
+            item.route_coordinates.length >= 2
+          ) {
+            const waypoints = item.route_coordinates
+              .filter(
+                (pair) =>
+                  Array.isArray(pair) &&
+                  pair.length >= 2 &&
+                  Number.isFinite(pair[0]) &&
+                  Number.isFinite(pair[1])
+              )
+              .map(([lat, lon]) => ({ lat, lon }));
+            if (waypoints.length >= 2) {
+              nextPaths[`${item.from_poi_id}->${item.to_poi_id}`] = waypoints;
+            }
+          }
+        }
+        setRoutePathsByKey(nextPaths);
+      } catch {
+        // Non-fatal: keep straight unhydrated fallback when routing service is unavailable
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, itinerary, tripApi]);
+
   const resolvePoi = useCallback(
     (poiId: string): PoiDisplayInfo | null =>
       poiCatalogById[poiId] ?? lookupCatalogPoi(destinationId, poiId),
@@ -269,9 +353,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const mapViewModel = useMemo(
     () =>
       itinerary
-        ? buildMapViewModel(itinerary, resolvedDayNumber, undefined, poiCatalogById)
+        ? buildMapViewModel(
+            itinerary,
+            resolvedDayNumber,
+            undefined,
+            poiCatalogById,
+            undefined,
+            routePathsByKey
+          )
         : null,
-    [itinerary, resolvedDayNumber, poiCatalogById]
+    [itinerary, resolvedDayNumber, poiCatalogById, routePathsByKey]
   );
 
   const destinationNameVi =

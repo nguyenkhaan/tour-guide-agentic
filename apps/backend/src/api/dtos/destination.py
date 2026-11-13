@@ -98,3 +98,39 @@ class DestinationPoiCatalogResponse(BaseModel):
     destination_id: DestinationId
     bounds: DestinationBounds
     items: list[DestinationPoiSummary]
+
+
+class DestinationRouteLegRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    from_poi_id: str = Field(min_length=1)
+    to_poi_id: str = Field(min_length=1)
+    mode: Literal["walking", "driving"] = "walking"
+
+
+class DestinationRoutePathsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    legs: list[DestinationRouteLegRequest] = Field(min_length=1, max_length=25)
+
+
+class DestinationRoutePathItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    from_poi_id: str = Field(min_length=1)
+    to_poi_id: str = Field(min_length=1)
+    mode: Literal["walking", "driving"]
+    path_status: Literal["verified", "unavailable"]
+    route_coordinates: list[tuple[float, float]] | None = None
+    distance_m: float | None = Field(default=None, ge=0)
+    travel_minutes: int | None = Field(default=None, ge=1)
+    source: str = Field(default="openrouteservice", min_length=1)
+    source_url: str | None = None
+    calculated_at: datetime | None = None
+
+
+class DestinationRoutePathsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    destination_id: DestinationId
+    items: list[DestinationRoutePathItem]

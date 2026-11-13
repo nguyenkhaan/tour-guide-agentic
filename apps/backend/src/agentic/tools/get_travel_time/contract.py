@@ -29,3 +29,4 @@ class TravelTimeOutput(ToolPayload):
     calculated_at: datetime
     cache_at: datetime | None = None
     fallback_used: bool = False
+    route_coordinates: tuple[tuple[float, float], ...] | None = None

@@ -229,6 +229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/destinations/{destination_id}/route-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Destination Route Paths */
+        post: operations["post_destination_route_paths_api_destinations__destination_id__route_paths_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health/liveness": {
         parameters: {
             query?: never;
@@ -1050,6 +1067,66 @@ export interface components {
             ticket_price_vnd?: number | null;
             /** Verified At */
             verified_at: string;
+        };
+        /** DestinationRouteLegRequest */
+        DestinationRouteLegRequest: {
+            /** From Poi Id */
+            from_poi_id: string;
+            /**
+             * Mode
+             * @default walking
+             * @enum {string}
+             */
+            mode: "walking" | "driving";
+            /** To Poi Id */
+            to_poi_id: string;
+        };
+        /** DestinationRoutePathItem */
+        DestinationRoutePathItem: {
+            /** Calculated At */
+            calculated_at?: string | null;
+            /** Distance M */
+            distance_m?: number | null;
+            /** From Poi Id */
+            from_poi_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walking" | "driving";
+            /**
+             * Path Status
+             * @enum {string}
+             */
+            path_status: "verified" | "unavailable";
+            /** Route Coordinates */
+            route_coordinates?: [
+                number,
+                number
+            ][] | null;
+            /**
+             * Source
+             * @default openrouteservice
+             */
+            source: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** To Poi Id */
+            to_poi_id: string;
+            /** Travel Minutes */
+            travel_minutes?: number | null;
+        };
+        /** DestinationRoutePathsRequest */
+        DestinationRoutePathsRequest: {
+            /** Legs */
+            legs: components["schemas"]["DestinationRouteLegRequest"][];
+        };
+        /** DestinationRoutePathsResponse */
+        DestinationRoutePathsResponse: {
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["DestinationRoutePathItem"][];
         };
         /** DestinationSummary */
         DestinationSummary: {
@@ -3090,6 +3167,59 @@ export interface operations {
                 };
             };
             /** @description Destination catalog or database is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    post_destination_route_paths_api_destinations__destination_id__route_paths_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationRoutePathsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationRoutePathsResponse"];
+                };
+            };
+            /** @description Destination not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid POI or route leg */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

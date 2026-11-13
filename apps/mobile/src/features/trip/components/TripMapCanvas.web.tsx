@@ -25,21 +25,30 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
     ref
   ) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const initialPinRef = useRef<string | null>(selectedPinId);
+    const latestSelectedPinRef = useRef<string | null>(selectedPinId);
+    latestSelectedPinRef.current = selectedPinId;
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
+      return buildOsmMapHtml(model, latestSelectedPinRef.current, activeLayer);
     }, [model, activeLayer]);
 
     const postCommand = useCallback((cmd: MapBridgeCommand) => {
       iframeRef.current?.contentWindow?.postMessage(JSON.stringify(cmd), "*");
     }, []);
 
+    const handleIframeLoad = useCallback(() => {
+      if (latestSelectedPinRef.current) {
+        postCommand({ type: "SELECT_PIN", pinId: latestSelectedPinRef.current });
+      }
+    }, [postCommand]);
+
     useEffect(() => {
-      if (selectedPinId && selectedPinId !== prevSelectedPinRef.current) {
+      if (selectedPinId !== prevSelectedPinRef.current) {
         prevSelectedPinRef.current = selectedPinId;
-        postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        if (selectedPinId) {
+          postCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        }
       }
     }, [selectedPinId, postCommand]);
 
@@ -107,6 +116,7 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           ref={iframeRef}
           title={`Bản đồ ${model.destinationNameVi}`}
           srcDoc={html}
+          onLoad={handleIframeLoad}
           sandbox="allow-scripts"
           style={{
             width: "100%",

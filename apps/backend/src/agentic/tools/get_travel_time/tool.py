@@ -17,6 +17,71 @@ CACHE_LIFETIME = timedelta(days=7)
 PROFILES = {"walking": "foot-walking", "driving": "driving-car"}
 
 
+def decode_polyline5(encoded: object) -> tuple[tuple[float, float], ...] | None:
+    """Decode a Google/ORS precision-5 encoded polyline string into (lat, lon) pairs."""
+    if not isinstance(encoded, str) or not encoded:
+        return None
+    points: list[tuple[float, float]] = []
+    index = 0
+    lat = 0
+    lon = 0
+    length = len(encoded)
+    try:
+        while index < length:
+            for coord_idx in range(2):
+                shift = 0
+                result = 0
+                while True:
+                    if index >= length:
+                        return None
+                    byte = ord(encoded[index]) - 63
+                    index += 1
+                    if byte < 0 or byte > 63:
+                        return None
+                    result |= (byte & 0x1F) << shift
+                    shift += 5
+                    if byte < 0x20:
+                        break
+                delta = ~(result >> 1) if (result & 1) else (result >> 1)
+                if coord_idx == 0:
+                    lat += delta
+                else:
+                    lon += delta
+            lat_deg = round(lat / 1e5, 5)
+            lon_deg = round(lon / 1e5, 5)
+            if not (-90.0 <= lat_deg <= 90.0 and -180.0 <= lon_deg <= 180.0):
+                return None
+            points.append((lat_deg, lon_deg))
+    except (ValueError, OverflowError):
+        return None
+    return tuple(points) if len(points) >= 2 else None
+
+
+def _parse_matrix_route_coordinates(raw: object) -> tuple[tuple[float, float], ...] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        raise ValueError("Invalid matrix route_coordinates")
+    points: list[tuple[float, float]] = []
+    for pair in raw:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError("Invalid matrix route coordinate pair")
+        lat, lon = pair[0], pair[1]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lat, lon)):
+            raise ValueError("Invalid matrix route coordinate type")
+        lat_f = float(lat)
+        lon_f = float(lon)
+        if (
+            not isfinite(lat_f)
+            or not isfinite(lon_f)
+            or not (-90.0 <= lat_f <= 90.0)
+            or not (-180.0 <= lon_f <= 180.0)
+        ):
+            raise ValueError("Invalid matrix route coordinate range")
+        points.append((lat_f, lon_f))
+    return tuple(points) if len(points) >= 2 else None
+
+
 class TravelTimeTool:
     def __init__(
         self,
@@ -86,6 +151,7 @@ class TravelTimeTool:
             distance = selected["distance_m"]
             if not isinstance(distance, (int, float)) or not isfinite(distance):
                 raise ValueError("Invalid matrix distance")
+            route_coordinates = _parse_matrix_route_coordinates(selected.get("route_coordinates"))
             return TravelTimeOutput(
                 destination_id=request.destination_id,
                 from_poi_id=request.from_poi_id,
@@ -98,10 +164,14 @@ class TravelTimeTool:
                 calculated_at=calculated_at,
                 cache_at=calculated_at,
                 fallback_used=True,
+                route_coordinates=route_coordinates,
             )
         except (OSError, KeyError, TypeError, ValueError, ValidationError):
             raise ToolError("invalid_data", "travel_matrix") from None
         return None
+
+    def cached_matrix_entry(self, request: TravelTimeRequest) -> TravelTimeOutput | None:
+        return self._matrix_entry(request, self._clock())
 
     async def __call__(
         self, request: TravelTimeRequest, *, refresh: bool = False
@@ -157,6 +227,7 @@ class TravelTimeTool:
                 raise ValueError("Invalid route values")
             if not isfinite(seconds) or not isfinite(meters) or seconds <= 0 or meters < 0:
                 raise ValueError("Invalid route range")
+            route_coordinates = decode_polyline5(routes[0].get("geometry"))
             result = TravelTimeOutput(
                 destination_id=request.destination_id,
                 from_poi_id=request.from_poi_id,
@@ -167,6 +238,7 @@ class TravelTimeTool:
                 source="openrouteservice",
                 source_url=HttpUrl(url),
                 calculated_at=now,
+                route_coordinates=route_coordinates,
             )
         except ToolError as error:
             if matrix is not None:

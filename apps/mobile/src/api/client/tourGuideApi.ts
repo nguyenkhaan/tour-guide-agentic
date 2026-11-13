@@ -16,6 +16,12 @@ export type DestinationSummary = components["schemas"]["DestinationSummary"];
 export type DestinationPoiCatalog = components["schemas"]["DestinationPoiCatalogResponse"];
 export type DestinationPoiSummary = components["schemas"]["DestinationPoiSummary"];
 export type DestinationPoiImageSummary = components["schemas"]["DestinationPoiImageSummary"];
+export type DestinationRouteLegRequest = components["schemas"]["DestinationRouteLegRequest"];
+export type DestinationRouteLegInput = Omit<DestinationRouteLegRequest, "mode"> & {
+  mode?: DestinationRouteLegRequest["mode"];
+};
+export type DestinationRoutePathItem = components["schemas"]["DestinationRoutePathItem"];
+export type DestinationRoutePathsResponse = components["schemas"]["DestinationRoutePathsResponse"];
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
 export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
@@ -52,6 +58,7 @@ export type TourGuideApi = {
   logout(refreshToken: string): Promise<void>;
   getDestinations(): Promise<DestinationCatalog>;
   getDestinationPois(destinationId: string): Promise<DestinationPoiCatalog>;
+  getDestinationRoutePaths(destinationId: string, legs: DestinationRouteLegInput[]): Promise<DestinationRoutePathsResponse>;
   getTrip(tripId: string): Promise<TripResponse>;
   listTrips(): Promise<TripListResponse>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -76,7 +83,7 @@ export type TripApi = Pick<
   TourGuideApi,
   "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary"
 > &
-  Partial<Pick<TourGuideApi, "getTrip" | "listTrips" | "createTripSuggestions" | "getDestinationPois">>;
+  Partial<Pick<TourGuideApi, "getTrip" | "listTrips" | "createTripSuggestions" | "getDestinationPois" | "getDestinationRoutePaths">>;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
@@ -126,6 +133,23 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationPoiCatalog;
+    },
+    async getDestinationRoutePaths(
+      destinationId: string,
+      legs: DestinationRouteLegInput[]
+    ): Promise<DestinationRoutePathsResponse> {
+      const response = await client.POST("/api/destinations/{destination_id}/route-paths", {
+        params: { path: { destination_id: destinationId } },
+        body: {
+          legs: legs.map((leg) => ({
+            from_poi_id: leg.from_poi_id,
+            to_poi_id: leg.to_poi_id,
+            mode: leg.mode ?? "walking"
+          }))
+        }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as DestinationRoutePathsResponse;
     },
     async getTrip(tripId: string): Promise<TripResponse> {
       const response = await client.GET("/api/trips/{trip_id}", {

@@ -1132,6 +1132,194 @@
         "title": "DestinationPoiSummary",
         "type": "object"
       },
+      "DestinationRouteLegRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "walking",
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id"
+        ],
+        "title": "DestinationRouteLegRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathItem": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculated At"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "path_status": {
+            "enum": [
+              "verified",
+              "unavailable"
+            ],
+            "title": "Path Status",
+            "type": "string"
+          },
+          "route_coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Coordinates"
+          },
+          "source": {
+            "default": "openrouteservice",
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id",
+          "mode",
+          "path_status"
+        ],
+        "title": "DestinationRoutePathItem",
+        "type": "object"
+      },
+      "DestinationRoutePathsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRouteLegRequest"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legs"
+        ],
+        "title": "DestinationRoutePathsRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRoutePathItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination_id",
+          "items"
+        ],
+        "title": "DestinationRoutePathsResponse",
+        "type": "object"
+      },
       "DestinationSummary": {
         "additionalProperties": false,
         "properties": {
@@ -5339,6 +5527,79 @@
           }
         },
         "summary": "Get Destination Pois",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/route-paths": {
+      "post": {
+        "operationId": "post_destination_route_paths_api_destinations__destination_id__route_paths_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DestinationRoutePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationRoutePathsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid POI or route leg"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Post Destination Route Paths",
         "tags": [
           "destinations"
         ]
