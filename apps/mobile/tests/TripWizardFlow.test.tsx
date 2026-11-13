@@ -63,6 +63,7 @@ function fakeTripApi(overrides: Partial<TripApi> = {}): TripApi {
     createTripProfile: jest.fn().mockResolvedValue(clarifying),
     updateTripProfile: jest.fn().mockResolvedValue(ready),
     createItinerary: jest.fn(),
+    createTripSuggestions: jest.fn(),
     ...overrides
   };
 }

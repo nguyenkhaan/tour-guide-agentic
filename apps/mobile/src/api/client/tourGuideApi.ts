@@ -15,6 +15,8 @@ export type DestinationCatalog = components["schemas"]["DestinationCatalogRespon
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
 export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type CreateTripSuggestionsRequest = components["schemas"]["CreateTripSuggestionsRequest"];
+export type TripSuggestionsResponse = components["schemas"]["TripSuggestionsResponse"];
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
 export type UserProfile = components["schemas"]["UserProfileResponse"];
 export type UpdateUserProfileRequest = components["schemas"]["UpdateUserProfileRequest"];
@@ -39,6 +41,7 @@ export type TourGuideApi = {
   getDestinations(): Promise<DestinationCatalog>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
+  createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
   getProfile(): Promise<UserProfile>;
@@ -54,7 +57,7 @@ export type TourGuideApi = {
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
 export type AuthApi = Pick<TourGuideApi, "getSession" | "register" | "login" | "refresh" | "logout">;
-export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary">;
+export type TripApi = Pick<TourGuideApi, "getDestinations" | "createTripProfile" | "updateTripProfile" | "createTripSuggestions" | "createItinerary">;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
@@ -107,6 +110,15 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await agentClient.PATCH("/api/trips/{trip_id}/profile", { params: { path: { trip_id: tripId } }, body });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripProfileResponse;
+    },
+    async createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/suggestions", {
+        params: { path: { trip_id: tripId } },
+        body: { expected_version: expectedVersion },
+        signal
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripSuggestionsResponse;
     },
     async createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse> {
       const response = await agentClient.POST("/api/trips/{trip_id}/itinerary", {
