@@ -24,6 +24,7 @@ import { BottomNavigator, type FooterTab } from "../../components/BottomNavigato
 import { ChoiceChip, TextField } from "../../components/FormControls";
 import { TravelerCounter } from "../../components/trip/TravelerCounter";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
@@ -305,9 +306,7 @@ export function PlansListScreen({
   };
 
   const selectTab = (tab: FooterTab) => {
-    if (tab === "explore") navigation.navigate("CreateTrip");
-    if (tab === "sessions") navigation.navigate("AgentSessions");
-    if (tab === "profile") navigation.navigate("Profile");
+    navigateFooterTab(navigation, tab, "plan");
   };
 
   const renderBody = () => {

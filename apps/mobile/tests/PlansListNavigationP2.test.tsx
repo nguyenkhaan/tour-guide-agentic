@@ -60,6 +60,8 @@ function createFullApiMock(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): 
     getTrip: jest.fn(),
     listTrips: jest.fn().mockResolvedValue({ items: [] }),
     deleteTrip: jest.fn(),
+    createTrip: jest.fn(),
+    updateTrip: jest.fn(),
     createTripProfile: jest.fn(),
     updateTripProfile: jest.fn(),
     createTripSuggestions: jest.fn(),
@@ -138,7 +140,8 @@ describe("Phase 2 PlansList navigation & tripId hydration", () => {
 
   it("wires bottom-tab-plan on AgentSessionsScreen and TripBasicScreen to PlansList (AC 1)", async () => {
     const fullApi = createFullApiMock();
-    const sessionsNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const tabDispatch = jest.fn();
+    const sessionsNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), getParent: () => ({ dispatch: tabDispatch }) };
 
     render(
       <AuthProvider api={fullApi}>
@@ -150,7 +153,7 @@ describe("Phase 2 PlansList navigation & tripId hydration", () => {
     );
 
     fireEvent.press(await screen.findByTestId("bottom-tab-plan"));
-    expect(sessionsNav.navigate).toHaveBeenCalledWith("PlansList");
+    expect(tabDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: { name: "PlanTab" } }));
 
     const tripNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
     render(

@@ -1,13 +1,13 @@
 import { CheckCircle2, CircleAlert } from "lucide-react-native";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
 import { TRANSPORT_OPTIONS } from "./tripRequest";
@@ -24,10 +24,10 @@ function formatDate(value: string | null | undefined): string {
 }
 
 export function TripProfileSummaryScreen({ navigation }: Props) {
-  const { draft } = useTripDraft();
+  const { draft, dirty, error } = useTripDraft();
   const trip = draft.trip;
   const profile = trip?.profile;
-  const ready = trip?.status === "ready_for_plan";
+  const ready = trip?.status === "ready_for_plan" && !dirty && !error && !draft.additionalAnswer.trim() && draft.selectedSuggestionIds.length === 0;
   const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
   const unsupported = trip?.status === "unsupported";
   const budgetTotal = profile?.budget_vnd?.total;
@@ -42,15 +42,9 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
       ? `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`
       : "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
 
-  const selectTab = (tab: FooterTab) => {
-    if (tab === "explore") navigation.navigate("CreateTrip");
-    if (tab === "sessions") navigation.navigate("AgentSessions");
-    if (tab === "plan") navigation.navigate("PlansList");
-    if (tab === "profile") navigation.navigate("Profile");
-  };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Tổng quan</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Tổng quan hồ sơ</Text>
@@ -73,7 +67,6 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
     </AppScreen>
   );
 }
-
 function ProfileRow({ label, value }: { label: string; value: string }) {
   return <View style={styles.row}><Text style={styles.rowLabel}>{label}</Text><Text style={styles.rowValue}>{value}</Text></View>;
 }

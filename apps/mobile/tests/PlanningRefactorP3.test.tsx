@@ -708,6 +708,8 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       getTrip: jest.fn(),
       listTrips: plansApi.listTrips,
       deleteTrip: jest.fn(),
+      createTrip: jest.fn(),
+      updateTrip: jest.fn(),
       createTripProfile: jest.fn(),
       updateTripProfile: jest.fn(),
       createTripSuggestions: jest.fn(),

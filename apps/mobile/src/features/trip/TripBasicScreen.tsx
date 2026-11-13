@@ -4,12 +4,13 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import { TravelerCounter } from "../../components/trip/TravelerCounter";
 import { CalendarView } from "../../components/trip/CalendarView";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useTripDraft } from "./TripDraftContext";
 import { childAgesComplete, MAX_CHILD_AGE, TRANSPORT_OPTIONS } from "./tripRequest";
@@ -28,20 +29,14 @@ export function TripBasicScreen({ navigation }: Props) {
     updateDraft({ childAges: draft.childAges.map((current, position) => (position === index ? age : current)) });
   };
 
-  const selectTab = (tab: FooterTab) => {
-    if (tab === "explore") navigation.navigate("CreateTrip");
-    if (tab === "sessions") navigation.navigate("AgentSessions");
-    if (tab === "plan") navigation.navigate("PlansList");
-    if (tab === "profile") navigation.navigate("Profile");
-  };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Thiết lập</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Thiết lập cơ bản</Text>
         <StepProgressBar currentStep={1} label="Bước 1/4 · Thông tin chuyến đi" />
-        <View style={styles.destinationCard}><Text style={styles.saved}>Đã lưu nháp</Text><Text style={styles.destinationName}>{draft.destination?.name_vi ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDetail}>Bạn có thể quay lại để thay đổi điểm đến.</Text></View>
+        <View style={styles.destinationCard}><Text style={styles.saved}>Nháp trong phiên</Text><Text style={styles.destinationName}>{draft.destination?.name_vi ?? "Chưa chọn điểm đến"}</Text><Text style={styles.destinationDetail}>Bạn có thể quay lại để thay đổi điểm đến.</Text></View>
         <View style={styles.dateInput}><View style={styles.fieldContent}><TextField label="Ngày khởi hành" onChangeText={(startDate) => updateDraft({ startDate })} placeholder="DD/MM/YYYY" value={draft.startDate} /></View><CalendarView label="ngày khởi hành" onSelect={(startDate) => updateDraft({ startDate })} value={draft.startDate} /></View>
         <View style={styles.dateInput}><View style={styles.fieldContent}><TextField error={dateError} label="Ngày kết thúc" onChangeText={(endDate) => updateDraft({ endDate })} placeholder="DD/MM/YYYY" value={draft.endDate} /></View><CalendarView label="ngày kết thúc" onSelect={(endDate) => updateDraft({ endDate })} value={draft.endDate} /></View>
         <Text style={styles.sectionTitle}>Số lượng thành viên</Text>

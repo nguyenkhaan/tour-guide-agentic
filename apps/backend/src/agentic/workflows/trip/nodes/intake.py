@@ -17,6 +17,8 @@ def create_intake_node(deps: TripWorkflowDeps) -> TripNode:
             requested_destination=intake_input.requested_destination,
             preferred_language=intake_input.preferred_language,
             previous_profile=intake_input.previous_profile,
+            selected_start_date=intake_input.selected_start_date,
+            selected_end_date=intake_input.selected_end_date,
             structured_input=intake_input.structured_input,
         )
         if result.error is not None:

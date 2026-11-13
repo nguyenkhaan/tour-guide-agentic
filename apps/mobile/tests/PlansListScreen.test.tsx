@@ -110,6 +110,8 @@ function createFullApiMock(plansApi: jest.Mocked<PlansApi>): jest.Mocked<TourGui
     getTrip: jest.fn(),
     listTrips: plansApi.listTrips,
     deleteTrip: jest.fn(),
+    createTrip: jest.fn(),
+    updateTrip: jest.fn(),
     createTripProfile: jest.fn(),
     updateTripProfile: jest.fn(),
     createTripSuggestions: jest.fn(),
@@ -355,7 +357,8 @@ describe("PlansListScreen", () => {
 
   it("wires bottom-tab-plan on other tabs (e.g. ProfileScreen) to navigate to PlansList (AC 1)", async () => {
     const api = createFullApiMock(createPlansApi());
-    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    const tabDispatch = jest.fn();
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), getParent: () => ({ dispatch: tabDispatch }) };
 
     render(
       <AuthProvider api={api}>
@@ -369,6 +372,6 @@ describe("PlansListScreen", () => {
     const planTab = await screen.findByTestId("bottom-tab-plan");
     fireEvent.press(planTab);
 
-    expect(navigation.navigate).toHaveBeenCalledWith("PlansList");
+    expect(tabDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: { name: "PlanTab" } }));
   });
 });

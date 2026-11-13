@@ -664,6 +664,18 @@
             ],
             "title": "Destination Id"
           },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
           "language": {
             "anyOf": [
               {
@@ -712,6 +724,18 @@
               }
             ],
             "title": "Requested Destination"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "title": "CreateTripProfileRequest",
@@ -2610,6 +2634,53 @@
         "title": "ResolveTripAlertRequest",
         "type": "object"
       },
+      "ReviewFindingResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "slot_ref": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Slot Ref",
+            "type": "string"
+          },
+          "suggestion": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Suggestion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_ref",
+          "severity",
+          "rule",
+          "message",
+          "suggestion"
+        ],
+        "title": "ReviewFindingResponse",
+        "type": "object"
+      },
       "ReviewOperatorProposalRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2646,7 +2717,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ReviewReportResponse"
+              "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
             },
             "title": "Items",
             "type": "array"
@@ -2655,82 +2726,73 @@
         "title": "ReviewReportListResponse",
         "type": "object"
       },
-      "ReviewReportResponse": {
+      "ReviewStatusResponse": {
         "additionalProperties": false,
         "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "place_review_id": {
-            "format": "uuid",
-            "title": "Place Review Id",
-            "type": "string"
-          },
-          "reason": {
+          "completion_status": {
             "enum": [
-              "spam",
-              "abuse",
-              "irrelevant",
-              "false_information",
-              "other"
+              "complete",
+              "incomplete"
             ],
-            "title": "Reason",
+            "title": "Completion Status",
             "type": "string"
           },
-          "reporter_user_id": {
-            "title": "Reporter User Id",
+          "destination_id": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
             "type": "string"
           },
-          "resolved_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolved At"
+          "has_high_findings": {
+            "title": "Has High Findings",
+            "type": "boolean"
           },
-          "review_report_id": {
+          "missing_reviewers": {
+            "default": [],
+            "items": {
+              "enum": [
+                "local_expert",
+                "budget_checker",
+                "safety_reviewer"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Reviewers",
+            "type": "array"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/src__api__dtos__review__ReviewReportResponse"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "review_round": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
+          },
+          "trip_id": {
             "format": "uuid",
-            "title": "Review Report Id",
+            "title": "Trip Id",
             "type": "string"
           },
-          "status": {
-            "enum": [
-              "open",
-              "reviewing",
-              "resolved",
-              "rejected"
-            ],
-            "title": "Status",
-            "type": "string"
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
-          "review_report_id",
-          "place_review_id",
-          "reporter_user_id",
-          "reason",
-          "status",
-          "created_at"
+          "trip_id",
+          "destination_id",
+          "version",
+          "review_round",
+          "completion_status",
+          "has_high_findings"
         ],
-        "title": "ReviewReportResponse",
+        "title": "ReviewStatusResponse",
         "type": "object"
       },
       "SessionResponse": {
@@ -3952,6 +4014,18 @@
             ],
             "title": "Destination Id"
           },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -3978,6 +4052,18 @@
               }
             ],
             "title": "Request Text"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           },
           "title": {
             "anyOf": [
@@ -4284,6 +4370,120 @@
           "message"
         ],
         "title": "Violation",
+        "type": "object"
+      },
+      "src__api__dtos__community__ReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "place_review_id": {
+            "format": "uuid",
+            "title": "Place Review Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "spam",
+              "abuse",
+              "irrelevant",
+              "false_information",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "reporter_user_id": {
+            "title": "Reporter User Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "review_report_id": {
+            "format": "uuid",
+            "title": "Review Report Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "reviewing",
+              "resolved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_report_id",
+          "place_review_id",
+          "reporter_user_id",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "ReviewReportResponse",
+        "type": "object"
+      },
+      "src__api__dtos__review__ReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "reviewer": {
+            "enum": [
+              "local_expert",
+              "budget_checker",
+              "safety_reviewer"
+            ],
+            "title": "Reviewer",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "approve",
+              "request_changes"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict"
+        ],
+        "title": "ReviewReportResponse",
         "type": "object"
       }
     },
@@ -6424,7 +6624,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReviewReportResponse"
+                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
                 }
               }
             },
@@ -7649,7 +7849,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReviewReportResponse"
+                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
                 }
               }
             },
@@ -8731,6 +8931,94 @@
           }
         ],
         "summary": "Update Trip Profile",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/reviews": {
+      "get": {
+        "operationId": "get_trip_reviews_api_trips__trip_id__reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip Reviews",
         "tags": [
           "trips"
         ]

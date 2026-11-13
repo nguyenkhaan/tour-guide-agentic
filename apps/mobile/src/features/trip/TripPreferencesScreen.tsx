@@ -6,10 +6,11 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { RetryState } from "../../components/AsyncState";
-import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { BottomNavigator } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft, type TripDraft } from "./TripDraftContext";
@@ -31,15 +32,15 @@ export function TripPreferencesScreen({ navigation }: Props) {
     const requestKey = JSON.stringify(request);
     if (draft.trip && draft.submittedRequest === requestKey) {
       // Same wizard input: continue with the existing trip instead of creating another one.
-      navigation.navigate(draft.trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+      navigation.navigate("TripSuggestions");
       return;
     }
     setSubmitting(true);
     setSubmitError(null);
     try {
       const trip = await tripApi.createTripProfile(request);
-      updateDraft({ trip, submittedRequest: requestKey, itinerary: null });
-      navigation.navigate(trip.status === "clarifying" ? "TripSuggestions" : "TripProfileSummary");
+      updateDraft({ trip, submittedRequest: requestKey, itinerary: null, tripSuggestions: null, selectedSuggestionIds: [] });
+      navigation.navigate("TripSuggestions");
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Không thể gửi hồ sơ chuyến đi");
     } finally {
@@ -54,20 +55,14 @@ export function TripPreferencesScreen({ navigation }: Props) {
     setNewInterest("");
   };
 
-  const selectTab = (tab: FooterTab) => {
-    if (tab === "explore") navigation.navigate("CreateTrip");
-    if (tab === "sessions") navigation.navigate("AgentSessions");
-    if (tab === "plan") navigation.navigate("PlansList");
-    if (tab === "profile") navigation.navigate("Profile");
-  };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Sở thích</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Sở thích chuyến đi</Text>
         <StepProgressBar currentStep={2} label="Bước 2/4 · Cá nhân hóa hành trình" />
-        <Text style={styles.saved}>Đã lưu nháp</Text>
+        <Text style={styles.saved}>Nháp trong phiên</Text>
         <View style={styles.budgetHeader}><WalletCards color={tokens.color.muted} size={21} /><Text style={styles.sectionTitle}>Ngân sách dự kiến</Text></View>
         <TextField hint="Ví dụ: 8 triệu cho 2 người, ưu tiên khách sạn tiết kiệm." label="Mô tả ngân sách" multiline onChangeText={(budgetDescription) => updateDraft({ budgetDescription })} placeholder="Nhập số tiền hoặc mô tả ngân sách của bạn…" value={draft.budgetDescription} />
         <Text style={styles.sectionTitle}>Nhịp độ chuyến đi</Text>

@@ -1,6 +1,6 @@
 """UC-01 intake and versioned trip persistence in the injected session."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from time import perf_counter
 from uuid import UUID, uuid4
 
@@ -49,8 +49,13 @@ class TripProfileService:
         )
         if body.request_text is None:
             assert body.profile_input is not None
+            structured = body.profile_input
+            if body.start_date is not None:
+                structured = structured.model_copy(
+                    update={"start_date": body.start_date, "end_date": body.end_date}
+                )
             profile, questions = profile_from_structured(
-                body.profile_input,
+                structured,
                 selected_destination_id=body.destination_id,
                 language=body.language,
             )
@@ -63,6 +68,8 @@ class TripProfileService:
                 requested_destination=body.requested_destination,
                 preferred_language=body.language,
                 structured_input=body.profile_input,
+                selected_start_date=body.start_date,
+                selected_end_date=body.end_date,
             )
         if body.destination_id is not None and profile.destination_id != body.destination_id:
             raise HTTPException(409, "Selected destination conflicts with trip profile")
@@ -125,6 +132,8 @@ class TripProfileService:
                 body.request_text,
                 selected_destination_id=selected,
                 previous_profile=previous,
+                selected_start_date=body.start_date,
+                selected_end_date=body.end_date,
             )
         if selected is not None and profile.destination_id != selected:
             raise HTTPException(409, "Trip destination cannot change")
@@ -225,6 +234,8 @@ class TripProfileService:
         preferred_language: str | None = None,
         previous_profile: TripProfile | None = None,
         structured_input: TripProfileInput | None = None,
+        selected_start_date: date | None = None,
+        selected_end_date: date | None = None,
     ) -> tuple[TripProfile, tuple[str, ...], list[TraceEvent]]:
         events: list[TraceEvent] = []
 
@@ -273,6 +284,8 @@ class TripProfileService:
                 preferred_language=preferred_language,
                 previous_profile=previous_profile,
                 structured_input=structured_input,
+                selected_start_date=selected_start_date,
+                selected_end_date=selected_end_date,
             ),
         )
         if run.intake is None:

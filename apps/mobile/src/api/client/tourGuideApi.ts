@@ -54,6 +54,8 @@ export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["g
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
+  createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
+  updateTrip(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   getLiveness(): Promise<Liveness>;
   getSession(): Promise<Session>;
   register(body: RegisterRequest): Promise<AuthTokens>;
@@ -114,8 +116,20 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
   const client = createClient<paths>({ baseUrl: transport.baseUrl, fetch: transport.fetch });
   const agentTransport = createConfiguredFetch({ ...options, timeoutMs: options.agentTimeoutMs ?? AGENT_REQUEST_TIMEOUT_MS });
   const agentClient = createClient<paths>({ baseUrl: agentTransport.baseUrl, fetch: agentTransport.fetch });
+  const intakeTransport = createConfiguredFetch({ ...options, timeoutMs: options.agentTimeoutMs ?? options.timeoutMs ?? AGENT_REQUEST_TIMEOUT_MS });
+  const intakeClient = createClient<paths>({ baseUrl: intakeTransport.baseUrl, fetch: intakeTransport.fetch });
 
   return {
+    async createTrip(body) {
+      const response = await intakeClient.POST("/api/trips", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async updateTrip(tripId, body) {
+      const response = await intakeClient.PATCH("/api/trips/{trip_id}/profile", { params: { path: { trip_id: tripId } }, body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
     async getLiveness(): Promise<Liveness> {
       const response = await client.GET("/api/health/liveness");
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);

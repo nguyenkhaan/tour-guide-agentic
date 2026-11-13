@@ -22,6 +22,7 @@ from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
 from src.agentic.workflows.planning.contract import (
     MAX_PLANNER_ROUNDS,
+    PlannerDraft,
     PlanningResult,
     ProgressCallback,
 )
@@ -90,6 +91,8 @@ class PlannerAgent:
         *,
         trip_id: UUID,
         progress_callback: ProgressCallback | None = None,
+        feedback: list[str] | None = None,
+        previous_draft: PlannerDraft | None = None,
     ) -> PlanningResult:
         if (
             profile.route != "plan"
@@ -103,7 +106,8 @@ class PlannerAgent:
                     "profile": profile,
                     "trip_id": trip_id,
                     "round": 0,
-                    "feedback": [],
+                    "feedback": feedback or [],
+                    "draft": previous_draft,
                 }
             )
         finally:

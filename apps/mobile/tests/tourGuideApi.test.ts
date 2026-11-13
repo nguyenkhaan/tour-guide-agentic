@@ -1,6 +1,23 @@
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 
 describe("TourGuideApi auth requests", () => {
+  it("maps intake timeout without replaying the write", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation((input) => new Promise((_resolve, reject) => {
+      (input as Request).signal.addEventListener("abort", () => reject(new DOMException("Synthetic timeout", "AbortError")));
+    }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", timeoutMs: 5 });
+    await expect(api.createTrip({ request_text: "Synthetic request" })).rejects.toMatchObject({ kind: "unavailable" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+  it("does not refresh or replay a successful trip write", async () => {
+    const refreshAccessToken = jest.fn();
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(JSON.stringify({ trip_id: "synthetic-trip" }), { status: 201, headers: { "content-type": "application/json" } }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "synthetic-access", refreshAccessToken });
+    await api.createTrip({ request_text: "Synthetic trip request" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect((fetchSpy.mock.calls[0][0] as Request).method).toBe("POST");
+  });
   it("sends the login DTO as JSON without transforming the password", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(
