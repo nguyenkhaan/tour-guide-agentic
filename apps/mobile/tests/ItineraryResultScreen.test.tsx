@@ -1,0 +1,1048 @@
+import React from "react";
+import { Dimensions, Image, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { ApiClientError } from "../src/api/client/errors";
+import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
+import { emptyDraft, TripDraftProvider, useTripDraft, type TripDraft } from "../src/features/trip/TripDraftContext";
+import { CostSummaryCard } from "../src/features/trip/components/CostSummaryCard";
+import { PoiDetailSheet } from "../src/features/trip/components/PoiDetailSheet";
+import { TimelineSlotCard } from "../src/features/trip/components/TimelineSlotCard";
+import { TransitPill } from "../src/features/trip/components/TransitPill";
+import {
+  formatKnownTotalShort,
+  formatKnownTotalVnd,
+  formatVnd,
+  formatWalkingKmLabel,
+  formatWalkingMetersLabel,
+  getCategoryLabelVi,
+  type ItineraryScenarioId,
+  type PoiDisplayInfo,
+  type SlotContract
+} from "../src/features/trip/models/itineraryContracts";
+import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
+import {
+  getItineraryFixture,
+  getScenarioBundle
+} from "../src/features/trip/fixtures/itineraryFixtures";
+
+const validFixture = getItineraryFixture("valid", "da-lat");
+
+function createMockTripApi(overrides: Partial<TripApi> = {}): TripApi {
+  return {
+    getDestinations: jest.fn(),
+    createTripProfile: jest.fn(),
+    updateTripProfile: jest.fn(),
+    createItinerary: jest.fn(),
+    getTrip: jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      version: 2,
+      status: "planned",
+      planner_rounds: 2,
+      created_at: "2026-11-15T00:00:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      requested_destination: "Đà Lạt",
+      intake_state: {
+        budget_vnd: 250000,
+        pace: "moderate"
+      },
+      weather_status: { "2026-11-15": "available" },
+      itinerary: validFixture.itinerary,
+      title: "Chuyến đi Đà Lạt",
+      updated_at: "2026-11-15T00:00:00Z",
+      validation: validFixture.validation
+    } as TripResponse),
+    listTrips: jest.fn().mockResolvedValue({ items: [] }),
+    ...overrides
+  };
+}
+
+// Strictly typed helper wrapper providing AuthProvider and TripDraftContext with zero "as any"
+function ScreenWithDraft({
+  destinationId = "da-lat",
+  scenario,
+  initialTab = "timeline",
+  customApi
+}: {
+  destinationId?: "da-lat" | "nha-trang";
+  scenario?: "valid" | "violations" | "null_prices" | "route_unknown" | "weather_unavailable" | "max_rounds_exhausted";
+  initialTab?: "timeline" | "map";
+  customApi?: TripApi;
+}) {
+  const dest: DestinationSummary =
+    mockDestinationCatalog.find((d) => d.destination_id === destinationId) ?? {
+      destination_id: destinationId,
+      name_vi: destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt",
+      name_en: destinationId === "nha-trang" ? "Nha Trang" : "Da Lat",
+      data_version: "2026.11.12",
+      timezone: "Asia/Ho_Chi_Minh"
+    };
+
+  const mockNavigation = {
+    navigate: jest.fn(),
+    replace: jest.fn(),
+    goBack: jest.fn(),
+    setOptions: jest.fn(),
+    addListener: jest.fn()
+  };
+
+  const mockRoute = {
+    key: "itinerary-route",
+    name: "ItineraryResult" as const,
+    params: {
+      scenario,
+      initialTab
+    }
+  };
+
+  function DraftInitializer({ children }: { children: React.ReactNode }) {
+    const { updateDraft, resetForDestination } = useTripDraft();
+    const initialized = React.useRef(false);
+    React.useEffect(() => {
+      if (!initialized.current) {
+        initialized.current = true;
+        resetForDestination(dest);
+        updateDraft({
+          trip: {
+            trip_id: "trip-1",
+            version: 2,
+            destination_id: destinationId,
+            status: "planned"
+          } as TripProfileResponse,
+          startDate: "2026-11-15",
+          endDate: "2026-11-17",
+          adults: 2,
+          itinerary: scenario ? getItineraryFixture(scenario, destinationId) : validFixture
+        });
+      }
+    }, []);
+    return <>{children}</>;
+  }
+
+  const api = customApi ?? createMockTripApi();
+
+  return (
+    <AuthProvider tripApi={api}>
+      <TripDraftProvider>
+        <DraftInitializer>
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={mockRoute as never}
+          />
+        </DraftInitializer>
+      </TripDraftProvider>
+    </AuthProvider>
+  );
+}
+
+describe("formatVnd and getCategoryLabelVi Unit Helpers", () => {
+  it("formats 0 VNĐ as 'Miễn phí (0 VNĐ)' strictly per data truthfulness", () => {
+    expect(formatVnd(0)).toBe("Miễn phí (0 VNĐ)");
+  });
+
+  it("formats null or undefined as 'Chưa xác minh giá' (never 0 VNĐ or guessed number)", () => {
+    expect(formatVnd(null)).toBe("Chưa xác minh giá");
+    expect(formatVnd(undefined)).toBe("Chưa xác minh giá");
+  });
+
+  it("formats positive numbers with Vietnamese locale formatting", () => {
+    expect(formatVnd(120000)).toMatch(/120[.,]000 VNĐ/);
+    expect(formatVnd(30000)).toMatch(/30[.,]000 VNĐ/);
+  });
+
+  it("translates categories to Vietnamese", () => {
+    expect(getCategoryLabelVi("sightseeing")).toBe("Tham quan");
+    expect(getCategoryLabelVi("restaurant")).toBe("Ẩm thực");
+    expect(getCategoryLabelVi("accommodation")).toBe("Lưu trú");
+    expect(getCategoryLabelVi("nature")).toBe("Cảnh quan");
+    expect(getCategoryLabelVi("culture")).toBe("Văn hóa");
+    expect(getCategoryLabelVi("unknown_cat")).toBe("Điểm đến");
+  });
+});
+
+describe("AC 1: Multi-Day Timeline, Day Tabs, Slot Cards & POI Metadata", () => {
+  it("renders destination header, date range, day overview, and slot cards for Day 1", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Ngày 1 (15/11)")).toBeTruthy();
+    expect(screen.getByText("Ngày 2 (16/11)")).toBeTruthy();
+    expect(screen.getByText("Ngày 3 (17/11)")).toBeTruthy();
+
+    expect(screen.getByText(/điểm dừng/)).toBeTruthy();
+    expect(screen.getByText(/Hoạt động:/)).toBeTruthy();
+    expect(screen.getByText(/Đi bộ:/)).toBeTruthy();
+
+    expect(screen.getByText("#1")).toBeTruthy();
+    expect(screen.getByText("Thác Datanla")).toBeTruthy();
+    expect(screen.getAllByText("Tham quan").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Ngoài trời").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("08:30 - 10:30")).toBeTruthy();
+
+    expect(screen.getAllByText(/Kiểm tra:/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("switches active day and slot cards when Day 2 tab is pressed", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day2Tab = screen.getByRole("tab", { name: "Ngày 2 (16/11)" });
+    fireEvent.press(day2Tab);
+
+    expect(screen.getByText("Hồ Tuyền Lâm")).toBeTruthy();
+  });
+});
+
+describe("AC 2: Data Truthfulness — Verified vs 0 VNĐ vs null Costs & Incomplete Budget", () => {
+  it("displays 'Chưa xác minh giá' and prominent incomplete budget warning when prices are null", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+
+    expect(screen.getAllByText("Chưa xác minh giá").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText("Dự toán chưa đầy đủ (có khoản chi chưa xác minh giá)")
+    ).toBeTruthy();
+    expect(screen.getByText("Tổng chi đã biết:")).toBeTruthy();
+  });
+
+  it("displays 'Miễn phí (0 VNĐ)' and 'Đã xác minh' badge for free entry POIs", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+
+    expect(screen.getAllByText("Miễn phí (0 VNĐ)").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("AC 3: Transit Pills & Unverified Opening Hours", () => {
+  it("renders transit pills with duration and route info between consecutive slots", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getAllByText(/phút/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/openrouteservice/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders 'Giờ mở cửa: Chưa xác minh' when opening hours are unverified", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+
+    expect(screen.getAllByText("Chưa xác minh").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("AC 4: Human-Friendly Validator Violations & 4-Round Exhaustion", () => {
+  it("renders natural Vietnamese violations and inline slot violation warnings", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
+
+    expect(screen.getByText(/Phát hiện \d+ vi phạm cần lưu ý/)).toBeTruthy();
+    expect(screen.getAllByText("Ngoài giờ mở cửa").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Thiếu thời gian di chuyển").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders 4-round exhaustion banner when planner_rounds is 4", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="max_rounds_exhausted" />);
+
+    expect(
+      screen.getByText(
+        "Đã chạy tối đa 4 vòng tối ưu — Hiển thị phương án tốt nhất kèm vi phạm còn lại"
+      )
+    ).toBeTruthy();
+    expect(screen.getByText("Vòng AI: 4/4")).toBeTruthy();
+  });
+});
+
+describe("AC 5: Tool Fault Handling (Routing Unknown & Weather Unavailable)", () => {
+  it("displays unverified weather alert and next-action recommendation when weather fails", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="weather_unavailable" />);
+
+    expect(screen.getByText("Không có dự báo thời tiết")).toBeTruthy();
+    expect(screen.getByText("Dữ liệu thời tiết chưa xác minh")).toBeTruthy();
+    expect(
+      screen.getByText("Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà")
+    ).toBeTruthy();
+  });
+
+  it("displays unverified route alerts and next-action recommendation when routing fails", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="route_unknown" />);
+
+    expect(
+      screen.getAllByText("Khoảng cách/tuyến đường chưa xác minh").length
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText("Hành động tiếp theo: Kiểm tra lộ trình thực tế tại điểm đến hoặc chọn phương tiện taxi/xe máy")
+    ).toBeTruthy();
+  });
+});
+
+describe("AC 6: Map Toggle, Route Map View & POI Detail Modal", () => {
+  it("switches to map view when 'Bản đồ' tab is pressed", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const mapTab = screen.getByRole("button", { name: "Xem Bản đồ" });
+    fireEvent.press(mapTab);
+
+    expect(
+      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
+    ).toBeTruthy();
+    expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
+  });
+
+  it("opens and closes POI detail sheet (PLAN-03)", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const detailBtn = screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" });
+    fireEvent.press(detailBtn);
+
+    expect(screen.getByText("Datanla Waterfall")).toBeTruthy();
+    expect(screen.getByText("Điểm nổi bật theo gợi ý AI")).toBeTruthy();
+    expect(screen.getByText("Minh bạch nguồn dữ liệu")).toBeTruthy();
+    expect(screen.getByText("CC BY-SA 4.0")).toBeTruthy();
+
+    const closeBtn = screen.getByRole("button", { name: "Đóng chi tiết địa điểm" });
+    fireEvent.press(closeBtn);
+  });
+});
+
+describe("AC 7: Scenario Switcher Modal & AsyncState Error States", () => {
+  it("opens scenario switcher modal and allows selecting different scenarios", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const scenarioBtn = screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" });
+    fireEvent.press(scenarioBtn);
+
+    expect(screen.getByText("Chọn kịch bản kiểm thử (Issue #41)")).toBeTruthy();
+
+    const weatherItem = screen.getByRole("button", {
+      name: "Chọn kịch bản Lỗi thời tiết (Weather)"
+    });
+    fireEvent.press(weatherItem);
+
+    expect(screen.getByText("Không có dự báo thời tiết")).toBeTruthy();
+  });
+
+  it("handles AsyncState error triggers from modal", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" }));
+    fireEvent.press(screen.getByRole("button", { name: "Trạng thái Lỗi 503 (Unavailable)" }));
+
+    expect(screen.getByText("Dịch vụ không khả dụng (503)")).toBeTruthy();
+    expect(
+      screen.getByText("Hệ thống cơ sở dữ liệu địa điểm hoặc AI planner đang bảo trì.")
+    ).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+  });
+});
+
+describe("Fix Round 2: unknown values are never rendered as zero", () => {
+  it("route_unknown does not show 0 phút, 0 km or Đi bộ: 0 m", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="route_unknown" />);
+
+    expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Đi bộ: Chưa xác minh")).toBeTruthy();
+    expect(screen.queryByText(/(^|\D)0 phút/)).toBeNull();
+    expect(screen.queryByText(/(^|\D)0 km/)).toBeNull();
+    expect(screen.queryByText(/Đi bộ: 0 m/)).toBeNull();
+  });
+
+  it("null_prices with known total 0 and incomplete budget does not claim free or 0k", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+
+    expect(screen.getByText("Chưa có khoản nào được xác minh")).toBeTruthy();
+    expect(screen.getByText("Chưa rõ")).toBeTruthy();
+    expect(screen.queryByText("0k")).toBeNull();
+    expect(screen.getByTestId("cost-summary-card")).toBeTruthy();
+  });
+
+  it("exposes documented testID anchors", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
+
+    for (const id of [
+      "itinerary-result-screen",
+      "tab-timeline",
+      "tab-map",
+      "day-selector-tabs",
+      "cost-summary-card",
+      "weather-and-tool-banner",
+      "violation-banner",
+      "scenario-switcher-button"
+    ]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.press(screen.getByTestId("tab-map"));
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("tab-timeline"));
+    fireEvent.press(screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Đóng chi tiết địa điểm" }));
+
+    fireEvent.press(screen.getByTestId("scenario-switcher-button"));
+    expect(screen.getByTestId("scenario-modal")).toBeTruthy();
+  });
+
+  it("does not invent 22°C, Nắng nhẹ, 75%, or 0 mm when weather_status only reports available", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getByText("Dự báo thời tiết khả dụng")).toBeTruthy();
+    expect(screen.getByText("Nguồn: Open-Meteo")).toBeTruthy();
+    expect(screen.getByText("Đã kiểm tra")).toBeTruthy();
+
+    expect(screen.queryByText(/22°C/)).toBeNull();
+    expect(screen.queryByText(/Nắng nhẹ/)).toBeNull();
+    expect(screen.queryByText(/75%/)).toBeNull();
+    expect(screen.queryByText(/0 mm/)).toBeNull();
+  });
+});
+
+describe("Fix Round 2: contract formatters", () => {
+  it("qualifies partial walking and incomplete cost totals", () => {
+    expect(formatWalkingKmLabel(0, 1)).toBe("Chưa xác minh");
+    expect(formatWalkingKmLabel(undefined, 0)).toBe("Chưa xác minh");
+    expect(formatWalkingKmLabel(1400, 1)).toBe("≥ 1.4 km");
+    expect(formatWalkingKmLabel(1400, 0)).toBe("1.4 km");
+    expect(formatWalkingMetersLabel(1400, 2)).toBe("Đi bộ: ≥ 1400 m (chưa đủ dữ liệu)");
+    expect(formatKnownTotalVnd(0, true)).toBe("Chưa có khoản nào được xác minh");
+    expect(formatKnownTotalVnd(150000, true)).toBe("150.000 VNĐ (chưa đầy đủ)");
+    expect(formatKnownTotalVnd(0, false)).toBe("Miễn phí (0 VNĐ)");
+    expect(formatKnownTotalShort(0, true)).toBe("Chưa rõ");
+    expect(formatKnownTotalShort(150000, true)).toBe("≥ 150k");
+  });
+});
+
+function renderUnseededItineraryScreen(initialDraft: Partial<TripDraft>, customApi?: TripApi) {
+  const mockNavigation = {
+    navigate: jest.fn(),
+    replace: jest.fn(),
+    goBack: jest.fn(),
+    setOptions: jest.fn(),
+    addListener: jest.fn()
+  };
+  const mockRoute = {
+    key: "itinerary-route",
+    name: "ItineraryResult" as const,
+    params: undefined
+  };
+  const api = customApi ?? createMockTripApi();
+
+  return {
+    navigation: mockNavigation,
+    api,
+    ...render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, ...initialDraft }}>
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={mockRoute as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    )
+  };
+}
+
+describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake dates, and activeDayNumber sync", () => {
+  it("renders EmptyState when draft.itinerary is null and no tripId exists, and allows opening scenario modal", () => {
+    const { navigation } = renderUnseededItineraryScreen({ itinerary: null, trip: null });
+
+    expect(screen.getByText("Chưa có lịch trình")).toBeTruthy();
+    expect(screen.getByText("Chưa có lịch trình nào được tạo cho chuyến đi này.")).toBeTruthy();
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+
+    fireEvent.press(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
+
+    fireEvent.press(screen.getByRole("button", { name: "Xem kịch bản mẫu" }));
+    expect(screen.getByTestId("scenario-modal")).toBeTruthy();
+  });
+
+  it("hydrates itinerary on mount via tripApi.getTrip(tripId) when draft.itinerary is null", async () => {
+    const getTrip = jest.fn().mockResolvedValue({
+      trip_id: "trip-hydrate-1",
+      destination_id: "da-lat",
+      version: 2,
+      status: "planned",
+      planner_rounds: 2,
+      created_at: "2026-11-15T00:00:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      requested_destination: "Đà Lạt",
+      intake_state: { budget_vnd: 250000, pace: "moderate" },
+      weather_status: { "2026-11-15": "available" },
+      itinerary: validFixture.itinerary,
+      title: "Chuyến đi Đà Lạt",
+      updated_at: "2026-11-15T00:00:00Z",
+      validation: validFixture.validation
+    } as TripResponse);
+    const customApi = createMockTripApi({ getTrip });
+
+    renderUnseededItineraryScreen(
+      {
+        trip: { trip_id: "trip-hydrate-1", version: 2, destination_id: "da-lat", status: "planned" } as TripProfileResponse,
+        itinerary: null
+      },
+      customApi
+    );
+
+    expect(screen.getByText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
+
+    await waitFor(() => expect(screen.getByText("Thác Datanla")).toBeTruthy());
+    expect(getTrip).toHaveBeenCalledWith("trip-hydrate-1");
+  });
+
+  it("renders EmptyState when tripApi.getTrip returns { itinerary: null, validation: null }", async () => {
+    const getTrip = jest.fn().mockResolvedValue({
+      trip_id: "trip-empty-1",
+      destination_id: "da-lat",
+      version: 1,
+      status: "draft",
+      planner_rounds: 0,
+      created_at: "2026-11-15T00:00:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      requested_destination: "Đà Lạt",
+      intake_state: {},
+      weather_status: {},
+      itinerary: null,
+      title: null,
+      updated_at: "2026-11-15T00:00:00Z",
+      validation: null
+    } as TripResponse);
+
+    renderUnseededItineraryScreen(
+      {
+        trip: { trip_id: "trip-empty-1", version: 1, destination_id: "da-lat", status: "draft" } as TripProfileResponse,
+        itinerary: null
+      },
+      createMockTripApi({ getTrip })
+    );
+
+    await waitFor(() => expect(screen.getByText("Chưa có lịch trình")).toBeTruthy());
+    expect(getTrip).toHaveBeenCalledWith("trip-empty-1");
+  });
+
+  it("maps ApiClientError from initial getTrip hydration to RetryState", async () => {
+    const getTrip = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("unauthorized", "Phiên hết hạn", 401));
+
+    renderUnseededItineraryScreen(
+      {
+        trip: { trip_id: "trip-unauth-1", version: 1, destination_id: "da-lat", status: "planned" } as TripProfileResponse,
+        itinerary: null
+      },
+      createMockTripApi({ getTrip })
+    );
+
+    await waitFor(() => expect(screen.getByText("Lỗi xác thực (401)")).toBeTruthy());
+  });
+
+  it("never renders 'Miễn phí (0 VNĐ)' or numeric price when price_status is unverified", () => {
+    const unverifiedZeroSlot: SlotContract = {
+      slot_id: "slot-unverified-zero",
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      start_time: "08:00",
+      end_time: "09:30",
+      travel_minutes_from_prev: 10,
+      walking_distance_m_from_prev: 300,
+      travel_mode: "car",
+      route_status: "verified",
+      route_source: "openrouteservice",
+      route_verified_at: null,
+      cost_vnd: 0,
+      cost_source: null,
+      price_status: "unverified",
+      is_outdoor: true,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      note: null
+    };
+
+    const { rerender } = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={null}
+        slot={unverifiedZeroSlot}
+        violations={[]}
+      />
+    );
+
+    expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(screen.queryByText("Miễn phí (0 VNĐ)")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh").length).toBeGreaterThanOrEqual(1);
+
+    rerender(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={null}
+        slot={{ ...unverifiedZeroSlot, cost_vnd: 50000 }}
+        violations={[]}
+      />
+    );
+
+    expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(screen.queryByText(/50[.,]000 VNĐ/)).toBeNull();
+
+    const unverifiedPoi: PoiDisplayInfo = {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Điểm thử nghiệm",
+      name_en: "Test POI",
+      category: "sightseeing",
+      lat: 11.9,
+      lon: 108.4,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 0,
+      price_status: "unverified",
+      avg_visit_minutes: 60,
+      tags: [],
+      source_url: "https://example.com",
+      license: "CC BY-SA 4.0",
+      verified_at: ""
+    };
+
+    render(<PoiDetailSheet onClose={jest.fn()} poi={unverifiedPoi} visible />);
+
+    expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(screen.queryByText("Miễn phí (0 VNĐ)")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("never renders fabricated 15/11/2026 or 01/11/2026 verification dates when timestamps are null", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.queryByText(/openrouteservice · 15\/11\/2026/)).toBeNull();
+    expect(screen.queryByText(/Open-Meteo · 15\/11\/2026/)).toBeNull();
+    expect(screen.queryByText(/01\/11\/2026/)).toBeNull();
+
+    const slotWithoutDates: SlotContract = {
+      slot_id: "slot-no-date",
+      poi_id: "unknown-poi",
+      destination_id: "da-lat",
+      start_time: "09:00",
+      end_time: "10:00",
+      travel_minutes_from_prev: 15,
+      walking_distance_m_from_prev: 400,
+      travel_mode: "walking",
+      route_status: "verified",
+      route_source: "openrouteservice",
+      route_verified_at: null,
+      cost_vnd: null,
+      cost_source: null,
+      price_status: "unverified",
+      is_outdoor: true,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      note: null
+    };
+
+    const transitView = render(<TransitPill slot={slotWithoutDates} />);
+    expect(transitView.getByText("(openrouteservice)")).toBeTruthy();
+    expect(transitView.queryByText(/01\/11\/2026/)).toBeNull();
+    expect(transitView.queryByText(/15\/11\/2026/)).toBeNull();
+
+    const slotView = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={null}
+        slot={slotWithoutDates}
+        violations={[]}
+      />
+    );
+    expect(slotView.getByText("Kiểm tra: Chưa xác minh")).toBeTruthy();
+    expect(slotView.queryByText(/01\/11\/2026/)).toBeNull();
+    expect(slotView.queryByText(/15\/11\/2026/)).toBeNull();
+  });
+
+  it("resets stale activeDayNumber when switching from Day 2 of valid to 1-day null_prices and avoids 0h fallback", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    fireEvent.press(screen.getByRole("tab", { name: "Ngày 2 (16/11)" }));
+    expect(screen.getByText("Hồ Tuyền Lâm")).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản kiểm thử" }));
+    fireEvent.press(screen.getByRole("button", { name: "Chọn kịch bản Chi phí chưa xác minh (null)" }));
+
+    expect(screen.getByText("Ngày 1 (15/11)")).toBeTruthy();
+    expect(screen.getByText("3.5h")).toBeTruthy();
+    expect(screen.queryByText("0h")).toBeNull();
+
+    const missingDaySummaryView = render(
+      <CostSummaryCard
+        activeDayNumber={2}
+        summary={{
+          total_cost_vnd: 0,
+          has_incomplete_budget: false,
+          budget_limit_vnd: null,
+          total_activity_minutes: { 1: 210 },
+          total_walking_distance_m: { 1: 500 },
+          unverified_walking_legs: 0
+        }}
+        totalStops={2}
+      />
+    );
+    expect(missingDaySummaryView.getByText("Chưa rõ")).toBeTruthy();
+    expect(missingDaySummaryView.queryByText("0h")).toBeNull();
+  });
+});
+
+function assertInteractiveTouchTarget(element: {
+  props: { style?: StyleProp<ViewStyle>; hitSlop?: unknown; accessibilityRole?: unknown };
+}): void {
+  expect(element.props.accessibilityRole).toBe("button");
+  const flatStyle = StyleSheet.flatten(element.props.style) as
+    | { width?: number; minWidth?: number; height?: number; minHeight?: number }
+    | undefined;
+  const rawHitSlop = element.props.hitSlop;
+  const hitSlop =
+    typeof rawHitSlop === "number"
+      ? { top: rawHitSlop, bottom: rawHitSlop, left: rawHitSlop, right: rawHitSlop }
+      : (rawHitSlop as
+          | { top?: number; bottom?: number; left?: number; right?: number }
+          | undefined);
+
+  const hitX = (hitSlop?.left ?? 0) + (hitSlop?.right ?? 0);
+  const hitY = (hitSlop?.top ?? 0) + (hitSlop?.bottom ?? 0);
+  const effectiveWidth = Math.max(flatStyle?.minWidth ?? 0, flatStyle?.width ?? 0) + hitX;
+  const effectiveHeight = Math.max(flatStyle?.minHeight ?? 0, flatStyle?.height ?? 0) + hitY;
+
+  expect(effectiveHeight).toBeGreaterThanOrEqual(44);
+  if (flatStyle?.width !== undefined || flatStyle?.minWidth !== undefined) {
+    expect(effectiveWidth).toBeGreaterThanOrEqual(44);
+  }
+}
+
+describe("PS2.1.5 AC 1: Integrated Inline Map Visible by Default on Mobile & Tablet", () => {
+  it("renders inline-trip-map-section, trip-map-view, trip-map-canvas, and timeline cards together on default initialTab='timeline'", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getByTestId("itinerary-result-screen")).toBeTruthy();
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+    expect(screen.getByTestId("map-attribution-text")).toBeTruthy();
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
+    ).toBeTruthy();
+  });
+
+  it("renders integrated inline map and timeline on Tablet viewport (768x1024)", () => {
+    const originalWindow = Dimensions.get("window");
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: 768, height: 1024 }
+      });
+    });
+
+    try {
+      render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+      expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+      expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+      expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+      expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+});
+
+describe("PS2.1.5 AC 3: Bidirectional Map <-> Timeline Synchronization & Fullscreen PLAN-02 Toggle", () => {
+  it("focuses map pin when slot-focus-map-btn-<slot_id> is pressed on TimelineSlotCard", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondSlot = day1Slots[1];
+    const focusBtn = screen.getByTestId(`slot-focus-map-btn-${secondSlot.slot_id}`);
+    assertInteractiveTouchTarget(focusBtn);
+
+    fireEvent.press(focusBtn);
+
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+
+  it("highlights matching TimelineSlotCard when a pin is selected on the inline map", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondPoiName = day1Slots[1].poi_name ?? "";
+    const pin2Button = screen.getByRole("button", {
+      name: new RegExp(`Điểm #2:\\s*${secondPoiName}`)
+    });
+
+    fireEvent.press(pin2Button);
+
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+
+  it("expands to fullscreen PLAN-02 map mode via map-expand-button and collapses back cleanly", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const expandBtn = screen.getByTestId("map-expand-button");
+    assertInteractiveTouchTarget(expandBtn);
+    expect(screen.getByRole("button", { name: "Mở rộng bản đồ" })).toBeTruthy();
+
+    fireEvent.press(expandBtn);
+
+    expect(screen.queryByTestId("inline-trip-map-section")).toBeNull();
+    expect(screen.queryAllByTestId("timeline-slot-card")).toHaveLength(0);
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thu gọn bản đồ" })).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("map-expand-button"));
+
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () => {
+  const scenarios: ItineraryScenarioId[] = [
+    "valid",
+    "violations",
+    "null_prices",
+    "route_unknown",
+    "weather_unavailable",
+    "max_rounds_exhausted"
+  ];
+
+  it("uses authentic nha-trang:poi:* POIs across all scenarios for destinationId='nha-trang'", () => {
+    for (const scenarioId of scenarios) {
+      const fixture = getItineraryFixture(scenarioId, "nha-trang");
+      expect(fixture.destination_id).toBe("nha-trang");
+      const slots = fixture.itinerary.days.flatMap((d) => d.slots);
+      expect(slots.length).toBeGreaterThanOrEqual(1);
+      for (const slot of slots) {
+        expect(slot.destination_id).toBe("nha-trang");
+        expect(slot.poi_id.startsWith("nha-trang:poi:")).toBe(true);
+      }
+
+      const bundle = getScenarioBundle("nha-trang", scenarioId);
+      expect(bundle.destination_id).toBe("nha-trang");
+      const bundleSlots = bundle.days.flatMap((d) => d.slots);
+      for (const slot of bundleSlots) {
+        expect(slot.destination_id).toBe("nha-trang");
+        expect(slot.poi_id.startsWith("nha-trang:poi:")).toBe(true);
+      }
+    }
+  });
+
+  it("renders Nha Trang itinerary with inline map and zero Da Lat POI leakage", () => {
+    render(<ScreenWithDraft destinationId="nha-trang" scenario="valid" />);
+
+    expect(screen.getByText("Nha Trang")).toBeTruthy();
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+  });
+
+  it("maintains data truthfulness for Nha Trang null_prices, route_unknown, and weather_unavailable scenarios", () => {
+    const { rerender } = render(
+      <ScreenWithDraft destinationId="nha-trang" scenario="null_prices" />
+    );
+    expect(screen.getByText("Nha Trang")).toBeTruthy();
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh giá").length).toBeGreaterThanOrEqual(1);
+
+    rerender(<ScreenWithDraft destinationId="nha-trang" scenario="route_unknown" />);
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
+
+    rerender(<ScreenWithDraft destinationId="nha-trang" scenario="weather_unavailable" />);
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getByText("Không có dự báo thời tiết")).toBeTruthy();
+  });
+
+  it("renders <Image> with attribution ONLY when imageStatus === 'verified' and imageUrl is non-empty", () => {
+    const verifiedUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Datanla_Waterfall.jpg";
+    const slot: SlotContract = {
+      slot_id: "slot-img-test",
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      start_time: "08:30",
+      end_time: "10:30",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "verified",
+      cost_vnd: 50000,
+      cost_source: "data/destinations/da-lat/pois.yaml",
+      price_status: "verified",
+      is_outdoor: true,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      note: null
+    };
+
+    const verifiedPoi: PoiDisplayInfo = {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Thác Datanla",
+      name_en: "Datanla Waterfall",
+      category: "sightseeing",
+      lat: 11.902,
+      lon: 108.449,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 50000,
+      price_status: "verified",
+      avg_visit_minutes: 90,
+      tags: ["waterfall"],
+      source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-10",
+      imageUrl: verifiedUrl,
+      imageStatus: "verified",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Datanla_Waterfall.jpg",
+      imageLicense: "CC BY-SA 4.0"
+    };
+
+    const cardView = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={verifiedPoi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    const cardImages = cardView.UNSAFE_queryAllByType(Image);
+    expect(cardImages.some((img) => img.props.source?.uri === verifiedUrl)).toBe(true);
+
+    const sheetView = render(
+      <PoiDetailSheet onClose={jest.fn()} poi={verifiedPoi} visible />
+    );
+    const sheetImages = sheetView.UNSAFE_queryAllByType(Image);
+    expect(sheetImages.some((img) => img.props.source?.uri === verifiedUrl)).toBe(true);
+    expect(
+      sheetView.getByText(/commons\.wikimedia\.org\/wiki\/File:Datanla_Waterfall\.jpg/)
+    ).toBeTruthy();
+
+    // Unverified or null imageUrl must NEVER render an <Image>
+    const unverifiedPoi: PoiDisplayInfo = {
+      ...verifiedPoi,
+      imageUrl: "https://example.com/unverified-photo.jpg",
+      imageStatus: "unverified"
+    };
+    const nullImagePoi: PoiDisplayInfo = {
+      ...verifiedPoi,
+      imageUrl: null,
+      imageStatus: "unavailable"
+    };
+
+    cardView.rerender(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={unverifiedPoi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+
+    sheetView.rerender(
+      <PoiDetailSheet onClose={jest.fn()} poi={nullImagePoi} visible />
+    );
+    expect(sheetView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+  });
+});
+
+describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, Touch Targets", () => {
+  it("hides raw full source_url clutter on TimelineSlotCard while displaying full source_url inside PoiDetailSheet", () => {
+    const slot: SlotContract = {
+      slot_id: "slot-source-test",
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      start_time: "08:30",
+      end_time: "10:30",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "verified",
+      cost_vnd: 50000,
+      cost_source: "data/destinations/da-lat/pois.yaml",
+      price_status: "verified",
+      is_outdoor: true,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      note: null
+    };
+    const poi: PoiDisplayInfo = {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Thác Datanla",
+      name_en: "Datanla Waterfall",
+      category: "sightseeing",
+      lat: 11.902,
+      lon: 108.449,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 50000,
+      price_status: "verified",
+      avg_visit_minutes: 90,
+      tags: [],
+      source_url: "https://example.org/very-long-raw-source-url/datanla",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-10"
+    };
+
+    const cardView = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={poi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    expect(
+      cardView.queryByText(/https:\/\/example\.org\/very-long-raw-source-url/)
+    ).toBeNull();
+    expect(cardView.getByText(/Kiểm tra:/)).toBeTruthy();
+
+    const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
+    expect(
+      sheetView.getByText(/https:\/\/example\.org\/very-long-raw-source-url\/datanla/)
+    ).toBeTruthy();
+    expect(sheetView.getByText("CC BY-SA 4.0")).toBeTruthy();
+
+    const closeBtn = sheetView.getByTestId("poi-detail-close-btn");
+    assertInteractiveTouchTarget(closeBtn);
+  });
+
+  it("closes PoiDetailSheet and focuses the corresponding pin on map when 'Định vị trên bản đồ' is pressed", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondPoiName = day1Slots[1].poi_name ?? "";
+    fireEvent.press(
+      screen.getByRole("button", { name: `Xem chi tiết ${secondPoiName}` })
+    );
+
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+    const closeBtn = screen.getByTestId("poi-detail-close-btn");
+    assertInteractiveTouchTarget(closeBtn);
+
+    const locateBtn = screen.getByRole("button", { name: /Định vị trên bản đồ/ });
+    fireEvent.press(locateBtn);
+
+    expect(screen.queryByTestId("poi-detail-sheet")).toBeNull();
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+});

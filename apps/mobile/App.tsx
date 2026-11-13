@@ -65,7 +65,22 @@ function TripNavigator() {
       <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CreateTrip">
-          {({ navigation }) => <CreateTripScreen catalog={catalog} catalogState={catalogState} onBack={() => navigation.goBack()} onRetryCatalog={() => void loadCatalog()} onContinue={(destination) => { resetForDestination(destination); navigation.navigate("TripBasic"); }} onSelectTab={(tab) => { if (tab === "sessions") navigation.navigate("AgentSessions"); if (tab === "profile") navigation.navigate("Profile"); }} />}
+          {({ navigation }) => (
+            <CreateTripScreen
+              catalog={catalog}
+              catalogState={catalogState}
+              onBack={() => navigation.goBack()}
+              onRetryCatalog={() => void loadCatalog()}
+              onContinue={(destination) => {
+                resetForDestination(destination);
+                navigation.navigate("TripBasic");
+              }}
+              onSelectTab={(tab) => {
+                if (tab === "sessions") navigation.navigate("AgentSessions");
+                if (tab === "profile") navigation.navigate("Profile");
+              }}
+            />
+          )}
         </Stack.Screen>
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />

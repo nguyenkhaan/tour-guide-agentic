@@ -54,6 +54,7 @@ beforeAll(async () => {
       cwd: resolve(import.meta.dir, "../../backend"),
       env: {
         ...process.env,
+        DATABASE_URL: "postgresql+asyncpg://dummy:dummy@127.0.0.1:5432/dummy",
         ACCESS_SECRET: "integration-access-signing-material-at-least-32-bytes",
         REFRESH_SECRET: "integration-refresh-signing-material-at-least-32-bytes"
       },

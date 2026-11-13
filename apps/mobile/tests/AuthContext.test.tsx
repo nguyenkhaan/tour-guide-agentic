@@ -6,8 +6,8 @@ import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
 
 const tokens: AuthTokens = {
-  access_token: "access-token",
-  refresh_token: "refresh-token",
+  access_token: "mock_at",
+  refresh_token: "mock_rt",
   token_type: "bearer",
   expires_at: "2026-11-12T10:00:00Z",
   email: "traveler@example.com",
@@ -22,7 +22,7 @@ function createApi(): jest.Mocked<AuthApi> {
     register: jest.fn().mockResolvedValue(tokens),
     login: jest.fn().mockResolvedValue(tokens),
     refresh: jest.fn().mockResolvedValue({
-      access_token: "refreshed-access-token",
+      access_token: "ref_at",
       token_type: "bearer",
       expires_at: "2026-11-12T11:00:00Z"
     }),
@@ -77,7 +77,7 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByText("authenticated")).toBeTruthy());
     fireEvent.press(screen.getByText("refresh"));
 
-    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("refresh-token"));
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("mock_rt"));
     expect(screen.getByText("2026-11-12T11:00:00Z")).toBeTruthy();
     expect(screen.getByText("authenticated")).toBeTruthy();
   });
