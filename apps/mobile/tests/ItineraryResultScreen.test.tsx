@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Dimensions, Image, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse } from "../src/api/client/tourGuideApi";
@@ -17,11 +18,15 @@ import {
   formatWalkingKmLabel,
   formatWalkingMetersLabel,
   getCategoryLabelVi,
+  type ItineraryScenarioId,
   type PoiDisplayInfo,
   type SlotContract
 } from "../src/features/trip/models/itineraryContracts";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
-import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
+import {
+  getItineraryFixture,
+  getScenarioBundle
+} from "../src/features/trip/fixtures/itineraryFixtures";
 
 const validFixture = getItineraryFixture("valid", "da-lat");
 
@@ -689,5 +694,355 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     );
     expect(missingDaySummaryView.getByText("Chưa rõ")).toBeTruthy();
     expect(missingDaySummaryView.queryByText("0h")).toBeNull();
+  });
+});
+
+function assertInteractiveTouchTarget(element: {
+  props: { style?: StyleProp<ViewStyle>; hitSlop?: unknown; accessibilityRole?: unknown };
+}): void {
+  expect(element.props.accessibilityRole).toBe("button");
+  const flatStyle = StyleSheet.flatten(element.props.style) as
+    | { width?: number; minWidth?: number; height?: number; minHeight?: number }
+    | undefined;
+  const rawHitSlop = element.props.hitSlop;
+  const hitSlop =
+    typeof rawHitSlop === "number"
+      ? { top: rawHitSlop, bottom: rawHitSlop, left: rawHitSlop, right: rawHitSlop }
+      : (rawHitSlop as
+          | { top?: number; bottom?: number; left?: number; right?: number }
+          | undefined);
+
+  const hitX = (hitSlop?.left ?? 0) + (hitSlop?.right ?? 0);
+  const hitY = (hitSlop?.top ?? 0) + (hitSlop?.bottom ?? 0);
+  const effectiveWidth = Math.max(flatStyle?.minWidth ?? 0, flatStyle?.width ?? 0) + hitX;
+  const effectiveHeight = Math.max(flatStyle?.minHeight ?? 0, flatStyle?.height ?? 0) + hitY;
+
+  expect(effectiveHeight).toBeGreaterThanOrEqual(44);
+  if (flatStyle?.width !== undefined || flatStyle?.minWidth !== undefined) {
+    expect(effectiveWidth).toBeGreaterThanOrEqual(44);
+  }
+}
+
+describe("PS2.1.5 AC 1: Integrated Inline Map Visible by Default on Mobile & Tablet", () => {
+  it("renders inline-trip-map-section, trip-map-view, trip-map-canvas, and timeline cards together on default initialTab='timeline'", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    expect(screen.getByTestId("itinerary-result-screen")).toBeTruthy();
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+    expect(screen.getByTestId("map-attribution-text")).toBeTruthy();
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText("© OpenStreetMap contributors · Định tuyến: openrouteservice")
+    ).toBeTruthy();
+  });
+
+  it("renders integrated inline map and timeline on Tablet viewport (768x1024)", () => {
+    const originalWindow = Dimensions.get("window");
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: 768, height: 1024 }
+      });
+    });
+
+    try {
+      render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+      expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+      expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+      expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+      expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+});
+
+describe("PS2.1.5 AC 3: Bidirectional Map <-> Timeline Synchronization & Fullscreen PLAN-02 Toggle", () => {
+  it("focuses map pin when slot-focus-map-btn-<slot_id> is pressed on TimelineSlotCard", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondSlot = day1Slots[1];
+    const focusBtn = screen.getByTestId(`slot-focus-map-btn-${secondSlot.slot_id}`);
+    assertInteractiveTouchTarget(focusBtn);
+
+    fireEvent.press(focusBtn);
+
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+
+  it("highlights matching TimelineSlotCard when a pin is selected on the inline map", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondPoiName = day1Slots[1].poi_name ?? "";
+    const pin2Button = screen.getByRole("button", {
+      name: new RegExp(`Điểm #2:\\s*${secondPoiName}`)
+    });
+
+    fireEvent.press(pin2Button);
+
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+
+  it("expands to fullscreen PLAN-02 map mode via map-expand-button and collapses back cleanly", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const expandBtn = screen.getByTestId("map-expand-button");
+    assertInteractiveTouchTarget(expandBtn);
+    expect(screen.getByRole("button", { name: "Mở rộng bản đồ" })).toBeTruthy();
+
+    fireEvent.press(expandBtn);
+
+    expect(screen.queryByTestId("inline-trip-map-section")).toBeNull();
+    expect(screen.queryAllByTestId("timeline-slot-card")).toHaveLength(0);
+    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thu gọn bản đồ" })).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("map-expand-button"));
+
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () => {
+  const scenarios: ItineraryScenarioId[] = [
+    "valid",
+    "violations",
+    "null_prices",
+    "route_unknown",
+    "weather_unavailable",
+    "max_rounds_exhausted"
+  ];
+
+  it("uses authentic nha-trang:poi:* POIs across all scenarios for destinationId='nha-trang'", () => {
+    for (const scenarioId of scenarios) {
+      const fixture = getItineraryFixture(scenarioId, "nha-trang");
+      expect(fixture.destination_id).toBe("nha-trang");
+      const slots = fixture.itinerary.days.flatMap((d) => d.slots);
+      expect(slots.length).toBeGreaterThanOrEqual(1);
+      for (const slot of slots) {
+        expect(slot.destination_id).toBe("nha-trang");
+        expect(slot.poi_id.startsWith("nha-trang:poi:")).toBe(true);
+      }
+
+      const bundle = getScenarioBundle("nha-trang", scenarioId);
+      expect(bundle.destination_id).toBe("nha-trang");
+      const bundleSlots = bundle.days.flatMap((d) => d.slots);
+      for (const slot of bundleSlots) {
+        expect(slot.destination_id).toBe("nha-trang");
+        expect(slot.poi_id.startsWith("nha-trang:poi:")).toBe(true);
+      }
+    }
+  });
+
+  it("renders Nha Trang itinerary with inline map and zero Da Lat POI leakage", () => {
+    render(<ScreenWithDraft destinationId="nha-trang" scenario="valid" />);
+
+    expect(screen.getByText("Nha Trang")).toBeTruthy();
+    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+  });
+
+  it("maintains data truthfulness for Nha Trang null_prices, route_unknown, and weather_unavailable scenarios", () => {
+    const { rerender } = render(
+      <ScreenWithDraft destinationId="nha-trang" scenario="null_prices" />
+    );
+    expect(screen.getByText("Nha Trang")).toBeTruthy();
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh giá").length).toBeGreaterThanOrEqual(1);
+
+    rerender(<ScreenWithDraft destinationId="nha-trang" scenario="route_unknown" />);
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
+
+    rerender(<ScreenWithDraft destinationId="nha-trang" scenario="weather_unavailable" />);
+    expect(screen.queryByText("Thác Datanla")).toBeNull();
+    expect(screen.getByText("Không có dự báo thời tiết")).toBeTruthy();
+  });
+
+  it("renders <Image> with attribution ONLY when imageStatus === 'verified' and imageUrl is non-empty", () => {
+    const verifiedUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Datanla_Waterfall.jpg";
+    const slot: SlotContract = {
+      slot_id: "slot-img-test",
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      start_time: "08:30",
+      end_time: "10:30",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "verified",
+      cost_vnd: 50000,
+      cost_source: "data/destinations/da-lat/pois.yaml",
+      price_status: "verified",
+      is_outdoor: true,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      note: null
+    };
+
+    const verifiedPoi: PoiDisplayInfo = {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Thác Datanla",
+      name_en: "Datanla Waterfall",
+      category: "sightseeing",
+      lat: 11.902,
+      lon: 108.449,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 50000,
+      price_status: "verified",
+      avg_visit_minutes: 90,
+      tags: ["waterfall"],
+      source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-10",
+      imageUrl: verifiedUrl,
+      imageStatus: "verified",
+      imageSourceUrl: "https://commons.wikimedia.org/wiki/File:Datanla_Waterfall.jpg",
+      imageLicense: "CC BY-SA 4.0"
+    };
+
+    const cardView = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={verifiedPoi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    const cardImages = cardView.UNSAFE_queryAllByType(Image);
+    expect(cardImages.some((img) => img.props.source?.uri === verifiedUrl)).toBe(true);
+
+    const sheetView = render(
+      <PoiDetailSheet onClose={jest.fn()} poi={verifiedPoi} visible />
+    );
+    const sheetImages = sheetView.UNSAFE_queryAllByType(Image);
+    expect(sheetImages.some((img) => img.props.source?.uri === verifiedUrl)).toBe(true);
+    expect(
+      sheetView.getByText(/commons\.wikimedia\.org\/wiki\/File:Datanla_Waterfall\.jpg/)
+    ).toBeTruthy();
+
+    // Unverified or null imageUrl must NEVER render an <Image>
+    const unverifiedPoi: PoiDisplayInfo = {
+      ...verifiedPoi,
+      imageUrl: "https://example.com/unverified-photo.jpg",
+      imageStatus: "unverified"
+    };
+    const nullImagePoi: PoiDisplayInfo = {
+      ...verifiedPoi,
+      imageUrl: null,
+      imageStatus: "unavailable"
+    };
+
+    cardView.rerender(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={unverifiedPoi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+
+    sheetView.rerender(
+      <PoiDetailSheet onClose={jest.fn()} poi={nullImagePoi} visible />
+    );
+    expect(sheetView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+  });
+});
+
+describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, Touch Targets", () => {
+  it("hides raw full source_url clutter on TimelineSlotCard while displaying full source_url inside PoiDetailSheet", () => {
+    const slot: SlotContract = {
+      slot_id: "slot-source-test",
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      start_time: "08:30",
+      end_time: "10:30",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "verified",
+      cost_vnd: 50000,
+      cost_source: "data/destinations/da-lat/pois.yaml",
+      price_status: "verified",
+      is_outdoor: true,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      note: null
+    };
+    const poi: PoiDisplayInfo = {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Thác Datanla",
+      name_en: "Datanla Waterfall",
+      category: "sightseeing",
+      lat: 11.902,
+      lon: 108.449,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 50000,
+      price_status: "verified",
+      avg_visit_minutes: 90,
+      tags: [],
+      source_url: "https://example.org/very-long-raw-source-url/datanla",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-10"
+    };
+
+    const cardView = render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        poi={poi}
+        slot={slot}
+        violations={[]}
+      />
+    );
+    expect(
+      cardView.queryByText(/https:\/\/example\.org\/very-long-raw-source-url/)
+    ).toBeNull();
+    expect(cardView.getByText(/Kiểm tra:/)).toBeTruthy();
+
+    const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
+    expect(
+      sheetView.getByText(/https:\/\/example\.org\/very-long-raw-source-url\/datanla/)
+    ).toBeTruthy();
+    expect(sheetView.getByText("CC BY-SA 4.0")).toBeTruthy();
+
+    const closeBtn = sheetView.getByTestId("poi-detail-close-btn");
+    assertInteractiveTouchTarget(closeBtn);
+  });
+
+  it("closes PoiDetailSheet and focuses the corresponding pin on map when 'Định vị trên bản đồ' is pressed", () => {
+    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
+
+    const day1Slots = validFixture.itinerary.days[0].slots;
+    const secondPoiName = day1Slots[1].poi_name ?? "";
+    fireEvent.press(
+      screen.getByRole("button", { name: `Xem chi tiết ${secondPoiName}` })
+    );
+
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+    const closeBtn = screen.getByTestId("poi-detail-close-btn");
+    assertInteractiveTouchTarget(closeBtn);
+
+    const locateBtn = screen.getByRole("button", { name: /Định vị trên bản đồ/ });
+    fireEvent.press(locateBtn);
+
+    expect(screen.queryByTestId("poi-detail-sheet")).toBeNull();
+    const slotCards = screen.getAllByTestId("timeline-slot-card");
+    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
   });
 });
