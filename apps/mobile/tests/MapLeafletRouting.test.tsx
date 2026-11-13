@@ -44,7 +44,7 @@ function createMockTripResponse(itineraryResp: ItineraryResponse): TripResponse 
     start_date: "2026-11-15",
     end_date: "2026-11-17",
     requested_destination: "Đà Lạt",
-    intake_state: {
+    profile: {
       budget_vnd: 250000,
       pace: "moderate"
     },
