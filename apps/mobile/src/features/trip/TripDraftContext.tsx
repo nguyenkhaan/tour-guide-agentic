@@ -1,7 +1,10 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 
-import type { ItineraryResponse, TripProfileResponse } from "../../api/client/tourGuideApi";
+import type { ItineraryResponse, TripProfileResponse, TripSuggestionsResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
+import { asApiClientError, type ApiClientError } from "../../api/client/errors";
+import { useAuth } from "../auth/AuthContext";
+import { describeTrip, selectedTripDates } from "./tripRequest";
 
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
@@ -22,6 +25,9 @@ export type TripDraft = {
   interests: Interest[];
   customInterests: string[];
   specialNotes: string;
+  additionalAnswer: string;
+  tripSuggestions: TripSuggestionsResponse | null;
+  selectedSuggestionIds: string[];
   /** Latest trip profile returned by the intake API. */
   trip: TripProfileResponse | null;
   /** Serialized create request that produced `trip`; unchanged input reuses the trip. */
@@ -33,6 +39,13 @@ export type TripDraft = {
 };
 
 type TripDraftContextValue = {
+  result: TripProfileResponse | null;
+  busy: boolean;
+  dirty: boolean;
+  error: ApiClientError | null;
+  submitDraft(): Promise<boolean>;
+  submitAnswer(): Promise<boolean>;
+  retryRequest(): Promise<boolean>;
   draft: TripDraft;
   resetForDestination: (destination: DestinationSummary) => void;
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
@@ -51,6 +64,9 @@ export const emptyDraft: TripDraft = {
   interests: [],
   customInterests: [],
   specialNotes: "",
+  additionalAnswer: "",
+  tripSuggestions: null,
+  selectedSuggestionIds: [],
   trip: null,
   submittedRequest: null,
   itinerary: null,
@@ -64,19 +80,63 @@ function resizeAges(ages: (number | null)[], children: number): (number | null)[
 }
 
 export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
+  const { api } = useAuth();
   const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
-  const value = useMemo<TripDraftContextValue>(
-    () => ({
+  const result = draft.trip;
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(!initialDraft?.trip);
+  const revision = useRef(0);
+  const generation = useRef(0);
+  const [error, setError] = useState<ApiClientError | null>(null);
+  const sessionId = useRef<string | null>(null);
+  const locked = useRef(false);
+  const lastAction = useRef<"draft" | "answer">("draft");
+  const submit = async (action: "draft" | "answer"): Promise<boolean> => {
+    if (locked.current || error?.kind === "conflict") return false;
+    locked.current = true;
+    lastAction.current = action;
+    setBusy(true);
+    setError(null);
+    const submittedRevision = revision.current;
+    const submittedGeneration = generation.current;
+    try {
+      const dates = action === "draft" ? selectedTripDates(draft) : {};
+      if (!sessionId.current) {
+        const session = await api.createAgentSession({ destination_id: draft.destination?.destination_id, title: "Hồ sơ chuyến đi" });
+        if (submittedGeneration !== generation.current) return false;
+        sessionId.current = session.agent_session_id;
+      }
+      const requestText = action === "answer" ? draft.additionalAnswer.trim() : describeTrip(draft);
+      if (!requestText) return false;
+      const response = result
+        ? await api.updateTrip(result.trip_id, { destination_id: result.destination_id ?? null, expected_version: result.version, agent_session_id: sessionId.current, request_text: requestText, ...dates })
+        : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, ...dates });
+      if (submittedGeneration !== generation.current) return false;
+      setDraft((current) => ({ ...current, trip: response, itinerary: null }));
+      if (submittedRevision === revision.current) setDirty(false);
+      if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "" } : current);
+      return true;
+    } catch (caught) {
+      if (submittedGeneration === generation.current) setError(asApiClientError(caught));
+      return false;
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  };
+  const value: TripDraftContextValue = {
       draft,
-      resetForDestination: (destination) => setDraft({ ...emptyDraft, destination }),
-      updateDraft: (update) =>
-        setDraft((current) => {
-          const next = { ...current, ...update };
-          return { ...next, childAges: resizeAges(next.childAges, next.children) };
-        })
-    }),
-    [draft]
-  );
+      result, busy, dirty, error,
+      submitDraft: () => submit("draft"),
+      submitAnswer: () => submit("answer"),
+      retryRequest: () => submit(lastAction.current),
+      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
+      updateDraft: (update) => {
+        if (Object.keys(update).some((key) => !["additionalAnswer", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
+        if (update.trip) setDirty(false);
+        setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
+      }
+  };
   return <TripDraftContext.Provider value={value}>{children}</TripDraftContext.Provider>;
 }
 

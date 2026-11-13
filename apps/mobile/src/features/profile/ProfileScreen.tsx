@@ -11,6 +11,7 @@ import { BottomNavigator, type FooterTab } from "../../components/BottomNavigato
 import { RetryState, ScreenLoader } from "../../components/AsyncState";
 import { TextField } from "../../components/FormControls";
 import type { RootStackParamList } from "../../navigation/types";
+import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { useAuth } from "../auth/AuthContext";
 import { preferenceStyles, styles } from "./ProfileScreen.styles";
 
@@ -37,7 +38,7 @@ export function ProfileScreen({ navigation }: Props) {
     catch (error) { setState(asApiClientError(error).kind === "unauthorized" ? "unauthorized" : "unavailable"); }
   }, [api]);
   useEffect(() => { void load(); }, [load]);
-  const selectTab = (tab: FooterTab) => { if (tab === "explore") navigation.navigate("CreateTrip"); if (tab === "sessions") navigation.navigate("AgentSessions"); };
+  const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "profile");
   const openEditor = () => { setDraftName(profile?.display_name ?? identity?.display_name ?? ""); setDraftPreferences(profile?.preferences_json ?? {}); setNewKey(""); setValueDrafts({}); setAddingGroup(false); setAddingValueFor(null); setDraftBudget(profile?.default_budget_vnd?.toString() ?? ""); setDraftLocale(profile?.locale ?? ""); setEditorError(null); setEditing(true); };
   const save = async () => {
     const pendingValue = addingValueFor ? (valueDrafts[addingValueFor] ?? "").trim() : "";

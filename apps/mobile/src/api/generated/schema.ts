@@ -630,6 +630,23 @@ export interface paths {
         patch: operations["update_trip_profile_api_trips__trip_id__profile_patch"];
         trace?: never;
     };
+    "/api/trips/{trip_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trip Reviews */
+        get: operations["get_trip_reviews_api_trips__trip_id__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/suggestions": {
         parameters: {
             query?: never;
@@ -919,6 +936,8 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Language */
             language?: ("vi" | "en") | null;
             profile_input?: components["schemas"]["TripProfileInput"] | null;
@@ -926,6 +945,8 @@ export interface components {
             request_text?: string | null;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Start Date */
+            start_date?: string | null;
         };
         /** CreateTripSuggestionsRequest */
         CreateTripSuggestionsRequest: {
@@ -1448,6 +1469,22 @@ export interface components {
              */
             status: "resolved" | "dismissed";
         };
+        /** ReviewFindingResponse */
+        ReviewFindingResponse: {
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high";
+            /** Slot Ref */
+            slot_ref: string;
+            /** Suggestion */
+            suggestion: string;
+        };
         /** ReviewOperatorProposalRequest */
         ReviewOperatorProposalRequest: {
             /**
@@ -1461,41 +1498,38 @@ export interface components {
         /** ReviewReportListResponse */
         ReviewReportListResponse: {
             /** Items */
-            items?: components["schemas"]["ReviewReportResponse"][];
+            items?: components["schemas"]["src__api__dtos__community__ReviewReportResponse"][];
         };
-        /** ReviewReportResponse */
-        ReviewReportResponse: {
+        /** ReviewStatusResponse */
+        ReviewStatusResponse: {
             /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Detail */
-            detail?: string | null;
-            /**
-             * Place Review Id
-             * Format: uuid
-             */
-            place_review_id: string;
-            /**
-             * Reason
+             * Completion Status
              * @enum {string}
              */
-            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
-            /** Reporter User Id */
-            reporter_user_id: string;
-            /** Resolved At */
-            resolved_at?: string | null;
+            completion_status: "complete" | "incomplete";
+            /** Destination Id */
+            destination_id: string;
+            /** Has High Findings */
+            has_high_findings: boolean;
             /**
-             * Review Report Id
+             * Missing Reviewers
+             * @default []
+             */
+            missing_reviewers: ("local_expert" | "budget_checker" | "safety_reviewer")[];
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["src__api__dtos__review__ReviewReportResponse"][];
+            /** Review Round */
+            review_round: number;
+            /**
+             * Trip Id
              * Format: uuid
              */
-            review_report_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "reviewing" | "resolved" | "rejected";
+            trip_id: string;
+            /** Version */
+            version: number;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -1880,11 +1914,15 @@ export interface components {
             agent_session_id?: string | null;
             /** Destination Id */
             destination_id: string | null;
+            /** End Date */
+            end_date?: string | null;
             /** Expected Version */
             expected_version: number;
             profile?: components["schemas"]["TripProfile"] | null;
             /** Request Text */
             request_text?: string | null;
+            /** Start Date */
+            start_date?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -1982,6 +2020,58 @@ export interface components {
             slot_ref?: string | null;
             /** Suggestion */
             suggestion?: string | null;
+        };
+        /** ReviewReportResponse */
+        src__api__dtos__community__ReviewReportResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Place Review Id
+             * Format: uuid
+             */
+            place_review_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
+            /** Reporter User Id */
+            reporter_user_id: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /**
+             * Review Report Id
+             * Format: uuid
+             */
+            review_report_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "reviewing" | "resolved" | "rejected";
+        };
+        /** ReviewReportResponse */
+        src__api__dtos__review__ReviewReportResponse: {
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ReviewFindingResponse"][];
+            /**
+             * Reviewer
+             * @enum {string}
+             */
+            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "approve" | "request_changes";
         };
     };
     responses: never;
@@ -3421,7 +3511,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewReportResponse"];
+                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -4334,7 +4424,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewReportResponse"];
+                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -4899,6 +4989,73 @@ export interface operations {
                 };
             };
             /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_trip_reviews_api_trips__trip_id__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStatusResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

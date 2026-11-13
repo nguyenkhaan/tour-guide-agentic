@@ -11,10 +11,10 @@ import { BackButton, TextField } from "../../components/FormControls";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import type { components } from "../../api/generated/schema";
 import { tokens } from "../../theme/tokens";
-import { mockDestinationCatalog, type DestinationSummary } from "./mockCatalog";
 import { styles } from "./CreateTripScreen.styles";
 
 type CatalogState = "ready" | "loading" | "empty" | "unavailable";
+type DestinationSummary = components["schemas"]["DestinationSummary"];
 
 type CreateTripScreenProps = {
   catalog?: DestinationSummary[];
@@ -23,19 +23,17 @@ type CreateTripScreenProps = {
   onRetryCatalog?: () => void;
   onBack?: () => void;
   onSelectTab?: (tab: FooterTab) => void;
+  activeTab?: FooterTab;
 };
 
-type DestinationCatalogResponse = components["schemas"]["DestinationCatalogResponse"];
-
-const catalogFixture: DestinationCatalogResponse = { items: mockDestinationCatalog };
-
 export function CreateTripScreen({
-  catalog = catalogFixture.items,
+  catalog = [],
   catalogState = "ready",
   onContinue,
   onRetryCatalog,
   onBack,
-  onSelectTab
+  onSelectTab,
+  activeTab = "explore"
 }: CreateTripScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -92,9 +90,9 @@ export function CreateTripScreen({
   };
 
   return (
-    <AppScreen footer={<BottomNavigator activeTab="explore" onSelect={onSelectTab} />}>
+    <AppScreen footer={<BottomNavigator activeTab={activeTab} onSelect={onSelectTab} />}>
       <View style={styles.header}>
-        <BackButton onPress={onBack ?? (() => undefined)} />
+        {onBack ? <BackButton onPress={onBack} /> : <View style={styles.headerSpacer} />}
         <Text style={styles.navTitle}>Tạo chuyến đi</Text>
         <View style={styles.headerSpacer} />
       </View>
@@ -105,8 +103,8 @@ export function CreateTripScreen({
       </View>
       {catalogState === "ready" ? (
         <View style={styles.actionArea}>
-          <Text style={styles.autosave}>Lịch trình của bạn được tự động lưu bản nháp liên tục.</Text>
-          <Text style={styles.autosaveDetail}>Bạn có thể bổ sung yêu cầu và mời thành viên sau.</Text>
+          <Text style={styles.autosave}>Thông tin đang nhập được giữ trong phiên ứng dụng.</Text>
+          <Text style={styles.autosaveDetail}>Hồ sơ được lưu sau khi gửi yêu cầu thành công.</Text>
           <AppButton
             disabled={!selectedDestination}
             label="Tiếp tục"

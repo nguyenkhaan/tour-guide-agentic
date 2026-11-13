@@ -16,6 +16,8 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.planning.graph import create_planner_agent
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
+from src.agentic.workflows.planning_review.graph import create_planning_review_agent
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
@@ -74,10 +76,9 @@ class TripPlanningService:
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
             ) from None
         trace = TraceRecorder(context, buffer)
+        planner_agent = create_planner_agent(runtime)
         workflow = create_trip_workflow(
-            TripWorkflowDeps(
-                context=context, trace=trace, planner_agent=create_planner_agent(runtime)
-            )
+            TripWorkflowDeps(context=context, trace=trace, planner_agent=planner_agent)
         )
         try:
             result = await workflow.run(
@@ -102,6 +103,12 @@ class TripPlanningService:
             raise HTTPException(status_code, detail)
 
         planning = result.planning
+        review_adapter = PlannerReviewAdapter(planner_agent, trip_state.profile, trip_id)
+        review = await create_planning_review_agent(runtime, review_adapter).coordinate(
+            review_adapter.initial(planning)
+        )
+        planning = review_adapter.latest_result or planning
+        latest_reports = review.review_results[-1].reports if review.review_results else ()
         stored = trip_state.model_copy(
             update={
                 "itinerary": {
@@ -112,7 +119,9 @@ class TripPlanningService:
                     },
                     "itinerary": planning.itinerary.model_dump(mode="json"),
                     "validation": planning.validation.model_dump(mode="json"),
-                }
+                },
+                "review_round": review.review_rounds_completed,
+                "review_reports": [report.model_dump(mode="json") for report in latest_reports],
             }
         )
         await trace.record(
@@ -121,6 +130,17 @@ class TripPlanningService:
             started=perf_counter(),
             status="success",
             metadata={"operation": "persist_itinerary", "decision": planning.validation.status},
+        )
+        await trace.record(
+            node="planning_review",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={
+                "operation": "planning_review",
+                "decision": "requires_attention" if review.requires_user_attention else "reviewed",
+                "round": review.review_rounds_completed,
+            },
         )
         is_invalid = planning.validation.status == "invalid"
         plan_status: Literal["draft", "planned"] = "draft" if is_invalid else "planned"

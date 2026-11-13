@@ -1,6 +1,7 @@
 import type { CreateTripProfileRequest } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 import type { TripDraft } from "./TripDraftContext";
+import { ApiClientError } from "../../api/client/errors";
 
 export type TransportMode = NonNullable<components["schemas"]["TripProfile"]["transport"]>;
 
@@ -15,9 +16,35 @@ export const MAX_CHILD_AGE = 17;
 
 /** DD/MM/YYYY → YYYY-MM-DD; anything else stays null so the server asks again. */
 export function toIsoDate(value: string): string | null {
-  const [day, month, year] = value.split("/");
-  if (!day || !month || !year || year.length !== 4) return null;
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const [, day, month, year] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+export function selectedTripDates(draft: Pick<TripDraft, "startDate" | "endDate">): Pick<CreateTripProfileRequest, "start_date" | "end_date"> {
+  if (!draft.startDate && !draft.endDate) return {};
+  const start = toIsoDate(draft.startDate);
+  const end = toIsoDate(draft.endDate);
+  if (!start || !end) throw new ApiClientError("validation_error", "Ngày đi và ngày về cần đúng định dạng DD/MM/YYYY.");
+  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+  if (days < 1 || days > 5) throw new ApiClientError("validation_error", "Chuyến đi cần từ 1 đến 5 ngày.");
+  return { start_date: start, end_date: end };
+}
+
+export function describeTrip(draft: TripDraft): string {
+  return [
+    `Điểm đến: ${draft.destination?.name_vi ?? "chưa chọn"}.`,
+    `Ngày đi (DD/MM/YYYY): ${draft.startDate}; ngày về (DD/MM/YYYY): ${draft.endDate}.`,
+    `Người đi: ${draft.adults} người lớn, ${draft.children} trẻ em${draft.children && !childAgesComplete(draft.childAges) ? "; chưa cung cấp tuổi trẻ em" : ""}.`,
+    `Ngân sách: ${draft.budgetDescription.trim() || "chưa cung cấp"}.`,
+    `Nhịp độ: ${draft.pace ?? "chưa cung cấp"}.`,
+    `Sở thích: ${[...draft.interests, ...draft.customInterests].join(", ") || "chưa cung cấp"}.`,
+    draft.transport ? `Phương tiện ưu tiên: ${draft.transport}.` : "",
+    draft.specialNotes.trim()
+  ].filter(Boolean).join("\n");
 }
 
 export function childAgesComplete(childAges: (number | null)[]): boolean {

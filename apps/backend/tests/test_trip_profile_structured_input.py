@@ -53,6 +53,34 @@ def wizard_input() -> TripProfileInput:
 
 
 class StructuredInputTests(unittest.IsolatedAsyncioTestCase):
+    def test_calendar_hints_and_structured_dates_must_agree(self) -> None:
+        CreateTripProfileRequest(
+            profile_input=wizard_input(), start_date=date(2026, 12, 20), end_date=date(2026, 12, 22)
+        )
+        with self.assertRaises(ValidationError):
+            CreateTripProfileRequest(
+                profile_input=wizard_input(),
+                start_date=date(2026, 12, 21),
+                end_date=date(2026, 12, 23),
+            )
+
+    async def test_structured_only_create_preserves_legacy_calendar_hints(self) -> None:
+        session = RecordingSession()
+        service = TripProfileService(session)  # type: ignore[arg-type]
+        with patch.object(service, "_direct_profile_events", return_value=[]):
+            response = await service.create(
+                CreateTripProfileRequest(
+                    destination_id="da-lat",
+                    profile_input=TripProfileInput(travelers=Travelers(adults=2)),
+                    start_date=date(2026, 12, 20),
+                    end_date=date(2026, 12, 22),
+                ),
+                "synthetic-user",
+            )
+        self.assertEqual(response.profile.start_date, date(2026, 12, 20))
+        self.assertEqual(response.profile.end_date, date(2026, 12, 22))
+        self.assertNotIn("dates", response.profile.missing_info)
+
     def test_create_request_requires_text_or_profile_input(self) -> None:
         with self.assertRaises(ValidationError):
             CreateTripProfileRequest(destination_id="da-lat")

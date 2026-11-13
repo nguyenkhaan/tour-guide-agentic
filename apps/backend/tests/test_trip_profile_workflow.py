@@ -1,5 +1,6 @@
 # Kiểm tra UC-01 intake chạy qua graph điều phối trip mà không đổi kết quả trả về.
 import unittest
+from datetime import date
 from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
@@ -44,6 +45,23 @@ def fake_runtime_factory(generator: FakeTripProfileGenerator):
 
 
 class TripProfileWorkflowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_service_forwards_calendar_dates_through_trip_graph(self) -> None:
+        extraction = complete_extraction().model_copy(update={"start_date": None, "end_date": None})
+        generator = FakeTripProfileGenerator([extraction])
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", fake_runtime_factory(generator)),
+            patch(f"{SERVICE}.create_intake_agent", lambda runtime: IntakeAgent(generator)),
+        ):
+            profile, questions, _ = await TripProfileService(FakeSession())._intake(  # type: ignore[arg-type]
+                self.context(),
+                "Synthetic calendar request",
+                selected_start_date=date(2026, 11, 13),
+                selected_end_date=date(2026, 11, 15),
+            )
+        self.assertEqual(profile.route, "plan")
+        self.assertEqual(profile.start_date, date(2026, 11, 13))
+        self.assertEqual(questions, ())
+
     def context(self) -> AuthenticatedRunContext:
         return AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
 

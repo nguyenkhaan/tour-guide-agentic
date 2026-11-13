@@ -4,6 +4,9 @@ import { View } from "react-native";
 const MockIcon = () => <View />;
 
 export const ChevronLeft = MockIcon;
+export const Bot = MockIcon;
+export const CheckCircle2 = MockIcon;
+export const CircleAlert = MockIcon;
 export const ChevronRight = MockIcon;
 export const Archive = MockIcon;
 export const CalendarDays = MockIcon;
@@ -41,7 +44,6 @@ export const Tag = MockIcon;
 export const ChevronDown = MockIcon;
 export const ArrowLeft = MockIcon;
 export const List = MockIcon;
-export const Bot = MockIcon;
 export const Lightbulb = MockIcon;
 export const LoaderCircle = MockIcon;
 export const CloudAlert = MockIcon;
@@ -68,6 +70,4 @@ export const Waves = MockIcon;
 
 // origin/dev icons
 export const MessageCircleQuestion = MockIcon;
-export const CheckCircle2 = MockIcon;
-export const CircleAlert = MockIcon;
 export const Braces = MockIcon;
