@@ -513,7 +513,7 @@ class SlotTravelDistanceAllModesTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(driving_slot.travel_distance_m_from_prev, 4250)
         self.assertIsNone(driving_slot.walking_distance_m_from_prev)
 
-        walking_result = await self._run_planner(transport="walk")
+        walking_result = await self._run_planner(transport="walking")
         walking_slot = walking_result.itinerary.days[0].slots[1]
         self.assertEqual(walking_slot.travel_mode, "foot-walking")
         self.assertEqual(walking_slot.travel_status, "verified")
