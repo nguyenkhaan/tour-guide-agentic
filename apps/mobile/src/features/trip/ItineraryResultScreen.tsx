@@ -118,8 +118,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const { width: viewportWidth } = useWindowDimensions();
   const isTablet = viewportWidth >= TABLET_BREAKPOINT_PX;
 
-  const destinationId: DestinationId = toDestinationId(draft.destination?.destination_id);
-  const tripId = draft.trip?.trip_id;
+  const paramTripId = route?.params?.tripId;
+  const tripId = paramTripId ?? draft.trip?.trip_id;
 
   const [selectedScenario, setSelectedScenario] = useState<ItineraryScenarioId | null>(
     route?.params?.scenario ?? null
@@ -136,20 +136,28 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const hasMatchingDraftItinerary = Boolean(
+    draft.itinerary && (!paramTripId || draft.itinerary.trip_id === paramTripId)
+  );
+  const destinationId: DestinationId = toDestinationId(
+    (!selectedScenario && hasMatchingDraftItinerary
+      ? draft.itinerary?.destination_id
+      : undefined) ?? draft.destination?.destination_id
+  );
   const [isHydrating, setIsHydrating] = useState<boolean>(
-    () => Boolean(!route?.params?.scenario && !draft.itinerary && tripId && tripApi.getTrip)
+    () => Boolean(!route?.params?.scenario && !hasMatchingDraftItinerary && tripId && tripApi.getTrip)
   );
   const [poiCatalogById, setPoiCatalogById] = useState<Record<string, PoiDisplayInfo>>({});
   const [routePathsByKey, setRoutePathsByKey] = useState<RoutePathsOverride>({});
   const hydratedTripIdRef = useRef<string | null>(null);
 
-  // Active itinerary data: prefer scenario fixture if selected, else draft.itinerary (never silently fake valid fixture)
+  // Active itinerary data: prefer scenario fixture if selected, else matching draft.itinerary (never silently fake valid fixture)
   const itinerary: ItineraryResponse | null = useMemo(() => {
     if (selectedScenario) {
       return getItineraryFixture(selectedScenario, destinationId);
     }
-    return draft.itinerary ?? null;
-  }, [selectedScenario, destinationId, draft.itinerary]);
+    return hasMatchingDraftItinerary ? (draft.itinerary ?? null) : null;
+  }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
   const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
 
@@ -178,7 +186,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [resolvedDayNumber, selectedScenario, destinationId]);
 
   useEffect(() => {
-    if (selectedScenario || draft.itinerary || !tripId || !tripApi.getTrip) {
+    if (selectedScenario || hasMatchingDraftItinerary || !tripId || !tripApi.getTrip) {
       setIsHydrating(false);
       return;
     }
@@ -220,7 +228,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [selectedScenario, draft.itinerary, tripId, tripApi, updateDraft]);
+  }, [selectedScenario, hasMatchingDraftItinerary, tripId, tripApi, updateDraft]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -366,7 +374,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 
   const destinationNameVi =
-    draft.destination?.name_vi ||
+    (draft.destination?.destination_id === destinationId ? draft.destination.name_vi : undefined) ||
     (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
 
   const dateRangeLabel =
@@ -963,6 +971,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         onSelect={(tab) => {
           if (tab === "explore") navigation.navigate("CreateTrip");
           if (tab === "sessions") navigation.navigate("AgentSessions");
+          if (tab === "plan") navigation.navigate("PlansList");
           if (tab === "profile") navigation.navigate("Profile");
         }}
       />

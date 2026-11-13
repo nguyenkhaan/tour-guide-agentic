@@ -3,6 +3,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import type { ItineraryResponse, TripProfileResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 
+import type { ProfileTravelDefaults } from "./tripProfileDefaults";
+
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
 type Interest = NonNullable<components["schemas"]["TripProfile"]["interests"]>[number];
@@ -35,6 +37,7 @@ export type TripDraft = {
 type TripDraftContextValue = {
   draft: TripDraft;
   resetForDestination: (destination: DestinationSummary) => void;
+  applyProfileDefaults: (destination: DestinationSummary, defaults: ProfileTravelDefaults) => void;
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
 };
 
@@ -69,6 +72,20 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
     () => ({
       draft,
       resetForDestination: (destination) => setDraft({ ...emptyDraft, destination }),
+      applyProfileDefaults: (destination, defaults) =>
+        setDraft({
+          ...emptyDraft,
+          destination,
+          budgetDescription: defaults.budgetDescription,
+          pace: defaults.pace,
+          interests: [...defaults.interests],
+          customInterests: [...defaults.customInterests],
+          transport: defaults.transport,
+          adults: defaults.adults,
+          children: defaults.children,
+          childAges: resizeAges(defaults.childAges, defaults.children),
+          specialNotes: defaults.specialNotes
+        }),
       updateDraft: (update) =>
         setDraft((current) => {
           const next = { ...current, ...update };

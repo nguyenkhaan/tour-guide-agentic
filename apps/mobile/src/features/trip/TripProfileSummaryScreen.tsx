@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator } from "../../components/BottomNavigator";
+import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
 import { BackButton } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
@@ -42,8 +42,15 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
       ? `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`
       : "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
 
+  const selectTab = (tab: FooterTab) => {
+    if (tab === "explore") navigation.navigate("CreateTrip");
+    if (tab === "sessions") navigation.navigate("AgentSessions");
+    if (tab === "plan") navigation.navigate("PlansList");
+    if (tab === "profile") navigation.navigate("Profile");
+  };
+
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Tổng quan</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Tổng quan hồ sơ</Text>

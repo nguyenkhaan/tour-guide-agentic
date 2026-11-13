@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { RetryState } from "../../components/AsyncState";
-import { BottomNavigator } from "../../components/BottomNavigator";
+import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import type { RootStackParamList } from "../../navigation/types";
@@ -54,8 +54,15 @@ export function TripPreferencesScreen({ navigation }: Props) {
     setNewInterest("");
   };
 
+  const selectTab = (tab: FooterTab) => {
+    if (tab === "explore") navigation.navigate("CreateTrip");
+    if (tab === "sessions") navigation.navigate("AgentSessions");
+    if (tab === "plan") navigation.navigate("PlansList");
+    if (tab === "profile") navigation.navigate("Profile");
+  };
+
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Sở thích</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Sở thích chuyến đi</Text>

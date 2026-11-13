@@ -12,6 +12,7 @@ import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessi
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
 import { CreateTripScreen } from "./src/features/trip/CreateTripScreen";
 import type { DestinationSummary } from "./src/features/trip/mockCatalog";
+import { PlansListScreen } from "./src/features/trip/PlansListScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
 import { ItineraryResultScreen } from "./src/features/trip/ItineraryResultScreen";
@@ -73,15 +74,20 @@ function TripNavigator() {
               onRetryCatalog={() => void loadCatalog()}
               onContinue={(destination) => {
                 resetForDestination(destination);
-                navigation.navigate("TripBasic");
+                navigation.navigate("PlansList", {
+                  openCreate: true,
+                  preselectedDestinationId: destination.destination_id
+                });
               }}
               onSelectTab={(tab) => {
                 if (tab === "sessions") navigation.navigate("AgentSessions");
+                if (tab === "plan") navigation.navigate("PlansList");
                 if (tab === "profile") navigation.navigate("Profile");
               }}
             />
           )}
         </Stack.Screen>
+        <Stack.Screen name="PlansList" component={PlansListScreen} />
         <Stack.Screen name="TripBasic" component={TripBasicScreen} />
         <Stack.Screen name="TripPreferences" component={TripPreferencesScreen} />
         <Stack.Screen name="TripSuggestions" component={TripSuggestionsScreen} />

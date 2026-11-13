@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator } from "../../components/BottomNavigator";
+import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
 import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import { TravelerCounter } from "../../components/trip/TravelerCounter";
@@ -28,8 +28,15 @@ export function TripBasicScreen({ navigation }: Props) {
     updateDraft({ childAges: draft.childAges.map((current, position) => (position === index ? age : current)) });
   };
 
+  const selectTab = (tab: FooterTab) => {
+    if (tab === "explore") navigation.navigate("CreateTrip");
+    if (tab === "sessions") navigation.navigate("AgentSessions");
+    if (tab === "plan") navigation.navigate("PlansList");
+    if (tab === "profile") navigation.navigate("Profile");
+  };
+
   return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" />}>
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Thiết lập</Text><View style={styles.headerSpacer} /></View>
       <View style={styles.content}>
         <Text style={styles.title}>Thiết lập cơ bản</Text>
