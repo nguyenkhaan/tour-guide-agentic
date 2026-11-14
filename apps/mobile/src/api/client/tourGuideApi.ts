@@ -43,6 +43,12 @@ export type ItineraryRunStepStatus = components["schemas"]["ItineraryRunStepStat
 export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
 export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
 export type SlotDTO = components["schemas"]["SlotDTO"];
+export type PatchItineraryRequest =
+  | components["schemas"]["NoteItineraryRequest"]
+  | components["schemas"]["ReplacePoiItineraryRequest"]
+  | components["schemas"]["RescheduleItineraryRequest"];
+export type PatchItineraryResponse = components["schemas"]["PatchItineraryResponse"];
+export type ReplanItineraryRequest = components["schemas"]["ReplanItineraryRequest"];
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
 export type ValidationSummary = components["schemas"]["ValidationSummary"];
@@ -79,6 +85,8 @@ export type TourGuideApi = {
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
+  patchItinerary?: (tripId: string, body: PatchItineraryRequest) => Promise<PatchItineraryResponse>;
+  replanItinerary?: (tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal) => Promise<ItineraryResponse>;
   confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
   startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
@@ -111,6 +119,8 @@ export type TripApi = Pick<
       | "getDestinationPois"
       | "getDestinationRoutePaths"
       | "getDestinationWeather"
+      | "patchItinerary"
+      | "replanItinerary"
       | "startItineraryRun"
       | "getItineraryRunStatus"
       | "cancelItineraryRun"
@@ -244,6 +254,23 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await agentClient.POST("/api/trips/{trip_id}/itinerary", {
         params: { path: { trip_id: tripId } },
         body: { expected_version: expectedVersion },
+        signal
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryResponse;
+    },
+    async patchItinerary(tripId: string, body: PatchItineraryRequest): Promise<PatchItineraryResponse> {
+      const response = await agentClient.PATCH("/api/trips/{trip_id}/itinerary", {
+        params: { path: { trip_id: tripId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as PatchItineraryResponse;
+    },
+    async replanItinerary(tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal): Promise<ItineraryResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/itinerary/replan", {
+        params: { path: { trip_id: tripId } },
+        body,
         signal
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);

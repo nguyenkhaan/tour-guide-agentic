@@ -2911,6 +2911,47 @@
         "title": "NarrationResponse",
         "type": "object"
       },
+      "NoteItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "note"
+        ],
+        "title": "NoteItineraryRequest",
+        "type": "object"
+      },
       "OperatorProposalListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3010,6 +3051,34 @@
           "created_at"
         ],
         "title": "OperatorProposalResponse",
+        "type": "object"
+      },
+      "PatchItineraryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ItineraryDTO"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationResult"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidate",
+          "validation",
+          "applied",
+          "version"
+        ],
+        "title": "PatchItineraryResponse",
         "type": "object"
       },
       "PlaceReviewListResponse": {
@@ -3209,6 +3278,103 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "ReplacePoiItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "replace_poi",
+            "title": "Kind",
+            "type": "string"
+          },
+          "poi_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "poi_id"
+        ],
+        "title": "ReplacePoiItineraryRequest",
+        "type": "object"
+      },
+      "ReplanItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "instruction": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "instruction"
+        ],
+        "title": "ReplanItineraryRequest",
+        "type": "object"
+      },
+      "RescheduleItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "reschedule",
+            "title": "Kind",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "start_time",
+          "end_time"
+        ],
+        "title": "RescheduleItineraryRequest",
         "type": "object"
       },
       "ResolveTripAlertRequest": {
@@ -4187,6 +4353,13 @@
         "additionalProperties": false,
         "description": "Trip metadata for mobile; never carries user_id or raw state_json.",
         "properties": {
+          "completed_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Completed Slot Ids",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -9120,6 +9293,121 @@
       }
     },
     "/api/trips/{trip_id}/itinerary": {
+      "patch": {
+        "operationId": "patch_itinerary_api_trips__trip_id__itinerary_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "note": "#/components/schemas/NoteItineraryRequest",
+                    "replace_poi": "#/components/schemas/ReplacePoiItineraryRequest",
+                    "reschedule": "#/components/schemas/RescheduleItineraryRequest"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplacePoiItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RescheduleItineraryRequest"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchItineraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Patch Itinerary",
+        "tags": [
+          "trips"
+        ]
+      },
       "post": {
         "description": "Run the UC-02 planner for a profile with route=plan; may take minutes.\n\nClosing the request (mobile \"H\u1ee7y\") cancels the planner; nothing is saved.",
         "operationId": "create_itinerary_api_trips__trip_id__itinerary_post",
@@ -9311,6 +9599,104 @@
           }
         ],
         "summary": "Confirm Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/replan": {
+      "post": {
+        "operationId": "replan_itinerary_api_trips__trip_id__itinerary_replan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplanItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replan Itinerary",
         "tags": [
           "trips"
         ]

@@ -60,4 +60,4 @@
 - Kịch bản `get_weather_forecast` bị timeout (`scenario=timeout`) hoặc trả dữ liệu dị thường (`scenario=anomalous`).
 - Kịch bản cố tình chèn `poi_id` của Nha Trang vào chuyến đi Đà Lạt để xác minh validator từ chối.
 
-API hiện có: `POST /api/trips/{trip_id}/itinerary` (D-21) nhận `expected_version`, chỉ chạy khi profile `route=plan`, trả lịch trình kèm kết quả validator và lưu vào `trip_states.state_json.itinerary`. Đọc/sửa lịch trình và progress event vẫn thuộc PS2.1.4–PS2.1.6.
+API hiện có: `POST /api/trips/{trip_id}/itinerary` (D-21) nhận `expected_version`, chỉ chạy khi profile `route=plan`, trả lịch trình kèm kết quả validator và lưu vào `trip_states.state_json.itinerary`. Feature 3 bổ sung `PATCH /api/trips/{trip_id}/itinerary` cho ghi chú, đổi POI cùng destination và đổi khung giờ (OCC + validator tất định), cùng `POST /api/trips/{trip_id}/itinerary/replan` cho yêu cầu tối ưu có planner/reviewer; bản replan luôn là draft cần xác nhận lại. Candidate không hợp lệ, version cũ, tool lỗi hoặc slot đã hoàn tất không được làm mất itinerary hiện tại. Đọc/sửa lịch trình và progress event thuộc PS2.1.4–PS2.1.6.

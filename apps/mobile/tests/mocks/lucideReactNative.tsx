@@ -54,6 +54,7 @@ export const RefreshCw = MockIcon;
 export const Landmark = MockIcon;
 export const CheckCircle = MockIcon;
 export const MapPin = MockIcon;
+export const Pencil = MockIcon;
 export const Bike = MockIcon;
 export const Car = MockIcon;
 export const FileText = MockIcon;

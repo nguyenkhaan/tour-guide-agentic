@@ -14,6 +14,7 @@ import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
 import { ItineraryResultScreen } from "./src/features/trip/ItineraryResultScreen";
+import { ItineraryEditScreen } from "./src/features/trip/ItineraryEditScreen";
 import { PlanGeneratingScreen } from "./src/features/trip/PlanGeneratingScreen";
 import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
 import { TripProfileSummaryScreen } from "./src/features/trip/TripProfileSummaryScreen";
@@ -75,6 +76,7 @@ function PlanStack() {
         <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
         <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
+        <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
       </Stack.Navigator>
   );
 }

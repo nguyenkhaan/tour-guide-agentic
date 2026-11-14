@@ -121,6 +121,53 @@ describe("TourGuideApi trip requests", () => {
     await expect(request.json()).resolves.toEqual({ expected_version: 3 });
   });
 
+  it("patchItinerary sends the discriminated edit body without replay", async () => {
+    const payload = {
+      applied: true,
+      candidate: { destination_id: "da-lat", days: [] },
+      validation: { is_valid: true, status: "valid", violations: [], summary: {
+        total_cost_vnd: 0,
+        has_incomplete_budget: false,
+        total_activity_minutes: {},
+        total_walking_distance_m: {},
+        unverified_walking_legs: 0
+      } },
+      version: 4
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.patchItinerary?.("t-1", {
+      kind: "note", expected_version: 3, slot_id: "d1-s1", note: "Mang nước"
+    })).resolves.toEqual(payload);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary");
+    expect(request.method).toBe("PATCH");
+    await expect(request.json()).resolves.toEqual({
+      kind: "note", expected_version: 3, slot_id: "d1-s1", note: "Mang nước"
+    });
+  });
+
+  it("replanItinerary posts an explicit instruction and maps 409 to conflict", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" }, status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await expect(api.replanItinerary?.("t-1", {
+      expected_version: 3, instruction: "Ưu tiên điểm trong nhà"
+    })).rejects.toMatchObject({ kind: "conflict" });
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary/replan");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({ expected_version: 3, instruction: "Ưu tiên điểm trong nhà" });
+  });
+
   it("createTripSuggestions posts the version and uses the authenticated agent client", async () => {
     const payload = {
       trip_id: "t-1", run_id: "r-1", profile_version: 3, destination_id: "da-lat",

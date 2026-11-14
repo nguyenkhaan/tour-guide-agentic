@@ -20,6 +20,7 @@ export type RootStackParamList = {
         initialTab?: "timeline" | "map";
       }
     | undefined;
+  ItineraryEdit: { tripId: string; slotId?: string };
   Profile: undefined;
   AgentSessions: undefined;
   AgentSessionDetail: { agentSessionId: string; title: string };
