@@ -23,6 +23,7 @@ from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_nod
 from src.agentic.workflows.planning.contract import (
     MAX_PLANNER_ROUNDS,
     PlannerDraft,
+    PlanningFacts,
     PlanningResult,
     ProgressCallback,
 )
@@ -93,6 +94,7 @@ class PlannerAgent:
         progress_callback: ProgressCallback | None = None,
         feedback: list[str] | None = None,
         previous_draft: PlannerDraft | None = None,
+        facts: PlanningFacts | None = None,
     ) -> PlanningResult:
         if (
             profile.route != "plan"
@@ -101,15 +103,26 @@ class PlannerAgent:
             raise ToolError("conflict", "planner")
         token = _progress_callback_var.set(progress_callback)
         try:
-            state = await self._graph.ainvoke(
-                {
-                    "profile": profile,
-                    "trip_id": trip_id,
-                    "round": 0,
-                    "feedback": feedback or [],
-                    "draft": previous_draft,
-                }
-            )
+            initial_state: dict[str, object] = {
+                "profile": profile,
+                "trip_id": trip_id,
+                "round": 0,
+                "feedback": feedback or [],
+                "draft": previous_draft,
+            }
+            if facts is not None:
+                initial_state.update(
+                    {
+                        "facts_reused": True,
+                        "candidates": facts.candidates,
+                        "opening_hours_by_poi": facts.opening_hours_by_poi,
+                        "weather": facts.weather,
+                        "weather_status": facts.weather_status,
+                        "daily_weather": facts.daily_weather,
+                        "skill_version": facts.skill_version,
+                    }
+                )
+            state = await self._graph.ainvoke(initial_state)
         finally:
             _progress_callback_var.reset(token)
         best = state.get("best")
@@ -123,6 +136,14 @@ class PlannerAgent:
             weather_status=state["weather_status"],
             daily_weather=state.get("daily_weather") or {},
             skill_version=state["skill_version"],
+            facts=PlanningFacts(
+                candidates=state.get("candidates") or (),
+                opening_hours_by_poi=state.get("opening_hours_by_poi") or {},
+                weather=state.get("weather") or {},
+                weather_status=state.get("weather_status") or {},
+                daily_weather=state.get("daily_weather") or {},
+                skill_version=state["skill_version"],
+            ),
         )
 
 

@@ -3324,15 +3324,38 @@
             "type": "integer"
           },
           "instruction": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Instruction",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "preferences": {
+            "items": {
+              "enum": [
+                "weather_rain",
+                "weather_wind",
+                "weather_sunny",
+                "indoor",
+                "outdoor",
+                "relaxed",
+                "packed",
+                "reduce_travel"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Preferences",
+            "type": "array"
           }
         },
         "required": [
-          "expected_version",
-          "instruction"
+          "expected_version"
         ],
         "title": "ReplanItineraryRequest",
         "type": "object"

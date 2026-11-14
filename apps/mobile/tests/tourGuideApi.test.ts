@@ -160,12 +160,18 @@ describe("TourGuideApi trip requests", () => {
     const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
 
     await expect(api.replanItinerary?.("t-1", {
-      expected_version: 3, instruction: "Ưu tiên điểm trong nhà"
+      expected_version: 3,
+      preferences: ["indoor", "reduce_travel"],
+      instruction: "Ưu tiên điểm trong nhà"
     })).rejects.toMatchObject({ kind: "conflict" });
     const request = fetchSpy.mock.calls[0][0] as Request;
     expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary/replan");
     expect(request.method).toBe("POST");
-    await expect(request.json()).resolves.toEqual({ expected_version: 3, instruction: "Ưu tiên điểm trong nhà" });
+    await expect(request.json()).resolves.toEqual({
+      expected_version: 3,
+      preferences: ["indoor", "reduce_travel"],
+      instruction: "Ưu tiên điểm trong nhà"
+    });
   });
 
   it("createTripSuggestions posts the version and uses the authenticated agent client", async () => {

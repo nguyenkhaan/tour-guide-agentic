@@ -18,6 +18,8 @@ export const styles = StyleSheet.create({
   slotName: { color: tokens.color.text, fontSize: 17, fontWeight: "800" },
   slotMeta: { color: tokens.color.muted, fontSize: 14 },
   sectionLabel: { color: tokens.color.text, fontSize: 16, fontWeight: "800" },
+  preferenceSection: { gap: tokens.spacing.sm },
+  preferenceHelper: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 },
   modeRow: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
   action: { gap: tokens.spacing.sm, marginTop: tokens.spacing.sm },
   disabledNotice: { backgroundColor: "#FFF5E8", borderRadius: tokens.radius.md, padding: tokens.spacing.md },

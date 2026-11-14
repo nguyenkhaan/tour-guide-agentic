@@ -75,6 +75,45 @@ def _registry_with_matrix(
 
 
 class TravelTimeToolPolylineTests(unittest.IsolatedAsyncioTestCase):
+    async def test_indexes_matrix_once_for_multiple_route_lookups(self) -> None:
+        now = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)
+        route = {
+            "destination_id": "da-lat",
+            "from_poi_id": "da-lat:poi:001",
+            "to_poi_id": "da-lat:poi:002",
+            "mode": "walking",
+            "travel_minutes": 18,
+            "distance_m": 1200.0,
+            "source": "openrouteservice",
+            "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
+            "calculated_at": (now - timedelta(days=1)).isoformat(),
+        }
+        request = TravelTimeRequest(
+            destination_id="da-lat",
+            from_poi_id="da-lat:poi:001",
+            to_poi_id="da-lat:poi:002",
+            mode="walking",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            registry, _ = _registry_with_matrix(directory, "da-lat", [route])
+            tool = TravelTimeTool(
+                registry,
+                ProviderHttpClient(),
+                key_provider=lambda: None,
+                clock=lambda: now,
+            )
+            with patch.object(Path, "read_text", autospec=True, wraps=Path.read_text) as read_text:
+                first = await tool(request)
+                second = await tool(request)
+
+            self.assertEqual(first.calculated_at, second.calculated_at)
+            matrix_reads = [
+                call
+                for call in read_text.call_args_list
+                if call.args[0].name.endswith("_travel_matrix.json")
+            ]
+            self.assertEqual(len(matrix_reads), 1)
+
     async def test_decodes_ors_precision5_geometry_into_ordered_route_coordinates(self) -> None:
         now = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)
         with tempfile.TemporaryDirectory() as directory:

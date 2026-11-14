@@ -48,7 +48,19 @@ export type PatchItineraryRequest =
   | components["schemas"]["ReplacePoiItineraryRequest"]
   | components["schemas"]["RescheduleItineraryRequest"];
 export type PatchItineraryResponse = components["schemas"]["PatchItineraryResponse"];
-export type ReplanItineraryRequest = components["schemas"]["ReplanItineraryRequest"];
+export type ReplanPreference =
+  | "weather_rain"
+  | "weather_wind"
+  | "weather_sunny"
+  | "indoor"
+  | "outdoor"
+  | "relaxed"
+  | "packed"
+  | "reduce_travel";
+export type ReplanItineraryRequest = Omit<
+  components["schemas"]["ReplanItineraryRequest"],
+  "preferences"
+> & { preferences?: ReplanPreference[] };
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
 export type ValidationSummary = components["schemas"]["ValidationSummary"];

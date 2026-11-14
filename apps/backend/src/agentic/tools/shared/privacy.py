@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 
 PII_PATTERNS = (
     re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE),
@@ -50,11 +51,61 @@ REPLAN_NEGATION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+REPLAN_PREFERENCE_LABELS = {
+    "weather_rain": "weather: rain",
+    "weather_wind": "weather: wind",
+    "weather_sunny": "weather: sunny",
+    "indoor": "indoor",
+    "outdoor": "outdoor",
+    "relaxed": "relaxed pace",
+    "packed": "packed pace",
+    "reduce_travel": "reduce travel",
+}
+REPLAN_PREFERENCE_GROUPS = (
+    frozenset({"weather: rain", "weather: wind", "weather: sunny"}),
+    frozenset({"indoor", "outdoor"}),
+    frozenset({"relaxed pace", "packed pace"}),
+)
+
 
 def redact_common_identifiers(message: str) -> str:
     for pattern in PII_PATTERNS:
         message = pattern.sub("[REDACTED]", message)
     return message
+
+
+def sanitize_replan_preferences(preferences: Sequence[str]) -> list[str]:
+    """Map closed request codes to fixed planner labels without forwarding raw text."""
+
+    labels: list[str] = []
+    for preference in preferences:
+        label = REPLAN_PREFERENCE_LABELS.get(preference)
+        if label is not None and label not in labels:
+            labels.append(label)
+    return labels
+
+
+def sanitize_replan_feedback(preferences: Sequence[str], instruction: str | None) -> list[str]:
+    """Combine typed preferences and sanitized note intents with typed precedence."""
+
+    fixed_labels = sanitize_replan_preferences(preferences)
+    if not fixed_labels:
+        return [sanitize_replan_instruction(instruction)] if instruction else []
+
+    note_labels: list[str] = []
+    if instruction:
+        sanitized = sanitize_replan_instruction(instruction)
+        prefix = "Apply only these server-approved preferences: "
+        if sanitized.startswith(prefix):
+            note_labels = [item.strip().rstrip(".") for item in sanitized[len(prefix) :].split(",")]
+    for group in REPLAN_PREFERENCE_GROUPS:
+        if group.intersection(fixed_labels):
+            note_labels = [label for label in note_labels if label not in group]
+    combined = [*fixed_labels]
+    for label in note_labels:
+        if label not in combined:
+            combined.append(label)
+    return ["Apply only these server-approved preferences: " + ", ".join(combined) + "."]
 
 
 def sanitize_replan_instruction(message: str) -> str:

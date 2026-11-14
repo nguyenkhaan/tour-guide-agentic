@@ -7,10 +7,14 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.tools.shared.privacy import sanitize_replan_instruction
+from src.agentic.tools.shared.privacy import (
+    sanitize_replan_feedback,
+    sanitize_replan_instruction,
+    sanitize_replan_preferences,
+)
 from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.app import app
 from src.modules.trip import trip_dto
@@ -40,6 +44,36 @@ class ReplanSanitizerTests(unittest.TestCase):
                 sanitize_replan_instruction(instruction),
                 "Apply only verified destination facts and keep the current itinerary structure.",
             )
+
+    def test_structured_preferences_map_to_fixed_provider_safe_intents(self):
+        self.assertEqual(
+            sanitize_replan_preferences(("weather_rain", "indoor", "reduce_travel")),
+            ["weather: rain", "indoor", "reduce travel"],
+        )
+        self.assertEqual(
+            sanitize_replan_feedback(("indoor",), "Ưu tiên ngoài trời và giảm di chuyển"),
+            ["Apply only these server-approved preferences: indoor, reduce travel."],
+        )
+
+
+class ReplanRequestTests(unittest.TestCase):
+    def test_preferences_are_closed_non_conflicting_and_note_is_optional(self):
+        request = trip_dto.ReplanItineraryRequest.model_validate(
+            {"expected_version": 3, "preferences": ["indoor"]}
+        )
+        self.assertEqual(request.instruction, None)
+        self.assertEqual(request.preferences, ("indoor",))
+
+        for payload in (
+            {"expected_version": 3, "preferences": ["unknown"]},
+            {"expected_version": 3, "preferences": ["indoor", "indoor"]},
+            {"expected_version": 3, "preferences": ["indoor", "outdoor"]},
+            {"expected_version": 3, "preferences": ["weather_rain", "weather_sunny"]},
+            {"expected_version": 3, "instruction": "   "},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValidationError):
+                    trip_dto.ReplanItineraryRequest.model_validate(payload)
 
 
 def saved_state():

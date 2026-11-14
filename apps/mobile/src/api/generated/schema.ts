@@ -1950,7 +1950,9 @@ export interface components {
             /** Expected Version */
             expected_version: number;
             /** Instruction */
-            instruction: string;
+            instruction?: string | null;
+            /** Preferences */
+            preferences?: ("weather_rain" | "weather_wind" | "weather_sunny" | "indoor" | "outdoor" | "relaxed" | "packed" | "reduce_travel")[];
         };
         /** RescheduleItineraryRequest */
         RescheduleItineraryRequest: {

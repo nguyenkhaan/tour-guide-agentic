@@ -6,6 +6,7 @@ import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import type {
   DestinationPoiSummary,
   PatchItineraryRequest,
+  ReplanPreference,
   TripResponse
 } from "../../api/client/tourGuideApi";
 import { AppButton } from "../../components/AppButton";
@@ -21,6 +22,46 @@ import { styles } from "./ItineraryEditScreen.styles";
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
 type EditMode = "note" | "replace_poi" | "reschedule" | "replan";
 type Status = "idle" | "loading" | "saving" | "error" | "conflict";
+type ReplanSection = "weather" | "setting" | "pace" | "travel";
+
+const REPLAN_SECTIONS: Array<{
+  id: ReplanSection;
+  label: string;
+  helper?: string;
+  options: Array<{ label: string; value: ReplanPreference }>;
+}> = [
+  {
+    id: "weather",
+    label: "Thời tiết",
+    helper: "Đây là ưu tiên tham khảo; dự báo đã xác minh vẫn là dữ liệu quyết định.",
+    options: [
+      { label: "Mưa", value: "weather_rain" },
+      { label: "Gió", value: "weather_wind" },
+      { label: "Nắng", value: "weather_sunny" }
+    ]
+  },
+  {
+    id: "setting",
+    label: "Không gian",
+    options: [
+      { label: "Ưu tiên ngoài trời", value: "outdoor" },
+      { label: "Ưu tiên trong nhà", value: "indoor" }
+    ]
+  },
+  {
+    id: "pace",
+    label: "Nhịp độ",
+    options: [
+      { label: "Thong thả", value: "relaxed" },
+      { label: "Nhiều điểm", value: "packed" }
+    ]
+  },
+  {
+    id: "travel",
+    label: "Di chuyển",
+    options: [{ label: "Giảm di chuyển", value: "reduce_travel" }]
+  }
+];
 
 function trimTime(value: string): string {
   return value.trim().replace(/[^0-9:]/g, "");
@@ -45,6 +86,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [instruction, setInstruction] = useState("");
+  const [selectedPreferences, setSelectedPreferences] = useState<Partial<Record<ReplanSection, ReplanPreference>>>({});
   const [pois, setPois] = useState<DestinationPoiSummary[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [findings, setFindings] = useState<string[]>([]);
@@ -62,6 +104,10 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const isCompleted = Boolean(
     (initialSlotId && completedSlotIds.includes(initialSlotId)) || draft.trip?.status === "completed"
   );
+  const replanPreferences = REPLAN_SECTIONS.flatMap((section) => {
+    const value = selectedPreferences[section.id];
+    return value ? [value] : [];
+  });
 
   useEffect(() => {
     if (slot) {
@@ -178,8 +224,8 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const submitReplan = useCallback(async () => {
     if (!itinerary || !tripApi.replanItinerary) return;
     const trimmedInstruction = instruction.trim();
-    if (!trimmedInstruction) {
-      setMessage("Hãy mô tả điều bạn muốn tối ưu lại.");
+    if (!trimmedInstruction && replanPreferences.length === 0) {
+      setMessage("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú.");
       setStatus("error");
       return;
     }
@@ -189,7 +235,8 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     try {
       const response = await tripApi.replanItinerary(tripId, {
         expected_version: itinerary.version,
-        instruction: trimmedInstruction
+        ...(replanPreferences.length ? { preferences: replanPreferences } : {}),
+        ...(trimmedInstruction ? { instruction: trimmedInstruction } : {})
       });
       updateDraft({ itinerary: response });
       navigation.replace("ItineraryResult", { tripId });
@@ -198,7 +245,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       setMessage(formatApiError(clientError));
       setStatus(clientError.kind === "conflict" ? "conflict" : "error");
     }
-  }, [instruction, itinerary, navigation, tripApi, tripId, updateDraft]);
+  }, [instruction, itinerary, navigation, replanPreferences, tripApi, tripId, updateDraft]);
 
   if (status === "loading" || (!itinerary && !message)) {
     return <AppScreen scroll={false}><ScreenLoader label="Đang tải lịch trình…" /></AppScreen>;
@@ -262,7 +309,26 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
         {!showSlotEditor ? (
           <>
-            <TextField label="Yêu cầu tối ưu" hint="Ví dụ: ưu tiên điểm trong nhà, giảm di chuyển buổi chiều" maxLength={1000} multiline onChangeText={setInstruction} placeholder="Bạn muốn thay đổi điều gì?" value={instruction} />
+            {REPLAN_SECTIONS.map((section) => (
+              <View key={section.id} style={styles.preferenceSection}>
+                <Text style={styles.sectionLabel}>{section.label}</Text>
+                {section.helper ? <Text style={styles.preferenceHelper}>{section.helper}</Text> : null}
+                <View style={styles.modeRow}>
+                  {section.options.map((option) => (
+                    <ChoiceChip
+                      key={option.value}
+                      label={option.label}
+                      onPress={() => setSelectedPreferences((current) => ({
+                        ...current,
+                        [section.id]: current[section.id] === option.value ? undefined : option.value
+                      }))}
+                      selected={selectedPreferences[section.id] === option.value}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+            <TextField label="Ghi chú thêm" hint="Tùy chọn: mô tả yêu cầu riêng của bạn" maxLength={1000} multiline onChangeText={setInstruction} placeholder="Ví dụ: cần nghỉ giữa các điểm…" value={instruction} />
             <AppButton disabled={!canSave} label="Tạo bản nháp tối ưu" loading={status === "saving"} onPress={() => void submitReplan()} testID="replan-itinerary-button" />
           </>
         ) : null}

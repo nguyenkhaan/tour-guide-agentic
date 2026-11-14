@@ -96,13 +96,45 @@ describe("ItineraryEditScreen", () => {
 
   it("uses explicit optimize mode and replaces the result with the new draft", async () => {
     const { api, navigation } = renderEdit({ slotId: "" });
-    fireEvent.changeText(screen.getByLabelText("Yêu cầu tối ưu"), "Ưu tiên điểm trong nhà");
+    fireEvent.changeText(screen.getByLabelText("Ghi chú thêm"), "Ưu tiên điểm trong nhà");
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     await waitFor(() => expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
       expected_version: 3, instruction: "Ưu tiên điểm trong nhà"
     }));
     expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" });
+  });
+
+  it("serializes form-style replan choices and keeps the note below them", async () => {
+    const { api } = renderEdit({ slotId: "" });
+
+    expect(screen.getByText("Thời tiết")).toBeTruthy();
+    expect(screen.getByText("Không gian")).toBeTruthy();
+    expect(screen.getByText("Nhịp độ")).toBeTruthy();
+    expect(screen.getByText("Di chuyển")).toBeTruthy();
+    fireEvent.press(screen.getByText("Mưa"));
+    fireEvent.press(screen.getByText("Ưu tiên trong nhà"));
+    fireEvent.press(screen.getByText("Thong thả"));
+    fireEvent.press(screen.getByText("Giảm di chuyển"));
+    fireEvent.changeText(screen.getByLabelText("Ghi chú thêm"), "Cần nghỉ giữa các điểm");
+    fireEvent.press(screen.getByTestId("replan-itinerary-button"));
+
+    await waitFor(() =>
+      expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
+        expected_version: 3,
+        preferences: ["weather_rain", "indoor", "relaxed", "reduce_travel"],
+        instruction: "Cần nghỉ giữa các điểm"
+      })
+    );
+  });
+
+  it("requires a preference or note before submitting replan", async () => {
+    const { api } = renderEdit({ slotId: "" });
+    fireEvent.press(screen.getByTestId("replan-itinerary-button"));
+
+    expect(await screen.findByText("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú."))
+      .toBeTruthy();
+    expect(api.replanItinerary).not.toHaveBeenCalled();
   });
 
   it("requires reload after a version conflict and never replays the write", async () => {

@@ -8,6 +8,16 @@ from src.api.dtos.destination import DestinationId
 from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
+ReplanPreference = Literal[
+    "weather_rain",
+    "weather_wind",
+    "weather_sunny",
+    "indoor",
+    "outdoor",
+    "relaxed",
+    "packed",
+    "reduce_travel",
+]
 TripAlertSeverity = Literal["info", "warning", "critical"]
 TripAlertStatus = Literal["open", "resolved", "dismissed"]
 TripAlertClosingStatus = Literal["resolved", "dismissed"]
@@ -78,7 +88,24 @@ class ReplanItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
     expected_version: int = Field(ge=1, strict=True)
-    instruction: str = Field(min_length=1, max_length=1000)
+    instruction: str | None = Field(default=None, max_length=1000)
+    preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
+
+    @model_validator(mode="after")
+    def validate_replan_input(self) -> "ReplanItineraryRequest":
+        if not self.instruction and not self.preferences:
+            raise ValueError("At least one replan preference or instruction is required")
+        if len(set(self.preferences)) != len(self.preferences):
+            raise ValueError("Replan preferences must be unique")
+        groups = (
+            {"weather_rain", "weather_wind", "weather_sunny"},
+            {"indoor", "outdoor"},
+            {"relaxed", "packed"},
+        )
+        for group in groups:
+            if len(group.intersection(self.preferences)) > 1:
+                raise ValueError("Replan preferences conflict within a section")
+        return self
 
 
 class TripResponse(BaseModel):

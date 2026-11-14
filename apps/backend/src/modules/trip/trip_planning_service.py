@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.tools.shared.privacy import sanitize_replan_instruction
+from src.agentic.tools.shared.privacy import sanitize_replan_feedback
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
@@ -343,12 +343,14 @@ class TripPlanningService:
             TripWorkflowDeps(context=context, trace=trace, planner_agent=planner_agent)
         )
         try:
+            replan_feedback: list[str] = []
             if isinstance(body, ReplanItineraryRequest):
                 assert trip_state.profile is not None
+                replan_feedback = sanitize_replan_feedback(body.preferences, body.instruction)
                 planning = await planner_agent.plan(
                     trip_state.profile,
                     trip_id=trip_id,
-                    feedback=[sanitize_replan_instruction(body.instruction)],
+                    feedback=replan_feedback,
                     previous_draft=previous_draft,
                 )
             else:
@@ -367,7 +369,7 @@ class TripPlanningService:
                 planning = result.planning
             review_adapter = PlannerReviewAdapter(planner_agent, trip_state.profile, trip_id)
             review = await create_planning_review_agent(runtime, review_adapter).coordinate(
-                review_adapter.initial(planning)
+                review_adapter.initial(planning, preference_feedback=replan_feedback)
             )
             planning = review_adapter.latest_result or planning
         except ToolError as error:
