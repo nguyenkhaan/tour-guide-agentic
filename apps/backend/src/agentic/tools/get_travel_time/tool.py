@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from math import ceil, isfinite
+from pathlib import Path
 from typing import Callable
 
 from pydantic import HttpUrl, ValidationError
@@ -110,14 +111,30 @@ class TravelTimeTool:
         self._google_key_provider = google_key_provider
         self._clock = clock
         self._cache: dict[tuple[str, str, str, str, str], TravelTimeOutput] = {}
+        self._matrix_indexes: dict[
+            tuple[str, str, Path, int, int], dict[tuple[str, str, str], dict[str, object]]
+        ] = {}
 
-    def _matrix_entry(self, request: TravelTimeRequest, now: datetime) -> TravelTimeOutput | None:
+    def _load_matrix_index(
+        self, request: TravelTimeRequest
+    ) -> dict[tuple[str, str, str], dict[str, object]] | None:
         path = self._destinations.data_path(request.destination_id, "travel_matrix_path")
         if not path.is_file():
             return None
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
+            stat = path.stat()
             manifest = self._destinations.get(request.destination_id)
+            cache_key = (
+                request.destination_id,
+                manifest.data_version,
+                path,
+                stat.st_mtime_ns,
+                stat.st_size,
+            )
+            cached = self._matrix_indexes.get(cache_key)
+            if cached is not None:
+                return cached
+            document = json.loads(path.read_text(encoding="utf-8"))
             if document["destination_id"] != request.destination_id:
                 raise ValueError("Travel matrix destination mismatch")
             if document["data_version"] != manifest.data_version:
@@ -125,7 +142,7 @@ class TravelTimeTool:
             records = document["routes"]
             if not isinstance(records, list):
                 raise ValueError("Invalid travel matrix")
-            selected = None
+            index: dict[tuple[str, str, str], dict[str, object]] = {}
             seen: set[tuple[str, str, str]] = set()
             for raw in records:
                 if not isinstance(raw, dict):
@@ -145,12 +162,20 @@ class TravelTimeTool:
                 if route_key in seen:
                     raise ValueError("Duplicate travel matrix route")
                 seen.add(route_key)
-                if route_key == (
-                    request.from_poi_id,
-                    request.to_poi_id,
-                    request.mode,
-                ):
-                    selected = raw
+                index[route_key] = raw
+            self._matrix_indexes[cache_key] = index
+            if len(self._matrix_indexes) > 8:
+                self._matrix_indexes.pop(next(iter(self._matrix_indexes)))
+            return index
+        except (OSError, KeyError, TypeError, ValueError, ValidationError):
+            raise ToolError("invalid_data", "travel_matrix") from None
+
+    def _matrix_entry(self, request: TravelTimeRequest, now: datetime) -> TravelTimeOutput | None:
+        try:
+            index = self._load_matrix_index(request)
+            if index is None:
+                return None
+            selected = index.get((request.from_poi_id, request.to_poi_id, request.mode))
             if selected is None:
                 return None
             if (
@@ -158,7 +183,10 @@ class TravelTimeTool:
                 or selected.get("source_url") != ORS_BASE + PROFILES[request.mode]
             ):
                 raise ValueError("Unverified travel matrix source")
-            calculated_at = datetime.fromisoformat(selected["calculated_at"])
+            calculated_at_raw = selected["calculated_at"]
+            if not isinstance(calculated_at_raw, str):
+                raise ValueError("Invalid matrix timestamp")
+            calculated_at = datetime.fromisoformat(calculated_at_raw)
             if calculated_at.tzinfo is None:
                 raise ValueError("Naive matrix timestamp")
             if not calculated_at <= now < calculated_at + CACHE_LIFETIME:
@@ -166,22 +194,30 @@ class TravelTimeTool:
             distance = selected["distance_m"]
             if not isinstance(distance, (int, float)) or not isfinite(distance):
                 raise ValueError("Invalid matrix distance")
+            minutes = selected["travel_minutes"]
+            source_url = selected["source_url"]
+            if (
+                isinstance(minutes, bool)
+                or not isinstance(minutes, int)
+                or not isinstance(source_url, str)
+            ):
+                raise ValueError("Invalid matrix route values")
             route_coordinates = _parse_matrix_route_coordinates(selected.get("route_coordinates"))
             return TravelTimeOutput(
                 destination_id=request.destination_id,
                 from_poi_id=request.from_poi_id,
                 to_poi_id=request.to_poi_id,
                 mode=request.mode,
-                minutes=selected["travel_minutes"],
+                minutes=minutes,
                 distance_meters=distance,
                 source="openrouteservice",
-                source_url=HttpUrl(selected["source_url"]),
+                source_url=HttpUrl(source_url),
                 calculated_at=calculated_at,
                 cache_at=calculated_at,
                 fallback_used=True,
                 route_coordinates=route_coordinates,
             )
-        except (OSError, KeyError, TypeError, ValueError, ValidationError):
+        except (KeyError, TypeError, ValueError, ValidationError):
             raise ToolError("invalid_data", "travel_matrix") from None
         return None
 

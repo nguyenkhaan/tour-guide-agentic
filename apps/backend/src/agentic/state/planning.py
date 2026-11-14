@@ -15,6 +15,7 @@ class PlanningState(TypedDict):
     trip_id: UUID
     round: int
     feedback: list[str]
+    facts_reused: NotRequired[bool]
     skill_version: NotRequired[str]
     skill_event_id: NotRequired[UUID]
     candidates: NotRequired[tuple[PoiSummary, ...]]

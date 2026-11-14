@@ -21,6 +21,9 @@ from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
     ConfirmItineraryRequest,
+    PatchItineraryRequest,
+    PatchItineraryResponse,
+    ReplanItineraryRequest,
     ResolveTripAlertRequest,
     TripAlertListResponse,
     TripAlertResponse,
@@ -155,6 +158,40 @@ async def create_itinerary(
     """
     result = await run_until_disconnected(
         request, service.create_itinerary(current_user.user_id, trip_id, payload)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_CLOSED_REQUEST)
+    return result
+
+
+@router.patch(
+    "/{trip_id}/itinerary",
+    response_model=PatchItineraryResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def patch_itinerary(
+    trip_id: UUID,
+    payload: PatchItineraryRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> PatchItineraryResponse:
+    return await service.patch_itinerary(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/{trip_id}/itinerary/replan",
+    response_model=ItineraryResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def replan_itinerary(
+    trip_id: UUID,
+    payload: ReplanItineraryRequest,
+    request: Request,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryResponse | Response:
+    result = await run_until_disconnected(
+        request, service.replan_itinerary(current_user.user_id, trip_id, payload)
     )
     if result is None:
         return Response(status_code=CLIENT_CLOSED_REQUEST)

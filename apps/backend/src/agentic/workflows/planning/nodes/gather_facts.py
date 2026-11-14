@@ -1,4 +1,5 @@
 # Lấy POI ứng viên và dự báo từng ngày trong phạm vi skill; thời tiết lỗi thành unavailable.
+import asyncio
 from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
@@ -26,6 +27,7 @@ NODE_NAME = "gather_facts"
 SKILL_NAME = "itinerary-planning"
 CANDIDATE_LIMIT = 30
 WEATHER_UNAVAILABLE_CODES = frozenset({"timeout", "unavailable", "invalid_data"})
+FACT_CALL_CONCURRENCY = 8
 
 
 def trip_dates(state: PlanningState) -> list[date]:
@@ -43,6 +45,15 @@ def create_gather_facts_node(
     destinations: DestinationRegistry | None = None,
 ):
     async def gather_facts(state: PlanningState) -> dict[str, object]:
+        if state.get("facts_reused"):
+            return {
+                "candidates": state.get("candidates") or (),
+                "opening_hours_by_poi": state.get("opening_hours_by_poi") or {},
+                "weather": state.get("weather") or {},
+                "weather_status": state.get("weather_status") or {},
+                "daily_weather": state.get("daily_weather") or {},
+                "skill_version": state.get("skill_version") or "reused",
+            }
         contract = await skills.require(SKILL_NAME, node=NODE_NAME)
         dates = trip_dates(state)
         profile = state["profile"]
@@ -62,6 +73,12 @@ def create_gather_facts_node(
             dict[date, WeatherStatus],
             dict[date, DayWeatherDTO],
         ]:
+            limiter = asyncio.Semaphore(FACT_CALL_CONCURRENCY)
+
+            async def bounded_call(call):
+                async with limiter:
+                    return await call()
+
             poi_items: list[PoiSummary] = []
             if profile.interests:
                 for interest in profile.interests:
@@ -97,86 +114,101 @@ def create_gather_facts_node(
                     if not any(existing.poi_id == item.poi_id for existing in poi_items):
                         poi_items.append(item)
 
-            valid_candidates: list[PoiSummary] = []
-            for item in poi_items:
+            async def inspect_candidate(item: PoiSummary) -> tuple[PoiSummary, str | None] | None:
+                is_restricted = False
                 try:
                     restriction = RestrictedAreaOutput.model_validate(
-                        await invoke_tool(
-                            runtime,
-                            tools,
-                            "check_restricted_area",
-                            {"poi_id": item.poi_id},
-                            node=NODE_NAME,
-                            parent_event_id=skill_event_id,
+                        await bounded_call(
+                            lambda: invoke_tool(
+                                runtime,
+                                tools,
+                                "check_restricted_area",
+                                {"poi_id": item.poi_id},
+                                node=NODE_NAME,
+                                parent_event_id=skill_event_id,
+                            )
                         )
                     )
                     is_restricted = restriction.status in ("active", "restricted", "closed") or any(
                         area.status == "active" for area in restriction.matched_areas
                     )
-                    if not is_restricted:
-                        valid_candidates.append(item)
                 except ToolError:
-                    valid_candidates.append(item)
-
-            opening_hours_by_poi: dict[str, str | None] = {}
-            updated_candidates: list[PoiSummary] = []
-            for item in valid_candidates:
+                    pass
+                if is_restricted:
+                    return None
                 try:
                     hours_out = OpeningHoursOutput.model_validate(
-                        await invoke_tool(
-                            runtime,
-                            tools,
-                            "get_opening_hours",
-                            {"poi_id": item.poi_id, "date": dates[0]},
-                            node=NODE_NAME,
-                            parent_event_id=skill_event_id,
+                        await bounded_call(
+                            lambda: invoke_tool(
+                                runtime,
+                                tools,
+                                "get_opening_hours",
+                                {"poi_id": item.poi_id, "date": dates[0]},
+                                node=NODE_NAME,
+                                parent_event_id=skill_event_id,
+                            )
                         )
                     )
                     hours = hours_out.opening_hours if hours_out.status == "verified" else None
-                    opening_hours_by_poi[item.poi_id] = hours
                     if hours is not None:
-                        updated_candidates.append(
-                            item.model_copy(
-                                update={
-                                    "opening_hours": hours,
-                                    "opening_hours_status": "verified",
-                                }
-                            )
+                        item = item.model_copy(
+                            update={
+                                "opening_hours": hours,
+                                "opening_hours_status": "verified",
+                            }
                         )
-                    else:
-                        updated_candidates.append(item)
+                    return item, hours
                 except ToolError:
-                    opening_hours_by_poi[item.poi_id] = item.opening_hours
-                    updated_candidates.append(item)
+                    return item, item.opening_hours
 
-            weather: dict[date, WeatherForecastOutput] = {}
-            status: dict[date, WeatherStatus] = {}
-            daily_weather: dict[date, DayWeatherDTO] = {}
-            for day in dates:
+            candidate_results = await asyncio.gather(
+                *(inspect_candidate(item) for item in poi_items)
+            )
+            opening_hours_by_poi: dict[str, str | None] = {}
+            updated_candidates: list[PoiSummary] = []
+            for result in candidate_results:
+                if result is None:
+                    continue
+                item, hours = result
+                opening_hours_by_poi[item.poi_id] = hours
+                updated_candidates.append(item)
+
+            async def fetch_weather(
+                day: date,
+            ) -> tuple[date, WeatherForecastOutput | None, WeatherStatus, DayWeatherDTO]:
                 try:
                     forecast = WeatherForecastOutput.model_validate(
-                        await invoke_tool(
-                            runtime,
-                            tools,
-                            "get_weather_forecast",
-                            {"date": day},
-                            node=NODE_NAME,
-                            parent_event_id=skill_event_id,
+                        await bounded_call(
+                            lambda: invoke_tool(
+                                runtime,
+                                tools,
+                                "get_weather_forecast",
+                                {"date": day},
+                                node=NODE_NAME,
+                                parent_event_id=skill_event_id,
+                            )
                         )
                     )
-                    weather[day] = forecast
-                    status[day] = "available"
-                    daily_weather[day] = summarize_weather_day(forecast)
+                    return day, forecast, "available", summarize_weather_day(forecast)
                 except ToolError as error:
                     if error.code not in WEATHER_UNAVAILABLE_CODES:
                         raise
-                    status[day] = "unavailable"
                     day_status: Literal["out_of_window", "unavailable"] = (
                         "unavailable"
                         if is_within_forecast_window(dest_timezone, day)
                         else "out_of_window"
                     )
-                    daily_weather[day] = unavailable_weather_day(day, status=day_status)
+                    return day, None, "unavailable", unavailable_weather_day(day, status=day_status)
+
+            weather: dict[date, WeatherForecastOutput] = {}
+            status: dict[date, WeatherStatus] = {}
+            daily_weather: dict[date, DayWeatherDTO] = {}
+            weather_results = await asyncio.gather(*(fetch_weather(day) for day in dates))
+            for day, forecast, day_status, summary in weather_results:
+                if forecast is not None:
+                    weather[day] = forecast
+                status[day] = day_status
+                daily_weather[day] = summary
             return (
                 skill_event_id,
                 tuple(updated_candidates),

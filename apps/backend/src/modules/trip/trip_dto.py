@@ -1,13 +1,23 @@
-from datetime import date, datetime
-from typing import Any, Literal
+from datetime import date, datetime, time
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
+ReplanPreference = Literal[
+    "weather_rain",
+    "weather_wind",
+    "weather_sunny",
+    "indoor",
+    "outdoor",
+    "relaxed",
+    "packed",
+    "reduce_travel",
+]
 TripAlertSeverity = Literal["info", "warning", "critical"]
 TripAlertStatus = Literal["open", "resolved", "dismissed"]
 TripAlertClosingStatus = Literal["resolved", "dismissed"]
@@ -27,6 +37,75 @@ class ConfirmItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     expected_version: int = Field(ge=1, strict=True)
+
+
+class ItineraryEditBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    slot_id: str = Field(min_length=1, max_length=100)
+
+
+class NoteItineraryRequest(ItineraryEditBase):
+    kind: Literal["note"]
+    note: str | None = Field(max_length=300)
+
+
+class ReplacePoiItineraryRequest(ItineraryEditBase):
+    kind: Literal["replace_poi"]
+    poi_id: str = Field(min_length=1, max_length=100)
+
+
+class RescheduleItineraryRequest(ItineraryEditBase):
+    kind: Literal["reschedule"]
+    start_time: time
+    end_time: time
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
+PatchItineraryRequest = Annotated[
+    NoteItineraryRequest | ReplacePoiItineraryRequest | RescheduleItineraryRequest,
+    Field(discriminator="kind"),
+]
+
+
+class PatchItineraryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate: ItineraryDTO
+    validation: ValidationResult
+    applied: bool
+    version: int = Field(ge=1)
+
+
+class ReplanItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    instruction: str | None = Field(default=None, max_length=1000)
+    preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
+
+    @model_validator(mode="after")
+    def validate_replan_input(self) -> "ReplanItineraryRequest":
+        if not self.instruction and not self.preferences:
+            raise ValueError("At least one replan preference or instruction is required")
+        if len(set(self.preferences)) != len(self.preferences):
+            raise ValueError("Replan preferences must be unique")
+        groups = (
+            {"weather_rain", "weather_wind", "weather_sunny"},
+            {"indoor", "outdoor"},
+            {"relaxed", "packed"},
+        )
+        for group in groups:
+            if len(group.intersection(self.preferences)) > 1:
+                raise ValueError("Replan preferences conflict within a section")
+        return self
 
 
 class TripResponse(BaseModel):
@@ -51,6 +130,7 @@ class TripResponse(BaseModel):
     planner_rounds: int | None = None
     weather_status: dict[str, Literal["available", "unavailable"]] | None = None
     itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+    completed_slot_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -77,6 +157,7 @@ class TripResponse(BaseModel):
         planner_rounds: int | None = None
         weather_status: dict[str, Literal["available", "unavailable"]] | None = None
         itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+        completed_slot_ids: list[str] = []
 
         if isinstance(itin_node, dict):
             if "itinerary" in itin_node:
@@ -90,6 +171,9 @@ class TripResponse(BaseModel):
                 planner_rounds = state_json.get("planner_rounds")
                 weather_status = state_json.get("weather_status")
         itinerary_confirmation = state_json.get("itinerary_confirmation")
+        raw_completed_slot_ids = state_json.get("completed_slot_ids")
+        if isinstance(raw_completed_slot_ids, list):
+            completed_slot_ids = [item for item in raw_completed_slot_ids if isinstance(item, str)]
 
         if not isinstance(planner_rounds, int):
             planner_rounds = None
@@ -122,6 +206,7 @@ class TripResponse(BaseModel):
             existing_validation = getattr(data, "validation", None)
             existing_planner_rounds = getattr(data, "planner_rounds", None)
             existing_weather_status = getattr(data, "weather_status", None)
+            existing_completed_slot_ids = getattr(data, "completed_slot_ids", None)
             return {
                 "trip_id": getattr(data, "trip_id", None),
                 "destination_id": getattr(data, "destination_id", None),
@@ -150,6 +235,11 @@ class TripResponse(BaseModel):
                     if getattr(data, "itinerary_confirmation", None) is None
                     else getattr(data, "itinerary_confirmation")
                 ),
+                "completed_slot_ids": (
+                    completed_slot_ids
+                    if existing_completed_slot_ids is None
+                    else existing_completed_slot_ids
+                ),
             }
         else:
             copied = dict(data)
@@ -159,6 +249,7 @@ class TripResponse(BaseModel):
             copied.setdefault("planner_rounds", planner_rounds)
             copied.setdefault("weather_status", weather_status)
             copied.setdefault("itinerary_confirmation", itinerary_confirmation)
+            copied.setdefault("completed_slot_ids", completed_slot_ids)
             return copied
 
 

@@ -172,6 +172,54 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             return updated
 
+    async def test_itinerary_edits_preserve_confirmed_state_on_rejection(self) -> None:
+        from tests.test_itinerary_edit_api import saved_state
+
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            trip = await TripService(session).create_trip(
+                self.user_a, destination_id="da-lat", status="planned", state_json=saved_state()
+            )
+            trip_id, version = trip.trip_id, trip.version
+        path = f"/api/trips/{trip_id}/itinerary"
+        body = {
+            "kind": "note",
+            "expected_version": version,
+            "slot_id": "d1-s1",
+            "note": "Bring water",
+        }
+        response = await self.client.patch(path, headers=self.bearer(self.user_a), json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["applied"])
+        self.assertEqual(response.json()["version"], version + 1)
+        stale = await self.client.patch(path, headers=self.bearer(self.user_a), json=body)
+        self.assertEqual(stale.status_code, 409)
+        foreign = await self.client.patch(path, headers=self.bearer(self.user_b), json=body)
+        self.assertEqual(foreign.status_code, 404)
+        with patch("src.modules.trip.trip_service.is_within_forecast_window", return_value=False):
+            invalid = await self.client.patch(
+                path,
+                headers=self.bearer(self.user_a),
+                json={
+                    "kind": "reschedule",
+                    "expected_version": version + 1,
+                    "slot_id": "d1-s1",
+                    "start_time": "18:00",
+                    "end_time": "19:00",
+                },
+            )
+        self.assertEqual(invalid.status_code, 200, invalid.text)
+        self.assertFalse(invalid.json()["applied"])
+        self.assertEqual(invalid.json()["validation"]["status"], "invalid")
+        async with self.test_sessionmaker() as session:
+            saved = await TripService(session).get_trip(self.user_a, trip_id)
+            self.assertEqual(saved.version, version + 1)
+            self.assertEqual(saved.status, "planned")
+            self.assertEqual(saved.state_json["itinerary_confirmation"], "confirmed")
+            slot = saved.state_json["itinerary"]["itinerary"]["days"][0]["slots"][0]
+            self.assertEqual(slot["start_time"], "09:00:00")
+            self.assertEqual(slot["note"], "Bring water")
+
     # ------------------------------------------------------------------
     # AC-4: Contract, Version Increment, Optimistic Locking, Isolation
     # ------------------------------------------------------------------

@@ -6,6 +6,7 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraft,
     PlannerDraftDay,
     PlannerDraftStop,
+    PlanningFacts,
     PlanningResult,
 )
 from src.agentic.workflows.planning.graph import PlannerAgent
@@ -17,9 +18,15 @@ class PlannerReviewAdapter:
     def __init__(self, planner: PlannerAgent, profile: Any, trip_id) -> None:
         self._planner, self._profile, self._trip_id = planner, profile, trip_id
         self.latest_result: PlanningResult | None = None
+        self._facts: PlanningFacts | None = None
+        self._preference_feedback: tuple[str, ...] = ()
 
-    def initial(self, result: PlanningResult) -> ReviewDraft:
+    def initial(
+        self, result: PlanningResult, *, preference_feedback: list[str] | None = None
+    ) -> ReviewDraft:
         self.latest_result = result
+        self._facts = result.facts
+        self._preference_feedback = tuple(preference_feedback or ())
         return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
 
     async def revise_for_review_findings(
@@ -29,18 +36,21 @@ class PlannerReviewAdapter:
         *,
         next_review_round: int,
     ) -> ReviewDraft:
-        feedback = [
+        feedback = list(self._preference_feedback)
+        feedback.extend(
             f"review round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
             for report in reports
             for finding in report.findings
-        ]
+        )
         result = await self._planner.plan(
             self._profile,
             trip_id=self._trip_id,
             feedback=feedback,
             previous_draft=_to_planner_draft(draft),
+            facts=self._facts,
         )
         self.latest_result = result
+        self._facts = result.facts
         return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
 
 

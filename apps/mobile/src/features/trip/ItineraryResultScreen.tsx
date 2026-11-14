@@ -16,7 +16,8 @@ import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import type {
   DayWeatherDTO,
   DestinationPoiSummary,
-  DestinationRouteLegInput
+  DestinationRouteLegInput,
+  TripProfileResponse
 } from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { AppButton } from "../../components/AppButton";
@@ -58,6 +59,7 @@ import { TripMapView } from "./components/TripMapView";
 import { styles } from "./ItineraryResultScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryResult">;
+type TripProfileResponseWithCompletion = TripProfileResponse & { completed_slot_ids?: string[] };
 
 type TestState =
   | "ready"
@@ -116,6 +118,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
+    () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
+  );
   const hydratedTripIdRef = useRef<string | null>(null);
 
   const itinerary: ItineraryResponse | null = useMemo(() => {
@@ -170,6 +175,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         const updatedTrip = await tripApi.getTrip!(tripId);
         if (cancelled) return;
         hydratedTripIdRef.current = tripId;
+        setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
         const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
         if (updatedItinerary) {
           updateDraft({ itinerary: updatedItinerary });
@@ -423,6 +429,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setIsRefreshing(true);
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
+      setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
       if (updatedItinerary) {
         updateDraft({
@@ -480,6 +487,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const handleSelectSlot = useCallback((slotId: string) => {
     setSelectedSlotId(slotId);
   }, []);
+
+  const handleEditSlot = useCallback((slotId: string) => {
+    if (!tripId || selectedScenario) return;
+    navigation.navigate("ItineraryEdit", { tripId, slotId });
+  }, [navigation, selectedScenario, tripId]);
 
   const handleOpenDetailBySlotId = useCallback(
     (slotId: string) => {
@@ -784,7 +796,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 </View>
                 <View style={styles.timelineCardWrapper}>
                   <TimelineSlotCard
+                    isCompleted={completedSlotIds.includes(slot.slot_id)}
                     isSelected={isSlotSelected}
+                    onEdit={tripId && !selectedScenario ? handleEditSlot : undefined}
                     onFocusMap={handleSelectSlot}
                     onOpenDetail={(detailPoi) =>
                       setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })
@@ -821,6 +835,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             loading={confirming}
             onPress={() => void handleConfirmItinerary()}
             testID="confirm-itinerary-button"
+          />
+        </View>
+      ) : null}
+
+      {tripId && !selectedScenario ? (
+        <View style={styles.saveSection}>
+          <AppButton
+            label="Tối ưu lại lịch"
+            onPress={() => navigation.navigate("ItineraryEdit", { tripId })}
+            testID="replan-itinerary-entry"
+            variant="soft"
           />
         </View>
       ) : null}
