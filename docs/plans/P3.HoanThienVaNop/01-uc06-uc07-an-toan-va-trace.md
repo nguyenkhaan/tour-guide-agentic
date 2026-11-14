@@ -55,6 +55,7 @@
 - [ ] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
 - [ ] Dùng generated `ReviewReport` type; không gộp findings thành một nhãn làm mất reviewer/slot.
 - [ ] Thêm component test cho hai vòng review và high finding còn lại.
+- [ ] Bấm vào finding chuyển tới đúng ngày và slot theo `slot_ref` trên màn hình lịch trình; nếu `slot_ref` không còn trong lịch hiện tại thì không điều hướng và báo rõ.
 - [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
@@ -72,6 +73,7 @@
 - [ ] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp.
 - [ ] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
 - [ ] Đăng ký tool `memory_read` và `memory_write` dùng cùng memory service; bắt buộc owner từ JWT, kiểm expiry và yêu cầu consent trước khi ghi mục nhạy cảm.
+- [ ] Khi phát hiện sở thích người dùng vừa nói, trả đề xuất memory (câu gốc, `kind`, `scope`, `sensitivity`, thời hạn dự kiến) cho mobile xác nhận thay vì tự ghi; đề xuất chưa xác nhận không được dùng cho chuyến sau.
 - [ ] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
 - [ ] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
 - [ ] Hoàn thiện procedure/`pg_cron` xóa mục hết hạn và test cùng procedure bằng clock cố định.
@@ -80,6 +82,7 @@
 
 - [ ] Tạo màn hình xem/sửa/xóa memory và trạng thái sensitivity/expiry.
 - [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
+- [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
 - [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
 - [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
 - [ ] Thêm component test xem/sửa/xóa, từ chối consent và empty state.

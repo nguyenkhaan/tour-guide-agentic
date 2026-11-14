@@ -210,32 +210,32 @@ pois:
     category: "sightseeing"
     lat: 11.9286
     lon: 108.4686
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 50000
-    price_status: "verified"
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
     avg_visit_minutes: null
-    tags: ["history", "culture", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Dinh_I"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+    tags: ["history", "culture", "architecture", "access-check-required"]
+    source_url: "https://travel.com.vn/tin-tuc-du-lich/thi-tran-nobi-da-lat-v18559.aspx"
+    license: "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+    verified_at: "2026-11-14"
 
   - poi_id: "da-lat:poi:014"
     destination_id: "da-lat"
-    name_vi: "Dinh II"
-    name_en: "Dinh II Palace"
+    name_vi: "Dinh II — Nhà khách UBND tỉnh"
+    name_en: "Dinh II — Provincial Government Guesthouse"
     category: "sightseeing"
     lat: 11.9389
     lon: 108.4486
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 40000
-    price_status: "verified"
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
     avg_visit_minutes: null
-    tags: ["history", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Dinh_II"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+    tags: ["history", "architecture", "government-guesthouse", "restricted-access"]
+    source_url: "https://dalat.vn/vi/dinhii"
+    license: "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+    verified_at: "2026-11-14"
 
   - poi_id: "da-lat:poi:015"
     destination_id: "da-lat"
@@ -261,20 +261,20 @@ pois:
     category: "sightseeing"
     lat: 11.9422
     lon: 108.4194
-    opening_hours: "Mo-Su 07:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 40000
-    price_status: "verified"
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
     avg_visit_minutes: null
-    tags: ["nature", "waterfall"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Cam_Ly"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+    tags: ["nature", "waterfall", "pollution-warning"]
+    source_url: "https://lamdong.gov.vn/sites/skhdt/tt-quy-hoach/Shared%20Documents/7.%20DMC_%20QH%20tinh%20L%C3%A2m%20%C4%90%E1%BB%93ng.pdf"
+    license: "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+    verified_at: "2026-11-14"
 
   - poi_id: "da-lat:poi:017"
     destination_id: "da-lat"
-    name_vi: "Thác Prenn"
-    name_en: "Prenn Waterfall"
+    name_vi: "Tea Resort Prenn — Thác Prenn"
+    name_en: "Tea Resort Prenn — Prenn Waterfall"
     category: "sightseeing"
     lat: 11.8767
     lon: 108.4678
@@ -283,10 +283,10 @@ pois:
     ticket_price_vnd: null
     price_status: "unverified"
     avg_visit_minutes: null
-    tags: ["nature", "waterfall"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Prenn"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+    tags: ["nature", "waterfall", "resort"]
+    source_url: "https://www.tearesort.vn/prenn"
+    license: "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+    verified_at: "2026-11-14"
 
   - poi_id: "da-lat:poi:018"
     destination_id: "da-lat"
@@ -312,15 +312,15 @@ pois:
     category: "sightseeing"
     lat: 12.0139
     lon: 108.3283
-    opening_hours: "Mo-Su 08:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 120000
-    price_status: "verified"
+    opening_hours: null
+    opening_hours_status: "unverified"
+    ticket_price_vnd: null
+    price_status: "unverified"
     avg_visit_minutes: null
     tags: ["culture", "village", "nature"]
     source_url: "https://vi.wikipedia.org/wiki/L%C3%A0ng_C%C3%B9_L%E1%BA%A7n"
     license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+    verified_at: "2026-11-14"
 
   - poi_id: "da-lat:poi:020"
     destination_id: "da-lat"

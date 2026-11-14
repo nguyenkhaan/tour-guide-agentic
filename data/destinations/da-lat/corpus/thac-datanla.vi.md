@@ -8,30 +8,48 @@ source_id: "src:da-lat:wiki:thac-datanla"
 source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
 # Thác Datanla
-Đatanla hay Datanla là thác ở phường Xuân Hương – Đà Lạt, tỉnh Lâm Đồng, Việt Nam.
-Thác nằm trong khu du lịch Đatanla, cách thác Prenn 8 km và trung tâm phường 10 km và là điểm tham quan, phiêu lưu mạo hiểm.
-Tên gọi "Đatanla" hay "Đatania" theo tiếng K'Ho ghép lại từ "Đạh-Tam-N'ha" có nghĩa là "dưới lá có nước", và có liên quan đến cuộc xung đột Chăm - Lạch - Chil hồi thế kỷ XV - XVII.
-Nhiều văn liệu khi sao chép tên đã viết nhầm thành "Thác Dalanta".
-## Miêu tả
-Thác Datanla có lượng nước dồi dào do thượng nguồn là nguồn nước ổn định. Thác Datanla không ồn ào do chảy qua nhiều thềm đá. Thác đổ từ ghềnh cao 20m, nước suối phần dưới tạo thành khu vực nước rất trong nên gọi là Suối Tiên, phần sâu hun hút phía trên có một vực sâu gọi là Vực Tử Thần. Theo truyền thuyết, do thác có vực sâu nằm lọt thỏm giữa một vùng đồi núi nên đã từng là nơi lánh nạn của một cánh quân của người dân tộc bản địa trong các cuộc chiến tranh với người Chăm từ cách đây hàng trăm năm trở về trước. Nhờ có ngọn thác này nên một cánh quân đã trụ lại và bảo toàn được lực lượng.
-## Các truyền thuyết
-Truyền thuyết thứ 1
-Đatanla là nơi dũng sĩ K`Lang và nàng sơn cước Hơbiang gặp nhau. Nơi đây, chàng Lang đã giao chiến với bầy thú dữ gồm hai con rắn hổ tinh, bảy con chó sói và hai con cáo. Truyên kể của đồng bào dân tộc còn ghi lại rất rõ trận đánh ấy: "Cây đổ ào ào, gió cuồng lên dữ dội, cuộc giao tranh diễn ra vô cùng ác liệt. Lợi dụng lúc hai con rắn lè lưỡi, Lang rút dao đi rừng chặt đứt bay 2 lưỡi của rắn rồi lấy 9 mũi cung tên bắn vào bầy chó sói và cáo làm chúng bỏ chạy tán loạn...". Khoảng rừng cây bị đổ phá tạo nên những hố sâu mà một trong những hố sâu ấy là "Vực Tử Thần" ở chân thác. Từ đó Đatanla là nơi hẹn hò của đôi tình nhân.
 
-Truyền thuyết thứ 2
-Truyền thuyết kể rằng, Đatanla còn là thác mà các nàng tiên thường hay xuống tắm vì có dòng nước trong vắt, được che phủ bởi nhiều tầng lá. Vì không biết là dưới lá có nước nên khi phát hiện ra con thác, bà con dân tộc thiểu số đặc tên cho nó là "Đạ Tam Nnha" có nghĩa là "dưới lá có nước". Sau này khi người Pháp và người Kinh đặt chân lên vùng cao nguyên đầy trữ tình này thì biến âm thành Đatina rồi là Đatanla
+Thác Datanla (còn viết Đatanla) là một thác nước trong khu du lịch cùng tên ở cửa ngõ phía nam Đà Lạt, thuộc phường Xuân Hương – Đà Lạt, tỉnh Lâm Đồng. Thác nằm gần đèo Prenn, cách trung tâm khoảng 10 km. Dòng chính đổ từ một ghềnh đá cao khoảng 20 m rồi chảy tiếp qua nhiều bậc đá giữa rừng thông và rừng thứ sinh. Ngày nay Datanla được biết đến nhiều nhất với tuyến máng trượt xuống chân thác và các tour vượt thác bằng dây.
 
-Đường ray và xe trượt
-Truyền thuyết thứ 3
-Có truyền thuyết kể lại rằng, vào thời Pôrêmê, người Chăm từ Panduranga (Phan Rang) thường kéo lên tấn công người Lạt, người Chil ở cao nguyên Lang Biang để giành đất và bắt nô lệ. Trong lúc người Lạch sắp thua vì thiếu "cái nước" thì tình cờ họ phát hiện ra dòng thác này và có nước uống, nên người Lạt đã chiến thắng và bảo vệ được buôn làng. Còn người Chăm thua vì họ không biết "dưới lá có nước". Từ đó bà con bộ tộc Lạt đặt tên là "Đạ Tam Nnha" (dưới lá có nước) để nhắn nhủ với con cháu sau này."
-## Hệ thống máng trượt
-Hệ thống máng trượt tại Đatanla được xem là máng trượt duy nhất của Đà Lạt. Máng có chiều dài 1.000m uốn lượn quanh các sườn núi, có hệ thống phanh cảm biến để hãm bớt tốc độ của những xe đi quá nhanh nhằm giữ khoảng cách an toàn giữa các xe. Trượt trên máng ống là những chiếc xe đôi dành cho 2 người, có tay phanh để điều chỉnh tốc độ theo ý muốn. Tốc độ trung bình là 10–20 km, tốc độ nhanh là 40 km. Trước đây muốn xuống thác Datanla phải vất vả vượt qua hàng trăm mét đường dốc thẳng đứng và chỉ có cách duy nhất là đi bộ với thời gian từ 10- 15 phút, nay có thể lên hoặc xuống thác rất nhanh từ 1,5- 2 phút.
-## Leo dây mạo hiểm
-Leo dây mạo hiểm là môn thể thao mới khai trương tại thác nhằm khám phá và thử sức can đảm tại hang Tử Thần.
-## Tai nạn, sự cố
-Ngày 26.2.2016, 3 người quốc tịch Anh gồm 2 nữ và 1 nam, tử thương khi tham gia trò chơi mạo hiểm đu dây vượt thác do Công ty TNHH Đam Mê Đà Lạt tổ chức. Theo ông Võ Anh Tần, phó tổng giám đốc Công ty Cổ phần Du lịch Lâm Đồng (Dalat Tourist), quản lý khu du lịch Datanla, Công ty Đam Mê, không sử dụng thiết bị an toàn do công ty ông cung cấp mà dẫn khách "đi lậu" để vào khu chơi trò chơi mạo hiểm. Nước ở khu vực này chảy qua nhiều tảng đá gập ghềnh tạo ra những vực sâu cả chục mét. Nếu không thông thạo địa hình, người trượt thác rất dễ bị cuốn vào các hố sâu, nước chảy xiết, dẫn đến mất mạng. Cũng tại khu vực này, vào ngày 25-3-2010, một nhóm 8 sinh viên Trường Cao đẳng Nghề Đà Lạt trong lúc đến tổ chức vui chơi dã ngoại đã gặp nạn khiến 2 người thiệt mạng do trượt chân rơi xuống thác sâu.
+## Tên gọi
 
+Tên thác Datanla bắt nguồn từ tiếng K'Ho. Theo cách giải thích phổ biến, "Đạ Tam N'ha" (hay "Đạh-Tam-N'ha") nghĩa là "dưới lá có nước", ý chỉ dòng suối bị nhiều tầng lá rừng che khuất. Khi người Pháp và người Kinh lên cao nguyên, cái tên này dần bị đọc trại thành Đatania rồi Đatanla. Một số sách báo cũ chép nhầm thành "Dalanta", nên du khách đôi khi gặp cả hai cách viết.
+
+Ở phần dưới của thác Datanla, nước suối lắng lại thành vùng nước trong mà người địa phương quen gọi là Suối Tiên. Phía trên có một vực sâu mang tên Vực Tử Thần, gắn với nhiều câu chuyện truyền miệng.
+
+## Truyền thuyết
+
+Thác Datanla gắn với ít nhất ba truyền thuyết của người bản địa. Chuyện thứ nhất kể rằng dũng sĩ K'Lang và nàng Hơbiang gặp nhau bên thác; K'Lang phải đánh nhau với bầy thú dữ gồm rắn, chó sói và cáo, cây rừng đổ rạp tạo thành những hố sâu, trong đó có Vực Tử Thần. Từ đó con thác trở thành nơi hẹn hò của đôi trai gái.
+
+Chuyện thứ hai kể rằng các nàng tiên thường xuống tắm ở dòng nước trong vắt dưới tán lá. Chuyện thứ ba gắn với các cuộc giao tranh giữa người Chăm từ Panduranga và người Lạch, người Chil trên cao nguyên Lang Biang khoảng thế kỷ XV–XVII. Theo truyền thuyết này, khi người Lạch sắp thua vì thiếu nước uống, họ tìm thấy dòng suối giấu dưới lá và giữ được buôn làng; người Chăm thua vì không biết "dưới lá có nước". Cái tên được đặt để nhắc con cháu về chuyện đó.
+
+## Máng trượt và cách xuống thác
+
+Khu du lịch thác Datanla có một tuyến máng trượt dài khoảng 1.000 m uốn quanh sườn đồi, nối khu cổng với chân thác. Mỗi xe trượt chở tối đa hai người và có cần phanh để người ngồi tự điều chỉnh tốc độ; dọc tuyến có hệ thống phanh cảm biến giúp giữ khoảng cách giữa các xe. Tốc độ thường ở mức 10–20 km/h, tối đa khoảng 40 km/h.
+
+Trước khi có máng trượt, muốn xuống thác Datanla khách phải đi bộ hàng trăm mét đường dốc, mất chừng 10–15 phút mỗi chiều. Bằng máng trượt, quãng đường này chỉ còn khoảng 1,5–2 phút. Lối đi bộ bằng bậc thang vẫn được dùng, nhưng dốc và trơn sau mưa.
+
+## Vượt thác (canyoning)
+
+Datanla là điểm vượt thác (canyoning) quen thuộc nhất ở Đà Lạt. Các tour do công ty có giấy phép tổ chức, thường kéo dài gần một ngày, gồm đu dây tụt vách đá cạnh dòng nước, trượt theo các rãnh đá tự nhiên, bơi qua đoạn suối và đi bộ dưới tán rừng. Khách không cần kinh nghiệm trước, nhưng phải đi theo hướng dẫn viên, được kiểm tra dây đai và thiết bị trước mỗi chặng.
+
+Hoạt động nhảy thác ở Datanla có giới hạn độ cao. Sau vụ một du khách Hàn Quốc tử vong ngày 22/9/2018 do tiếp nước sai kỹ thuật khi nhảy từ độ cao 11 m, Sở Văn hóa, Thể thao và Du lịch Lâm Đồng bỏ nấc nhảy 11 m (từ đỉnh xuống chân thác số 5); theo quy định công bố khi đó, khách chỉ được nhảy từ độ cao 7 m, và khu du lịch phải bố trí nhân viên y tế trực. Quy định hiện hành cần hỏi lại đơn vị tổ chức tour.
+
+## Lưu ý an toàn
+
+Vùng suối dưới thác Datanla có nhiều tảng đá gồ ghề và những hố nước sâu tới hàng chục mét, nước chảy xiết vào mùa mưa. Người không quen địa hình có thể bị cuốn vào hố sâu. Ngày 25/3/2010, hai sinh viên trong một nhóm đi dã ngoại tử vong sau khi trượt chân rơi xuống thác. Ngày 26/2/2016, ba du khách người Anh thiệt mạng khi đu dây vượt thác cùng một công ty đưa khách vào khu vực chơi mà không qua kiểm soát và không dùng thiết bị an toàn của khu du lịch.
+
+Khi đến thác Datanla, chỉ nên tham gia trò mạo hiểm qua đơn vị được phép, không tự ý leo trèo hoặc bơi ngoài khu vực cho phép, và cân nhắc hoãn vượt thác khi mưa lớn. Đường đến thác đi qua đèo Prenn; báo chí năm 2026 cho biết trên đèo vẫn còn điểm có nguy cơ sạt lở vào mùa mưa, nên cần theo dõi thông báo giao thông khi trời mưa kéo dài.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla
+- https://thanhnien.vn/sau-vu-du-khach-han-quoc-chet-o-datanla-cam-nhay-thac-tu-do-cao-11m-185795876.htm
+- https://vietnam.travel/things-to-do/5-reasons-try-canyoning-da-lat
+- https://vtv.vn/deo-prenn-se-duoc-dau-tu-50-ty-dong-de-xoa-so-cac-diem-den-sat-lo-100260320205507072.htm

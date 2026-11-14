@@ -8,19 +8,38 @@ source_id: "src:da-lat:wiki:lang-cu-lan"
 source_url: "https://vi.wikipedia.org/wiki/L%C3%A0ng_C%C3%B9_L%E1%BA%A7n"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
 # Làng Cù Lần
-Làng Cù Lần là một điểm tham quan của du lịch Đà Lạt. Làng Cù Lần là một ngôi làng nhỏ rộng chừng 30 héc-ta nằm lọt thỏm giữa hàng ngàn héc-ta rừng nguyên sinh hoang dã dưới chân đỉnh núi LangBiAng trải rộng. Làng Cù Lần cách Hồ Xuân Hương 21 km, cách khu du lịch Suối Vàng 9 km vào hướng Suối Vàng - Suối Bạc. Dòng suối Bạc là dòng suối nằm trong Làng Cù Lần. Du khách đi qua tỉnh lộ 722, một trong những con đường đẹp nhất Việt Nam để đến Làng Cù Lần.
-## Lịch sử
-Làng tồn tại từ thập niên 60 của thế kỷ 20. Dân tộc K'Ho của làng ngoài việc canh tác, săn bắt, hái lượm còn sống bằng hai nghề chính là khai thác cây Cù Lần - chế tác thành con Cù Lần trừu tượng mang ra Hồ Xuân Hương bán cho du khách (người ta thường gọi là con CuLi hoặc con cù lần có bộ lông màu vàng có tác dụng y học trong việc cầm máu). Đồng thời, người K'Ho lúc bấy giờ cũng vào rừng "nhặt" con Cù Lần dễ thương, có đôi mắt đẹp nhất thế gian đem về nuôi hoặc bán cho du khách phương xa. Cù Lần là loài động vật hiền lành chủ yếu sống về đêm. (Ngày nay, Cù Lần được liệt vào loại động vật quý hiếm trong Sách Đỏ). Cù lần nổi tiếng hiền lành, khi gặp bất kỳ sự nguy hiểm nào thì Cù Lần nằm cuộn tròn lại dùng hai tay che kín đôi mắt quý giá của mình. Người ta chỉ việc "nhặt" lấy con Cù Lần bỏ vào gùi mang về. Dân làng ở đây hiền lành, mộc mạc và cũng rất cù lần dí dỏm nói rằng khi gặp nguy hiểm, Cù Lần che mắt lại để không nhìn thấy sự nguy hiểm mà đối với cù lần không thấy sự nguy hiểm là không có hiểm nguy gì cả, ai muốn làm gì thì làm.
-Ngày nay Làng Cù Lần được Công ty GBQ đầu tư tôn tạo đưa vào khai thác du lịch. Làng Cù Lần phục vụ 5 mảng chính là đón khách tham quan, sân chơi teambuilding, căm trại, nghỉ dưỡng, nhà hàng và nhiều dịch vụ tuyệt vời gắn với thiên nhiên.
-Làng Cù Lần chính thức đón khách vào giữa năm 2011 và lập tức trở thành sự kiện đẹp ngay trong năm đầu tiên, góp phần thay đổi diện mạo du lịch của Lâm Đồng, làm phong phú thêm các tour du lịch trong và ngoài nước đến Đà Lạt, Lâm Đồng. Đặc biệt Làng Cù Lần đã làm hài lòng hơn 1,5 triệu du khách trong 2 năm qua bằng chính sự Cù Lần, độc đáo của riêng mình.
-## Hoạt động
-Làng Cù Lần thành khu du lịch từ năm 2011 với tour xe jeep khám phá rừng xanh từng là "dịch vụ nổi bật". Bên cạnh đó còn có những hoạt động nổi bật khác:
-Khám phá khung cảnh thiên nhiên hoang sơ và cảm nhận cuộc sống của người dân tộc
-Tham quan làng Cù Lần bằng xe jeep
-Tham gia các trò chơi teambuilding như chèo thuyền, bắt cá
-Hoạt động đốt lửa trại, văn hóa cồng chiêng Tây Nguyên
-Tuy nhiên, ngày 25/10, Sở Văn hóa, Thể thao và Du lịch tỉnh Lâm Đồng đã có công văn đề nghị Công ty CBQ tạm dừng các hoạt động kinh doanh du lịch, dịch vụ tại khu du lịch Làng Cù Lần do liên quan đến vụ lũ quét cuốn trôi ô-tô làm 4 du khách người Hàn Quốc tử vong. Từ ngày 16/12/2023, Làng Cù Lần chính thức hoạt động trở lại.
+
+Làng Cù Lần là một khu du lịch sinh thái rộng khoảng 30 ha giữa rừng dưới chân dãy Langbiang, cách hồ Xuân Hương khoảng 21 km và cách khu Suối Vàng khoảng 9 km theo hướng Suối Vàng – Suối Bạc. Khu này trước đây thuộc xã Lát, huyện Lạc Dương; từ ngày 1/7/2025, xã Lát được nhập vào phường Lang Biang – Đà Lạt, tỉnh Lâm Đồng. Dòng suối Bạc chảy qua làng. Từ trung tâm Đà Lạt, đường đến Làng Cù Lần đi theo tỉnh lộ 722.
+
+## Lịch sử và tên gọi
+
+Làng Cù Lần vốn là nơi sinh sống của người K'Ho từ thập niên 1960. Ngoài làm rẫy, săn bắt và hái lượm, dân làng có hai nghề gắn với chữ "cù lần". Một là lấy một loại cây trong rừng có lớp lông màu vàng, dùng trong dân gian để cầm máu, đem tạo hình thành những con thú nhỏ gọi là "con cù lần" rồi mang ra hồ Xuân Hương bán cho du khách. Hai là bắt con cù lần thật, tức con cu li, về nuôi hoặc bán. Cu li là loài thú hiền, sống về đêm, có đôi mắt to; khi gặp nguy hiểm nó cuộn tròn và lấy tay che mắt, nên người ta chỉ việc nhặt bỏ vào gùi. Ngày nay cu li được xếp vào nhóm động vật quý hiếm trong Sách Đỏ.
+
+## Câu chuyện "cù lần"
+
+Làng Cù Lần lấy tên từ con vật ấy, và người dân trong làng hay kể chuyện về nó một cách dí dỏm. Theo họ, con cù lần che mắt lại khi gặp nguy, vì với nó, không nhìn thấy hiểm nguy thì coi như chẳng có hiểm nguy nào. Câu chuyện này được khu du lịch dùng làm hình ảnh quen thuộc, gắn với nếp sống chậm và chất mộc mạc của làng.
+
+## Khu du lịch
+
+Làng Cù Lần được một doanh nghiệp đầu tư tôn tạo và chính thức đón khách từ giữa năm 2011. Khu du lịch có năm mảng chính: tham quan, sân chơi teambuilding, cắm trại, nghỉ dưỡng và nhà hàng. Hoạt động nổi bật nhất từng là tour xe jeep băng rừng; ngoài ra khách có thể chèo thuyền, bắt cá, tham gia trò chơi tập thể và buổi tối đốt lửa trại, nghe cồng chiêng Tây Nguyên.
+
+## Vụ lũ quét năm 2023
+
+Làng Cù Lần xảy ra một tai nạn nghiêm trọng vào khoảng 13 giờ 30 ngày 24/10/2023. Một xe UAZ của khu du lịch chở bốn du khách Hàn Quốc đi dọc lòng suối Cạn thì nước từ thượng nguồn đổ về bất ngờ, làm xe lật. Tài xế thoát ra nhưng bị thương; cả bốn du khách thiệt mạng, ba người bị nước cuốn đi và được tìm thấy cách đó khoảng 2 km về hạ lưu. Ngay trong ngày, Sở Văn hóa, Thể thao và Du lịch Lâm Đồng yêu cầu tạm dừng toàn bộ hoạt động kinh doanh du lịch, dịch vụ tại khu du lịch, chỉ cho phép hoạt động lại khi đáp ứng đủ yêu cầu an toàn cho du khách và phòng chống thiên tai. Khu du lịch hoạt động trở lại từ ngày 16/12/2023.
+
+## Lưu ý an toàn
+
+Làng Cù Lần nằm trong vùng rừng núi có nhiều suối, nơi nước có thể dâng rất nhanh khi mưa lớn ở thượng nguồn, kể cả khi tại chỗ trời chưa mưa. Không đi xe, lội hay cắm trại trong lòng suối khi trời mưa hoặc vừa mưa xong; nếu thấy nước đục, chảy mạnh hoặc nghe tiếng nước lớn từ thượng nguồn, phải rời ngay khỏi lòng suối lên chỗ cao. Nên hỏi khu du lịch về tình trạng các tour xe địa hình và tuân theo hướng dẫn của nhân viên.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/L%C3%A0ng_C%C3%B9_L%E1%BA%A7n
+- https://vtcnews.vn/tam-dung-hoat-dong-khu-du-lich-sau-vu-lu-cuon-4-du-khach-nuoc-ngoai-tu-vong-ar829530.html
+- https://tuoitre.vn/xe-uaz.html
+- https://danviet.vn/ten-goi-cua-124-xa-phuong-dac-khu-sau-khi-sap-xep-cua-tinh-rong-nhat-nuoc-co-4-xa-giu-nguyen-khong-sap-nhap-d1340633.html

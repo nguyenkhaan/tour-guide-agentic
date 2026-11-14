@@ -8,30 +8,47 @@ source_id: "src:da-lat:wiki:cho-da-lat"
 source_url: "https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
 # Chợ Đà Lạt
-Chợ Đà Lạt là một trung tâm thương mại của thành phố Đà Lạt tọa lạc trên trục đường chính là đường Nguyễn Thị Minh Khai và được xem là "con tim của thành phố Đà Lạt".[1] Không chỉ là một ngôi chợ với các hoạt động mua bán, chợ còn là điểm thu hút khách tham khi đến thành phố Đà Lạt. Năm 2011, Chợ Đà Lạt mới được xây dựng và hoàn thành vào năm 2018-2019.
-## Lịch sử
-Các mốc xây dựng:
-Năm 1929, một ngôi chợ bằng cây được xây dựng, lợp tôn gọi là "Chợ Cây" được dựng lên tại vị trí Rạp chiếu bóng 3 tháng 4 ở khu Hòa Bình hiện nay.
-Năm 1937, sau một trận hỏa hoạn lớn, Công ty SIDEC xây dựng một ngôi chợ mới bằng gạch để thay thế "Chợ Cây".
-Năm 1958, chợ Đà Lạt hiện nay được khởi công xây dựng trên một vùng đất sình lầy trồng xà-lách-son (cresson), do kiến trúc sư Nguyễn Duy Đức thiết kế, nhà thầu Nguyễn Linh Chiểu thi công, hoàn thành vào năm 1960. Về sau, kiến trúc sư Ngô Viết Thụ tham gia chỉnh trang chợ Đà Lạt (đặc biệt là việc thay đổi mặt tiền, thiết kế bổ sung cầu nổi béton, khu công viên trước chợ, và các dãy phố lầu xung quanh chợ). Ngày 3 tháng 4 năm 1993, khởi công xây dựng khối B chợ Đà Lạt do kiến trúc sư Lê Văn Rọt và Trần Hùng thiết kế. Công trình do Ủy ban nhân dân thành phố Đà Lạt và Ngân hàng Việt Hoa tại Thành phố Hồ Chí Minh hợp tác đầu tư.
-Chợ Đà Lạt có 3 tầng, là một trong những chợ lầu đầu tiên ở Việt Nam.
-## Miêu tả
-Chợ khá đa dạng và phong phú với các chủng loại hàng hóa.
-Hàng Đà Lạt: Bao gồm các sản vật của vùng Lâm Đồng như: rau, bắp cải, súp lơ, su hào, dâu tây, v.v. Ngoài ra còn có chè, mứt các loại, và rau atiso.
-Áo len: Áo len và các sản phẩm may mặc như vớ, tất, ủng, bao tay hay các loại nón len.
-Hoa tươi: Có rất nhiều loại hoa, từ hoa bình dân đến hoa cao cấp đều có mặt tại chợ, với các loại hoa trồng sẵn trong chậu như xương rồng, sen đất, lan, lay ơn, thược dược, v.v.
-## Thông tin thêm
-Chợ Đà Lạt không hoạt động về đêm, đóng cửa lúc 18 giờ. Nếu du khách muốn mua hàng hay đi chợ đêm, phải qua chợ Âm Phủ.
-Các mặt hàng không bán thách cao, chỉ từ 5000 – 10.000 đồng.
-Sản phẩm áo len móc bằng tay khá ít, ngày nay, người Đà Lạt chỉ bán hàng xuất xứ từ Trung Quốc.
-Mua số lượng nhiều sẽ giảm giá và khá rẻ đối với một số mặt hàng rau quả. Người dân bán theo chục và bán sỉ, bán lẻ giá sẽ cao hơn.
-Nên mua giỏ xách bằng với giá 5000 hoặc 2000, vừa bảo vệ môi trường vừa mang được nhiều hàng.
-Một số loại hoa trồng sẵn trong chậu nên hỏi khí hậu có thích hợp không, vì khi mang đến nơi có khí hậu khác Đà Lạt, cây sẽ chết.
-Họp chợ hoa vào sáng sớm. Nếu đi trễ, hoa sẽ không tươi và giá đắt.
-Chuối Laba bán trong khu nhà lồng trong chợ giá rẻ và tươi.
-Bơ Đà Lạt bán rất nhiều trong chợ, tuy nhiên, bơ có nhiều loại, khi mua phải hỏi kỹ vì bơ có nhiều loại. Nếu không du khách và người mua dễ nhầm lẫn với loại bơ hột to và thối bên trong.
-Muốn mua trái cây, tốt nhất du khách nên ra chợ Đà Lạt vào sáng sớm để chọn những quả tươi ngon. Đà Lạt có nhiều loại trái cây đặc sản như: hồng, bơ, đào lông, dâu tây, dâu tằm... Giá cả các loại trái cây dao động theo mùa, nhưng không mắc lắm, chỉ từ 10.000 – 20.000 đồng.
+
+Chợ Đà Lạt là chợ trung tâm của Đà Lạt, nằm trên trục đường Nguyễn Thị Minh Khai, ngay dưới khu Hòa Bình, thuộc phường Xuân Hương – Đà Lạt, tỉnh Lâm Đồng. Người Đà Lạt hay gọi đây là "trái tim" của thành phố. Tòa nhà chợ chính được xây từ năm 1958 đến 1960 và là một trong những chợ nhiều tầng đầu tiên ở Việt Nam; tổng diện tích sàn kinh doanh khoảng 13.000 m². Chợ bán từ rau, trái cây, hoa tươi đến mứt, trà, áo len và đồ lưu niệm.
+
+## Những ngôi chợ đầu tiên
+
+Ngôi chợ đầu tiên của Đà Lạt ra đời năm 1929: một dãy nhà gỗ lợp tôn, gọi là "Chợ Cây", dựng ở vị trí nay là rạp 3 Tháng 4 trong khu Hòa Bình. Năm 1937, sau một trận hỏa hoạn lớn, công ty SIDEC xây một ngôi chợ mới bằng gạch để thay thế Chợ Cây.
+
+Khu vực mà Chợ Đà Lạt ngày nay đứng vốn là một vùng đất trũng, sình lầy, nơi người dân trồng xà lách xoong (cresson).
+
+## Tòa nhà chợ hiện nay
+
+Tòa nhà Chợ Đà Lạt hiện nay được khởi công năm 1958 trên vùng đất trồng xà lách xoong đó, do kiến trúc sư Nguyễn Duy Đức thiết kế và nhà thầu Nguyễn Linh Chiểu thi công, hoàn thành năm 1960. Khi khánh thành, chợ có hai tầng lầu và sân thượng, một kiểu chợ nhiều tầng còn hiếm ở Việt Nam thời đó.
+
+Về sau, kiến trúc sư Ngô Viết Thụ tham gia chỉnh trang Chợ Đà Lạt: ông thay đổi mặt tiền, thiết kế thêm cầu nổi bằng bê tông nối chợ với khu Hòa Bình, khu công viên trước chợ và các dãy phố lầu xung quanh. Ngày 3/4/1993, khối B của chợ được khởi công theo thiết kế của kiến trúc sư Lê Văn Rọt và Trần Hùng, do UBND thành phố Đà Lạt hợp tác với Ngân hàng Việt Hoa (TP Hồ Chí Minh) đầu tư.
+
+## Hàng hóa
+
+Chợ Đà Lạt bán chủ yếu sản vật vùng Lâm Đồng. Khu rau củ có bắp cải, súp lơ, su hào, atisô và nhiều loại rau ôn đới; khu trái cây có dâu tây, bơ, hồng, đào lông, dâu tằm, chuối laba theo mùa. Các sạp khô bán mứt các loại, trà và atisô.
+
+Hàng may mặc ở Chợ Đà Lạt chủ yếu là áo len, tất, ủng, găng tay và mũ len. Áo len móc tay ngày càng ít; phần lớn hàng len bày bán là hàng nhập, nhiều món có xuất xứ Trung Quốc.
+
+## Hoa tươi
+
+Chợ hoa ở Chợ Đà Lạt họp từ sáng sớm. Ngoài hoa cắt cành, các sạp bán nhiều loại cây trồng chậu như xương rồng, sen đá, lan, lay ơn, thược dược. Muốn chọn hoa và trái cây tươi nên đến vào buổi sáng; đi muộn thì hoa không còn tươi và thường khó mua được giá tốt.
+
+Nhiều loài hoa và cây chậu bán ở Chợ Đà Lạt quen với khí hậu mát của cao nguyên, nên khi mua mang về vùng nóng cần hỏi người bán xem cây có chịu được không.
+
+## Kinh nghiệm mua sắm
+
+Chợ Đà Lạt không họp về đêm. Muốn đi chợ buổi tối, khách phải sang khu chợ đêm mà người địa phương quen gọi là "chợ Âm Phủ". Ở chợ chính, rau quả thường bán theo chục hoặc theo ký; mua số lượng lớn thường được giá tốt hơn mua lẻ.
+
+Khi mua bơ ở Chợ Đà Lạt, nên hỏi kỹ giống bơ và độ chín, vì có loại hạt to, cơm mỏng hoặc đã hỏng bên trong mà nhìn vỏ khó phân biệt. Mang theo hoặc mua một chiếc giỏ xách giúp đựng được nhiều hàng và giảm túi nilon.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t
+- https://vinwonders.com/vi/wonderpedia/news/cho-da-lat/
+- https://kienthuc.net.vn/kho-tri-thuc/boi-hoi-ngam-cho-da-lat-xua-qua-bo-anh-cuc-hiem-1200100.html
