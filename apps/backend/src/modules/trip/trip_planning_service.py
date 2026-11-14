@@ -15,10 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.privacy import redact_common_identifiers
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.planning.contract import PlanningResult
+from src.agentic.workflows.planning.contract import (
+    PlannerDraft,
+    PlannerDraftDay,
+    PlannerDraftStop,
+    PlanningResult,
+)
 from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import create_planning_review_agent
@@ -27,6 +33,7 @@ from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import (
     CreateItineraryRequest,
     DayWeatherDTO,
+    ItineraryDTO,
     ItineraryProgressEvent,
     ItineraryResponse,
     ItineraryRunState,
@@ -38,6 +45,7 @@ from src.api.dtos.itinerary import (
 from src.api.dtos.trip_profile import TripProfile
 from src.api.dtos.trip_state import TripState
 from src.db import get_sessionmaker
+from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_service import TripService
 
 logger = logging.getLogger(__name__)
@@ -267,16 +275,54 @@ class TripPlanningService:
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"
             )
+        if trip_state.completed_slot_ids or trip_state.pending_decision is not None:
+            await self.db.rollback()
+            raise HTTPException(409, "Trip has completed slots or a pending decision")
+        if trip_state.profile.destination_id != destination_id:
+            await self.db.rollback()
+            raise HTTPException(409, "Trip destination mismatch")
         await self.db.rollback()  # No transaction stays open across model/tool calls.
         return destination_id, trip_state, version
 
+    async def replan_itinerary(
+        self, user_id: str, trip_id: uuid.UUID, body: ReplanItineraryRequest
+    ) -> ItineraryResponse:
+        return await self.create_itinerary(user_id, trip_id, body)
+
     async def create_itinerary(
-        self, user_id: str, trip_id: uuid.UUID, body: CreateItineraryRequest
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        body: CreateItineraryRequest | ReplanItineraryRequest,
     ) -> ItineraryResponse:
         destination_id, trip_state, version = await self._validate_plan_preconditions(
             user_id, trip_id, body.expected_version
         )
 
+        previous_draft = None
+        if isinstance(body, ReplanItineraryRequest):
+            try:
+                saved = ItineraryDTO.model_validate((trip_state.itinerary or {})["itinerary"])
+                if saved.destination_id != destination_id:
+                    raise ValueError("Destination mismatch")
+                previous_draft = PlannerDraft(
+                    days=[
+                        PlannerDraftDay(
+                            day_number=day.day_number,
+                            stops=[
+                                PlannerDraftStop(
+                                    poi_id=slot.poi_id,
+                                    start_time=slot.start_time,
+                                    end_time=slot.end_time,
+                                )
+                                for slot in day.slots
+                            ],
+                        )
+                        for day in saved.days
+                    ]
+                )
+            except (KeyError, ValueError):
+                raise HTTPException(409, "Trip has no compatible itinerary") from None
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
@@ -297,33 +343,42 @@ class TripPlanningService:
             TripWorkflowDeps(context=context, trace=trace, planner_agent=planner_agent)
         )
         try:
-            result = await workflow.run(
-                "plan",
-                state_version=version,
-                trip_state=trip_state,
-                destination_id=destination_id,
+            if isinstance(body, ReplanItineraryRequest):
+                assert trip_state.profile is not None
+                planning = await planner_agent.plan(
+                    trip_state.profile,
+                    trip_id=trip_id,
+                    feedback=[redact_common_identifiers(body.instruction)],
+                    previous_draft=previous_draft,
+                )
+            else:
+                result = await workflow.run(
+                    "plan",
+                    state_version=version,
+                    trip_state=trip_state,
+                    destination_id=destination_id,
+                )
+                if result.planning is None:
+                    code = result.error.code if result.error is not None else "unavailable"
+                    status_code, detail = _PLANNER_ERROR_STATUS.get(
+                        code, (503, "Itinerary planner is unavailable")
+                    )
+                    raise HTTPException(status_code, detail)
+                planning = result.planning
+            review_adapter = PlannerReviewAdapter(planner_agent, trip_state.profile, trip_id)
+            review = await create_planning_review_agent(runtime, review_adapter).coordinate(
+                review_adapter.initial(planning)
             )
-        except asyncio.CancelledError:
-            # Client cancelled: keep the partial trace, persist no itinerary.
+            planning = review_adapter.latest_result or planning
+        except ToolError as error:
             await self._persist_trace_after_failure(events, user_id)
-            raise
-        except Exception:
-            await self._persist_trace_after_failure(events, user_id)
-            raise
-        if result.planning is None:
-            await self._persist_trace_after_failure(events, user_id)
-            code = result.error.code if result.error is not None else "unavailable"
             status_code, detail = _PLANNER_ERROR_STATUS.get(
-                code, (http_status.HTTP_503_SERVICE_UNAVAILABLE, "Itinerary planner is unavailable")
+                error.code, (503, "Itinerary planner is unavailable")
             )
-            raise HTTPException(status_code, detail)
-
-        planning = result.planning
-        review_adapter = PlannerReviewAdapter(planner_agent, trip_state.profile, trip_id)
-        review = await create_planning_review_agent(runtime, review_adapter).coordinate(
-            review_adapter.initial(planning)
-        )
-        planning = review_adapter.latest_result or planning
+            raise HTTPException(status_code, detail) from None
+        except (asyncio.CancelledError, Exception):
+            await self._persist_trace_after_failure(events, user_id)
+            raise
         latest_reports = review.review_results[-1].reports if review.review_results else ()
         stored = _build_stored_state(trip_state, planning, context.run_id).model_copy(
             update={

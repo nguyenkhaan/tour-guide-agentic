@@ -1,0 +1,347 @@
+import copy
+import unittest
+from datetime import date, time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
+
+from src.agentic.tools.shared.contract import ToolError
+from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
+from src.app import app
+from src.modules.trip import trip_dto
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.modules.trip.trip_service import TripService
+from tests.auth_helpers import bearer_headers, use_synthetic_auth
+from tests.test_itinerary_api import _profile, _result
+from tests.test_trip_workflow_service import FakeSession, FakeTripService
+
+PLANNING = "src.modules.trip.trip_planning_service"
+
+
+def saved_state():
+    itinerary = ItineraryDTO(
+        destination_id="da-lat",
+        days=(
+            DayPlanDTO(
+                day_number=1,
+                date=date(2026, 12, 1),
+                slots=(
+                    SlotDTO(
+                        slot_id="d1-s1",
+                        poi_id="da-lat:poi:003",
+                        destination_id="da-lat",
+                        start_time=time(9),
+                        end_time=time(10),
+                        cost_vnd=100000,
+                        opening_hours="08:00-17:00",
+                        price_status="verified",
+                    ),
+                ),
+            ),
+        ),
+    )
+    return {
+        "profile": _profile(),
+        "itinerary_confirmation": "confirmed",
+        "itinerary": {
+            "itinerary": itinerary.model_dump(mode="json"),
+            "validation": _result(uuid4()).validation.model_dump(mode="json"),
+        },
+    }
+
+
+class ItineraryEditHttpTests(unittest.TestCase):
+    def setUp(self):
+        use_synthetic_auth(self)
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    def test_edit_and_replan_require_authentication(self):
+        for method, suffix, payload in (
+            (
+                "patch",
+                "",
+                {"kind": "note", "slot_id": "d1-s1", "note": "Bring water", "expected_version": 5},
+            ),
+            ("post", "/replan", {"instruction": "More indoor stops", "expected_version": 5}),
+        ):
+            response = getattr(self.client, method)(
+                f"/api/trips/{uuid4()}/itinerary{suffix}", json=payload
+            )
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+
+    def test_edit_rejects_owner_destination_and_mixed_variant_fields(self):
+        for extra in (
+            {"user_id": "foreign"},
+            {"destination_id": "nha-trang"},
+            {"poi_id": "da-lat:poi:001"},
+        ):
+            response = self.client.patch(
+                f"/api/trips/{uuid4()}/itinerary",
+                headers=bearer_headers("user-a"),
+                json={
+                    "kind": "note",
+                    "slot_id": "d1-s1",
+                    "note": "Bring water",
+                    "expected_version": 5,
+                    **extra,
+                },
+            )
+            self.assertEqual(response.status_code, 422)
+
+
+class ItineraryEditServiceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.log = []
+        self.state = saved_state()
+        self.original = copy.deepcopy(self.state)
+        self.row = SimpleNamespace(
+            trip_id=uuid4(),
+            version=5,
+            destination_id="da-lat",
+            status="planned",
+            state_json=self.state,
+        )
+        self.service = TripService(FakeSession(self.log))
+        self.service.get_trip = AsyncMock(return_value=self.row)
+        self.service.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=6))
+
+    async def edit(self, **payload):
+        self.assertTrue(
+            hasattr(self.service, "patch_itinerary"), "deterministic edit service is absent"
+        )
+        values = {
+            "kind": "note",
+            "expected_version": 5,
+            "slot_id": "d1-s1",
+            "note": "Bring water",
+            **payload,
+        }
+        if values["kind"] != "note":
+            values.pop("note")
+        body = TypeAdapter(trip_dto.PatchItineraryRequest).validate_python(values)
+        return await self.service.patch_itinerary("user-a", self.row.trip_id, body)
+
+    async def test_note_updates_only_note_without_validator_or_model(self):
+        with (
+            patch(f"{PLANNING}.create_planner_agent") as planner,
+            patch("src.modules.trip.trip_service.ItineraryValidator") as validator,
+            patch(f"{PLANNING}.create_planning_review_agent") as reviewers,
+        ):
+            response = await self.edit()
+        validator.assert_not_called()
+        reviewers.assert_not_called()
+        self.assertTrue(response.applied)
+        self.assertEqual(response.version, 6)
+        self.assertEqual(response.candidate.days[0].slots[0].note, "Bring water")
+        self.assertEqual(self.state, self.original)
+        planner.assert_not_called()
+        self.service.update_trip_state.assert_awaited_once()
+        stored = self.service.update_trip_state.call_args.kwargs
+        self.assertEqual(stored["expected_version"], 5)
+        self.assertEqual(stored["destination_id"], "da-lat")
+        self.assertEqual(stored["state_json"]["itinerary_confirmation"], "confirmed")
+
+    async def test_invalid_time_returns_findings_without_mutating_confirmed_itinerary(self):
+        response = await self.edit(kind="reschedule", start_time="18:00", end_time="19:00")
+        self.assertFalse(response.applied)
+        self.assertEqual(response.version, 5)
+        self.assertEqual(response.validation.status, "invalid")
+        self.assertIn("outside_opening_hours", [v.rule for v in response.validation.violations])
+        self.service.update_trip_state.assert_not_called()
+        self.assertEqual(self.state, self.original)
+
+    async def test_valid_time_edit_validates_and_applies_without_planner(self):
+        with patch(f"{PLANNING}.create_planner_agent") as planner:
+            response = await self.edit(kind="reschedule", start_time="10:00", end_time="11:00")
+        self.assertTrue(response.applied)
+        self.assertEqual(response.candidate.days[0].slots[0].start_time, time(10))
+        planner.assert_not_called()
+
+    async def test_rejects_completed_slot_and_stale_version(self):
+        for changes in ({"expected_version": 4}, {}):
+            if not changes:
+                self.state["completed_slot_ids"] = ["d1-s1"]
+            with self.assertRaises(HTTPException) as caught:
+                await self.edit(**changes)
+            self.assertEqual(caught.exception.status_code, 409)
+        self.service.update_trip_state.assert_not_called()
+
+    async def test_cross_destination_and_unknown_poi_are_rejected(self):
+        for poi_id in ("nha-trang:poi:001", "da-lat:poi:missing"):
+            with self.assertRaises(HTTPException) as caught:
+                await self.edit(kind="replace_poi", poi_id=poi_id)
+            self.assertEqual(caught.exception.status_code, 404)
+        self.service.update_trip_state.assert_not_called()
+
+    async def test_foreign_owner_and_cas_conflict_do_not_apply(self):
+        self.service.get_trip.side_effect = HTTPException(404, "Trip not found")
+        with self.assertRaises(HTTPException) as caught:
+            await self.edit()
+        self.assertEqual(caught.exception.status_code, 404)
+        self.service.update_trip_state.assert_not_called()
+        self.service.get_trip.side_effect = None
+        self.service.update_trip_state.side_effect = HTTPException(409, "Trip version conflict")
+        with self.assertRaises(HTTPException) as caught:
+            await self.edit()
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(self.state, self.original)
+
+    async def test_replacement_uses_catalog_facts_and_validates_without_model(self):
+        response = await self.edit(kind="replace_poi", poi_id="da-lat:poi:001")
+        self.assertEqual(response.candidate.days[0].slots[0].poi_id, "da-lat:poi:001")
+        self.assertNotEqual(response.candidate.days[0].slots[0].cost_vnd, 100000)
+        self.assertTrue(response.applied)
+        self.assertEqual(self.state, self.original)
+
+    async def test_routing_failure_keeps_confirmed_itinerary(self):
+        node = self.state["itinerary"]["itinerary"]["days"][0]
+        second = dict(
+            node["slots"][0],
+            slot_id="d1-s2",
+            poi_id="da-lat:poi:001",
+            start_time="11:00:00",
+            end_time="12:00:00",
+        )
+        node["slots"].append(second)
+        original = copy.deepcopy(self.state)
+        with (
+            patch(
+                "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__",
+                AsyncMock(side_effect=ToolError("timeout", "routing")),
+            ),
+            self.assertRaises(HTTPException) as caught,
+        ):
+            await self.edit(kind="replace_poi", poi_id="da-lat:poi:002")
+        self.assertEqual(caught.exception.status_code, 503)
+        self.service.update_trip_state.assert_not_called()
+        self.assertEqual(self.state, original)
+
+    async def test_weather_failure_keeps_confirmed_itinerary(self):
+        with (
+            patch("src.modules.trip.trip_service.is_within_forecast_window", return_value=True),
+            patch(
+                "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+                AsyncMock(side_effect=ToolError("timeout", "weather")),
+            ),
+            self.assertRaises(HTTPException) as caught,
+        ):
+            await self.edit(kind="reschedule", start_time="10:00", end_time="11:00")
+        self.assertEqual(caught.exception.status_code, 503)
+        self.service.update_trip_state.assert_not_called()
+        self.assertEqual(self.state, self.original)
+
+
+class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
+    async def test_explicit_replan_calls_planner_and_reviewers_and_persists_draft(self):
+        log = []
+        trips = FakeTripService(log, saved_state())
+        service = TripPlanningService(FakeSession(log), trips)
+        self.assertTrue(hasattr(service, "replan_itinerary"), "explicit replan service is absent")
+        planner = SimpleNamespace(plan=AsyncMock(return_value=_result(trips.row.trip_id)))
+        review = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                )
+            )
+        )
+        with (
+            patch(f"{PLANNING}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{PLANNING}.create_planner_agent", return_value=planner),
+            patch(f"{PLANNING}.create_planning_review_agent", return_value=review),
+            patch(f"{PLANNING}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            response = await service.replan_itinerary(
+                "user-a",
+                trips.row.trip_id,
+                trip_dto.ReplanItineraryRequest(
+                    expected_version=5, instruction="More indoor stops"
+                ),
+            )
+        self.assertEqual(response.status, "draft")
+        self.assertEqual(response.version, 6)
+        planner.plan.assert_awaited_once()
+        self.assertIn("More indoor stops", str(planner.plan.call_args.kwargs["feedback"]))
+        review.coordinate.assert_awaited_once()
+        self.assertEqual(trips.update_calls[0]["state_json"]["itinerary_confirmation"], "draft")
+
+    async def test_replan_rejects_completed_and_stale_before_model_calls(self):
+        for changes, version in (({"completed_slot_ids": ["d1-s1"]}, 5), ({}, 4)):
+            log = []
+            trips = FakeTripService(log, {**saved_state(), **changes})
+            service = TripPlanningService(FakeSession(log), trips)
+            with (
+                patch(f"{PLANNING}.create_agent_runtime") as runtime,
+                self.assertRaises(HTTPException) as caught,
+            ):
+                await service.replan_itinerary(
+                    "user-a",
+                    trips.row.trip_id,
+                    trip_dto.ReplanItineraryRequest(
+                        expected_version=version, instruction="More indoor stops"
+                    ),
+                )
+            self.assertEqual(caught.exception.status_code, 409)
+            runtime.assert_not_called()
+            self.assertEqual(trips.update_calls, [])
+
+    async def test_replan_tool_failure_keeps_confirmed_itinerary(self):
+        log = []
+        state = saved_state()
+        trips = FakeTripService(log, state)
+        original = copy.deepcopy(state)
+        service = TripPlanningService(FakeSession(log), trips)
+        planner = SimpleNamespace(plan=AsyncMock(side_effect=ToolError("timeout", "planner")))
+        with (
+            patch(f"{PLANNING}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{PLANNING}.create_planner_agent", return_value=planner),
+            patch(f"{PLANNING}.DatabaseTraceSink", return_value=AsyncMock()),
+            self.assertRaises(HTTPException) as caught,
+        ):
+            await service.replan_itinerary(
+                "user-a",
+                trips.row.trip_id,
+                trip_dto.ReplanItineraryRequest(
+                    expected_version=5, instruction="More indoor stops"
+                ),
+            )
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertEqual(state, original)
+        self.assertEqual(trips.update_calls, [])
+
+    async def test_replan_redacts_identifiers_and_does_not_send_saved_notes(self):
+        log = []
+        state = saved_state()
+        state["itinerary"]["itinerary"]["days"][0]["slots"][0]["note"] = "Private user note"
+        trips = FakeTripService(log, state)
+        service = TripPlanningService(FakeSession(log), trips)
+        planner = SimpleNamespace(plan=AsyncMock(return_value=_result(trips.row.trip_id)))
+        review = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                )
+            )
+        )
+        with (
+            patch(f"{PLANNING}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{PLANNING}.create_planner_agent", return_value=planner),
+            patch(f"{PLANNING}.create_planning_review_agent", return_value=review),
+            patch(f"{PLANNING}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            await service.replan_itinerary(
+                "user-a",
+                trips.row.trip_id,
+                trip_dto.ReplanItineraryRequest(
+                    expected_version=5, instruction="Meet test@example.com at 11.12345, 108.12345"
+                ),
+            )
+        forwarded = str(planner.plan.call_args.kwargs)
+        self.assertNotIn("test@example.com", forwarded)
+        self.assertNotIn("11.12345", forwarded)
+        self.assertNotIn("Private user note", forwarded)

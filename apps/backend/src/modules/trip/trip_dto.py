@@ -1,8 +1,8 @@
-from datetime import date, datetime
-from typing import Any, Literal
+from datetime import date, datetime, time
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
@@ -27,6 +27,58 @@ class ConfirmItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     expected_version: int = Field(ge=1, strict=True)
+
+
+class ItineraryEditBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    slot_id: str = Field(min_length=1, max_length=100)
+
+
+class NoteItineraryRequest(ItineraryEditBase):
+    kind: Literal["note"]
+    note: str | None = Field(max_length=300)
+
+
+class ReplacePoiItineraryRequest(ItineraryEditBase):
+    kind: Literal["replace_poi"]
+    poi_id: str = Field(min_length=1, max_length=100)
+
+
+class RescheduleItineraryRequest(ItineraryEditBase):
+    kind: Literal["reschedule"]
+    start_time: time
+    end_time: time
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
+PatchItineraryRequest = Annotated[
+    NoteItineraryRequest | ReplacePoiItineraryRequest | RescheduleItineraryRequest,
+    Field(discriminator="kind"),
+]
+
+
+class PatchItineraryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate: ItineraryDTO
+    validation: ValidationResult
+    applied: bool
+    version: int = Field(ge=1)
+
+
+class ReplanItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    instruction: str = Field(min_length=1, max_length=1000)
 
 
 class TripResponse(BaseModel):
