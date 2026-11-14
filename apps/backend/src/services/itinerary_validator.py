@@ -778,6 +778,19 @@ class ItineraryValidator:
             prev_slot: SlotDTO | None = None
 
             for index, slot in enumerate(day.slots):
+                if slot.end_time <= slot.start_time:
+                    violations.append(
+                        Violation(
+                            rule="invalid_time_window",
+                            severity="error",
+                            slot_ref=slot.slot_id,
+                            message=(
+                                f"Slot '{slot.slot_id}' ends at {slot.end_time.strftime('%H:%M')}, "
+                                f"not after its start at {slot.start_time.strftime('%H:%M')}."
+                            ),
+                            suggestion="Choose an end time after the start time.",
+                        )
+                    )
                 if index > 0 and prev_slot is not None and max_prev_end_time is not None:
                     if slot.start_time < max_prev_end_time:
                         violations.append(

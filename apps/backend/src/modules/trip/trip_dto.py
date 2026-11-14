@@ -103,6 +103,7 @@ class TripResponse(BaseModel):
     planner_rounds: int | None = None
     weather_status: dict[str, Literal["available", "unavailable"]] | None = None
     itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+    completed_slot_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -129,6 +130,7 @@ class TripResponse(BaseModel):
         planner_rounds: int | None = None
         weather_status: dict[str, Literal["available", "unavailable"]] | None = None
         itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+        completed_slot_ids: list[str] = []
 
         if isinstance(itin_node, dict):
             if "itinerary" in itin_node:
@@ -142,6 +144,9 @@ class TripResponse(BaseModel):
                 planner_rounds = state_json.get("planner_rounds")
                 weather_status = state_json.get("weather_status")
         itinerary_confirmation = state_json.get("itinerary_confirmation")
+        raw_completed_slot_ids = state_json.get("completed_slot_ids")
+        if isinstance(raw_completed_slot_ids, list):
+            completed_slot_ids = [item for item in raw_completed_slot_ids if isinstance(item, str)]
 
         if not isinstance(planner_rounds, int):
             planner_rounds = None
@@ -174,6 +179,7 @@ class TripResponse(BaseModel):
             existing_validation = getattr(data, "validation", None)
             existing_planner_rounds = getattr(data, "planner_rounds", None)
             existing_weather_status = getattr(data, "weather_status", None)
+            existing_completed_slot_ids = getattr(data, "completed_slot_ids", None)
             return {
                 "trip_id": getattr(data, "trip_id", None),
                 "destination_id": getattr(data, "destination_id", None),
@@ -202,6 +208,11 @@ class TripResponse(BaseModel):
                     if getattr(data, "itinerary_confirmation", None) is None
                     else getattr(data, "itinerary_confirmation")
                 ),
+                "completed_slot_ids": (
+                    completed_slot_ids
+                    if existing_completed_slot_ids is None
+                    else existing_completed_slot_ids
+                ),
             }
         else:
             copied = dict(data)
@@ -211,6 +222,7 @@ class TripResponse(BaseModel):
             copied.setdefault("planner_rounds", planner_rounds)
             copied.setdefault("weather_status", weather_status)
             copied.setdefault("itinerary_confirmation", itinerary_confirmation)
+            copied.setdefault("completed_slot_ids", completed_slot_ids)
             return copied
 
 

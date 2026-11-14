@@ -349,6 +349,11 @@ class TripService:
             "itinerary": candidate.model_dump(mode="json"),
             "validation": validation.model_dump(mode="json"),
         }
+        if body.kind != "note":
+            stored_itinerary["weather_status"] = {
+                day.date.isoformat(): ("available" if day.date in weather else "unavailable")
+                for day in candidate.days
+            }
         stored = state.model_copy(update={"itinerary": stored_itinerary})
         sink = DatabaseTraceSink(session=self._session, authenticated_subject=user_id)
         for event in events:

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.tools.shared.privacy import redact_common_identifiers
+from src.agentic.tools.shared.privacy import sanitize_replan_instruction
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
@@ -348,7 +348,7 @@ class TripPlanningService:
                 planning = await planner_agent.plan(
                     trip_state.profile,
                     trip_id=trip_id,
-                    feedback=[redact_common_identifiers(body.instruction)],
+                    feedback=[sanitize_replan_instruction(body.instruction)],
                     previous_draft=previous_draft,
                 )
             else:
