@@ -1119,6 +1119,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["DestinationSummary"][];
         };
+        /** DestinationDurationRange */
+        DestinationDurationRange: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Source Id */
+            source_id: string;
+        };
+        /** DestinationMassSchedule */
+        DestinationMassSchedule: {
+            /** Source Id */
+            source_id: string;
+            /** Sunday */
+            sunday?: string[];
+            /** Weekday */
+            weekday?: string[];
+        };
         /** DestinationPoiCatalogResponse */
         DestinationPoiCatalogResponse: {
             bounds: components["schemas"]["DestinationBounds"];
@@ -1126,6 +1144,18 @@ export interface components {
             destination_id: string;
             /** Items */
             items: components["schemas"]["DestinationPoiSummary"][];
+        };
+        /** DestinationPoiImage */
+        DestinationPoiImage: {
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Source Id */
+            source_id: string;
+            /** Url */
+            url: string;
         };
         /** DestinationPoiImageSummary */
         DestinationPoiImageSummary: {
@@ -1152,49 +1182,118 @@ export interface components {
             /** Verified At */
             verified_at?: string | null;
         };
+        /** DestinationPoiSource */
+        DestinationPoiSource: {
+            /** License */
+            license?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Status
+             * @default needs_review
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** Url */
+            url: string;
+        };
         /** DestinationPoiSummary */
         DestinationPoiSummary: {
+            /** Access Status */
+            access_status?: string | null;
+            /** Access Status Source Id */
+            access_status_source_id?: string | null;
             /** Avg Visit Minutes */
             avg_visit_minutes?: number | null;
             /** Category */
             category: string;
+            /** Check In Time */
+            check_in_time?: string | null;
+            /** Check Out Time */
+            check_out_time?: string | null;
             /** Destination Id */
             destination_id: string;
+            /**
+             * Images
+             * @default []
+             */
+            images: components["schemas"]["DestinationPoiImage"][];
+            /** Last Entry Time */
+            last_entry_time?: string | null;
             /** Lat */
             lat: number;
             /** License */
-            license: string;
+            license?: string | null;
             /** Lon */
             lon: number;
+            mass_schedule?: components["schemas"]["DestinationMassSchedule"] | null;
             /** Name En */
             name_en: string;
             /** Name Vi */
             name_vi: string;
             /** Opening Hours */
             opening_hours?: string | null;
+            /** Opening Hours Scope */
+            opening_hours_scope?: string | null;
             /**
              * Opening Hours Status
              * @default unverified
              * @enum {string}
              */
-            opening_hours_status: "verified" | "unverified";
+            opening_hours_status: "verified" | "source_listed" | "unverified";
+            /** Operating Rule Note */
+            operating_rule_note?: string | null;
             /** Poi Id */
             poi_id: string;
+            price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
             /**
              * Price Status
              * @default unverified
              * @enum {string}
              */
-            price_status: "verified" | "unverified";
+            price_status: "verified" | "source_listed" | "unverified";
             primary_image?: components["schemas"]["DestinationPoiImageSummary"] | null;
+            /** Reception Hours */
+            reception_hours?: string | null;
             /** Source Url */
-            source_url: string;
+            source_url?: string | null;
+            /** Source Urls */
+            source_urls: components["schemas"]["DestinationPoiSource"][];
             /** Tags */
             tags?: string[];
+            /** Ticket Price Note */
+            ticket_price_note?: string | null;
+            /** Ticket Price Note Source Id */
+            ticket_price_note_source_id?: string | null;
+            ticket_price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
+            /** Ticket Price Scope */
+            ticket_price_scope?: string | null;
             /** Ticket Price Vnd */
             ticket_price_vnd?: number | null;
+            /**
+             * Ticket Prices
+             * @default []
+             */
+            ticket_prices: components["schemas"]["DestinationTicketPriceRule"][];
             /** Verified At */
             verified_at: string;
+            visit_duration_range_minutes?: components["schemas"]["DestinationDurationRange"] | null;
+        };
+        /** DestinationPriceRange */
+        DestinationPriceRange: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "verified" | "source_listed" | "unverified";
+            /** Source Id */
+            source_id: string;
+            /** Unit */
+            unit?: string | null;
         };
         /** DestinationRouteLegRequest */
         DestinationRouteLegRequest: {
@@ -1268,6 +1367,26 @@ export interface components {
             name_vi: string;
             /** Timezone */
             timezone: string;
+        };
+        /** DestinationTicketPriceRule */
+        DestinationTicketPriceRule: {
+            /** Label Vn */
+            label_vn: string;
+            /** Max Height Cm Exclusive */
+            max_height_cm_exclusive?: number | null;
+            /** Min Height Cm */
+            min_height_cm?: number | null;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "verified" | "source_listed" | "unverified";
+            /** Price Vnd */
+            price_vnd: number;
+            /** Source Id */
+            source_id: string;
+            /** Traveler Group */
+            traveler_group?: ("adult" | "child" | "all") | null;
         };
         /** DestinationWeatherResponse */
         DestinationWeatherResponse: {
@@ -1886,6 +2005,8 @@ export interface components {
         Travelers: {
             /** Adults */
             adults: number;
+            /** Child Heights Cm */
+            child_heights_cm?: (number | null)[];
             /** Children */
             children?: number[];
             /** Mobility Notes */

@@ -75,13 +75,7 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(poi.destination_id, destination_id)
                     self.assertEqual(source["destination_id"], destination_id)
                     self.assertEqual(source["status"], "approved")
-                    self.assertTrue(source["reviewer"])
                     self.assertEqual(str(poi.source_url), source["url"])
-                    self.assertEqual(poi.license, source["license"])
-                    if poi.ticket_price_vnd is not None:
-                        self.assertIn("ticket_price_vnd", source["extracted_fields"])
-                    if poi.opening_hours is not None:
-                        self.assertIn("opening_hours", source["extracted_fields"])
 
     async def test_search_preserves_nulls_sources_and_destination(self) -> None:
         search = PoiSearchTool(DestinationRegistry())

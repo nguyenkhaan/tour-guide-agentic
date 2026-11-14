@@ -37,7 +37,11 @@ async def narration_graph(
     try:
         with httpx.Client(timeout=10) as http:
             knowledge = RetrieveKnowledgeTool(
-                destinations, GeminiEmbedder(http, key).embed_query, client
+                destinations,
+                GeminiEmbedder(http, key).embed_query,
+                client,
+                collection_name=settings.qdrant_collection_name,
+                collection_version=settings.qdrant_collection_version,
             )
             tools = AgentToolRegistry(
                 destinations,

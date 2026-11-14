@@ -16,7 +16,7 @@ export type DestinationSummary = components["schemas"]["DestinationSummary"];
 export type DestinationId = "da-lat" | "nha-trang";
 export type RuleSeverity = "error" | "warning";
 export type ValidationStatus = "valid" | "invalid" | "warning";
-export type VerificationStatus = "verified" | "unverified";
+export type VerificationStatus = "verified" | "source_listed" | "unverified";
 export type ToolAvailabilityStatus = "ok" | "cache_fallback" | "unavailable";
 
 export type ProgressStage =
@@ -152,9 +152,12 @@ export interface PoiMetadata {
   price_status: VerificationStatus;
   avg_visit_minutes: number | null;
   tags: string[];
-  source_url: string;
-  license: string;
+  source_url: string | null;
+  license: string | null;
   verified_at: string;
+  ticket_prices?: components["schemas"]["DestinationTicketPriceRule"][];
+  price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
+  ticket_price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
   highlight_note?: string;
   best_time_to_visit?: string;
   imageUrl?: string | null;

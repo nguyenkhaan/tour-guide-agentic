@@ -1008,6 +1008,62 @@
         "title": "DestinationCatalogResponse",
         "type": "object"
       },
+      "DestinationDurationRange": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "minimum": 1.0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "minimum": 1.0,
+            "title": "Min",
+            "type": "integer"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "source_id"
+        ],
+        "title": "DestinationDurationRange",
+        "type": "object"
+      },
+      "DestinationMassSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "sunday": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sunday",
+            "type": "array"
+          },
+          "weekday": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Weekday",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "DestinationMassSchedule",
+        "type": "object"
+      },
       "DestinationPoiCatalogResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1033,6 +1089,32 @@
           "items"
         ],
         "title": "DestinationPoiCatalogResponse",
+        "type": "object"
+      },
+      "DestinationPoiImage": {
+        "additionalProperties": false,
+        "properties": {
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "source_id"
+        ],
+        "title": "DestinationPoiImage",
         "type": "object"
       },
       "DestinationPoiImageSummary": {
@@ -1142,9 +1224,73 @@
         "title": "DestinationPoiImageSummary",
         "type": "object"
       },
+      "DestinationPoiSource": {
+        "additionalProperties": false,
+        "properties": {
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "needs_review",
+            "enum": [
+              "approved",
+              "needs_review",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url"
+        ],
+        "title": "DestinationPoiSource",
+        "type": "object"
+      },
       "DestinationPoiSummary": {
         "additionalProperties": false,
         "properties": {
+          "access_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Status"
+          },
+          "access_status_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Status Source Id"
+          },
           "avg_visit_minutes": {
             "anyOf": [
               {
@@ -1161,10 +1307,51 @@
             "title": "Category",
             "type": "string"
           },
+          "check_in_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Time"
+          },
+          "check_out_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Out Time"
+          },
           "destination_id": {
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
+          },
+          "images": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiImage"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "last_entry_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Entry Time"
           },
           "lat": {
             "maximum": 90.0,
@@ -1173,15 +1360,31 @@
             "type": "number"
           },
           "license": {
-            "minLength": 1,
-            "title": "License",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
           },
           "lon": {
             "maximum": 180.0,
             "minimum": -180.0,
             "title": "Lon",
             "type": "number"
+          },
+          "mass_schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationMassSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name_en": {
             "minLength": 1,
@@ -1204,24 +1407,58 @@
             ],
             "title": "Opening Hours"
           },
+          "opening_hours_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours Scope"
+          },
           "opening_hours_status": {
             "default": "unverified",
             "enum": [
               "verified",
+              "source_listed",
               "unverified"
             ],
             "title": "Opening Hours Status",
             "type": "string"
+          },
+          "operating_rule_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Rule Note"
           },
           "poi_id": {
             "minLength": 1,
             "title": "Poi Id",
             "type": "string"
           },
+          "price_range_vnd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPriceRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price_status": {
             "default": "unverified",
             "enum": [
               "verified",
+              "source_listed",
               "unverified"
             ],
             "title": "Price Status",
@@ -1237,10 +1474,35 @@
               }
             ]
           },
+          "reception_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Hours"
+          },
           "source_url": {
-            "minLength": 1,
-            "title": "Source Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_urls": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiSource"
+            },
+            "minItems": 1,
+            "title": "Source Urls",
+            "type": "array"
           },
           "tags": {
             "items": {
@@ -1248,6 +1510,49 @@
             },
             "title": "Tags",
             "type": "array"
+          },
+          "ticket_price_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Note"
+          },
+          "ticket_price_note_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Note Source Id"
+          },
+          "ticket_price_range_vnd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPriceRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticket_price_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Scope"
           },
           "ticket_price_vnd": {
             "anyOf": [
@@ -1260,10 +1565,28 @@
             ],
             "title": "Ticket Price Vnd"
           },
+          "ticket_prices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DestinationTicketPriceRule"
+            },
+            "title": "Ticket Prices",
+            "type": "array"
+          },
           "verified_at": {
             "minLength": 1,
             "title": "Verified At",
             "type": "string"
+          },
+          "visit_duration_range_minutes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationDurationRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1274,11 +1597,58 @@
           "category",
           "lat",
           "lon",
-          "source_url",
-          "license",
+          "source_urls",
           "verified_at"
         ],
         "title": "DestinationPoiSummary",
+        "type": "object"
+      },
+      "DestinationPriceRange": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "minimum": 0.0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "minimum": 0.0,
+            "title": "Min",
+            "type": "integer"
+          },
+          "price_status": {
+            "enum": [
+              "verified",
+              "source_listed",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "source_id",
+          "price_status"
+        ],
+        "title": "DestinationPriceRange",
         "type": "object"
       },
       "DestinationRouteLegRequest": {
@@ -1505,6 +1875,85 @@
           "data_version"
         ],
         "title": "DestinationSummary",
+        "type": "object"
+      },
+      "DestinationTicketPriceRule": {
+        "additionalProperties": false,
+        "properties": {
+          "label_vn": {
+            "minLength": 1,
+            "title": "Label Vn",
+            "type": "string"
+          },
+          "max_height_cm_exclusive": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height Cm Exclusive"
+          },
+          "min_height_cm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Height Cm"
+          },
+          "price_status": {
+            "enum": [
+              "verified",
+              "source_listed",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "price_vnd": {
+            "minimum": 0.0,
+            "title": "Price Vnd",
+            "type": "integer"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "traveler_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "adult",
+                  "child",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traveler Group"
+          }
+        },
+        "required": [
+          "label_vn",
+          "price_vnd",
+          "source_id",
+          "price_status"
+        ],
+        "title": "DestinationTicketPriceRule",
         "type": "object"
       },
       "DestinationWeatherResponse": {
@@ -3064,6 +3513,22 @@
             "minimum": 1.0,
             "title": "Adults",
             "type": "integer"
+          },
+          "child_heights_cm": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 250.0,
+                  "minimum": 30.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Child Heights Cm",
+            "type": "array"
           },
           "children": {
             "items": {

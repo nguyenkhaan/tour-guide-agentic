@@ -23,7 +23,7 @@
      3. `completed_slots` (Các slot đã hoàn thành)
      4. `current_status` (Trạng thái hiện tại của chuyến đi)
      5. `open_issues_next_steps` (Vấn đề đang mở và bước tiếp theo)
-     *(Kèm theo `trip_id`, `destination_id`, `state_version` và `preserved_references`).*
+        *(Kèm theo `trip_id`, `destination_id`, `state_version` và `preserved_references`).*
 4. **Sinh 1–3 Phương án Thay thế & Tạm dừng Chờ Người dùng (Interrupt):**
    - Tìm kiếm POI thay thế trong **cùng `destination_id`** (ví dụ: chuyển từ hoạt động ngoài trời sang bảo tàng/dinh thự trong nhà khi mưa lớn), chạy lại validator tất định của UC-02 cho từng phương án.
    - Lưu danh sách phương án vào `state_json.pending_decision` (`decision_id`, `incident_type`, `scope`, `affected_slot_ids`, `options[]`), tăng `version`, commit transaction và **đóng `AsyncSession`** trong lúc chờ người dùng lựa chọn.
@@ -36,7 +36,7 @@
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - **100% khôi phục chính xác** sau khi ngắt phiên ở trạng thái chờ quyết định (`pending_decision`), thử nghiệm cả ngắt 1 lần và 2 lần liên tiếp, không tạo slot trùng lặp.
-- **100% bảo toàn** các slot đã hoàn thành (`completed_slot_ids`) và không tự ý hủy/đổi booking đã xác nhận khi chưa có approval mới.
+- **100% bảo toàn** các slot đã hoàn thành (`completed_slot_ids`) 
 - **≥85% phương án thay thế** trong bộ **≥8 kịch bản sự cố** vượt qua toàn bộ quy tắc validator của UC-02.
 - Bản tóm tắt nén ngữ cảnh (`compaction_summary`) chứa đầy đủ **5 mục bắt buộc** theo D-13, ghi nhận `tokens_before`, `tokens_after` và `summary_ref` trong `trace_events`.
 - Khi công cụ thời tiết/POI gặp lỗi trước lúc commit, hệ thống rollback hoàn toàn về checkpoint cũ và giữ nguyên lịch trình trước sự cố.

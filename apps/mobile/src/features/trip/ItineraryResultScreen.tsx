@@ -963,12 +963,19 @@ function mergeDestinationPoiSummary(
     lon: item.lon,
     opening_hours: item.opening_hours ?? fallback?.opening_hours ?? null,
     opening_hours_status: item.opening_hours_status,
-    ticket_price_vnd: item.ticket_price_vnd ?? fallback?.ticket_price_vnd ?? null,
+    ticket_price_vnd: item.price_status === "verified" ? item.ticket_price_vnd ?? null : null,
     price_status: item.price_status,
+    ticket_prices: item.ticket_prices.filter((price) => price.price_status === "verified"),
+    price_range_vnd:
+      item.price_range_vnd?.price_status === "verified" ? item.price_range_vnd : null,
+    ticket_price_range_vnd:
+      item.ticket_price_range_vnd?.price_status === "verified"
+        ? item.ticket_price_range_vnd
+        : null,
     avg_visit_minutes: item.avg_visit_minutes ?? fallback?.avg_visit_minutes ?? null,
     tags: item.tags ?? fallback?.tags ?? [],
-    source_url: item.source_url || fallback?.source_url || "",
-    license: item.license || fallback?.license || "",
+    source_url: item.source_url ?? fallback?.source_url ?? null,
+    license: item.license ?? fallback?.license ?? null,
     verified_at: item.verified_at || fallback?.verified_at || "",
     highlight_note: fallback?.highlight_note,
     best_time_to_visit: fallback?.best_time_to_visit,

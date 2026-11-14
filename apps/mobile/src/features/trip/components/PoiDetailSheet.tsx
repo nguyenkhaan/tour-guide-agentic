@@ -66,7 +66,18 @@ export function PoiDetailSheet({
 
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
-  const isPriceVerified = poi.price_status === "verified" && poi.ticket_price_vnd !== null;
+  const verifiedTicketPrices = (poi.ticket_prices ?? []).filter(
+    (price) => price.price_status === "verified"
+  );
+  const verifiedPriceRange =
+    poi.price_range_vnd?.price_status === "verified"
+      ? poi.price_range_vnd
+      : poi.ticket_price_range_vnd?.price_status === "verified"
+        ? poi.ticket_price_range_vnd
+        : null;
+  const isPriceVerified =
+    poi.price_status === "verified" &&
+    (poi.ticket_price_vnd !== null || verifiedTicketPrices.length > 0 || verifiedPriceRange !== null);
   const hasValidCoords =
     typeof poi.lat === "number" &&
     Number.isFinite(poi.lat) &&
@@ -205,7 +216,23 @@ export function PoiDetailSheet({
                       !isPriceVerified && styles.textUnverified
                     ]}
                   >
-                    {isPriceVerified ? formatVnd(poi.ticket_price_vnd) : "Chưa xác minh giá"}
+                    {isPriceVerified ? (
+                      poi.ticket_price_vnd !== null ? (
+                        formatVnd(poi.ticket_price_vnd)
+                      ) : verifiedTicketPrices.length > 0 ? (
+                        verifiedTicketPrices.map((price) => (
+                          <Text key={`${price.source_id}:${price.label_vn}`} style={styles.priceTier}>
+                            {price.label_vn}: {formatVnd(price.price_vnd)}
+                          </Text>
+                        ))
+                      ) : verifiedPriceRange ? (
+                        `${formatVnd(verifiedPriceRange.min)} – ${formatVnd(verifiedPriceRange.max)}`
+                      ) : (
+                        "Chưa xác minh giá"
+                      )
+                    ) : (
+                      "Chưa xác minh giá"
+                    )}
                   </Text>
                 </View>
                 <View
@@ -494,6 +521,12 @@ const styles = StyleSheet.create({
     color: "#687087"
   },
   infoValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#111527",
+    marginTop: 2
+  },
+  priceTier: {
     fontSize: 14,
     fontWeight: "700",
     color: "#111527",

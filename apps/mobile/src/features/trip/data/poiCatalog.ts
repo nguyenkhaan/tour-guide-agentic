@@ -1,6 +1,8 @@
 // Auto-generated from data/destinations/ da-lat & nha-trang manifests and pois.yaml
 // Do not edit manually. Zero "any".
 
+import type { components } from "../../../api/generated/schema";
+
 export type PoiImageStatus = "verified" | "unverified" | "unavailable";
 
 export type CatalogPoi = {
@@ -26,6 +28,9 @@ export type CatalogPoi = {
   imageStatus?: PoiImageStatus;
   imageSourceUrl?: string | null;
   imageLicense?: string | null;
+  ticket_prices?: components["schemas"]["DestinationTicketPriceRule"][];
+  price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
+  ticket_price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
 };
 
 export type DestinationBounds = {

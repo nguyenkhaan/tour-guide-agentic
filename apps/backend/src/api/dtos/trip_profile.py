@@ -48,6 +48,9 @@ class Travelers(BaseModel):
 
     adults: int = Field(ge=1, le=MAX_TRAVELERS, strict=True)
     children: list[Annotated[int, Field(ge=0, le=17, strict=True)]] = Field(default_factory=list)
+    child_heights_cm: list[Annotated[int, Field(ge=30, le=250, strict=True)] | None] = Field(
+        default_factory=list
+    )
     mobility_notes: str | None = None
 
     @field_validator("mobility_notes")
@@ -64,6 +67,8 @@ class Travelers(BaseModel):
             raise ValueError(
                 f"Total travelers must be between 1 and {MAX_TRAVELERS} (got {total_travelers})"
             )
+        if self.child_heights_cm and len(self.child_heights_cm) != len(self.children):
+            raise ValueError("child_heights_cm must match children when it is provided")
         return self
 
 

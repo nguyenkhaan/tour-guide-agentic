@@ -2,9 +2,13 @@ import argparse
 import asyncio
 import os
 import sys
+from pathlib import Path
 
 import httpx
 from pydantic import ValidationError
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_ROOT))
 
 from src.agentic.tools.retrieve_knowledge.contract import RetrieveKnowledgeRequest
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
@@ -35,7 +39,11 @@ def main() -> int:
         client = get_qdrant_client(settings)
         with httpx.Client(timeout=10) as http:
             tool = RetrieveKnowledgeTool(
-                DestinationRegistry(), GeminiEmbedder(http, key).embed_query, client
+                DestinationRegistry(),
+                GeminiEmbedder(http, key).embed_query,
+                client,
+                collection_name=settings.qdrant_collection_name,
+                collection_version=settings.qdrant_collection_version,
             )
             result = asyncio.run(tool(request))
         print(result.model_dump_json(indent=2, ensure_ascii=not sys.stdout.isatty()))

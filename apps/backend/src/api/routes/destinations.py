@@ -69,6 +69,27 @@ def _to_verified_primary_image(
     )
 
 
+def _to_catalog_primary_image(poi: DestinationPoiSummary) -> DestinationPoiImageSummary | None:
+    image = next((item for item in poi.images if item.is_primary), None)
+    if image is None:
+        return None
+    source = next((item for item in poi.source_urls if item.source_id == image.source_id), None)
+    if source is None:
+        return None
+    if source.status != "approved" or source.license is None:
+        return DestinationPoiImageSummary(
+            source_url=source.url,
+            license=source.license,
+            image_status="unverified",
+        )
+    return DestinationPoiImageSummary(
+        image_url=image.url,
+        source_url=source.url,
+        license=source.license,
+        image_status="verified",
+    )
+
+
 @router.get(
     "/destinations",
     response_model=DestinationCatalogResponse,
@@ -123,19 +144,21 @@ async def get_destination_pois(
     for row in result.scalars().all():
         if row.poi_id in primary_by_poi:
             continue
-        summary = _to_verified_primary_image(row, destination_id)
-        if summary is not None:
-            primary_by_poi[row.poi_id] = summary
+        image_summary = _to_verified_primary_image(row, destination_id)
+        if image_summary is not None:
+            primary_by_poi[row.poi_id] = image_summary
 
-    items = [
-        DestinationPoiSummary.model_validate(
-            {
-                **poi,
-                "primary_image": primary_by_poi.get(str(poi["poi_id"])),
-            }
+    items: list[DestinationPoiSummary] = []
+    for poi in poi_dicts:
+        summary = DestinationPoiSummary.model_validate(poi)
+        items.append(
+            summary.model_copy(
+                update={
+                    "primary_image": primary_by_poi.get(summary.poi_id)
+                    or _to_catalog_primary_image(summary)
+                }
+            )
         )
-        for poi in poi_dicts
-    ]
     return DestinationPoiCatalogResponse(
         destination_id=manifest.destination_id,
         bounds=manifest.bounds,

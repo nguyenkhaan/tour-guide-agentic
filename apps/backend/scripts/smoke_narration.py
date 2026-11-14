@@ -1,8 +1,12 @@
 import argparse
 import asyncio
 import sys
+from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_ROOT))
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
