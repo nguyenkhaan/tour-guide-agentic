@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.api.dtos.destination import DestinationPoiSource, DestinationTicketPriceRule
 from src.api.dtos.trip_profile import Travelers
 
-PriceQuoteStatus = Literal["verified", "source_listed", "unverified", "needs_clarification"]
+PriceQuoteStatus = Literal["verified", "unverified", "needs_clarification"]
 
 
 class PoiPriceQuote(BaseModel):
@@ -22,75 +22,94 @@ class PricingPoi(Protocol):
 
 
 def _approved_rules(poi: PricingPoi) -> tuple[DestinationTicketPriceRule, ...]:
+    """Verified rules from approved sources that name the traveler group they price.
+
+    Rules without `traveler_group` (seniors, students, monks, conditional waivers) need
+    eligibility the profile does not capture, so they never enter a default quote.
+    """
     sources = {source.source_id: source for source in poi.source_urls}
     return tuple(
         rule
         for rule in poi.ticket_prices
-        if rule.price_status == "verified" and sources[rule.source_id].status == "approved"
+        if rule.price_status == "verified"
+        and rule.traveler_group is not None
+        and sources[rule.source_id].status == "approved"
     )
 
 
-def _single_adult_rule(
+def _has_height_band(rule: DestinationTicketPriceRule) -> bool:
+    return rule.min_height_cm is not None or rule.max_height_cm_exclusive is not None
+
+
+def _only(
     rules: tuple[DestinationTicketPriceRule, ...],
 ) -> DestinationTicketPriceRule | None:
-    matches = tuple(
-        rule
-        for rule in rules
-        if rule.traveler_group == "adult"
-        and rule.min_height_cm is None
-        and rule.max_height_cm_exclusive is None
-    )
-    return matches[0] if len(matches) == 1 else None
+    return rules[0] if len(rules) == 1 else None
 
 
-def _matching_child_rule(
+def adult_ticket_rule(
+    rules: tuple[DestinationTicketPriceRule, ...],
+) -> DestinationTicketPriceRule | None:
+    """The single adult fare, or the single all-traveler fare when no adult fare exists."""
+    adult = tuple(rule for rule in rules if rule.traveler_group == "adult")
+    if adult:
+        return _only(adult)
+    return _only(tuple(rule for rule in rules if rule.traveler_group == "all"))
+
+
+def _child_rule_by_height(
     rules: tuple[DestinationTicketPriceRule, ...], height_cm: int
 ) -> DestinationTicketPriceRule | None:
-    matches = tuple(
-        rule
-        for rule in rules
-        if rule.traveler_group == "child"
-        and (rule.min_height_cm is None or height_cm >= rule.min_height_cm)
-        and (rule.max_height_cm_exclusive is None or height_cm < rule.max_height_cm_exclusive)
+    return _only(
+        tuple(
+            rule
+            for rule in rules
+            if _has_height_band(rule)
+            and (rule.min_height_cm is None or height_cm >= rule.min_height_cm)
+            and (rule.max_height_cm_exclusive is None or height_cm < rule.max_height_cm_exclusive)
+        )
     )
-    return matches[0] if len(matches) == 1 else None
+
+
+def _flat_child_rule(
+    rules: tuple[DestinationTicketPriceRule, ...],
+) -> DestinationTicketPriceRule | None:
+    child = tuple(rule for rule in rules if rule.traveler_group == "child")
+    if child:
+        return _only(child)
+    return _only(tuple(rule for rule in rules if rule.traveler_group == "all"))
 
 
 def quote_ticket_price(poi: PricingPoi, travelers: Travelers) -> PoiPriceQuote:
     """Quote only an unambiguous, approved ticket table; never infer a fare tier."""
     rules = _approved_rules(poi)
     if not rules:
-        status: PriceQuoteStatus = "source_listed" if poi.ticket_prices else "unverified"
-        return PoiPriceQuote(status=status)
-
-    has_height_tier = any(
-        rule.min_height_cm is not None or rule.max_height_cm_exclusive is not None for rule in rules
-    )
-    if travelers.children and has_height_tier and not travelers.child_heights_cm:
-        return PoiPriceQuote(
-            status="needs_clarification",
-            missing_child_indexes=tuple(range(len(travelers.children))),
-        )
-
-    adult_rule = _single_adult_rule(rules)
-    if adult_rule is None:
         return PoiPriceQuote(status="unverified")
 
+    adult_rule = adult_ticket_rule(rules)
+    if adult_rule is None:
+        return PoiPriceQuote(status="unverified")
     total_vnd = adult_rule.price_vnd * travelers.adults
     if not travelers.children:
         return PoiPriceQuote(status="verified", total_vnd=total_vnd)
 
-    heights = travelers.child_heights_cm
-    if not heights:
-        return PoiPriceQuote(status="unverified")
+    if not any(_has_height_band(rule) for rule in rules):
+        child_rule = _flat_child_rule(rules)
+        if child_rule is None:
+            return PoiPriceQuote(status="unverified")
+        return PoiPriceQuote(
+            status="verified", total_vnd=total_vnd + child_rule.price_vnd * len(travelers.children)
+        )
+
+    heights = travelers.child_heights_cm or [None] * len(travelers.children)
     missing_indexes = tuple(index for index, height in enumerate(heights) if height is None)
     if missing_indexes:
         return PoiPriceQuote(status="needs_clarification", missing_child_indexes=missing_indexes)
 
     for height in heights:
         assert height is not None
-        child_rule = _matching_child_rule(rules, height)
-        if child_rule is None:
+        banded_rule = _child_rule_by_height(rules, height)
+        if banded_rule is None:
             return PoiPriceQuote(status="unverified")
-        total_vnd += child_rule.price_vnd
+        total_vnd += banded_rule.price_vnd
     return PoiPriceQuote(status="verified", total_vnd=total_vnd)

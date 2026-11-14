@@ -20,6 +20,7 @@ from src.modules.trip.trip_dependency import (
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
+    ConfirmItineraryRequest,
     ResolveTripAlertRequest,
     TripAlertListResponse,
     TripAlertResponse,
@@ -158,6 +159,23 @@ async def create_itinerary(
     if result is None:
         return Response(status_code=CLIENT_CLOSED_REQUEST)
     return result
+
+
+@router.post(
+    "/{trip_id}/itinerary/confirm",
+    response_model=TripResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def confirm_itinerary(
+    trip_id: UUID,
+    payload: ConfirmItineraryRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> TripResponse:
+    trip = await service.confirm_itinerary(
+        current_user.user_id, trip_id, expected_version=payload.expected_version
+    )
+    return TripResponse.model_validate(trip)
 
 
 @router.post(

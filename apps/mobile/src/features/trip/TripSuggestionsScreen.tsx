@@ -11,6 +11,7 @@ import { BackButton, TextField } from "../../components/FormControls";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import { TripSuggestionCard } from "../../components/trip/TripSuggestionCard";
 import { TripRequestState } from "../../components/trip/TripRequestState";
+import type { ClarificationQuestion } from "../../api/client/tourGuideApi";
 import type { RootStackParamList } from "../../navigation/types";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
@@ -41,10 +42,24 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   const ready = trip?.profile.route === "plan";
   const unsupported = trip?.profile.route === "unsupported" || response?.status === "unsupported";
   const disabledDestination = response?.status === "temporarily_unavailable";
-  const questions = trip?.clarification_questions?.slice(0, 3) ?? [];
+  const questions: ClarificationQuestion[] = (trip?.clarification_questions ?? [])
+    .slice(0, 3)
+    .map((question, index) => typeof question === "string"
+      ? { question_id: `legacy:${index}`, field: "legacy", prompt: question, answer_type: "text", required: false }
+      : question);
   const selected = response?.items.filter((item) => draft.selectedSuggestionIds.includes(item.poi_id)) ?? [];
   const conflict = submitError?.kind === "conflict" || suggestionsError?.kind === "conflict";
-  const hasChanges = Boolean(draft.additionalAnswer.trim()) || selected.length > 0;
+  const hasChanges = Boolean(draft.additionalAnswer.trim()) || Object.values(draft.clarificationAnswers).some((value) => value.trim().length > 0) || selected.length > 0;
+  const invalidQuestion = questions.find((question) => {
+    const value = draft.clarificationAnswers[question.question_id]?.trim() ?? "";
+    if (!question.required && !value) return false;
+    if (!value) return true;
+    if (question.answer_type === "integer") {
+      const number = Number(value);
+      return !Number.isInteger(number) || number < (question.min_value ?? 30) || number > (question.max_value ?? 250);
+    }
+    return false;
+  });
   const canRetry = (error: ApiClientError) => !["conflict", "unauthorized", "validation_error"].includes(error.kind);
 
   useEffect(() => navigation.addListener?.("focus", () => setLeaving(false)), [navigation]);
@@ -60,19 +75,24 @@ export function TripSuggestionsScreen({ navigation }: Props) {
     setSubmitting(true);
     setSubmitError(null);
     const answer = draft.additionalAnswer.trim();
-    const preferences = selected.length ? `Tôi muốn cân nhắc ghé các địa điểm sau (sở thích tùy chọn, không bắt buộc): ${selected.map((item) => item.name).join(", ")}.` : "";
+      const clarification_answers = Object.entries(draft.clarificationAnswers)
+        .filter(([, value]) => value.trim().length > 0)
+        .map(([question_id, value]) => ({ question_id, value }));
     try {
-      const updated = await tripApi.updateTripProfile(trip.trip_id, {
+      const payload = {
         destination_id: trip.destination_id ?? null,
         expected_version: trip.version,
-        request_text: [answer, preferences].filter(Boolean).join("\n")
-      });
+        ...(answer ? { request_text: answer } : {}),
+        ...(clarification_answers.length ? { clarification_answers } : {}),
+        ...(selected.length ? { selected_poi_ids: selected.map((item) => item.poi_id) } : {})
+      };
+      const updated = await tripApi.updateTripProfile(trip.trip_id, payload);
       if (latestTrip.current?.trip_id !== trip.trip_id || latestTrip.current.version !== trip.version) return;
       // A ready profile means this submission saved optional POIs/preferences.
       // A clarification that only just became ready still gets its first POI suggestions.
       const finished = ready && updated.profile.route === "plan";
       if (finished) setLeaving(true);
-      updateDraft({ trip: updated, itinerary: null, tripSuggestions: null, selectedSuggestionIds: [], additionalAnswer: "" });
+      updateDraft({ trip: updated, itinerary: null, tripSuggestions: null, selectedSuggestionIds: [], additionalAnswer: "", clarificationAnswers: {} });
       if (finished) navigation.navigate("TripProfileSummary");
     } catch (caught) {
       if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
@@ -91,7 +111,23 @@ export function TripSuggestionsScreen({ navigation }: Props) {
       <TripRequestState />
       {!trip ? <EmptyState title="Chưa có hồ sơ chuyến đi" message="Hoàn thành thông tin chuyến đi trước khi yêu cầu AI hỗ trợ." /> : unsupported ? <EmptyState title="Điểm đến chưa được hỗ trợ" message={`${trip.profile.requested_destination ?? "Điểm đến này"} chưa được hỗ trợ. Hãy chọn lại điểm đến.`} /> : <>
         <Text style={styles.notice}>{ready ? "Chọn địa điểm bạn muốn cân nhắc hoặc bổ sung mong muốn. Gợi ý là tùy chọn, chưa phải lịch trình đã xác nhận." : "Trả lời các câu hỏi dưới đây để AI hoàn thiện hồ sơ."}</Text>
-        <View style={styles.options}>{questions.map((question, index) => <View key={`${index}-${question}`} style={styles.message}><Text style={styles.messageTitle}>{question}</Text></View>)}</View>
+        <View style={styles.options}>{questions.map((question: ClarificationQuestion) => {
+          const value = draft.clarificationAnswers[question.question_id] ?? "";
+          const error = invalidQuestion?.question_id === question.question_id
+            ? question.answer_type === "integer" ? `Nhập số từ ${question.min_value ?? 30} đến ${question.max_value ?? 250} cm` : "Vui lòng trả lời câu hỏi này"
+            : undefined;
+          return <View key={question.question_id} style={styles.message}>
+            <Text style={styles.messageTitle}>{question.prompt}</Text>
+            <TextField
+              editable={!submitting}
+              error={error}
+              keyboardType={question.answer_type === "integer" ? "number-pad" : "default"}
+              label={question.required ? "Câu trả lời bắt buộc" : "Câu trả lời (tuỳ chọn)"}
+              onChangeText={(next) => updateDraft({ clarificationAnswers: { ...draft.clarificationAnswers, [question.question_id]: next } })}
+              value={value}
+            />
+          </View>;
+        })}</View>
         {ready && !dirty ? <>
           <Text style={styles.sectionTitle}>Gợi ý địa điểm cho bạn</Text>
           {loading ? <ScreenLoader label="Đang tìm gợi ý phù hợp…" /> : null}
@@ -108,7 +144,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
           <View style={styles.questionTitle}><MessageCircleQuestion color={tokens.color.muted} size={20} /><Text style={styles.sectionTitle}>{ready ? "Bổ sung mong muốn" : "Trả lời"}</Text></View>
           <TextField label="Câu trả lời của bạn" multiline editable={!submitting} onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })} placeholder="Nhập câu trả lời hoặc mong muốn khác…" value={draft.additionalAnswer} />
           {submitError ? <RetryState title="Chưa gửi được câu trả lời" message={errorMessage(submitError)} onRetry={canRetry(submitError) ? () => { void submitAnswer(); } : undefined} /> : null}
-          <AppButton disabled={!hasChanges || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
+          <AppButton disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
           {ready ? <AppButton label="Xem hồ sơ chuyến đi" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
         </> : null}
       </>}

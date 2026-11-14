@@ -11,6 +11,15 @@ TripPace = Literal["relaxed", "moderate", "packed"]
 TripLanguage = Literal["vi", "en"]
 TransportMode = Literal["motorbike", "car", "bus", "walking"]
 BudgetCategory = Literal["stay", "food", "tickets", "transport"]
+ClarificationField = Literal[
+    "destination",
+    "dates",
+    "travelers",
+    "budget",
+    "child_height_cm",
+    "legacy",
+]
+ClarificationAnswerType = Literal["text", "date", "integer"]
 InterestCategory = Literal[
     "history",
     "food",
@@ -27,6 +36,37 @@ NonEmptyStr = Annotated[str, Field(min_length=1)]
 
 MAX_TRIP_DAYS = 5
 MAX_TRAVELERS = 6
+
+
+class ClarificationQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_id: NonEmptyStr
+    field: ClarificationField
+    prompt: NonEmptyStr
+    answer_type: ClarificationAnswerType
+    required: bool = True
+    traveler_index: int | None = Field(default=None, ge=0, strict=True)
+    min_value: int | None = Field(default=None, strict=True)
+    max_value: int | None = Field(default=None, strict=True)
+
+    @model_validator(mode="after")
+    def validate_question_bounds(self) -> Self:
+        if self.field == "child_height_cm" and self.traveler_index is None:
+            raise ValueError("child_height_cm questions require traveler_index")
+        if self.field != "child_height_cm" and self.traveler_index is not None:
+            raise ValueError("traveler_index is only valid for child_height_cm")
+        if self.min_value is not None and self.max_value is not None:
+            if self.min_value > self.max_value:
+                raise ValueError("min_value must not exceed max_value")
+        return self
+
+
+class ClarificationAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_id: NonEmptyStr
+    value: str | int | float | bool | None
 
 
 @lru_cache(maxsize=1)
@@ -90,6 +130,7 @@ class TripProfileInput(BaseModel):
     interests: list[InterestCategory] = Field(default_factory=list)
     pace: TripPace | None = None
     transport: TransportMode | None = None
+    selected_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
 
 
 class TripProfile(BaseModel):
@@ -106,6 +147,7 @@ class TripProfile(BaseModel):
     transport: TransportMode | None = None
     language: TripLanguage = "vi"
     hard_constraints: list[NonEmptyStr] = Field(default_factory=list)
+    preferred_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
     missing_info: list[NonEmptyStr] = Field(default_factory=list)
     route: TripRoute
 

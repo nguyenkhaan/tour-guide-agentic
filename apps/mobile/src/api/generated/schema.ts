@@ -647,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/itinerary/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Itinerary */
+        post: operations["confirm_itinerary_api_trips__trip_id__itinerary_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/itinerary/runs": {
         parameters: {
             query?: never;
@@ -955,6 +972,41 @@ export interface components {
              */
             source_url: string;
         };
+        /** ClarificationAnswer */
+        ClarificationAnswer: {
+            /** Question Id */
+            question_id: string;
+            /** Value */
+            value: string | number | boolean | null;
+        };
+        /** ClarificationQuestion */
+        ClarificationQuestion: {
+            /**
+             * Answer Type
+             * @enum {string}
+             */
+            answer_type: "text" | "date" | "integer";
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "destination" | "dates" | "travelers" | "budget" | "child_height_cm" | "legacy";
+            /** Max Value */
+            max_value?: number | null;
+            /** Min Value */
+            min_value?: number | null;
+            /** Prompt */
+            prompt: string;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Traveler Index */
+            traveler_index?: number | null;
+        };
         /** ComponentHealth */
         ComponentHealth: {
             /** Latency Ms */
@@ -966,6 +1018,11 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** ConfirmItineraryRequest */
+        ConfirmItineraryRequest: {
+            /** Expected Version */
+            expected_version: number;
         };
         /** CreateAgentSessionRequest */
         CreateAgentSessionRequest: {
@@ -1039,6 +1096,8 @@ export interface components {
             request_text?: string | null;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
         };
@@ -1240,7 +1299,7 @@ export interface components {
              * @default unverified
              * @enum {string}
              */
-            opening_hours_status: "verified" | "source_listed" | "unverified";
+            opening_hours_status: "verified" | "unverified";
             /** Operating Rule Note */
             operating_rule_note?: string | null;
             /** Poi Id */
@@ -1251,7 +1310,7 @@ export interface components {
              * @default unverified
              * @enum {string}
              */
-            price_status: "verified" | "source_listed" | "unverified";
+            price_status: "verified" | "unverified";
             primary_image?: components["schemas"]["DestinationPoiImageSummary"] | null;
             /** Reception Hours */
             reception_hours?: string | null;
@@ -1289,7 +1348,7 @@ export interface components {
              * Price Status
              * @enum {string}
              */
-            price_status: "verified" | "source_listed" | "unverified";
+            price_status: "verified" | "unverified";
             /** Source Id */
             source_id: string;
             /** Unit */
@@ -1380,7 +1439,7 @@ export interface components {
              * Price Status
              * @enum {string}
              */
-            price_status: "verified" | "source_listed" | "unverified";
+            price_status: "verified" | "unverified";
             /** Price Vnd */
             price_vnd: number;
             /** Source Id */
@@ -2081,6 +2140,8 @@ export interface components {
             missing_info?: string[];
             /** Pace */
             pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Preferred Poi Ids */
+            preferred_poi_ids?: string[];
             /** Requested Destination */
             requested_destination?: string | null;
             /**
@@ -2105,6 +2166,8 @@ export interface components {
             interests?: ("history" | "food" | "nature" | "craft" | "nightlife" | "beach" | "photography" | "cafe" | "wellness" | "family")[];
             /** Pace */
             pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[];
             /** Start Date */
             start_date?: string | null;
             /** Transport */
@@ -2116,7 +2179,7 @@ export interface components {
             /** Agent Session Id */
             agent_session_id?: string | null;
             /** Clarification Questions */
-            clarification_questions?: string[];
+            clarification_questions?: components["schemas"]["ClarificationQuestion"][];
             /** Destination Id */
             destination_id?: string | null;
             profile: components["schemas"]["TripProfile"];
@@ -2160,6 +2223,8 @@ export interface components {
              */
             expires_at: string;
             itinerary?: components["schemas"]["ItineraryDTO"] | null;
+            /** Itinerary Confirmation */
+            itinerary_confirmation?: ("draft" | "confirmed") | null;
             /** Planner Rounds */
             planner_rounds?: number | null;
             /** Profile */
@@ -2286,6 +2351,8 @@ export interface components {
         UpdateTripProfileRequest: {
             /** Agent Session Id */
             agent_session_id?: string | null;
+            /** Clarification Answers */
+            clarification_answers?: components["schemas"]["ClarificationAnswer"][];
             /** Destination Id */
             destination_id: string | null;
             /** End Date */
@@ -2295,6 +2362,8 @@ export interface components {
             profile?: components["schemas"]["TripProfile"] | null;
             /** Request Text */
             request_text?: string | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
             /** Title */
@@ -5348,6 +5417,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_itinerary_api_trips__trip_id__itinerary_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripResponse"];
                 };
             };
             /** @description Bearer token is missing or invalid */

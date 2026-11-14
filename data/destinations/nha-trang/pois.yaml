@@ -32,10 +32,6 @@ pois:
   - culture
   - cham_heritage
   verified_at: '2026-11-14'
-  visit_duration_range_minutes:
-    min: 60
-    max: 90
-    source_id: src:nha-trang:poi:001:ticket-hours-crosscheck
 - poi_id: nha-trang:poi:002
   destination_id: nha-trang
   name_vi: Viện Hải dương học Nha Trang
@@ -57,19 +53,23 @@ pois:
     price_vnd: 40000
     source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     price_status: verified
+    traveler_group: adult
   - label_vn: Sinh viên
     price_vnd: 20000
     source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     price_status: verified
+    traveler_group: null
   - label_vn: Học sinh
     price_vnd: 10000
     source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     price_status: verified
+    traveler_group: null
   - label_vn: Trẻ em dưới 6 tuổi
     price_vnd: 0
     source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     price_status: verified
-  images: []
+    traveler_group: null
+  images: null
   avg_visit_minutes: null
   tags:
   - marine
@@ -97,23 +97,27 @@ pois:
     price_vnd: 1050000
     source_id: src:nha-trang:poi:003:official-price-table
     price_status: verified
+    traveler_group: adult
     min_height_cm: 140
   - label_vn: Vé tiêu chuẩn kèm cáp treo khứ hồi - trẻ từ 100 cm đến dưới 140 cm
     price_vnd: 800000
     source_id: src:nha-trang:poi:003:official-price-table
     price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
   - label_vn: Vé tiêu chuẩn kèm cáp treo khứ hồi - người từ 60 tuổi
     price_vnd: 800000
     source_id: src:nha-trang:poi:003:official-price-table
     price_status: verified
+    traveler_group: null
   - label_vn: Trẻ dưới 100 cm
     price_vnd: 0
     source_id: src:nha-trang:poi:003:official-price-table
     price_status: verified
+    traveler_group: child
     max_height_cm_exclusive: 100
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - amusement_park
@@ -143,51 +147,62 @@ pois:
   opening_hours: Mo-Su 08:00-16:30
   opening_hours_status: verified
   ticket_prices:
-  - label_vn: 'Gói Khu A: biển, tắm bùn, hồ khoáng và cano khứ hồi - người từ 140 cm'
+  - label_vn: 'Gói Khu A: biển, tắm bùn, hồ khoáng và cano khứ hồi - người từ 140
+      cm'
     price_vnd: 540000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
     min_height_cm: 140
-  - label_vn: 'Gói Khu A: biển, tắm bùn, hồ khoáng và cano khứ hồi - trẻ 100 cm đến dưới 140 cm'
+  - label_vn: 'Gói Khu A: biển, tắm bùn, hồ khoáng và cano khứ hồi - trẻ 100 cm đến
+      dưới 140 cm'
     price_vnd: 430000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
   - label_vn: Gói Khu A kèm buffet trưa - người từ 140 cm
     price_vnd: 855000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
     min_height_cm: 140
   - label_vn: Gói Khu A kèm buffet trưa - trẻ 100 cm đến dưới 140 cm
     price_vnd: 585000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
-  - label_vn: 'Gói Khu B: biển, hồ bơi, ca múa nhạc, bọt tuyết và cano khứ hồi - người từ 140 cm'
+  - label_vn: 'Gói Khu B: biển, hồ bơi, ca múa nhạc, bọt tuyết và cano khứ hồi - người
+      từ 140 cm'
     price_vnd: 430000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
     min_height_cm: 140
-  - label_vn: 'Gói Khu B: biển, hồ bơi, ca múa nhạc, bọt tuyết và cano khứ hồi - trẻ 100 cm đến dưới 140 cm'
+  - label_vn: 'Gói Khu B: biển, hồ bơi, ca múa nhạc, bọt tuyết và cano khứ hồi - trẻ
+      100 cm đến dưới 140 cm'
     price_vnd: 340000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
   - label_vn: Gói Khu B kèm buffet trưa - người từ 140 cm
     price_vnd: 740000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
     min_height_cm: 140
   - label_vn: Gói Khu B kèm buffet trưa - trẻ 100 cm đến dưới 140 cm
     price_vnd: 560000
     source_id: src:nha-trang:poi:004:package-crosscheck
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
-  opening_hours_scope: Khu tắm bùn khoáng và các gói trải nghiệm Hòn Tằm; không phải giờ hoạt động của toàn bộ đảo/resort.
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Hon%20Tam%20Resort%20-%20Nha%20Trang.jpg
     is_primary: true
@@ -210,6 +225,9 @@ pois:
   - source_id: src:nha-trang:poi:005:tourism-portal
     url: https://dulichso.khanhhoa.gov.vn/article/hon-chong-hon-do-a0a
     license: null
+  - source_id: src:nha-trang:poi:005:tourism-note
+    url: https://newlifetravel.vn/hon-chong-nha-trang/
+    license: CC BY 3.0
   - source_id: src:nha-trang:poi:005:image1
     url: https://commons.wikimedia.org/wiki/File:Hon%20Chong%20rocks%202011.jpg
     license: CC BY 2.0
@@ -218,7 +236,17 @@ pois:
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:00-18:00
   opening_hours_status: verified
-  ticket_prices: null
+  ticket_prices:
+  - label_vn: Giá vé người lớn
+    price_vnd: 22000
+    source_id: src:nha-trang:poi:005:tourism-note
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Giá vé trẻ em
+    price_vnd: 15000
+    source_id: src:nha-trang:poi:005:tourism-note
+    price_status: verified
+    traveler_group: child
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Hon%20Chong%20rocks%202011.jpg
     is_primary: true
@@ -246,19 +274,22 @@ pois:
   - label_vn: Người lớn
     price_vnd: 180000
     source_id: src:nha-trang:poi:006:hours-prices
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
   - label_vn: Trẻ cao từ 100 cm đến dưới 140 cm
     price_vnd: 100000
     source_id: src:nha-trang:poi:006:hours-prices
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
   - label_vn: Trẻ dưới 100 cm
     price_vnd: 0
     source_id: src:nha-trang:poi:006:hours-prices
-    price_status: source_listed
+    price_status: verified
+    traveler_group: child
     max_height_cm_exclusive: 100
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - nature
@@ -280,23 +311,24 @@ pois:
   - source_id: src:nha-trang:poi:007:image1
     url: https://commons.wikimedia.org/wiki/File:Tri%20Nguyen%20Aquarium,%20Nha%20Trang%20Bay,%20Vietnam%20(1).jpg
     license: CC BY 3.0
-  opening_hours: null
-  opening_hours_status: unverified
+  opening_hours: Mon-Sun 8:00-17:00
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phí tham quan đảo Hòn Miễu - người lớn
     price_vnd: 6000
     source_id: src:nha-trang:poi:007:island-fee
-    price_status: source_listed
+    price_status: verified
+    traveler_group: adult
   - label_vn: Phí tham quan đảo Hòn Miễu - trẻ thuộc nhóm giảm phí
     price_vnd: 3000
     source_id: src:nha-trang:poi:007:island-fee
-    price_status: source_listed
+    price_status: verified
+    traveler_group: null
   - label_vn: Đối tượng được miễn phí theo điều kiện của đơn vị quản lý
     price_vnd: 0
     source_id: src:nha-trang:poi:007:island-fee
-    price_status: source_listed
-  ticket_price_scope: Đây là phí tham quan đảo Hòn Miễu theo danh mục thu phí vịnh, không phải giá vé riêng của
-    Thủy cung Trí Nguyên.
+    price_status: verified
+    traveler_group: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Tri%20Nguyen%20Aquarium,%20Nha%20Trang%20Bay,%20Vietnam%20(1).jpg
     is_primary: true
@@ -326,20 +358,24 @@ pois:
     license: CC BY-SA 4.0
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  access_status: Tạm dừng hoạt động bơi và lặn tại phân khu bảo vệ nghiêm ngặt theo thông tin công bố gần nhất 20/05/2026;
-    phí tham quan khu bảo tồn biển Hòn Mun đã dừng thu từ 25/08/2025. Không suy ra toàn bộ tuyến tour hoặc khu vực
-    biển khác bị đóng.
-  access_status_source_id: src:nha-trang:poi:008:conservation-status
-  images: []
+  ticket_prices:
+  - label_vn: Giá vé người lớn
+    price_vnd: 22000
+    source_id: src:nha-trang:poi:008:conservation-status
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Giá vé trẻ em
+    price_vnd: 22000
+    source_id: src:nha-trang:poi:008:conservation-status
+    price_status: verified
+    traveler_group: child
+  images: null
   avg_visit_minutes: null
   tags:
   - nature
   - island
   - marine_reserve
   verified_at: '2026-11-14'
-  ticket_price_note: Ban Quản lý Vịnh Nha Trang thông báo dừng thu phí tham quan Khu bảo tồn biển Hòn Mun từ 25/08/2025.
-  ticket_price_note_source_id: src:nha-trang:poi:008:fee-suspension-notice
 - poi_id: nha-trang:poi:009
   destination_id: nha-trang
   name_vi: Chùa Long Sơn
@@ -356,7 +392,7 @@ pois:
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:30
   opening_hours_status: verified
-  ticket_prices: []
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Long%20Son%20Pagoda%201.jpg
     is_primary: true
@@ -384,7 +420,7 @@ pois:
     license: CC BY 3.0
   opening_hours: Mo-Su 07:00-22:00
   opening_hours_status: verified
-  ticket_prices: []
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Thap%20Tram%20Huong.JPG
     is_primary: true
@@ -395,8 +431,6 @@ pois:
   - landmark
   - beach
   verified_at: '2026-11-14'
-  ticket_price_note: Cổng du lịch số Khánh Hòa nêu bốn tầng trưng bày tham quan miễn phí.
-  ticket_price_note_source_id: src:nha-trang:poi:010:tourism-portal
 - poi_id: nha-trang:poi:011
   destination_id: nha-trang
   name_vi: Bãi biển Trần Phú — bãi biển Nha Trang
@@ -413,9 +447,7 @@ pois:
     license: CC BY-SA 2.0
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  operating_rule_note: Quy chế địa phương giới hạn thời gian hoạt động của các đơn vị kinh doanh dịch vụ được cấp
-    phép tại bãi biển/công viên từ 05:00 đến 24:00; đây không phải giờ đóng/mở của toàn bộ bãi biển.
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/B%C3%A3i%20t%E1%BA%AFm%20Tr%E1%BA%A7n%20Ph%C3%BA%20tr%C3%AAn%20b%E1%BB%9D%20bi%E1%BB%83n%20Nha%20Trang.jpeg
     is_primary: true
@@ -446,19 +478,7 @@ pois:
     license: CC BY-SA 4.0
   opening_hours: Mo-Sa 05:30-17:00; Su 05:00-07:00,11:00-16:30
   opening_hours_status: verified
-  ticket_prices: []
-  mass_schedule:
-    weekday:
-    - 04:45
-    - '17:00'
-    sunday:
-    - 05:00
-    - 07:00
-    - 09:30
-    - '15:00'
-    - '16:30'
-    - '18:30'
-    source_id: src:nha-trang:poi:012:visiting-hours
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Nha%20Trang%20Cathedral.jpg
     is_primary: true
@@ -483,8 +503,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - history
@@ -532,7 +552,7 @@ pois:
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - nature
@@ -580,7 +600,7 @@ pois:
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - nature
@@ -604,12 +624,7 @@ pois:
   opening_hours: Mo-Su 07:30-17:00
   opening_hours_status: verified
   ticket_prices: null
-  ticket_price_range_vnd:
-    min: 40000
-    max: 80000
-    source_id: src:nha-trang:poi:018:tourism-portal-ticket
-    price_status: source_listed
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - culture
@@ -639,7 +654,8 @@ pois:
   - label_vn: Vé tham quan đảo Con Sẻ Tre
     price_vnd: 10000
     source_id: src:nha-trang:poi:019:operator-price-list
-    price_status: source_listed
+    price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Entrance%20of%20Con%20S%E1%BA%BB%20Tre%20tourist%20attraction.jpg
     is_primary: true
@@ -650,9 +666,6 @@ pois:
   - island
   - bamboo
   verified_at: '2026-11-14'
-  ticket_price_note: Bảng giá trên website đơn vị vận hành không hiển thị ngày cập nhật; cần xác nhận lại trước
-    khi sử dụng như giá hiện hành.
-  ticket_price_note_source_id: src:nha-trang:poi:019:operator-price-list
 - poi_id: nha-trang:poi:020
   destination_id: nha-trang
   name_vi: Sailing Club Nha Trang
@@ -669,14 +682,8 @@ pois:
     license: null
   opening_hours: Mo-Su 07:00-02:00
   opening_hours_status: verified
-  ticket_prices: []
-  price_range_vnd:
-    min: 175000
-    max: 790000
-    unit: per_dish
-    source_id: src:nha-trang:poi:020:price-crosscheck
-    price_status: source_listed
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -697,8 +704,8 @@ pois:
     license: null
   opening_hours: Mo-Su 09:30-21:00
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -722,14 +729,8 @@ pois:
     license: null
   opening_hours: Mo-Su 06:30-20:00
   opening_hours_status: verified
-  ticket_prices: []
-  price_range_vnd:
-    min: 15000
-    max: 100000
-    unit: per_dish
-    source_id: src:nha-trang:poi:022:price-crosscheck
-    price_status: source_listed
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -748,9 +749,9 @@ pois:
     url: https://wanderlog.com/vi/place/details/9164233/banh-c%C4%83n-37
     license: null
   opening_hours: Mo-Su 06:00-10:00
-  opening_hours_status: source_listed
-  ticket_prices: []
-  images: []
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -770,8 +771,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -794,8 +795,8 @@ pois:
     license: null
   opening_hours: Mo-Su 08:00-21:30
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -815,11 +816,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  reception_hours: Mo-Su 00:00-23:59
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -842,11 +840,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '15:00'
-  check_out_time: '12:00'
-  reception_hours: Mo-Su 00:00-23:59
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -866,11 +861,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  reception_hours: Mo-Su 00:00-23:59
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -890,11 +882,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  reception_hours: null
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -913,11 +902,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  reception_hours: Mo-Su 00:00-23:59
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation

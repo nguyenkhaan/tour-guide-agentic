@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from typing import Literal
 
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.workflows.planning.nodes.enrich_slots import _cost
@@ -31,6 +32,24 @@ def _poi(*prices: DestinationTicketPriceRule) -> DestinationPoiSummary:
         ),
         ticket_prices=prices,
         verified_at="2026-11-14",
+    )
+
+
+def _rule(
+    label: str,
+    price: int,
+    group: Literal["adult", "child", "all"] | None,
+    min_height: int | None = None,
+    max_height: int | None = None,
+) -> DestinationTicketPriceRule:
+    return DestinationTicketPriceRule(
+        label_vn=label,
+        price_vnd=price,
+        source_id="src:nha-trang:poi:003:official-price-table",
+        price_status="verified",
+        traveler_group=group,
+        min_height_cm=min_height,
+        max_height_cm_exclusive=max_height,
     )
 
 
@@ -83,14 +102,8 @@ class PoiPricingTests(unittest.TestCase):
     def test_height_tier_quote_requests_missing_child_height(self) -> None:
         quote = quote_ticket_price(
             _poi(
-                DestinationTicketPriceRule(
-                    label_vn="Trẻ từ 100 cm đến dưới 140 cm",
-                    price_vnd=800_000,
-                    source_id="src:nha-trang:poi:003:official-price-table",
-                    price_status="verified",
-                    min_height_cm=100,
-                    max_height_cm_exclusive=140,
-                )
+                _rule("Người lớn", 1_050_000, "adult"),
+                _rule("Trẻ từ 100 cm đến dưới 140 cm", 800_000, "child", 100, 140),
             ),
             Travelers(adults=1, children=[7]),
         )
@@ -142,3 +155,73 @@ class PoiPricingTests(unittest.TestCase):
 
         self.assertEqual(quote.status, "verified")
         self.assertEqual(quote.total_vnd, 160_000)
+
+    def test_free_all_traveler_fare_is_verified_zero(self) -> None:
+        quote = quote_ticket_price(_poi(_rule("Vé tham quan ga", 0, "all")), Travelers(adults=2))
+
+        self.assertEqual(quote.status, "verified")
+        self.assertEqual(quote.total_vnd, 0)
+
+    def test_all_traveler_fare_applies_to_children(self) -> None:
+        quote = quote_ticket_price(
+            _poi(_rule("Vé tham quan", 25_000, "all")), Travelers(adults=2, children=[8, 5])
+        )
+
+        self.assertEqual(quote.status, "verified")
+        self.assertEqual(quote.total_vnd, 100_000)
+
+    def test_flat_child_fare_is_used_without_heights(self) -> None:
+        quote = quote_ticket_price(
+            _poi(_rule("Người lớn", 80_000, "adult"), _rule("Trẻ em", 50_000, "child")),
+            Travelers(adults=2, children=[8]),
+        )
+
+        self.assertEqual(quote.status, "verified")
+        self.assertEqual(quote.total_vnd, 210_000)
+
+    def test_children_are_not_priced_from_adult_only_table(self) -> None:
+        quote = quote_ticket_price(
+            _poi(_rule("Người lớn", 40_000, "adult"), _rule("Trẻ em dưới 6 tuổi", 0, None)),
+            Travelers(adults=1, children=[8]),
+        )
+
+        self.assertEqual(quote.status, "unverified")
+        self.assertIsNone(quote.total_vnd)
+
+    def test_rules_without_traveler_group_never_enter_quote(self) -> None:
+        quote = quote_ticket_price(
+            _poi(_rule("Người cao tuổi trên 65 tuổi", 190_000, None)), Travelers(adults=1)
+        )
+
+        self.assertEqual(quote.status, "unverified")
+
+    def test_multiple_adult_packages_are_ambiguous(self) -> None:
+        quote = quote_ticket_price(
+            _poi(_rule("Gói A", 540_000, "adult", 140), _rule("Gói B", 430_000, "adult", 140)),
+            Travelers(adults=1),
+        )
+
+        self.assertEqual(quote.status, "unverified")
+
+    def test_tall_child_uses_height_banded_adult_fare(self) -> None:
+        quote = quote_ticket_price(
+            _poi(
+                _rule("Người từ 140 cm", 1_050_000, "adult", 140),
+                _rule("Trẻ từ 100 cm đến dưới 140 cm", 800_000, "child", 100, 140),
+                _rule("Trẻ dưới 100 cm", 0, "child", None, 100),
+            ),
+            Travelers(adults=1, children=[12, 3], child_heights_cm=[150, 95]),
+        )
+
+        self.assertEqual(quote.status, "verified")
+        self.assertEqual(quote.total_vnd, 2_100_000)
+
+    def test_unapproved_source_is_not_quoted(self) -> None:
+        poi = _poi(_rule("Vé tham quan", 25_000, "all"))
+        poi = poi.model_copy(
+            update={
+                "source_urls": (poi.source_urls[0].model_copy(update={"status": "needs_review"}),)
+            }
+        )
+
+        self.assertEqual(quote_ticket_price(poi, Travelers(adults=1)).status, "unverified")

@@ -125,7 +125,7 @@
   Keep the public catalog backward-safe only where the value is truthful; do not synthesize a flat price from a multi-tier table. Add structured height fields only to rules whose current label/source states the threshold explicitly.
 - [ ] **Step 4: Implement `quote_ticket_price` and adapt POI tools/planner enrichment**
 
-  The service must sum only rules it can select deterministically. Return `needs_clarification` with traveler indexes for missing child heights; return `unverified` when a rule is `source_listed` or cannot be selected unambiguously.
+  The service must sum only rules it can select deterministically. Return `needs_clarification` with traveler indexes for missing child heights; return `unverified` when a rule is not `verified` with an approved source (D-23) or cannot be selected unambiguously.
 - [ ] **Step 5: Update source-safe catalog/mobile rendering and regenerate API types**
 
   Run: `cd apps/mobile && bun run api:generate && bun run api:check-generated`

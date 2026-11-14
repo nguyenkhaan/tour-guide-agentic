@@ -19,6 +19,7 @@ import type {
   DestinationRouteLegInput
 } from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
+import { AppButton } from "../../components/AppButton";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../navigation/types";
@@ -113,6 +114,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeletingPlan, setIsDeletingPlan] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const hydratedTripIdRef = useRef<string | null>(null);
 
   const itinerary: ItineraryResponse | null = useMemo(() => {
@@ -422,7 +425,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       const updatedTrip = await tripApi.getTrip(tripId);
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
       if (updatedItinerary) {
-        updateDraft({ itinerary: updatedItinerary });
+        updateDraft({
+          itinerary: updatedItinerary,
+          trip: draft.trip?.trip_id === updatedTrip.trip_id
+            ? { ...draft.trip, version: updatedTrip.version }
+            : draft.trip
+        });
       }
       setTestState("ready");
     } catch (err) {
@@ -436,7 +444,28 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } finally {
       setIsRefreshing(false);
     }
-  }, [tripId, tripApi, updateDraft]);
+  }, [tripId, tripApi, updateDraft, draft.trip]);
+
+  const handleConfirmItinerary = useCallback(async () => {
+    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || confirming) return;
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const confirmedTrip = await tripApi.confirmItinerary(tripId, itinerary.version);
+      const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
+      updateDraft({
+        itinerary: confirmedItinerary,
+        trip: draft.trip?.trip_id === confirmedTrip.trip_id
+          ? { ...draft.trip, version: confirmedTrip.version }
+          : draft.trip
+      });
+    } catch (err) {
+      const clientError = asApiClientError(err);
+      setConfirmError(clientError.kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại bản mới nhất trước khi xác nhận." : clientError.message || "Không thể lưu lịch trình.");
+    } finally {
+      setConfirming(false);
+    }
+  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -781,6 +810,20 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         validationStatus={itinerary.validation_status}
         violations={violations}
       />
+
+      {itinerary.status === "draft" && !selectedScenario ? (
+        <View style={styles.saveSection}>
+          <Text style={styles.saveNotice}>Đây là bản nháp. Lưu lịch trình để mở lại từ danh sách kế hoạch.</Text>
+          {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
+          <AppButton
+            disabled={confirming || itinerary.validation_status === "invalid"}
+            label="Lưu lịch trình"
+            loading={confirming}
+            onPress={() => void handleConfirmItinerary()}
+            testID="confirm-itinerary-button"
+          />
+        </View>
+      ) : null}
 
       {/* Delete Plan Action */}
       {tripId ? (

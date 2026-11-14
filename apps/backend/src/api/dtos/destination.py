@@ -73,7 +73,7 @@ class DestinationPoiImageSummary(BaseModel):
 
 
 PoiSourceStatus = Literal["approved", "needs_review", "rejected"]
-PoiFieldStatus = Literal["verified", "source_listed", "unverified"]
+PoiFieldStatus = Literal["verified", "unverified"]
 
 
 class DestinationPoiSource(BaseModel):

@@ -10,6 +10,7 @@ from src.api.dtos.destination import (
     DestinationPoiSummary,
     DestinationSummary,
 )
+from src.services.poi_pricing import adult_ticket_rule
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
@@ -143,45 +144,38 @@ class DestinationRegistry:
                             "verified"
                             if price.price_status == "verified"
                             and resolved_by_id[price.source_id].status == "approved"
-                            else "source_listed"
+                            else "unverified"
                         )
                     }
                 )
                 for price in summary.ticket_prices
             )
-            verified_ticket_prices = [
-                price
-                for price in normalized_ticket_prices
-                if price.price_status == "verified"
-                and price.traveler_group == "adult"
-                and price.min_height_cm is None
-                and price.max_height_cm_exclusive is None
-            ]
-            ticket_price_vnd = (
-                verified_ticket_prices[0].price_vnd if len(verified_ticket_prices) == 1 else None
+            adult_rule = adult_ticket_rule(
+                tuple(
+                    price
+                    for price in normalized_ticket_prices
+                    if price.price_status == "verified" and price.traveler_group is not None
+                )
             )
+            ticket_price_vnd = adult_rule.price_vnd if adult_rule is not None else None
             price_status = (
                 "verified"
                 if any(price.price_status == "verified" for price in normalized_ticket_prices)
-                else (
-                    "source_listed"
-                    if summary.ticket_prices
-                    or summary.price_range_vnd
-                    or summary.ticket_price_range_vnd
-                    else "unverified"
-                )
+                else "unverified"
             )
             hours_status = (
                 "verified"
                 if summary.opening_hours_status == "verified"
                 and resolved_sources[0].status == "approved"
-                else "source_listed"
-                if summary.opening_hours is not None
                 else "unverified"
             )
             display_source = next(
                 (source for source in resolved_sources if source.status == "approved"),
                 resolved_sources[0],
+            )
+            display_inventory_source = sources[display_source.source_id]
+            display_source = display_source.model_copy(
+                update={"license": display_inventory_source.get("license")}
             )
             normalized = summary.model_copy(
                 update={

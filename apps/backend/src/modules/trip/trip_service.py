@@ -128,6 +128,48 @@ class TripService:
             )
         return trip
 
+    async def confirm_itinerary(
+        self, user_id: str, trip_id: uuid.UUID, *, expected_version: int
+    ) -> TripStateModel:
+        """Atomically promote a valid planner draft to the confirmed trip state."""
+        trip = await self.get_trip(user_id, trip_id)
+        if trip.version != expected_version:
+            await self._session.rollback()
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip version conflict",
+            )
+        try:
+            state = TripState.model_validate(dict(trip.state_json or {}))
+        except ValidationError:
+            await self._session.rollback()
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip state is incompatible",
+            ) from None
+        if state.itinerary is None:
+            await self._session.rollback()
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip has no itinerary draft",
+            )
+        validation = state.itinerary.get("validation")
+        if not isinstance(validation, dict) or validation.get("status") == "invalid":
+            await self._session.rollback()
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Itinerary draft is invalid",
+            )
+        confirmed_state = state.model_copy(update={"itinerary_confirmation": "confirmed"})
+        return await self.update_trip_state(
+            user_id,
+            trip_id,
+            expected_version=expected_version,
+            state_json=confirmed_state.model_dump(mode="json"),
+            status="planned",
+            destination_id=trip.destination_id,
+        )
+
     async def list_trips(
         self, user_id: str, *, limit: int, destination_id: str | None = None
     ) -> Sequence[TripStateModel]:

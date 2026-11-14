@@ -20,10 +20,12 @@ pois:
     price_vnd: 80000
     source_id: src:da-lat:poi:001:operator
     price_status: verified
+    traveler_group: adult
   - label_vn: Trẻ em
     price_vnd: 50000
     source_id: src:da-lat:poi:001:operator
     price_status: verified
+    traveler_group: child
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Datanla,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
     is_primary: true
@@ -58,6 +60,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:002:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_railway_station_(44450860715).jpg
     is_primary: true
@@ -89,9 +92,9 @@ pois:
     price_vnd: 25000
     source_id: src:da-lat:poi:003:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
-  - url: 
-      https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
     is_primary: true
     source_id: src:da-lat:poi:003:image1
   avg_visit_minutes: 60
@@ -124,6 +127,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:004:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ho_Tuyen_Lam.jpg
     is_primary: true
@@ -155,6 +159,7 @@ pois:
     price_vnd: 20000
     source_id: src:da-lat:poi:005:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Than_Tho_lake.jpg
     is_primary: true
@@ -186,6 +191,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:006:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Phuoc_Pagoda.jpg
     is_primary: true
@@ -221,14 +227,21 @@ pois:
     price_vnd: 80000
     source_id: src:da-lat:poi:007:official
     price_status: verified
+    traveler_group: adult
+    min_height_cm: 140
   - label_vn: Người cao từ 1,2 m đến dưới 1,4 m
     price_vnd: 30000
     source_id: src:da-lat:poi:007:official
     price_status: verified
+    traveler_group: child
+    min_height_cm: 120
+    max_height_cm_exclusive: 140
   - label_vn: Người dưới 1,2 m
     price_vnd: 0
     source_id: src:da-lat:poi:007:official
     price_status: verified
+    traveler_group: child
+    max_height_cm_exclusive: 120
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/HangNgaCrazyHouse1.jpg
     is_primary: true
@@ -239,10 +252,6 @@ pois:
   - photography
   - art
   verified_at: '2026-11-14'
-  visit_duration_range_minutes:
-    min: 60
-    max: 90
-    source_id: src:da-lat:poi:007:visit-guide
 - poi_id: da-lat:poi:008
   destination_id: da-lat
   name_vi: Chợ Đà Lạt
@@ -273,6 +282,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:008:market-price
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da-Lat-market.jpg
     is_primary: true
@@ -283,10 +293,6 @@ pois:
   - street_food
   - shopping
   verified_at: '2026-11-14'
-  visit_duration_range_minutes:
-    min: 60
-    max: 120
-    source_id: src:da-lat:poi:008:market-price
 - poi_id: da-lat:poi:009
   destination_id: da-lat
   name_vi: Hồ Xuân Hương
@@ -311,6 +317,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:009:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da_Lat_-_Xuan_Huong_Lake.jpg
     is_primary: true
@@ -342,6 +349,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:010:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Son_Pagoda_16.JPG
     is_primary: true
@@ -373,10 +381,12 @@ pois:
     price_vnd: 50000
     source_id: src:da-lat:poi:011:operator
     price_status: verified
+    traveler_group: adult
   - label_vn: Trẻ em
     price_vnd: 25000
     source_id: src:da-lat:poi:011:operator
     price_status: verified
+    traveler_group: child
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Lang_Biang_mountain_in_Da_Lat_Vietnam_-_panoramio.jpg
     is_primary: true
@@ -411,6 +421,7 @@ pois:
     price_vnd: 250000
     source_id: src:da-lat:poi:012:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/The_Valley_of_Love_in_Dalat,_Vietnam.jpg
     is_primary: true
@@ -441,11 +452,6 @@ pois:
   opening_hours: Mo-Su 07:00-17:30
   opening_hours_status: verified
   ticket_prices: null
-  ticket_price_range_vnd:
-    min: 20000
-    max: 40000
-    source_id: src:da-lat:poi:013:tourism-portal
-    price_status: verified
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Palace_I,_06.jpg
     is_primary: true
@@ -474,11 +480,6 @@ pois:
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
   ticket_prices: null
-  ticket_price_range_vnd:
-    min: 20000
-    max: 30000
-    source_id: src:da-lat:dalatvn:dinh-ii-guesthouse
-    price_status: verified
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_2.jpg
     is_primary: true
@@ -514,6 +515,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:015:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Cathedral_of_Da_Lat.jpg
     is_primary: true
@@ -545,6 +547,7 @@ pois:
     price_vnd: 20000
     source_id: src:da-lat:poi:016:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Cam_Ly.jpg
     is_primary: true
@@ -576,6 +579,7 @@ pois:
     price_vnd: 0
     source_id: src:da-lat:poi:017:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Prenn.JPG
     is_primary: true
@@ -607,6 +611,7 @@ pois:
     price_vnd: 10000
     source_id: src:da-lat:poi:018:tourism-portal
     price_status: verified
+    traveler_group: all
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Pongour_waterfall_Da_Lat_2023.jpg
     is_primary: true
@@ -638,7 +643,8 @@ pois:
     price_vnd: 60000
     source_id: src:da-lat:poi:019:tourism-portal-price
     price_status: verified
-  images: []
+    traveler_group: all
+  images: null
   avg_visit_minutes: 90
   tags:
   - culture
@@ -666,31 +672,36 @@ pois:
     price_vnd: 275000
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: adult
   - label_vn: Trẻ em cao 100–140 cm
     price_vnd: 190000
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: child
     min_height_cm: 100
     max_height_cm_exclusive: 140
   - label_vn: Người cao tuổi trên 65 tuổi
     price_vnd: 190000
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: null
   - label_vn: Chư Tôn Đức Tăng Ni
     price_vnd: 0
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: null
   - label_vn: Người khuyết tật bẩm sinh hoặc vĩnh viễn
     price_vnd: 0
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: null
   - label_vn: Trẻ em dưới 100 cm
     price_vnd: 0
     source_id: src:da-lat:poi:020:official-price
     price_status: verified
+    traveler_group: child
     max_height_cm_exclusive: 100
-  last_entry_time: '18:00'
-  images: []
+  images: null
   avg_visit_minutes: null
   tags:
   - culture
@@ -710,8 +721,8 @@ pois:
     license: null
   opening_hours: Mo-Su 16:00-21:00
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -719,12 +730,6 @@ pois:
   - local_food
   - dinner
   verified_at: '2026-11-14'
-  price_range_vnd:
-    min: 25000
-    max: 40000
-    unit: per_person
-    source_id: src:da-lat:poi:021:tourism-portal
-    price_status: source_listed
 - poi_id: da-lat:poi:022
   destination_id: da-lat
   name_vi: Bánh ướt lòng gà LONG
@@ -741,20 +746,14 @@ pois:
     license: null
   opening_hours: Mo-Su 06:30-18:00
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
   - local_food
   - street_food
   verified_at: '2026-11-14'
-  price_range_vnd:
-    min: 40000
-    max: 50000
-    unit: per_serving
-    source_id: src:da-lat:poi:022:recent-local-guide
-    price_status: source_listed
 - poi_id: da-lat:poi:023
   destination_id: da-lat
   name_vi: Cơm chay Thanh Đạm
@@ -768,20 +767,14 @@ pois:
     license: null
   opening_hours: Mo-Su 08:00-21:00
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
   - vegetarian
   - local_food
   verified_at: '2026-11-14'
-  price_range_vnd:
-    min: 15000
-    max: 25000
-    unit: per_person
-    source_id: src:da-lat:poi:023:tourism-portal
-    price_status: source_listed
 - poi_id: da-lat:poi:024
   destination_id: da-lat
   name_vi: Vcafe
@@ -795,8 +788,8 @@ pois:
     license: null
   opening_hours: Mo-Su 06:30-22:30
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -815,24 +808,17 @@ pois:
     url: https://vietnamkb.com/directory/da-lat/restaurants/indiagate-indian-restaurant
     license: null
   - source_id: src:da-lat:poi:025:tripadvisor-listing
-    url: 
-      https://www.tripadvisor.com/Restaurant_Review-g293922-d21045379-Reviews-IndiaGate_Indian_Restaurant-Da_Lat_Lam_Dong_Province.html
+    url: https://www.tripadvisor.com/Restaurant_Review-g293922-d21045379-Reviews-IndiaGate_Indian_Restaurant-Da_Lat_Lam_Dong_Province.html
     license: null
   opening_hours: Mo-Tu,Th-Su 10:00-22:00; We 15:30-22:00
   opening_hours_status: verified
-  ticket_prices: []
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - restaurant
   - indian_food
   verified_at: '2026-11-14'
-  price_range_vnd:
-    min: 100000
-    max: 200000
-    unit: per_person
-    source_id: src:da-lat:poi:025:business-listing
-    price_status: source_listed
 - poi_id: da-lat:poi:026
   destination_id: da-lat
   name_vi: Ana Mandara Villas
@@ -849,9 +835,7 @@ pois:
     license: Public domain (author release)
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
     is_primary: true
@@ -881,9 +865,7 @@ pois:
     license: Public domain (author release)
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
     is_primary: true
@@ -894,7 +876,6 @@ pois:
   - hotel
   - heritage
   verified_at: '2026-11-14'
-  reception_hours: Mo-Su 00:00-23:59
 - poi_id: da-lat:poi:028
   destination_id: da-lat
   name_vi: Dalat Edensee Lake Resort & Spa
@@ -908,10 +889,8 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -937,9 +916,7 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
+  ticket_prices: null
   images:
   - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
     is_primary: true
@@ -950,7 +927,6 @@ pois:
   - hotel
   - luxury
   verified_at: '2026-11-14'
-  reception_hours: Mo-Su 00:00-23:59
 - poi_id: da-lat:poi:030
   destination_id: da-lat
   name_vi: Binh An Village
@@ -970,14 +946,11 @@ pois:
     license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: []
-  check_in_time: '14:00'
-  check_out_time: '12:00'
-  images: []
+  ticket_prices: null
+  images: null
   avg_visit_minutes: null
   tags:
   - accommodation
   - resort
   - lake
   verified_at: '2026-11-14'
-  reception_hours: Mo-Su 00:00-23:59

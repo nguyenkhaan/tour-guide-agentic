@@ -32,13 +32,13 @@ class PoiSummary(ToolPayload):
     category: str
 
     opening_hours: str | None
-    opening_hours_status: Literal["verified", "source_listed", "unverified"]
+    opening_hours_status: Literal["verified", "unverified"]
 
     ticket_price_vnd: int | None = Field(
         ge=0,
         strict=True,
     )
-    price_status: Literal["verified", "source_listed", "unverified"]
+    price_status: Literal["verified", "unverified"]
 
     source_urls: tuple[DestinationPoiSource, ...]
     ticket_prices: tuple[DestinationTicketPriceRule, ...] = ()

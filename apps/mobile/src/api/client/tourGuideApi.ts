@@ -26,8 +26,14 @@ export type DayWeatherDTO = components["schemas"]["DayWeatherDTO"];
 export type DestinationWeatherResponse = components["schemas"]["DestinationWeatherResponse"];
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
-export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type ClarificationQuestion = components["schemas"]["ClarificationQuestion"];
+export type ClarificationAnswer = components["schemas"]["ClarificationAnswer"];
+type GeneratedTripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type TripProfileResponse = Omit<GeneratedTripProfileResponse, "clarification_questions"> & {
+  clarification_questions?: Array<ClarificationQuestion | string>;
+};
 export type TripResponse = components["schemas"]["TripResponse"];
+export type ConfirmItineraryRequest = components["schemas"]["ConfirmItineraryRequest"];
 export type TripListResponse = components["schemas"]["TripListResponse"];
 export type CreateTripSuggestionsRequest = components["schemas"]["CreateTripSuggestionsRequest"];
 export type TripSuggestionsResponse = components["schemas"]["TripSuggestionsResponse"];
@@ -73,6 +79,7 @@ export type TourGuideApi = {
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
+  confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
   startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
@@ -107,6 +114,7 @@ export type TripApi = Pick<
       | "startItineraryRun"
       | "getItineraryRunStatus"
       | "cancelItineraryRun"
+      | "confirmItinerary"
     >
   >;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;
@@ -240,6 +248,14 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryResponse;
+    },
+    async confirmItinerary(tripId: string, expectedVersion: number): Promise<TripResponse> {
+      const response = await client.POST("/api/trips/{trip_id}/itinerary/confirm", {
+        params: { path: { trip_id: tripId } },
+        body: { expected_version: expectedVersion }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripResponse;
     },
     async startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse> {
       const response = await client.POST("/api/trips/{trip_id}/itinerary/runs", {

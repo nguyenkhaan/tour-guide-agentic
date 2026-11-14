@@ -306,7 +306,30 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
         )
         self.assertEqual(poi["ticket_prices"][0]["min_height_cm"], 140)
         self.assertEqual(poi["ticket_prices"][1]["max_height_cm_exclusive"], 140)
-        self.assertIsNone(poi["ticket_price_vnd"])
+        self.assertEqual(poi["ticket_prices"][0]["traveler_group"], "adult")
+        self.assertEqual(poi["ticket_price_vnd"], 1_050_000)
+
+    def test_registry_exposes_verified_all_traveler_fare(self) -> None:
+        registry = DestinationRegistry(self.root)
+
+        poi = next(
+            item for item in registry.list_pois("da-lat") if item["poi_id"] == "da-lat:poi:002"
+        )
+
+        self.assertEqual(poi["ticket_prices"][0]["traveler_group"], "all")
+        self.assertEqual(poi["ticket_price_vnd"], 0)
+        self.assertEqual(poi["price_status"], "verified")
+
+    def test_registry_resolves_source_license_from_inventory(self) -> None:
+        registry = DestinationRegistry(self.root)
+
+        poi = next(
+            item for item in registry.list_pois("da-lat") if item["poi_id"] == "da-lat:poi:001"
+        )
+
+        self.assertEqual(
+            poi["license"], "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+        )
 
     def test_list_pois_rejects_unknown_or_disabled_destination(self) -> None:
         manifest_path = self.root / "destinations/da-lat/manifest.yaml"

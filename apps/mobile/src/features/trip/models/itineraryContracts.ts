@@ -16,7 +16,7 @@ export type DestinationSummary = components["schemas"]["DestinationSummary"];
 export type DestinationId = "da-lat" | "nha-trang";
 export type RuleSeverity = "error" | "warning";
 export type ValidationStatus = "valid" | "invalid" | "warning";
-export type VerificationStatus = "verified" | "source_listed" | "unverified";
+export type VerificationStatus = "verified" | "unverified";
 export type ToolAvailabilityStatus = "ok" | "cache_fallback" | "unavailable";
 
 export type ProgressStage =

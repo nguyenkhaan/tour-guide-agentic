@@ -255,7 +255,7 @@ def _open_issues(trip_state: TripState) -> list[str]:
     profile = trip_state.profile
     if profile is not None and profile.missing_info:
         items.append("Missing info: " + ", ".join(profile.missing_info))
-    items.extend(trip_state.clarification_questions)
+    items.extend(question.prompt for question in trip_state.clarification_questions)
     return items
 
 

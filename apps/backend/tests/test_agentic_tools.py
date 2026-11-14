@@ -81,8 +81,8 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
         search = PoiSearchTool(DestinationRegistry())
         result = await search(SearchPoiRequest(destination_id="da-lat", query="railway"))
         self.assertEqual([item.poi_id for item in result.items], ["da-lat:poi:002"])
-        self.assertIsNone(result.items[0].ticket_price_vnd)
-        self.assertEqual(result.items[0].price_status, "unverified")
+        self.assertEqual(result.items[0].ticket_price_vnd, 0)
+        self.assertEqual(result.items[0].price_status, "verified")
         for destination_id in ("da-lat", "nha-trang"):
             bounded = await search(SearchPoiRequest(destination_id=destination_id, limit=2))
             self.assertTrue(
