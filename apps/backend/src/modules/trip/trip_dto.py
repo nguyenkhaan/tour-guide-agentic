@@ -23,6 +23,12 @@ class ResolveTripAlertRequest(BaseModel):
     status: TripAlertClosingStatus
 
 
+class ConfirmItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+
+
 class TripResponse(BaseModel):
     """Trip metadata for mobile; never carries user_id or raw state_json."""
 
@@ -44,6 +50,7 @@ class TripResponse(BaseModel):
     validation: ValidationResult | None = None
     planner_rounds: int | None = None
     weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+    itinerary_confirmation: Literal["draft", "confirmed"] | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -69,6 +76,7 @@ class TripResponse(BaseModel):
         raw_val: Any = None
         planner_rounds: int | None = None
         weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+        itinerary_confirmation: Literal["draft", "confirmed"] | None = None
 
         if isinstance(itin_node, dict):
             if "itinerary" in itin_node:
@@ -81,6 +89,7 @@ class TripResponse(BaseModel):
                 raw_val = state_json.get("validation")
                 planner_rounds = state_json.get("planner_rounds")
                 weather_status = state_json.get("weather_status")
+        itinerary_confirmation = state_json.get("itinerary_confirmation")
 
         if not isinstance(planner_rounds, int):
             planner_rounds = None
@@ -90,6 +99,8 @@ class TripResponse(BaseModel):
             weather_status = {
                 str(k): v for k, v in weather_status.items() if v in ("available", "unavailable")
             }
+        if itinerary_confirmation not in ("draft", "confirmed"):
+            itinerary_confirmation = None
 
         itinerary_dto: ItineraryDTO | None = None
         if isinstance(raw_itin, dict):
@@ -134,6 +145,11 @@ class TripResponse(BaseModel):
                 "weather_status": (
                     weather_status if existing_weather_status is None else existing_weather_status
                 ),
+                "itinerary_confirmation": (
+                    itinerary_confirmation
+                    if getattr(data, "itinerary_confirmation", None) is None
+                    else getattr(data, "itinerary_confirmation")
+                ),
             }
         else:
             copied = dict(data)
@@ -142,6 +158,7 @@ class TripResponse(BaseModel):
             copied.setdefault("validation", validation_dto)
             copied.setdefault("planner_rounds", planner_rounds)
             copied.setdefault("weather_status", weather_status)
+            copied.setdefault("itinerary_confirmation", itinerary_confirmation)
             return copied
 
 

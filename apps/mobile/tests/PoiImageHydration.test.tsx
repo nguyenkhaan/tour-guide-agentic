@@ -38,6 +38,9 @@ function createSamplePoiCatalog(destinationId: "da-lat" | "nha-trang"): Destinat
         opening_hours_status: "verified",
         ticket_price_vnd: 120000,
         price_status: "verified",
+        source_urls: [],
+        ticket_prices: [],
+        images: [],
         avg_visit_minutes: 90,
         tags: ["waterfall"],
         source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla",
@@ -65,6 +68,9 @@ function createSamplePoiCatalog(destinationId: "da-lat" | "nha-trang"): Destinat
         opening_hours_status: "verified",
         ticket_price_vnd: 0,
         price_status: "verified",
+        source_urls: [],
+        ticket_prices: [],
+        images: [],
         avg_visit_minutes: 60,
         tags: ["heritage"],
         source_url: "https://vi.wikipedia.org/wiki/Ga_%C4%90%C3%A0_L%E1%BA%A1t",
@@ -290,5 +296,61 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
     fireEvent(sheetImage, "error", { nativeEvent: { error: "404" } });
     expect(sheetView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
     expect(sheetView.getAllByText("Tham quan")).toHaveLength(2);
+  });
+
+  it("renders unverified price without zero", () => {
+    const poi: PoiDisplayInfo = {
+      poi_id: "nha-trang:poi:003",
+      destination_id: "nha-trang",
+      name_vi: "VinWonders Nha Trang",
+      name_en: "VinWonders Nha Trang",
+      category: "sightseeing",
+      lat: 12.2189,
+      lon: 109.2436,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      ticket_price_vnd: null,
+      price_status: "unverified",
+      avg_visit_minutes: null,
+      tags: [],
+      source_url: "https://example.org/source",
+      license: "",
+      verified_at: "2026-11-14"
+    };
+
+    const view = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
+
+    expect(view.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(view.queryByText(/0 VNĐ/)).toBeNull();
+  });
+
+  it("renders each verified price tier without collapsing the table", () => {
+    const poi = {
+      poi_id: "nha-trang:poi:003",
+      destination_id: "nha-trang",
+      name_vi: "VinWonders Nha Trang",
+      name_en: "VinWonders Nha Trang",
+      category: "sightseeing",
+      lat: 12.2189,
+      lon: 109.2436,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      ticket_price_vnd: null,
+      price_status: "verified",
+      ticket_prices: [
+        { label_vn: "Người lớn", price_vnd: 1_050_000, price_status: "verified" },
+        { label_vn: "Trẻ em", price_vnd: 800_000, price_status: "verified" }
+      ],
+      avg_visit_minutes: null,
+      tags: [],
+      source_url: "https://example.org/source",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14"
+    } as unknown as PoiDisplayInfo;
+
+    const view = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
+
+    expect(view.getByText("Người lớn: 1.050.000 VNĐ")).toBeTruthy();
+    expect(view.getByText("Trẻ em: 800.000 VNĐ")).toBeTruthy();
   });
 });

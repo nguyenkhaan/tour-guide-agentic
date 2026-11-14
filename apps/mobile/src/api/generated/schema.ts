@@ -647,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/itinerary/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Itinerary */
+        post: operations["confirm_itinerary_api_trips__trip_id__itinerary_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/itinerary/runs": {
         parameters: {
             query?: never;
@@ -955,6 +972,41 @@ export interface components {
              */
             source_url: string;
         };
+        /** ClarificationAnswer */
+        ClarificationAnswer: {
+            /** Question Id */
+            question_id: string;
+            /** Value */
+            value: string | number | boolean | null;
+        };
+        /** ClarificationQuestion */
+        ClarificationQuestion: {
+            /**
+             * Answer Type
+             * @enum {string}
+             */
+            answer_type: "text" | "date" | "integer";
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "destination" | "dates" | "travelers" | "budget" | "child_height_cm" | "legacy";
+            /** Max Value */
+            max_value?: number | null;
+            /** Min Value */
+            min_value?: number | null;
+            /** Prompt */
+            prompt: string;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Traveler Index */
+            traveler_index?: number | null;
+        };
         /** ComponentHealth */
         ComponentHealth: {
             /** Latency Ms */
@@ -966,6 +1018,11 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** ConfirmItineraryRequest */
+        ConfirmItineraryRequest: {
+            /** Expected Version */
+            expected_version: number;
         };
         /** CreateAgentSessionRequest */
         CreateAgentSessionRequest: {
@@ -1039,6 +1096,8 @@ export interface components {
             request_text?: string | null;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
         };
@@ -1119,6 +1178,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["DestinationSummary"][];
         };
+        /** DestinationDurationRange */
+        DestinationDurationRange: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Source Id */
+            source_id: string;
+        };
+        /** DestinationMassSchedule */
+        DestinationMassSchedule: {
+            /** Source Id */
+            source_id: string;
+            /** Sunday */
+            sunday?: string[];
+            /** Weekday */
+            weekday?: string[];
+        };
         /** DestinationPoiCatalogResponse */
         DestinationPoiCatalogResponse: {
             bounds: components["schemas"]["DestinationBounds"];
@@ -1126,6 +1203,18 @@ export interface components {
             destination_id: string;
             /** Items */
             items: components["schemas"]["DestinationPoiSummary"][];
+        };
+        /** DestinationPoiImage */
+        DestinationPoiImage: {
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Source Id */
+            source_id: string;
+            /** Url */
+            url: string;
         };
         /** DestinationPoiImageSummary */
         DestinationPoiImageSummary: {
@@ -1152,34 +1241,70 @@ export interface components {
             /** Verified At */
             verified_at?: string | null;
         };
+        /** DestinationPoiSource */
+        DestinationPoiSource: {
+            /** License */
+            license?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Status
+             * @default needs_review
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** Url */
+            url: string;
+        };
         /** DestinationPoiSummary */
         DestinationPoiSummary: {
+            /** Access Status */
+            access_status?: string | null;
+            /** Access Status Source Id */
+            access_status_source_id?: string | null;
             /** Avg Visit Minutes */
             avg_visit_minutes?: number | null;
             /** Category */
             category: string;
+            /** Check In Time */
+            check_in_time?: string | null;
+            /** Check Out Time */
+            check_out_time?: string | null;
             /** Destination Id */
             destination_id: string;
+            /**
+             * Images
+             * @default []
+             */
+            images: components["schemas"]["DestinationPoiImage"][];
+            /** Last Entry Time */
+            last_entry_time?: string | null;
             /** Lat */
             lat: number;
             /** License */
-            license: string;
+            license?: string | null;
             /** Lon */
             lon: number;
+            mass_schedule?: components["schemas"]["DestinationMassSchedule"] | null;
             /** Name En */
             name_en: string;
             /** Name Vi */
             name_vi: string;
             /** Opening Hours */
             opening_hours?: string | null;
+            /** Opening Hours Scope */
+            opening_hours_scope?: string | null;
             /**
              * Opening Hours Status
              * @default unverified
              * @enum {string}
              */
             opening_hours_status: "verified" | "unverified";
+            /** Operating Rule Note */
+            operating_rule_note?: string | null;
             /** Poi Id */
             poi_id: string;
+            price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
             /**
              * Price Status
              * @default unverified
@@ -1187,14 +1312,47 @@ export interface components {
              */
             price_status: "verified" | "unverified";
             primary_image?: components["schemas"]["DestinationPoiImageSummary"] | null;
+            /** Reception Hours */
+            reception_hours?: string | null;
             /** Source Url */
-            source_url: string;
+            source_url?: string | null;
+            /** Source Urls */
+            source_urls: components["schemas"]["DestinationPoiSource"][];
             /** Tags */
             tags?: string[];
+            /** Ticket Price Note */
+            ticket_price_note?: string | null;
+            /** Ticket Price Note Source Id */
+            ticket_price_note_source_id?: string | null;
+            ticket_price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
+            /** Ticket Price Scope */
+            ticket_price_scope?: string | null;
             /** Ticket Price Vnd */
             ticket_price_vnd?: number | null;
+            /**
+             * Ticket Prices
+             * @default []
+             */
+            ticket_prices: components["schemas"]["DestinationTicketPriceRule"][];
             /** Verified At */
             verified_at: string;
+            visit_duration_range_minutes?: components["schemas"]["DestinationDurationRange"] | null;
+        };
+        /** DestinationPriceRange */
+        DestinationPriceRange: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "verified" | "unverified";
+            /** Source Id */
+            source_id: string;
+            /** Unit */
+            unit?: string | null;
         };
         /** DestinationRouteLegRequest */
         DestinationRouteLegRequest: {
@@ -1268,6 +1426,26 @@ export interface components {
             name_vi: string;
             /** Timezone */
             timezone: string;
+        };
+        /** DestinationTicketPriceRule */
+        DestinationTicketPriceRule: {
+            /** Label Vn */
+            label_vn: string;
+            /** Max Height Cm Exclusive */
+            max_height_cm_exclusive?: number | null;
+            /** Min Height Cm */
+            min_height_cm?: number | null;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "verified" | "unverified";
+            /** Price Vnd */
+            price_vnd: number;
+            /** Source Id */
+            source_id: string;
+            /** Traveler Group */
+            traveler_group?: ("adult" | "child" | "all") | null;
         };
         /** DestinationWeatherResponse */
         DestinationWeatherResponse: {
@@ -1886,6 +2064,8 @@ export interface components {
         Travelers: {
             /** Adults */
             adults: number;
+            /** Child Heights Cm */
+            child_heights_cm?: (number | null)[];
             /** Children */
             children?: number[];
             /** Mobility Notes */
@@ -1960,6 +2140,8 @@ export interface components {
             missing_info?: string[];
             /** Pace */
             pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Preferred Poi Ids */
+            preferred_poi_ids?: string[];
             /** Requested Destination */
             requested_destination?: string | null;
             /**
@@ -1984,6 +2166,8 @@ export interface components {
             interests?: ("history" | "food" | "nature" | "craft" | "nightlife" | "beach" | "photography" | "cafe" | "wellness" | "family")[];
             /** Pace */
             pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[];
             /** Start Date */
             start_date?: string | null;
             /** Transport */
@@ -1995,7 +2179,7 @@ export interface components {
             /** Agent Session Id */
             agent_session_id?: string | null;
             /** Clarification Questions */
-            clarification_questions?: string[];
+            clarification_questions?: components["schemas"]["ClarificationQuestion"][];
             /** Destination Id */
             destination_id?: string | null;
             profile: components["schemas"]["TripProfile"];
@@ -2039,6 +2223,8 @@ export interface components {
              */
             expires_at: string;
             itinerary?: components["schemas"]["ItineraryDTO"] | null;
+            /** Itinerary Confirmation */
+            itinerary_confirmation?: ("draft" | "confirmed") | null;
             /** Planner Rounds */
             planner_rounds?: number | null;
             /** Profile */
@@ -2165,6 +2351,8 @@ export interface components {
         UpdateTripProfileRequest: {
             /** Agent Session Id */
             agent_session_id?: string | null;
+            /** Clarification Answers */
+            clarification_answers?: components["schemas"]["ClarificationAnswer"][];
             /** Destination Id */
             destination_id: string | null;
             /** End Date */
@@ -2174,6 +2362,8 @@ export interface components {
             profile?: components["schemas"]["TripProfile"] | null;
             /** Request Text */
             request_text?: string | null;
+            /** Selected Poi Ids */
+            selected_poi_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
             /** Title */
@@ -5227,6 +5417,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_itinerary_api_trips__trip_id__itinerary_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripResponse"];
                 };
             };
             /** @description Bearer token is missing or invalid */

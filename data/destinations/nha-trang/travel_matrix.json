@@ -1,7 +1,7 @@
 {
   "destination_id": "nha-trang",
-  "data_version": "2026.11.12",
-  "generated_at": "2026-11-13T07:33:30.979294+00:00",
+  "data_version": "2026.11.14",
+  "generated_at": "2026-11-14T10:45:43Z",
   "routes": [
     {
       "destination_id": "nha-trang",
@@ -12,7 +12,7 @@
       "distance_m": 14179.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:00.129815+00:00",
+      "calculated_at": "2026-11-14T14:17:09.062880+00:00",
       "route_coordinates": [
         [
           12.26529,
@@ -633,7 +633,7 @@
       "distance_m": 2214.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:02.354705+00:00",
+      "calculated_at": "2026-11-14T14:17:11.917235+00:00",
       "route_coordinates": [
         [
           12.26529,
@@ -902,7 +902,7 @@
       "distance_m": 3328.0,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:06.746262+00:00",
+      "calculated_at": "2026-11-14T14:17:18.640168+00:00",
       "route_coordinates": [
         [
           12.26529,
@@ -1275,7 +1275,7 @@
       "distance_m": 14179.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:08.999272+00:00",
+      "calculated_at": "2026-11-14T14:17:21.668243+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -1896,7 +1896,7 @@
       "distance_m": 15233.0,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:11.243685+00:00",
+      "calculated_at": "2026-11-14T14:17:25.329531+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -2617,7 +2617,7 @@
       "distance_m": 12724.9,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:15.614873+00:00",
+      "calculated_at": "2026-11-14T14:17:31.878597+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -3210,7 +3210,7 @@
       "distance_m": 2214.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:17.907345+00:00",
+      "calculated_at": "2026-11-14T14:17:34.659777+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -3479,7 +3479,7 @@
       "distance_m": 15233.0,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:20.107486+00:00",
+      "calculated_at": "2026-11-14T14:17:37.675999+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -4200,7 +4200,7 @@
       "distance_m": 4414.5,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:24.769188+00:00",
+      "calculated_at": "2026-11-14T14:17:45.159672+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -4577,7 +4577,7 @@
       "distance_m": 3328.0,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:36.293376+00:00",
+      "calculated_at": "2026-11-14T14:17:58.793028+00:00",
       "route_coordinates": [
         [
           12.24746,
@@ -4950,7 +4950,7 @@
       "distance_m": 12724.9,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:38.593335+00:00",
+      "calculated_at": "2026-11-14T14:18:01.389772+00:00",
       "route_coordinates": [
         [
           12.24746,
@@ -5543,7 +5543,7 @@
       "distance_m": 4414.5,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/foot-walking",
-      "calculated_at": "2026-11-13T07:32:40.947761+00:00",
+      "calculated_at": "2026-11-14T14:18:04.100663+00:00",
       "route_coordinates": [
         [
           12.24746,
@@ -5920,7 +5920,7 @@
       "distance_m": 14579.2,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:32:45.554675+00:00",
+      "calculated_at": "2026-11-14T14:18:09.736832+00:00",
       "route_coordinates": [
         [
           12.26558,
@@ -6861,7 +6861,7 @@
       "distance_m": 2664.5,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:32:47.912590+00:00",
+      "calculated_at": "2026-11-14T14:18:12.749501+00:00",
       "route_coordinates": [
         [
           12.26558,
@@ -7122,7 +7122,7 @@
       "distance_m": 2860.6,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:32:52.337296+00:00",
+      "calculated_at": "2026-11-14T14:18:18.032603+00:00",
       "route_coordinates": [
         [
           12.26558,
@@ -7375,7 +7375,7 @@
       "distance_m": 14712.3,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:32:54.523273+00:00",
+      "calculated_at": "2026-11-14T14:18:20.730005+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -8212,7 +8212,7 @@
       "distance_m": 14875.6,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:32:56.718691+00:00",
+      "calculated_at": "2026-11-14T14:18:24.428559+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -8909,7 +8909,7 @@
       "distance_m": 12360.9,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:01.258238+00:00",
+      "calculated_at": "2026-11-14T14:18:31.372235+00:00",
       "route_coordinates": [
         [
           12.18158,
@@ -9546,7 +9546,7 @@
       "distance_m": 1694.8,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:03.460516+00:00",
+      "calculated_at": "2026-11-14T14:18:35.087855+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -9735,7 +9735,7 @@
       "distance_m": 15356.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:05.646828+00:00",
+      "calculated_at": "2026-11-14T14:18:37.825393+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -10684,7 +10684,7 @@
       "distance_m": 4471.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:10.234821+00:00",
+      "calculated_at": "2026-11-14T14:18:43.259110+00:00",
       "route_coordinates": [
         [
           12.27183,
@@ -11101,7 +11101,7 @@
       "distance_m": 3114.4,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:22.009802+00:00",
+      "calculated_at": "2026-11-14T14:18:57.486516+00:00",
       "route_coordinates": [
         [
           12.24746,
@@ -11430,7 +11430,7 @@
       "distance_m": 12159.1,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:24.364873+00:00",
+      "calculated_at": "2026-11-14T14:19:00.189816+00:00",
       "route_coordinates": [
         [
           12.24746,
@@ -12187,7 +12187,7 @@
       "distance_m": 4358.5,
       "source": "openrouteservice",
       "source_url": "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
-      "calculated_at": "2026-11-13T07:33:26.568673+00:00",
+      "calculated_at": "2026-11-14T14:19:02.840483+00:00",
       "route_coordinates": [
         [
           12.24746,

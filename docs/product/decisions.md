@@ -205,16 +205,43 @@ Ngày 12/11/2026 nhóm chốt cách nối FE/BE cho luồng chính UC-01 → UC-
 
 1. Giữ wizard TRIP-01 → TRIP-04, không làm màn chat.
 2. `POST /api/trips` nhận `profile_input` có cấu trúc và/hoặc `request_text` (ít nhất một). Trường cấu trúc thắng chữ tự do khi cùng một trường; server (không phải client) tính `route`/`missing_info`, kể cả khi `PATCH .../profile` gửi `profile`.
-3. Cập nhật theo yêu cầu ngày 13/11/2026: luồng wizard luôn đi qua TRIP-03. Profile chưa đủ dữ kiện hiển thị tối đa ba `clarification_questions` và gửi câu trả lời qua `PATCH /api/trips/{trip_id}/profile`; khi `route=plan`, màn hình gọi `POST /api/trips/{trip_id}/suggestions` với version hiện tại và hiển thị các POI thật có nguồn. Chọn POI là mong muốn tùy chọn, gửi bằng lời tự nhiên qua PATCH, không tự biến thành ràng buộc cứng hoặc lịch trình đã xác nhận. Cho tiếp tục TRIP-04 mà không chọn POI; trạng thái unsupported/tạm tắt/conflict phải được xử lý rõ.
+3. Cập nhật theo yêu cầu ngày 13/11/2026: luồng wizard luôn đi qua TRIP-03. Profile chưa đủ dữ kiện hiển thị tối đa ba `clarification_questions` và gửi câu trả lời qua `PATCH /api/trips/{trip_id}/profile`; khi `route=plan`, màn hình gọi `POST /api/trips/{trip_id}/suggestions` với version hiện tại và hiển thị các POI thật có nguồn. Chọn POI là mong muốn tùy chọn, gửi bằng `selected_poi_ids` đã được backend kiểm tra theo destination, không ghép tên POI vào lời tự do, không tự biến thành ràng buộc cứng hoặc lịch trình đã xác nhận. Cho tiếp tục TRIP-04 mà không chọn POI; trạng thái unsupported/tạm tắt/conflict phải được xử lý rõ.
 4. `POST /api/trips/{trip_id}/itinerary` chạy đồng bộ lệnh `plan` của graph `trip` (planner `load_skill → gather_facts → draft_itinerary → enrich_slots → validate_draft`), tối đa 4 vòng; hết vòng trả bản ít lỗi nhất kèm violation, không gắn nhãn hợp lệ. Song song hỗ trợ luồng chạy bất đồng bộ kèm polling tiến trình thật: `POST /api/trips/{trip_id}/itinerary/runs`, `GET /api/trips/{trip_id}/itinerary/runs/{run_id}`, `POST /api/trips/{trip_id}/itinerary/runs/{run_id}/cancel` (ADR `docs/adr/20261113-planning-map-weather-progress.md`).
 5. Tool `get_travel_time` ưu tiên Google Routes API khi có `GOOGLE_MAPS_API_KEY`, fallback sang `travel_matrix.json` và openrouteservice (`ORS_API_KEY`). Lỗi/thiếu key → chặng `travel_status="unverified"`, `travel_minutes_from_prev=null`, `travel_distance_m_from_prev=null`; không dùng khoảng cách đường chim bay. `SlotDTO.travel_distance_m_from_prev` lưu quãng đường cho mọi chế độ di chuyển đã xác minh.
-6. Giờ mở cửa, giá vé lấy từ dữ liệu POI, không từ model; thiếu thì `null` + `unverified`. Có trẻ em thì chi phí vé để `null` vì giá vé trẻ em chưa có nguồn.
+6. Giờ mở cửa, giá vé lấy từ dữ liệu POI, không từ model; thiếu thì `null` + `unverified`. Giá vé cho đoàn có trẻ em tính theo D-24.
 7. Thời tiết ngoài khoảng dự báo (hôm nay → +15 ngày) → `unavailable`, vẫn lập lịch.
 8. Mobile dùng timeout 600 000 ms cho lời gọi agent (`POST/PATCH /api/trips…`, `POST …/itinerary`); request khác giữ 10 giây.
 9. Màn kết quả tạm in JSON phản hồi planner; màn chi tiết/bản đồ thuộc PS2.1.5.
 10. Màn chờ lập lịch có nút "Hủy": mobile huỷ request, server phát hiện client ngắt kết nối và huỷ task planner (không lưu gì), người dùng quay lại TRIP-04 để sửa hồ sơ.
 
 Hệ quả: TRIP-03 dùng câu hỏi và gợi ý POI từ API thật, không hard-code địa điểm; kết quả gợi ý được giữ trong phiên theo `trip_id`/`profile_version`. Một request lập lịch có thể kéo dài vài phút; Nha Trang hiện có ít POI có giờ/giá nên lịch trình chứa nhiều mục chưa xác minh cho tới khi bổ sung dữ liệu có nguồn.
+
+## D-22 — Structured clarification, planner draft và confirm bằng OCC
+
+Ngày 14/11/2026 nhóm chốt contract cho Feature 2:
+
+1. Câu hỏi làm rõ dùng `ClarificationQuestion` có `question_id`, `field`, `answer_type`, giới hạn và `traveler_index`; tối đa ba câu mỗi lượt. `question_id` được namespace theo `trip_id`, nên câu trả lời cũ hoặc của trip khác bị từ chối.
+2. `Travelers.child_heights_cm` dùng danh sách rỗng cho state cũ hoặc danh sách cùng số trẻ, với giá trị chưa biết là `null`. Backend chỉ phát hành câu hỏi chiều cao khi POI đã chọn có rule giá `verified` và có ngưỡng chiều cao rõ ràng; merge chiều cao là code deterministic, không giao cho model.
+3. `TripProfile.preferred_poi_ids` và `selected_poi_ids` phải được kiểm tra tồn tại trong `DestinationRegistry` của đúng destination trước khi lưu.
+4. Planner luôn lưu kết quả vào `state_json.itinerary` với trạng thái `draft` và tăng version. Chỉ `POST /api/trips/{trip_id}/itinerary/confirm` với `expected_version` hiện tại và validation không `invalid` mới chuyển itinerary thành `confirmed` và trip thành `planned` bằng một compare-and-swap.
+5. Không thêm bảng hoặc migration; câu hỏi, lựa chọn POI, chiều cao, itinerary draft/confirmed vẫn nằm trong JSONB và các response DTO được kiểm soát, có default để đọc state cũ.
+
+## D-23 — Trạng thái xác minh POI chỉ có `verified`/`unverified`
+
+Ngày 14/11/2026 nhóm bỏ trạng thái trung gian `source_listed`. `opening_hours_status`, `price_status` của POI và của từng rule `ticket_prices`, cùng trạng thái báo giá vé, chỉ nhận `verified` hoặc `unverified`. `DestinationRegistry` chỉ giữ `verified` khi dữ liệu POI ghi `verified` và nguồn tương ứng trong `data/sources/inventory.yaml` có `status: approved`; mọi trường hợp khác (nguồn chưa duyệt, chỉ có khoảng giá, thiếu dữ liệu) trả `unverified`. Planner, validator và mobile xử lý `unverified` như hiện tại: không cộng vào tổng chi phí và hiển thị là chưa xác minh.
+
+## D-24 — Nhóm khách trong bảng giá vé POI
+
+Ngày 14/11/2026 nhóm chốt cấu trúc một rule trong `ticket_prices` của `pois.yaml`: `label_vn`, `price_vnd`, `source_id`, `price_status`, `traveler_group` và tùy chọn `min_height_cm`/`max_height_cm_exclusive`. `ticket_prices`, `images`, `tags` là mảng hoặc `null`, không dùng `[]` hay `""` cho dữ liệu thiếu.
+
+`traveler_group` khai báo tường minh nhóm khách mà giá áp dụng: `all` (một giá cho mọi người), `adult`, `child`, hoặc `null` cho nhóm ưu đãi cần điều kiện mà hồ sơ chuyến đi không ghi nhận (người cao tuổi, học sinh/sinh viên, tu sĩ, người khuyết tật, miễn phí có điều kiện, giới hạn theo tuổi). Code không suy nhóm khách từ nhãn.
+
+`quote_ticket_price` chỉ dùng rule `verified`, nguồn `approved` và `traveler_group` khác `null`:
+1. Người lớn: đúng một rule `adult` (được phép có ngưỡng chiều cao tối thiểu), nếu không có rule `adult` thì đúng một rule `all`; nhiều gói cùng nhóm là mơ hồ → `unverified`.
+2. Trẻ em khi bảng giá không chia theo chiều cao: đúng một rule `child`, nếu không có thì đúng một rule `all`; chỉ có giá người lớn → `unverified`, không lấy giá người lớn cho trẻ.
+3. Bảng giá có ngưỡng chiều cao: thiếu chiều cao → `needs_clarification` (D-22); mỗi trẻ phải khớp đúng một rule có ngưỡng chiều cao (kể cả rule `adult` từ 140 cm), không khớp → `unverified`.
+
+`DestinationRegistry` lấy `ticket_price_vnd` từ cùng rule người lớn ở mục 1, nên tool `search_poi`/`get_poi` và planner nhìn thấy cùng một giá.
 
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 

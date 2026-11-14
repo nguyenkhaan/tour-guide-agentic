@@ -86,8 +86,8 @@ it("saves POI choices and opens the summary without requesting suggestions for t
   expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
   await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
-  expect(api.updateTripProfile).toHaveBeenCalledWith(trip.trip_id, expect.objectContaining({ expected_version: 2, request_text: expect.stringContaining("Hồ Tuyền Lâm") }));
-  expect(api.updateTripProfile.mock.calls[0][1].request_text).toContain("không bắt buộc");
+  expect(api.updateTripProfile).toHaveBeenCalledWith(trip.trip_id, expect.objectContaining({ expected_version: 2, selected_poi_ids: ["da-lat:poi:004"] }));
+  expect(api.updateTripProfile.mock.calls[0][1]).not.toHaveProperty("request_text");
   expect(api.updateTripProfile.mock.calls[0][1]).not.toHaveProperty("start_date");
   expect(api.updateTripProfile).toHaveBeenCalledTimes(1);
   expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);

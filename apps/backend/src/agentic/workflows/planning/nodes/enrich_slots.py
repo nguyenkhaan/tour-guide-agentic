@@ -22,6 +22,7 @@ from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
 from src.api.dtos.itinerary import DayPlanDTO, DayWeatherDTO, ItineraryDTO, SlotDTO, TravelMode
 from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
+from src.services.poi_pricing import quote_ticket_price
 
 NODE_NAME = "enrich_slots"
 OUTDOOR_TAGS = frozenset(
@@ -50,16 +51,11 @@ def to_local_time(value: time, zone: ZoneInfo, on: date) -> time:
 
 
 def _cost(poi: PoiSummary, profile: TripProfile) -> tuple[int | None, bool]:
-    """Group ticket cost only when the adult price is verified and nobody needs a child fare."""
     travelers = profile.travelers
-    if (
-        poi.price_status != "verified"
-        or poi.ticket_price_vnd is None
-        or travelers is None
-        or travelers.children
-    ):
+    if travelers is None:
         return None, False
-    return poi.ticket_price_vnd * travelers.adults, True
+    quote = quote_ticket_price(poi, travelers)
+    return (quote.total_vnd, quote.status == "verified" and quote.total_vnd is not None)
 
 
 ROUTING_OUTAGE_CODES = frozenset({"timeout", "unavailable", "permission_denied"})
@@ -175,7 +171,9 @@ def create_enrich_slots_node(
                     hours_status = "verified"
                 else:
                     hours_value = poi.opening_hours
-                    hours_status = poi.opening_hours_status
+                    hours_status = (
+                        "verified" if poi.opening_hours_status == "verified" else "unverified"
+                    )
                 slots.append(
                     SlotDTO(
                         slot_id=f"d{draft_day.day_number}-s{len(slots) + 1}",

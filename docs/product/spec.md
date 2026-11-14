@@ -36,6 +36,12 @@ Mỗi năng lực được mobile sử dụng phải có endpoint FastAPI thật
 6. Người dùng xem/sửa/xóa sở thích đã lưu. Dữ liệu nhạy cảm chỉ được lưu sau khi đồng ý.
 7. Nếu dùng mock booking, bước xác nhận cuối cùng chỉ chạy với `approval_id` hợp lệ, kèm giá, chính sách hủy và ngân sách còn lại.
 
+### 3.1. Hồ sơ và vòng đời lịch trình
+
+Các câu hỏi thiếu dữ kiện được trả về dưới dạng `ClarificationQuestion` có ID gắn với trip, kiểu input và giới hạn; mobile gửi `ClarificationAnswer` cùng `expected_version`. Chiều cao trẻ chỉ được hỏi khi POI đã chọn có rule giá đã xác minh yêu cầu ngưỡng chiều cao. POI được chọn truyền bằng `selected_poi_ids` và backend kiểm tra namespace/destination.
+
+Planner lưu itinerary hợp lệ hoặc có cảnh báo dưới dạng `draft`; trạng thái trip chỉ chuyển sang `planned` sau `POST /api/trips/{trip_id}/itinerary/confirm` với version hiện tại. Mobile có thể đọc lại itinerary đã xác nhận từ `GET /api/trips/{trip_id}` sau khi xóa cache phiên.
+
 ## 4. Công nghệ và lệnh chạy
 
 Nền tảng UI: React Native với TypeScript, scaffold bằng Expo; Bun 1.3.14 là JavaScript runtime/package manager và dùng `bun.lock` (Node.js `N/A`). Backend: Python 3.12 + FastAPI, Pydantic DTO và SQLAlchemy async. Request/response dùng DTO; các bảng lưu trữ dùng database model. Service/workflow nhận `AsyncSession` từ `get_db()` theo từng request và truy vấn trực tiếp; session được đóng sau request. FastAPI tự quản lý account/session, phát và xác thực JWT; Supabase chỉ là PostgreSQL managed, không dùng Supabase Auth. Model sinh văn bản: lớp LangChain multi-provider trong FastAPI, provider/model/key chỉ cấu hình qua `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`; RAG dùng Gemini Embedding 2 (768 chiều) và Qdrant Cloud Free qua API. Trip state, memory và trace dùng Supabase Postgres Free, chỉ FastAPI truy cập. Weather dùng Open-Meteo; routing dùng openrouteservice Standard qua `api.heigit.org`. Không chạy model, embedding, vector store hay database local/tự host trong phạm vi dự án.

@@ -31,6 +31,18 @@ from src.services.destination_registry import DestinationRegistry
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def test_matrix_builder_uses_all_current_destination_pois(self) -> None:
+        destinations = DestinationRegistry()
+
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination=destination_id):
+                try:
+                    poi_ids = matrix_builder._matrix_poi_ids(destinations, destination_id)
+                except AttributeError as error:
+                    self.fail(f"matrix builder has no current-catalog selector: {error}")
+                self.assertEqual(len(poi_ids), 30)
+                self.assertEqual({poi_id.split(":", 2)[0] for poi_id in poi_ids}, {destination_id})
+
     async def test_every_checked_in_matrix_route_is_readable_and_sourced(self):
         destinations = DestinationRegistry()
         for destination_id in ("da-lat", "nha-trang"):
@@ -192,14 +204,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             raise ToolError("unavailable", "openrouteservice")
 
         with TemporaryDirectory() as directory:
-            root = Path(directory)
-            seed_path = root / "data" / "ps1.2.5-seed.yaml"
-            seed_path.parent.mkdir()
-            seed_path.write_text(
-                yaml.safe_dump({"destinations": {"da-lat": {"pois": [from_id, to_id]}}}),
-                encoding="utf-8",
-            )
-            matrix_path = root / "matrix.json"
+            matrix_path = Path(directory) / "matrix.json"
             matrix_path.write_text(
                 json.dumps(
                     {
@@ -219,7 +224,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             with (
                 patch.object(destinations, "data_path", side_effect=path_for),
                 patch.object(matrix_builder, "DestinationRegistry", return_value=destinations),
-                patch.object(matrix_builder, "REPOSITORY_ROOT", root),
+                patch.object(matrix_builder, "_matrix_poi_ids", return_value=(from_id, to_id)),
                 patch.object(matrix_builder, "ORS_API_KEY", "synthetic-test-key"),
                 patch.object(matrix_builder.asyncio, "sleep", new=unittest.mock.AsyncMock()),
                 patch.object(TravelTimeTool, "__call__", new=synthetic_provider),
@@ -318,9 +323,9 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         destinations = DestinationRegistry()
         poi = await GetPoiTool(destinations)("da-lat", "da-lat:poi:002")
         self.assertEqual(poi.poi_id, "da-lat:poi:002")
-        self.assertIsNone(poi.ticket_price_vnd)
+        self.assertEqual((poi.ticket_price_vnd, poi.price_status), (0, "verified"))
         hours = await GetOpeningHoursTool(destinations)("da-lat", poi.poi_id, date(2026, 11, 12))
-        self.assertEqual((hours.opening_hours, hours.status), (None, "unverified"))
+        self.assertEqual((hours.opening_hours, hours.status), ("Mo-Su 07:00-17:30", "verified"))
         for tool in (GetPoiTool(destinations), GetOpeningHoursTool(destinations)):
             with self.assertRaises(ToolError) as error:
                 if isinstance(tool, GetOpeningHoursTool):

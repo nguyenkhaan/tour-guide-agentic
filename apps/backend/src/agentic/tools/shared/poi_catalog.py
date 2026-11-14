@@ -29,12 +29,10 @@ class PoiRecord(PoiSummary):
 
 def read_pois(destinations: DestinationRegistry, destination_id: str) -> tuple[PoiRecord, ...]:
     try:
-        path = destinations.data_path(destination_id, "poi_path")
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        records = document["pois"]
-        if not isinstance(records, list):
-            raise ValueError("Invalid POI dataset")
-        items = tuple(PoiRecord.model_validate(record) for record in records)
+        items = tuple(
+            PoiRecord.model_validate({field: record.get(field) for field in PoiRecord.model_fields})
+            for record in destinations.list_pois(destination_id)
+        )
         ids = [item.poi_id for item in items]
         if len(ids) != len(set(ids)) or any(
             item.destination_id != destination_id

@@ -55,6 +55,15 @@ export const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 14
   },
+  saveSection: {
+    gap: 8,
+    paddingVertical: 8
+  },
+  saveNotice: {
+    color: tokens.color.muted,
+    fontSize: 13,
+    lineHeight: 19
+  },
   inlineMapSection: {
     width: "100%",
     gap: 8

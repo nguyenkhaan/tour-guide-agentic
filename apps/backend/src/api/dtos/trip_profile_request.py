@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.trip_profile import (
     MAX_TRIP_DAYS,
+    ClarificationAnswer,
     NonEmptyStr,
     TripLanguage,
     TripProfile,
@@ -35,6 +36,7 @@ class CreateTripProfileRequest(BaseModel):
     agent_session_id: UUID | None = None
     start_date: date | None = None
     end_date: date | None = None
+    selected_poi_ids: list[NonEmptyStr] | None = Field(default=None, max_length=20)
 
     @field_validator("request_text", "requested_destination")
     @classmethod
@@ -72,6 +74,8 @@ class UpdateTripProfileRequest(BaseModel):
     agent_session_id: UUID | None = None
     start_date: date | None = None
     end_date: date | None = None
+    clarification_answers: list[ClarificationAnswer] = Field(default_factory=list, max_length=3)
+    selected_poi_ids: list[NonEmptyStr] | None = Field(default=None, max_length=20)
 
     @field_validator("request_text", "title")
     @classmethod
@@ -87,6 +91,11 @@ class UpdateTripProfileRequest(BaseModel):
             raise ValueError(
                 "Selected dates apply to request_text updates, not direct profile updates"
             )
-        if self.request_text is None and self.profile is None:
+        if (
+            self.request_text is None
+            and self.profile is None
+            and not self.clarification_answers
+            and self.selected_poi_ids is None
+        ):
             raise ValueError("At least one of request_text or profile must be provided")
         return self

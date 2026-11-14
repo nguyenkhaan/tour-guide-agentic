@@ -5,7 +5,12 @@ from typing import Literal
 from pydantic import Field, HttpUrl
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import DestinationId
+from src.api.dtos.destination import (
+    DestinationId,
+    DestinationPoiSource,
+    DestinationPriceRange,
+    DestinationTicketPriceRule,
+)
 
 
 class SearchPoiArguments(ToolPayload):
@@ -27,19 +32,18 @@ class PoiSummary(ToolPayload):
     category: str
 
     opening_hours: str | None
-    opening_hours_status: Literal[
-        "verified",
-        "unverified",
-    ]
+    opening_hours_status: Literal["verified", "unverified"]
 
     ticket_price_vnd: int | None = Field(
         ge=0,
         strict=True,
     )
-    price_status: Literal[
-        "verified",
-        "unverified",
-    ]
+    price_status: Literal["verified", "unverified"]
+
+    source_urls: tuple[DestinationPoiSource, ...]
+    ticket_prices: tuple[DestinationTicketPriceRule, ...] = ()
+    price_range_vnd: DestinationPriceRange | None = None
+    ticket_price_range_vnd: DestinationPriceRange | None = None
 
     avg_visit_minutes: int | None = Field(
         ge=1,
@@ -48,7 +52,7 @@ class PoiSummary(ToolPayload):
 
     tags: tuple[str, ...]
     source_url: HttpUrl
-    license: str = Field(min_length=1)
+    license: str | None = None
     verified_at: date | None
 
 

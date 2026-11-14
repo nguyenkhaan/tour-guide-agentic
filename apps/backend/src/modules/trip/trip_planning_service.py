@@ -200,7 +200,8 @@ def _build_stored_state(
                 },
                 "itinerary": planning.itinerary.model_dump(mode="json"),
                 "validation": planning.validation.model_dump(mode="json"),
-            }
+            },
+            "itinerary_confirmation": "draft",
         }
     )
 
@@ -348,8 +349,7 @@ class TripPlanningService:
                 "round": review.review_rounds_completed,
             },
         )
-        is_invalid = planning.validation.status == "invalid"
-        plan_status: Literal["draft", "planned"] = "draft" if is_invalid else "planned"
+        plan_status: Literal["draft", "planned"] = "draft"
         try:
             updated = await self._trips.update_trip_state(
                 user_id,
@@ -481,8 +481,7 @@ class TripPlanningService:
             status="success",
             metadata={"operation": "persist_itinerary", "decision": planning.validation.status},
         )
-        is_invalid = planning.validation.status == "invalid"
-        plan_status: Literal["draft", "planned"] = "draft" if is_invalid else "planned"
+        plan_status: Literal["draft", "planned"] = "draft"
 
         try:
             new_version = await self._persist_completed_run(

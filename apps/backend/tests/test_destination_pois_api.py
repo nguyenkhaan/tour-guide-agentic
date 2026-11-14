@@ -243,6 +243,14 @@ class DestinationPoiDtoTests(unittest.TestCase):
             category="sightseeing",
             lat=11.9028,
             lon=108.4489,
+            source_urls=[
+                {
+                    "source_id": "src:da-lat:poi:001:source",
+                    "url": "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla",
+                    "license": "CC BY-SA 4.0",
+                    "status": "approved",
+                }
+            ],
             source_url="https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla",
             license="CC BY-SA 4.0",
             verified_at="2026-11-01",
@@ -284,6 +292,45 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
                     self.assertIn("license", poi)
                     self.assertIn("verified_at", poi)
 
+    def test_registry_accepts_new_poi_shape(self) -> None:
+        registry = DestinationRegistry(self.root)
+
+        poi = next(
+            item
+            for item in registry.list_pois("nha-trang")
+            if item["poi_id"] == "nha-trang:poi:003"
+        )
+
+        self.assertEqual(
+            poi["source_urls"][0]["source_id"], "src:nha-trang:poi:003:official-hours-prices"
+        )
+        self.assertEqual(poi["ticket_prices"][0]["min_height_cm"], 140)
+        self.assertEqual(poi["ticket_prices"][1]["max_height_cm_exclusive"], 140)
+        self.assertEqual(poi["ticket_prices"][0]["traveler_group"], "adult")
+        self.assertEqual(poi["ticket_price_vnd"], 1_050_000)
+
+    def test_registry_exposes_verified_all_traveler_fare(self) -> None:
+        registry = DestinationRegistry(self.root)
+
+        poi = next(
+            item for item in registry.list_pois("da-lat") if item["poi_id"] == "da-lat:poi:002"
+        )
+
+        self.assertEqual(poi["ticket_prices"][0]["traveler_group"], "all")
+        self.assertEqual(poi["ticket_price_vnd"], 0)
+        self.assertEqual(poi["price_status"], "verified")
+
+    def test_registry_resolves_source_license_from_inventory(self) -> None:
+        registry = DestinationRegistry(self.root)
+
+        poi = next(
+            item for item in registry.list_pois("da-lat") if item["poi_id"] == "da-lat:poi:001"
+        )
+
+        self.assertEqual(
+            poi["license"], "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+        )
+
     def test_list_pois_rejects_unknown_or_disabled_destination(self) -> None:
         manifest_path = self.root / "destinations/da-lat/manifest.yaml"
         manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
@@ -324,7 +371,9 @@ class DestinationPoisApiTests(unittest.TestCase):
         app.dependency_overrides[get_destination_registry] = lambda: self.registry
         app.dependency_overrides[get_db] = _get_fake_db
 
-    def test_catalog_endpoint_returns_30_pois_with_unverified_fallback_when_no_images(self) -> None:
+    def test_catalog_endpoint_returns_30_pois_with_source_safe_images_when_no_db_images(
+        self,
+    ) -> None:
         session = _InMemoryPoiImageSession([])
         self._override_session(session)
 
@@ -338,8 +387,32 @@ class DestinationPoisApiTests(unittest.TestCase):
                 for item in catalog.items:
                     self.assertEqual(item.destination_id, destination_id)
                     if item.primary_image is not None:
-                        self.assertEqual(item.primary_image.image_status, "unverified")
-                        self.assertIsNone(item.primary_image.image_url)
+                        if item.primary_image.image_status == "verified":
+                            self.assertIsNotNone(item.primary_image.image_url)
+                        else:
+                            self.assertIsNone(item.primary_image.image_url)
+
+    def test_null_license_image_url_is_not_exposed(self) -> None:
+        poi_path = self.root / "destinations" / "nha-trang" / "pois.yaml"
+        document = yaml.safe_load(poi_path.read_text(encoding="utf-8"))
+        source = next(
+            item
+            for item in document["pois"][0]["source_urls"]
+            if item["source_id"].endswith(":image1")
+        )
+        source["license"] = None
+        poi_path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
+        self.registry = DestinationRegistry(self.root)
+        self._override_session(_InMemoryPoiImageSession([]))
+
+        response = self.client.get("/api/destinations/nha-trang/pois")
+
+        self.assertEqual(response.status_code, 200)
+        poi = next(
+            item for item in response.json()["items"] if item["poi_id"] == "nha-trang:poi:001"
+        )
+        self.assertEqual(poi["primary_image"]["image_status"], "unverified")
+        self.assertIsNone(poi["primary_image"]["image_url"])
 
     def test_catalog_endpoint_serves_verified_primary_image_and_never_surfaces_unverified_urls(
         self,
@@ -445,8 +518,10 @@ class DestinationPoisApiTests(unittest.TestCase):
         for non_verified_id in ("da-lat:poi:002", "da-lat:poi:003"):
             item = by_id[non_verified_id]
             if item.primary_image is not None:
-                self.assertNotEqual(item.primary_image.image_status, "verified")
-                self.assertIsNone(item.primary_image.image_url)
+                self.assertNotEqual(
+                    item.primary_image.image_url,
+                    "https://upload.wikimedia.org/wikipedia/commons/e/e1/Datanla.jpg",
+                )
 
         poi_004 = by_id["da-lat:poi:004"]
         self.assertIsNotNone(poi_004.primary_image)
@@ -487,8 +562,10 @@ class DestinationPoisApiTests(unittest.TestCase):
 
         poi_005 = by_id["da-lat:poi:005"]
         if poi_005.primary_image is not None:
-            self.assertEqual(poi_005.primary_image.image_status, "unverified")
-            self.assertIsNone(poi_005.primary_image.image_url)
+            self.assertNotEqual(
+                poi_005.primary_image.image_url,
+                "https://commons.wikimedia.org/leaked.jpg",
+            )
 
         self.assertGreaterEqual(len(session.executed_statements), 1)
         stmt = session.executed_statements[-1]

@@ -26,6 +26,9 @@ class ExtractedTravelers(BaseModel):
 
     adults: int | None = Field(default=None, ge=0, strict=True)
     children: list[Annotated[int, Field(ge=0, le=17, strict=True)]] = Field(default_factory=list)
+    child_heights_cm: list[Annotated[int, Field(ge=30, le=250, strict=True)] | None] = Field(
+        default_factory=list
+    )
     mobility_notes: str | None = None
 
     @field_validator("mobility_notes")
@@ -51,6 +54,7 @@ class TripProfileExtraction(BaseModel):
     transport: TransportMode | None = None
     language: TripLanguage | None = None
     hard_constraints: list[NonEmptyStr] = Field(default_factory=list)
+    preferred_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
 
     @field_validator("requested_destination")
     @classmethod

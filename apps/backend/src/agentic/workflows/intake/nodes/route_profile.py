@@ -31,6 +31,7 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
             "pace",
             "transport",
             "language",
+            "preferred_poi_ids",
         ):
             if values[key] is None:
                 values[key] = old[key]
@@ -41,6 +42,10 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
         for key in ("interests", "hard_constraints"):
             if not values[key]:
                 values[key] = old[key]
+        if values.get("travelers") and not values["travelers"].get("child_heights_cm"):
+            values["travelers"]["child_heights_cm"] = (old.get("travelers") or {}).get(
+                "child_heights_cm", []
+            )
     if (
         selected is not None
         and requested is None
@@ -70,6 +75,8 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
                 travelers["mobility_notes"] = extracted_notes
             values["travelers"] = travelers
         values["interests"] = list(dict.fromkeys([*structured.interests, *values["interests"]]))
+        if structured.selected_poi_ids:
+            values["preferred_poi_ids"] = list(structured.selected_poi_ids)
     return TripProfileExtraction.model_validate(values)
 
 
