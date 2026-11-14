@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
 
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.privacy import sanitize_replan_instruction
 from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.app import app
 from src.modules.trip import trip_dto
@@ -21,6 +22,24 @@ from tests.test_itinerary_validator import _make_weather
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 PLANNING = "src.modules.trip.trip_planning_service"
+
+
+class ReplanSanitizerTests(unittest.TestCase):
+    def test_only_unambiguous_positive_preferences_cross_provider_boundary(self):
+        self.assertEqual(
+            sanitize_replan_instruction("Ưu tiên nhiều điểm trong nhà"),
+            "Apply only these server-approved preferences: indoor.",
+        )
+        for instruction in (
+            "Avoid indoor stops",
+            "Không đi trong nhà",
+            "I want more walking",
+            "đừng chọn điểm rẻ",
+        ):
+            self.assertEqual(
+                sanitize_replan_instruction(instruction),
+                "Apply only verified destination facts and keep the current itinerary structure.",
+            )
 
 
 def saved_state():
@@ -189,27 +208,48 @@ class ItineraryEditServiceTests(unittest.IsolatedAsyncioTestCase):
                     slot = self.state["itinerary"]["itinerary"]["days"][0]["slots"][0]
                     slot.update(opening_hours=hours, opening_hours_status="unverified")
                     original = copy.deepcopy(self.state)
-                    response = await self.edit(kind="reschedule", start_time="10:00", end_time=end_time)
+                    response = await self.edit(
+                        kind="reschedule", start_time="10:00", end_time=end_time
+                    )
                     self.assertFalse(response.applied)
                     self.assertEqual(response.version, 5)
                     self.assertEqual(response.validation.status, "invalid")
-                    self.assertIn("invalid_time_window", [v.rule for v in response.validation.violations])
+                    self.assertIn(
+                        "invalid_time_window", [v.rule for v in response.validation.violations]
+                    )
                     self.service.update_trip_state.assert_not_called()
                     self.assertEqual(self.state, original)
 
     async def test_semantic_edit_updates_weather_status_to_match_refreshed_forecast(self):
         for available in (False, True):
             with self.subTest(available=available):
-                self.state["itinerary"]["weather_status"] = {"2026-12-01": "unavailable" if available else "available"}
+                self.state["itinerary"]["weather_status"] = {
+                    "2026-12-01": "unavailable" if available else "available"
+                }
                 forecast = _make_weather(day_date=date(2026, 12, 1))
-                with (patch("src.modules.trip.trip_service.is_within_forecast_window", return_value=available),
-                      patch("src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
-                            AsyncMock(return_value=forecast))):
-                    response = await self.edit(kind="reschedule", start_time="10:00", end_time="11:00")
+                with (
+                    patch(
+                        "src.modules.trip.trip_service.is_within_forecast_window",
+                        return_value=available,
+                    ),
+                    patch(
+                        "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+                        AsyncMock(return_value=forecast),
+                    ),
+                ):
+                    response = await self.edit(
+                        kind="reschedule", start_time="10:00", end_time="11:00"
+                    )
                 self.assertTrue(response.applied)
                 stored = self.service.update_trip_state.call_args.kwargs["state_json"]["itinerary"]
-                self.assertEqual(stored["weather_status"], {"2026-12-01": "available" if available else "unavailable"})
-                self.assertEqual(stored["itinerary"]["days"][0]["weather"]["status"], "available" if available else "unavailable")
+                self.assertEqual(
+                    stored["weather_status"],
+                    {"2026-12-01": "available" if available else "unavailable"},
+                )
+                self.assertEqual(
+                    stored["itinerary"]["days"][0]["weather"]["status"],
+                    "available" if available else "unavailable",
+                )
 
     async def test_rejects_completed_slot_and_stale_version(self):
         for changes in ({"expected_version": 4}, {}):
@@ -368,8 +408,10 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
         feedback = str(planner.plan.call_args.kwargs["feedback"])
         self.assertNotIn("hen suyễn", feedback.lower())
         self.assertNotIn("nguyễn văn a", feedback.lower())
-        self.assertEqual(planner.plan.call_args.kwargs["feedback"],
-                         ["Apply only these server-approved preferences: indoor."])
+        self.assertEqual(
+            planner.plan.call_args.kwargs["feedback"],
+            ["Apply only these server-approved preferences: indoor."],
+        )
 
     async def test_replan_tool_failure_keeps_confirmed_itinerary(self):
         log = []

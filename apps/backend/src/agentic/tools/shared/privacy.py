@@ -8,19 +8,46 @@ PII_PATTERNS = (
 )
 
 REPLAN_INTENT_PATTERNS = (
-    ("indoor", re.compile(r"\b(?:indoor|inside|trong\s+nhà|mưa|rain)\b", re.IGNORECASE)),
-    ("outdoor", re.compile(r"\b(?:outdoor|ngoài\s+trời)\b", re.IGNORECASE)),
+    ("indoor", re.compile(r"\b(?:indoor|inside|trong\s+nhà)\b", re.IGNORECASE)),
+    ("outdoor", re.compile(r"\b(?:outdoor|outside|ngoài\s+trời)\b", re.IGNORECASE)),
     (
         "reduce travel",
-        re.compile(r"\b(?:travel|di\s+chuyển|route|walking|đi\s+bộ|gần\s+nhau)\b", re.IGNORECASE),
+        re.compile(
+            r"(?:\b(?:reduce|less|minimi[sz]e|shorter)\s+(?:travel|walking|driving|transit)\b|"
+            r"\b(?:giảm|ít|hạn chế)\s+(?:di\s+chuyển|đi\s+bộ)\b|"
+            r"\b(?:nearby|close\s+together)\b|\bgần\s+nhau\b)",
+            re.IGNORECASE,
+        ),
     ),
     (
         "budget",
-        re.compile(r"\b(?:budget|ngân\s+sách|cheap|rẻ|tiết\s+kiệm|chi\s+phí)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:budget|cheap|low[- ]cost|affordable|ngân\s+sách|rẻ|tiết\s+kiệm)\b",
+            re.IGNORECASE,
+        ),
     ),
-    ("relaxed pace", re.compile(r"\b(?:relaxed|thong\s+thả|chậm|slow)\b", re.IGNORECASE)),
-    ("packed pace", re.compile(r"\b(?:packed|nhanh|nhiều\s+điểm|busy)\b", re.IGNORECASE)),
-    ("family friendly", re.compile(r"\b(?:family|gia\s+đình|trẻ\s+em|children)\b", re.IGNORECASE)),
+    (
+        "relaxed pace",
+        re.compile(r"\b(?:relaxed|leisurely|slow|thong\s+thả|chậm)\b", re.IGNORECASE),
+    ),
+    (
+        "packed pace",
+        re.compile(
+            r"\b(?:packed|busy|fast)\s*(?:pace|schedule|itinerary)?\b|\blịch\s+dày\b|\bđi\s+nhanh\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "family friendly",
+        re.compile(
+            r"\b(?:family(?:[- ]friendly)?|children|kids|gia\s+đình|trẻ\s+em)\b", re.IGNORECASE
+        ),
+    ),
+)
+
+REPLAN_NEGATION_PATTERN = re.compile(
+    r"\b(?:avoid|no|not|never|without|don't|do\s+not|không|ko|đừng|tránh|né)\b",
+    re.IGNORECASE,
 )
 
 
@@ -39,6 +66,8 @@ def sanitize_replan_instruction(message: str) -> str:
     Only the small allowlisted intent labels below cross that boundary.
     """
 
+    if REPLAN_NEGATION_PATTERN.search(message):
+        return "Apply only verified destination facts and keep the current itinerary structure."
     intents = [label for label, pattern in REPLAN_INTENT_PATTERNS if pattern.search(message)]
     if not intents:
         return "Apply only verified destination facts and keep the current itinerary structure."
