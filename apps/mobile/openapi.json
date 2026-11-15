@@ -29,6 +29,78 @@
         "title": "AccessTokenResponse",
         "type": "object"
       },
+      "AddSlotItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "day_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "add_slot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "poi_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "kind",
+          "day_number",
+          "poi_id",
+          "start_time",
+          "end_time"
+        ],
+        "title": "AddSlotItineraryRequest",
+        "type": "object"
+      },
       "AgentSessionPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -534,6 +606,35 @@
           "answer_type"
         ],
         "title": "ClarificationQuestion",
+        "type": "object"
+      },
+      "CompletedSlotsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Completed Slot Ids",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "version",
+          "completed_slot_ids"
+        ],
+        "title": "CompletedSlotsResponse",
         "type": "object"
       },
       "ComponentHealth": {
@@ -3280,6 +3381,34 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RemoveSlotItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "remove_slot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind"
+        ],
+        "title": "RemoveSlotItineraryRequest",
+        "type": "object"
+      },
       "ReplacePoiItineraryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3335,6 +3464,22 @@
             ],
             "title": "Instruction"
           },
+          "must_exclude_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Must Exclude Poi Ids",
+            "type": "array"
+          },
+          "must_include_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Include Poi Ids",
+            "type": "array"
+          },
           "preferences": {
             "items": {
               "enum": [
@@ -3351,6 +3496,16 @@
             },
             "maxItems": 8,
             "title": "Preferences",
+            "type": "array"
+          },
+          "target_days": {
+            "items": {
+              "maximum": 5.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "title": "Target Days",
             "type": "array"
           }
         },
@@ -4772,6 +4927,33 @@
           }
         },
         "title": "UpdateAgentSessionRequest",
+        "type": "object"
+      },
+      "UpdateCompletedSlotsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "default": true,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id"
+        ],
+        "title": "UpdateCompletedSlotsRequest",
         "type": "object"
       },
       "UpdatePlaceReviewRequest": {
@@ -9315,6 +9497,104 @@
         ]
       }
     },
+    "/api/trips/{trip_id}/completed-slots": {
+      "post": {
+        "operationId": "update_completed_slots_api_trips__trip_id__completed_slots_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompletedSlotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletedSlotsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Completed Slots",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/trips/{trip_id}/itinerary": {
       "patch": {
         "operationId": "patch_itinerary_api_trips__trip_id__itinerary_patch",
@@ -9336,7 +9616,9 @@
               "schema": {
                 "discriminator": {
                   "mapping": {
+                    "add_slot": "#/components/schemas/AddSlotItineraryRequest",
                     "note": "#/components/schemas/NoteItineraryRequest",
+                    "remove_slot": "#/components/schemas/RemoveSlotItineraryRequest",
                     "replace_poi": "#/components/schemas/ReplacePoiItineraryRequest",
                     "reschedule": "#/components/schemas/RescheduleItineraryRequest"
                   },
@@ -9351,6 +9633,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/RescheduleItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AddSlotItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemoveSlotItineraryRequest"
                   }
                 ],
                 "title": "Payload"

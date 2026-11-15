@@ -25,18 +25,24 @@ def _context(actor: str = "planner") -> AuthenticatedRunContext:
 class SkillRegistryTests(unittest.TestCase):
     def test_only_reviewed_declarative_skill_is_loaded(self) -> None:
         contracts = SkillRegistry().check_all()
-        self.assertEqual([contract.name for contract in contracts], ["itinerary-planning"])
         self.assertEqual(
-            contracts[0].allowed_tools,
-            (
-                "search_poi",
-                "get_poi",
-                "get_opening_hours",
-                "check_restricted_area",
-                "get_weather_forecast",
-                "get_travel_time",
-            ),
+            [contract.name for contract in contracts],
+            ["itinerary-adjustment", "itinerary-planning"],
         )
+        expected_tools = (
+            "search_poi",
+            "get_poi",
+            "get_opening_hours",
+            "check_restricted_area",
+            "get_weather_forecast",
+            "get_travel_time",
+            "get_user_preferences",
+            "get_trip_context",
+            "validate_itinerary_candidate",
+            "retrieve_knowledge",
+        )
+        for contract in contracts:
+            self.assertEqual(contract.allowed_tools, expected_tools)
         for name in ("other", "../itinerary-planning", "/tmp/skill"):
             with self.subTest(name=name), self.assertRaises(ToolError) as raised:
                 SkillRegistry().load(name)
@@ -76,7 +82,7 @@ class SkillRunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[0].node, "prepare_facts")
         self.assertEqual(events[0].event_id, seen_parent[0])
         self.assertEqual(events[0].payload.skill_name, "itinerary-planning")
-        self.assertEqual(events[0].payload.skill_version, "1.1.0")
+        self.assertEqual(events[0].payload.skill_version, "1.2.0")
 
     async def test_denied_skill_is_recorded_as_guardrail(self) -> None:
         cases = (

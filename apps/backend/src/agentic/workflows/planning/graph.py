@@ -9,6 +9,7 @@ from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
@@ -31,7 +32,13 @@ from src.agentic.workflows.planning.nodes.draft_itinerary import create_draft_it
 from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slots_node
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
-from src.api.dtos.itinerary import ItineraryProgressEvent, ProgressStage, ProgressStatus
+from src.api.dtos.itinerary import (
+    DayPlanDTO,
+    ItineraryProgressEvent,
+    ProgressStage,
+    ProgressStatus,
+    SlotDTO,
+)
 from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
 
@@ -95,6 +102,12 @@ class PlannerAgent:
         feedback: list[str] | None = None,
         previous_draft: PlannerDraft | None = None,
         facts: PlanningFacts | None = None,
+        user_preferences: UserPreferenceSnapshot | None = None,
+        target_days: tuple[int, ...] = (),
+        must_include_poi_ids: tuple[str, ...] = (),
+        must_exclude_poi_ids: tuple[str, ...] = (),
+        preserved_days: dict[int, DayPlanDTO] | None = None,
+        locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
     ) -> PlanningResult:
         if (
             profile.route != "plan"
@@ -110,6 +123,18 @@ class PlannerAgent:
                 "feedback": feedback or [],
                 "draft": previous_draft,
             }
+            if user_preferences is not None:
+                initial_state["user_preferences"] = user_preferences
+            if target_days:
+                initial_state["target_days"] = tuple(target_days)
+            if must_include_poi_ids:
+                initial_state["must_include_poi_ids"] = tuple(must_include_poi_ids)
+            if must_exclude_poi_ids:
+                initial_state["must_exclude_poi_ids"] = tuple(must_exclude_poi_ids)
+            if preserved_days:
+                initial_state["preserved_days"] = dict(preserved_days)
+            if locked_slots:
+                initial_state["locked_slots"] = dict(locked_slots)
             if facts is not None:
                 initial_state.update(
                     {

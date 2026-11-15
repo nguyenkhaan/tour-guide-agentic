@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.planning import PlanningState
@@ -53,6 +54,7 @@ def create_gather_facts_node(
                 "weather_status": state.get("weather_status") or {},
                 "daily_weather": state.get("daily_weather") or {},
                 "skill_version": state.get("skill_version") or "reused",
+                "user_preferences": state.get("user_preferences"),
             }
         contract = await skills.require(SKILL_NAME, node=NODE_NAME)
         dates = trip_dates(state)
@@ -62,6 +64,10 @@ def create_gather_facts_node(
             if destinations is not None and profile.destination_id
             else "Asia/Ho_Chi_Minh"
         )
+        initial_prefs: UserPreferenceSnapshot | None = state.get("user_preferences")
+        preferred_poi_ids = tuple(profile.preferred_poi_ids or ())
+        must_include = tuple(state.get("must_include_poi_ids") or ())
+        must_exclude = set(state.get("must_exclude_poi_ids") or ())
 
         async def operation(
             skill_event_id: UUID,
@@ -72,6 +78,7 @@ def create_gather_facts_node(
             dict[date, WeatherForecastOutput],
             dict[date, WeatherStatus],
             dict[date, DayWeatherDTO],
+            UserPreferenceSnapshot | None,
         ]:
             limiter = asyncio.Semaphore(FACT_CALL_CONCURRENCY)
 
@@ -79,7 +86,47 @@ def create_gather_facts_node(
                 async with limiter:
                     return await call()
 
+            user_prefs = initial_prefs
+            if user_prefs is None:
+                try:
+                    available_tools = {t.name for t in tools.for_context(runtime.context)}
+                except ToolError:
+                    available_tools = set()
+                if "get_user_preferences" in available_tools:
+                    try:
+                        user_prefs = UserPreferenceSnapshot.model_validate(
+                            await invoke_tool(
+                                runtime,
+                                tools,
+                                "get_user_preferences",
+                                {},
+                                node=NODE_NAME,
+                                parent_event_id=skill_event_id,
+                            )
+                        )
+                    except ToolError:
+                        user_prefs = None
+
             poi_items: list[PoiSummary] = []
+            for priority_poi_id in (*must_include, *preferred_poi_ids):
+                if priority_poi_id in must_exclude:
+                    continue
+                if any(existing.poi_id == priority_poi_id for existing in poi_items):
+                    continue
+                try:
+                    item = PoiSummary.model_validate(
+                        await invoke_tool(
+                            runtime,
+                            tools,
+                            "get_poi",
+                            {"poi_id": priority_poi_id},
+                            node=NODE_NAME,
+                            parent_event_id=skill_event_id,
+                        )
+                    )
+                    poi_items.append(item)
+                except ToolError:
+                    pass
             if profile.interests:
                 for interest in profile.interests:
                     try:
@@ -113,6 +160,8 @@ def create_gather_facts_node(
                 for item in broad_poi.items:
                     if not any(existing.poi_id == item.poi_id for existing in poi_items):
                         poi_items.append(item)
+
+            poi_items = [item for item in poi_items if item.poi_id not in must_exclude]
 
             async def inspect_candidate(item: PoiSummary) -> tuple[PoiSummary, str | None] | None:
                 is_restricted = False
@@ -173,6 +222,25 @@ def create_gather_facts_node(
                 opening_hours_by_poi[item.poi_id] = hours
                 updated_candidates.append(item)
 
+            visited_set = set(user_prefs.visited_poi_ids) if user_prefs is not None else set()
+            dietary_tokens = (
+                {tag.lower() for tag in user_prefs.dietary_tags}
+                if user_prefs is not None
+                else set()
+            )
+            must_include_set = set(must_include)
+            preferred_set = set(preferred_poi_ids)
+
+            def _rank_key(poi: PoiSummary) -> tuple[int, int, int, int]:
+                in_must = 0 if poi.poi_id in must_include_set else 1
+                in_pref = 0 if poi.poi_id in preferred_set else 1
+                in_visited = 1 if poi.poi_id in visited_set else 0
+                poi_tags_lower = {tag.lower() for tag in poi.tags}
+                has_dietary = 0 if (dietary_tokens and (poi_tags_lower & dietary_tokens)) else 1
+                return (in_must, in_pref, in_visited, has_dietary)
+
+            updated_candidates.sort(key=_rank_key)
+
             async def fetch_weather(
                 day: date,
             ) -> tuple[date, WeatherForecastOutput | None, WeatherStatus, DayWeatherDTO]:
@@ -216,6 +284,7 @@ def create_gather_facts_node(
                 weather,
                 status,
                 daily_weather,
+                user_prefs,
             )
 
         (
@@ -225,6 +294,7 @@ def create_gather_facts_node(
             weather,
             status,
             daily_weather,
+            user_prefs,
         ) = await skills.run(contract, operation, node=NODE_NAME)
         # Travel legs fetched later in enrich_slots are traced as children of this skill call.
         return {
@@ -234,6 +304,7 @@ def create_gather_facts_node(
             "weather": weather,
             "weather_status": status,
             "daily_weather": daily_weather,
+            "user_preferences": user_prefs,
         }
 
     return gather_facts

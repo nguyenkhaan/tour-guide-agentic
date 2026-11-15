@@ -20,6 +20,7 @@ from src.modules.trip.trip_dependency import (
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
+    CompletedSlotsResponse,
     ConfirmItineraryRequest,
     PatchItineraryRequest,
     PatchItineraryResponse,
@@ -31,6 +32,7 @@ from src.modules.trip.trip_dto import (
     TripListResponse,
     TripResponse,
     TripSummaryResponse,
+    UpdateCompletedSlotsRequest,
 )
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -213,6 +215,20 @@ async def confirm_itinerary(
         current_user.user_id, trip_id, expected_version=payload.expected_version
     )
     return TripResponse.model_validate(trip)
+
+
+@router.post(
+    "/{trip_id}/completed-slots",
+    response_model=CompletedSlotsResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def update_completed_slots(
+    trip_id: UUID,
+    payload: UpdateCompletedSlotsRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> CompletedSlotsResponse:
+    return await service.update_completed_slots(current_user.user_id, trip_id, payload)
 
 
 @router.post(

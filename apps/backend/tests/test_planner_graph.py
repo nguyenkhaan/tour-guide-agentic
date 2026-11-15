@@ -198,7 +198,7 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         second = result.itinerary.days[0].slots[1]
         self.assertEqual((second.travel_minutes_from_prev, second.travel_mode), (15, "driving-car"))
         self.assertNotEqual(result.validation.status, "invalid")
-        self.assertEqual(result.skill_version, "1.1.0")
+        self.assertEqual(result.skill_version, "1.2.0")
         self.assertIn("skill_call", {event.event_type for event in events})
 
     async def test_travel_legs_are_children_of_the_skill_call(self) -> None:

@@ -1,0 +1,73 @@
+{
+  "name": "itinerary-adjustment",
+  "version": "1.0.0",
+  "description": "Safely plan targeted day-level itinerary adjustments while preserving locked completed slots and untouched days.",
+  "when_to_use": "An existing itinerary requires scoped replanning over specific target days or must_include/must_exclude POI adjustments.",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target_days": {
+        "type": "array",
+        "items": {"type": "integer", "minimum": 1}
+      }
+    },
+    "required": ["target_days"]
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "destination_id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+      "preserved_completed_slots": {"type": "boolean"},
+      "status": {"type": "string", "const": "requires_planner_validation"}
+    },
+    "required": ["destination_id", "preserved_completed_slots", "status"]
+  },
+  "steps": [
+    "Check skill contract and authenticated run context",
+    "Call get_trip_context and get_user_preferences",
+    "Inspect locked completed slots and untouched days",
+    "Search candidate POIs and verify hours, restrictions, weather, and travel times",
+    "Call validate_itinerary_candidate before outputting adjusted draft",
+    "Record trace events"
+  ],
+  "constraints": [
+    "Never modify or drop completed slots or untouched days",
+    "Enforce disjoint must_include and must_exclude constraints within the same destination",
+    "No booking, payment, or unapproved state writes",
+    "No private notes, PII, or coordinates forwarded to models",
+    "All adjusted outputs require deterministic validation"
+  ],
+  "examples": [
+    {
+      "destination_id": "da-lat",
+      "input": {"target_days": [2]},
+      "output": {
+        "destination_id": "da-lat",
+        "preserved_completed_slots": true,
+        "status": "requires_planner_validation"
+      }
+    }
+  ],
+  "final_check": [
+    "All completed slots remain identical in day, POI, and time range",
+    "Untouched days remain unchanged",
+    "Candidate passes validate_itinerary_candidate",
+    "Safe trace recorded"
+  ],
+  "allowed_tools": [
+    "search_poi",
+    "get_poi",
+    "get_opening_hours",
+    "check_restricted_area",
+    "get_weather_forecast",
+    "get_travel_time",
+    "get_user_preferences",
+    "get_trip_context",
+    "validate_itinerary_candidate",
+    "retrieve_knowledge"
+  ],
+  "max_planner_rounds": 4,
+  "max_review_rounds": 2
+}

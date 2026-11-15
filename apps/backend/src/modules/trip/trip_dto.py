@@ -69,10 +69,54 @@ class RescheduleItineraryRequest(ItineraryEditBase):
         return value
 
 
+class AddSlotItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    kind: Literal["add_slot"]
+    day_number: int = Field(ge=1, le=5, strict=True)
+    poi_id: str = Field(min_length=1, max_length=100)
+    start_time: time
+    end_time: time
+    slot_id: str | None = Field(default=None, min_length=1, max_length=100)
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
+class RemoveSlotItineraryRequest(ItineraryEditBase):
+    kind: Literal["remove_slot"]
+
+
 PatchItineraryRequest = Annotated[
-    NoteItineraryRequest | ReplacePoiItineraryRequest | RescheduleItineraryRequest,
+    NoteItineraryRequest
+    | ReplacePoiItineraryRequest
+    | RescheduleItineraryRequest
+    | AddSlotItineraryRequest
+    | RemoveSlotItineraryRequest,
     Field(discriminator="kind"),
 ]
+
+
+class UpdateCompletedSlotsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    slot_id: str = Field(min_length=1, max_length=100)
+    completed: bool = True
+
+
+class CompletedSlotsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_id: UUID
+    version: int = Field(ge=1)
+    completed_slot_ids: list[str]
 
 
 class PatchItineraryResponse(BaseModel):
@@ -84,17 +128,50 @@ class PatchItineraryResponse(BaseModel):
     version: int = Field(ge=1)
 
 
+TargetDayInt = Annotated[int, Field(ge=1, le=5, strict=True)]
+
+
 class ReplanItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
     expected_version: int = Field(ge=1, strict=True)
     instruction: str | None = Field(default=None, max_length=1000)
     preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
+    target_days: tuple[TargetDayInt, ...] = Field(default_factory=tuple, max_length=5)
+    must_include_poi_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=10)
+    must_exclude_poi_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=20)
+
+    @field_validator("target_days")
+    @classmethod
+    def validate_target_days(cls, values: tuple[int, ...]) -> tuple[int, ...]:
+        if any(day < 1 or day > 5 for day in values):
+            raise ValueError("target_days values must be between 1 and 5")
+        if len(set(values)) != len(values):
+            raise ValueError("target_days must be unique")
+        return values
+
+    @field_validator("must_include_poi_ids", "must_exclude_poi_ids")
+    @classmethod
+    def validate_poi_ids(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        cleaned = tuple(value.strip() for value in values)
+        if any(not value for value in cleaned):
+            raise ValueError("POI IDs must not be empty")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("POI IDs must be unique")
+        return cleaned
 
     @model_validator(mode="after")
     def validate_replan_input(self) -> "ReplanItineraryRequest":
-        if not self.instruction and not self.preferences:
-            raise ValueError("At least one replan preference or instruction is required")
+        if (
+            not self.instruction
+            and not self.preferences
+            and not self.target_days
+            and not self.must_include_poi_ids
+            and not self.must_exclude_poi_ids
+        ):
+            raise ValueError("At least one replan constraint or instruction is required")
+        if set(self.must_include_poi_ids) & set(self.must_exclude_poi_ids):
+            raise ValueError("must_include_poi_ids and must_exclude_poi_ids must be disjoint")
         if len(set(self.preferences)) != len(self.preferences):
             raise ValueError("Replan preferences must be unique")
         groups = (

@@ -1,19 +1,23 @@
 # Lập lịch trình UC-02: kiểm owner/version/profile, chạy lệnh plan của graph trip rồi lưu itinerary.
 import asyncio
+import inspect
 import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from fastapi import HTTPException
 from fastapi import status as http_status
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
+from src.agentic.memory.reader import MemoryReader
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.tools.get_poi.tool import GetPoiTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.privacy import sanitize_replan_feedback
 from src.agentic.trace.database_sink import DatabaseTraceSink
@@ -25,13 +29,14 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
     PlanningResult,
 )
-from src.agentic.workflows.planning.graph import create_planner_agent
+from src.agentic.workflows.planning.graph import PlannerAgent, create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import create_planning_review_agent
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import (
     CreateItineraryRequest,
+    DayPlanDTO,
     DayWeatherDTO,
     ItineraryDTO,
     ItineraryProgressEvent,
@@ -41,12 +46,14 @@ from src.api.dtos.itinerary import (
     ItineraryRunStepStatus,
     RunStepName,
     RunStepState,
+    SlotDTO,
 )
 from src.api.dtos.trip_profile import TripProfile
 from src.api.dtos.trip_state import TripState
 from src.db import get_sessionmaker
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_service import TripService
+from src.services.destination_registry import DestinationRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -237,20 +244,35 @@ def _build_itinerary_response(
     )
 
 
+@runtime_checkable
+class _PreferenceSession(Protocol):
+    async def execute(self, statement: Any, *args: Any, **kwargs: Any) -> Any: ...
+    async def scalars(self, statement: Any, *args: Any, **kwargs: Any) -> Any: ...
+
+
 class TripPlanningService:
     def __init__(
         self,
         db: AsyncSession,
         trip_service: TripService | None = None,
         run_store: ItineraryRunStore | None = None,
+        memory_reader: MemoryReader | None = None,
     ) -> None:
         self.db = db
         self._has_custom_trip_service = trip_service is not None
         self._trips = trip_service or TripService(db)
         self._run_store = run_store or _DEFAULT_RUN_STORE
+        self._memory_reader = memory_reader or (
+            MemoryReader(db) if isinstance(db, _PreferenceSession) else None
+        )
 
     async def _validate_plan_preconditions(
-        self, user_id: str, trip_id: uuid.UUID, expected_version: int
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        expected_version: int,
+        *,
+        allow_completed_slots: bool = False,
     ) -> tuple[str, TripState, int]:
         trip = await self._trips.get_trip(user_id, trip_id)
         version = trip.version
@@ -275,7 +297,9 @@ class TripPlanningService:
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"
             )
-        if trip_state.completed_slot_ids or trip_state.pending_decision is not None:
+        if trip_state.pending_decision is not None or (
+            trip_state.completed_slot_ids and not allow_completed_slots
+        ):
             await self.db.rollback()
             raise HTTPException(409, "Trip has completed slots or a pending decision")
         if trip_state.profile.destination_id != destination_id:
@@ -283,6 +307,44 @@ class TripPlanningService:
             raise HTTPException(409, "Trip destination mismatch")
         await self.db.rollback()  # No transaction stays open across model/tool calls.
         return destination_id, trip_state, version
+
+    async def _read_user_preferences(
+        self, context: AuthenticatedRunContext
+    ) -> UserPreferenceSnapshot | None:
+        if self._memory_reader is None:
+            return None
+        return await self._memory_reader.read_user_preferences(context)
+
+    @staticmethod
+    def _strip_day_notes(day: DayPlanDTO) -> DayPlanDTO:
+        return day.model_copy(
+            update={"slots": tuple(slot.model_copy(update={"note": None}) for slot in day.slots)}
+        )
+
+    @staticmethod
+    def _restore_preserved_state(
+        planning: PlanningResult,
+        *,
+        full_preserved_days: dict[int, DayPlanDTO],
+        full_locked_slots: dict[str, SlotDTO],
+    ) -> PlanningResult:
+        if not full_preserved_days and not full_locked_slots:
+            return planning
+        by_day: dict[int, DayPlanDTO] = {day.day_number: day for day in planning.itinerary.days}
+        for day_num, preserved_day in full_preserved_days.items():
+            by_day[day_num] = preserved_day
+        for day_num, day in list(by_day.items()):
+            if day_num in full_preserved_days:
+                continue
+            by_day[day_num] = day.model_copy(
+                update={
+                    "slots": tuple(full_locked_slots.get(slot.slot_id, slot) for slot in day.slots)
+                }
+            )
+        restored_itinerary = planning.itinerary.model_copy(
+            update={"days": tuple(by_day[number] for number in sorted(by_day))}
+        )
+        return planning.model_copy(update={"itinerary": restored_itinerary})
 
     async def replan_itinerary(
         self, user_id: str, trip_id: uuid.UUID, body: ReplanItineraryRequest
@@ -295,37 +357,102 @@ class TripPlanningService:
         trip_id: uuid.UUID,
         body: CreateItineraryRequest | ReplanItineraryRequest,
     ) -> ItineraryResponse:
+        allow_completed = isinstance(body, ReplanItineraryRequest) and bool(body.target_days)
         destination_id, trip_state, version = await self._validate_plan_preconditions(
-            user_id, trip_id, body.expected_version
+            user_id,
+            trip_id,
+            body.expected_version,
+            allow_completed_slots=allow_completed,
         )
 
         previous_draft = None
+        full_preserved_days: dict[int, DayPlanDTO] = {}
+        sanitized_preserved_days: dict[int, DayPlanDTO] = {}
+        full_locked_slots: dict[str, SlotDTO] = {}
+        sanitized_locked_slots: dict[int, tuple[SlotDTO, ...]] = {}
+        target_days: tuple[int, ...] = ()
+        must_include_poi_ids: tuple[str, ...] = ()
+        must_exclude_poi_ids: tuple[str, ...] = ()
+
         if isinstance(body, ReplanItineraryRequest):
+            assert trip_state.profile is not None
             try:
                 saved = ItineraryDTO.model_validate((trip_state.itinerary or {})["itinerary"])
                 if saved.destination_id != destination_id:
                     raise ValueError("Destination mismatch")
-                previous_draft = PlannerDraft(
-                    days=[
-                        PlannerDraftDay(
-                            day_number=day.day_number,
-                            stops=[
-                                PlannerDraftStop(
-                                    poi_id=slot.poi_id,
-                                    start_time=slot.start_time,
-                                    end_time=slot.end_time,
-                                )
-                                for slot in day.slots
-                            ],
-                        )
-                        for day in saved.days
-                    ]
-                )
             except (KeyError, ValueError):
                 raise HTTPException(409, "Trip has no compatible itinerary") from None
+
+            profile_days = (
+                (trip_state.profile.end_date - trip_state.profile.start_date).days + 1
+                if trip_state.profile.start_date is not None
+                and trip_state.profile.end_date is not None
+                else len(saved.days)
+            )
+            max_days = max(profile_days, len(saved.days))
+            for day_num in body.target_days:
+                if day_num < 1 or day_num > max_days:
+                    raise HTTPException(
+                        http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        f"target_days value {day_num} is outside trip duration (1..{max_days})",
+                    )
+
+            get_poi = GetPoiTool(DestinationRegistry())
+            for poi_id in (*body.must_include_poi_ids, *body.must_exclude_poi_ids):
+                try:
+                    await get_poi(destination_id, poi_id)
+                except ToolError:
+                    raise HTTPException(
+                        http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        f"POI '{poi_id}' does not belong to destination '{destination_id}'",
+                    ) from None
+
+            completed_set = set(trip_state.completed_slot_ids)
+            if body.target_days:
+                target_days = tuple(sorted(body.target_days))
+                target_day_set = set(target_days)
+                for day in saved.days:
+                    if day.day_number not in target_day_set:
+                        full_preserved_days[day.day_number] = day
+                        sanitized_preserved_days[day.day_number] = self._strip_day_notes(day)
+            for day in saved.days:
+                day_locked: list[SlotDTO] = []
+                for slot in day.slots:
+                    if slot.slot_id in completed_set:
+                        if slot.poi_id in body.must_exclude_poi_ids and (
+                            not target_days or day.day_number in target_days
+                        ):
+                            raise HTTPException(
+                                http_status.HTTP_409_CONFLICT,
+                                "Cannot exclude a completed slot POI",
+                            )
+                        full_locked_slots[slot.slot_id] = slot
+                        day_locked.append(slot.model_copy(update={"note": None}))
+                if day_locked:
+                    sanitized_locked_slots[day.day_number] = tuple(day_locked)
+
+            must_include_poi_ids = tuple(body.must_include_poi_ids)
+            must_exclude_poi_ids = tuple(body.must_exclude_poi_ids)
+            previous_draft = PlannerDraft(
+                days=[
+                    PlannerDraftDay(
+                        day_number=day.day_number,
+                        stops=[
+                            PlannerDraftStop(
+                                poi_id=slot.poi_id,
+                                start_time=slot.start_time,
+                                end_time=slot.end_time,
+                            )
+                            for slot in day.slots
+                        ],
+                    )
+                    for day in saved.days
+                ]
+            )
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
+        user_preferences = await self._read_user_preferences(context)
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
@@ -340,19 +467,38 @@ class TripPlanningService:
         trace = TraceRecorder(context, buffer)
         planner_agent = create_planner_agent(runtime)
         workflow = create_trip_workflow(
-            TripWorkflowDeps(context=context, trace=trace, planner_agent=planner_agent)
+            TripWorkflowDeps(
+                context=context,
+                trace=trace,
+                planner_agent=planner_agent,
+                user_preferences=user_preferences,
+            )
         )
         try:
             replan_feedback: list[str] = []
             if isinstance(body, ReplanItineraryRequest):
                 assert trip_state.profile is not None
                 replan_feedback = sanitize_replan_feedback(body.preferences, body.instruction)
-                planning = await planner_agent.plan(
-                    trip_state.profile,
-                    trip_id=trip_id,
-                    feedback=replan_feedback,
-                    previous_draft=previous_draft,
-                )
+                if isinstance(planner_agent, PlannerAgent):
+                    planning = await planner_agent.plan(
+                        trip_state.profile,
+                        trip_id=trip_id,
+                        feedback=replan_feedback,
+                        previous_draft=previous_draft,
+                        user_preferences=user_preferences,
+                        target_days=target_days,
+                        must_include_poi_ids=must_include_poi_ids,
+                        must_exclude_poi_ids=must_exclude_poi_ids,
+                        preserved_days=sanitized_preserved_days or None,
+                        locked_slots=sanitized_locked_slots or None,
+                    )
+                else:
+                    planning = await planner_agent.plan(
+                        trip_state.profile,
+                        trip_id=trip_id,
+                        feedback=replan_feedback,
+                        previous_draft=previous_draft,
+                    )
             else:
                 result = await workflow.run(
                     "plan",
@@ -367,11 +513,25 @@ class TripPlanningService:
                     )
                     raise HTTPException(status_code, detail)
                 planning = result.planning
-            review_adapter = PlannerReviewAdapter(planner_agent, trip_state.profile, trip_id)
+            review_adapter = PlannerReviewAdapter(
+                planner_agent,
+                trip_state.profile,
+                trip_id,
+                user_preferences=user_preferences,
+                target_days=target_days,
+                must_include_poi_ids=must_include_poi_ids,
+                must_exclude_poi_ids=must_exclude_poi_ids,
+                preserved_days=sanitized_preserved_days or None,
+                locked_slots=sanitized_locked_slots or None,
+            )
             review = await create_planning_review_agent(runtime, review_adapter).coordinate(
                 review_adapter.initial(planning, preference_feedback=replan_feedback)
             )
-            planning = review_adapter.latest_result or planning
+            planning = self._restore_preserved_state(
+                review_adapter.latest_result or planning,
+                full_preserved_days=full_preserved_days,
+                full_locked_slots=full_locked_slots,
+            )
         except ToolError as error:
             await self._persist_trace_after_failure(events, user_id)
             status_code, detail = _PLANNER_ERROR_STATUS.get(
@@ -441,6 +601,7 @@ class TripPlanningService:
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
+        user_preferences = await self._read_user_preferences(context)
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
@@ -471,6 +632,7 @@ class TripPlanningService:
                 version=version,
                 events=events,
                 trace=trace,
+                user_preferences=user_preferences,
             )
         )
         return record.to_response()
@@ -500,14 +662,23 @@ class TripPlanningService:
         version: int,
         events: list[TraceEvent],
         trace: TraceRecorder,
+        user_preferences: UserPreferenceSnapshot | None = None,
     ) -> None:
         async def on_progress(event: ItineraryProgressEvent) -> None:
             record.apply_progress(event)
 
         try:
-            planning = await planner.plan(
-                profile, trip_id=record.trip_id, progress_callback=on_progress
+            params = inspect.signature(planner.plan).parameters
+            accepts_prefs = "user_preferences" in params or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
             )
+            plan_kwargs: dict[str, Any] = {
+                "trip_id": record.trip_id,
+                "progress_callback": on_progress,
+            }
+            if accepts_prefs:
+                plan_kwargs["user_preferences"] = user_preferences
+            planning = await planner.plan(profile, **plan_kwargs)
         except asyncio.CancelledError:
             record.mark_cancelled()
             await self._persist_trace_for_run(events, record.user_id, suppress_errors=True)

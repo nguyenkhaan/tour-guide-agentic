@@ -1,5 +1,5 @@
 # Biến draft thành ItineraryDTO: dữ kiện POI từ dữ liệu, chặng di chuyển từ get_travel_time.
-from datetime import date, datetime, time, timedelta
+from datetime import timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -16,6 +16,7 @@ from src.agentic.tools.get_weather_forecast.contract import (
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import OUTDOOR_TAGS, TOOL_MODE, to_local_time
 from src.agentic.workflows.planning.contract import DAY_END, DAY_START
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
@@ -25,29 +26,11 @@ from src.services.destination_registry import DestinationRegistry
 from src.services.poi_pricing import quote_ticket_price
 
 NODE_NAME = "enrich_slots"
-OUTDOOR_TAGS = frozenset(
-    {"nature", "waterfall", "beach", "lake", "park", "garden", "hiking", "island"}
-)
 POI_CATALOG_SOURCE = "poi_catalog"
-
-
-# Slots expose the openrouteservice profile; the get_travel_time tool takes its own mode names.
-TOOL_MODE: dict[TravelMode, str] = {"foot-walking": "walking", "driving-car": "driving"}
 
 
 def travel_mode(profile: TripProfile) -> TravelMode:
     return "foot-walking" if profile.transport == "walking" else "driving-car"
-
-
-def to_local_time(value: time, zone: ZoneInfo, on: date) -> time:
-    """Model times may carry an offset (e.g. "08:30+07:00", "08:00:00Z"); slots use naive local time.
-
-    When the model outputs UTC Z (e.g. "08:00:00Z") via RFC 3339 format: "time",
-    it intends 08:00 local wall-clock time. Do not shift it by +7h.
-    """
-    if value.tzinfo is None or value.utcoffset() == timedelta(0):
-        return value.replace(tzinfo=None)
-    return datetime.combine(on, value).astimezone(zone).time().replace(tzinfo=None)
 
 
 def _cost(poi: PoiSummary, profile: TripProfile) -> tuple[int | None, bool]:
@@ -112,9 +95,14 @@ def create_enrich_slots_node(
         mode = travel_mode(profile)
         zone = ZoneInfo(destinations.get(profile.destination_id or "").timezone)
         feedback: list[str] = []
-        days: list[DayPlanDTO] = []
+        days_by_number: dict[int, DayPlanDTO] = dict(state.get("preserved_days") or {})
+        preserved_day_numbers = set(days_by_number)
+        must_exclude = set(state.get("must_exclude_poi_ids") or ())
+        locked_by_day = state.get("locked_slots") or {}
         seen_days: set[int] = set()
         for draft_day in sorted(draft.days, key=lambda item: item.day_number):
+            if draft_day.day_number in preserved_day_numbers:
+                continue
             if draft_day.day_number > len(dates):
                 feedback.append(f"day_number {draft_day.day_number} is outside the trip")
                 continue
@@ -127,9 +115,17 @@ def create_enrich_slots_node(
             slots: list[SlotDTO] = []
             previous: PoiSummary | None = None
             day_date = dates[0] + timedelta(days=draft_day.day_number - 1)
+            day_locked = {
+                (slot.poi_id, slot.start_time, slot.end_time): slot
+                for slot in locked_by_day.get(draft_day.day_number, ())
+            }
             for stop in draft_day.stops:
                 start_time = to_local_time(stop.start_time, zone, day_date)
                 end_time = to_local_time(stop.end_time, zone, day_date)
+                locked_match = day_locked.get((stop.poi_id, start_time, end_time))
+                if stop.poi_id in must_exclude and locked_match is None:
+                    feedback.append(f"excluded poi_id {stop.poi_id}")
+                    continue
                 poi = candidates.get(stop.poi_id)
                 if poi is None:
                     try:
@@ -176,7 +172,11 @@ def create_enrich_slots_node(
                     )
                 slots.append(
                     SlotDTO(
-                        slot_id=f"d{draft_day.day_number}-s{len(slots) + 1}",
+                        slot_id=(
+                            locked_match.slot_id
+                            if locked_match is not None
+                            else f"d{draft_day.day_number}-s{len(slots) + 1}"
+                        ),
                         poi_id=poi.poi_id,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,
@@ -219,14 +219,17 @@ def create_enrich_slots_node(
                     if forecast is not None
                     else unavailable_weather_day(day_date)
                 )
-            days.append(
-                DayPlanDTO(
-                    day_number=draft_day.day_number,
-                    date=day_date,
-                    slots=tuple(slots),
-                    weather=day_weather,
-                )
+            for locked_slot in locked_by_day.get(draft_day.day_number, ()):
+                if not any(s.slot_id == locked_slot.slot_id for s in slots):
+                    slots.append(locked_slot)
+            slots.sort(key=lambda item: (item.start_time, item.end_time))
+            days_by_number[draft_day.day_number] = DayPlanDTO(
+                day_number=draft_day.day_number,
+                date=day_date,
+                slots=tuple(slots),
+                weather=day_weather,
             )
+        days = [days_by_number[number] for number in sorted(days_by_number)]
         itinerary = ItineraryDTO(
             trip_id=str(state["trip_id"]),
             destination_id=profile.destination_id or "",

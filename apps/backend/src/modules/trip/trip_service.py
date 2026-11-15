@@ -31,7 +31,7 @@ from src.agentic.workflows.trip.contract import (
     TripWorkflowResult,
 )
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+from src.api.dtos.itinerary import ItineraryDTO, SlotDTO, ValidationResult
 from src.api.dtos.trip_profile import get_enabled_destination_ids
 from src.api.dtos.trip_state import CheckpointReason, TripState
 from src.models.approval_records import ApprovalRecordModel
@@ -41,12 +41,14 @@ from src.models.trip_states import TripStateModel
 from src.models.trip_summaries import TripSummaryModel
 from src.modules.trip.trip_dto import (
     ApprovalAction,
+    CompletedSlotsResponse,
     PatchItineraryRequest,
     PatchItineraryResponse,
     TripAlertClosingStatus,
     TripAlertSeverity,
     TripAlertStatus,
     TripStatus,
+    UpdateCompletedSlotsRequest,
 )
 from src.services.itinerary_validator import ItineraryValidator
 from src.services.poi_pricing import quote_ticket_price
@@ -184,6 +186,50 @@ class TripService:
             destination_id=trip.destination_id,
         )
 
+    async def update_completed_slots(
+        self, user_id: str, trip_id: uuid.UUID, body: UpdateCompletedSlotsRequest
+    ) -> CompletedSlotsResponse:
+        trip = await self.get_trip(user_id, trip_id)
+        version, destination_id = trip.version, trip.destination_id
+        try:
+            state = TripState.model_validate(dict(trip.state_json or {}))
+            if state.itinerary is None:
+                raise ValueError("Missing itinerary")
+            itinerary = ItineraryDTO.model_validate(state.itinerary["itinerary"])
+        except (ValidationError, KeyError, ValueError):
+            await self._session.rollback()
+            raise HTTPException(409, "Trip has no compatible itinerary") from None
+        await self._session.rollback()
+        if version != body.expected_version:
+            raise HTTPException(409, "Trip version conflict")
+        if state.pending_decision is not None:
+            raise HTTPException(409, "Resolve the pending trip decision before editing")
+
+        valid_slot_ids = {slot.slot_id for day in itinerary.days for slot in day.slots}
+        if body.slot_id not in valid_slot_ids:
+            raise HTTPException(404, "Itinerary slot not found")
+
+        updated_ids = list(state.completed_slot_ids)
+        if body.completed:
+            if body.slot_id not in updated_ids:
+                updated_ids.append(body.slot_id)
+        else:
+            updated_ids = [item for item in updated_ids if item != body.slot_id]
+
+        updated_state = state.model_copy(update={"completed_slot_ids": updated_ids})
+        updated = await self.update_trip_state(
+            user_id,
+            trip_id,
+            expected_version=version,
+            state_json=updated_state.model_dump(mode="json"),
+            destination_id=destination_id,
+        )
+        return CompletedSlotsResponse(
+            trip_id=trip_id,
+            version=updated.version,
+            completed_slot_ids=updated_ids,
+        )
+
     async def patch_itinerary(
         self, user_id: str, trip_id: uuid.UUID, body: PatchItineraryRequest
     ) -> PatchItineraryResponse:
@@ -205,24 +251,34 @@ class TripService:
             raise HTTPException(409, "Trip destination mismatch")
         if state.pending_decision is not None:
             raise HTTPException(409, "Resolve the pending trip decision before editing")
-        matches = [
-            (di, si)
-            for di, day in enumerate(itinerary.days)
-            for si, slot in enumerate(day.slots)
-            if slot.slot_id == body.slot_id
-        ]
-        if len(matches) != 1:
-            raise HTTPException(404, "Itinerary slot not found")
-        if body.slot_id in state.completed_slot_ids:
-            raise HTTPException(409, "Completed slots cannot be edited")
-        day_index, slot_index = matches[0]
+
         days = list(itinerary.days)
-        slots = list(days[day_index].slots)
-        slot = slots[slot_index]
-        if slot.destination_id != destination_id or not slot.poi_id.startswith(
-            destination_id + ":poi:"
-        ):
-            raise HTTPException(409, "Trip destination mismatch")
+        if body.kind == "add_slot":
+            day_matches = [di for di, day in enumerate(days) if day.day_number == body.day_number]
+            if len(day_matches) != 1:
+                raise HTTPException(404, "Itinerary day not found")
+            day_index = day_matches[0]
+            slots = list(days[day_index].slots)
+            slot_index = -1
+        else:
+            matches = [
+                (di, si)
+                for di, day in enumerate(days)
+                for si, slot in enumerate(day.slots)
+                if slot.slot_id == body.slot_id
+            ]
+            if len(matches) != 1:
+                raise HTTPException(404, "Itinerary slot not found")
+            if body.slot_id in state.completed_slot_ids:
+                raise HTTPException(409, "Completed slots cannot be edited")
+            day_index, slot_index = matches[0]
+            slots = list(days[day_index].slots)
+            slot = slots[slot_index]
+            if slot.destination_id != destination_id or not slot.poi_id.startswith(
+                destination_id + ":poi:"
+            ):
+                raise HTTPException(409, "Trip destination mismatch")
+
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
@@ -235,7 +291,7 @@ class TripService:
         started = perf_counter()
         try:
             if body.kind == "note":
-                slots[slot_index] = slot.model_copy(update={"note": body.note})
+                slots[slot_index] = slots[slot_index].model_copy(update={"note": body.note})
             else:
                 resources = get_planner_resources()
 
@@ -244,11 +300,51 @@ class TripService:
                         name, arguments, context=context, trace=trace, node="edit_itinerary"
                     )
 
+                async def recompute_leg(index: int) -> None:
+                    if index < 0 or index >= len(slots):
+                        return
+                    current = slots[index]
+                    if current.slot_id in state.completed_slot_ids:
+                        raise HTTPException(409, "Completed slots cannot be edited")
+                    if index == 0:
+                        slots[0] = current.model_copy(
+                            update={
+                                "travel_minutes_from_prev": 0,
+                                "travel_status": "verified",
+                                "travel_mode": None,
+                                "travel_distance_m_from_prev": None,
+                                "walking_distance_m_from_prev": None,
+                            }
+                        )
+                        return
+                    mode = current.travel_mode or (
+                        travel_mode(state.profile) if state.profile else "driving-car"
+                    )
+                    leg = await read(
+                        "get_travel_time",
+                        {
+                            "from_poi_id": slots[index - 1].poi_id,
+                            "to_poi_id": current.poi_id,
+                            "mode": TOOL_MODE[mode],
+                        },
+                    )
+                    slots[index] = current.model_copy(
+                        update={
+                            "travel_minutes_from_prev": leg.minutes,
+                            "travel_status": "verified",
+                            "travel_mode": mode,
+                            "travel_distance_m_from_prev": round(leg.distance_meters),
+                            "walking_distance_m_from_prev": round(leg.distance_meters)
+                            if mode == "foot-walking"
+                            else None,
+                        }
+                    )
+
                 if body.kind == "reschedule":
-                    slots[slot_index] = slot.model_copy(
+                    slots[slot_index] = slots[slot_index].model_copy(
                         update={"start_time": body.start_time, "end_time": body.end_time}
                     )
-                else:
+                elif body.kind == "replace_poi":
                     poi = await read("get_poi", {"poi_id": body.poi_id})
                     quote = (
                         quote_ticket_price(poi, state.profile.travelers)
@@ -256,7 +352,7 @@ class TripService:
                         else None
                     )
                     known_price = quote is not None and quote.status == "verified"
-                    slots[slot_index] = slot.model_copy(
+                    slots[slot_index] = slots[slot_index].model_copy(
                         update={
                             "poi_id": poi.poi_id,
                             "poi_name": poi.name_vi,
@@ -269,33 +365,51 @@ class TripService:
                         }
                     )
                     for index in (slot_index, slot_index + 1):
-                        if index == 0 or index >= len(slots):
-                            continue
-                        current = slots[index]
-                        if current.slot_id in state.completed_slot_ids:
-                            raise HTTPException(409, "Completed slots cannot be edited")
-                        mode = current.travel_mode or (
-                            travel_mode(state.profile) if state.profile else "driving-car"
-                        )
-                        leg = await read(
-                            "get_travel_time",
-                            {
-                                "from_poi_id": slots[index - 1].poi_id,
-                                "to_poi_id": current.poi_id,
-                                "mode": TOOL_MODE[mode],
-                            },
-                        )
-                        slots[index] = current.model_copy(
-                            update={
-                                "travel_minutes_from_prev": leg.minutes,
-                                "travel_status": "verified",
-                                "travel_mode": mode,
-                                "travel_distance_m_from_prev": round(leg.distance_meters),
-                                "walking_distance_m_from_prev": round(leg.distance_meters)
-                                if mode == "foot-walking"
-                                else None,
-                            }
-                        )
+                        if index > 0:
+                            await recompute_leg(index)
+                elif body.kind == "add_slot":
+                    poi = await read("get_poi", {"poi_id": body.poi_id})
+                    quote = (
+                        quote_ticket_price(poi, state.profile.travelers)
+                        if state.profile and state.profile.travelers
+                        else None
+                    )
+                    known_price = quote is not None and quote.status == "verified"
+                    existing_ids = {s.slot_id for d in itinerary.days for s in d.slots}
+                    counter = len(slots) + 1
+                    new_slot_id = f"d{body.day_number}-s{counter}"
+                    while new_slot_id in existing_ids:
+                        counter += 1
+                        new_slot_id = f"d{body.day_number}-s{counter}"
+                    new_slot = SlotDTO(
+                        slot_id=new_slot_id,
+                        poi_id=poi.poi_id,
+                        poi_name=poi.name_vi,
+                        destination_id=poi.destination_id,
+                        start_time=body.start_time,
+                        end_time=body.end_time,
+                        travel_minutes_from_prev=0,
+                        travel_status="verified",
+                        travel_mode=None,
+                        cost_vnd=quote.total_vnd if quote else None,
+                        cost_source="poi_catalog" if known_price else None,
+                        price_status="verified" if known_price else "unverified",
+                        is_outdoor=bool(set(poi.tags) & OUTDOOR_TAGS),
+                        opening_hours=poi.opening_hours,
+                        opening_hours_status=poi.opening_hours_status,
+                        note=body.note,
+                    )
+                    slots.append(new_slot)
+                    slots.sort(key=lambda item: (item.start_time, item.end_time))
+                    new_index = next(
+                        i for i, item in enumerate(slots) if item.slot_id == new_slot_id
+                    )
+                    await recompute_leg(new_index)
+                    await recompute_leg(new_index + 1)
+                else:  # remove_slot
+                    slots.pop(slot_index)
+                    await recompute_leg(slot_index)
+
                 weather = {}
                 zone = resources.destinations.get(destination_id).timezone
                 for index, day in enumerate(days):

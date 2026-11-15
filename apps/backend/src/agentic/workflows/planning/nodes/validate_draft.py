@@ -1,30 +1,15 @@
 # Chạy ItineraryValidator deterministic, giữ bản tốt nhất và tạo feedback cho vòng sửa kế tiếp.
-from functools import lru_cache
 from time import perf_counter
-from typing import Any
-
-import yaml
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
-from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import read_restrictions as _restrictions
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.api.dtos.itinerary import ItineraryDTO, ValidationResult, Violation
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
 
 NODE_NAME = "validate_draft"
-
-
-@lru_cache(maxsize=8)
-def _restrictions(registry: DestinationRegistry, destination_id: str) -> tuple[dict[str, Any], ...]:
-    try:
-        path = registry.data_path(destination_id, "restrictions_path")
-        document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        records = document.get("restrictions") or []
-    except (OSError, ValueError, AttributeError, yaml.YAMLError):
-        raise ToolError("invalid_data", "restrictions") from None
-    return tuple(record for record in records if isinstance(record, dict))
 
 
 def _error_count(result: ValidationResult) -> int:
@@ -57,6 +42,56 @@ def _with_missing_days(
     )
 
 
+def _with_scoped_constraints(
+    itinerary: ItineraryDTO,
+    result: ValidationResult,
+    state: PlanningState,
+) -> ValidationResult:
+    extra: list[Violation] = []
+    must_include = state.get("must_include_poi_ids") or ()
+    must_exclude = set(state.get("must_exclude_poi_ids") or ())
+    preserved_day_numbers = set(state.get("preserved_days") or {})
+    locked_ids = {
+        slot.slot_id for slots in (state.get("locked_slots") or {}).values() for slot in slots
+    }
+    planned_pois = {slot.poi_id for day in itinerary.days for slot in day.slots}
+    for poi_id in must_include:
+        if poi_id not in planned_pois:
+            extra.append(
+                Violation(
+                    rule="must_include_missing",
+                    severity="error",
+                    slot_ref=None,
+                    message=f"Required POI '{poi_id}' must be included in the itinerary.",
+                    suggestion=f"Schedule '{poi_id}' within a valid window on a target day.",
+                )
+            )
+    if must_exclude:
+        for day in itinerary.days:
+            if day.day_number in preserved_day_numbers:
+                continue
+            for slot in day.slots:
+                if slot.poi_id in must_exclude and slot.slot_id not in locked_ids:
+                    extra.append(
+                        Violation(
+                            rule="must_exclude_present",
+                            severity="error",
+                            slot_ref=slot.slot_id,
+                            message=f"Excluded POI '{slot.poi_id}' appears in slot '{slot.slot_id}'.",
+                            suggestion=f"Remove or replace '{slot.poi_id}'.",
+                        )
+                    )
+    if not extra:
+        return result
+    return result.model_copy(
+        update={
+            "violations": (*result.violations, *extra),
+            "is_valid": False,
+            "status": "invalid",
+        }
+    )
+
+
 def create_validate_draft_node(
     destinations: DestinationRegistry, runtime: AgentRuntime | None = None
 ):
@@ -74,6 +109,7 @@ def create_validate_draft_node(
         result = _with_missing_days(
             itinerary, validator.validate(itinerary, profile), len(trip_dates(state))
         )
+        result = _with_scoped_constraints(itinerary, result, state)
         if runtime is not None:
             await runtime.trace.record(
                 node=NODE_NAME,
