@@ -37,6 +37,28 @@ export const styles = StyleSheet.create({
     width: 44,
     height: 44
   },
+  headerEditButton: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: tokens.color.primarySoft,
+    borderWidth: 1,
+    borderColor: tokens.color.border
+  },
+  headerEditButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
+  tabletDayTabsBar: {
+    paddingHorizontal: 16,
+    paddingTop: 10
+  },
   destinationTitle: {
     fontSize: 18,
     fontWeight: "800",
@@ -68,10 +90,33 @@ export const styles = StyleSheet.create({
     width: "100%",
     gap: 8
   },
+  sectionHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10
+  },
   sectionHeading: {
     fontSize: 15,
     fontWeight: "700",
     color: "#111527"
+  },
+  addSlotDayButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: tokens.color.primarySoft,
+    borderWidth: 1,
+    borderColor: tokens.color.border
+  },
+  addSlotDayButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: tokens.color.primary
   },
   tabletSplitContainer: {
     flex: 1,

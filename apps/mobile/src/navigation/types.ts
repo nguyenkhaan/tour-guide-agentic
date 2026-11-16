@@ -20,7 +20,13 @@ export type RootStackParamList = {
         initialTab?: "timeline" | "map";
       }
     | undefined;
-  ItineraryEdit: { tripId: string; slotId?: string };
+  ItineraryEdit: {
+    tripId: string;
+    slotId?: string;
+    dayNumber?: number;
+    initialMode?: "note" | "replace_poi" | "reschedule" | "add_slot" | "remove_slot" | "replan";
+    openPoiPicker?: boolean;
+  };
   Profile: undefined;
   AgentSessions: undefined;
   AgentSessionDetail: { agentSessionId: string; title: string };

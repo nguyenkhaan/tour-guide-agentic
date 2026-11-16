@@ -374,4 +374,92 @@ describe("PlansListScreen", () => {
 
     expect(tabDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: { name: "PlanTab" } }));
   });
+
+  it("filters plans by destination, shows plans-filtered-empty-state when 0 match, and resets filter (AC 3)", async () => {
+    const daLatOnlyTrips: TripResponse[] = [
+      {
+        ...sampleTrips[0],
+        itinerary_confirmation: "confirmed"
+      }
+    ];
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: daLatOnlyTrips })
+    });
+    renderPlansList(api);
+
+    await screen.findByTestId("plan-card-trip-dl-1");
+    expect(screen.getByText("Đã xác nhận")).toBeTruthy();
+    expect(screen.getByText(/Tạo ngày/)).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("plans-filter-nha-trang"));
+    expect(screen.getByTestId("plans-filtered-empty-state")).toBeTruthy();
+    expect(screen.queryByTestId("plans-empty-state")).toBeNull();
+    expect(screen.queryByTestId("plan-card-trip-dl-1")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("plans-filter-reset-btn"));
+    expect(screen.getByTestId("plan-card-trip-dl-1")).toBeTruthy();
+    expect(screen.queryByTestId("plans-filtered-empty-state")).toBeNull();
+  });
+
+  it("sorts plans by created_at newest/oldest and displays truthful draft confirmation badge (AC 3)", async () => {
+    const mixedTrips: TripResponse[] = [
+      {
+        ...sampleTrips[0],
+        created_at: "2026-11-10T08:00:00Z",
+        itinerary_confirmation: "draft"
+      },
+      {
+        ...sampleTrips[1],
+        created_at: "2026-11-15T09:00:00Z",
+        itinerary_confirmation: "confirmed"
+      }
+    ];
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: mixedTrips })
+    });
+    renderPlansList(api);
+
+    await screen.findByTestId("plan-card-trip-dl-1");
+    expect(screen.getByText("Bản nháp")).toBeTruthy();
+    expect(screen.getByText("Đã xác nhận")).toBeTruthy();
+
+    const cardsNewest = screen.getAllByTestId(/^plan-card-trip-/);
+    expect(cardsNewest.map((el) => el.props.testID)).toEqual([
+      "plan-card-trip-nt-2",
+      "plan-card-trip-dl-1"
+    ]);
+
+    fireEvent.press(screen.getByTestId("plans-sort-oldest"));
+    const cardsOldest = screen.getAllByTestId(/^plan-card-trip-/);
+    expect(cardsOldest.map((el) => el.props.testID)).toEqual([
+      "plan-card-trip-dl-1",
+      "plan-card-trip-nt-2"
+    ]);
+  });
+
+  it("deletes a plan via plans-list-delete-modal and removes it from the list without navigating (AC 3)", async () => {
+    const deleteTrip = jest.fn().mockResolvedValue(undefined);
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      deleteTrip
+    });
+    const { navigation } = renderPlansList(api);
+
+    await screen.findByTestId("plan-card-trip-dl-1");
+    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+
+    expect(screen.getByTestId("plans-list-delete-modal")).toBeTruthy();
+    expect(navigation.navigate).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId("plans-list-delete-cancel-btn"));
+    expect(screen.queryByTestId("plans-list-delete-modal")).toBeNull();
+    expect(deleteTrip).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+    fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
+
+    await waitFor(() => expect(deleteTrip).toHaveBeenCalledWith("trip-dl-1"));
+    await waitFor(() => expect(screen.queryByTestId("plan-card-trip-dl-1")).toBeNull());
+    expect(screen.getByTestId("plan-card-trip-nt-2")).toBeTruthy();
+  });
 });

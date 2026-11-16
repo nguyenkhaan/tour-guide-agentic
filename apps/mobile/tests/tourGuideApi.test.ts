@@ -290,6 +290,122 @@ describe("TourGuideApi trip requests", () => {
     expect(request.url).toBe("http://127.0.0.1:4000/api/trips");
     expect(request.method).toBe("GET");
   });
+
+  it("listTrips passes destination_id and limit query parameters when provided", async () => {
+    const mockList = { items: [] };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockList), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.listTrips({ destination_id: "nha-trang", limit: 10 })).resolves.toEqual(mockList);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    const parsedUrl = new URL(request.url);
+    expect(`${parsedUrl.origin}${parsedUrl.pathname}`).toBe("http://127.0.0.1:4000/api/trips");
+    expect(parsedUrl.searchParams.get("destination_id")).toBe("nha-trang");
+    expect(parsedUrl.searchParams.get("limit")).toBe("10");
+    expect(request.method).toBe("GET");
+  });
+
+  it("patchItinerary supports add_slot and remove_slot discriminated variants", async () => {
+    const payload = {
+      applied: true,
+      candidate: { destination_id: "da-lat", days: [] },
+      validation: {
+        is_valid: true,
+        status: "valid",
+        violations: [],
+        summary: {
+          total_cost_vnd: 0,
+          has_incomplete_budget: false,
+          total_activity_minutes: {},
+          total_walking_distance_m: {},
+          unverified_walking_legs: 0
+        }
+      },
+      version: 5
+    };
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.patchItinerary?.("t-1", {
+      kind: "add_slot",
+      expected_version: 4,
+      day_number: 1,
+      poi_id: "da-lat:poi:002",
+      start_time: "14:00",
+      end_time: "15:30",
+      note: "Chiều tham quan"
+    });
+    await api.patchItinerary?.("t-1", {
+      kind: "remove_slot",
+      expected_version: 5,
+      slot_id: "d1-s2"
+    });
+
+    const addReq = fetchSpy.mock.calls[0][0] as Request;
+    expect(addReq.method).toBe("PATCH");
+    await expect(addReq.json()).resolves.toEqual({
+      kind: "add_slot",
+      expected_version: 4,
+      day_number: 1,
+      poi_id: "da-lat:poi:002",
+      start_time: "14:00",
+      end_time: "15:30",
+      note: "Chiều tham quan"
+    });
+
+    const removeReq = fetchSpy.mock.calls[1][0] as Request;
+    expect(removeReq.method).toBe("PATCH");
+    await expect(removeReq.json()).resolves.toEqual({
+      kind: "remove_slot",
+      expected_version: 5,
+      slot_id: "d1-s2"
+    });
+  });
+
+  it("updateCompletedSlots posts to /api/trips/{trip_id}/completed-slots", async () => {
+    const responseBody = {
+      trip_id: "t-1",
+      version: 6,
+      completed_slot_ids: ["d1-s1"]
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.updateCompletedSlots?.("t-1", {
+        expected_version: 5,
+        slot_id: "d1-s1",
+        completed: true
+      })
+    ).resolves.toEqual(responseBody);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/completed-slots");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({
+      expected_version: 5,
+      slot_id: "d1-s1",
+      completed: true
+    });
+  });
 });
 
 describe("TourGuideApi token refresh", () => {

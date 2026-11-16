@@ -35,6 +35,14 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.md,
     padding: tokens.spacing.md
   },
+  toolbar: {
+    gap: tokens.spacing.xs
+  },
+  toolbarRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: tokens.spacing.xs
+  },
   emptyCard: {
     alignItems: "center",
     backgroundColor: tokens.color.subtle,
@@ -78,8 +86,11 @@ export const styles = StyleSheet.create({
     borderColor: tokens.color.border,
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
-    gap: tokens.spacing.sm,
     minHeight: 88,
+    overflow: "hidden"
+  },
+  cardMainPress: {
+    gap: tokens.spacing.sm,
     padding: tokens.spacing.md
   },
   cardTablet: {
@@ -154,6 +165,95 @@ export const styles = StyleSheet.create({
   cardOpenText: {
     color: tokens.color.primary,
     fontSize: 13,
+    fontWeight: "700"
+  },
+  cardActionsBar: {
+    alignItems: "flex-end",
+    borderTopColor: tokens.color.border,
+    borderTopWidth: 1,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.xs
+  },
+  cardDeleteBtn: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    minWidth: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
+  },
+  cardDeleteBtnText: {
+    color: tokens.color.danger,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  deleteModalOverlay: {
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    flex: 1,
+    justifyContent: "center",
+    padding: tokens.spacing.lg
+  },
+  deleteModalBackdrop: {
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0
+  },
+  deleteModalCard: {
+    backgroundColor: tokens.color.background,
+    borderRadius: tokens.radius.xl,
+    gap: tokens.spacing.md,
+    maxWidth: 400,
+    padding: tokens.spacing.lg,
+    width: "100%"
+  },
+  deleteModalTitle: {
+    color: tokens.color.text,
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  deleteModalMessage: {
+    color: tokens.color.muted,
+    fontSize: 14,
+    lineHeight: 20
+  },
+  deleteModalActions: {
+    flexDirection: "row",
+    gap: tokens.spacing.sm
+  },
+  deleteCancelBtn: {
+    alignItems: "center",
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
+  },
+  deleteCancelBtnText: {
+    color: tokens.color.text,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  deleteConfirmBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.danger,
+    borderRadius: tokens.radius.md,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
+  },
+  deleteConfirmBtnDisabled: {
+    opacity: 0.65
+  },
+  deleteConfirmBtnText: {
+    color: tokens.color.white,
+    fontSize: 14,
     fontWeight: "700"
   },
   modalBackdrop: {

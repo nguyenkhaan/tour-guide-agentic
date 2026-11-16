@@ -720,7 +720,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
             startDate: "2026-11-15",
             endDate: "2026-11-17",
             adults: 2,
-            itinerary: validFixture
+            itinerary: { ...validFixture, trip_id: "trip-1" }
           }}
         >
           <SwitchHarness />
@@ -1101,5 +1101,146 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
     expect(screen.queryByTestId("poi-detail-sheet")).toBeNull();
     const slotCards = screen.getAllByTestId("timeline-slot-card");
     expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+});
+
+describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail & Quick Replace/Add POI", () => {
+  function renderLiveResult(customApi?: TripApi) {
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+    const api = customApi ?? createMockTripApi();
+    const view = render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: {
+              trip_id: "trip-1",
+              version: 2,
+              destination_id: "da-lat",
+              status: "planned"
+            } as TripProfileResponse,
+            startDate: "2026-11-15",
+            endDate: "2026-11-17",
+            adults: 2,
+            itinerary: { ...validFixture, trip_id: "trip-1" }
+          }}
+        >
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    return { navigation: mockNavigation, api, ...view };
+  }
+
+  it("orders DaySelectorTabs above inline map, weather banner, and timeline slot cards", () => {
+    const view = renderLiveResult();
+    const collectedTestIds: string[] = [];
+    const collect = (node: ReturnType<typeof view.toJSON>) => {
+      if (!node) return;
+      if (Array.isArray(node)) {
+        node.forEach(collect);
+        return;
+      }
+      if (typeof node === "object") {
+        const maybeTestId = (node.props as { testID?: unknown } | undefined)?.testID;
+        if (typeof maybeTestId === "string") {
+          collectedTestIds.push(maybeTestId);
+        }
+        if (Array.isArray(node.children)) {
+          node.children.forEach((child) => collect(child as ReturnType<typeof view.toJSON>));
+        }
+      }
+    };
+    collect(view.toJSON());
+
+    const dayTabsIdx = collectedTestIds.indexOf("day-selector-tabs");
+    const mapIdx = collectedTestIds.indexOf("inline-trip-map-section");
+    const weatherIdx = collectedTestIds.indexOf("weather-and-tool-banner");
+    const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
+
+    expect(dayTabsIdx).toBeGreaterThan(-1);
+    expect(mapIdx).toBeGreaterThan(dayTabsIdx);
+    expect(weatherIdx).toBeGreaterThan(mapIdx);
+    expect(timelineIdx).toBeGreaterThan(weatherIdx);
+  });
+
+  it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {
+    const { navigation } = renderLiveResult();
+    const firstSlot = validFixture.itinerary.days[0].slots[0];
+
+    fireEvent.press(screen.getByTestId("edit-plan-header-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      dayNumber: 1,
+      initialMode: "note"
+    });
+
+    fireEvent.press(screen.getByTestId("add-slot-day-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      dayNumber: 1,
+      initialMode: "add_slot",
+      openPoiPicker: true
+    });
+
+    fireEvent.press(screen.getByTestId(`slot-replace-poi-btn-${firstSlot.slot_id}`));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      slotId: firstSlot.slot_id,
+      dayNumber: 1,
+      initialMode: "replace_poi",
+      openPoiPicker: true
+    });
+  });
+
+  it("opens PoiDetailSheet when tapping slot-card-detail-press-<slot_id> even if catalog POI is missing", () => {
+    const unknownSlot: SlotContract = {
+      slot_id: "slot-unknown-1",
+      poi_id: "da-lat:poi:missing",
+      poi_name: "Điểm tham quan mới",
+      destination_id: "da-lat",
+      start_time: "09:00",
+      end_time: "10:00",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "unverified",
+      cost_vnd: null,
+      cost_source: null,
+      price_status: "unverified",
+      is_outdoor: true,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      note: null
+    };
+    const onOpenDetail = jest.fn();
+
+    render(
+      <TimelineSlotCard
+        onOpenDetail={onOpenDetail}
+        orderNumber={1}
+        poi={null}
+        slot={unknownSlot}
+        violations={[]}
+      />
+    );
+
+    fireEvent.press(screen.getByTestId("slot-card-detail-press-slot-unknown-1"));
+    expect(onOpenDetail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        poi_id: "da-lat:poi:missing",
+        name_vi: "Điểm tham quan mới",
+        price_status: "unverified"
+      })
+    );
   });
 });

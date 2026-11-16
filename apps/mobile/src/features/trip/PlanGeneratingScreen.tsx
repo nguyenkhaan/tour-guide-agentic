@@ -82,7 +82,7 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trip = draft.trip;
 
-  const destinationId = draft.destination?.destination_id || "da-lat";
+  const destinationId = draft.destination?.destination_id || trip?.destination_id || "da-lat";
   const destinationName =
     draft.destination?.name_vi || (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
 

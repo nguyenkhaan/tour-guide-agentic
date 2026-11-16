@@ -18,6 +18,7 @@ import { TimelineSlotCard } from "../src/features/trip/components/TimelineSlotCa
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import type { PoiDisplayInfo, SlotContract } from "../src/features/trip/models/itineraryContracts";
+import { mergeDestinationPoiSummary } from "../src/features/trip/models/itineraryContracts";
 
 const validFixture = getItineraryFixture("valid", "da-lat");
 
@@ -352,5 +353,81 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
 
     expect(view.getByText("Người lớn: 1.050.000 VNĐ")).toBeTruthy();
     expect(view.getByText("Trẻ em: 800.000 VNĐ")).toBeTruthy();
+  });
+
+  it("merges and displays rich BE POI metadata fields including height rules, duration range, schedules, and caption_vi", () => {
+    const merged = mergeDestinationPoiSummary("nha-trang", {
+      poi_id: "nha-trang:poi:010",
+      destination_id: "nha-trang",
+      name_vi: "Nhà thờ Núi Nha Trang",
+      name_en: "Christ the King Cathedral",
+      category: "culture",
+      lat: 12.2465,
+      lon: 109.1887,
+      opening_hours: "Mo-Su 05:00-18:00",
+      opening_hours_status: "verified",
+      opening_hours_scope: "khuôn viên nhà thờ",
+      last_entry_time: "17:30",
+      reception_hours: "08:00-11:30",
+      check_in_time: "14:00",
+      check_out_time: "12:00",
+      ticket_price_vnd: null,
+      price_status: "verified",
+      ticket_price_scope: "vé cáp treo",
+      ticket_price_note: "Miễn phí trẻ dưới 100cm",
+      access_status: "open",
+      operating_rule_note: "Trang phục lịch sự khi vào lễ đường",
+      visit_duration_range_minutes: { min: 45, max: 75, source_id: "src-1" },
+      mass_schedule: {
+        weekday: ["05:00", "17:00"],
+        sunday: ["05:00", "07:00", "16:30"],
+        source_id: "src-1"
+      },
+      source_urls: [],
+      ticket_prices: [
+        {
+          label_vn: "Trẻ em",
+          price_vnd: 800_000,
+          price_status: "verified",
+          source_id: "src-1",
+          traveler_group: "child",
+          min_height_cm: 100,
+          max_height_cm_exclusive: 140
+        }
+      ],
+      images: [],
+      avg_visit_minutes: 60,
+      tags: ["heritage"],
+      source_url: "https://example.org/nha-tho-nui",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14",
+      primary_image: {
+        poi_image_id: "img-nt-1",
+        image_url: "https://commons.wikimedia.org/wiki/Special:FilePath/NhaThoNui.jpg",
+        image_status: "verified",
+        caption_vi: "Toàn cảnh Nhà thờ Đá nhìn từ sân trước",
+        source_url: "https://commons.wikimedia.org/wiki/File:NhaThoNui.jpg",
+        license: "CC BY-SA 4.0",
+        attribution: "Wikimedia Commons",
+        verified_at: "2026-11-14"
+      }
+    });
+
+    const view = render(<PoiDetailSheet onClose={jest.fn()} poi={merged} visible />);
+
+    expect(view.getByTestId("poi-access-status-badge")).toBeTruthy();
+    expect(view.getByText("Đang mở cửa")).toBeTruthy();
+    expect(view.getByText("Toàn cảnh Nhà thờ Đá nhìn từ sân trước")).toBeTruthy();
+    expect(view.getByText(/Phạm vi giờ: khuôn viên nhà thờ/)).toBeTruthy();
+    expect(view.getByText(/Nhận khách cuối: 17:30/)).toBeTruthy();
+    expect(view.getByText(/Giờ lễ tân: 08:00-11:30/)).toBeTruthy();
+    expect(view.getByText(/Nhận phòng: 14:00 · Trả phòng: 12:00/)).toBeTruthy();
+    expect(view.getByText("Trẻ em (100–<140 cm): 800.000 VNĐ")).toBeTruthy();
+    expect(view.getByText(/Áp dụng: vé cáp treo/)).toBeTruthy();
+    expect(view.getByText(/Lưu ý giá vé: Miễn phí trẻ dưới 100cm/)).toBeTruthy();
+    expect(view.getByText("45–75 phút")).toBeTruthy();
+    expect(view.getByText("Trang phục lịch sự khi vào lễ đường")).toBeTruthy();
+    expect(view.getByText(/Ngày thường: 05:00, 17:00/)).toBeTruthy();
+    expect(view.getByText(/Chủ nhật: 05:00, 07:00, 16:30/)).toBeTruthy();
   });
 });

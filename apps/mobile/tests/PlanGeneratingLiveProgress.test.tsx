@@ -333,4 +333,30 @@ describe("PlanGeneratingScreen live polling progress", () => {
 
     expect(navigation.replace).not.toHaveBeenCalled();
   });
+
+  it("falls back to trip.destination_id when draft.destination is null", async () => {
+    const nhaTrangTrip = {
+      ...trip,
+      destination_id: "nha-trang"
+    } as TripProfileResponse;
+    const api = createRunTripApi({
+      getItineraryRunStatus: jest.fn().mockResolvedValue(makeRunStatus({ destination_id: "nha-trang" }))
+    });
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, destination: null, trip: nhaTrangTrip }}>
+          <PlanGeneratingScreen
+            navigation={navigation as never}
+            route={{ key: "gen", name: "PlanGenerating" } as never}
+            pollIntervalMs={40}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("AI đang xây dựng chuyến đi Nha Trang cho bạn")).toBeTruthy();
+    expect(screen.getByText(/Mẹo hữu ích khi khám phá Nha Trang/)).toBeTruthy();
+    await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
+  });
 });

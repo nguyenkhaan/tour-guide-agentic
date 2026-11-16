@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -8,7 +8,7 @@ import {
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Calendar, CheckCircle2, ChevronRight, MapPin, Plus, Sparkles, X } from "lucide-react-native";
+import { Calendar, CheckCircle2, ChevronRight, Clock, MapPin, Plus, Sparkles, Trash2, X } from "lucide-react-native";
 
 import { asApiClientError } from "../../api/client/errors";
 import type {
@@ -40,7 +40,8 @@ export interface PlansListScreenProps {
   apiOverride?: Pick<
     TourGuideApi,
     "listTrips" | "getDestinations" | "getProfile" | "updateProfile"
-  >;
+  > &
+    Partial<Pick<TourGuideApi, "deleteTrip">>;
   initialOpenCreate?: boolean;
   preselectedDestinationId?: string;
 }
@@ -48,6 +49,8 @@ export interface PlansListScreenProps {
 type Props = NativeStackScreenProps<RootStackParamList, "PlansList"> & PlansListScreenProps;
 
 type ListState = "loading" | "ready" | "unauthorized" | "unavailable";
+type DestinationFilter = "all" | "da-lat" | "nha-trang";
+type SortOrder = "newest" | "oldest";
 
 const TABLET_BREAKPOINT_PX = 720;
 
@@ -103,19 +106,37 @@ function destinationLabel(trip: TripResponse): string {
   return trip.destination_id || "Chưa chọn điểm đến";
 }
 
-function statusBadgeMeta(status: TripResponse["status"]): { label: string; planned: boolean } {
-  switch (status) {
+function statusBadgeMeta(trip: TripResponse): { label: string; planned: boolean } {
+  if (trip.status === "cancelled") {
+    return { label: "Đã hủy", planned: false };
+  }
+  if (trip.status === "completed") {
+    return { label: "Hoàn thành", planned: true };
+  }
+  if (trip.itinerary_confirmation === "draft") {
+    return { label: "Bản nháp", planned: false };
+  }
+  if (trip.itinerary_confirmation === "confirmed") {
+    return { label: "Đã xác nhận", planned: true };
+  }
+  switch (trip.status) {
     case "planned":
       return { label: "Đã lập lịch", planned: true };
     case "in_progress":
       return { label: "Đang thực hiện", planned: true };
-    case "completed":
-      return { label: "Hoàn thành", planned: true };
-    case "cancelled":
-      return { label: "Đã hủy", planned: false };
     default:
       return { label: "Bản nháp", planned: false };
   }
+}
+
+function formatCreatedAtVi(isoDateTime: string | null | undefined): string {
+  if (!isoDateTime) return "Chưa xác minh";
+  const parsed = new Date(isoDateTime);
+  if (Number.isNaN(parsed.getTime())) return "Chưa xác minh";
+  const day = String(parsed.getDate()).padStart(2, "0");
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const year = parsed.getFullYear();
+  return `Tạo ngày ${day}/${month}/${year}`;
 }
 
 function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
@@ -138,14 +159,20 @@ export function PlansListScreen({
   preselectedDestinationId
 }: Props) {
   const { api: authApi, logout } = useAuth();
-  const { applyProfileDefaults } = useTripDraft();
+  const { draft, applyProfileDefaults, updateDraft } = useTripDraft();
   const plansApi = apiOverride ?? authApi;
+  const deleteTripApi = apiOverride?.deleteTrip ?? authApi.deleteTrip;
   const { width: viewportWidth } = useWindowDimensions();
   const isTablet = viewportWidth >= TABLET_BREAKPOINT_PX;
 
   const [listState, setListState] = useState<ListState>("loading");
   const [listErrorMessage, setListErrorMessage] = useState<string>("");
   const [trips, setTrips] = useState<TripResponse[]>([]);
+  const [destinationFilter, setDestinationFilter] = useState<DestinationFilter>("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [tripPendingDelete, setTripPendingDelete] = useState<TripResponse | null>(null);
+  const [deletingTrip, setDeletingTrip] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [createVisible, setCreateVisible] = useState(false);
   const [loadingCreateData, setLoadingCreateData] = useState(false);
@@ -309,6 +336,44 @@ export function PlansListScreen({
     navigateFooterTab(navigation, tab, "plan");
   };
 
+  const filteredTrips = useMemo(() => {
+    const matched =
+      destinationFilter === "all"
+        ? trips
+        : trips.filter((trip) => trip.destination_id === destinationFilter);
+    return [...matched].sort((a, b) => {
+      const timeA = Date.parse(a.created_at);
+      const timeB = Date.parse(b.created_at);
+      const safeA = Number.isFinite(timeA) ? timeA : 0;
+      const safeB = Number.isFinite(timeB) ? timeB : 0;
+      return sortOrder === "newest" ? safeB - safeA : safeA - safeB;
+    });
+  }, [destinationFilter, sortOrder, trips]);
+
+  const handleConfirmDeleteTrip = async () => {
+    if (!tripPendingDelete || deletingTrip || !deleteTripApi) return;
+    const targetId = tripPendingDelete.trip_id;
+    setDeletingTrip(true);
+    setDeleteError(null);
+    try {
+      await deleteTripApi(targetId);
+      if (!mountedRef.current) return;
+      setTrips((current) => current.filter((item) => item.trip_id !== targetId));
+      if (draft.trip?.trip_id === targetId || draft.itinerary?.trip_id === targetId) {
+        updateDraft({ trip: null, itinerary: null });
+      }
+      setTripPendingDelete(null);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      const clientError = asApiClientError(error);
+      setDeleteError(clientError.message || "Không thể xóa kế hoạch. Vui lòng thử lại.");
+    } finally {
+      if (mountedRef.current) {
+        setDeletingTrip(false);
+      }
+    }
+  };
+
   const renderBody = () => {
     if (listState === "loading") {
       return <ScreenLoader label="Đang tải danh sách kế hoạch…" />;
@@ -356,62 +421,135 @@ export function PlansListScreen({
     }
 
     return (
-      <View style={isTablet ? styles.listTablet : styles.list}>
-        {trips.map((trip) => {
-          const badge = statusBadgeMeta(trip.status);
-          const budgetVnd = readTripBudgetVnd(trip.profile);
-          const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
-          return (
-            <Pressable
-              accessibilityRole="button"
-              key={trip.trip_id}
-              onPress={() => navigation.navigate("ItineraryResult", { tripId: trip.trip_id })}
-              style={({ pressed }) => [
-                styles.card,
-                isTablet && styles.cardTablet,
-                pressed && styles.cardPressed
-              ]}
-              testID={`plan-card-${trip.trip_id}`}
-            >
-              <View style={styles.cardTop}>
-                <Text numberOfLines={2} style={styles.cardTitle}>
-                  {displayTitle}
-                </Text>
-                <View style={[styles.statusBadge, badge.planned && styles.statusBadgePlanned]}>
-                  <Text style={[styles.statusText, badge.planned && styles.statusTextPlanned]}>
-                    {badge.label}
-                  </Text>
-                </View>
-              </View>
+      <>
+        <View style={styles.toolbar}>
+          <View style={styles.toolbarRow}>
+            <ChoiceChip
+              label="Tất cả"
+              onPress={() => setDestinationFilter("all")}
+              selected={destinationFilter === "all"}
+              testID="plans-filter-all"
+            />
+            <ChoiceChip
+              label="Đà Lạt"
+              onPress={() => setDestinationFilter("da-lat")}
+              selected={destinationFilter === "da-lat"}
+              testID="plans-filter-da-lat"
+            />
+            <ChoiceChip
+              label="Nha Trang"
+              onPress={() => setDestinationFilter("nha-trang")}
+              selected={destinationFilter === "nha-trang"}
+              testID="plans-filter-nha-trang"
+            />
+          </View>
+          <View style={styles.toolbarRow}>
+            <ChoiceChip
+              label="Mới nhất"
+              onPress={() => setSortOrder("newest")}
+              selected={sortOrder === "newest"}
+              testID="plans-sort-newest"
+            />
+            <ChoiceChip
+              label="Cũ nhất"
+              onPress={() => setSortOrder("oldest")}
+              selected={sortOrder === "oldest"}
+              testID="plans-sort-oldest"
+            />
+          </View>
+        </View>
 
-              <View style={styles.cardMetaRow}>
-                <View style={styles.cardMetaItem}>
-                  <MapPin color={tokens.color.muted} size={14} />
-                  <Text style={styles.cardMetaText}>{destinationLabel(trip)}</Text>
-                </View>
-                <View style={styles.cardMetaItem}>
-                  <Calendar color={tokens.color.muted} size={14} />
-                  <Text style={styles.cardMetaText}>
-                    {formatDateRange(trip.start_date, trip.end_date)}
-                  </Text>
-                </View>
-              </View>
+        {filteredTrips.length === 0 ? (
+          <View style={styles.emptyCard} testID="plans-filtered-empty-state">
+            <Text style={styles.emptyTitle}>Không có kế hoạch phù hợp</Text>
+            <Text style={styles.emptyMessage}>
+              Chưa có kế hoạch nào cho điểm đến đang chọn.
+            </Text>
+            <AppButton
+              fullWidth={false}
+              label="Xem tất cả"
+              onPress={() => setDestinationFilter("all")}
+              testID="plans-filter-reset-btn"
+              variant="outline"
+            />
+          </View>
+        ) : (
+          <View style={isTablet ? styles.listTablet : styles.list}>
+            {filteredTrips.map((trip) => {
+              const badge = statusBadgeMeta(trip);
+              const budgetVnd = readTripBudgetVnd(trip.profile);
+              const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
+              return (
+                <View key={trip.trip_id} style={[styles.card, isTablet && styles.cardTablet]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate("ItineraryResult", { tripId: trip.trip_id })}
+                    style={({ pressed }) => [styles.cardMainPress, pressed && styles.cardPressed]}
+                    testID={`plan-card-${trip.trip_id}`}
+                  >
+                    <View style={styles.cardTop}>
+                      <Text numberOfLines={2} style={styles.cardTitle}>
+                        {displayTitle}
+                      </Text>
+                      <View style={[styles.statusBadge, badge.planned && styles.statusBadgePlanned]}>
+                        <Text style={[styles.statusText, badge.planned && styles.statusTextPlanned]}>
+                          {badge.label}
+                        </Text>
+                      </View>
+                    </View>
 
-              <View style={styles.cardFooter}>
-                <Text style={styles.cardBudget}>
-                  {budgetVnd !== null
-                    ? `${budgetVnd.toLocaleString("vi-VN")} VND`
-                    : "Ngân sách chưa xác minh"}
-                </Text>
-                <View style={styles.cardOpenHint}>
-                  <Text style={styles.cardOpenText}>Xem lịch trình</Text>
-                  <ChevronRight color={tokens.color.primary} size={16} />
+                    <View style={styles.cardMetaRow}>
+                      <View style={styles.cardMetaItem}>
+                        <MapPin color={tokens.color.muted} size={14} />
+                        <Text style={styles.cardMetaText}>{destinationLabel(trip)}</Text>
+                      </View>
+                      <View style={styles.cardMetaItem}>
+                        <Calendar color={tokens.color.muted} size={14} />
+                        <Text style={styles.cardMetaText}>
+                          {formatDateRange(trip.start_date, trip.end_date)}
+                        </Text>
+                      </View>
+                      <View style={styles.cardMetaItem}>
+                        <Clock color={tokens.color.muted} size={14} />
+                        <Text style={styles.cardMetaText}>{formatCreatedAtVi(trip.created_at)}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.cardBudget}>
+                        {budgetVnd !== null
+                          ? `${budgetVnd.toLocaleString("vi-VN")} VND`
+                          : "Ngân sách chưa xác minh"}
+                      </Text>
+                      <View style={styles.cardOpenHint}>
+                        <Text style={styles.cardOpenText}>Xem lịch trình</Text>
+                        <ChevronRight color={tokens.color.primary} size={16} />
+                      </View>
+                    </View>
+                  </Pressable>
+
+                  <View style={styles.cardActionsBar}>
+                    <Pressable
+                      accessibilityLabel={`Xóa ${displayTitle}`}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                      onPress={() => {
+                        setDeleteError(null);
+                        setTripPendingDelete(trip);
+                      }}
+                      style={styles.cardDeleteBtn}
+                      testID={`plan-card-delete-${trip.trip_id}`}
+                    >
+                      <Trash2 color={tokens.color.danger} size={15} />
+                      <Text style={styles.cardDeleteBtnText}>Xóa</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+              );
+            })}
+          </View>
+        )}
+      </>
     );
   };
 
@@ -671,6 +809,63 @@ export function PlansListScreen({
           </View>
         </View>
       </Modal>
+
+      {tripPendingDelete ? (
+        <Modal
+          animationType="none"
+          onRequestClose={() => {
+            if (!deletingTrip) setTripPendingDelete(null);
+          }}
+          transparent
+          visible
+        >
+          <View style={styles.deleteModalOverlay} testID="plans-list-delete-modal">
+            <Pressable
+              onPress={() => {
+                if (!deletingTrip) setTripPendingDelete(null);
+              }}
+              style={styles.deleteModalBackdrop}
+            />
+            <View style={styles.deleteModalCard}>
+              <Text style={styles.deleteModalTitle}>Xóa kế hoạch này?</Text>
+              <Text style={styles.deleteModalMessage}>
+                Kế hoạch "{tripPendingDelete.title || `Chuyến đi ${destinationLabel(tripPendingDelete)}`}" sẽ bị xóa khỏi danh sách của bạn và không thể khôi phục.
+              </Text>
+
+              {deleteError ? (
+                <View accessibilityRole="alert" style={styles.errorBanner}>
+                  <Text style={styles.errorText}>{deleteError}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.deleteModalActions}>
+                <Pressable
+                  accessibilityLabel="Hủy xóa kế hoạch"
+                  accessibilityRole="button"
+                  disabled={deletingTrip}
+                  onPress={() => setTripPendingDelete(null)}
+                  style={styles.deleteCancelBtn}
+                  testID="plans-list-delete-cancel-btn"
+                >
+                  <Text style={styles.deleteCancelBtnText}>Hủy</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="Xác nhận xóa kế hoạch"
+                  accessibilityRole="button"
+                  disabled={deletingTrip}
+                  onPress={() => void handleConfirmDeleteTrip()}
+                  style={[styles.deleteConfirmBtn, deletingTrip && styles.deleteConfirmBtnDisabled]}
+                  testID="plans-list-delete-confirm-btn"
+                >
+                  <Text style={styles.deleteConfirmBtnText}>
+                    {deletingTrip ? "Đang xóa..." : "Xác nhận xóa"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </AppScreen>
   );
 }

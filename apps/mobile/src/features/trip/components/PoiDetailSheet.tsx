@@ -6,19 +6,24 @@ import {
   Clock,
   ExternalLink,
   Home,
+  Info,
   Landmark,
   MapPin,
   Shield,
   Sparkles,
   Tag,
   Ticket,
+  Timer,
   TreePine,
   Utensils,
   Waves,
   X
 } from "lucide-react-native";
-import type { PoiDisplayInfo } from "../models/itineraryContracts";
+import type { PoiDisplayInfo, PoiMetadata } from "../models/itineraryContracts";
 import {
+  formatAccessStatusVi,
+  formatTicketPriceRuleLabel,
+  formatVisitDurationVi,
   formatVnd,
   getCategoryLabelVi,
   isPoiImageVerified
@@ -50,6 +55,22 @@ function HeroCategoryBanner({ category }: { category: string }) {
   }
 }
 
+function readExtendedPoiFields(poi: PoiDisplayInfo): Partial<PoiMetadata> {
+  return {
+    opening_hours_scope: "opening_hours_scope" in poi ? poi.opening_hours_scope : null,
+    last_entry_time: "last_entry_time" in poi ? poi.last_entry_time : null,
+    reception_hours: "reception_hours" in poi ? poi.reception_hours : null,
+    check_in_time: "check_in_time" in poi ? poi.check_in_time : null,
+    check_out_time: "check_out_time" in poi ? poi.check_out_time : null,
+    ticket_price_scope: "ticket_price_scope" in poi ? poi.ticket_price_scope : null,
+    ticket_price_note: "ticket_price_note" in poi ? poi.ticket_price_note : null,
+    access_status: "access_status" in poi ? poi.access_status : null,
+    operating_rule_note: "operating_rule_note" in poi ? poi.operating_rule_note : null,
+    mass_schedule: "mass_schedule" in poi ? poi.mass_schedule : null,
+    imageCaptionVi: "imageCaptionVi" in poi ? poi.imageCaptionVi : null
+  };
+}
+
 export function PoiDetailSheet({
   poi,
   visible,
@@ -64,6 +85,14 @@ export function PoiDetailSheet({
 
   if (!poi) return null;
 
+  const extra = readExtendedPoiFields(poi);
+  const accessStatusLabel = formatAccessStatusVi(extra.access_status);
+  const visitDurationLabel = formatVisitDurationVi(poi);
+  const hasMassSchedule = Boolean(
+    extra.mass_schedule &&
+      ((extra.mass_schedule.weekday?.length ?? 0) > 0 ||
+        (extra.mass_schedule.sunday?.length ?? 0) > 0)
+  );
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
   const verifiedTicketPrices = (poi.ticket_prices ?? []).filter(
@@ -126,12 +155,19 @@ export function PoiDetailSheet({
                   source={{ uri: verifiedImageUrl }}
                   style={styles.heroImage}
                 />
-                {(poi.imageSourceUrl || poi.imageLicense) ? (
+                {(extra.imageCaptionVi || poi.imageSourceUrl || poi.imageLicense) ? (
                   <View style={styles.imageAttributionStrip}>
-                    <Text style={styles.imageAttributionText} numberOfLines={2}>
-                      Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
-                      {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
-                    </Text>
+                    {extra.imageCaptionVi ? (
+                      <Text style={styles.imageCaptionText} numberOfLines={2}>
+                        {extra.imageCaptionVi}
+                      </Text>
+                    ) : null}
+                    {(poi.imageSourceUrl || poi.imageLicense) ? (
+                      <Text style={styles.imageAttributionText} numberOfLines={2}>
+                        Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
+                        {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -157,6 +193,12 @@ export function PoiDetailSheet({
                     : "Chưa xác minh toạ độ"}
                 </Text>
               </View>
+
+              {accessStatusLabel ? (
+                <View style={styles.accessBadge} testID="poi-access-status-badge">
+                  <Text style={styles.accessBadgeText}>{accessStatusLabel}</Text>
+                </View>
+              ) : null}
             </View>
 
             {/* AI Highlight Section */}
@@ -185,6 +227,27 @@ export function PoiDetailSheet({
                   >
                     {isHoursVerified ? poi.opening_hours : "Chưa xác minh"}
                   </Text>
+                  {extra.opening_hours_scope ? (
+                    <Text style={styles.infoSubtle}>
+                      Phạm vi giờ: {extra.opening_hours_scope}
+                    </Text>
+                  ) : null}
+                  {extra.last_entry_time ? (
+                    <Text style={styles.infoSubtle}>
+                      Nhận khách cuối: {extra.last_entry_time}
+                    </Text>
+                  ) : null}
+                  {extra.reception_hours ? (
+                    <Text style={styles.infoSubtle}>
+                      Giờ lễ tân: {extra.reception_hours}
+                    </Text>
+                  ) : null}
+                  {extra.check_in_time || extra.check_out_time ? (
+                    <Text style={styles.infoSubtle}>
+                      Nhận phòng: {extra.check_in_time ?? "Chưa xác minh"} · Trả phòng:{" "}
+                      {extra.check_out_time ?? "Chưa xác minh"}
+                    </Text>
+                  ) : null}
                 </View>
                 <View
                   style={[
@@ -222,7 +285,7 @@ export function PoiDetailSheet({
                       ) : verifiedTicketPrices.length > 0 ? (
                         verifiedTicketPrices.map((price) => (
                           <Text key={`${price.source_id}:${price.label_vn}`} style={styles.priceTier}>
-                            {price.label_vn}: {formatVnd(price.price_vnd)}
+                            {formatTicketPriceRuleLabel(price)}: {formatVnd(price.price_vnd)}
                           </Text>
                         ))
                       ) : verifiedPriceRange ? (
@@ -234,6 +297,16 @@ export function PoiDetailSheet({
                       "Chưa xác minh giá"
                     )}
                   </Text>
+                  {extra.ticket_price_scope ? (
+                    <Text style={styles.infoSubtle}>
+                      Áp dụng: {extra.ticket_price_scope}
+                    </Text>
+                  ) : null}
+                  {extra.ticket_price_note ? (
+                    <Text style={styles.infoSubtle}>
+                      Lưu ý giá vé: {extra.ticket_price_note}
+                    </Text>
+                  ) : null}
                 </View>
                 <View
                   style={[
@@ -252,6 +325,20 @@ export function PoiDetailSheet({
                 </View>
               </View>
 
+              {/* Visit duration if available */}
+              {visitDurationLabel ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Timer size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Thời lượng tham quan</Text>
+                      <Text style={styles.infoValue}>{visitDurationLabel}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
               {/* Best time to visit if available */}
               {poi.best_time_to_visit ? (
                 <>
@@ -261,6 +348,43 @@ export function PoiDetailSheet({
                     <View style={styles.infoCol}>
                       <Text style={styles.infoLabel}>Thời điểm lý tưởng nhất</Text>
                       <Text style={styles.infoValue}>{poi.best_time_to_visit}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
+              {/* Operating rules if available */}
+              {extra.operating_rule_note ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Info size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Quy định vận hành</Text>
+                      <Text style={styles.infoValue}>{extra.operating_rule_note}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
+              {/* Mass schedule if available */}
+              {hasMassSchedule && extra.mass_schedule ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Clock size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Lịch lễ</Text>
+                      {extra.mass_schedule.weekday && extra.mass_schedule.weekday.length > 0 ? (
+                        <Text style={styles.infoSubtle}>
+                          Ngày thường: {extra.mass_schedule.weekday.join(", ")}
+                        </Text>
+                      ) : null}
+                      {extra.mass_schedule.sunday && extra.mass_schedule.sunday.length > 0 ? (
+                        <Text style={styles.infoSubtle}>
+                          Chủ nhật: {extra.mass_schedule.sunday.join(", ")}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 </>
@@ -290,12 +414,12 @@ export function PoiDetailSheet({
 
               <Text style={styles.attrRow}>
                 <Text style={styles.attrLabel}>Nguồn: </Text>
-                <Text style={styles.attrValue}>{poi.source_url}</Text>
+                <Text style={styles.attrValue}>{poi.source_url || "Chưa xác minh"}</Text>
               </Text>
 
               <Text style={styles.attrRow}>
                 <Text style={styles.attrLabel}>Giấy phép: </Text>
-                <Text style={styles.attrValue}>{poi.license}</Text>
+                <Text style={styles.attrValue}>{poi.license || "Chưa xác minh"}</Text>
               </Text>
 
               <Text style={styles.attrRow}>
@@ -419,7 +543,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     backgroundColor: "#F9FAFB",
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB"
+    borderTopColor: "#E5E7EB",
+    gap: 2
+  },
+  imageCaptionText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#373B51"
   },
   imageAttributionText: {
     fontSize: 11,
@@ -475,6 +605,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#4B5563"
   },
+  accessBadge: {
+    backgroundColor: "#ECFDF5",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8
+  },
+  accessBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#059669"
+  },
   highlightCard: {
     backgroundColor: "#FDF2F8",
     borderColor: "#FBCFE8",
@@ -525,6 +666,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111527",
     marginTop: 2
+  },
+  infoSubtle: {
+    fontSize: 12,
+    color: "#4B5563",
+    marginTop: 3,
+    lineHeight: 17
   },
   priceTier: {
     fontSize: 14,

@@ -1,4 +1,5 @@
 import type { components } from "../../../api/generated/schema";
+import type { DestinationPoiSummary } from "../../../api/client/tourGuideApi";
 import type { CatalogPoi } from "../data/poiCatalog";
 
 // Re-export generated OpenAPI backend types
@@ -65,6 +66,7 @@ export interface ViolationContract {
 export interface SlotContract {
   slot_id: string;
   poi_id: string;
+  poi_name?: string | null;
   destination_id: DestinationId;
   start_time: string; // "HH:MM"
   end_time: string; // "HH:MM"
@@ -148,9 +150,15 @@ export interface PoiMetadata {
   lon: number;
   opening_hours: string | null;
   opening_hours_status: VerificationStatus;
+  opening_hours_scope?: string | null;
+  last_entry_time?: string | null;
+  reception_hours?: string | null;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
   ticket_price_vnd: number | null;
   price_status: VerificationStatus;
   avg_visit_minutes: number | null;
+  visit_duration_range_minutes?: components["schemas"]["DestinationDurationRange"] | null;
   tags: string[];
   source_url: string | null;
   license: string | null;
@@ -158,15 +166,165 @@ export interface PoiMetadata {
   ticket_prices?: components["schemas"]["DestinationTicketPriceRule"][];
   price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
   ticket_price_range_vnd?: components["schemas"]["DestinationPriceRange"] | null;
+  ticket_price_scope?: string | null;
+  ticket_price_note?: string | null;
+  access_status?: string | null;
+  operating_rule_note?: string | null;
+  mass_schedule?: components["schemas"]["DestinationMassSchedule"] | null;
   highlight_note?: string;
   best_time_to_visit?: string;
   imageUrl?: string | null;
   imageStatus?: PoiImageStatus;
+  imageCaptionVi?: string | null;
   imageSourceUrl?: string | null;
   imageLicense?: string | null;
 }
 
 export type PoiDisplayInfo = PoiMetadata | CatalogPoi;
+
+export function mergeDestinationPoiSummary(
+  destinationId: DestinationId,
+  item: DestinationPoiSummary,
+  fallback: PoiDisplayInfo | null = null
+): PoiMetadata {
+  const primaryImage = item.primary_image ?? null;
+  const imageStatus: PoiImageStatus = primaryImage?.image_status ?? "unavailable";
+  const verifiedUrl =
+    imageStatus === "verified" &&
+    typeof primaryImage?.image_url === "string" &&
+    primaryImage.image_url.trim().length > 0
+      ? primaryImage.image_url.trim()
+      : null;
+
+  return {
+    poi_id: item.poi_id,
+    destination_id: toDestinationId(item.destination_id || destinationId),
+    name_vi: item.name_vi || fallback?.name_vi || item.poi_id,
+    name_en: item.name_en || fallback?.name_en || item.poi_id,
+    category: item.category || fallback?.category || "sightseeing",
+    lat: item.lat,
+    lon: item.lon,
+    opening_hours: item.opening_hours ?? fallback?.opening_hours ?? null,
+    opening_hours_status: item.opening_hours_status,
+    opening_hours_scope: item.opening_hours_scope ?? null,
+    last_entry_time: item.last_entry_time ?? null,
+    reception_hours: item.reception_hours ?? null,
+    check_in_time: item.check_in_time ?? null,
+    check_out_time: item.check_out_time ?? null,
+    ticket_price_vnd: item.price_status === "verified" ? item.ticket_price_vnd ?? null : null,
+    price_status: item.price_status,
+    ticket_prices: (item.ticket_prices ?? []).filter((price) => price.price_status === "verified"),
+    price_range_vnd:
+      item.price_range_vnd?.price_status === "verified" ? item.price_range_vnd : null,
+    ticket_price_range_vnd:
+      item.ticket_price_range_vnd?.price_status === "verified"
+        ? item.ticket_price_range_vnd
+        : null,
+    ticket_price_scope: item.ticket_price_scope ?? null,
+    ticket_price_note: item.ticket_price_note ?? null,
+    avg_visit_minutes: item.avg_visit_minutes ?? fallback?.avg_visit_minutes ?? null,
+    visit_duration_range_minutes: item.visit_duration_range_minutes ?? null,
+    access_status: item.access_status ?? null,
+    operating_rule_note: item.operating_rule_note ?? null,
+    mass_schedule: item.mass_schedule ?? null,
+    tags: item.tags ?? fallback?.tags ?? [],
+    source_url: item.source_url ?? fallback?.source_url ?? null,
+    license: item.license ?? fallback?.license ?? null,
+    verified_at: item.verified_at || fallback?.verified_at || "",
+    highlight_note: fallback?.highlight_note,
+    best_time_to_visit: fallback?.best_time_to_visit,
+    imageUrl: verifiedUrl,
+    imageStatus,
+    imageCaptionVi: primaryImage?.caption_vi ?? null,
+    imageSourceUrl: primaryImage?.source_url ?? primaryImage?.attribution ?? null,
+    imageLicense: primaryImage?.license ?? null
+  };
+}
+
+export function formatTicketPriceRuleLabel(
+  rule: components["schemas"]["DestinationTicketPriceRule"]
+): string {
+  const minH = rule.min_height_cm;
+  const maxH = rule.max_height_cm_exclusive;
+  if (minH != null && maxH != null) {
+    return `${rule.label_vn} (${minH}–<${maxH} cm)`;
+  }
+  if (minH != null) {
+    return `${rule.label_vn} (≥ ${minH} cm)`;
+  }
+  if (maxH != null) {
+    return `${rule.label_vn} (< ${maxH} cm)`;
+  }
+  return rule.label_vn;
+}
+
+export function formatAccessStatusVi(accessStatus: string | null | undefined): string | null {
+  const trimmed = accessStatus?.trim();
+  if (!trimmed) return null;
+  switch (trimmed.toLowerCase()) {
+    case "open":
+    case "available":
+      return "Đang mở cửa";
+    case "closed":
+    case "temporarily_closed":
+    case "temporary_closed":
+      return "Tạm đóng cửa";
+    case "seasonal":
+      return "Mở theo mùa";
+    case "limited":
+    case "restricted":
+      return "Hạn chế tiếp cận";
+    case "free_access":
+      return "Vào tự do";
+    default:
+      return trimmed;
+  }
+}
+
+export function formatVisitDurationVi(poi: PoiDisplayInfo): string | null {
+  const range =
+    "visit_duration_range_minutes" in poi ? poi.visit_duration_range_minutes : null;
+  if (range && typeof range.min === "number" && typeof range.max === "number") {
+    return range.min === range.max
+      ? `${range.min} phút`
+      : `${range.min}–${range.max} phút`;
+  }
+  if (typeof poi.avg_visit_minutes === "number" && Number.isFinite(poi.avg_visit_minutes)) {
+    return `Khoảng ${poi.avg_visit_minutes} phút`;
+  }
+  return null;
+}
+
+export function formatPoiPriceSummaryVi(poi: PoiDisplayInfo): string {
+  const verifiedPrices = (poi.ticket_prices ?? []).filter(
+    (price) => price.price_status === "verified"
+  );
+  const verifiedRange =
+    poi.price_range_vnd?.price_status === "verified"
+      ? poi.price_range_vnd
+      : poi.ticket_price_range_vnd?.price_status === "verified"
+        ? poi.ticket_price_range_vnd
+        : null;
+  const isPriceVerified =
+    poi.price_status === "verified" &&
+    (poi.ticket_price_vnd !== null || verifiedPrices.length > 0 || verifiedRange !== null);
+  if (!isPriceVerified) {
+    return "Chưa xác minh giá";
+  }
+  if (poi.ticket_price_vnd !== null) {
+    return formatVnd(poi.ticket_price_vnd);
+  }
+  if (verifiedPrices.length > 0) {
+    const first = verifiedPrices[0];
+    return verifiedPrices.length === 1
+      ? `${formatTicketPriceRuleLabel(first)}: ${formatVnd(first.price_vnd)}`
+      : `${formatTicketPriceRuleLabel(first)}: ${formatVnd(first.price_vnd)} (+${verifiedPrices.length - 1} mức)`;
+  }
+  if (verifiedRange) {
+    return `${formatVnd(verifiedRange.min)} – ${formatVnd(verifiedRange.max)}`;
+  }
+  return "Chưa xác minh giá";
+}
 
 export function isPoiImageVerified(
   poi?: PoiDisplayInfo | null
@@ -291,15 +449,31 @@ export function tripResponseToItineraryResponse(trip: TripResponse): ItineraryRe
   if (!trip.itinerary || !trip.validation) {
     return null;
   }
+  const dailyWeather: Record<string, DayWeatherDTO> = {};
+  for (const day of trip.itinerary.days ?? []) {
+    if (day.weather && day.date) {
+      dailyWeather[day.date] = day.weather;
+    }
+  }
+  const resolvedStatus: ItineraryResponse["status"] =
+    trip.itinerary_confirmation === "draft"
+      ? "draft"
+      : trip.itinerary_confirmation === "confirmed"
+        ? "planned"
+        : trip.status === "planned" || trip.status === "draft"
+          ? trip.status
+          : "planned";
+
   return {
     trip_id: trip.trip_id,
     destination_id: trip.destination_id ?? "da-lat",
-    status: trip.status === "planned" || trip.status === "draft" ? trip.status : "planned",
+    status: resolvedStatus,
     run_id: trip.trip_id,
     version: trip.version,
     validation_status: trip.validation.status,
     planner_rounds: trip.planner_rounds ?? 1,
     weather_status: trip.weather_status ?? {},
+    ...(Object.keys(dailyWeather).length > 0 ? { daily_weather: dailyWeather } : {}),
     itinerary: trip.itinerary,
     validation: trip.validation
   };

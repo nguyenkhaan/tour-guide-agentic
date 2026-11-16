@@ -30,5 +30,42 @@ export const styles = StyleSheet.create({
   successCard: { backgroundColor: "#E4FAF0", borderRadius: tokens.radius.md, padding: tokens.spacing.md },
   successText: { color: tokens.color.success, fontSize: 14, lineHeight: 20 },
   errorText: { color: tokens.color.danger, fontSize: 14, lineHeight: 20 },
-  emptyText: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 }
+  emptyText: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 },
+  slotPickerList: { gap: tokens.spacing.xs },
+  slotPickerItem: {
+    backgroundColor: tokens.color.surface,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    gap: 2,
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm
+  },
+  slotPickerItemSelected: {
+    backgroundColor: tokens.color.primarySoft,
+    borderColor: tokens.color.primary
+  },
+  slotPickerTitle: { color: tokens.color.text, fontSize: 14, fontWeight: "700" },
+  slotPickerMeta: { color: tokens.color.muted, fontSize: 12 },
+  selectedPoiBox: {
+    alignItems: "center",
+    backgroundColor: tokens.color.primarySoft,
+    borderRadius: tokens.radius.md,
+    flexDirection: "row",
+    gap: tokens.spacing.xs,
+    padding: tokens.spacing.sm
+  },
+  selectedPoiText: { color: tokens.color.primary, flex: 1, fontSize: 14, fontWeight: "700" },
+  removeNotice: {
+    alignItems: "center",
+    backgroundColor: "#FEF2F2",
+    borderColor: "#FCA5A5",
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: tokens.spacing.sm,
+    padding: tokens.spacing.md
+  },
+  removeNoticeText: { color: tokens.color.danger, flex: 1, fontSize: 14, lineHeight: 20 }
 });
