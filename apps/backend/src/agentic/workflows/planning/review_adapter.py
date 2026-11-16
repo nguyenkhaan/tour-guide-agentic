@@ -47,7 +47,7 @@ class PlannerReviewAdapter:
         self.latest_result = result
         self._facts = result.facts
         self._preference_feedback = tuple(preference_feedback or ())
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
+        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
 
     async def revise_for_review_findings(
         self,
@@ -86,7 +86,7 @@ class PlannerReviewAdapter:
         )
         self.latest_result = result
         self._facts = result.facts
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
+        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
 
 
 def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
@@ -109,8 +109,18 @@ def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
     )
 
 
-def _facts(result: PlanningResult) -> dict[str, object]:
+def _facts(result: PlanningResult, profile: Any) -> dict[str, object]:
+    travelers = getattr(profile, "travelers", None)
+    budget = getattr(profile, "budget_vnd", None)
     return {
+        "budget": budget.model_dump(mode="json") if budget is not None else None,
+        "travelers": {
+            "adults": travelers.adults,
+            "children": travelers.children,
+            "mobility_requires_confirmation": bool(travelers.mobility_notes),
+        }
+        if travelers is not None
+        else {"status": "unavailable"},
         "planner_validation": result.validation.model_dump(mode="json"),
         "weather_status": {
             day.isoformat(): status for day, status in result.weather_status.items()

@@ -69,6 +69,13 @@ class TracePayload(BaseModel):
         max_length=32,
     )
     operation: str | None = Field(default=None, min_length=1, max_length=64)
+    timeout_ms: int | None = Field(default=None, ge=1)
+    retry_limit: int | None = Field(default=None, ge=0, le=1)
+    output_token_limit: int | None = Field(default=None, ge=1)
+    prompt_chars: int | None = Field(default=None, ge=0)
+    prompt_tokens: int | None = Field(default=None, ge=0)
+    prompt_token_source: Literal["provider", "estimated"] | None = None
+    round: int | None = Field(default=None, ge=0, le=4)
 
     input_tokens: int | None = Field(default=None, ge=0)
     cached_input_tokens: int | None = Field(default=None, ge=0)

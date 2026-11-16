@@ -29,20 +29,37 @@
 
 ## PS3.1.2 — Backend: hoàn thành multi-agent UC-06
 
-- [ ] Định nghĩa `ReviewStatusResponse`, `ReviewReportResponse` và finding DTO; owner chỉ lấy từ JWT.
-- [ ] Tạo local expert chỉ có tool đọc POI, knowledge và travel facts.
-- [ ] Tạo budget checker chỉ đọc chi phí và không coi `null` là 0.
-- [ ] Tạo safety reviewer chỉ đọc vùng hạn chế, mobility và weather.
-- [ ] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
-- [ ] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
-- [ ] Cho planner sửa theo findings và review lại tối đa hai vòng.
+- [x] Định nghĩa `ReviewStatusResponse`, `ReviewReportResponse` và finding DTO; owner chỉ lấy từ JWT.
+- [x] Tạo local expert chỉ có tool đọc POI, knowledge và travel facts.
+- [x] Tạo budget checker chỉ đọc chi phí và không coi `null` là 0.
+- [x] Tạo safety reviewer chỉ đọc vùng hạn chế, mobility và weather.
+- [x] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
+- [x] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
+- [x] Cho planner sửa theo findings và review lại tối đa hai vòng.
 - [ ] Nếu còn finding `high`, trình vấn đề cho người dùng và không gắn nhãn an toàn.
-- [ ] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
-- [ ] Thêm test reviewer cố gọi tool vượt quyền, timeout và output sai schema.
-- [ ] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
+- [x] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
+- [x] Thêm test reviewer cố gọi tool vượt quyền, timeout và output sai schema.
+- [x] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
 - [ ] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
-- [ ] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
-- [ ] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
+- [x] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
+- [x] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
+
+**Đối chiếu source và kiểm chứng ngày 16/11/2026:**
+
+- Đã thêm guardrail đối chiếu verdict local expert với travel facts: mỗi chặng chưa xác minh phải có finding `travel_time_unverified` cho slot đích; report không đáp ứng bị repair tối đa hai lần rồi báo thiếu reviewer. Không đánh dấu nhầm slot đầu ngày.
+- Đã có telemetry kích thước prompt/timeout, rút gọn knowledge có nhãn lược bỏ, giữ cache routing của planner và diagnostic routing thiếu provider/cache. Không suy diễn thời gian di chuyển khi không có dữ liệu.
+- `tests.test_review_workflow`, `tests.test_planning_review_orchestration`, `tests.test_agentic_trace`: 31 tests pass sau bổ sung guardrail. Kiểm thử API thực tế do người dùng cung cấp đã nhận đủ ba report và chạy hai vòng review; đây không thay thế bộ contract/isolation test tự động.
+- Mục finding `high`: backend đã giữ report, trả `has_high_findings` và tính `requires_user_attention`; còn cần kiểm chứng cách trình cảnh báo cho người dùng.
+- Mục OpenAPI: endpoint và generated schema đã có; cần bổ sung lại contract test riêng cho `/reviews` và integration test DB owner/destination theo source hiện tại trước khi tick trọn mục.
+
+**Phần còn lại để đóng PS3.1.2:**
+
+- [ ] Chặn budget checker approve trái facts khi còn giá thiếu hoặc tổng chi phí đã biết vượt ngân sách.
+- [ ] Đối chiếu verdict safety với restriction active và các dữ kiện an toàn xác định được; không coi `unknown` là chứng nhận an toàn.
+- [ ] Chuẩn hóa message/suggestion của finding travel: mô tả chặng đi vào slot, yêu cầu routing/cache có nguồn, không đề nghị phút phỏng đoán.
+- [ ] Bổ sung coverage trực tiếp cho review API: contract, owner/destination isolation và integration DB theo source mới; hoàn tất hai mục gốc còn mở ở trên.
+
+PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở: chưa có baseline đầy đủ hoặc bằng chứng freeze/metric theo destination; smoke và unit tests không thay thế baseline.
 
 ## PS3.1.3 — Frontend: tích hợp màn hình review UC-06 với API thật
 

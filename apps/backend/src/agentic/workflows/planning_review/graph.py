@@ -158,6 +158,9 @@ class PlanningReviewAgent:
             or latest is None
             or bool(latest.missing_reviewers)
             or incomplete_review
+            or bool(
+                latest and any(report.verdict == "request_changes" for report in latest.reports)
+            )
             or high
         )
         return {
