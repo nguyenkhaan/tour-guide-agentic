@@ -502,3 +502,201 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("test@example.com", forwarded)
         self.assertNotIn("11.12345", forwarded)
         self.assertNotIn("Private user note", forwarded)
+
+
+class UpdateSlotDtoAndHttpTests(unittest.TestCase):
+    def setUp(self):
+        use_synthetic_auth(self)
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    def test_update_slot_dto_validates_fields_with_single_fault_isolation(self):
+        adapter = TypeAdapter(trip_dto.PatchItineraryRequest)
+        valid = adapter.validate_python(
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "poi_id": "da-lat:poi:001",
+                "start_time": "09:00",
+                "end_time": "10:30",
+                "note": "Mang áo ấm",
+            }
+        )
+        self.assertEqual(valid.kind, "update_slot")
+        self.assertEqual(valid.poi_id, "da-lat:poi:001")
+        self.assertEqual(valid.start_time, time(9, 0))
+        self.assertEqual(valid.end_time, time(10, 30))
+        self.assertEqual(valid.note, "Mang áo ấm")
+
+        partial = adapter.validate_python(
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "note": "Chỉ đổi ghi chú",
+            }
+        )
+        self.assertIsNone(partial.poi_id)
+        self.assertIsNone(partial.start_time)
+        self.assertIsNone(partial.end_time)
+
+        invalid_payloads = (
+            {"kind": "update_slot", "expected_version": 5, "slot_id": "d1-s1", "poi_id": ""},
+            {"kind": "update_slot", "expected_version": 5, "slot_id": "d1-s1", "note": "x" * 301},
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "start_time": "09:00:00Z",
+            },
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "end_time": "10:00:00+07:00",
+            },
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "user_id": "attacker",
+            },
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "destination_id": "nha-trang",
+            },
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload), self.assertRaises(ValidationError):
+                adapter.validate_python(payload)
+
+    def test_http_patch_update_slot_requires_auth_and_forbids_owner_spoof(self):
+        unauth = self.client.patch(
+            f"/api/trips/{uuid4()}/itinerary",
+            json={"kind": "update_slot", "expected_version": 5, "slot_id": "d1-s1", "note": "ok"},
+        )
+        self.assertEqual(unauth.status_code, 401)
+        self.assertEqual(set(unauth.json()), {"path", "timestamp", "detail"})
+
+        spoof = self.client.patch(
+            f"/api/trips/{uuid4()}/itinerary",
+            headers=bearer_headers("user-a"),
+            json={
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "user_id": "user-b",
+            },
+        )
+        self.assertEqual(spoof.status_code, 422)
+
+
+class UpdateSlotServiceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.log = []
+        self.state = saved_state()
+        day = self.state["itinerary"]["itinerary"]["days"][0]
+        day["date"] = "2026-12-20"
+        day["slots"].append(
+            dict(
+                day["slots"][0],
+                slot_id="d1-s2",
+                poi_id="da-lat:poi:002",
+                start_time="11:00:00",
+                end_time="12:30:00",
+            )
+        )
+        self.original = copy.deepcopy(self.state)
+        self.row = SimpleNamespace(
+            trip_id=uuid4(),
+            version=5,
+            destination_id="da-lat",
+            status="planned",
+            state_json=self.state,
+        )
+        self.service = TripService(FakeSession(self.log))
+        self.service.get_trip = AsyncMock(return_value=self.row)
+        self.service.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=6))
+        self._weather_patch = patch(
+            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+            AsyncMock(return_value=_make_weather(day_date=date(2026, 12, 20))),
+        )
+        self._weather_patch.start()
+        self.addCleanup(self._weather_patch.stop)
+
+    async def test_update_slot_atomically_updates_poi_times_note_and_recomputes_legs(self):
+        adapter = TypeAdapter(trip_dto.PatchItineraryRequest)
+        body = adapter.validate_python(
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "poi_id": "da-lat:poi:001",
+                "start_time": "08:30",
+                "end_time": "10:00",
+                "note": "Ghé sớm tránh đông",
+            }
+        )
+        response = await self.service.patch_itinerary("user-a", self.row.trip_id, body)
+
+        self.assertTrue(response.applied)
+        self.assertEqual(response.version, 6)
+        updated_slot = response.candidate.days[0].slots[0]
+        self.assertEqual(updated_slot.poi_id, "da-lat:poi:001")
+        self.assertEqual(updated_slot.start_time, time(8, 30))
+        self.assertEqual(updated_slot.end_time, time(10, 0))
+        self.assertEqual(updated_slot.note, "Ghé sớm tránh đông")
+        self.assertNotEqual(updated_slot.cost_vnd, 100000)
+        self.service.update_trip_state.assert_awaited_once()
+        self.assertEqual(self.state, self.original)
+
+    async def test_update_slot_rejects_completed_slot_stale_version_cross_dest_and_invalid_window(
+        self,
+    ):
+        adapter = TypeAdapter(trip_dto.PatchItineraryRequest)
+
+        stale_body = adapter.validate_python(
+            {"kind": "update_slot", "expected_version": 4, "slot_id": "d1-s1", "note": "x"}
+        )
+        with self.assertRaises(HTTPException) as stale_err:
+            await self.service.patch_itinerary("user-a", self.row.trip_id, stale_body)
+        self.assertEqual(stale_err.exception.status_code, 409)
+
+        for bad_poi in ("nha-trang:poi:001", "da-lat:poi:missing"):
+            bad_poi_body = adapter.validate_python(
+                {
+                    "kind": "update_slot",
+                    "expected_version": 5,
+                    "slot_id": "d1-s1",
+                    "poi_id": bad_poi,
+                }
+            )
+            with self.assertRaises(HTTPException) as poi_err:
+                await self.service.patch_itinerary("user-a", self.row.trip_id, bad_poi_body)
+            self.assertEqual(poi_err.exception.status_code, 404)
+
+        invalid_hours_body = adapter.validate_python(
+            {
+                "kind": "update_slot",
+                "expected_version": 5,
+                "slot_id": "d1-s1",
+                "start_time": "19:00",
+                "end_time": "20:00",
+            }
+        )
+        invalid_resp = await self.service.patch_itinerary(
+            "user-a", self.row.trip_id, invalid_hours_body
+        )
+        self.assertFalse(invalid_resp.applied)
+        self.assertEqual(invalid_resp.validation.status, "invalid")
+
+        self.state["completed_slot_ids"] = ["d1-s1"]
+        completed_body = adapter.validate_python(
+            {"kind": "update_slot", "expected_version": 5, "slot_id": "d1-s1", "note": "locked"}
+        )
+        with self.assertRaises(HTTPException) as completed_err:
+            await self.service.patch_itinerary("user-a", self.row.trip_id, completed_body)
+        self.assertEqual(completed_err.exception.status_code, 409)
+        self.service.update_trip_state.assert_not_called()

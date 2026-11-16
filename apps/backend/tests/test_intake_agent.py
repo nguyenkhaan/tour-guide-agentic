@@ -231,6 +231,112 @@ class IntakeAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.profile.route, "unsupported")
         self.assertIsNone(result.profile.destination_id)
 
+    async def test_clarification_questions_include_suggested_options_and_allow_custom_input(
+        self,
+    ) -> None:
+        extraction = complete_extraction(
+            start_date=None,
+            end_date=None,
+            travelers=None,
+            budget_vnd={"total": None},
+        )
+        result = await IntakeAgent(FakeTripProfileGenerator([extraction])).collect("Đi Đà Lạt")
+        self.assertEqual(result.profile.route, "ask_user")
+        self.assertTrue(result.questions)
+
+        from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
+
+        _, structured_questions = build_trip_profile(extraction)
+        self.assertGreaterEqual(len(structured_questions), 3)
+        for question in structured_questions:
+            self.assertTrue(hasattr(question, "suggested_options"))
+            self.assertTrue(hasattr(question, "allow_custom_input"))
+            self.assertTrue(question.allow_custom_input)
+            self.assertGreaterEqual(
+                len(question.suggested_options),
+                2,
+                f"Expected >= 2 suggested_options for field={question.field}",
+            )
+
+        child_height_extraction = complete_extraction(
+            travelers={"adults": 2, "children": [6], "child_heights_cm": [None]}
+        )
+        _, child_questions = build_trip_profile(child_height_extraction)
+        height_q = next(q for q in child_questions if q.field == "child_height_cm")
+        self.assertGreaterEqual(len(height_q.suggested_options), 2)
+        self.assertTrue(height_q.allow_custom_input)
+
+    def test_http_create_and_patch_trip_expose_suggested_options_on_clarification_questions(
+        self,
+    ) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from uuid import uuid4
+
+        from fastapi.testclient import TestClient
+
+        from src.api.dtos.trip_profile import ClarificationQuestion
+        from src.api.dtos.trip_profile_response import TripProfileResponse
+        from src.app import app
+        from src.modules.trip_profile.trip_profile_dependency import get_trip_profile_service
+        from tests.auth_helpers import bearer_headers, use_synthetic_auth
+
+        use_synthetic_auth(self)
+        client = TestClient(app, raise_server_exceptions=False)
+        trip_id = uuid4()
+        ask_profile, _ = build_trip_profile(complete_extraction(budget_vnd={"total": None}))
+        expected_q = ClarificationQuestion(
+            question_id="q-budget",
+            field="budget",
+            prompt="Ngân sách dự kiến cho chuyến đi là bao nhiêu?",
+            answer_type="integer",
+            suggested_options=["3.000.000 VNĐ", "5.000.000 VNĐ", "8.000.000 VNĐ"],
+            allow_custom_input=True,
+        )
+        mock_response = TripProfileResponse(
+            trip_id=trip_id,
+            run_id=uuid4(),
+            destination_id="da-lat",
+            status="clarifying",
+            version=1,
+            profile=ask_profile,
+            clarification_questions=[expected_q],
+        )
+        fake_service = SimpleNamespace(
+            create=AsyncMock(return_value=mock_response),
+            update=AsyncMock(return_value=mock_response.model_copy(update={"version": 2})),
+        )
+        app.dependency_overrides[get_trip_profile_service] = lambda: fake_service
+        self.addCleanup(app.dependency_overrides.pop, get_trip_profile_service, None)
+
+        post_resp = client.post(
+            "/api/trips",
+            headers=bearer_headers("user-a"),
+            json={"destination_id": "da-lat", "request_text": "Đi Đà Lạt 3 ngày"},
+        )
+        self.assertEqual(post_resp.status_code, 201)
+        post_q = post_resp.json()["clarification_questions"][0]
+        self.assertEqual(
+            post_q["suggested_options"], ["3.000.000 VNĐ", "5.000.000 VNĐ", "8.000.000 VNĐ"]
+        )
+        self.assertTrue(post_q["allow_custom_input"])
+
+        patch_resp = client.patch(
+            f"/api/trips/{trip_id}/profile",
+            headers=bearer_headers("user-a"),
+            json={
+                "destination_id": "da-lat",
+                "expected_version": 1,
+                "request_text": "Chưa rõ",
+            },
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        patch_q = patch_resp.json()["clarification_questions"][0]
+        self.assertEqual(
+            patch_q["suggested_options"], ["3.000.000 VNĐ", "5.000.000 VNĐ", "8.000.000 VNĐ"]
+        )
+        self.assertTrue(patch_q["allow_custom_input"])
+
 
 if __name__ == "__main__":
     unittest.main()
