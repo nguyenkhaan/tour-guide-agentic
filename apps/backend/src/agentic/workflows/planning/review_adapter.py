@@ -2,24 +2,51 @@
 
 from typing import Any
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.workflows.planning.contract import (
     PlannerDraft,
     PlannerDraftDay,
     PlannerDraftStop,
+    PlanningFacts,
     PlanningResult,
 )
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.graph import PlanningDraft as ReviewDraft
+from src.api.dtos.itinerary import DayPlanDTO, SlotDTO
 from src.api.dtos.review import ReviewReportResponse
 
 
 class PlannerReviewAdapter:
-    def __init__(self, planner: PlannerAgent, profile: Any, trip_id) -> None:
+    def __init__(
+        self,
+        planner: PlannerAgent,
+        profile: Any,
+        trip_id: Any,
+        *,
+        user_preferences: UserPreferenceSnapshot | None = None,
+        target_days: tuple[int, ...] = (),
+        must_include_poi_ids: tuple[str, ...] = (),
+        must_exclude_poi_ids: tuple[str, ...] = (),
+        preserved_days: dict[int, DayPlanDTO] | None = None,
+        locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
+    ) -> None:
         self._planner, self._profile, self._trip_id = planner, profile, trip_id
         self.latest_result: PlanningResult | None = None
+        self._facts: PlanningFacts | None = None
+        self._preference_feedback: tuple[str, ...] = ()
+        self._user_preferences = user_preferences
+        self._target_days = tuple(target_days)
+        self._must_include_poi_ids = tuple(must_include_poi_ids)
+        self._must_exclude_poi_ids = tuple(must_exclude_poi_ids)
+        self._preserved_days = dict(preserved_days) if preserved_days else None
+        self._locked_slots = dict(locked_slots) if locked_slots else None
 
-    def initial(self, result: PlanningResult) -> ReviewDraft:
+    def initial(
+        self, result: PlanningResult, *, preference_feedback: list[str] | None = None
+    ) -> ReviewDraft:
         self.latest_result = result
+        self._facts = result.facts
+        self._preference_feedback = tuple(preference_feedback or ())
         return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
 
     async def revise_for_review_findings(
@@ -29,18 +56,36 @@ class PlannerReviewAdapter:
         *,
         next_review_round: int,
     ) -> ReviewDraft:
-        feedback = [
+        feedback = list(self._preference_feedback)
+        feedback.extend(
             f"review round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
             for report in reports
             for finding in report.findings
-        ]
+        )
+        extra_kwargs: dict[str, Any] = {}
+        if isinstance(self._planner, PlannerAgent):
+            if self._user_preferences is not None:
+                extra_kwargs["user_preferences"] = self._user_preferences
+            if self._target_days:
+                extra_kwargs["target_days"] = self._target_days
+            if self._must_include_poi_ids:
+                extra_kwargs["must_include_poi_ids"] = self._must_include_poi_ids
+            if self._must_exclude_poi_ids:
+                extra_kwargs["must_exclude_poi_ids"] = self._must_exclude_poi_ids
+            if self._preserved_days:
+                extra_kwargs["preserved_days"] = self._preserved_days
+            if self._locked_slots:
+                extra_kwargs["locked_slots"] = self._locked_slots
         result = await self._planner.plan(
             self._profile,
             trip_id=self._trip_id,
             feedback=feedback,
             previous_draft=_to_planner_draft(draft),
+            facts=self._facts,
+            **extra_kwargs,
         )
         self.latest_result = result
+        self._facts = result.facts
         return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result))
 
 

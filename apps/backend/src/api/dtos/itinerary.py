@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Literal
 from uuid import UUID
 
@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.trip_profile import validate_non_blank
+from src.api.dtos.weather import DayWeatherDTO, DayWeatherStatus
 
 RuleSeverity = Literal["error", "warning"]
 ValidationStatus = Literal["valid", "invalid", "warning"]
@@ -40,6 +41,7 @@ class SlotDTO(BaseModel):
     travel_status: Literal["verified", "unverified"] = "verified"
     travel_mode: TravelMode | None = None
     walking_distance_m_from_prev: int | None = Field(default=None, ge=0)
+    travel_distance_m_from_prev: int | None = Field(default=None, ge=0)
     cost_vnd: int | None = Field(default=None, ge=0)
     cost_source: str | None = None
     price_status: Literal["verified", "unverified"] = "verified"
@@ -61,6 +63,7 @@ class DayPlanDTO(BaseModel):
     day_number: int = Field(ge=1)
     date: date
     slots: tuple[SlotDTO, ...]
+    weather: DayWeatherDTO | None = None
 
 
 class ItineraryDTO(BaseModel):
@@ -109,8 +112,38 @@ class ItineraryResponse(BaseModel):
     validation_status: ValidationStatus
     planner_rounds: int = Field(ge=1)
     weather_status: dict[date, Literal["available", "unavailable"]]
+    daily_weather: dict[date, DayWeatherDTO] = Field(default_factory=dict)
     itinerary: ItineraryDTO
     validation: ValidationResult
+
+
+RunStepName = Literal["gather_facts", "draft_itinerary", "enrich_slots", "validate_draft"]
+RunStepState = Literal["pending", "running", "completed", "failed"]
+ItineraryRunState = Literal["running", "completed", "failed", "cancelled"]
+
+
+class ItineraryRunStepStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    step: RunStepName
+    status: RunStepState
+    round: int = Field(ge=0, le=4)
+    updated_at: datetime
+
+
+class ItineraryRunStatusResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    run_id: UUID
+    trip_id: UUID
+    destination_id: DestinationId
+    status: ItineraryRunState
+    current_step: RunStepName | None = None
+    round: int = Field(default=1, ge=0, le=4)
+    steps: tuple[ItineraryRunStepStatus, ...]
+    result: ItineraryResponse | None = None
+    error_detail: str | None = None
+    updated_at: datetime
 
 
 ProgressStage = Literal[
@@ -136,3 +169,29 @@ class ItineraryProgressEvent(BaseModel):
 SlotResponse = SlotDTO
 ViolationResponse = Violation
 ValidationViolation = Violation
+__all__ = [
+    "CreateItineraryRequest",
+    "DayPlanDTO",
+    "DayWeatherDTO",
+    "DayWeatherStatus",
+    "ItineraryDTO",
+    "ItineraryProgressEvent",
+    "ItineraryResponse",
+    "ItineraryRunState",
+    "ItineraryRunStatusResponse",
+    "ItineraryRunStepStatus",
+    "ProgressStage",
+    "ProgressStatus",
+    "RuleSeverity",
+    "RunStepName",
+    "RunStepState",
+    "SlotDTO",
+    "SlotResponse",
+    "TravelMode",
+    "ValidationResult",
+    "ValidationStatus",
+    "ValidationSummary",
+    "ValidationViolation",
+    "Violation",
+    "ViolationResponse",
+]

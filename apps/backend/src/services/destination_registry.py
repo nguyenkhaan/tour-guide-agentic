@@ -10,6 +10,7 @@ from src.api.dtos.destination import (
     DestinationPoiSummary,
     DestinationSummary,
 )
+from src.services.poi_pricing import adult_ticket_rule
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
@@ -95,6 +96,17 @@ class DestinationRegistry:
         document = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(document, dict) or not isinstance(document.get("pois"), list):
             raise ValueError("Invalid POI dataset")
+        source_document = yaml.safe_load(
+            self.data_path(destination_id, "sources_path").read_text(encoding="utf-8")
+        )
+        source_rows = source_document.get("sources") if isinstance(source_document, dict) else None
+        if not isinstance(source_rows, list):
+            raise ValueError("Invalid source inventory")
+        sources = {
+            row.get("source_id"): row
+            for row in source_rows
+            if isinstance(row, dict) and isinstance(row.get("source_id"), str)
+        }
 
         seen_ids: set[str] = set()
         items: list[dict[str, Any]] = []
@@ -110,5 +122,71 @@ class DestinationRegistry:
             if summary.poi_id in seen_ids:
                 raise ValueError("Duplicate POI identifier")
             seen_ids.add(summary.poi_id)
-            items.append(summary.model_dump(exclude={"primary_image"}))
+            resolved_sources = []
+            for source in summary.source_urls:
+                inventory_source = sources.get(source.source_id)
+                if (
+                    inventory_source is None
+                    or inventory_source.get("destination_id") not in {destination_id, "general"}
+                    or str(inventory_source.get("url", "")).rstrip("/") != source.url.rstrip("/")
+                    or inventory_source.get("status")
+                    not in {"approved", "needs_review", "rejected"}
+                ):
+                    raise ValueError("POI source is missing or mismatched")
+                resolved_sources.append(
+                    source.model_copy(update={"status": inventory_source["status"]})
+                )
+            resolved_by_id = {source.source_id: source for source in resolved_sources}
+            normalized_ticket_prices = tuple(
+                price.model_copy(
+                    update={
+                        "price_status": (
+                            "verified"
+                            if price.price_status == "verified"
+                            and resolved_by_id[price.source_id].status == "approved"
+                            else "unverified"
+                        )
+                    }
+                )
+                for price in summary.ticket_prices
+            )
+            adult_rule = adult_ticket_rule(
+                tuple(
+                    price
+                    for price in normalized_ticket_prices
+                    if price.price_status == "verified" and price.traveler_group is not None
+                )
+            )
+            ticket_price_vnd = adult_rule.price_vnd if adult_rule is not None else None
+            price_status = (
+                "verified"
+                if any(price.price_status == "verified" for price in normalized_ticket_prices)
+                else "unverified"
+            )
+            hours_status = (
+                "verified"
+                if summary.opening_hours_status == "verified"
+                and resolved_sources[0].status == "approved"
+                else "unverified"
+            )
+            display_source = next(
+                (source for source in resolved_sources if source.status == "approved"),
+                resolved_sources[0],
+            )
+            display_inventory_source = sources[display_source.source_id]
+            display_source = display_source.model_copy(
+                update={"license": display_inventory_source.get("license")}
+            )
+            normalized = summary.model_copy(
+                update={
+                    "source_urls": tuple(resolved_sources),
+                    "source_url": display_source.url,
+                    "license": display_source.license,
+                    "ticket_prices": normalized_ticket_prices,
+                    "ticket_price_vnd": ticket_price_vnd,
+                    "price_status": price_status,
+                    "opening_hours_status": hours_status,
+                }
+            )
+            items.append(normalized.model_dump(mode="json", exclude={"primary_image"}))
         return items

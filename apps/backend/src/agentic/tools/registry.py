@@ -8,7 +8,9 @@ from uuid import UUID
 
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.check_restricted_area.contract import (
@@ -26,6 +28,13 @@ from src.agentic.tools.get_travel_time.contract import (
     TravelTimeRequest,
 )
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
+from src.agentic.tools.get_trip_context.contract import (
+    GetTripContextArguments,
+    TripContextOutput,
+)
+from src.agentic.tools.get_trip_context.tool import GetTripContextTool
+from src.agentic.tools.get_user_preferences.contract import GetUserPreferencesArguments
+from src.agentic.tools.get_user_preferences.tool import GetUserPreferencesTool
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastArguments,
     WeatherForecastOutput,
@@ -40,6 +49,12 @@ from src.agentic.tools.search_poi.contract import (
 )
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.validate_itinerary_candidate.contract import (
+    CandidateDayInput,
+    CandidateValidationOutput,
+    ValidateItineraryCandidateArguments,
+)
+from src.agentic.tools.validate_itinerary_candidate.tool import ValidateItineraryCandidateTool
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.services.destination_registry import DestinationRegistry
 
@@ -50,6 +65,17 @@ REVIEWER_ACTORS = frozenset({"local_reviewer", "budget_reviewer", "safety_review
 READ_ACTORS = frozenset({"planner", *REVIEWER_ACTORS})
 
 
+class _ZeroArgStrictTool(StructuredTool):
+    """StructuredTool enforcing extra='forbid' even when args_schema has zero fields."""
+
+    def _to_args_and_kwargs(
+        self, tool_input: str | dict[str, Any], tool_call_id: str | None
+    ) -> tuple[tuple[str, ...], dict[str, Any]]:
+        if isinstance(tool_input, dict) and tool_input and self.args_schema is not None:
+            self._parse_input(tool_input, tool_call_id)
+        return super()._to_args_and_kwargs(tool_input, tool_call_id)
+
+
 class AgentToolRegistry:
     def __init__(
         self,
@@ -58,6 +84,7 @@ class AgentToolRegistry:
         weather: WeatherForecastTool,
         knowledge: RetrieveKnowledgeTool | None = None,
         travel: TravelTimeTool | None = None,
+        session: AsyncSession | None = None,
         booking: BookingToolSet | None = None,
     ) -> None:
         self._destinations = destinations
@@ -68,6 +95,19 @@ class AgentToolRegistry:
         self._opening_hours = GetOpeningHoursTool(destinations)
         self._restricted_area = CheckRestrictedAreaTool(destinations)
         self._travel = travel
+        self._session = session
+        self._user_preferences = GetUserPreferencesTool(session) if session is not None else None
+        self._trip_context = GetTripContextTool(session) if session is not None else None
+        self._validate_candidate = (
+            ValidateItineraryCandidateTool(
+                session,
+                destinations,
+                weather=weather,
+                travel=travel,
+            )
+            if session is not None
+            else None
+        )
         self._booking = booking
 
     def with_booking(self, booking: BookingToolSet) -> AgentToolRegistry:
@@ -77,6 +117,7 @@ class AgentToolRegistry:
             weather=self._weather,
             knowledge=self._knowledge,
             travel=self._travel,
+            session=self._session,
             booking=booking,
         )
 
@@ -226,15 +267,66 @@ class AgentToolRegistry:
                     tags=["read-only"],
                 ),
             )
+        if self._session is not None:
+            user_preferences_tool = self._user_preferences
+            trip_context_tool = self._trip_context
+            validate_candidate_tool = self._validate_candidate
+
+            async def get_user_preferences() -> UserPreferenceSnapshot:
+                if user_preferences_tool is None:
+                    raise ToolError("unavailable", "get_user_preferences")
+                return await user_preferences_tool(context)
+
+            async def get_trip_context() -> TripContextOutput:
+                if trip_context_tool is None:
+                    raise ToolError("unavailable", "get_trip_context")
+                return await trip_context_tool(context)
+
+            async def validate_itinerary_candidate(
+                days: tuple[CandidateDayInput, ...] | list[CandidateDayInput],
+            ) -> CandidateValidationOutput:
+                if validate_candidate_tool is None:
+                    raise ToolError("unavailable", "validate_itinerary_candidate")
+                args = ValidateItineraryCandidateArguments.model_validate({"days": days})
+                return await validate_candidate_tool(context, args)
+
+            tools = (
+                *tools,
+                _ZeroArgStrictTool.from_function(
+                    coroutine=get_user_preferences,
+                    name="get_user_preferences",
+                    description="Read authenticated user preferences and consented active memories.",
+                    args_schema=GetUserPreferencesArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+                _ZeroArgStrictTool.from_function(
+                    coroutine=get_trip_context,
+                    name="get_trip_context",
+                    description="Read the authenticated user's active trip profile, itinerary, and completed slots.",
+                    args_schema=GetTripContextArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+                StructuredTool.from_function(
+                    coroutine=validate_itinerary_candidate,
+                    name="validate_itinerary_candidate",
+                    description="Validate a candidate itinerary against saved constraints, hours, weather, and completed slots.",
+                    args_schema=ValidateItineraryCandidateArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
         if self._knowledge is not None:
             tools = (*tools, self._knowledge.bind(destination_id))
-
         if self._booking is not None and context.actor not in REVIEWER_ACTORS:
             try:
                 tools = (*tools, *self._booking.for_context(context))
             except ToolError:
                 pass
-
         return tools
 
     def require(

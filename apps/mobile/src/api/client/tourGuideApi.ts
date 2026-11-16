@@ -16,17 +16,51 @@ export type DestinationSummary = components["schemas"]["DestinationSummary"];
 export type DestinationPoiCatalog = components["schemas"]["DestinationPoiCatalogResponse"];
 export type DestinationPoiSummary = components["schemas"]["DestinationPoiSummary"];
 export type DestinationPoiImageSummary = components["schemas"]["DestinationPoiImageSummary"];
+export type DestinationRouteLegRequest = components["schemas"]["DestinationRouteLegRequest"];
+export type DestinationRouteLegInput = Omit<DestinationRouteLegRequest, "mode"> & {
+  mode?: DestinationRouteLegRequest["mode"];
+};
+export type DestinationRoutePathItem = components["schemas"]["DestinationRoutePathItem"];
+export type DestinationRoutePathsResponse = components["schemas"]["DestinationRoutePathsResponse"];
+export type DayWeatherDTO = components["schemas"]["DayWeatherDTO"];
+export type DestinationWeatherResponse = components["schemas"]["DestinationWeatherResponse"];
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
-export type TripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type ClarificationQuestion = components["schemas"]["ClarificationQuestion"];
+export type ClarificationAnswer = components["schemas"]["ClarificationAnswer"];
+type GeneratedTripProfileResponse = components["schemas"]["TripProfileResponse"];
+export type TripProfileResponse = Omit<GeneratedTripProfileResponse, "clarification_questions"> & {
+  clarification_questions?: Array<ClarificationQuestion | string>;
+};
 export type TripResponse = components["schemas"]["TripResponse"];
+export type ConfirmItineraryRequest = components["schemas"]["ConfirmItineraryRequest"];
 export type TripListResponse = components["schemas"]["TripListResponse"];
 export type CreateTripSuggestionsRequest = components["schemas"]["CreateTripSuggestionsRequest"];
 export type TripSuggestionsResponse = components["schemas"]["TripSuggestionsResponse"];
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
+export type ItineraryRunStatusResponse = components["schemas"]["ItineraryRunStatusResponse"];
+export type ItineraryRunStepStatus = components["schemas"]["ItineraryRunStepStatus"];
 export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
 export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
 export type SlotDTO = components["schemas"]["SlotDTO"];
+export type PatchItineraryRequest =
+  | components["schemas"]["NoteItineraryRequest"]
+  | components["schemas"]["ReplacePoiItineraryRequest"]
+  | components["schemas"]["RescheduleItineraryRequest"];
+export type PatchItineraryResponse = components["schemas"]["PatchItineraryResponse"];
+export type ReplanPreference =
+  | "weather_rain"
+  | "weather_wind"
+  | "weather_sunny"
+  | "indoor"
+  | "outdoor"
+  | "relaxed"
+  | "packed"
+  | "reduce_travel";
+export type ReplanItineraryRequest = Omit<
+  components["schemas"]["ReplanItineraryRequest"],
+  "preferences"
+> & { preferences?: ReplanPreference[] };
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
 export type ValidationSummary = components["schemas"]["ValidationSummary"];
@@ -54,12 +88,21 @@ export type TourGuideApi = {
   logout(refreshToken: string): Promise<void>;
   getDestinations(): Promise<DestinationCatalog>;
   getDestinationPois(destinationId: string): Promise<DestinationPoiCatalog>;
+  getDestinationRoutePaths(destinationId: string, legs: DestinationRouteLegInput[]): Promise<DestinationRoutePathsResponse>;
+  getDestinationWeather(destinationId: string, targetDate: string): Promise<DestinationWeatherResponse>;
   getTrip(tripId: string): Promise<TripResponse>;
   listTrips(): Promise<TripListResponse>;
+  deleteTrip(tripId: string): Promise<void>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse>;
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
+  patchItinerary?: (tripId: string, body: PatchItineraryRequest) => Promise<PatchItineraryResponse>;
+  replanItinerary?: (tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal) => Promise<ItineraryResponse>;
+  confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
+  startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
+  getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
+  cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
@@ -78,7 +121,24 @@ export type TripApi = Pick<
   TourGuideApi,
   "getDestinations" | "createTripProfile" | "updateTripProfile" | "createItinerary"
 > &
-  Partial<Pick<TourGuideApi, "getTrip" | "listTrips" | "createTripSuggestions" | "getDestinationPois">>;
+  Partial<
+    Pick<
+      TourGuideApi,
+      | "getTrip"
+      | "listTrips"
+      | "deleteTrip"
+      | "createTripSuggestions"
+      | "getDestinationPois"
+      | "getDestinationRoutePaths"
+      | "getDestinationWeather"
+      | "patchItinerary"
+      | "replanItinerary"
+      | "startItineraryRun"
+      | "getItineraryRunStatus"
+      | "cancelItineraryRun"
+      | "confirmItinerary"
+    >
+  >;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;
 
 export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideApi {
@@ -141,6 +201,30 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationPoiCatalog;
     },
+    async getDestinationRoutePaths(
+      destinationId: string,
+      legs: DestinationRouteLegInput[]
+    ): Promise<DestinationRoutePathsResponse> {
+      const response = await client.POST("/api/destinations/{destination_id}/route-paths", {
+        params: { path: { destination_id: destinationId } },
+        body: {
+          legs: legs.map((leg) => ({
+            from_poi_id: leg.from_poi_id,
+            to_poi_id: leg.to_poi_id,
+            mode: leg.mode ?? "walking"
+          }))
+        }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as DestinationRoutePathsResponse;
+    },
+    async getDestinationWeather(destinationId: string, targetDate: string): Promise<DestinationWeatherResponse> {
+      const response = await client.GET("/api/destinations/{destination_id}/weather", {
+        params: { path: { destination_id: destinationId }, query: { target_date: targetDate } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as DestinationWeatherResponse;
+    },
     async getTrip(tripId: string): Promise<TripResponse> {
       const response = await client.GET("/api/trips/{trip_id}", {
         params: { path: { trip_id: tripId } }
@@ -152,6 +236,12 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.GET("/api/trips");
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripListResponse;
+    },
+    async deleteTrip(tripId: string): Promise<void> {
+      const response = await client.DELETE("/api/trips/{trip_id}", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
     },
     async createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse> {
       const response = await agentClient.POST("/api/trips", { body });
@@ -180,6 +270,53 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryResponse;
+    },
+    async patchItinerary(tripId: string, body: PatchItineraryRequest): Promise<PatchItineraryResponse> {
+      const response = await agentClient.PATCH("/api/trips/{trip_id}/itinerary", {
+        params: { path: { trip_id: tripId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as PatchItineraryResponse;
+    },
+    async replanItinerary(tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal): Promise<ItineraryResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/itinerary/replan", {
+        params: { path: { trip_id: tripId } },
+        body,
+        signal
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryResponse;
+    },
+    async confirmItinerary(tripId: string, expectedVersion: number): Promise<TripResponse> {
+      const response = await client.POST("/api/trips/{trip_id}/itinerary/confirm", {
+        params: { path: { trip_id: tripId } },
+        body: { expected_version: expectedVersion }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripResponse;
+    },
+    async startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse> {
+      const response = await client.POST("/api/trips/{trip_id}/itinerary/runs", {
+        params: { path: { trip_id: tripId } },
+        body: { expected_version: expectedVersion }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryRunStatusResponse;
+    },
+    async getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse> {
+      const response = await client.GET("/api/trips/{trip_id}/itinerary/runs/{run_id}", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryRunStatusResponse;
+    },
+    async cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse> {
+      const response = await client.POST("/api/trips/{trip_id}/itinerary/runs/{run_id}/cancel", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryRunStatusResponse;
     },
     async narrate(body: NarrationRequest): Promise<NarrationResponse> {
       // Retrieval + model generation can take longer than the 10 s default: use the agent client.

@@ -13,7 +13,12 @@ type AppScreenProps = {
 
 export function AppScreen({ children, scroll = true, style, footer }: AppScreenProps) {
   const content = scroll ? (
-    <ScrollView contentContainerStyle={[styles.scrollContent, style]}>{children}</ScrollView>
+    <ScrollView
+      contentContainerStyle={[styles.scrollContent, style]}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
   ) : (
     <View style={[styles.fill, style]}>{children}</View>
   );

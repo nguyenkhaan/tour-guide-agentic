@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Protocol
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
@@ -53,6 +54,7 @@ class TripWorkflowDeps:
     intake_agent: IntakeAgent | None = None
     checkpoint: CheckpointStore | None = None
     planner_agent: PlannerAgent | None = None
+    user_preferences: UserPreferenceSnapshot | None = None
 
 
 @dataclass(frozen=True, slots=True)

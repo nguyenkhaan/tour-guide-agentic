@@ -1,13 +1,23 @@
-from datetime import date, datetime
-from typing import Any, Literal
+from datetime import date, datetime, time
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
+ReplanPreference = Literal[
+    "weather_rain",
+    "weather_wind",
+    "weather_sunny",
+    "indoor",
+    "outdoor",
+    "relaxed",
+    "packed",
+    "reduce_travel",
+]
 TripAlertSeverity = Literal["info", "warning", "critical"]
 TripAlertStatus = Literal["open", "resolved", "dismissed"]
 TripAlertClosingStatus = Literal["resolved", "dismissed"]
@@ -21,6 +31,158 @@ class ResolveTripAlertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: TripAlertClosingStatus
+
+
+class ConfirmItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+
+
+class ItineraryEditBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    slot_id: str = Field(min_length=1, max_length=100)
+
+
+class NoteItineraryRequest(ItineraryEditBase):
+    kind: Literal["note"]
+    note: str | None = Field(max_length=300)
+
+
+class ReplacePoiItineraryRequest(ItineraryEditBase):
+    kind: Literal["replace_poi"]
+    poi_id: str = Field(min_length=1, max_length=100)
+
+
+class RescheduleItineraryRequest(ItineraryEditBase):
+    kind: Literal["reschedule"]
+    start_time: time
+    end_time: time
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
+class AddSlotItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    kind: Literal["add_slot"]
+    day_number: int = Field(ge=1, le=5, strict=True)
+    poi_id: str = Field(min_length=1, max_length=100)
+    start_time: time
+    end_time: time
+    slot_id: str | None = Field(default=None, min_length=1, max_length=100)
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
+class RemoveSlotItineraryRequest(ItineraryEditBase):
+    kind: Literal["remove_slot"]
+
+
+PatchItineraryRequest = Annotated[
+    NoteItineraryRequest
+    | ReplacePoiItineraryRequest
+    | RescheduleItineraryRequest
+    | AddSlotItineraryRequest
+    | RemoveSlotItineraryRequest,
+    Field(discriminator="kind"),
+]
+
+
+class UpdateCompletedSlotsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    slot_id: str = Field(min_length=1, max_length=100)
+    completed: bool = True
+
+
+class CompletedSlotsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_id: UUID
+    version: int = Field(ge=1)
+    completed_slot_ids: list[str]
+
+
+class PatchItineraryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate: ItineraryDTO
+    validation: ValidationResult
+    applied: bool
+    version: int = Field(ge=1)
+
+
+TargetDayInt = Annotated[int, Field(ge=1, le=5, strict=True)]
+
+
+class ReplanItineraryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    instruction: str | None = Field(default=None, max_length=1000)
+    preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
+    target_days: tuple[TargetDayInt, ...] = Field(default_factory=tuple, max_length=5)
+    must_include_poi_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=10)
+    must_exclude_poi_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=20)
+
+    @field_validator("target_days")
+    @classmethod
+    def validate_target_days(cls, values: tuple[int, ...]) -> tuple[int, ...]:
+        if any(day < 1 or day > 5 for day in values):
+            raise ValueError("target_days values must be between 1 and 5")
+        if len(set(values)) != len(values):
+            raise ValueError("target_days must be unique")
+        return values
+
+    @field_validator("must_include_poi_ids", "must_exclude_poi_ids")
+    @classmethod
+    def validate_poi_ids(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        cleaned = tuple(value.strip() for value in values)
+        if any(not value for value in cleaned):
+            raise ValueError("POI IDs must not be empty")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("POI IDs must be unique")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_replan_input(self) -> "ReplanItineraryRequest":
+        if (
+            not self.instruction
+            and not self.preferences
+            and not self.target_days
+            and not self.must_include_poi_ids
+            and not self.must_exclude_poi_ids
+        ):
+            raise ValueError("At least one replan constraint or instruction is required")
+        if set(self.must_include_poi_ids) & set(self.must_exclude_poi_ids):
+            raise ValueError("must_include_poi_ids and must_exclude_poi_ids must be disjoint")
+        if len(set(self.preferences)) != len(self.preferences):
+            raise ValueError("Replan preferences must be unique")
+        groups = (
+            {"weather_rain", "weather_wind", "weather_sunny"},
+            {"indoor", "outdoor"},
+            {"relaxed", "packed"},
+        )
+        for group in groups:
+            if len(group.intersection(self.preferences)) > 1:
+                raise ValueError("Replan preferences conflict within a section")
+        return self
 
 
 class TripResponse(BaseModel):
@@ -44,6 +206,8 @@ class TripResponse(BaseModel):
     validation: ValidationResult | None = None
     planner_rounds: int | None = None
     weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+    itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+    completed_slot_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -69,6 +233,8 @@ class TripResponse(BaseModel):
         raw_val: Any = None
         planner_rounds: int | None = None
         weather_status: dict[str, Literal["available", "unavailable"]] | None = None
+        itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+        completed_slot_ids: list[str] = []
 
         if isinstance(itin_node, dict):
             if "itinerary" in itin_node:
@@ -81,6 +247,10 @@ class TripResponse(BaseModel):
                 raw_val = state_json.get("validation")
                 planner_rounds = state_json.get("planner_rounds")
                 weather_status = state_json.get("weather_status")
+        itinerary_confirmation = state_json.get("itinerary_confirmation")
+        raw_completed_slot_ids = state_json.get("completed_slot_ids")
+        if isinstance(raw_completed_slot_ids, list):
+            completed_slot_ids = [item for item in raw_completed_slot_ids if isinstance(item, str)]
 
         if not isinstance(planner_rounds, int):
             planner_rounds = None
@@ -90,6 +260,8 @@ class TripResponse(BaseModel):
             weather_status = {
                 str(k): v for k, v in weather_status.items() if v in ("available", "unavailable")
             }
+        if itinerary_confirmation not in ("draft", "confirmed"):
+            itinerary_confirmation = None
 
         itinerary_dto: ItineraryDTO | None = None
         if isinstance(raw_itin, dict):
@@ -111,6 +283,7 @@ class TripResponse(BaseModel):
             existing_validation = getattr(data, "validation", None)
             existing_planner_rounds = getattr(data, "planner_rounds", None)
             existing_weather_status = getattr(data, "weather_status", None)
+            existing_completed_slot_ids = getattr(data, "completed_slot_ids", None)
             return {
                 "trip_id": getattr(data, "trip_id", None),
                 "destination_id": getattr(data, "destination_id", None),
@@ -134,6 +307,16 @@ class TripResponse(BaseModel):
                 "weather_status": (
                     weather_status if existing_weather_status is None else existing_weather_status
                 ),
+                "itinerary_confirmation": (
+                    itinerary_confirmation
+                    if getattr(data, "itinerary_confirmation", None) is None
+                    else getattr(data, "itinerary_confirmation")
+                ),
+                "completed_slot_ids": (
+                    completed_slot_ids
+                    if existing_completed_slot_ids is None
+                    else existing_completed_slot_ids
+                ),
             }
         else:
             copied = dict(data)
@@ -142,6 +325,8 @@ class TripResponse(BaseModel):
             copied.setdefault("validation", validation_dto)
             copied.setdefault("planner_rounds", planner_rounds)
             copied.setdefault("weather_status", weather_status)
+            copied.setdefault("itinerary_confirmation", itinerary_confirmation)
+            copied.setdefault("completed_slot_ids", completed_slot_ids)
             return copied
 
 

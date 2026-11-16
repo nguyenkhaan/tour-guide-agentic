@@ -121,7 +121,10 @@ class PlanningReviewAgent:
     @staticmethod
     def _after_review(state: _State) -> str:
         latest = state["latest"]
-        requested = any(report.verdict == "request_changes" for report in latest.reports)
+        requested = any(
+            report.verdict == "request_changes" and bool(report.findings)
+            for report in latest.reports
+        )
         return (
             "revise"
             if requested
@@ -143,10 +146,18 @@ class PlanningReviewAgent:
             latest
             and any(f.severity == "high" for report in latest.reports for f in report.findings)
         )
+        incomplete_review = bool(
+            latest
+            and any(
+                report.verdict == "request_changes" and not report.findings
+                for report in latest.reports
+            )
+        )
         attention = (
             not state["validation"].is_valid
             or latest is None
             or bool(latest.missing_reviewers)
+            or incomplete_review
             or high
         )
         return {

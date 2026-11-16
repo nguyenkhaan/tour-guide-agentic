@@ -1,15 +1,21 @@
 # Kiểm tra deterministic extraction thành TripProfile: địa điểm đang bật, ngày 1–5, số khách và ngân sách.
+import unicodedata
 from datetime import date
+from typing import cast
 
 from src.agentic.workflows.intake.contract import ExtractedTravelers, TripProfileExtraction
 from src.api.dtos.trip_profile import (
     BudgetVnd,
+    ClarificationAnswer,
+    ClarificationField,
+    ClarificationQuestion,
     Travelers,
     TripLanguage,
     TripProfile,
     TripProfileInput,
     get_enabled_destination_ids,
 )
+from src.services.destination_registry import DestinationRegistry
 
 MAX_TRIP_DAYS = 5
 MAX_CLARIFICATION_QUESTIONS = 3
@@ -22,6 +28,10 @@ CLARIFICATION_QUESTIONS = {
         "How many adults and children are travelling?",
     ),
     "budget": ("Tổng ngân sách dự kiến là bao nhiêu VND?", "What is your total budget in VND?"),
+    "child_height_cm": (
+        "Vui lòng cho biết chiều cao của từng trẻ được hỏi (cm).",
+        "What is the height of each child listed below (cm)?",
+    ),
 }
 
 
@@ -56,9 +66,11 @@ def build_trip_profile(extraction: TripProfileExtraction) -> tuple[TripProfile, 
         transport=extraction.transport,
         language=extraction.language or "vi",
         hard_constraints=extraction.hard_constraints,
+        preferred_poi_ids=extraction.preferred_poi_ids,
         missing_info=missing_info,
         route="ask_user" if missing_info else "plan",
     )
+    profile = apply_height_policy(profile)
     return profile, clarification_questions(missing_info, profile.language)
 
 
@@ -78,6 +90,7 @@ def profile_from_structured(
                 ExtractedTravelers(
                     adults=travelers.adults,
                     children=travelers.children,
+                    child_heights_cm=travelers.child_heights_cm,
                     mobility_notes=travelers.mobility_notes,
                 )
                 if travelers is not None
@@ -87,6 +100,7 @@ def profile_from_structured(
             pace=structured.pace,
             transport=structured.transport,
             language=language,
+            preferred_poi_ids=structured.selected_poi_ids,
         )
     )
 
@@ -104,6 +118,7 @@ def profile_from_client(profile: TripProfile) -> tuple[TripProfile, tuple[str, .
                 ExtractedTravelers(
                     adults=travelers.adults,
                     children=travelers.children,
+                    child_heights_cm=travelers.child_heights_cm,
                     mobility_notes=travelers.mobility_notes,
                 )
                 if travelers is not None
@@ -115,7 +130,180 @@ def profile_from_client(profile: TripProfile) -> tuple[TripProfile, tuple[str, .
             transport=profile.transport,
             language=profile.language,
             hard_constraints=profile.hard_constraints,
+            preferred_poi_ids=profile.preferred_poi_ids,
         )
+    )
+
+
+def validate_selected_poi_ids(profile: TripProfile, registry: DestinationRegistry) -> None:
+    if not profile.preferred_poi_ids:
+        return
+    if profile.destination_id is None:
+        raise ValueError("Selected POIs require a destination")
+    items = {item["poi_id"] for item in registry.list_pois(profile.destination_id)}
+    if len(profile.preferred_poi_ids) != len(set(profile.preferred_poi_ids)):
+        raise ValueError("Selected POI identifiers must be unique")
+    if any(poi_id not in items for poi_id in profile.preferred_poi_ids):
+        raise ValueError("Selected POI does not belong to the selected destination")
+
+
+def _height_question_indexes(
+    profile: TripProfile, registry: DestinationRegistry
+) -> tuple[int, ...]:
+    if profile.destination_id is None or profile.travelers is None:
+        return ()
+    validate_selected_poi_ids(profile, registry)
+    selected = set(profile.preferred_poi_ids)
+    needs_height = False
+    for raw in registry.list_pois(profile.destination_id):
+        if raw["poi_id"] not in selected:
+            continue
+        for rule in raw.get("ticket_prices") or ():
+            if rule.get("price_status") == "verified" and (
+                rule.get("min_height_cm") is not None
+                or rule.get("max_height_cm_exclusive") is not None
+            ):
+                needs_height = True
+                break
+        if needs_height:
+            break
+    if not needs_height:
+        return ()
+    heights = profile.travelers.child_heights_cm
+    if not heights:
+        heights = [None] * len(profile.travelers.children)
+    return tuple(
+        index for index in range(len(profile.travelers.children)) if heights[index] is None
+    )
+
+
+def apply_height_policy(profile: TripProfile) -> TripProfile:
+    registry = DestinationRegistry()
+    missing_indexes = _height_question_indexes(profile, registry)
+    if not missing_indexes:
+        return profile
+    missing = list(profile.missing_info)
+    if "child_heights_cm" not in missing:
+        missing.append("child_heights_cm")
+    return profile.model_copy(update={"missing_info": missing, "route": "ask_user"})
+
+
+def build_clarification_questions(
+    profile: TripProfile,
+    registry: DestinationRegistry,
+    question_namespace: str | None = None,
+) -> tuple[ClarificationQuestion, ...]:
+    """Build server-owned questions; the optional namespace binds them to one trip."""
+    prefix = f"{question_namespace}:" if question_namespace else ""
+    language_index = 1 if profile.language == "en" else 0
+    result: list[ClarificationQuestion] = []
+    canonical_fields = {
+        "start_date": "dates",
+        "end_date": "dates",
+        "budget_vnd": "budget",
+        "child_heights_cm": "child_height_cm",
+    }
+    seen: set[str] = set()
+    for item in profile.missing_info:
+        field = cast(ClarificationField, canonical_fields.get(item, item))
+        if field == "child_height_cm":
+            continue
+        if field not in CLARIFICATION_QUESTIONS or field in seen:
+            continue
+        seen.add(field)
+        result.append(
+            ClarificationQuestion(
+                question_id=f"{prefix}profile:{field}",
+                field=field,
+                prompt=CLARIFICATION_QUESTIONS[field][language_index],
+                answer_type="text" if field != "dates" else "date",
+                required=True,
+            )
+        )
+        if len(result) == MAX_CLARIFICATION_QUESTIONS:
+            return tuple(result)
+    for index in _height_question_indexes(profile, registry):
+        result.append(
+            ClarificationQuestion(
+                question_id=f"{prefix}child-height:{index}",
+                field="child_height_cm",
+                prompt=(
+                    f"Chiều cao của trẻ số {index + 1} (cm)?"
+                    if language_index == 0
+                    else f"What is child {index + 1}'s height (cm)?"
+                ),
+                answer_type="integer",
+                required=True,
+                traveler_index=index,
+                min_value=30,
+                max_value=250,
+            )
+        )
+        if len(result) == MAX_CLARIFICATION_QUESTIONS:
+            break
+    return tuple(result)
+
+
+def apply_clarification_answers(
+    profile: TripProfile,
+    issued_questions: tuple[ClarificationQuestion, ...] | list[ClarificationQuestion],
+    answers: tuple[ClarificationAnswer, ...] | list[ClarificationAnswer],
+) -> TripProfile:
+    issued = {question.question_id: question for question in issued_questions}
+    if len(issued) != len(issued_questions):
+        raise ValueError("Issued clarification question identifiers must be unique")
+    if len({answer.question_id for answer in answers}) != len(answers):
+        raise ValueError("Clarification answers must not be duplicated")
+    if any(answer.question_id not in issued for answer in answers):
+        raise ValueError("Clarification question is stale or does not belong to this trip")
+    heights = list(profile.travelers.child_heights_cm) if profile.travelers else []
+    if profile.travelers and not heights:
+        heights = [None] * len(profile.travelers.children)
+    for answer in answers:
+        question = issued[answer.question_id]
+        if question.field == "legacy":
+            raise ValueError("Legacy clarification questions cannot be answered")
+        if question.field != "child_height_cm":
+            if question.answer_type == "integer" and not isinstance(answer.value, int):
+                raise ValueError("Clarification answer has the wrong type")
+            if question.answer_type != "integer" and not isinstance(
+                answer.value, (str, int, float)
+            ):
+                raise ValueError("Clarification answer has the wrong type")
+            continue
+        if question.traveler_index is None:
+            raise ValueError("Child height clarification is missing traveler_index")
+        if profile.travelers is None or question.traveler_index >= len(profile.travelers.children):
+            raise ValueError("Clarification traveler index is invalid")
+        value = answer.value
+        if isinstance(value, bool):
+            raise ValueError("Child height must be an integer")
+        if isinstance(value, int):
+            parsed = value
+        elif isinstance(value, str) and value.strip().lstrip("+-").isdigit():
+            parsed = int(value.strip())
+        else:
+            raise ValueError("Child height must be an integer")
+        if not 30 <= parsed <= 250:
+            raise ValueError("Child height must be between 30 and 250 cm")
+        heights[question.traveler_index] = parsed
+    if not profile.travelers:
+        return profile
+    travelers = profile.travelers.model_copy(update={"child_heights_cm": heights})
+    remaining = [item for item in profile.missing_info if item != "child_heights_cm"]
+    complete = (
+        profile.destination_id is not None
+        and profile.start_date is not None
+        and profile.end_date is not None
+        and profile.budget_vnd.total is not None
+        and all(height is not None for height in heights)
+    )
+    return profile.model_copy(
+        update={
+            "travelers": travelers,
+            "missing_info": remaining,
+            "route": "plan" if complete and not remaining else "ask_user",
+        }
     )
 
 
@@ -123,6 +311,27 @@ def is_unsupported_destination(extraction: TripProfileExtraction) -> bool:
     return (
         extraction.requested_destination is not None and enabled_destination_id(extraction) is None
     )
+
+
+def _destination_key(name: str) -> str:
+    folded = unicodedata.normalize("NFD", name.casefold().replace("đ", "d"))
+    return "".join(char for char in folded if char.isalnum() and not unicodedata.combining(char))
+
+
+def destination_id_for_name(name: str | None) -> str | None:
+    """Map a place name to an enabled destination via its registry id/name_vi/name_en."""
+    if not name:
+        return None
+    key = _destination_key(name)
+    if not key:
+        return None
+    from src.services.destination_registry import DestinationRegistry
+
+    for item in DestinationRegistry().catalog():
+        names = (item.destination_id, item.name_vi, item.name_en)
+        if key in {_destination_key(value) for value in names}:
+            return item.destination_id
+    return None
 
 
 def enabled_destination_id(extraction: TripProfileExtraction) -> str | None:

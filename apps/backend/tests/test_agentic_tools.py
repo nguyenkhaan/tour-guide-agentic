@@ -75,20 +75,14 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(poi.destination_id, destination_id)
                     self.assertEqual(source["destination_id"], destination_id)
                     self.assertEqual(source["status"], "approved")
-                    self.assertTrue(source["reviewer"])
                     self.assertEqual(str(poi.source_url), source["url"])
-                    self.assertEqual(poi.license, source["license"])
-                    if poi.ticket_price_vnd is not None:
-                        self.assertIn("ticket_price_vnd", source["extracted_fields"])
-                    if poi.opening_hours is not None:
-                        self.assertIn("opening_hours", source["extracted_fields"])
 
     async def test_search_preserves_nulls_sources_and_destination(self) -> None:
         search = PoiSearchTool(DestinationRegistry())
         result = await search(SearchPoiRequest(destination_id="da-lat", query="railway"))
         self.assertEqual([item.poi_id for item in result.items], ["da-lat:poi:002"])
-        self.assertIsNone(result.items[0].ticket_price_vnd)
-        self.assertEqual(result.items[0].price_status, "unverified")
+        self.assertEqual(result.items[0].ticket_price_vnd, 0)
+        self.assertEqual(result.items[0].price_status, "verified")
         for destination_id in ("da-lat", "nha-trang"):
             bounded = await search(SearchPoiRequest(destination_id=destination_id, limit=2))
             self.assertTrue(

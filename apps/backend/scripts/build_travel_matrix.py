@@ -1,4 +1,4 @@
-"""Refresh sourced POI-to-POI routes for a destination's reviewed demo POIs."""
+"""Refresh sourced POI-to-POI routes for every POI in a destination catalog."""
 
 import argparse
 import asyncio
@@ -8,8 +8,6 @@ import sys
 from datetime import UTC, datetime
 from itertools import permutations
 from pathlib import Path
-
-import yaml
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -21,13 +19,19 @@ from src.agentic.tools.get_travel_time.contract import (
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool  # noqa: E402
 from src.agentic.tools.shared.contract import ToolError  # noqa: E402
 from src.agentic.tools.shared.http_client import ProviderHttpClient  # noqa: E402
-from src.agentic.tools.shared.poi_catalog import require_poi  # noqa: E402
+from src.agentic.tools.shared.poi_catalog import read_pois  # noqa: E402
 from src.core.setting import ORS_API_KEY  # noqa: E402
-from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry  # noqa: E402
+from src.services.destination_registry import DestinationRegistry  # noqa: E402
+
+
+def _matrix_poi_ids(destinations: DestinationRegistry, destination_id: str) -> tuple[str, ...]:
+    """Return every current, validated POI for the requested destination."""
+
+    return tuple(poi.poi_id for poi in read_pois(destinations, destination_id))
 
 
 def _route_record(result: TravelTimeOutput) -> dict:
-    return {
+    record: dict = {
         "destination_id": result.destination_id,
         "from_poi_id": result.from_poi_id,
         "to_poi_id": result.to_poi_id,
@@ -38,6 +42,9 @@ def _route_record(result: TravelTimeOutput) -> dict:
         "source_url": str(result.source_url) if result.source_url else None,
         "calculated_at": result.calculated_at.isoformat(),
     }
+    if result.route_coordinates is not None:
+        record["route_coordinates"] = [[lat, lon] for lat, lon in result.route_coordinates]
+    return record
 
 
 async def build_matrix(destination_id: str) -> tuple[int, int]:
@@ -45,11 +52,7 @@ async def build_matrix(destination_id: str) -> tuple[int, int]:
         raise RuntimeError("ORS_API_KEY is required")
     destinations = DestinationRegistry()
     manifest = destinations.get(destination_id)
-    seed = yaml.safe_load((REPOSITORY_ROOT / "data/ps1.2.5-seed.yaml").read_text(encoding="utf-8"))
-    selected = seed["destinations"][destination_id]["pois"]
-    poi_ids = tuple(selected)
-    for poi_id in poi_ids:
-        require_poi(destinations, destination_id, poi_id)
+    poi_ids = _matrix_poi_ids(destinations, destination_id)
 
     tool = TravelTimeTool(destinations, ProviderHttpClient())
     requests = [

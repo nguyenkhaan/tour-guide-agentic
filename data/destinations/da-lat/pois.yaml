@@ -1,510 +1,956 @@
 pois:
-  - poi_id: "da-lat:poi:001"
-    destination_id: "da-lat"
-    name_vi: "Thác Datanla"
-    name_en: "Datanla Waterfall"
-    category: "sightseeing"
-    lat: 11.9028
-    lon: 108.4489
-    opening_hours: "Mo-Su 07:30-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 120000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["nature", "waterfall", "adventure"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:002"
-    destination_id: "da-lat"
-    name_vi: "Ga Đà Lạt"
-    name_en: "Da Lat Railway Station"
-    category: "sightseeing"
-    lat: 11.9417
-    lon: 108.4549
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["history", "photography", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Ga_%C4%90%C3%A0_L%E1%BA%A1t"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:003"
-    destination_id: "da-lat"
-    name_vi: "Dinh III Bảo Đại"
-    name_en: "Bao Dai Summer Palace"
-    category: "sightseeing"
-    lat: 11.9304
-    lon: 108.4294
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 30000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["history", "culture", "palace"]
-    source_url: "https://vi.wikipedia.org/wiki/Dinh_III"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:004"
-    destination_id: "da-lat"
-    name_vi: "Hồ Tuyền Lâm"
-    name_en: "Tuyen Lam Lake"
-    category: "sightseeing"
-    lat: 11.8900
-    lon: 108.4250
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["nature", "lake", "relaxing"]
-    source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Tuy%E1%BB%81n_L%C3%A2m"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:005"
-    destination_id: "da-lat"
-    name_vi: "Hồ Than Thở"
-    name_en: "Lake of Sighs"
-    category: "sightseeing"
-    lat: 11.9542
-    lon: 108.4731
-    opening_hours: "Mo-Su 08:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 20000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["nature", "lake", "romance"]
-    source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Than_Th%E1%BB%9F"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:006"
-    destination_id: "da-lat"
-    name_vi: "Chùa Linh Phước"
-    name_en: "Linh Phuoc Pagoda"
-    category: "sightseeing"
-    lat: 11.9442
-    lon: 108.4986
-    opening_hours: "Mo-Su 07:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["culture", "religion", "architecture", "pagoda"]
-    source_url: "https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Ph%C6%B0%E1%BB%9Bc"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:007"
-    destination_id: "da-lat"
-    name_vi: "Biệt thự Hằng Nga — Crazy House"
-    name_en: "Crazy House"
-    category: "sightseeing"
-    lat: 11.9350
-    lon: 108.4308
-    opening_hours: "Mo-Su 08:30-18:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 80000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["architecture", "photography", "art"]
-    source_url: "https://vi.wikipedia.org/wiki/Bi%E1%BB%87t_th%E1%BB%B1_H%E1%BA%B1ng_Nga"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:008"
-    destination_id: "da-lat"
-    name_vi: "Chợ Đà Lạt"
-    name_en: "Da Lat Market"
-    category: "sightseeing"
-    lat: 11.9425
-    lon: 108.4372
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["market", "street_food", "shopping"]
-    source_url: "https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:009"
-    destination_id: "da-lat"
-    name_vi: "Hồ Xuân Hương"
-    name_en: "Xuan Huong Lake"
-    category: "sightseeing"
-    lat: 11.9411
-    lon: 108.4442
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["nature", "lake", "walking"]
-    source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_%28%C4%90%C3%A0_L%E1%BA%A1t%29"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:010"
-    destination_id: "da-lat"
-    name_vi: "Chùa Linh Sơn"
-    name_en: "Linh Son Pagoda"
-    category: "sightseeing"
-    lat: 11.9469
-    lon: 108.4358
-    opening_hours: "Mo-Su 06:00-20:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["culture", "religion", "temple"]
-    source_url: "https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_S%C6%A1n_%28%C4%90%C3%A0_L%E1%BA%A1t%29"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:011"
-    destination_id: "da-lat"
-    name_vi: "Núi Langbiang"
-    name_en: "Langbiang Mountain"
-    category: "sightseeing"
-    lat: 12.0461
-    lon: 108.4389
-    opening_hours: "Mo-Su 07:30-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["nature", "mountain", "trekking"]
-    source_url: "https://vi.wikipedia.org/wiki/N%C3%BAi_Langbiang"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:012"
-    destination_id: "da-lat"
-    name_vi: "Thung lũng Tình Yêu"
-    name_en: "Valley of Love"
-    category: "sightseeing"
-    lat: 11.9778
-    lon: 108.4503
-    opening_hours: "Mo-Su 07:30-22:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 260069
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["nature", "romantic", "park"]
-    source_url: "https://vi.wikipedia.org/wiki/Thung_l%C5%A9ng_T%C3%ACnh_Y%C3%AAu"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:013"
-    destination_id: "da-lat"
-    name_vi: "Dinh I"
-    name_en: "King Palace Dinh I"
-    category: "sightseeing"
-    lat: 11.9286
-    lon: 108.4686
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 50000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["history", "culture", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Dinh_I"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:014"
-    destination_id: "da-lat"
-    name_vi: "Dinh II"
-    name_en: "Dinh II Palace"
-    category: "sightseeing"
-    lat: 11.9389
-    lon: 108.4486
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 40000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["history", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Dinh_II"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:015"
-    destination_id: "da-lat"
-    name_vi: "Nhà thờ chính tòa Đà Lạt — Nhà thờ Con Gà"
-    name_en: "Da Lat Cathedral"
-    category: "sightseeing"
-    lat: 11.9367
-    lon: 108.4375
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["culture", "church", "architecture"]
-    source_url: "https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_t%C3%B2a_%C4%90%C3%A0_L%E1%BA%A1t"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:016"
-    destination_id: "da-lat"
-    name_vi: "Thác Cam Ly"
-    name_en: "Cam Ly Waterfall"
-    category: "sightseeing"
-    lat: 11.9422
-    lon: 108.4194
-    opening_hours: "Mo-Su 07:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 40000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["nature", "waterfall"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Cam_Ly"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:017"
-    destination_id: "da-lat"
-    name_vi: "Thác Prenn"
-    name_en: "Prenn Waterfall"
-    category: "sightseeing"
-    lat: 11.8767
-    lon: 108.4678
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["nature", "waterfall"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Prenn"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:018"
-    destination_id: "da-lat"
-    name_vi: "Thác Pongour"
-    name_en: "Pongour Waterfall"
-    category: "sightseeing"
-    lat: 11.6908
-    lon: 108.2611
-    opening_hours: "Mo-Su 07:00-17:30"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 20000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["nature", "waterfall", "landscape"]
-    source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Pongour"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:019"
-    destination_id: "da-lat"
-    name_vi: "Làng Cù Lần"
-    name_en: "Cu Lan Village"
-    category: "sightseeing"
-    lat: 12.0139
-    lon: 108.3283
-    opening_hours: "Mo-Su 08:00-17:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 120000
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["culture", "village", "nature"]
-    source_url: "https://vi.wikipedia.org/wiki/L%C3%A0ng_C%C3%B9_L%E1%BA%A7n"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:020"
-    destination_id: "da-lat"
-    name_vi: "Samten Hills Dalat"
-    name_en: "Samten Hills Dalat"
-    category: "sightseeing"
-    lat: 11.6929
-    lon: 108.4239
-    opening_hours: "Mo-Su 06:00-20:00"
-    opening_hours_status: "verified"
-    ticket_price_vnd: 248876
-    price_status: "verified"
-    avg_visit_minutes: null
-    tags: ["culture", "religion", "landscape"]
-    source_url: "https://mapcarta.com/N13601118101"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:021"
-    destination_id: "da-lat"
-    name_vi: "Curry Chaaa"
-    name_en: "Curry Chaaa Restaurant"
-    category: "restaurant"
-    lat: 11.9439
-    lon: 108.4350
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["restaurant", "indian_food", "dinner"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Eat"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:022"
-    destination_id: "da-lat"
-    name_vi: "Bánh ướt lòng gà LONG"
-    name_en: "Long Chicken Wet Cake"
-    category: "restaurant"
-    lat: 11.9472
-    lon: 108.4394
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["restaurant", "local_food", "street_food"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Eat"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:023"
-    destination_id: "da-lat"
-    name_vi: "Cơm chay Thanh Đạm"
-    name_en: "Thanh Dam Vegetarian"
-    category: "restaurant"
-    lat: 11.9458
-    lon: 108.4339
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["restaurant", "vegetarian", "local_food"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Eat"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:024"
-    destination_id: "da-lat"
-    name_vi: "Vcafe"
-    name_en: "Vcafe Dalat"
-    category: "restaurant"
-    lat: 11.9419
-    lon: 108.4353
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["restaurant", "cafe", "western_food"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Eat"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:025"
-    destination_id: "da-lat"
-    name_vi: "IndiaGate"
-    name_en: "IndiaGate Restaurant"
-    category: "restaurant"
-    lat: 11.9392
-    lon: 108.4414
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["restaurant", "indian_food"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Eat"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:026"
-    destination_id: "da-lat"
-    name_vi: "Ana Mandara Villas"
-    name_en: "Ana Mandara Villas Dalat"
-    category: "accommodation"
-    lat: 11.9467
-    lon: 108.4239
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["accommodation", "resort", "villa"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:027"
-    destination_id: "da-lat"
-    name_vi: "Dalat Du Parc Heritage Boutique Hotel"
-    name_en: "Dalat Du Parc Hotel"
-    category: "accommodation"
-    lat: 11.9361
-    lon: 108.4367
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["accommodation", "hotel", "heritage"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:028"
-    destination_id: "da-lat"
-    name_vi: "Dalat Edensee Lake Resort & Spa"
-    name_en: "Dalat Edensee Lake Resort"
-    category: "accommodation"
-    lat: 11.8847
-    lon: 108.4172
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["accommodation", "resort", "spa"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:029"
-    destination_id: "da-lat"
-    name_vi: "The Dalat Palace Heritage"
-    name_en: "Dalat Palace Heritage Hotel"
-    category: "accommodation"
-    lat: 11.9381
-    lon: 108.4411
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["accommodation", "hotel", "luxury"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
-
-  - poi_id: "da-lat:poi:030"
-    destination_id: "da-lat"
-    name_vi: "Binh An Village"
-    name_en: "Binh An Village Resort Dalat"
-    category: "accommodation"
-    lat: 11.8986
-    lon: 108.4231
-    opening_hours: null
-    opening_hours_status: "unverified"
-    ticket_price_vnd: null
-    price_status: "unverified"
-    avg_visit_minutes: null
-    tags: ["accommodation", "resort", "lake"]
-    source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
-    license: "CC BY-SA 4.0"
-    verified_at: "2026-11-01"
+- poi_id: da-lat:poi:001
+  destination_id: da-lat
+  name_vi: Thác Datanla
+  name_en: Datanla Waterfall
+  category: sightseeing
+  lat: 11.9028
+  lon: 108.4489
+  source_urls:
+  - source_id: src:da-lat:poi:001:operator
+    url: https://dalattourist.com.vn/diem-den/khu-du-lich-datanla
+    license: null
+  - source_id: src:da-lat:poi:001:image1
+    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Datanla,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+    license: CC BY-SA 3.0
+  opening_hours: Mo-Su 07:30-16:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn
+    price_vnd: 80000
+    source_id: src:da-lat:poi:001:operator
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Trẻ em
+    price_vnd: 50000
+    source_id: src:da-lat:poi:001:operator
+    price_status: verified
+    traveler_group: child
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Datanla,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+    is_primary: true
+    source_id: src:da-lat:poi:001:image1
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - waterfall
+  - adventure
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:002
+  destination_id: da-lat
+  name_vi: Ga Đà Lạt
+  name_en: Da Lat Railway Station
+  category: sightseeing
+  lat: 11.9417
+  lon: 108.4549
+  source_urls:
+  - source_id: src:da-lat:poi:002:tourism-portal
+    url: https://dalat.vn/vi/nhagadalat
+    license: null
+  - source_id: src:da-lat:poi:002:image1
+    url: https://commons.wikimedia.org/wiki/File:Dalat_railway_station_(44450860715).jpg
+    license: CC BY-SA 2.0
+  - source_id: src:da-lat:wiki:ga-da-lat
+    url: https://vi.wikipedia.org/wiki/Ga_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 07:00-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan ga
+    price_vnd: 0
+    source_id: src:da-lat:poi:002:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_railway_station_(44450860715).jpg
+    is_primary: true
+    source_id: src:da-lat:poi:002:image1
+  avg_visit_minutes: 90
+  tags:
+  - history
+  - photography
+  - architecture
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:003
+  destination_id: da-lat
+  name_vi: Dinh III Bảo Đại
+  name_en: Bao Dai Summer Palace
+  category: sightseeing
+  lat: 11.9304
+  lon: 108.4294
+  source_urls:
+  - source_id: src:da-lat:poi:003:tourism-portal
+    url: https://dalat.vn/vi/dinhiii
+    license: null
+  - source_id: src:da-lat:poi:003:image1
+    url: https://commons.wikimedia.org/wiki/File:Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+    license: CC BY-SA 3.0
+  opening_hours: Mo-Su 07:00-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 25000
+    source_id: src:da-lat:poi:003:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+    is_primary: true
+    source_id: src:da-lat:poi:003:image1
+  avg_visit_minutes: 60
+  tags:
+  - history
+  - culture
+  - palace
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:004
+  destination_id: da-lat
+  name_vi: Hồ Tuyền Lâm
+  name_en: Tuyen Lam Lake
+  category: sightseeing
+  lat: 11.89
+  lon: 108.425
+  source_urls:
+  - source_id: src:da-lat:poi:004:tourism-portal
+    url: https://dalat.vn/vi/hotuyenlam
+    license: null
+  - source_id: src:da-lat:poi:004:image1
+    url: https://commons.wikimedia.org/wiki/File:Ho_Tuyen_Lam.jpg
+    license: Public domain (author release)
+  - source_id: src:da-lat:wiki:ho-tuyen-lam
+    url: https://vi.wikipedia.org/wiki/H%E1%BB%93_Tuy%E1%BB%81n_L%C3%A2m
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé vào khu vực hồ (không gồm dịch vụ du thuyền)
+    price_vnd: 0
+    source_id: src:da-lat:poi:004:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ho_Tuyen_Lam.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:004:image1
+  avg_visit_minutes: 60
+  tags:
+  - nature
+  - lake
+  - relaxing
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:005
+  destination_id: da-lat
+  name_vi: Hồ Than Thở
+  name_en: Lake of Sighs
+  category: sightseeing
+  lat: 11.9542
+  lon: 108.4731
+  source_urls:
+  - source_id: src:da-lat:poi:005:tourism-portal
+    url: https://dalat.vn/vi/hothantho
+    license: null
+  - source_id: src:da-lat:poi:005:image1
+    url: https://commons.wikimedia.org/wiki/File:Than_Tho_lake.jpg
+    license: Public domain (author release)
+  opening_hours: Mo-Su 07:30-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 20000
+    source_id: src:da-lat:poi:005:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Than_Tho_lake.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:005:image1
+  avg_visit_minutes: 90
+  tags:
+  - nature
+  - lake
+  - romance
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:006
+  destination_id: da-lat
+  name_vi: Chùa Linh Phước
+  name_en: Linh Phuoc Pagoda
+  category: sightseeing
+  lat: 11.9442
+  lon: 108.4986
+  source_urls:
+  - source_id: src:da-lat:poi:006:tourism-portal
+    url: https://dalat.vn/vi/chualinhphuoc
+    license: null
+  - source_id: src:da-lat:poi:006:image1
+    url: https://commons.wikimedia.org/wiki/File:Linh_Phuoc_Pagoda.jpg
+    license: CC BY 2.0
+  opening_hours: Mo-Su 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 0
+    source_id: src:da-lat:poi:006:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Phuoc_Pagoda.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:006:image1
+  avg_visit_minutes: 60
+  tags:
+  - culture
+  - religion
+  - architecture
+  - pagoda
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:007
+  destination_id: da-lat
+  name_vi: Biệt thự Hằng Nga — Crazy House
+  name_en: Crazy House
+  category: sightseeing
+  lat: 11.935
+  lon: 108.4308
+  source_urls:
+  - source_id: src:da-lat:poi:007:official
+    url: https://crazyhouse.vn/tham-quan
+    license: null
+  - source_id: src:da-lat:poi:007:image1
+    url: https://commons.wikimedia.org/wiki/File:HangNgaCrazyHouse1.jpg
+    license: CC BY-SA 3.0
+  - source_id: src:da-lat:poi:007:visit-guide
+    url: https://dalatdiary.com/vn/biet-thu-hang-nga-crazy-house/
+    license: null
+  opening_hours: Mo-Su 08:30-18:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người cao từ 1,4 m trở lên
+    price_vnd: 80000
+    source_id: src:da-lat:poi:007:official
+    price_status: verified
+    traveler_group: adult
+    min_height_cm: 140
+  - label_vn: Người cao từ 1,2 m đến dưới 1,4 m
+    price_vnd: 30000
+    source_id: src:da-lat:poi:007:official
+    price_status: verified
+    traveler_group: child
+    min_height_cm: 120
+    max_height_cm_exclusive: 140
+  - label_vn: Người dưới 1,2 m
+    price_vnd: 0
+    source_id: src:da-lat:poi:007:official
+    price_status: verified
+    traveler_group: child
+    max_height_cm_exclusive: 120
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/HangNgaCrazyHouse1.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:007:image1
+  avg_visit_minutes: null
+  tags:
+  - architecture
+  - photography
+  - art
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:008
+  destination_id: da-lat
+  name_vi: Chợ Đà Lạt
+  name_en: Da Lat Market
+  category: sightseeing
+  lat: 11.9425
+  lon: 108.4372
+  source_urls:
+  - source_id: src:da-lat:poi:008:market-hours
+    url: https://www.grandmercuredalat.com/vi/places/dalat-market/
+    license: null
+  - source_id: src:da-lat:poi:008:market-price
+    url: https://hoadalattravel.vn/dia-diem-du-lich/cho-da-lat/
+    license: null
+  - source_id: src:da-lat:wiki:cho-da-lat
+    url: https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:poi:008:image1
+    url: https://commons.wikimedia.org/wiki/File:Da-Lat-market.jpg
+    license: CC BY 2.0
+  - source_id: src:da-lat:poi:008:market-price
+    url: https://hoadalattravel.vn/dia-diem-du-lich/cho-da-lat/
+    license: null
+  opening_hours: Mo-Su 07:00-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé vào chợ
+    price_vnd: 0
+    source_id: src:da-lat:poi:008:market-price
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da-Lat-market.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:008:image1
+  avg_visit_minutes: null
+  tags:
+  - market
+  - street_food
+  - shopping
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:009
+  destination_id: da-lat
+  name_vi: Hồ Xuân Hương
+  name_en: Xuan Huong Lake
+  category: sightseeing
+  lat: 11.9411
+  lon: 108.4442
+  source_urls:
+  - source_id: src:da-lat:poi:009:tourism-portal
+    url: https://dalat.vn/vi/hoxuanhuong
+    license: null
+  - source_id: src:da-lat:poi:009:image1
+    url: https://commons.wikimedia.org/wiki/File:Da_Lat_-_Xuan_Huong_Lake.jpg
+    license: CC BY 4.0
+  - source_id: src:da-lat:wiki:ho-xuan-huong
+    url: https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_%28%C4%90%C3%A0_L%E1%BA%A1t%29
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 00:00-23:59
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Tham quan khu vực hồ
+    price_vnd: 0
+    source_id: src:da-lat:poi:009:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da_Lat_-_Xuan_Huong_Lake.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:009:image1
+  avg_visit_minutes: 60
+  tags:
+  - nature
+  - lake
+  - walking
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:010
+  destination_id: da-lat
+  name_vi: Chùa Linh Sơn
+  name_en: Linh Son Pagoda
+  category: sightseeing
+  lat: 11.9469
+  lon: 108.4358
+  source_urls:
+  - source_id: src:da-lat:poi:010:tourism-portal
+    url: https://dalat.vn/vi/chualinhson
+    license: null
+  - source_id: src:da-lat:poi:010:image1
+    url: https://commons.wikimedia.org/wiki/File:Linh_Son_Pagoda_16.JPG
+    license: Public domain (author release)
+  opening_hours: Mo-Su 07:00-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 0
+    source_id: src:da-lat:poi:010:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Son_Pagoda_16.JPG
+    is_primary: true
+    source_id: src:da-lat:poi:010:image1
+  avg_visit_minutes: 60
+  tags:
+  - culture
+  - religion
+  - temple
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:011
+  destination_id: da-lat
+  name_vi: Núi Langbiang
+  name_en: Langbiang Mountain
+  category: sightseeing
+  lat: 12.0461
+  lon: 108.4389
+  source_urls:
+  - source_id: src:da-lat:poi:011:operator
+    url: https://dalattourist.com.vn/diem-den/khu-du-lich-langbiang
+    license: null
+  - source_id: src:da-lat:poi:011:image1
+    url: https://commons.wikimedia.org/wiki/File:Lang_Biang_mountain_in_Da_Lat_Vietnam_-_panoramio.jpg
+    license: CC BY 3.0
+  opening_hours: Mo-Su 07:30-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn
+    price_vnd: 50000
+    source_id: src:da-lat:poi:011:operator
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Trẻ em
+    price_vnd: 25000
+    source_id: src:da-lat:poi:011:operator
+    price_status: verified
+    traveler_group: child
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Lang_Biang_mountain_in_Da_Lat_Vietnam_-_panoramio.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:011:image1
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - mountain
+  - trekking
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:012
+  destination_id: da-lat
+  name_vi: Thung lũng Tình Yêu
+  name_en: Valley of Love
+  category: sightseeing
+  lat: 11.9778
+  lon: 108.4503
+  source_urls:
+  - source_id: src:da-lat:poi:012:tourism-portal
+    url: https://dalat.vn/vi/thunglungtinhyeu
+    license: null
+  - source_id: src:da-lat:poi:012:image1
+    url: https://commons.wikimedia.org/wiki/File:The_Valley_of_Love_in_Dalat,_Vietnam.jpg
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:poi:012:image2
+    url: https://commons.wikimedia.org/wiki/File:Valley_of_Love_02.jpg
+    license: Public domain (author release)
+  opening_hours: Mo-Su 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 250000
+    source_id: src:da-lat:poi:012:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/The_Valley_of_Love_in_Dalat,_Vietnam.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:012:image1
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Valley_of_Love_02.jpg
+    is_primary: false
+    source_id: src:da-lat:poi:012:image2
+  avg_visit_minutes: 180
+  tags:
+  - nature
+  - romantic
+  - park
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:013
+  destination_id: da-lat
+  name_vi: Dinh I
+  name_en: King Palace Dinh I
+  category: sightseeing
+  lat: 11.9286
+  lon: 108.4686
+  source_urls:
+  - source_id: src:da-lat:poi:013:tourism-portal
+    url: https://dalat.vn/vi/dinhi
+    license: null
+  - source_id: src:da-lat:poi:013:image1
+    url: https://commons.wikimedia.org/wiki/File:Palace_I,_06.jpg
+    license: CC BY-SA 3.0
+  opening_hours: Mo-Su 07:00-17:30
+  opening_hours_status: verified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Palace_I,_06.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:013:image1
+  avg_visit_minutes: 60
+  tags:
+  - history
+  - culture
+  - architecture
+  - access-check-required
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:014
+  destination_id: da-lat
+  name_vi: Dinh II — Nhà khách UBND tỉnh
+  name_en: Dinh II — Provincial Government Guesthouse
+  category: sightseeing
+  lat: 11.9389
+  lon: 108.4486
+  source_urls:
+  - source_id: src:da-lat:dalatvn:dinh-ii-guesthouse
+    url: https://dalat.vn/vi/dinhii
+    license: null
+  - source_id: src:da-lat:poi:014:image1
+    url: https://commons.wikimedia.org/wiki/File:Dinh_2.jpg
+    license: Public domain (author release)
+  opening_hours: Mo-Su 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_2.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:014:image1
+  avg_visit_minutes: 90
+  tags:
+  - history
+  - architecture
+  - government-guesthouse
+  - restricted-access
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:015
+  destination_id: da-lat
+  name_vi: Nhà thờ chính tòa Đà Lạt — Nhà thờ Con Gà
+  name_en: Da Lat Cathedral
+  category: sightseeing
+  lat: 11.9367
+  lon: 108.4375
+  source_urls:
+  - source_id: src:da-lat:poi:015:tourism-portal
+    url: https://dalat.vn/vi/nhathoconga
+    license: null
+  - source_id: src:da-lat:poi:015:image1
+    url: https://commons.wikimedia.org/wiki/File:Cathedral_of_Da_Lat.jpg
+    license: CC BY-SA 2.0
+  - source_id: src:da-lat:wiki:nha-tho-con-ga
+    url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_t%C3%B2a_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 05:15-18:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 0
+    source_id: src:da-lat:poi:015:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Cathedral_of_Da_Lat.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:015:image1
+  avg_visit_minutes: 60
+  tags:
+  - culture
+  - church
+  - architecture
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:016
+  destination_id: da-lat
+  name_vi: Thác Cam Ly
+  name_en: Cam Ly Waterfall
+  category: sightseeing
+  lat: 11.9422
+  lon: 108.4194
+  source_urls:
+  - source_id: src:da-lat:poi:016:tourism-portal
+    url: https://dalat.vn/vi/thaccamly
+    license: null
+  - source_id: src:da-lat:poi:016:image1
+    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Cam_Ly.jpg
+    license: CC BY-SA 2.0
+  opening_hours: Mo-Su 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 20000
+    source_id: src:da-lat:poi:016:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Cam_Ly.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:016:image1
+  avg_visit_minutes: 60
+  tags:
+  - nature
+  - waterfall
+  - pollution-warning
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:017
+  destination_id: da-lat
+  name_vi: Tea Resort Prenn — Thác Prenn
+  name_en: Tea Resort Prenn — Prenn Waterfall
+  category: sightseeing
+  lat: 11.8767
+  lon: 108.4678
+  source_urls:
+  - source_id: src:da-lat:poi:017:tourism-portal
+    url: https://dalat.vn/vi/tearesortdalat
+    license: null
+  - source_id: src:da-lat:poi:017:image1
+    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Prenn.JPG
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 07:00-18:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé vào khu tham quan (không gồm dịch vụ/trò chơi riêng)
+    price_vnd: 0
+    source_id: src:da-lat:poi:017:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Prenn.JPG
+    is_primary: true
+    source_id: src:da-lat:poi:017:image1
+  avg_visit_minutes: 120
+  tags:
+  - nature
+  - waterfall
+  - resort
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:018
+  destination_id: da-lat
+  name_vi: Thác Pongour
+  name_en: Pongour Waterfall
+  category: sightseeing
+  lat: 11.6908
+  lon: 108.2611
+  source_urls:
+  - source_id: src:da-lat:poi:018:tourism-portal
+    url: https://dalat.vn/vi/thacponguar
+    license: null
+  - source_id: src:da-lat:poi:018:image1
+    url: https://commons.wikimedia.org/wiki/File:Pongour_waterfall_Da_Lat_2023.jpg
+    license: CC BY 2.0
+  opening_hours: Mo-Su 07:00-16:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 10000
+    source_id: src:da-lat:poi:018:tourism-portal
+    price_status: verified
+    traveler_group: all
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Pongour_waterfall_Da_Lat_2023.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:018:image1
+  avg_visit_minutes: 120
+  tags:
+  - nature
+  - waterfall
+  - landscape
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:019
+  destination_id: da-lat
+  name_vi: Làng Cù Lần
+  name_en: Cu Lan Village
+  category: sightseeing
+  lat: 12.0139
+  lon: 108.3283
+  source_urls:
+  - source_id: src:da-lat:poi:019:operator-hours
+    url: https://www.langculan.vn/
+    license: null
+  - source_id: src:da-lat:poi:019:tourism-portal-price
+    url: https://dalat.vn/vi/langculan
+    license: null
+  opening_hours: Mo-Su 08:00-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan
+    price_vnd: 60000
+    source_id: src:da-lat:poi:019:tourism-portal-price
+    price_status: verified
+    traveler_group: all
+  images: null
+  avg_visit_minutes: 90
+  tags:
+  - culture
+  - village
+  - nature
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:020
+  destination_id: da-lat
+  name_vi: Samten Hills Dalat
+  name_en: Samten Hills Dalat
+  category: sightseeing
+  lat: 11.6929
+  lon: 108.4239
+  source_urls:
+  - source_id: src:da-lat:poi:020:official-hours
+    url: https://samtenhills.vn/hoat-dong-trai-nghiem/tham-quan-samten-hills-dalat/
+    license: null
+  - source_id: src:da-lat:poi:020:official-price
+    url: https://samtenhills.vn/thong-bao-cap-nhat-thoi-gian-hoat-dong-chi-phi-goi-trai-nghiem-trong-ngay/?p=1507
+    license: null
+  opening_hours: Mo-Su 06:00-20:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn - gói tham quan trải nghiệm trong ngày
+    price_vnd: 275000
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Trẻ em cao 100–140 cm
+    price_vnd: 190000
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: child
+    min_height_cm: 100
+    max_height_cm_exclusive: 140
+  - label_vn: Người cao tuổi trên 65 tuổi
+    price_vnd: 190000
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chư Tôn Đức Tăng Ni
+    price_vnd: 0
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: null
+  - label_vn: Người khuyết tật bẩm sinh hoặc vĩnh viễn
+    price_vnd: 0
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trẻ em dưới 100 cm
+    price_vnd: 0
+    source_id: src:da-lat:poi:020:official-price
+    price_status: verified
+    traveler_group: child
+    max_height_cm_exclusive: 100
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - culture
+  - religion
+  - landscape
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:021
+  destination_id: da-lat
+  name_vi: Chàaa - Cà Ri Bò Gà
+  name_en: Chàaa - Chicken Curry
+  category: restaurant
+  lat: 11.9439
+  lon: 108.435
+  source_urls:
+  - source_id: src:da-lat:poi:021:tourism-portal
+    url: https://dalat.vn/vi/cariboga
+    license: null
+  opening_hours: Mo-Su 16:00-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - restaurant
+  - curry
+  - local_food
+  - dinner
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:022
+  destination_id: da-lat
+  name_vi: Bánh ướt lòng gà LONG
+  name_en: Long Chicken Wet Cake
+  category: restaurant
+  lat: 11.9472
+  lon: 108.4394
+  source_urls:
+  - source_id: src:da-lat:poi:022:recent-local-guide
+    url: https://dalatdiary.com/vn/banh-uot-long-ga-da-lat/
+    license: null
+  - source_id: src:da-lat:poi:022:venue-guide
+    url: https://mia.vn/cam-nang-du-lich/banh-uot-long-ga-da-lat-19912
+    license: null
+  opening_hours: Mo-Su 06:30-18:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - restaurant
+  - local_food
+  - street_food
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:023
+  destination_id: da-lat
+  name_vi: Cơm chay Thanh Đạm
+  name_en: Thanh Dam Vegetarian
+  category: restaurant
+  lat: 11.9458
+  lon: 108.4339
+  source_urls:
+  - source_id: src:da-lat:poi:023:tourism-portal
+    url: https://dalat.vn/vi/comchaythanhdam
+    license: null
+  opening_hours: Mo-Su 08:00-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - restaurant
+  - vegetarian
+  - local_food
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:024
+  destination_id: da-lat
+  name_vi: Vcafe
+  name_en: Vcafe Dalat
+  category: restaurant
+  lat: 11.9419
+  lon: 108.4353
+  source_urls:
+  - source_id: src:da-lat:poi:024:tourism-portal
+    url: https://dalat.vn/vi/vcafedalat
+    license: null
+  opening_hours: Mo-Su 06:30-22:30
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - restaurant
+  - cafe
+  - western_food
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:025
+  destination_id: da-lat
+  name_vi: IndiaGate
+  name_en: IndiaGate Restaurant
+  category: restaurant
+  lat: 11.9392
+  lon: 108.4414
+  source_urls:
+  - source_id: src:da-lat:poi:025:business-listing
+    url: https://vietnamkb.com/directory/da-lat/restaurants/indiagate-indian-restaurant
+    license: null
+  - source_id: src:da-lat:poi:025:tripadvisor-listing
+    url: https://www.tripadvisor.com/Restaurant_Review-g293922-d21045379-Reviews-IndiaGate_Indian_Restaurant-Da_Lat_Lam_Dong_Province.html
+    license: null
+  opening_hours: Mo-Tu,Th-Su 10:00-22:00; We 15:30-22:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - restaurant
+  - indian_food
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:026
+  destination_id: da-lat
+  name_vi: Ana Mandara Villas
+  name_en: Ana Mandara Villas Dalat
+  category: accommodation
+  lat: 11.9467
+  lon: 108.4239
+  source_urls:
+  - source_id: src:da-lat:poi:026:official-policy
+    url: https://anamandara-resort.com/vi/resort-policy/
+    license: null
+  - source_id: src:da-lat:poi:026:image1
+    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    license: Public domain (author release)
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:026:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - villa
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:027
+  destination_id: da-lat
+  name_vi: Dalat Du Parc Heritage Boutique Hotel
+  name_en: Dalat Du Parc Hotel
+  category: accommodation
+  lat: 11.9361
+  lon: 108.4367
+  source_urls:
+  - source_id: src:da-lat:poi:027:official-hotel-info
+    url: https://www.duparchoteldalat.com/en/gminfo/
+    license: null
+  - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
+    url: https://dalat.vn/en/dalatduparc
+    license: null
+  - source_id: src:da-lat:poi:027:image1
+    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
+    license: Public domain (author release)
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:027:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - heritage
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:028
+  destination_id: da-lat
+  name_vi: Dalat Edensee Lake Resort & Spa
+  name_en: Dalat Edensee Lake Resort
+  category: accommodation
+  lat: 11.8847
+  lon: 108.4172
+  source_urls:
+  - source_id: src:da-lat:poi:028:resort-guest-directory
+    url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - spa
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:029
+  destination_id: da-lat
+  name_vi: The Dalat Palace Heritage
+  name_en: Dalat Palace Heritage Hotel
+  category: accommodation
+  lat: 11.9381
+  lon: 108.4411
+  source_urls:
+  - source_id: src:da-lat:poi:029:official-hotel-info
+    url: https://www.dalatpalacehotel.com/thong-tin-chung/
+    license: null
+  - source_id: src:da-lat:poi:029:image1
+    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
+    license: CC BY-SA 2.0
+  - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
+    url: https://dalat.vn/en/khachsandalat
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
+    is_primary: true
+    source_id: src:da-lat:poi:029:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - luxury
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:030
+  destination_id: da-lat
+  name_vi: Binh An Village
+  name_en: Binh An Village Resort Dalat
+  category: accommodation
+  lat: 11.8986
+  lon: 108.4231
+  source_urls:
+  - source_id: src:da-lat:poi:030:official-contact
+    url: https://binhanvillage.com/contact-us
+    license: null
+  - source_id: src:da-lat:poi:030:booking-info
+    url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
+    license: null
+  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
+    url: https://dalat.vn/en/binhanvillageresort
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - lake
+  verified_at: '2026-11-14'

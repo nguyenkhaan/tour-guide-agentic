@@ -68,6 +68,7 @@
 - [ ] Phát OpenAPI state/incident và chạy contract test trước khi frontend tích hợp.
 - [ ] Trả `409 conflict` cho decision ID/state version cũ thay vì commit lần hai.
 - [ ] Ghi cảnh báo cần hiển thị vào `trip_alerts`; khi trip hoàn thành, tạo/cập nhật một `trip_summaries` từ đúng `generated_from_version`.
+- [ ] Tạo endpoint đánh dấu slot đã hoàn thành: owner lấy từ JWT, lọc `destination_id`, kiểm `expected_version` (lệch trả `409 conflict`), ghi vào `completed_slot_ids` và tăng `version`; slot đã đánh dấu không được incident sửa. Thêm test cross-user, version cũ và `slot_id` không tồn tại.
 
 ## PS2.3.4 — Backend: context compaction
 
@@ -102,6 +103,7 @@
 - [ ] Chạy pending, resumed, stale decision, tool failure, approval expired và changed price qua state/approval API với fixture kiểm soát.
 - [ ] Dùng generated `TripState`, `PendingDecision`, `Approval` và tool error type.
 - [ ] Thêm component test bảo đảm retry không mất lựa chọn đang xem và không tự confirm.
+- [ ] Cho đánh dấu slot đã tham quan trên lịch trình đang đi; khi nhận `409` thì báo dữ liệu đã cũ và tải lại, không tự gửi lại.
 
 ## PS2.3.7 — API Integration: ghép workflow/state với mobile
 
@@ -111,6 +113,7 @@
 - [ ] Chạy hold → approval → confirm và changed-price → re-approval từ mobile tới mock booking HTTP.
 - [ ] Đối chiếu progress UI với trace checkpoint/state version.
 - [ ] Chạy fault E2E khi Supabase hoặc tool unavailable; lịch cũ phải còn nguyên.
+- [ ] Chạy đánh dấu slot hoàn thành → báo sự cố → xác nhận các phương án không đổi slot đã đánh dấu.
 
 ## PS2.3.8 — QA: eval UC-04, resume và compaction
 

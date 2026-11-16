@@ -9,12 +9,17 @@ import httpx
 from dotenv import load_dotenv
 from langchain_core.documents import Document
 
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_ROOT))
+
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_corpus import load_corpus, split_document
 from src.services.rag_embedding import EMBEDDING_MODEL, VECTOR_SIZE, EmbeddingError, GeminiEmbedder
 
 
-def _write_embeddings(path: Path, chunks: list[Document], vectors: list[list[float]]) -> None:
+def _write_embeddings(
+    path: Path, chunks: list[Document], vectors: list[list[float]], collection_version: str = "v2"
+) -> None:
     temporary = None
     try:
         with NamedTemporaryFile(
@@ -28,6 +33,7 @@ def _write_embeddings(path: Path, chunks: list[Document], vectors: list[list[flo
                     "point_id": chunk.id,
                     "embedding_model": EMBEDDING_MODEL,
                     "vector_size": VECTOR_SIZE,
+                    "collection_version": collection_version,
                     "text": chunk.page_content,
                     "vector": vector,
                 }
@@ -44,6 +50,7 @@ def main() -> int:
     parser.add_argument("--show-chunks", action="store_true")
     parser.add_argument("--embed", action="store_true")
     parser.add_argument("--output", type=Path, help="Write complete embeddings to a JSONL file")
+    parser.add_argument("--collection-version", default="v2")
     args = parser.parse_args()
     if args.output is not None and (not args.embed or args.output.suffix.lower() != ".jsonl"):
         parser.error("--output requires --embed and a .jsonl path")
@@ -102,7 +109,7 @@ def main() -> int:
         return 1
     if args.output is not None:
         try:
-            _write_embeddings(args.output, chunks, vectors)
+            _write_embeddings(args.output, chunks, vectors, args.collection_version)
         except (OSError, ValueError):
             print("Cannot write the embedding output file.", file=sys.stderr)
             return 1

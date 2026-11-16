@@ -1,0 +1,53 @@
+# itinerary-adjustment
+
+Version: 1.0.0
+
+## Description
+
+Perform scoped multi-day itinerary adjustments while strictly preserving locked completed slots and untouched days.
+All state updates and version bumps remain owned by deterministic FastAPI services after validation succeeds.
+Its machine-readable contract is `contract.json`.
+
+## When to use
+
+Use when the user requests targeted day edits or must-include/must-exclude POI adjustments on an existing itinerary without discarding completed slots or untouched days.
+
+## Input
+
+A validated list of `target_days` plus server-owned `must_include_poi_ids`, `must_exclude_poi_ids`, and saved trip context.
+Ownership (`user_id`, `destination_id`, `trip_id`) is injected only by the server.
+Input schema is in `contract.json`.
+
+## Output
+
+Return `destination_id`, `preserved_completed_slots`, and `status=requires_planner_validation`.
+Adjusted drafts are always saved as `draft` until explicitly confirmed by the user.
+Output schema is in `contract.json`.
+
+## Steps
+
+1. Verify skill permission and read `get_trip_context` and `get_user_preferences`.
+2. Identify locked completed slots (`completed_slot_ids`) and days outside `target_days` that must remain verbatim.
+3. Gather candidate replacements with `search_poi`, `get_poi`, `check_restricted_area`, and `get_opening_hours`, excluding `must_exclude_poi_ids` and prioritizing `must_include_poi_ids`.
+4. Verify weather forecasts via `get_weather_forecast` and consecutive leg travel times via `get_travel_time`.
+5. Call `validate_itinerary_candidate` to confirm `preserved_completed_slots=true` and zero scheduling conflicts before returning.
+6. Emit trace events for every skill and tool call.
+
+## Constraints
+
+Completed slots and untouched days may never be moved, edited, or deleted during adjustment.
+`must_include_poi_ids` and `must_exclude_poi_ids` must belong to the context destination and remain strictly disjoint.
+Never include private saved user notes, user IDs, or exact GPS coordinates in model prompts.
+Only read-only allowlisted tools in `contract.json` may be invoked.
+
+## Examples
+
+Adjusting `target_days=[2]` on a 2-day `da-lat` trip preserves day 1 and completed slot `d1-s1` verbatim while proposing valid replacements for day 2.
+Dates and IDs in `contract.json` are illustrative only.
+
+## Final check
+
+All completed slots and untouched days are unchanged.
+All candidate POIs belong to the authenticated destination.
+Unverified travel times and ticket prices stay explicitly unverified.
+Deterministic validation and reviewer checks gate any final itinerary save.

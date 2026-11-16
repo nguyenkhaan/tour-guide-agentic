@@ -11,6 +11,7 @@ import {
   Home,
   Landmark,
   MapPin,
+  Pencil,
   Sun,
   Tag,
   TreePine,
@@ -27,6 +28,7 @@ import {
   getCategoryLabelVi,
   isPoiImageVerified
 } from "../models/itineraryContracts";
+import { VIOLATION_RULE_NAMES_VI } from "./ViolationBanner";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -37,6 +39,8 @@ interface TimelineSlotCardProps {
   onOpenDetail: (poi: PoiDisplayInfo) => void;
   isSelected?: boolean;
   onFocusMap?: (slotId: string) => void;
+  onEdit?: (slotId: string) => void;
+  isCompleted?: boolean;
 }
 
 function formatSourceSummary(rawSource: string): string {
@@ -105,7 +109,9 @@ export function TimelineSlotCard({
   violations,
   onOpenDetail,
   isSelected = false,
-  onFocusMap
+  onFocusMap,
+  onEdit,
+  isCompleted = false
 }: TimelineSlotCardProps) {
   const isHoursVerified =
     slot.opening_hours_status === "verified" && slot.opening_hours !== null;
@@ -305,7 +311,8 @@ export function TimelineSlotCard({
                   isError ? styles.textError : styles.textWarning
                 ]}
               >
-                {isError ? "Lỗi lịch trình:" : "Lưu ý:"}
+                {VIOLATION_RULE_NAMES_VI[violation.rule] ||
+                  (isError ? "Lỗi lịch trình:" : "Lưu ý:")}
               </Text>
             </View>
             <Text style={styles.inlineViolationMessage}>{violation.message}</Text>
@@ -320,6 +327,21 @@ export function TimelineSlotCard({
 
       {/* Actions Row: Focus on Map & View POI Details */}
       <View style={styles.actionsRow}>
+        {onEdit ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isCompleted ? `${titleVi} đã hoàn tất` : `Chỉnh sửa ${titleVi}`}
+            disabled={isCompleted}
+            onPress={() => onEdit(slot.slot_id)}
+            style={[styles.editButton, isCompleted && styles.editButtonDisabled]}
+            testID={`slot-edit-btn-${slot.slot_id}`}
+          >
+            <Pencil size={14} color={isCompleted ? tokens.color.muted : tokens.color.primary} />
+            <Text style={[styles.editButtonText, isCompleted && styles.editButtonTextDisabled]}>
+              {isCompleted ? "Đã hoàn tất" : "Chỉnh sửa"}
+            </Text>
+          </Pressable>
+        ) : null}
         {onFocusMap ? (
           <Pressable
             accessibilityRole="button"
@@ -607,6 +629,30 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 10,
     paddingTop: 2
+  },
+  editButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: tokens.color.primarySoft,
+    borderWidth: 1,
+    borderColor: tokens.color.border
+  },
+  editButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: tokens.color.primary
+  },
+  editButtonDisabled: {
+    backgroundColor: "#F3F4F6",
+    borderColor: "#E5E7EB"
+  },
+  editButtonTextDisabled: {
+    color: tokens.color.muted
   },
   focusMapButton: {
     minHeight: 44,

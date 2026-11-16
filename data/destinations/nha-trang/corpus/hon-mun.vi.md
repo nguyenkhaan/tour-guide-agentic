@@ -8,22 +8,48 @@ source_id: "src:nha-trang:wiki:hon-mun"
 source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Mun"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
+
 # Hòn Mun
-Hòn Mun là một trong những hòn đảo thơ mộng nhất trong hệ thống đảo của Nha Trang. Hòn Mun cách cảng Cầu Đá 10 km (khoảng 45 phút đi tàu) và nằm ở phía Đông Nam đảo Bồng Nguyên. Không chỉ hấp dẫn bởi cát trắng, biển xanh, những tổ yến hoang sơ trên cheo leo vách đá... nơi đây còn nổi tiếng là một trong những "thủy cung" "giàu và đẹp" nhất của biển Đông Nam Á. Nơi đây còn nổi tiếng có nhiều dịch vụ biển và khám phá biển bằng tàu đáy kính và dịch vụ lặn biển.
-## Tên gọi
-Được gọi là Hòn Mun vì phía Đông Nam của đảo có những mỏm đá nhô cao, vách dựng hiểm trở tạo thành hang động, đặc biệt đá ở đây đen tuyền như gỗ mun, rất hiếm thấy ở những nơi khác.
-## Miêu tả
-Tổng diện tích của toàn bộ khu bảo tồn là 160 km², trong đó 122 km² là diện tích mặt biển, 38 km² là tổng diện tích của các hòn đảo. Phía Đông của đảo Hòn Mun là những hang động với những tảng đá màu đen đã hình thành lâu đời. Những hang động này đóng vai trò là nơi sinh sống của nhiều loài chim yến. Hòn Mun với rạn san hô và hệ sinh vật biển đa dạng, phong phú là khu bảo tồn biển đầu tiên và duy nhất của Việt Nam hiện nay, đã được Quỹ Động vật hoang dã thế giới (WWF) đánh giá là khu vực đa dạng sinh học biển bậc nhất ở Việt Nam, đặc biệt rất phong phú về san hô, hiện tại đã phát hiện được khoảng 350 loài.
-Hệ sinh thái động, thực vật biển ở đây vô cùng phong phú. Theo thống kê trên thế giới có khoảng 2.000 loài san hô và sinh vật biển thì ở Hòn Mun đã có tới 1.500 loài.
-Ở Hòn Mun, san hô nằm ở độ sâu 10m, cùng với rất nhiều loại cá đủ mà sắc và chủng loại. Với độ sâu dưới 18 m, thì không còn cảnh đẹp của san hô, nhưng có rất nhiều hang động. Có những hang sâu 10–15 m, phải dùng đèn để quan sát những sinh vật biển chuyên sống trong bóng tối như tôm, mực, tôm hùm, cá đuối...
-## Dịch vụ
-Dịch vụ biển tại Hòn Mun khá phong phú bao gồm: Bar nổi trên biển, lặn biển khám phá san hô, thuyền đáy kính, v..v...
-Dịch vụ lặn biển
-Là hình thức có dụng cụ lặn biển chuyên nghiệp hỗ trợ để có thể tham quan san hô hệ động thực vật dưới biển khơi. Khách du lịch được một lặn cấp tốc trên tàu và được học các ký hiệu bằng ngón tay để có thể bơi lặn dưới nước. Mỗi một du khách được một hướng dẫn kèm theo khi lặn dưới biển. Đồ nghề lặn khá phức tạp, gồm bộ quần áo lặn, kính mắt, chân vịt và cả chiếc bình hơi 13 ký cùng dây nịt bằng chì để cho đủ sức nặng chìm xuống nước. Những du khách có bằng chứng nhận hoặc từng lặn biển sẽ được đưa đến nơi có nhiều hang động, để khách len vào tham quan. Lần lặn thứ hai, sau khi nghỉ trưa là đến biển Hòn Mun. Khách sẽ chứng kiến các loại san hô, thủy tức và cả những khu vực có những con cá chình lớn, hướng dẫn viên phải đem mồi theo cho chình ăn như là nuôi chúng để khách xem. Có cả những con chình nhỏ để cho khách có thể chạm tay vào đùa một chút...
-Bar trên biển
-Bar nổi là một trong những điểm thu hút khách du lịch nhất ở đảo Hòn Mun. Bằng những phao nổi lềnh bềnh trên biển, khách tham quan có thể thưởng thức thức uống khá thú vị.
-Tàu đáy kính
-Tàu đáy kính không riêng chỉ Hòn Mun mà tại Hòn Một cũng có dịch vụ này. Bằng hình thức này, khách có thể tham quan san hô và hệ động thực vật dưới nước thuận tiên nhất.
+
+Hòn Mun nằm ở phía đông nam vịnh Nha Trang, ngoài Hòn Miễu. Những vách đá sẫm màu và vùng rạn san hô quanh đảo tạo nên tên gọi, giá trị cảnh quan và vai trò bảo tồn của địa điểm này.
+
+## Tên gọi và địa hình
+
+Tên Hòn Mun được giải thích từ màu đá đen ở các mỏm và vách phía đông nam đảo, gợi màu gỗ mun. Sóng và phong hóa tạo ra những mặt đá dựng, khe và hang nhỏ. Một số hốc đá là nơi chim biển hoặc chim yến tìm chỗ trú, nhưng việc tiếp cận vách đá phụ thuộc điều kiện biển và quy định bảo vệ.
+
+Hòn Mun cách bờ Nha Trang bằng một chặng tàu qua vịnh. Khoảng cách và thời gian đi khác nhau theo bến xuất phát, loại tàu và trạng thái mặt biển; con số trong tài liệu cũ không nên dùng làm cam kết cho hành trình hiện tại.
+
+## Khu bảo tồn biển
+
+Khu vực Hòn Mun gắn với mô hình khu bảo tồn biển đầu tiên của Việt Nam. Tài liệu tổng hợp từng nêu phạm vi khoảng 160 km², gồm mặt nước và các đảo trong vùng quản lý. Giá trị chính nằm ở rạn san hô, cá rạn và nhiều nhóm sinh vật sống trong hệ sinh thái ven đảo.
+
+Các số liệu về số loài thay đổi theo phạm vi và thời điểm khảo sát. Con số khoảng 350 loài san hô thường xuất hiện trong tài liệu về Hòn Mun, nhưng không nên ghép nó với những thống kê khác để tạo ra một tổng số sinh vật thiếu căn cứ. Điều quan trọng hơn đối với khách tham quan là đây là vùng sinh thái nhạy cảm, không phải công viên giải trí dưới nước.
+
+## Suy giảm và phục hồi san hô
+
+Tháng 6 năm 2022, chính quyền Nha Trang tạm dừng bơi, lặn, tàu và thúng đáy kính trong vùng nước đảo Hòn Mun sau khi ghi nhận rạn san hô gãy đổ bởi tác động của thiên tai và con người. Khánh Hòa sau đó triển khai kế hoạch phục hồi vịnh Nha Trang đến năm 2030, kết hợp tuần tra, giám sát, nhặt rác và kiểm soát sao biển gai.
+
+Khảo sát của Ban Quản lý vịnh Nha Trang vào tháng 5 năm 2026 cho thấy san hô tại Hòn Mun đang phục hồi trên nền rạn từng bị hư hại. Kết quả tích cực này không đồng nghĩa mọi hoạt động du lịch đã tự động được mở lại. Phân vùng bảo vệ và điểm lặn được phép phải theo thông báo hiện hành của cơ quan quản lý.
+
+## Tham quan trên mặt nước
+
+Các tour vịnh có thể đi qua Hòn Mun hoặc sử dụng tên Hòn Mun trong chương trình, nhưng điểm neo, hoạt động được phép và nơi xuống nước có thể thay đổi. Trước khi đặt, du khách nên hỏi rõ tàu có thực sự vào vùng nào, có giấy phép cho hoạt động lặn hay không, và phương án thay thế khi biển động.
+
+Không nên tin lời mời cho phép chạm san hô, cho cá ăn, mang sinh vật lên tàu hoặc lặn vào khu bảo vệ nghiêm ngặt. Tàu phải dùng vị trí neo đậu được phép; thả neo trực tiếp lên rạn có thể phá hủy cấu trúc san hô mất nhiều năm mới hình thành.
+
+## Quy tắc bảo vệ rạn
+
+Người bơi hoặc lặn cần giữ độ nổi để chân, vây và thiết bị không quệt vào san hô. Không đứng lên rạn, bẻ nhánh, nhặt vỏ có sinh vật sống hoặc dùng bánh mì và mì để dẫn dụ cá. Thức ăn lạ làm thay đổi hành vi kiếm ăn, còn rác và lưới bỏ lại có thể mắc vào rạn.
+
+Lặn bình khí cần đơn vị đủ điều kiện, người hướng dẫn có chứng nhận và buổi kiểm tra sức khỏe, thiết bị, tín hiệu an toàn. Người không biết bơi hoặc có bệnh lý liên quan hô hấp, tim mạch phải thông báo trung thực. Khi cơ quan quản lý dừng hoạt động vì bảo tồn hay thời tiết, quan sát từ tàu không phải lý do để tự ý xuống nước.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/H%C3%B2n_Mun
+- https://baokhanhhoa.vn/goc-anh/202605/san-ho-o-khu-bao-ton-bien-hon-mun-dang-phuc-hoi-nhanh-chong-bdc7871/
+- https://baokhanhhoa.vn/chinh-tri/dua-nq09-vao-cuoc-song/202409/chung-tay-phuc-hoi-vinh-nha-trang-ky1tung-buoc-phuc-hoi-ran-san-ho-3a2121a/

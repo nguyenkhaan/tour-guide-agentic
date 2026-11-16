@@ -15,6 +15,8 @@ class Settings:
     database_url: str | None
     qdrant_url: str | None = None
     qdrant_api_key: str | None = None
+    qdrant_collection_name: str = "narration_uc03_v1"
+    qdrant_collection_version: str = "v1"
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
@@ -25,6 +27,7 @@ class Settings:
     storage_bucket_name: str = "tour-guide-media"
     storage_region: str = "us-east-1"
     storage_public_url_prefix: str = "http://localhost:9000/tour-guide-media"
+    google_maps_api_key: str | None = None
 
 
 class _NoArg:
@@ -132,9 +135,13 @@ TEST_DB_SCHEMA: str = get_env_var(
 # Qdrant
 QDRANT_URL: str | None = os.getenv("QDRANT_URL") or None
 QDRANT_API_KEY: str | None = os.getenv("QDRANT_API_KEY") or None
+QDRANT_COLLECTION_NAME: str = get_env_var("QDRANT_COLLECTION_NAME", "narration_uc03_v1")
+QDRANT_COLLECTION_VERSION: str = get_env_var("QDRANT_COLLECTION_VERSION", "v1")
 
-# Routing (openrouteservice); optional — missing key falls back to the sourced travel matrix,
-# otherwise travel legs stay unverified. OPENROUTESERVICE_API_KEY is the legacy name.
+# Routing (Google Routes primary + openrouteservice fallback); optional — missing keys fall back
+# to the sourced travel matrix, otherwise travel legs stay unverified.
+GOOGLE_MAPS_API_KEY: str | None = os.getenv("GOOGLE_MAPS_API_KEY") or None
+# OPENROUTESERVICE_API_KEY is the legacy name.
 ORS_API_KEY: str | None = os.getenv("ORS_API_KEY") or os.getenv("OPENROUTESERVICE_API_KEY") or None
 
 # Agent / LLM
@@ -204,6 +211,8 @@ def get_settings() -> Settings:
         test_db_schema=get_env_var("TEST_DB_SCHEMA", "integration_test"),
         qdrant_url=os.getenv("QDRANT_URL") or None,
         qdrant_api_key=os.getenv("QDRANT_API_KEY") or None,
+        qdrant_collection_name=get_env_var("QDRANT_COLLECTION_NAME", "narration_uc03_v1"),
+        qdrant_collection_version=get_env_var("QDRANT_COLLECTION_VERSION", "v1"),
         app_env=os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or "development",
         storage_provider=get_env_var("STORAGE_PROVIDER", "minio"),
         storage_endpoint_url=get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000"),
@@ -214,4 +223,5 @@ def get_settings() -> Settings:
         storage_public_url_prefix=get_env_var(
             "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
         ),
+        google_maps_api_key=os.getenv("GOOGLE_MAPS_API_KEY") or None,
     )

@@ -8,7 +8,8 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewProps } from "react-native-webview";
-import { buildOsmMapHtml } from "./mapHtmlBuilder";
+import { getApiBaseUrl, GOOGLE_MAPS_API_KEY } from "../../../config/environment";
+import { buildTripMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
   TripMapCanvasProps
@@ -22,16 +23,22 @@ type MapBridgeCommand =
 
 export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>(
   function TripMapCanvas(
-    { model, selectedPinId, activeLayer, onSelectPin, variant, testID },
+    { model, selectedPinId, activeLayer, onSelectPin, variant, testID, googleMapsApiKey },
     ref
   ) {
     const webViewRef = useRef<WebView<WebViewProps>>(null);
-    const initialPinRef = useRef<string | null>(selectedPinId);
+    const latestSelectedPinRef = useRef<string | null>(selectedPinId);
+    latestSelectedPinRef.current = selectedPinId;
     const prevSelectedPinRef = useRef<string | null>(selectedPinId);
 
     const html = useMemo(() => {
-      return buildOsmMapHtml(model, initialPinRef.current, activeLayer);
-    }, [model, activeLayer]);
+      return buildTripMapHtml(
+        model,
+        latestSelectedPinRef.current,
+        activeLayer,
+        googleMapsApiKey ?? GOOGLE_MAPS_API_KEY
+      );
+    }, [model, activeLayer, googleMapsApiKey]);
 
     const dispatchBridgeCommand = useCallback((cmd: MapBridgeCommand) => {
       const serialized = JSON.stringify(cmd);
@@ -40,10 +47,18 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
       );
     }, []);
 
+    const handleLoadEnd = useCallback(() => {
+      if (latestSelectedPinRef.current) {
+        dispatchBridgeCommand({ type: "SELECT_PIN", pinId: latestSelectedPinRef.current });
+      }
+    }, [dispatchBridgeCommand]);
+
     useEffect(() => {
-      if (selectedPinId && selectedPinId !== prevSelectedPinRef.current) {
+      if (selectedPinId !== prevSelectedPinRef.current) {
         prevSelectedPinRef.current = selectedPinId;
-        dispatchBridgeCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        if (selectedPinId) {
+          dispatchBridgeCommand({ type: "SELECT_PIN", pinId: selectedPinId });
+        }
       }
     }, [selectedPinId, dispatchBridgeCommand]);
 
@@ -76,11 +91,17 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
             parsed !== null &&
             typeof parsed === "object" &&
             "type" in parsed &&
-            parsed.type === "PIN_SELECTED" &&
-            "pinId" in parsed &&
-            typeof parsed.pinId === "string"
+            parsed.type === "PIN_SELECTED"
           ) {
-            onSelectPin(parsed.pinId);
+            const targetPinId =
+              "pinId" in parsed && typeof parsed.pinId === "string"
+                ? parsed.pinId
+                : "slotId" in parsed && typeof parsed.slotId === "string"
+                  ? parsed.slotId
+                  : null;
+            if (targetPinId) {
+              onSelectPin(targetPinId);
+            }
           }
         } catch {
           // Ignore malformed WebView messages
@@ -101,9 +122,12 @@ export const TripMapCanvas = forwardRef<TripMapCanvasHandle, TripMapCanvasProps>
           testID={testID ?? "trip-map-canvas"}
           accessibilityLabel={`Bản đồ ${model.destinationNameVi}`}
           originWhitelist={["*"]}
-          source={{ html }}
+          source={{ html, baseUrl: `${getApiBaseUrl()}/` }}
+          onLoadEnd={handleLoadEnd}
           onMessage={handleMessage}
           javaScriptEnabled
+          applicationNameForUserAgent="TourGuideAgent/0.1"
+          cacheEnabled
           domStorageEnabled={false}
           nestedScrollEnabled
           style={styles.webview}
@@ -124,7 +148,8 @@ const styles = StyleSheet.create({
     height: 232
   },
   fullscreenContainer: {
-    height: 400
+    flex: 1,
+    minHeight: 400
   },
   webview: {
     flex: 1,

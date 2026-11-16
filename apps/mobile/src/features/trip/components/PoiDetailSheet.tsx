@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Calendar,
   Camera,
   Clock,
+  ExternalLink,
   Home,
   Landmark,
   MapPin,
@@ -65,7 +66,23 @@ export function PoiDetailSheet({
 
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
-  const isPriceVerified = poi.price_status === "verified" && poi.ticket_price_vnd !== null;
+  const verifiedTicketPrices = (poi.ticket_prices ?? []).filter(
+    (price) => price.price_status === "verified"
+  );
+  const verifiedPriceRange =
+    poi.price_range_vnd?.price_status === "verified"
+      ? poi.price_range_vnd
+      : poi.ticket_price_range_vnd?.price_status === "verified"
+        ? poi.ticket_price_range_vnd
+        : null;
+  const isPriceVerified =
+    poi.price_status === "verified" &&
+    (poi.ticket_price_vnd !== null || verifiedTicketPrices.length > 0 || verifiedPriceRange !== null);
+  const hasValidCoords =
+    typeof poi.lat === "number" &&
+    Number.isFinite(poi.lat) &&
+    typeof poi.lon === "number" &&
+    Number.isFinite(poi.lon);
   const verifiedImageUrl =
     isPoiImageVerified(poi) && !imageLoadFailed ? poi.imageUrl : null;
 
@@ -135,7 +152,9 @@ export function PoiDetailSheet({
               <View style={styles.coordBadge}>
                 <MapPin size={12} color="#687087" />
                 <Text style={styles.coordText}>
-                  {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}
+                  {hasValidCoords
+                    ? `${poi.lat.toFixed(4)}, ${poi.lon.toFixed(4)}`
+                    : "Chưa xác minh toạ độ"}
                 </Text>
               </View>
             </View>
@@ -197,7 +216,23 @@ export function PoiDetailSheet({
                       !isPriceVerified && styles.textUnverified
                     ]}
                   >
-                    {isPriceVerified ? formatVnd(poi.ticket_price_vnd) : "Chưa xác minh giá"}
+                    {isPriceVerified ? (
+                      poi.ticket_price_vnd !== null ? (
+                        formatVnd(poi.ticket_price_vnd)
+                      ) : verifiedTicketPrices.length > 0 ? (
+                        verifiedTicketPrices.map((price) => (
+                          <Text key={`${price.source_id}:${price.label_vn}`} style={styles.priceTier}>
+                            {price.label_vn}: {formatVnd(price.price_vnd)}
+                          </Text>
+                        ))
+                      ) : verifiedPriceRange ? (
+                        `${formatVnd(verifiedPriceRange.min)} – ${formatVnd(verifiedPriceRange.max)}`
+                      ) : (
+                        "Chưa xác minh giá"
+                      )
+                    ) : (
+                      "Chưa xác minh giá"
+                    )}
                   </Text>
                 </View>
                 <View
@@ -269,6 +304,24 @@ export function PoiDetailSheet({
               </Text>
             </View>
           </ScrollView>
+
+          {/* External Google Maps CTA (only when coordinates are finite) */}
+          {hasValidCoords ? (
+            <Pressable
+              accessibilityLabel="Mở trên Google Maps"
+              accessibilityRole="button"
+              onPress={() => {
+                void Linking.openURL(
+                  `https://www.google.com/maps/search/?api=1&query=${poi.lat},${poi.lon}`
+                );
+              }}
+              style={styles.googleMapsActionBtn}
+              testID="poi-open-google-maps-btn"
+            >
+              <ExternalLink size={16} color={tokens.color.primary} />
+              <Text style={styles.googleMapsActionBtnText}>Mở trên Google Maps</Text>
+            </Pressable>
+          ) : null}
 
           {/* Footer CTA Row: Locate on Map + Close */}
           <View style={styles.footer}>
@@ -473,6 +526,12 @@ const styles = StyleSheet.create({
     color: "#111527",
     marginTop: 2
   },
+  priceTier: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#111527",
+    marginTop: 2
+  },
   textUnverified: {
     color: "#D97706"
   },
@@ -561,7 +620,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingTop: 8
+    paddingTop: 4
+  },
+  googleMapsActionBtn: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#F2F4FC",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#D9DDEC",
+    paddingVertical: 11,
+    paddingHorizontal: 14
+  },
+  googleMapsActionBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: tokens.color.primary
   },
   locateActionBtn: {
     flex: 1,

@@ -28,6 +28,10 @@ cp .env.example .env
 
 Bảng chi tiết tất cả các biến trong `apps/backend/.env.example`:
 
+Bản đồ không cần Google key: để trống `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` trong cấu hình mobile để dùng Leaflet + OpenStreetMap. Không cần cài thêm dependency. Khởi động lại Expo sau khi đổi biến môi trường. Muốn lấy tuyến đường, thời gian và quãng đường mới mà không dùng Google, đặt `ORS_API_KEY` trong `apps/backend/.env` và khởi động lại backend; key này không đưa vào mobile. Thiếu key hoặc provider lỗi thì chỉ dùng matrix còn hạn, nếu không có dữ liệu hợp lệ phải hiển thị chưa xác minh. OSM không có giao thông trực tiếp; ảnh vệ tinh dùng Esri World Imagery. Cả hai cần Internet và hiển thị attribution. Xem [chính sách tile OSM](https://operations.osmfoundation.org/policies/tiles/) khi triển khai ngoài demo.
+
+Nếu POI/tuyến đã hiện nhưng nền OSM trống: kiểm tra DNS của `tile.openstreetmap.org` trên cả máy host và emulator. Kết quả loopback/unspecified là dấu hiệu DNS/bộ lọc mạng đang chặn domain, không phải thiếu Google/ORS key. Kiểm tra file hosts và bộ lọc DNS/VPN/phần mềm bảo mật; với mạng được quản lý, nhờ quản trị viên cho phép domain OSM. Sau khi xử lý mạng, bấm **Thử lại**; nếu emulator vẫn giữ DNS cũ thì khởi động lại emulator. App không tự sửa DNS, đổi IP hay bỏ qua TLS. Native WebView dùng API base URL của app làm `baseUrl` cho HTML; cảnh báo tile chỉ tắt khi các tile lỗi đã tải lại thành công hoặc rời vùng nhìn.
+
 | Biến môi trường | Bắt buộc | Mặc định / Ví dụ | Mô tả chi tiết |
 | :--- | :---: | :--- | :--- |
 | `APP_ENV` | Có | `development` | Môi trường vận hành (`development`, `test`, `production`). |

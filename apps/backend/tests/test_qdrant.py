@@ -11,13 +11,19 @@ class QdrantSettingsTestCase(unittest.TestCase):
     def test_settings_loads_qdrant_config(self) -> None:
         os.environ["QDRANT_URL"] = "https://example-qdrant.cloud:6333"
         os.environ["QDRANT_API_KEY"] = "test-api-key-12345"
+        os.environ["QDRANT_COLLECTION_NAME"] = "narration_uc03_v2"
+        os.environ["QDRANT_COLLECTION_VERSION"] = "v2"
         try:
             settings = get_settings()
             self.assertEqual(settings.qdrant_url, "https://example-qdrant.cloud:6333")
             self.assertEqual(settings.qdrant_api_key, "test-api-key-12345")
+            self.assertEqual(settings.qdrant_collection_name, "narration_uc03_v2")
+            self.assertEqual(settings.qdrant_collection_version, "v2")
         finally:
             os.environ.pop("QDRANT_URL", None)
             os.environ.pop("QDRANT_API_KEY", None)
+            os.environ.pop("QDRANT_COLLECTION_NAME", None)
+            os.environ.pop("QDRANT_COLLECTION_VERSION", None)
 
     def test_settings_defaults_qdrant_config_to_none(self) -> None:
         os.environ.pop("QDRANT_URL", None)
@@ -25,6 +31,8 @@ class QdrantSettingsTestCase(unittest.TestCase):
         settings = get_settings()
         self.assertIsNone(settings.qdrant_url)
         self.assertIsNone(settings.qdrant_api_key)
+        self.assertEqual(settings.qdrant_collection_name, "narration_uc03_v1")
+        self.assertEqual(settings.qdrant_collection_version, "v1")
 
 
 class QdrantClientTestCase(unittest.TestCase):

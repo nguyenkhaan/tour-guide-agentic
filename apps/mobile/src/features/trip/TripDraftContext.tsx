@@ -6,6 +6,8 @@ import { asApiClientError, type ApiClientError } from "../../api/client/errors";
 import { useAuth } from "../auth/AuthContext";
 import { describeTrip, selectedTripDates } from "./tripRequest";
 
+import type { ProfileTravelDefaults } from "./tripProfileDefaults";
+
 type DestinationSummary = components["schemas"]["DestinationSummary"];
 type Pace = "relaxed" | "moderate" | "packed" | null;
 type Interest = NonNullable<components["schemas"]["TripProfile"]["interests"]>[number];
@@ -26,6 +28,7 @@ export type TripDraft = {
   customInterests: string[];
   specialNotes: string;
   additionalAnswer: string;
+  clarificationAnswers: Record<string, string>;
   tripSuggestions: TripSuggestionsResponse | null;
   selectedSuggestionIds: string[];
   /** Latest trip profile returned by the intake API. */
@@ -48,6 +51,7 @@ type TripDraftContextValue = {
   retryRequest(): Promise<boolean>;
   draft: TripDraft;
   resetForDestination: (destination: DestinationSummary) => void;
+  applyProfileDefaults: (destination: DestinationSummary, defaults: ProfileTravelDefaults) => void;
   updateDraft: (update: Partial<Omit<TripDraft, "destination">>) => void;
 };
 
@@ -65,6 +69,7 @@ export const emptyDraft: TripDraft = {
   customInterests: [],
   specialNotes: "",
   additionalAnswer: "",
+  clarificationAnswers: {},
   tripSuggestions: null,
   selectedSuggestionIds: [],
   trip: null,
@@ -107,14 +112,28 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
         sessionId.current = session.agent_session_id;
       }
       const requestText = action === "answer" ? draft.additionalAnswer.trim() : describeTrip(draft);
+      const clarification_answers = action === "answer"
+        ? Object.entries(draft.clarificationAnswers)
+            .filter(([, value]) => value.trim().length > 0)
+            .map(([question_id, value]) => ({ question_id, value }))
+        : [];
+      const selected_poi_ids = draft.selectedSuggestionIds.length ? draft.selectedSuggestionIds : undefined;
       if (!requestText) return false;
       const response = result
-        ? await api.updateTrip(result.trip_id, { destination_id: result.destination_id ?? null, expected_version: result.version, agent_session_id: sessionId.current, request_text: requestText, ...dates })
-        : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, ...dates });
+        ? await api.updateTrip(result.trip_id, {
+            destination_id: result.destination_id ?? null,
+            expected_version: result.version,
+            agent_session_id: sessionId.current,
+            request_text: requestText || undefined,
+            clarification_answers,
+            selected_poi_ids,
+            ...dates
+          })
+        : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, selected_poi_ids, ...dates });
       if (submittedGeneration !== generation.current) return false;
       setDraft((current) => ({ ...current, trip: response, itinerary: null }));
       if (submittedRevision === revision.current) setDirty(false);
-      if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "" } : current);
+      if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "", clarificationAnswers: {} } : current);
       return true;
     } catch (caught) {
       if (submittedGeneration === generation.current) setError(asApiClientError(caught));
@@ -131,8 +150,12 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       submitAnswer: () => submit("answer"),
       retryRequest: () => submit(lastAction.current),
       resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
+      applyProfileDefaults: (destination, defaults) => {
+        generation.current += 1; revision.current += 1; setDirty(true); setError(null); sessionId.current = null;
+        setDraft({ ...emptyDraft, destination, ...defaults, interests: [...defaults.interests], customInterests: [...defaults.customInterests], childAges: resizeAges(defaults.childAges, defaults.children) });
+      },
       updateDraft: (update) => {
-        if (Object.keys(update).some((key) => !["additionalAnswer", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
+        if (Object.keys(update).some((key) => !["additionalAnswer", "clarificationAnswers", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
         if (update.trip) setDirty(false);
         setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
       }

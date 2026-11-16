@@ -33,6 +33,10 @@ export const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center"
   },
+  navSpacer: {
+    width: 44,
+    height: 44
+  },
   destinationTitle: {
     fontSize: 18,
     fontWeight: "800",
@@ -43,55 +47,6 @@ export const styles = StyleSheet.create({
     color: "#687087",
     marginTop: 1
   },
-  scenarioButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#F2F4FC",
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#D9DDEC"
-  },
-  scenarioButtonText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: tokens.color.primary
-  },
-  modeToggleRow: {
-    flexDirection: "row",
-    backgroundColor: "#F3F4F6",
-    borderRadius: 10,
-    padding: 3
-  },
-  modeTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 7,
-    borderRadius: 8
-  },
-  activeModeTab: {
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2
-  },
-  modeTabText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#4B5563"
-  },
-  activeModeTabText: {
-    color: tokens.color.primary,
-    fontWeight: "700"
-  },
   scrollBody: {
     flex: 1
   },
@@ -100,8 +55,23 @@ export const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 14
   },
+  saveSection: {
+    gap: 8,
+    paddingVertical: 8
+  },
+  saveNotice: {
+    color: tokens.color.muted,
+    fontSize: 13,
+    lineHeight: 19
+  },
   inlineMapSection: {
-    width: "100%"
+    width: "100%",
+    gap: 8
+  },
+  sectionHeading: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111527"
   },
   tabletSplitContainer: {
     flex: 1,
@@ -173,7 +143,8 @@ export const styles = StyleSheet.create({
   dayMetricsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12
+    flexWrap: "wrap",
+    gap: 10
   },
   dayMetricItem: {
     fontSize: 12,
@@ -182,84 +153,118 @@ export const styles = StyleSheet.create({
   slotsList: {
     gap: 8
   },
-  scenarioModalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+  deleteSection: {
+    paddingTop: 4,
+    paddingBottom: 12
+  },
+  deletePlanButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
+    alignItems: "center",
     justifyContent: "center",
-    padding: 20
+    paddingHorizontal: 16,
+    paddingVertical: 12
   },
-  scenarioModalBackdrop: {
-    ...StyleSheet.absoluteFill
+  deletePlanButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#DC2626"
   },
-  scenarioModalContent: {
+  confirmModalOverlay: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    backgroundColor: "rgba(17, 21, 39, 0.72)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+    zIndex: 9999,
+    elevation: 24
+  },
+  confirmModalBackdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1
+  },
+  confirmModalCard: {
+    width: "100%",
+    maxWidth: 400,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     padding: 20,
     gap: 12,
-    maxHeight: "80%"
+    zIndex: 2,
+    elevation: 25
   },
-  scenarioModalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"
-  },
-  scenarioModalTitle: {
+  confirmModalTitle: {
     fontSize: 17,
     fontWeight: "800",
     color: "#111527"
   },
-  scenarioItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    marginBottom: 8,
-    gap: 2
-  },
-  activeScenarioItem: {
-    backgroundColor: "#F2F4FC",
-    borderColor: tokens.color.primary
-  },
-  scenarioItemLabel: {
+  confirmModalMessage: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#111527"
+    color: "#4B5563",
+    lineHeight: 20
   },
-  activeScenarioItemLabel: {
-    color: tokens.color.primary
+  deleteErrorBanner: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    borderRadius: 10,
+    padding: 10
   },
-  scenarioItemDesc: {
-    fontSize: 12,
-    color: "#687087"
+  deleteErrorText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#DC2626",
+    lineHeight: 18
   },
-  scenarioCloseButton: {
-    minWidth: 44,
+  confirmModalActions: {
+    flexDirection: "row",
+    gap: 10,
+    paddingTop: 4
+  },
+  confirmCancelBtn: {
+    flex: 1,
     minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 22
+    paddingHorizontal: 12
+  },
+  confirmCancelBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#374151"
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12
+  },
+  confirmDeleteBtnDisabled: {
+    opacity: 0.65
+  },
+  confirmDeleteBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF"
   },
   emptyWrapper: {
     flex: 1,
     paddingBottom: 24
-  },
-  emptySecondaryButton: {
-    alignSelf: "center",
-    minHeight: 44,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D9DDEC",
-    backgroundColor: "#F2F4FC",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16
-  },
-  emptySecondaryButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: tokens.color.primary
   }
 });

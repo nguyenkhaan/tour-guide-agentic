@@ -94,7 +94,7 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         hours = await tools["get_opening_hours"].ainvoke(
             {"poi_id": "da-lat:poi:002", "date": datetime.now(UTC).date()}
         )
-        self.assertIsNone(hours.opening_hours)
+        self.assertEqual(hours.opening_hours, "Mo-Su 07:00-17:30")
         restriction = await tools["check_restricted_area"].ainvoke({"poi_id": "da-lat:poi:002"})
         self.assertEqual(restriction.status, "unknown")
         with self.assertRaises(ToolError) as wrong_poi:
@@ -151,6 +151,24 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ToolError) as denied:
             registry.require("confirm_booking", reviewer_context)
         self.assertEqual(denied.exception.code, "permission_denied")
+
+    async def test_with_booking_retains_session_scoped_tools(self) -> None:
+        registry = AgentToolRegistry(
+            DestinationRegistry(),
+            _PoiHandler(),
+            _WeatherHandler(),
+            session=object(),  # type: ignore[arg-type]
+        ).with_booking(BookingToolSet(BookingService(gateway=mock_booking_gateway)))
+
+        names = {tool.name for tool in registry.for_context(_context())}
+        self.assertTrue(
+            {
+                "get_user_preferences",
+                "get_trip_context",
+                "validate_itinerary_candidate",
+                "search_availability",
+            }.issubset(names)
+        )
 
     async def test_reviewers_receive_read_only_tools_and_weather_errors_propagate(self) -> None:
         weather = _WeatherHandler(ToolError("timeout", "open-meteo", True))

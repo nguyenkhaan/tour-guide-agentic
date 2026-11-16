@@ -1,12 +1,16 @@
-import { StyleSheet, Text, View } from "react-native";
-import { AlertCircle, AlertTriangle, ShieldAlert } from "lucide-react-native";
-import type { ViolationContract } from "../models/itineraryContracts";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AlertCircle, AlertTriangle, ChevronDown, ShieldAlert } from "lucide-react-native";
+import type { ValidationStatus, ViolationContract } from "../models/itineraryContracts";
 
-interface ViolationBannerProps {
+export interface ViolationBannerProps {
   violations: ViolationContract[];
+  validationStatus?: ValidationStatus;
+  onSelectSlot?: (slotId: string) => void;
+  defaultExpanded?: boolean;
   maxRoundsExhausted?: boolean;
   plannerRoundsExhausted?: boolean;
-  plannerRoundsUsed: number;
+  plannerRoundsUsed?: number;
 }
 
 export const VIOLATION_RULE_NAMES_VI: Record<string, string> = {
@@ -32,16 +36,22 @@ export const VIOLATION_RULE_NAMES_VI: Record<string, string> = {
 
 export function ViolationBanner({
   violations,
+  validationStatus,
+  onSelectSlot,
+  defaultExpanded = false,
   maxRoundsExhausted,
   plannerRoundsExhausted,
   plannerRoundsUsed
 }: ViolationBannerProps) {
+  const [expanded, setExpanded] = useState<boolean>(defaultExpanded);
   const isExhausted = Boolean(maxRoundsExhausted ?? plannerRoundsExhausted);
   if (violations.length === 0 && !isExhausted) {
     return null;
   }
 
-  const hasErrors = violations.some((v) => v.severity === "error");
+  const hasErrors =
+    validationStatus === "invalid" ||
+    violations.some((v) => v.severity === "error");
 
   return (
     <View
@@ -60,8 +70,19 @@ export function ViolationBanner({
         </View>
       )}
 
-      {/* Header */}
-      <View style={styles.header}>
+      {/* Collapsible Header Toggle */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={
+          expanded
+            ? "Thu gọn danh sách cảnh báo lịch trình"
+            : "Mở rộng danh sách cảnh báo lịch trình"
+        }
+        onPress={() => setExpanded((prev) => !prev)}
+        style={styles.headerToggle}
+        testID="violation-banner-toggle"
+      >
         {hasErrors ? (
           <AlertCircle size={20} color="#DC2626" />
         ) : (
@@ -72,49 +93,67 @@ export function ViolationBanner({
             ? `Phát hiện ${violations.length} vi phạm cần lưu ý`
             : `Có ${violations.length} lưu ý về lịch trình`}
         </Text>
-        <Text style={styles.roundsBadge}>Vòng AI: {plannerRoundsUsed}/4</Text>
-      </View>
+        {typeof plannerRoundsUsed === "number" ? (
+          <Text style={styles.roundsBadge}>Vòng AI: {plannerRoundsUsed}/4</Text>
+        ) : null}
+        <View style={[styles.chevronWrap, expanded && styles.chevronWrapExpanded]}>
+          <ChevronDown size={18} color="#4B5563" />
+        </View>
+      </Pressable>
 
-      {/* Violation Items List */}
-      <View style={styles.violationList}>
-        {violations.map((violation, index) => {
-          const isError = violation.severity === "error";
-          const ruleLabel =
-            VIOLATION_RULE_NAMES_VI[violation.rule] || violation.rule;
+      {/* Expandable Violation Items List */}
+      {expanded && violations.length > 0 ? (
+        <View style={styles.violationList} testID="violation-banner-list">
+          {violations.map((violation, index) => {
+            const isError = violation.severity === "error";
+            const ruleLabel =
+              VIOLATION_RULE_NAMES_VI[violation.rule] || violation.rule;
+            const slotRef = violation.slot_ref;
 
-          return (
-            <View key={`${violation.rule}-${index}`} style={styles.violationItem}>
-              <View style={styles.badgeRow}>
-                <View
-                  style={[
-                    styles.severityBadge,
-                    isError ? styles.errorBadge : styles.warningBadge
-                  ]}
-                >
-                  <Text
+            return (
+              <View key={`${violation.rule}-${index}`} style={styles.violationItem}>
+                <View style={styles.badgeRow}>
+                  <View
                     style={[
-                      styles.severityBadgeText,
-                      isError ? styles.errorBadgeText : styles.warningBadgeText
+                      styles.severityBadge,
+                      isError ? styles.errorBadge : styles.warningBadge
                     ]}
                   >
-                    {isError ? "LỖI" : "LƯU Ý"}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.severityBadgeText,
+                        isError ? styles.errorBadgeText : styles.warningBadgeText
+                      ]}
+                    >
+                      {isError ? "LỖI" : "LƯU Ý"}
+                    </Text>
+                  </View>
+                  <Text style={styles.ruleNameText}>{ruleLabel}</Text>
                 </View>
-                <Text style={styles.ruleNameText}>{ruleLabel}</Text>
+
+                <Text style={styles.messageText}>{violation.message}</Text>
+
+                {violation.suggestion ? (
+                  <View style={styles.suggestionRow}>
+                    <Text style={styles.suggestionLabel}>Gợi ý:</Text>
+                    <Text style={styles.suggestionText}>{violation.suggestion}</Text>
+                  </View>
+                ) : null}
+
+                {onSelectSlot && slotRef ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => onSelectSlot(slotRef)}
+                    style={styles.jumpSlotBtn}
+                  >
+                    <Text style={styles.jumpSlotBtnText}>Xem điểm dừng liên quan</Text>
+                  </Pressable>
+                ) : null}
               </View>
-
-              <Text style={styles.messageText}>{violation.message}</Text>
-
-              {violation.suggestion && (
-                <View style={styles.suggestionRow}>
-                  <Text style={styles.suggestionLabel}>Gợi ý:</Text>
-                  <Text style={styles.suggestionText}>{violation.suggestion}</Text>
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -123,9 +162,9 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
-    gap: 12,
+    gap: 10,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -157,14 +196,15 @@ const styles = StyleSheet.create({
     color: "#991B1B",
     lineHeight: 18
   },
-  header: {
+  headerToggle: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8
   },
   headerTitle: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700"
   },
   errorTitle: {
@@ -181,6 +221,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12
+  },
+  chevronWrap: {
+    padding: 2
+  },
+  chevronWrapExpanded: {
+    transform: [{ rotate: "180deg" }]
   },
   violationList: {
     gap: 10
@@ -246,5 +292,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#4B5563",
     lineHeight: 16
+  },
+  jumpSlotBtn: {
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: "#EEF2FF"
+  },
+  jumpSlotBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#3F52B4"
   }
 });
