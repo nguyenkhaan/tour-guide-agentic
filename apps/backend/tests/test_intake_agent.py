@@ -198,6 +198,39 @@ class IntakeAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.profile.requested_destination, "Bangkok")
         self.assertEqual(result.profile.language, "en")
 
+    async def test_followup_naming_own_destination_keeps_trip_destination(self) -> None:
+        # Regression: POI preference text made the model return requested_destination="Đà Lạt"
+        # with destination_id=null, which turned the profile unsupported (PATCH 409).
+        first = await IntakeAgent(FakeTripProfileGenerator([complete_extraction()])).collect(
+            "Đi Đà Lạt", selected_destination_id="da-lat"
+        )
+        followup = complete_extraction(destination_id=None, requested_destination="Đà Lạt")
+        result = await IntakeAgent(FakeTripProfileGenerator([followup])).collect(
+            "Tôi muốn ghé Hồ Xuân Hương, Chợ Đà Lạt",
+            selected_destination_id="da-lat",
+            previous_profile=first.profile,
+        )
+        self.assertEqual(result.profile.route, "plan")
+        self.assertEqual(result.profile.destination_id, "da-lat")
+
+    async def test_enabled_destination_names_resolve_without_diacritics_or_case(self) -> None:
+        for name in ("Đà Lạt", "da lat", "DA-LAT", "Nha Trang"):
+            extraction = complete_extraction(destination_id=None, requested_destination=name)
+            result = await IntakeAgent(FakeTripProfileGenerator([extraction])).collect(name)
+            self.assertEqual(result.profile.route, "plan", name)
+            self.assertIn(result.profile.destination_id, {"da-lat", "nha-trang"}, name)
+
+    async def test_followup_naming_other_place_is_still_unsupported(self) -> None:
+        first = await IntakeAgent(FakeTripProfileGenerator([complete_extraction()])).collect(
+            "Đi Đà Lạt", selected_destination_id="da-lat"
+        )
+        followup = complete_extraction(destination_id=None, requested_destination="Hội An")
+        result = await IntakeAgent(FakeTripProfileGenerator([followup])).collect(
+            "Đổi sang Hội An", selected_destination_id="da-lat", previous_profile=first.profile
+        )
+        self.assertEqual(result.profile.route, "unsupported")
+        self.assertIsNone(result.profile.destination_id)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { asApiClientError, type ApiClientError } from "../../api/client/errors";
+import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
 
-export function useTripSuggestions() {
+export function useTripSuggestions({ enabled = true }: { enabled?: boolean } = {}) {
   const { tripApi } = useAuth();
   const { draft, updateDraft, dirty } = useTripDraft();
   const current = useRef({ draft, updateDraft });
   current.current = { draft, updateDraft };
   const [attempt, setAttempt] = useState(0);
+  const dispatchedAttempt = useRef(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiClientError | null>(null);
   const tripId = draft.trip?.trip_id;
@@ -19,14 +20,22 @@ export function useTripSuggestions() {
 
   useEffect(() => {
     setError(null);
-    if (!tripId || version === undefined || !ready) { setLoading(false); return; }
+    if (!enabled || !tripId || version === undefined || !ready) { setLoading(false); return; }
     const cache = current.current.draft.tripSuggestions;
-    if (attempt === 0 && cache?.trip_id === tripId && cache.profile_version === version) { setLoading(false); return; }
+    if (attempt === dispatchedAttempt.current && cache?.trip_id === tripId && cache.profile_version === version) { setLoading(false); return; }
     const controller = new AbortController();
     let active = true;
     setLoading(true);
-    tripApi.createTripSuggestions(tripId, version, controller.signal).then((result) => {
+    // StrictMode replays setup/cleanup before this microtask. Do not dispatch
+    // a request for an effect that has already been disposed.
+    Promise.resolve().then(() => {
       if (!active) return;
+      dispatchedAttempt.current = attempt;
+      const createSuggestions = tripApi.createTripSuggestions;
+      if (!createSuggestions) throw new ApiClientError("unavailable", "Dịch vụ gợi ý chưa khả dụng.");
+      return createSuggestions(tripId, version, controller.signal);
+    }).then((result) => {
+      if (!active || !result) return;
       const latest = current.current.draft.trip;
       if (latest?.trip_id !== tripId || latest.version !== version) return;
       if (result.trip_id !== tripId || result.profile_version !== version) throw new Error("Mismatched suggestion response");
@@ -35,7 +44,7 @@ export function useTripSuggestions() {
       if (active) setError(asApiClientError(caught));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [tripApi, tripId, version, ready, attempt]);
+  }, [tripApi, tripId, version, ready, attempt, enabled]);
 
   return { response, loading, error, retry: () => setAttempt((value) => value + 1) };
 }

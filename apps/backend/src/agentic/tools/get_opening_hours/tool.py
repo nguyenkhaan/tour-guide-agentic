@@ -16,7 +16,7 @@ class GetOpeningHoursTool:
             poi_id=poi_id,
             date=day,
             opening_hours=poi.opening_hours if poi.opening_hours_status == "verified" else None,
-            status=poi.opening_hours_status,
+            status="verified" if poi.opening_hours_status == "verified" else "unverified",
             source_url=poi.source_url,
             verified_at=poi.verified_at,
         )

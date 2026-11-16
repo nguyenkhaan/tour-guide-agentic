@@ -89,7 +89,7 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
             "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=version)
         )
 
-    async def test_itinerary_success_persists_and_marks_planned(self) -> None:
+    async def test_itinerary_success_persists_as_draft_until_confirmation(self) -> None:
         service, trips, log = self._service()
         planner = FakePlanner()
 
@@ -100,13 +100,13 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
         ):
             response = await self._run(service, trips)
 
-        self.assertEqual(response.status, "planned")
+        self.assertEqual(response.status, "draft")
         self.assertEqual(response.version, 6)
         self.assertEqual(response.planner_rounds, 2)
         self.assertEqual(response.validation_status, "warning")
         self.assertEqual(response.weather_status, {date(2026, 12, 1): "unavailable"})
         update = trips.update_calls[0]
-        self.assertEqual(update["status"], "planned")
+        self.assertEqual(update["status"], "draft")
         self.assertEqual(update["expected_version"], 5)
         stored = update["state_json"]["itinerary"]
         self.assertEqual(stored["planner_rounds"], 2)

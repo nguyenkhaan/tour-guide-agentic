@@ -1,6 +1,7 @@
 # Bọc PlannerAgent UC-02; chỉ chạy khi profile đã route=plan, lỗi planner trả trong state.
 from src.agentic.state.trip import TripWorkflowState
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.nodes.traced import NodeUpdate, TripNode
 
@@ -18,7 +19,14 @@ def create_plan_node(deps: TripWorkflowDeps) -> TripNode:
         if trip_id is None:
             return {"status": "failed", "error": ToolError("invalid_data", "plan")}
         try:
-            result = await planner.plan(profile, trip_id=trip_id)
+            if isinstance(planner, PlannerAgent) and deps.user_preferences is not None:
+                result = await planner.plan(
+                    profile,
+                    trip_id=trip_id,
+                    user_preferences=deps.user_preferences,
+                )
+            else:
+                result = await planner.plan(profile, trip_id=trip_id)
         except ToolError as error:
             return {"status": "failed", "error": error}
         return {"status": "completed", "planning": result}

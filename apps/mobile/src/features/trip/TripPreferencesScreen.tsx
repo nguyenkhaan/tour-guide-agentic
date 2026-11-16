@@ -55,6 +55,7 @@ export function TripPreferencesScreen({ navigation }: Props) {
     setNewInterest("");
   };
 
+
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>Sở thích</Text><View style={styles.headerSpacer} /></View>

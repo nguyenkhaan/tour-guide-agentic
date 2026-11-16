@@ -29,6 +29,78 @@
         "title": "AccessTokenResponse",
         "type": "object"
       },
+      "AddSlotItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "day_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "add_slot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "poi_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "kind",
+          "day_number",
+          "poi_id",
+          "start_time",
+          "end_time"
+        ],
+        "title": "AddSlotItineraryRequest",
+        "type": "object"
+      },
       "AgentSessionPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -419,6 +491,154 @@
         "title": "CitationResponse",
         "type": "object"
       },
+      "ClarificationAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "question_id": {
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "question_id",
+          "value"
+        ],
+        "title": "ClarificationAnswer",
+        "type": "object"
+      },
+      "ClarificationQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_type": {
+            "enum": [
+              "text",
+              "date",
+              "integer"
+            ],
+            "title": "Answer Type",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "destination",
+              "dates",
+              "travelers",
+              "budget",
+              "child_height_cm",
+              "legacy"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "prompt": {
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "traveler_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traveler Index"
+          }
+        },
+        "required": [
+          "question_id",
+          "field",
+          "prompt",
+          "answer_type"
+        ],
+        "title": "ClarificationQuestion",
+        "type": "object"
+      },
+      "CompletedSlotsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Completed Slot Ids",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "version",
+          "completed_slot_ids"
+        ],
+        "title": "CompletedSlotsResponse",
+        "type": "object"
+      },
       "ComponentHealth": {
         "properties": {
           "latency_ms": {
@@ -451,6 +671,21 @@
           "message"
         ],
         "title": "ComponentHealth",
+        "type": "object"
+      },
+      "ConfirmItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "ConfirmItineraryRequest",
         "type": "object"
       },
       "CreateAgentSessionRequest": {
@@ -731,6 +966,22 @@
             ],
             "title": "Requested Destination"
           },
+          "selected_poi_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Poi Ids"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -826,6 +1077,16 @@
             },
             "title": "Slots",
             "type": "array"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayWeatherDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -834,6 +1095,158 @@
           "slots"
         ],
         "title": "DayPlanDTO",
+        "type": "object"
+      },
+      "DayWeatherDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "condition_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition En"
+          },
+          "condition_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition Vi"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "unavailable",
+              "out_of_window"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "temp_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Max C"
+          },
+          "temp_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Min C"
+          },
+          "weather_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Code"
+          }
+        },
+        "required": [
+          "date",
+          "status"
+        ],
+        "title": "DayWeatherDTO",
+        "type": "object"
+      },
+      "DestinationBounds": {
+        "additionalProperties": false,
+        "properties": {
+          "east": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "East",
+            "type": "number"
+          },
+          "north": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "North",
+            "type": "number"
+          },
+          "south": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "South",
+            "type": "number"
+          },
+          "west": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "West",
+            "type": "number"
+          }
+        },
+        "required": [
+          "north",
+          "south",
+          "east",
+          "west"
+        ],
+        "title": "DestinationBounds",
         "type": "object"
       },
       "DestinationCatalogResponse": {
@@ -850,6 +1263,840 @@
           "items"
         ],
         "title": "DestinationCatalogResponse",
+        "type": "object"
+      },
+      "DestinationDurationRange": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "minimum": 1.0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "minimum": 1.0,
+            "title": "Min",
+            "type": "integer"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "source_id"
+        ],
+        "title": "DestinationDurationRange",
+        "type": "object"
+      },
+      "DestinationMassSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "sunday": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sunday",
+            "type": "array"
+          },
+          "weekday": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Weekday",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "DestinationMassSchedule",
+        "type": "object"
+      },
+      "DestinationPoiCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/DestinationBounds"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination_id",
+          "bounds",
+          "items"
+        ],
+        "title": "DestinationPoiCatalogResponse",
+        "type": "object"
+      },
+      "DestinationPoiImage": {
+        "additionalProperties": false,
+        "properties": {
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "source_id"
+        ],
+        "title": "DestinationPoiImage",
+        "type": "object"
+      },
+      "DestinationPoiImageSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "caption_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption En"
+          },
+          "caption_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption Vi"
+          },
+          "image_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified",
+              "unavailable"
+            ],
+            "title": "Image Status",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "poi_image_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Image Id"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "title": "DestinationPoiImageSummary",
+        "type": "object"
+      },
+      "DestinationPoiSource": {
+        "additionalProperties": false,
+        "properties": {
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "needs_review",
+            "enum": [
+              "approved",
+              "needs_review",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url"
+        ],
+        "title": "DestinationPoiSource",
+        "type": "object"
+      },
+      "DestinationPoiSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "access_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Status"
+          },
+          "access_status_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Status Source Id"
+          },
+          "avg_visit_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Visit Minutes"
+          },
+          "category": {
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "check_in_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Time"
+          },
+          "check_out_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Out Time"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "images": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiImage"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "last_entry_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Entry Time"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "mass_schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationMassSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name_en": {
+            "minLength": 1,
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_vi": {
+            "minLength": 1,
+            "title": "Name Vi",
+            "type": "string"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "opening_hours_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours Scope"
+          },
+          "opening_hours_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Opening Hours Status",
+            "type": "string"
+          },
+          "operating_rule_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Rule Note"
+          },
+          "poi_id": {
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "price_range_vnd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPriceRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "primary_image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPoiImageSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reception_hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reception Hours"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_urls": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiSource"
+            },
+            "minItems": 1,
+            "title": "Source Urls",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "ticket_price_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Note"
+          },
+          "ticket_price_note_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Note Source Id"
+          },
+          "ticket_price_range_vnd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPriceRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticket_price_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Scope"
+          },
+          "ticket_price_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Price Vnd"
+          },
+          "ticket_prices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DestinationTicketPriceRule"
+            },
+            "title": "Ticket Prices",
+            "type": "array"
+          },
+          "verified_at": {
+            "minLength": 1,
+            "title": "Verified At",
+            "type": "string"
+          },
+          "visit_duration_range_minutes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationDurationRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "poi_id",
+          "destination_id",
+          "name_vi",
+          "name_en",
+          "category",
+          "lat",
+          "lon",
+          "source_urls",
+          "verified_at"
+        ],
+        "title": "DestinationPoiSummary",
+        "type": "object"
+      },
+      "DestinationPriceRange": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "minimum": 0.0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "minimum": 0.0,
+            "title": "Min",
+            "type": "integer"
+          },
+          "price_status": {
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "source_id",
+          "price_status"
+        ],
+        "title": "DestinationPriceRange",
+        "type": "object"
+      },
+      "DestinationRouteLegRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "walking",
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id"
+        ],
+        "title": "DestinationRouteLegRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathItem": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculated At"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "from_poi_id": {
+            "minLength": 1,
+            "title": "From Poi Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "walking",
+              "driving"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "path_status": {
+            "enum": [
+              "verified",
+              "unavailable"
+            ],
+            "title": "Path Status",
+            "type": "string"
+          },
+          "route_coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Coordinates"
+          },
+          "source": {
+            "default": "openrouteservice",
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "to_poi_id": {
+            "minLength": 1,
+            "title": "To Poi Id",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          }
+        },
+        "required": [
+          "from_poi_id",
+          "to_poi_id",
+          "mode",
+          "path_status"
+        ],
+        "title": "DestinationRoutePathItem",
+        "type": "object"
+      },
+      "DestinationRoutePathsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRouteLegRequest"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legs"
+        ],
+        "title": "DestinationRoutePathsRequest",
+        "type": "object"
+      },
+      "DestinationRoutePathsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationRoutePathItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination_id",
+          "items"
+        ],
+        "title": "DestinationRoutePathsResponse",
         "type": "object"
       },
       "DestinationSummary": {
@@ -890,6 +2137,105 @@
           "data_version"
         ],
         "title": "DestinationSummary",
+        "type": "object"
+      },
+      "DestinationTicketPriceRule": {
+        "additionalProperties": false,
+        "properties": {
+          "label_vn": {
+            "minLength": 1,
+            "title": "Label Vn",
+            "type": "string"
+          },
+          "max_height_cm_exclusive": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height Cm Exclusive"
+          },
+          "min_height_cm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Height Cm"
+          },
+          "price_status": {
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "price_vnd": {
+            "minimum": 0.0,
+            "title": "Price Vnd",
+            "type": "integer"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "traveler_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "adult",
+                  "child",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traveler Group"
+          }
+        },
+        "required": [
+          "label_vn",
+          "price_vnd",
+          "source_id",
+          "price_status"
+        ],
+        "title": "DestinationTicketPriceRule",
+        "type": "object"
+      },
+      "DestinationWeatherResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/DayWeatherDTO"
+          }
+        },
+        "required": [
+          "destination_id",
+          "weather"
+        ],
+        "title": "DestinationWeatherResponse",
         "type": "object"
       },
       "ErrorEnvelope": {
@@ -966,6 +2312,16 @@
         "additionalProperties": false,
         "description": "Planner output for mobile; never carries user_id or raw trip state.",
         "properties": {
+          "daily_weather": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DayWeatherDTO"
+            },
+            "propertyNames": {
+              "format": "date"
+            },
+            "title": "Daily Weather",
+            "type": "object"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -1044,6 +2400,149 @@
           "validation"
         ],
         "title": "ItineraryResponse",
+        "type": "object"
+      },
+      "ItineraryRunStatusResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "current_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gather_facts",
+                  "draft_itinerary",
+                  "enrich_slots",
+                  "validate_draft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ItineraryRunStepStatus"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "trip_id",
+          "destination_id",
+          "status",
+          "steps",
+          "updated_at"
+        ],
+        "title": "ItineraryRunStatusResponse",
+        "type": "object"
+      },
+      "ItineraryRunStepStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "round": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "gather_facts",
+              "draft_itinerary",
+              "enrich_slots",
+              "validate_draft"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "status",
+          "round",
+          "updated_at"
+        ],
+        "title": "ItineraryRunStepStatus",
         "type": "object"
       },
       "LivenessResponse": {
@@ -1537,6 +3036,47 @@
         "title": "NarrationResponse",
         "type": "object"
       },
+      "NoteItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "note"
+        ],
+        "title": "NoteItineraryRequest",
+        "type": "object"
+      },
       "OperatorProposalListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1636,6 +3176,34 @@
           "created_at"
         ],
         "title": "OperatorProposalResponse",
+        "type": "object"
+      },
+      "PatchItineraryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ItineraryDTO"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationResult"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidate",
+          "validation",
+          "applied",
+          "version"
+        ],
+        "title": "PatchItineraryResponse",
         "type": "object"
       },
       "PlaceReviewListResponse": {
@@ -1835,6 +3403,180 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "RemoveSlotItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "remove_slot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind"
+        ],
+        "title": "RemoveSlotItineraryRequest",
+        "type": "object"
+      },
+      "ReplacePoiItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "replace_poi",
+            "title": "Kind",
+            "type": "string"
+          },
+          "poi_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "poi_id"
+        ],
+        "title": "ReplacePoiItineraryRequest",
+        "type": "object"
+      },
+      "ReplanItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "must_exclude_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Must Exclude Poi Ids",
+            "type": "array"
+          },
+          "must_include_poi_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Include Poi Ids",
+            "type": "array"
+          },
+          "preferences": {
+            "items": {
+              "enum": [
+                "weather_rain",
+                "weather_wind",
+                "weather_sunny",
+                "indoor",
+                "outdoor",
+                "relaxed",
+                "packed",
+                "reduce_travel"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Preferences",
+            "type": "array"
+          },
+          "target_days": {
+            "items": {
+              "maximum": 5.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "title": "Target Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "ReplanItineraryRequest",
+        "type": "object"
+      },
+      "RescheduleItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "reschedule",
+            "title": "Kind",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind",
+          "start_time",
+          "end_time"
+        ],
+        "title": "RescheduleItineraryRequest",
         "type": "object"
       },
       "ResolveTripAlertRequest": {
@@ -2135,6 +3877,18 @@
             "title": "Start Time",
             "type": "string"
           },
+          "travel_distance_m_from_prev": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Distance M From Prev"
+          },
           "travel_minutes_from_prev": {
             "anyOf": [
               {
@@ -2275,6 +4029,22 @@
             "minimum": 1.0,
             "title": "Adults",
             "type": "integer"
+          },
+          "child_heights_cm": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 250.0,
+                  "minimum": 30.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Child Heights Cm",
+            "type": "array"
           },
           "children": {
             "items": {
@@ -2519,6 +4289,15 @@
             ],
             "title": "Pace"
           },
+          "preferred_poi_ids": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Preferred Poi Ids",
+            "type": "array"
+          },
           "requested_destination": {
             "anyOf": [
               {
@@ -2637,6 +4416,15 @@
             ],
             "title": "Pace"
           },
+          "selected_poi_ids": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Selected Poi Ids",
+            "type": "array"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -2697,8 +4485,7 @@
           },
           "clarification_questions": {
             "items": {
-              "minLength": 1,
-              "type": "string"
+              "$ref": "#/components/schemas/ClarificationQuestion"
             },
             "maxItems": 3,
             "title": "Clarification Questions",
@@ -2776,6 +4563,13 @@
         "additionalProperties": false,
         "description": "Trip metadata for mobile; never carries user_id or raw state_json.",
         "properties": {
+          "completed_slot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Completed Slot Ids",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2821,6 +4615,21 @@
                 "type": "null"
               }
             ]
+          },
+          "itinerary_confirmation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "draft",
+                  "confirmed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itinerary Confirmation"
           },
           "planner_rounds": {
             "anyOf": [
@@ -3158,6 +4967,33 @@
         "title": "UpdateAgentSessionRequest",
         "type": "object"
       },
+      "UpdateCompletedSlotsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "default": true,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id"
+        ],
+        "title": "UpdateCompletedSlotsRequest",
+        "type": "object"
+      },
       "UpdatePlaceReviewRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3225,6 +5061,14 @@
             ],
             "title": "Agent Session Id"
           },
+          "clarification_answers": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationAnswer"
+            },
+            "maxItems": 3,
+            "title": "Clarification Answers",
+            "type": "array"
+          },
           "destination_id": {
             "anyOf": [
               {
@@ -3277,6 +5121,22 @@
               }
             ],
             "title": "Request Text"
+          },
+          "selected_poi_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Poi Ids"
           },
           "start_date": {
             "anyOf": [
@@ -5196,6 +7056,228 @@
           }
         },
         "summary": "Get Destinations",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/pois": {
+      "get": {
+        "operationId": "get_destination_pois_api_destinations__destination_id__pois_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationPoiCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog or database is unavailable"
+          }
+        },
+        "summary": "Get Destination Pois",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/route-paths": {
+      "post": {
+        "operationId": "post_destination_route_paths_api_destinations__destination_id__route_paths_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DestinationRoutePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationRoutePathsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid POI or route leg"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Post Destination Route Paths",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/weather": {
+      "get": {
+        "operationId": "get_destination_weather_api_destinations__destination_id__weather_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationWeatherResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Destination catalog is unavailable"
+          }
+        },
+        "summary": "Get Destination Weather",
         "tags": [
           "destinations"
         ]
@@ -7461,7 +9543,228 @@
         ]
       }
     },
+    "/api/trips/{trip_id}/completed-slots": {
+      "post": {
+        "operationId": "update_completed_slots_api_trips__trip_id__completed_slots_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompletedSlotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletedSlotsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Completed Slots",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/trips/{trip_id}/itinerary": {
+      "patch": {
+        "operationId": "patch_itinerary_api_trips__trip_id__itinerary_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "add_slot": "#/components/schemas/AddSlotItineraryRequest",
+                    "note": "#/components/schemas/NoteItineraryRequest",
+                    "remove_slot": "#/components/schemas/RemoveSlotItineraryRequest",
+                    "replace_poi": "#/components/schemas/ReplacePoiItineraryRequest",
+                    "reschedule": "#/components/schemas/RescheduleItineraryRequest"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplacePoiItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RescheduleItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AddSlotItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemoveSlotItineraryRequest"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchItineraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Patch Itinerary",
+        "tags": [
+          "trips"
+        ]
+      },
       "post": {
         "description": "Run the UC-02 planner for a profile with route=plan; may take minutes.\n\nClosing the request (mobile \"H\u1ee7y\") cancels the planner; nothing is saved.",
         "operationId": "create_itinerary_api_trips__trip_id__itinerary_post",
@@ -7555,6 +9858,479 @@
           }
         ],
         "summary": "Create Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/confirm": {
+      "post": {
+        "operationId": "confirm_itinerary_api_trips__trip_id__itinerary_confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/replan": {
+      "post": {
+        "operationId": "replan_itinerary_api_trips__trip_id__itinerary_replan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplanItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replan Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs": {
+      "post": {
+        "description": "Start an asynchronous UC-02 itinerary planning run and return its pollable status.",
+        "operationId": "start_itinerary_run_api_trips__trip_id__itinerary_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Itinerary Run",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}": {
+      "get": {
+        "description": "Poll the live stage, round, and completion result of an owned itinerary planning run.",
+        "operationId": "get_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itinerary Run",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/runs/{run_id}/cancel": {
+      "post": {
+        "description": "Cancel an owned itinerary planning run cleanly without persisting partial state.",
+        "operationId": "cancel_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Itinerary Run",
         "tags": [
           "trips"
         ]

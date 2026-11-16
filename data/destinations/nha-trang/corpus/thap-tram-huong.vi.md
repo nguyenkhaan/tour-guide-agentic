@@ -8,26 +8,48 @@ source_id: "src:nha-trang:wiki:thap-tram-huong"
 source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1p_Tr%E1%BA%A7m_H%C6%B0%C6%A1ng"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
+
 # Tháp Trầm Hương
-Tháp Trầm Hương là một công trình kiến trúc biểu tượng của Nha Trang, Khánh Hòa. Tòa tháp nằm tại quảng trường Hai tháng Tư dọc theo đường Trần Phú và gần Trung tâm Văn hóa Khánh Hòa. Tháp Trầm Hương là nơi trưng bày hình ảnh và sản vật địa phương và quảng bá du lịch cho Nha Trang.
-## Lịch sử
-Tháp Trầm Hương là một công trình nghệ thuật có tên là "Hoa biển" do UBND Khánh Hòa để làm điểm nhấn kiến trúc cho Nha Trang. Để xây dựng công trình, tỉnh Khánh Hòa đã đầu tư vốn nhà nước để di dời đài tưởng niệm anh hùng và xây dựng công trình. Tuy nhiên, nó lại không được hoàn thành vì những sai phạm trong quá trình xây dựng gây bức xúc cho người dân. Nhận thấy việc công trình xây dựng dang dở làm mất mỹ quan đô thị thế nên, UBND Khánh Hòa đã chuyển giao công trình lại cho Công ty Cổ phần Du lịch & Thương mại Vinpearl đầu tư để cải tạo lại Tháp Trầm Hương. Tổng chi phí cho công trình này là 18,7 tỷ đồng với 6 tỷ đồng từ ngân sách của tỉnh mà tỉnh đã đầu tư trước đó. Về mặt kiến trúc, nó được thiết kế bởi kiến trúc sư Lê Thanh Tùng và Công ty TNHH Tư vấn Kiến trúc đẹp - Nha Trang. Ban đầu, Tháp Trầm Hương chỉ có 3 tầng cấu trúc, nhưng sau khi cải tạo, nó đã lên 6 tầng. Sau khi xây dựng xong, Tháp Trầm Hương đã được giao lại cho Công ty Du lịch Khánh Hòa quản lý và nó đã được đưa vào hoạt động vào ngày 22 tháng 12 năm 2008. Bởi công trình đã khá xuống cấp nên vào ngày 13 tháng 10 năm 2021, Tỉnh Khánh Hòa đã có đề xuất phương án cải tạo, sửa chữa cho Tháp Trầm Hương vì hiện tại nó đã xuống cấp khá nhiều. Nếu có cải tạo thì việc sửa chữa, cải tạo sẽ do Công ty Yến sào Khánh Hòa đảm nhận, trong trường hợp khó khăn, có thể đề nghị phối hợp với Công ty Trầm Hương Khánh Hòa thực hiện. Ngoài việc cải tạo, sửa chữa, các đơn vị cũng có ý định để tổ chức kế hoạch dịch vụ thương mại bao gồm bán các sản phẩm đặc trưng, đặc sản của Khánh Hòa tại Tháp Trầm Hương. Họ cũng đã trình lên UBND Khánh Hòa 2 phương án để UBND xem xét. Phương án thứ nhất là vẫn để Tháp Trầm Hương là nơi văn hóa tâm linh mà kết hợp với kinh doanh một cách hợp lý, hai là chỉ để Tháp Trầm Hương là điểm du lịch văn hóa tâm linh.
-## Kiến trúc
-Tháp Trầm Hương hiện nay được xây dựng theo lối kiến trúc rất độc đáo với 6 tầng bao gồm: tầng hầm, tầng trệt, 4 tầng trưng bày và sân thượng.
 
-Tầng hầm
-Tầng hầm là nơi đặt phòng kỹ thuật, thang máy, điện, máy nước, phục vụ nhu cầu và sự ổn định của tháp.
+Tháp Trầm Hương đứng tại Quảng trường 2 Tháng 4, giữa trục đường Trần Phú và bãi biển trung tâm Nha Trang. Công trình vừa là dấu mốc nhận diện đô thị, vừa là không gian giới thiệu lịch sử, văn hóa và sản vật của Khánh Hòa.
 
-Tầng trệt
-Tầng trệt của Tháp Trầm Hương có phần trung tâm sân hình ngũ giác giống hình cánh hoa, ngoài ra còn có công viên bao gồm sân vườn, hồ phun nước, vườn hoa, cùng với 5 tượng điêu khắc hình sóng biển được cách điệu. Ngoài ra, tầng trệt của nó có 1 sảnh chính, 4 sảnh phụ và trưng bày các hình ảnh quảng bá du lịch Khánh Hòa.
+## Từ dự án Hoa Biển
 
-4 tầng ở trên (tầng 1, 2, 3, 4)
-Bốn tầng còn lại, là những không gian trưng bày ảnh nghệ thuật về cảnh vật địa phương, con người Khánh Hòa và những tiêu bản sinh vật biển quý hiếm, tổ chim yến, các mô hình khai thác tổ yến và những sản phẩm từ yến sào. Ở đây cũng có trưng bày một số vật như: trầm hương, kỳ nam, các chế phẩm và dụng cụ đốt thưởng thức hương trầm,...
+Tiền thân của Tháp Trầm Hương là công trình nghệ thuật Hoa Biển khởi công năm 2004. Dự án ban đầu không hoàn thành như kế hoạch. Tỉnh Khánh Hòa sau đó giao doanh nghiệp tiếp tục đầu tư và điều chỉnh thiết kế; kiến trúc sư Lê Thanh Tùng cùng đơn vị tư vấn tại Nha Trang phát triển công trình thành tháp sáu tầng.
 
-Phần ngọn
-Phần ngọn của tòa tháp là nơi đặt búp tháp tâm linh – một kiến trúc rỗng bên trong với đường kính khoảng 4,5 m và cao tới 9 m. Tháp bút tâm linh vào buổi sáng giống như nén trầm hương đang cháy, còn buổi tối lại giống như một ngọn đuốc hay một ngọn hải đăng trên biển. Phần này vào buổi tối rất nổi bật ở Nha Trang.[1]
+Tháp được đưa vào hoạt động trong năm 2008. Các nguồn cũ ghi khác nhau giữa ngày 22 tháng 11 và 22 tháng 12, vì vậy nên giữ mốc năm thay vì khẳng định một ngày khi chưa đối chiếu hồ sơ gốc. Lịch sử này giải thích vì sao hình khối hiện nay vừa giữ cấu trúc của dự án trước, vừa có lớp biểu tượng mới gắn với trầm hương và biển.
 
-Ngoài ra ở bên trong tháp cũng có các quán giải khát và ăn vặt cho các khách du lịch đến tham quan có thể ăn uống, giải khát... Tòa tháp cũng có góc nhìn rất đẹp ra biển và quảng trường Hai tháng Tư.
+## Hình khối và biểu tượng
+
+Mặt bằng tầng trệt có dạng cánh hoa, kết nối với quảng trường và công viên bờ biển. Phần thân thu nhỏ dần, các mảng cong gợi cánh hoa hoặc cánh buồm. Trên cùng là búp tháp rỗng, được liên tưởng tới lõi trầm, nén hương hay ngọn đuốc nhìn từ xa.
+
+Tên gọi gắn công trình với trầm hương, một sản vật nổi tiếng của Khánh Hòa. Các chi tiết kính và bê tông giúp ánh sáng thay đổi trên mặt tháp theo giờ trong ngày. Sau đợt sửa chữa năm 2023, ngoại thất chuyển từ tông hồng cam sang màu trắng, nên hình ảnh trước và sau cải tạo có thể trông rất khác nhau.
+
+## Không gian trưng bày
+
+Tháp Trầm Hương có tầng kỹ thuật, tầng trệt, các tầng trưng bày và phần ngọn. Nguồn của chính quyền địa phương năm 2026 cho biết các tầng mở cho khách giới thiệu lịch sử địa phương, yến sào, trầm hương, lễ hội cầu ngư và Festival Biển; một tầng dành cho không gian tưởng niệm các anh hùng liệt sĩ.
+
+Nội dung từng tầng và phạm vi khách được vào có thể thay đổi theo chương trình vận hành. Việc tháp mở cửa bên trong không nên suy ra từ việc quảng trường luôn tiếp cận được. Khi cửa đóng hoặc khu vực được rào phục vụ sự kiện, du khách vẫn có thể quan sát kiến trúc từ quảng trường mà không đi qua ranh giới hạn chế.
+
+## Vị trí trong đời sống thành phố
+
+Tháp Trầm Hương nằm tại nơi diễn ra nhiều hoạt động cộng đồng của Nha Trang. Quảng trường phía trước thường được dùng cho sự kiện, đi bộ và sinh hoạt bên bờ biển. Do đó, công trình xuất hiện trong cả hình ảnh quảng bá du lịch lẫn nhịp sống hằng ngày của cư dân.
+
+Từ chân tháp có thể quan sát đường bờ biển, công viên và trục Trần Phú. Đây là không gian công cộng chứ không phải đài quan sát tự do ở mọi tầng. Khả năng lên cao phải theo tuyến được đơn vị quản lý mở và hướng dẫn tại chỗ.
+
+## Tham quan
+
+Khu vực quảng trường ít bóng râm vào giữa ngày; buổi sáng sớm hoặc cuối chiều thường dễ đi bộ hơn. Khi quảng trường có sự kiện, lối tiếp cận và giao thông trên đường Trần Phú có thể thay đổi. Không trèo lên bệ, tự mở cửa kỹ thuật hoặc dựa vào lan can ngoài khu vực cho phép.
+
+Tháp có không gian tưởng niệm và trưng bày văn hóa, nên cách ứng xử cần phù hợp hơn một điểm chụp ảnh thuần túy. Nói vừa đủ nghe, không chạm hiện vật và xin phép trước khi chụp người khác. Giờ mở cửa và dịch vụ là dữ liệu biến động, cần kiểm tra với đơn vị quản lý tại thời điểm đến.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/Th%C3%A1p_Tr%E1%BA%A7m_H%C6%B0%C6%A1ng
+- https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/kham-pha-thap-tram-huong-%E2%80%93-diem-%E2%80%98check-in-hot%E2%80%99-tai-nha-trang-1618
+- https://bvhttdl.gov.vn/Pages/chi-tiet.aspx?url=%2Fkhanh-hoa-cai-tao-thap-tram-huong-thanh-dem-den-van-hoa-thu-hut-du-khach-20210924083113321.htm

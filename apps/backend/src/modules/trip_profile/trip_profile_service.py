@@ -15,13 +15,20 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.graph import create_intake_agent
 from src.agentic.workflows.intake.nodes.validate_profile import (
+    apply_clarification_answers,
+    build_clarification_questions,
     profile_from_client,
     profile_from_structured,
 )
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.trip_profile import TripProfile, TripProfileInput
+from src.api.dtos.trip_profile import (
+    ClarificationQuestion,
+    TripProfile,
+    TripProfileInput,
+)
 from src.api.dtos.trip_profile_response import TripProfileStatus
+from src.api.dtos.trip_state import TripState
 from src.models.agent_sessions import AgentSessionModel
 from src.models.trip_states import TripStateModel
 from src.modules.trip_profile.trip_profile_dto import (
@@ -29,6 +36,7 @@ from src.modules.trip_profile.trip_profile_dto import (
     TripProfileResponse,
     UpdateTripProfileRequest,
 )
+from src.services.destination_registry import DestinationRegistry
 
 TRIP_TTL = timedelta(days=30)
 
@@ -54,14 +62,21 @@ class TripProfileService:
                 structured = structured.model_copy(
                     update={"start_date": body.start_date, "end_date": body.end_date}
                 )
-            profile, questions = profile_from_structured(
-                structured,
-                selected_destination_id=body.destination_id,
-                language=body.language,
-            )
+            if body.selected_poi_ids is not None:
+                structured = structured.model_copy(
+                    update={"selected_poi_ids": body.selected_poi_ids}
+                )
+            try:
+                profile, _ = profile_from_structured(
+                    structured,
+                    selected_destination_id=body.destination_id,
+                    language=body.language,
+                )
+            except ValueError as error:
+                raise HTTPException(422, str(error)) from None
             events = await self._direct_profile_events(context, profile)
         else:
-            profile, questions, events = await self._intake(
+            profile, _, events = await self._intake(
                 context,
                 body.request_text,
                 selected_destination_id=body.destination_id,
@@ -71,13 +86,21 @@ class TripProfileService:
                 selected_start_date=body.start_date,
                 selected_end_date=body.end_date,
             )
+            if body.selected_poi_ids is not None:
+                try:
+                    profile, _ = profile_from_client(
+                        profile.model_copy(update={"preferred_poi_ids": body.selected_poi_ids})
+                    )
+                except ValueError as error:
+                    raise HTTPException(422, str(error)) from None
+        questions = self._questions(profile, trip_id)
         if body.destination_id is not None and profile.destination_id != body.destination_id:
             raise HTTPException(409, "Selected destination conflicts with trip profile")
         await self._check_session(body.agent_session_id, subject, profile.destination_id)
         now = datetime.now(UTC)
         state = {
             "profile": profile.model_dump(mode="json"),
-            "clarification_questions": list(questions),
+            "clarification_questions": [question.model_dump(mode="json") for question in questions],
         }
         row = TripStateModel(
             trip_id=trip_id,
@@ -112,6 +135,25 @@ class TripProfileService:
             raise HTTPException(409, "Trip version conflict")
         await self._check_session(body.agent_session_id, subject, row.destination_id)
         previous = TripProfile.model_validate(row.state_json["profile"])
+        try:
+            old_questions = tuple(TripState.model_validate(row.state_json).clarification_questions)
+            answered_previous = apply_clarification_answers(
+                previous, old_questions, body.clarification_answers
+            )
+        except ValueError as error:
+            await self.db.rollback()
+            raise HTTPException(409, str(error)) from None
+        question_by_id = {question.question_id: question for question in old_questions}
+        clarification_text = "\n".join(
+            f"{question_by_id[answer.question_id].field}: {answer.value}"
+            for answer in body.clarification_answers
+            if answer.question_id in question_by_id
+            and question_by_id[answer.question_id].field != "child_height_cm"
+        )
+        if body.selected_poi_ids is not None:
+            answered_previous = answered_previous.model_copy(
+                update={"preferred_poi_ids": body.selected_poi_ids}
+            )
         selected = row.destination_id
         old_state = dict(row.state_json)
         old_title = row.title
@@ -123,24 +165,45 @@ class TripProfileService:
             agent_session_id=body.agent_session_id,
         )
         if body.profile is not None:
-            profile, questions = profile_from_client(body.profile)
+            direct_profile = body.profile
+            if body.clarification_answers:
+                try:
+                    direct_profile = apply_clarification_answers(
+                        direct_profile, old_questions, body.clarification_answers
+                    )
+                except ValueError as error:
+                    await self.db.rollback()
+                    raise HTTPException(409, str(error)) from None
+            if body.selected_poi_ids is not None:
+                direct_profile = direct_profile.model_copy(
+                    update={"preferred_poi_ids": body.selected_poi_ids}
+                )
+            try:
+                profile, _ = profile_from_client(direct_profile)
+            except ValueError as error:
+                raise HTTPException(422, str(error)) from None
             events = await self._direct_profile_events(context, profile)
-        else:
-            assert body.request_text is not None
-            profile, questions, events = await self._intake(
+        elif body.request_text is not None or clarification_text:
+            profile, _, events = await self._intake(
                 context,
-                body.request_text,
+                "\n".join(item for item in (body.request_text, clarification_text) if item),
                 selected_destination_id=selected,
-                previous_profile=previous,
+                previous_profile=answered_previous,
                 selected_start_date=body.start_date,
                 selected_end_date=body.end_date,
             )
+        else:
+            profile, _ = profile_from_client(answered_previous)
+            events = await self._direct_profile_events(context, profile)
         if selected is not None and profile.destination_id != selected:
             raise HTTPException(409, "Trip destination cannot change")
         await self._check_session(body.agent_session_id, subject, profile.destination_id)
         state = old_state
         state["profile"] = profile.model_dump(mode="json")
-        state["clarification_questions"] = list(questions)
+        questions = self._questions(profile, trip_id)
+        state["clarification_questions"] = [
+            question.model_dump(mode="json") for question in questions
+        ]
         now = datetime.now(UTC)
         statement = (
             update(TripStateModel)
@@ -327,10 +390,11 @@ class TripProfileService:
                 unbound=previous_profile is None,
             )
             await self.db.commit()
-            raise HTTPException(
-                503 if result.error.retryable else 422,
-                "Trip profile extraction failed",
-            )
+            # Only schema-invalid model output is a 422; provider/auth/config failures are
+            # server-side and must not look like bad client input.
+            if result.error.code == "invalid_data":
+                raise HTTPException(422, "Trip profile extraction failed")
+            raise HTTPException(503, "Agent model is unavailable")
         assert result.profile is not None
         await runtime.trace.record(
             node="route_profile",
@@ -391,7 +455,7 @@ class TripProfileService:
         trip_id: UUID,
         agent_session_id: UUID | None,
         profile: TripProfile,
-        questions: tuple[str, ...],
+        questions: tuple[ClarificationQuestion, ...],
         version: int,
     ) -> TripProfileResponse:
         status: TripProfileStatus
@@ -410,4 +474,10 @@ class TripProfileService:
             version=version,
             profile=profile,
             clarification_questions=list(questions),
+        )
+
+    @staticmethod
+    def _questions(profile: TripProfile, trip_id: UUID) -> tuple[ClarificationQuestion, ...]:
+        return build_clarification_questions(
+            profile, DestinationRegistry(), question_namespace=str(trip_id)
         )

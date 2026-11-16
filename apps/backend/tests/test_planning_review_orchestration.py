@@ -1,6 +1,9 @@
 import unittest
 from datetime import date, time
+from uuid import uuid4
 
+from src.agentic.workflows.planning.contract import PlanningFacts, PlanningResult
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
 from src.agentic.workflows.review.graph import ReviewWorkflowResult
 from src.api.dtos.itinerary import (
@@ -86,6 +89,22 @@ class _Reviewer:
         )
 
 
+class _EmptyChangesReviewer:
+    async def review(self, _request) -> ReviewWorkflowResult:
+        return ReviewWorkflowResult(
+            review_round=1,
+            reports=(
+                ReviewReportResponse.model_validate(
+                    {"reviewer": "local_expert", "verdict": "request_changes", "findings": []}
+                ),
+                _report("budget_checker"),
+                _report("safety_reviewer"),
+            ),
+            missing_reviewers=(),
+            errors={},
+        )
+
+
 class _Planner:
     def __init__(self) -> None:
         self.calls = 0
@@ -96,12 +115,60 @@ class _Planner:
         return _draft("slot-2")
 
 
+class _SnapshotPlanner:
+    def __init__(self, result: PlanningResult) -> None:
+        self.result = result
+        self.facts = []
+        self.feedback = []
+
+    async def plan(self, _profile, *, trip_id, feedback, previous_draft, facts=None):
+        self.facts.append(facts)
+        self.feedback.append(feedback)
+        return self.result
+
+
 class _Validator:
     def validate(self, _itinerary) -> ValidationResult:
         return _validation()
 
 
 class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_high_findings_after_second_round_require_attention(self) -> None:
+        class HighReviewer:
+            calls = 0
+
+            async def review(self, request):
+                self.calls += 1
+                slot_ref = request.itinerary["days"][0]["slots"][0]["slot_id"]
+                safety = ReviewReportResponse.model_validate(
+                    {
+                        "reviewer": "safety_reviewer",
+                        "verdict": "request_changes",
+                        "findings": [
+                            {
+                                "slot_ref": slot_ref,
+                                "severity": "high",
+                                "rule": "restriction",
+                                "message": "Restriction is active",
+                                "suggestion": "Replace slot",
+                            }
+                        ],
+                    }
+                )
+                return ReviewWorkflowResult(
+                    review_round=self.calls,
+                    reports=(_report("local_expert"), _report("budget_checker"), safety),
+                )
+
+        planner, reviewer = _Planner(), HighReviewer()
+        result = await PlanningReviewAgent(planner, reviewer, _Validator()).coordinate(
+            _draft("slot-1")
+        )
+        self.assertEqual(reviewer.calls, 2)
+        self.assertEqual(planner.calls, 1)
+        self.assertTrue(result.unresolved_high_findings)
+        self.assertTrue(result.requires_user_attention)
+
     async def test_revises_once_then_runs_bounded_second_review(self) -> None:
         planner, reviewer = _Planner(), _Reviewer()
         result = await PlanningReviewAgent(planner, reviewer, _Validator()).coordinate(
@@ -113,3 +180,57 @@ class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reviewer.calls, 2)
         self.assertEqual(result.review_rounds_completed, 2)
         self.assertFalse(result.requires_user_attention)
+
+    async def test_empty_request_changes_report_does_not_trigger_repair(self) -> None:
+        planner = _Planner()
+        result = await PlanningReviewAgent(
+            planner, _EmptyChangesReviewer(), _Validator()
+        ).coordinate(_draft("slot-1"))
+
+        self.assertEqual(planner.calls, 0)
+        self.assertEqual(result.review_rounds_completed, 1)
+        self.assertTrue(result.requires_user_attention)
+
+    async def test_reviewer_repair_reuses_initial_fact_snapshot(self) -> None:
+        facts = PlanningFacts(skill_version="1.1.0")
+        draft = _draft("slot-1")
+        planning = PlanningResult(
+            itinerary=draft.itinerary,
+            validation=_validation(),
+            planner_rounds=1,
+            weather_status={},
+            skill_version="1.1.0",
+            facts=facts,
+        )
+        planner = _SnapshotPlanner(planning)
+        adapter = PlannerReviewAdapter(planner, object(), uuid4())
+        adapter.initial(planning)
+        await adapter.revise_for_review_findings(
+            draft,
+            (_report("budget_checker", "request_changes"),),
+            next_review_round=2,
+        )
+
+        self.assertEqual(planner.facts, [facts])
+
+    async def test_reviewer_repair_keeps_structured_replan_preferences(self) -> None:
+        facts = PlanningFacts(skill_version="1.1.0")
+        draft = _draft("slot-1")
+        planning = PlanningResult(
+            itinerary=draft.itinerary,
+            validation=_validation(),
+            planner_rounds=1,
+            weather_status={},
+            skill_version="1.1.0",
+            facts=facts,
+        )
+        planner = _SnapshotPlanner(planning)
+        adapter = PlannerReviewAdapter(planner, object(), uuid4())
+        adapter.initial(planning, preference_feedback=["setting: indoor"])
+        await adapter.revise_for_review_findings(
+            draft,
+            (_report("budget_checker", "request_changes"),),
+            next_review_round=2,
+        )
+
+        self.assertIn("setting: indoor", planner.feedback[0])

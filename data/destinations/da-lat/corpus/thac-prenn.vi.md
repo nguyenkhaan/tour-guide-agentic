@@ -8,22 +8,39 @@ source_id: "src:da-lat:wiki:thac-prenn"
 source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Prenn"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
-## Thác Prenn
-Thác Prenn là một thác nước ở phường Xuân Hương – Đà Lạt thuộc tỉnh Lâm Đồng, Việt Nam.
-Thác Prenn năm 2015
-Thác Prenn nằm cạnh quốc lộ 20, ở cửa ngõ vào TP.Đà Lạt là một trong những KDL sinh thái về rừng, suối. Thác ở chân đèo Prenn cách trung tâm Đà Lạt khoảng 10 km. Thác nằm trong khu rừng nguyên sinh còn sót lại. Dòng nước từ trên ghềnh đá với độ cao hơn 20m cao đổ xuống trắng xóa như một dải lụa bạch trông tựa mái tóc của nàng Bạch Mao Tiên cô. Có thể vì thế mà một số du khách gọi là thác Tiên Sa.
-Giữa rừng thông trầm mặc, dáng núi hình rồng, lịch sử huyền thoại ở đất này như hòa làm một, cách mô phỏng khéo léo về mặt kiến trúc tạo sự linh thiêng từ địa thế,địa linh. Tâm hồn chiêm bái như hướng về đất tổ hướng về lịch sử xa xưa của dân tộc Việt Nam.
-## Nguồn gốc tên gọi
-Theo truyền thuyết mà các già làng kể lại thì thác có tên gọi trên là xuất phát từ tiếng K’Ho đầu tiên có tên gọi Prềnh – có nghĩa là Cà đắng, sau người dân đọc lại thành Prenn. Bằng chứng là ngày nay, ở khu vực thượng nguồn của thác, dọc hai bên bờ suối vẫn còn rất nhiều cây Cà đắng mọc hoang. Loại cà này có trái nhỏ và tròn như cà pháo nhưng vỏ xanh và có điểm nhiều chấm trắng, khi chín có màu vàng. Ngày xưa người dân tộc đem chế biến và ăn có vị đắng rất ngon.
-Còn theo các nhà dân tộc học thì tên của thác nước này, lại xuất phát từ tiếng Chăm. Prenn có nghĩa là “vùng lấn chiếm”. Tên gọi này xuất phát từ cuộc chiến tranh khá dai dẳng của các bộ tộc người thiểu số sống trên vùng đất này để chống lại những lần “Tây tiến” của người Chăm ở Panduranga (Ninh Thuận) vào thế kỷ 17, và người dân địa phương lấy tên này đặt tên cho thác nước hùng vĩ quanh năm nước chảy tạo sương trắng bảng lảng cả một vùng và từ đó thác có tên gọi Prenn.
-## Miêu tả
-Để vào thác, du khách phải qua một chiếc cầu ngắn bắc ngang dòng suối đã được kè chắn bằng bêtông nhằm tránh bị xói lở. Con đường xuống thác thật đẹp với những bậc đá ôm theo sườn đồi được bố trí một cách hợp lý; Du khách sẽ nhìn thấy một bức màn nước buông mình từ độ cao gần 10m xuống thung lũng nhỏ đã được chỉnh sửa thành vườn hoa mà từ đây có nhiều lối đẹp đưa chân lên các đồi thông thoáng đãng chung quanh.
-Du khách có thể men theo các con đường dẫn đến vườn thú, vườn lan hay thư thả dạo gót hoa viên ngắm nhìn những bông hoa khoe sắc, những căn chòi xinh xinh trên ngọn cây hoặc đung đưa cùng cầu treo bắc ngang dòng suối nhỏ. Ở một góc độ khác, vườn đá Thái Dương với sự sắp xếp đầy ngẫu hứng tạo được một bất ngờ thú vị. Đặc biệt với hệ thống cáp treo, du khách có thể ngang qua dòng thác trong cảm giác phiêu bồng, tưởng như đang đi vào cõi thần tiên...
-Trải nghiệm các dịch vụ tại khu du lịch thác Prenn: Cưỡi Voi lội suối; cưỡi đà điểu, lạc đà, cưỡi ngựa, cưỡi trâu
-Tham gia các trò chơi dân gian: Bắn cung, bắn nỏ, bắn súng; dịch vụ hóa trang dân tộc, bơi thuyền lội suối...
-Thác Prenn đã được bộ VH-TT công nhận và cấp bằng di tích lịch sử văn hoá quốc gia (năm 2000).
-Đặc biệt trong năm 2002, đơn vị quản lý đã đầu tư xây dựng đền thờ Âu Lạc trên đỉnh núi cao nhìn xuống thác.(dựa theo truyền thuyết Lạc Long Quân và Âu Cơ) ở phía trên đồi cao để khách tham quan, dâng hương.
-Hiện nay, thác Prenn do Công ty cổ phần Dịch vụ Du lịch Đà Lạt quản lý khai thác.
+# Thác Prenn
+
+Thác Prenn là thác nước ở chân đèo Prenn, cạnh quốc lộ 20 tại cửa ngõ phía nam Đà Lạt, thuộc phường Xuân Hương – Đà Lạt, tỉnh Lâm Đồng, cách trung tâm thành phố khoảng 10 km. Thác nằm trong một khu rừng còn giữ được nhiều cây rừng tự nhiên xen với đồi thông. Thác là trung tâm của Khu du lịch thác Prenn, một khu sinh thái rừng và suối ở cửa ngõ thành phố.
+
+## Tên gọi
+
+Thác Prenn có hai cách giải thích tên. Theo lời các già làng, tên thác bắt nguồn từ tiếng K'Ho "Prềnh", nghĩa là cây cà đắng; đến nay ở thượng nguồn, dọc hai bờ suối vẫn có nhiều cây cà đắng mọc hoang, quả nhỏ tròn, vỏ xanh lốm đốm trắng, chín thì vàng, xưa người bản địa nấu ăn. Theo một số nhà dân tộc học, Prenn lại là từ tiếng Chăm, nghĩa là "vùng lấn chiếm", gắn với các cuộc chống cự kéo dài của cư dân bản địa trước những đợt người Chăm từ Panduranga (Ninh Thuận) tiến lên cao nguyên vào thế kỷ 17. Do làn nước trắng như mái tóc, một số du khách còn gọi thác là thác Tiên Sa.
+
+## Đặc điểm thác
+
+Thác Prenn đổ từ ghềnh đá cao hơn 10 m xuống thành một bức màn nước rộng, rơi xuống thung lũng nhỏ đã được làm thành vườn hoa. Điểm riêng của thác là du khách có thể đi vào phía sau màn nước. Vì nằm ở chân đèo, thác được mô tả là không cạn ngay cả giữa mùa khô. Nước từ thác tụ thành một hồ nhỏ rồi chảy theo kênh xuống phía dưới. Để vào thác, khách qua một cây cầu ngắn bắc ngang dòng suối đã được kè bê tông chống xói lở, rồi đi xuống theo các bậc đá ôm sườn đồi.
+
+## Khu du lịch thác Prenn
+
+Thác Prenn được Bộ Văn hóa – Thông tin công nhận là di tích danh thắng cấp quốc gia năm 2000. Khu vực thác do Công ty cổ phần Dịch vụ Du lịch Đà Lạt quản lý khai thác. Những năm gần đây, khu du lịch được mở rộng với tên gọi Tea Resort Prenn: có công viên nước, khu lưu trú khoảng 85 phòng dưới chân đồi thông, hội trường lớn và không gian thưởng trà. Xe điện chở khách giữa bãi đỗ xe và các khu. Trước đây khu thác còn có cầu treo, vườn đá Thái Dương và tuyến cáp treo bắc ngang dòng thác.
+
+## Đền thờ Âu Lạc
+
+Thác Prenn có quần thể Đền thờ Âu Lạc trên núi Phượng Hoàng, trong khuôn viên khu du lịch, nhìn xuống thác. Quần thể được khởi công tháng 10/2001 và khánh thành tháng 1/2002, gồm đền Hạ, đền Trung, đền Thượng mô phỏng kiến trúc Khu di tích Đền Hùng ở Phú Thọ. Ngày 1/11/2002, ba bát nhang cùng đất và nước từ Đền Hùng được rước về đây; hai chum nước thiêng lấy từ Giếng Ngọc. Hằng năm vào dịp Giỗ Tổ Hùng Vương (mùng 10 tháng 3 âm lịch), nhiều người dân phía Nam lên đền dâng hương. Có đường nhựa và xe điện đưa khách lên đền.
+
+## Lưu ý an toàn
+
+Thác Prenn nằm ngay chân đèo Prenn, tuyến đèo được báo chí cảnh báo còn một số điểm có nguy cơ sạt lở vào mùa mưa. Khi đi đường đèo trong hoặc sau mưa lớn, nên theo dõi thông tin giao thông và chú ý biển cảnh báo. Lối đi sau màn nước và các bậc đá quanh thác luôn ẩm, rất trơn; nên mang giày đế bám, đi chậm và giữ trẻ em bên cạnh. Không tắm hoặc leo lên ghềnh đá ở đỉnh thác, nhất là khi nước lên sau mưa.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/Th%C3%A1c_Prenn
+- https://www.sggp.org.vn/doi-thay-o-khu-du-lich-thac-prenn-post875448.html
+- https://baovanhoa.vn/du-lich/lam-dong-kham-pha-quan-the-den-tho-au-lac-linh-thieng-o-da-lat-171374.html
+- https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_Prenn
+- https://vtv.vn/deo-prenn-se-duoc-dau-tu-50-ty-dong-de-xoa-so-cac-diem-den-sat-lo-100260320205507072.htm

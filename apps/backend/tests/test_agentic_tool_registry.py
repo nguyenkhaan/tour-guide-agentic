@@ -93,7 +93,8 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         hours = await tools["get_opening_hours"].ainvoke(
             {"poi_id": "da-lat:poi:002", "date": datetime.now(UTC).date()}
         )
-        self.assertIsNone(hours.opening_hours)
+        self.assertEqual(hours.opening_hours, detail.opening_hours)
+        self.assertEqual(hours.status, detail.opening_hours_status)
         restriction = await tools["check_restricted_area"].ainvoke({"poi_id": "da-lat:poi:002"})
         self.assertEqual(restriction.status, "unknown")
         with self.assertRaises(ToolError) as wrong_poi:

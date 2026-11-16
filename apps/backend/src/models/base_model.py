@@ -142,3 +142,9 @@ class AuditOutcome(StrEnum):
     ALLOWED = "allowed"
     DENIED = "denied"
     ERROR = "error"
+
+
+class PoiImageStatus(StrEnum):
+    VERIFIED = "verified"
+    UNVERIFIED = "unverified"
+    UNAVAILABLE = "unavailable"

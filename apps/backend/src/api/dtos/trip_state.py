@@ -9,9 +9,9 @@ without a data migration.
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.api.dtos.trip_profile import TripProfile
+from src.api.dtos.trip_profile import ClarificationQuestion, TripProfile
 
 DecisionKind = Literal["incident", "approval"]
 CheckpointReason = Literal["before_side_effect", "after_side_effect", "awaiting_user"]
@@ -48,7 +48,8 @@ class TripState(BaseModel):
 
     schema_version: str = "1.0"
     profile: TripProfile | None = None
-    clarification_questions: list[str] = Field(default_factory=list)
+    clarification_questions: list[ClarificationQuestion] = Field(default_factory=list)
+    itinerary_confirmation: Literal["draft", "confirmed"] | None = None
     # Kept as a mapping: database.md's itinerary (day_index, ISO start/end, validation_round)
     # differs from the validator's ItineraryDTO; UC-02 (PS2.1.4) settles one contract.
     itinerary: dict[str, Any] | None = None
@@ -63,3 +64,21 @@ class TripState(BaseModel):
     last_checkpoint: CheckpointRecord | None = None
     # Five-part summary owned by PS2.3.4 (compaction).
     compaction_summary: dict[str, Any] | None = None
+
+    @field_validator("clarification_questions", mode="before")
+    @classmethod
+    def parse_legacy_questions(cls, values: object) -> object:
+        if not isinstance(values, list):
+            return values
+        return [
+            {
+                "question_id": f"legacy:{index}",
+                "field": "legacy",
+                "prompt": question,
+                "answer_type": "text",
+                "required": True,
+            }
+            if isinstance(question, str)
+            else question
+            for index, question in enumerate(values)
+        ]

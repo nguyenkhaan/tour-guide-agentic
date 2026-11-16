@@ -22,8 +22,8 @@ describe("TourGuideApi auth requests", () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
-          access_token: "access-token",
-          refresh_token: "refresh-token",
+          access_token: "mock_at",
+          refresh_token: "mock_rt",
           token_type: "bearer",
           expires_at: "2026-11-12T10:00:00Z",
           email: "nguyenkhaan@gmail.com",
@@ -48,9 +48,9 @@ describe("TourGuideApi auth requests", () => {
   });
 
   it("refreshes once and retries a protected request with the new access token", async () => {
-    let accessToken = "expired-access-token";
+    let accessToken = "exp_at";
     const refreshAccessToken = jest.fn().mockImplementation(async () => {
-      accessToken = "fresh-access-token";
+      accessToken = "fr_at";
       return true;
     });
     const fetchSpy = jest
@@ -67,8 +67,8 @@ describe("TourGuideApi auth requests", () => {
     await expect(api.getSession()).resolves.toEqual({ user_id: "traveler-1" });
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect((fetchSpy.mock.calls[0][0] as Request).headers.get("authorization")).toBe("Bearer expired-access-token");
-    expect((fetchSpy.mock.calls[1][0] as Request).headers.get("authorization")).toBe("Bearer fresh-access-token");
+    expect((fetchSpy.mock.calls[0][0] as Request).headers.get("authorization")).toBe("Bearer exp_at");
+    expect((fetchSpy.mock.calls[1][0] as Request).headers.get("authorization")).toBe("Bearer fr_at");
   });
 
   it("does not retry when refresh fails", async () => {
@@ -78,7 +78,7 @@ describe("TourGuideApi auth requests", () => {
     );
     const api = createTourGuideApi({
       baseUrl: "http://127.0.0.1:4000",
-      getAccessToken: () => "expired-access-token",
+      getAccessToken: () => "exp_at",
       refreshAccessToken
     });
 
@@ -119,6 +119,59 @@ describe("TourGuideApi trip requests", () => {
     expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary");
     expect(request.method).toBe("POST");
     await expect(request.json()).resolves.toEqual({ expected_version: 3 });
+  });
+
+  it("patchItinerary sends the discriminated edit body without replay", async () => {
+    const payload = {
+      applied: true,
+      candidate: { destination_id: "da-lat", days: [] },
+      validation: { is_valid: true, status: "valid", violations: [], summary: {
+        total_cost_vnd: 0,
+        has_incomplete_budget: false,
+        total_activity_minutes: {},
+        total_walking_distance_m: {},
+        unverified_walking_legs: 0
+      } },
+      version: 4
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.patchItinerary?.("t-1", {
+      kind: "note", expected_version: 3, slot_id: "d1-s1", note: "Mang nước"
+    })).resolves.toEqual(payload);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary");
+    expect(request.method).toBe("PATCH");
+    await expect(request.json()).resolves.toEqual({
+      kind: "note", expected_version: 3, slot_id: "d1-s1", note: "Mang nước"
+    });
+  });
+
+  it("replanItinerary posts an explicit instruction and maps 409 to conflict", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+        headers: { "content-type": "application/json" }, status: 409
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await expect(api.replanItinerary?.("t-1", {
+      expected_version: 3,
+      preferences: ["indoor", "reduce_travel"],
+      instruction: "Ưu tiên điểm trong nhà"
+    })).rejects.toMatchObject({ kind: "conflict" });
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary/replan");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({
+      expected_version: 3,
+      preferences: ["indoor", "reduce_travel"],
+      instruction: "Ưu tiên điểm trong nhà"
+    });
   });
 
   it("createTripSuggestions posts the version and uses the authenticated agent client", async () => {
@@ -200,6 +253,42 @@ describe("TourGuideApi trip requests", () => {
     expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/profile");
     expect(request.method).toBe("PATCH");
     await expect(request.json()).resolves.toEqual({ destination_id: "da-lat", expected_version: 2, request_text: "5 triệu" });
+  });
+
+  it("getTrip fetches trip details by trip_id", async () => {
+    const mockTrip = { trip_id: "trip-123", destination_id: "da-lat", status: "planned", version: 2 };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockTrip), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    const result = await api.getTrip("trip-123");
+    expect(result).toEqual(mockTrip);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/trip-123");
+    expect(request.method).toBe("GET");
+  });
+
+  it("listTrips fetches all trips for the authenticated user", async () => {
+    const mockList = { items: [{ trip_id: "trip-1", destination_id: "da-lat" }] };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockList), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    const result = await api.listTrips();
+    expect(result).toEqual(mockList);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips");
+    expect(request.method).toBe("GET");
   });
 });
 

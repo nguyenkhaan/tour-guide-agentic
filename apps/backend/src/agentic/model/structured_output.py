@@ -34,6 +34,14 @@ def strict_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
     return cast(dict[str, Any], result)
 
 
+class StructuredOutputError(ToolError):
+    """A fixed diagnostic category; never contains model output or validation input."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("invalid_data", "model")
+        self.reason = reason
+
+
 def parse_structured_output(result: dict[str, Any] | BaseModel, schema: type[Output]) -> Output:
     try:
         if isinstance(result, schema):
@@ -41,13 +49,15 @@ def parse_structured_output(result: dict[str, Any] | BaseModel, schema: type[Out
         if isinstance(result, BaseModel):
             return schema.model_validate(result.model_dump())
         if result.get("parsing_error") is not None:
-            raise ValueError("Structured model parsing failed")
+            raise StructuredOutputError("structured_parse_error")
         parsed = result.get("parsed")
         if isinstance(parsed, BaseModel):
             return schema.model_validate(parsed.model_dump())
         return schema.model_validate(parsed)
-    except (AttributeError, TypeError, ValueError, ValidationError):
-        raise ToolError("invalid_data", "model") from None
+    except ValidationError:
+        raise StructuredOutputError("structured_schema_error") from None
+    except (AttributeError, TypeError, ValueError):
+        raise StructuredOutputError("structured_shape_error") from None
 
 
 def usage_metadata(result: dict[str, Any] | BaseModel) -> dict[str, object]:

@@ -35,14 +35,31 @@
 - [x] Tạo safety reviewer chỉ đọc vùng hạn chế, mobility và weather.
 - [x] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
 - [x] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
-- [ ] Cho planner sửa theo findings và review lại tối đa hai vòng.
+- [x] Cho planner sửa theo findings và review lại tối đa hai vòng.
 - [ ] Nếu còn finding `high`, trình vấn đề cho người dùng và không gắn nhãn an toàn.
-- [ ] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
+- [x] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
 - [x] Thêm test reviewer cố gọi tool vượt quyền, timeout và output sai schema.
 - [x] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
 - [x] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
 - [x] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
-- [ ] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
+- [x] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
+
+**Đối chiếu source và kiểm chứng ngày 16/11/2026:**
+
+- Đã thêm guardrail đối chiếu verdict local expert với travel facts: mỗi chặng chưa xác minh phải có finding `travel_time_unverified` cho slot đích; report không đáp ứng bị repair tối đa hai lần rồi báo thiếu reviewer. Không đánh dấu nhầm slot đầu ngày.
+- Đã có telemetry kích thước prompt/timeout, rút gọn knowledge có nhãn lược bỏ, giữ cache routing của planner và diagnostic routing thiếu provider/cache. Không suy diễn thời gian di chuyển khi không có dữ liệu.
+- `tests.test_review_workflow`, `tests.test_planning_review_orchestration`, `tests.test_agentic_trace`: 31 tests pass sau bổ sung guardrail. Kiểm thử API thực tế do người dùng cung cấp đã nhận đủ ba report và chạy hai vòng review; đây không thay thế bộ contract/isolation test tự động.
+- Mục finding `high`: backend đã giữ report, trả `has_high_findings` và tính `requires_user_attention`; còn cần kiểm chứng cách trình cảnh báo cho người dùng.
+- Sau merge với `dev`: đã hợp nhất facts/guardrail mới với contract `ReviewerError` và bộ tests cũ (`test_review_workflow_compat`). Contract tests `/reviews` trong `test_trip_review_api` đã chạy pass. Hai integration DB tests `/reviews` vẫn có trong `tests/integration/test_trip_service.py`; cần chạy lại trên schema test để xác nhận sau merge, không coi source test là bằng chứng DB mới.
+
+**Phần còn lại để đóng PS3.1.2:**
+
+- [ ] Chặn budget checker approve trái facts khi còn giá thiếu hoặc tổng chi phí đã biết vượt ngân sách.
+- [ ] Đối chiếu verdict safety với restriction active và các dữ kiện an toàn xác định được; không coi `unknown` là chứng nhận an toàn.
+- [ ] Chuẩn hóa message/suggestion của finding travel: mô tả chặng đi vào slot, yêu cầu routing/cache có nguồn, không đề nghị phút phỏng đoán.
+- [ ] Chạy lại integration DB review API sau merge để xác nhận owner/destination isolation theo source mới; kiểm chứng phần trình cảnh báo high cho người dùng.
+
+PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở: chưa có baseline đầy đủ hoặc bằng chứng freeze/metric theo destination; smoke và unit tests không thay thế baseline.
 
 ## PS3.1.3 — Frontend: tích hợp màn hình review UC-06 với API thật
 
@@ -55,6 +72,7 @@
 - [ ] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
 - [ ] Dùng generated `ReviewReport` type; không gộp findings thành một nhãn làm mất reviewer/slot.
 - [ ] Thêm component test cho hai vòng review và high finding còn lại.
+- [ ] Bấm vào finding chuyển tới đúng ngày và slot theo `slot_ref` trên màn hình lịch trình; nếu `slot_ref` không còn trong lịch hiện tại thì không điều hướng và báo rõ.
 - [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
@@ -72,6 +90,7 @@
 - [ ] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp.
 - [ ] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
 - [ ] Đăng ký tool `memory_read` và `memory_write` dùng cùng memory service; bắt buộc owner từ JWT, kiểm expiry và yêu cầu consent trước khi ghi mục nhạy cảm.
+- [ ] Khi phát hiện sở thích người dùng vừa nói, trả đề xuất memory (câu gốc, `kind`, `scope`, `sensitivity`, thời hạn dự kiến) cho mobile xác nhận thay vì tự ghi; đề xuất chưa xác nhận không được dùng cho chuyến sau.
 - [ ] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
 - [ ] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
 - [ ] Hoàn thiện procedure/`pg_cron` xóa mục hết hạn và test cùng procedure bằng clock cố định.
@@ -80,6 +99,7 @@
 
 - [ ] Tạo màn hình xem/sửa/xóa memory và trạng thái sensitivity/expiry.
 - [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
+- [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
 - [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
 - [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
 - [ ] Thêm component test xem/sửa/xóa, từ chối consent và empty state.

@@ -4,7 +4,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
-from src.api.dtos.trip_profile import NonEmptyStr, TripProfile, validate_non_blank
+from src.api.dtos.trip_profile import (
+    ClarificationQuestion,
+    TripProfile,
+    validate_non_blank,
+)
 
 MAX_CLARIFICATION_QUESTIONS = 3
 
@@ -31,7 +35,7 @@ class TripProfileResponse(BaseModel):
     status: TripProfileStatus
     version: int = Field(ge=1, strict=True)
     profile: TripProfile
-    clarification_questions: list[NonEmptyStr] = Field(
+    clarification_questions: list[ClarificationQuestion] = Field(
         default_factory=list, max_length=MAX_CLARIFICATION_QUESTIONS
     )
 
@@ -42,12 +46,25 @@ class TripProfileResponse(BaseModel):
             validate_non_blank(value, "title")
         return value
 
-    @field_validator("clarification_questions")
+    @field_validator("clarification_questions", mode="before")
     @classmethod
-    def validate_questions(cls, values: list[str]) -> list[str]:
-        for question in values:
-            validate_non_blank(question, "clarification_questions")
-        return values
+    def parse_legacy_questions(cls, values: object) -> object:
+        if not isinstance(values, list):
+            return values
+        return [
+            (
+                {
+                    "question_id": f"legacy:{index}",
+                    "field": "legacy",
+                    "prompt": question,
+                    "answer_type": "text",
+                    "required": True,
+                }
+                if isinstance(question, str)
+                else question
+            )
+            for index, question in enumerate(values)
+        ]
 
     @model_validator(mode="after")
     def validate_response_consistency(self) -> Self:

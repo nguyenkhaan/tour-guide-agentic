@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
+import yaml
 from langchain_core.documents import Document
 
 from scripts.prepare_corpus import _write_embeddings
@@ -32,14 +33,50 @@ def example_document() -> Document:
 
 
 class CorpusTests(unittest.TestCase):
-    def test_loads_selected_approved_documents_and_skips_empty_documents(self):
+    def test_loads_selected_approved_documents(self):
         registry = DestinationRegistry()
-        selection = APPROVED_DOCUMENTS | {"nha-trang:doc:mi-quang-82:vi"}
-        result = load_corpus(registry, selection)
+        result = load_corpus(registry, APPROVED_DOCUMENTS)
 
         self.assertEqual({document.id for document in result.documents}, APPROVED_DOCUMENTS)
-        self.assertEqual(result.skipped["nha-trang/mi-quang-82.vi.md"], "Empty document")
         self.assertTrue(all("source_url" in document.metadata for document in result.documents))
+
+    def test_rejects_empty_document_body(self):
+        markdown = """---
+destination_id: da-lat
+doc_id: da-lat:doc:example:vi
+lang: vi
+title: Ví dụ
+source_id: src:da-lat:example
+source_url: https://example.org/travel
+license: CC BY 4.0
+retrieved_at: 2026-11-14
+status: approved
+---
+"""
+        with TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            path = folder / "example.vi.md"
+            path.write_text(markdown, encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "Empty document"):
+                _read_document(path, folder, "da-lat", {}, set())
+
+    def test_every_current_poi_has_an_approved_vietnamese_document(self):
+        registry = DestinationRegistry()
+        corpus = load_corpus(registry)
+        covered = {
+            document.metadata["poi_id"]
+            for document in corpus.documents
+            if document.metadata["lang"] == "vi" and "poi_id" in document.metadata
+        }
+        expected = set()
+        for destination in registry.catalog():
+            rows = yaml.safe_load(
+                registry.data_path(destination.destination_id, "poi_path").read_bytes()
+            )["pois"]
+            expected.update(row["poi_id"] for row in rows)
+
+        self.assertEqual(expected - covered, set())
 
     def test_team_authored_document_requires_its_own_license(self):
         url = "https://example.org/travel"

@@ -2,15 +2,13 @@
 import re
 import unicodedata
 
-import yaml
-from pydantic import ValidationError
-
 from src.agentic.tools.search_poi.contract import (
     PoiSummary,
     SearchPoiOutput,
     SearchPoiRequest,
 )
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import read_pois
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -35,24 +33,14 @@ class PoiSearchTool:
         request: SearchPoiRequest,
     ) -> SearchPoiOutput:
         try:
-            path = self._destinations.data_path(
-                request.destination_id,
-                "poi_path",
-            )
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-            records = document["pois"]
-
-            if not isinstance(records, list):
-                raise ValueError("Invalid POI dataset")
-
             items: list[PoiSummary] = []
             seen_ids: set[str] = set()
 
-            for record in records:
-                poi_id = record["poi_id"]
+            for record in read_pois(self._destinations, request.destination_id):
+                poi_id = record.poi_id
 
                 if (
-                    record["destination_id"] != request.destination_id
+                    record.destination_id != request.destination_id
                     or not re.fullmatch(
                         re.escape(request.destination_id) + r":poi:[a-zA-Z0-9_-]+",
                         poi_id,
@@ -63,7 +51,7 @@ class PoiSearchTool:
 
                 seen_ids.add(poi_id)
 
-                fields = {key: record.get(key) for key in PoiSummary.model_fields}
+                fields = record.model_dump(include=set(PoiSummary.model_fields))
 
                 if fields["opening_hours_status"] != "verified" or fields["opening_hours"] is None:
                     fields.update(
@@ -119,8 +107,6 @@ class PoiSearchTool:
             ValueError,
             KeyError,
             TypeError,
-            yaml.YAMLError,
-            ValidationError,
         ):
             raise ToolError(
                 "invalid_data",

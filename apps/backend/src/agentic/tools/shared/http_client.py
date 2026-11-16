@@ -14,6 +14,7 @@ ALLOWED_ENDPOINTS = frozenset(
         ("GET", "api.open-meteo.com", "/v1/forecast"),
         ("POST", "api.heigit.org", "/openrouteservice/v2/directions/foot-walking"),
         ("POST", "api.heigit.org", "/openrouteservice/v2/directions/driving-car"),
+        ("POST", "routes.googleapis.com", "/directions/v2:computeRoutes"),
     }
 )
 

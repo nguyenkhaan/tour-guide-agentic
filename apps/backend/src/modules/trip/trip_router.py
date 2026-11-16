@@ -3,7 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from src.api.dtos.itinerary import CreateItineraryRequest, ItineraryResponse
+from src.api.dtos.itinerary import (
+    CreateItineraryRequest,
+    ItineraryResponse,
+    ItineraryRunStatusResponse,
+)
 from src.api.dtos.review import ReviewStatusResponse
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
@@ -16,6 +20,11 @@ from src.modules.trip.trip_dependency import (
 from src.modules.trip.trip_dto import (
     DEFAULT_TRIP_LIST_LIMIT,
     MAX_TRIP_LIST_LIMIT,
+    CompletedSlotsResponse,
+    ConfirmItineraryRequest,
+    PatchItineraryRequest,
+    PatchItineraryResponse,
+    ReplanItineraryRequest,
     ResolveTripAlertRequest,
     TripAlertListResponse,
     TripAlertResponse,
@@ -23,6 +32,7 @@ from src.modules.trip.trip_dto import (
     TripListResponse,
     TripResponse,
     TripSummaryResponse,
+    UpdateCompletedSlotsRequest,
 )
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -154,3 +164,114 @@ async def create_itinerary(
     if result is None:
         return Response(status_code=CLIENT_CLOSED_REQUEST)
     return result
+
+
+@router.patch(
+    "/{trip_id}/itinerary",
+    response_model=PatchItineraryResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def patch_itinerary(
+    trip_id: UUID,
+    payload: PatchItineraryRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> PatchItineraryResponse:
+    return await service.patch_itinerary(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/{trip_id}/itinerary/replan",
+    response_model=ItineraryResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def replan_itinerary(
+    trip_id: UUID,
+    payload: ReplanItineraryRequest,
+    request: Request,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryResponse | Response:
+    result = await run_until_disconnected(
+        request, service.replan_itinerary(current_user.user_id, trip_id, payload)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_CLOSED_REQUEST)
+    return result
+
+
+@router.post(
+    "/{trip_id}/itinerary/confirm",
+    response_model=TripResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def confirm_itinerary(
+    trip_id: UUID,
+    payload: ConfirmItineraryRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> TripResponse:
+    trip = await service.confirm_itinerary(
+        current_user.user_id, trip_id, expected_version=payload.expected_version
+    )
+    return TripResponse.model_validate(trip)
+
+
+@router.post(
+    "/{trip_id}/completed-slots",
+    response_model=CompletedSlotsResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def update_completed_slots(
+    trip_id: UUID,
+    payload: UpdateCompletedSlotsRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> CompletedSlotsResponse:
+    return await service.update_completed_slots(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/{trip_id}/itinerary/runs",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def start_itinerary_run(
+    trip_id: UUID,
+    payload: CreateItineraryRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Start an asynchronous UC-02 itinerary planning run and return its pollable status."""
+    return await service.start_itinerary_run(current_user.user_id, trip_id, payload)
+
+
+@router.get(
+    "/{trip_id}/itinerary/runs/{run_id}",
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 503),
+)
+async def get_itinerary_run(
+    trip_id: UUID,
+    run_id: UUID,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Poll the live stage, round, and completion result of an owned itinerary planning run."""
+    return await service.get_itinerary_run(current_user.user_id, trip_id, run_id)
+
+
+@router.post(
+    "/{trip_id}/itinerary/runs/{run_id}/cancel",
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 503),
+)
+async def cancel_itinerary_run(
+    trip_id: UUID,
+    run_id: UUID,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Cancel an owned itinerary planning run cleanly without persisting partial state."""
+    return await service.cancel_itinerary_run(current_user.user_id, trip_id, run_id)

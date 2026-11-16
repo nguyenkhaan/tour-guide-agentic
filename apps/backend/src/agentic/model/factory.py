@@ -51,6 +51,14 @@ class LangChainModelFactory:
     def __init__(self, config: AgentModelConfig) -> None:
         self._config = config
 
+    def call_limits(self) -> dict[str, int]:
+        """Public execution limits only; credentials never enter trace metadata."""
+        return {
+            "timeout_ms": self._config.timeout_ms,
+            "retry_limit": self._config.max_retries,
+            "output_token_limit": self._config.max_output_tokens,
+        }
+
     def _timeout_option(self) -> float | int:
         if self._config.provider in MILLISECOND_TIMEOUT_PROVIDERS:
             return self._config.timeout_ms

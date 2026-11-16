@@ -17,7 +17,7 @@ apps/mobile/
 │   │   ├── generated/           # schema.ts generated from openapi.json — never edit by hand
 │   │   └── client/              # handwritten HTTP layer: http.ts (base URL, auth header, timeout),
 │   │                            #   errors.ts (ApiErrorKind), tourGuideApi.ts (typed endpoint wrappers)
-│   ├── config/environment.ts    # reads EXPO_PUBLIC_API_BASE_URL
+│   ├── config/environment.ts    # API URL and optional public Google Maps JS key (OSM without it)
 │   ├── features/<feature>/      # one folder per screen/flow (e.g. status/StatusScreen.tsx)
 │   ├── components/              # shared UI (ErrorBoundary)
 │   └── theme/                   # design tokens and theme
@@ -31,7 +31,7 @@ apps/mobile/
 - Backend first: if an endpoint or field is missing, add it in `apps/backend` (DTO, route, tests), then run `bun run api:generate`. Never call a model, LangGraph workflow, provider, Supabase or Qdrant from the app.
 
 **Secrets and identity**
-- The app holds no secrets. `.env` contains only `EXPO_PUBLIC_API_BASE_URL`; anything prefixed `EXPO_PUBLIC_` is bundled into the app and is public.
+- The app holds no secrets. `.env` contains `EXPO_PUBLIC_API_BASE_URL` and optionally `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` for Maps JS; anything prefixed `EXPO_PUBLIC_` is bundled into the app and is public. Without a Google client key, maps use bundled Leaflet + OSM with visible attribution. Server `GOOGLE_MAPS_API_KEY` and `ORS_API_KEY` never enter mobile.
 - Keep access/refresh tokens in memory only: no AsyncStorage, files, logs or `.env`. Never send `user_id` or ownership fields; the backend derives identity from the JWT.
 
 **UI states and data**

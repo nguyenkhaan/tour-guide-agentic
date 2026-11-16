@@ -8,69 +8,47 @@ source_id: "src:nha-trang:wiki:vinh-van-phong"
 source_url: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_V%C3%A2n_Phong"
 license: "CC BY-SA 4.0"
 license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
-retrieved_at: "2026-11-11"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-14"
 status: "approved"
 ---
 # Vịnh Vân Phong
-Vịnh Vân Phong là vịnh lớn nhất của tỉnh Khánh Hòa, Việt Nam. Khu du lịch mũi Đại Lãnh của vịnh thuộc danh sách các khu du lịch quốc gia trọng điểm.
+
+Vịnh Vân Phong là vịnh lớn nhất tỉnh Khánh Hòa, nằm ở phía bắc tỉnh, trong vùng huyện Vạn Ninh và thị xã Ninh Hòa cũ. Theo Wikipedia tiếng Việt, vịnh cách Nha Trang hơn 30 km về phía bắc theo đường chim bay, khoảng 60 km theo đường bộ và 40 hải lý theo đường biển. Vùng vịnh gồm nhiều đảo, bán đảo và vũng nhỏ; trên bán đảo Hòn Gốm có Mũi Đôi, điểm cực đông trên đất liền Việt Nam.
+
 ## Địa lý
-Vịnh Vân Phong có tọa độ 109°10’ – 109°26’Đ và 120°29’ – 120°48’B, cách phường Nha Trang hơn 30 km về phía Bắc theo đường chim bay, 60 km theo đường bộ và 40 hải lý (74.080 km) theo đường biển. Đây là tập hợp của nhiều đảo và vũng vịnh nhỏ.
-Các phía của vịnh là:
-Bờ vịnh phía Tây khoảng 25 km là phần kéo dài của dãy Trường Sơn.
-Cửa vịnh phía Đông rộng 17 km thông ra biển Đông.
-Phía Đông Bắc là bán đảo Hòn Gốm gồm các dãy núi nhỏ và cồn cát kéo dài.
-Khu vực Đông Nam vùng vịnh nằm giữa bán đảo Hòn Gốm, Hòn Lớn và đảo Cổ Cò có tổng diện tích khoảng 150.000 ha, trong đó diện tích mặt nước khoảng 80.000 ha và phần đất liền khoảng 70.000 ha. Với cấu tạo là dải nước hẹp sâu (chiều rộng khoảng 200 m và độ sâu tối đa 25 m) và kín gió, khu vực này được xem là kênh tàu tự nhiên thuận lợi có hệ sinh thái đa dạng như rừng nhiệt đới, rừng ngập mặn cùng các loài động thực vật biển nông ven bờ[cần dẫn nguồn].
-Danh sách các đảo và vũng vịnh thuộc Vân Phong:
-Hòn Quéo – Mỹ Giang
-Hòn Tai – Mũi Cò
-Mũi Gành – Hòn Trâu Nằm
-Khải Lương – bán đảo Hòn Gốm
-Hòn Đô – Vạn Thạnh
-Đầm Môn
-Xóm Cồn
-Mũi Hòn Ngang
-Vĩnh Yên – Vạn Thọ
-Tân Phước
-Hải Triều
-Ninh Lâm
-Vạn Thắng – Xóm Hộ
-Vạn Giã
-Xuân Tự
-Xuân Hòa
-Xuân Mỹ
-Ninh Hải – Đông Hải
-Ninh Thủy
-Bãi Tre
-Hòn Lớn
-Vạn Thạnh
-Mũi Gành Rồng
-Hòn Đen
-Hòn Me
-Hòn Dung
-Hòn Vung
-Hòn Bịp – Mũi Đá Son
-## Lịch sử
-Theo Đại Nam nhất thống chí, tên cũ của vịnh là Hòn Khói, đến năm 1825 dưới triều Minh Mạng được ban mĩ tự là Vân Phong (雲峯) với nhiều cách ước đặt: Vân Phong dữ (hòn/đảo Vân Phong), Vân Phong úc (vũng/vịnh Vân Phong), Vân Phong đại hải tấn (tấn Vân Phong lớn), Vân Phong tiểu hải tấn (tấn Vân Phong nhỏ)...
-## Kinh tế
-Vận tải hàng hải
-Vịnh Vân Phong có 3 khu vực chính là đảo Cổ Cò (thuộc bán đảo Đầm Môn), đảo Bến Gỏi và bán đảo Hòn Khói. Trong đó:
-Đảo Cổ Cò nằm tại phía Đông Vân Phong có diện tích mặt nước nhỏ nhưng sâu, đồng thời được che chắn bởi một số đảo lớn nhỏ nên kín gió và yên tĩnh.
-Đảo Bến Gỏi phía Bắc có địa tầng nông, khoảng 2 mét. Chỉ phù hợp khai thác và phát triển nuôi trồng thủy sản.
-Bán đảo Hòn Khói ở phía Tây Nam, chủ yếu làm nghề muối và khai thác khoáng sản chế tạo vật liệu xây dựng.
-Thuận lợi
-Vị trí thuận lợi: Vân Phong là điểm cực đông của bán đảo Đông Dương - điểm kết nối gần nhất từ bờ biển Việt Nam với các tuyến hàng hải quốc tế.
-Địa hình phù hợp: Các phân luồng di chuyển tàu thuyền ổn định khi diện tích mặt nước trên 43.500 héc-ta; độ sâu tự nhiên của vịnh khoảng 22 mét cùng cấu tạo kín gió; được bán đảo Hòn Gốm che chắn phía Đông và phía Bắc, không có sông lớn hay hải lưu từ biển chảy vào.
-Ngày 31 tháng 10 năm 2009, Cảng trung chuyển quốc tế Vân Phong khởi công do Tổng Công ty Hàng hải Việt Nam làm chủ đầu tư. Cảng có 2 cầu tàu với tổng chiều dài bến 690 mét tại khu vực đầm. Mỗi cầu tàu sau khi hoàn thành có thể tiếp nhận tàu 9.000 TEU.
-Bất lợi
-Chỉ có Đầm Môn là kín gió, còn toàn vịnh Vân Phong thì không! Vịnh rất rộng, cửa vịnh rộng tới 8.500 mét, trực tiếp chịu tác động của sóng từ các hướng Đông và Đông Nam đi thẳng vào, hoàn toàn không được che chắn.
-— Tiến sĩ Trương Đình Hiển, Nghiên cứu viên cao cấp tại Viện Vật lý thành phố Hồ Chí Minh, thuộc Viện Hàn lâm Khoa học và Công nghệ Việt Nam nhận xét[cần dẫn nguồn]
-Ngoài ra, vịnh Vân Phong không thể xây dựng cảng biển còn có các nguyên nhân khác:
-Vịnh Vân Phong hiện đang như hoàn toàn bị cô lập với bên ngoài, nhất là với các vùng kinh tế
-Cơ sở hạ tầng cơ sở tốn kém[cần dẫn nguồn],
-Thiếu mặt bằng bến cảng[cần dẫn nguồn].
-Thiếu tính khả thi, không số liệu khách quan trung thực, không được khảo sát, đo đạc một cách chính xác, khoa học
-Địa lý không thích hợp, chỉ có Đầm Môn là thật sự kín gió, còn hầu hết trong vịnh Vân Phong là biển khơi
+
+Vịnh Vân Phong được giới hạn bởi bờ tây dài khoảng 25 km, là phần kéo dài của dãy Trường Sơn, và bán đảo Hòn Gốm ở phía đông bắc, một dải núi thấp nối với những cồn cát dài. Cửa vịnh mở ra Biển Đông ở phía đông. Toàn vùng vịnh và phần đất liền quanh đó rộng khoảng 150.000 ha, trong đó mặt nước chiếm khoảng 80.000 ha.
+
+Phía đông nam vịnh Vân Phong, giữa bán đảo Hòn Gốm, Hòn Lớn và đảo Cổ Cò, có những luồng nước hẹp và sâu, kín gió. Ven vịnh có rừng nhiệt đới, rừng ngập mặn và các bãi cạn ven bờ. Danh sách đảo và vũng của Vân Phong trên Wikipedia gồm những tên như Đầm Môn, Hòn Lớn, Hòn Đen, Hòn Me, Xuân Tự, Ninh Hải, Bãi Tre và Hòn Bịp – Mũi Đá Son.
+
+## Tên gọi
+
+Theo sách Đại Nam nhất thống chí của triều Nguyễn, vịnh Vân Phong xưa có tên là Hòn Khói. Năm 1825, vua Minh Mạng ban mỹ tự "Vân Phong" (雲峯, nghĩa là ngọn núi mây) cho vùng này. Sử sách triều Nguyễn dùng tên ấy cho nhiều địa danh khác nhau trong vùng, như Vân Phong dữ (hòn đảo), Vân Phong úc (vũng vịnh) và Vân Phong đại hải tấn, tiểu hải tấn (các cửa biển lớn, nhỏ).
+
+## Mũi Đôi và cụm đảo Điệp Sơn
+
+Mũi Đôi – Hòn Đầu, ở rìa đông bán đảo Hòn Gốm thuộc xã Vạn Thạnh cũ, được xem là điểm cực đông trên đất liền Việt Nam, khoảng 109°28' kinh Đông và 12°39' vĩ Bắc. Năm 2005, nơi này được công nhận là danh lam thắng cảnh cấp quốc gia. Hòn Đầu là đảo đá nhỏ cách mũi khoảng 500 m. Theo báo Tuổi Trẻ, đường bộ ra Mũi Đôi xuất phát từ làng Đầm Môn: khoảng 3 km qua đồi cát lớn rồi chừng 8 km đường rừng dốc, đá lởm chởm, thường ngủ đêm ở Bãi Rạng để sáng sớm đón bình minh. Đây là hành trình nặng, cần thể lực tốt, đủ nước và nên đi cùng người dẫn đường.
+
+Cụm đảo Điệp Sơn trong vịnh Vân Phong gồm ba hòn nhỏ: Hòn Bịp, Hòn Giữa và Hòn Đuốc. Các đảo nối với nhau bằng một con đường cát dài hơn 800 m; khi triều lên, đường ngập khoảng nửa mét, khi triều xuống thì lộ ra. Đảo có khoảng 90 hộ dân sống bằng đánh bắt, nông nghiệp và nuôi trồng thủy sản.
+
+## Cảng biển và khu kinh tế
+
+Vịnh Vân Phong có độ sâu tự nhiên lớn và nhiều đoạn kín gió, nên từ lâu được nhắm làm cảng nước sâu. Ngày 31/10/2009, Tổng Công ty Hàng hải Việt Nam khởi công Cảng trung chuyển quốc tế Vân Phong trong khu vực Đầm Môn, thiết kế hai cầu tàu với tổng chiều dài bến 690 m. Vùng vịnh nằm trong Khu kinh tế Vân Phong, được Thủ tướng Chính phủ quyết định thành lập ngày 25/4/2006 (Quyết định 92/2006/QĐ-TTg).
+
+Không phải ai cũng đồng tình với kỳ vọng ấy. Có nhà khoa học cho rằng chỉ Đầm Môn thật sự kín gió, còn phần lớn vịnh Vân Phong rộng và hứng sóng hướng đông, đông nam. Năm 2021, Trưởng Ban Kinh tế Trung ương cũng nhận định việc phát triển Khu kinh tế Vân Phong chưa đạt được như kỳ vọng.
+
 ## Du lịch
-Theo đánh giá của nhiều chuyên gia Liên Hợp Quốc và các nhà nghiên cứu đầu tư phát triển thì Vân Phong là vùng vịnh có tiềm năng phát triển du lịch sinh thái hàng đầu châu Á 
-Các chuyên gia của Hiệp hội Du lịch Thế giới (OMT), Chương trình Phát triển du lịch Liên Hợp Quốc (PNUD) và Viện Nghiên cứu Phát triển Du lịch Việt Nam (IRDT) cùng thừa nhận rằng: nơi đây có đủ các điều kiện tối ưu để phát triển du lịch. Trong dự án VIE89/003, OMT ghi rõ: "Bán đảo vịnh Vân Phong, là một trong những thắng cảnh nghỉ ngơi đẹp nhất trong khu vực Châu Á và Viễn Đông, vượt xa Phuket (Thái Lan) và có thể so sánh được với bãi biển tuyệt mỹ ở Sierra Leone (châu Phi). Vịnh Vân Phong là một trong những nguồn dự trữ của ngành du lịch nghỉ ngơi nhiệt đới...".
-Khu du lịch mũi Đại Lãnh của vịnh thuộc danh sách các khu du lịch quốc gia trọng điểm.
+
+Vịnh Vân Phong được nhiều tổ chức đánh giá có tiềm năng du lịch biển lớn; khu du lịch mũi Đại Lãnh của vịnh nằm trong danh sách khu du lịch quốc gia trọng điểm. Khách thường đến bãi biển Đại Lãnh dưới chân đèo Cả, đi tàu ra Điệp Sơn từ cảng Vạn Giã, ở lại làng chài Đầm Môn hoặc kết hợp với bãi biển Dốc Lết ở phía nam vịnh. Vào mùa gió đông bắc cuối năm, biển trong vịnh có thể động mạnh, tàu thuyền ra đảo có thể tạm ngưng; nên xem dự báo thời tiết và thông báo của địa phương trước khi đi.
+
+## Nguồn tham khảo
+
+- https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_V%C3%A2n_Phong
+- https://tuoitre.vn/don-binh-minh-som-nhat-o-mui-doi-cuc-dong-dat-lien-bang-duong-bo-20240414143545512.htm
+- https://baovanhoa.vn/du-lich/cum-dao-diep-son-diem-du-lich-tuyet-dep-tren-vinh-van-phong-91652.html
+- https://hethongphapluat.com/circular-no-105-2006-tt-btc-of-november-15-2006-guiding-the-financial-regime-and-customs-procedures-applicable-to-van-phong-economic-one-khanh-hoa-province.html
+- https://baophapluat.vn/diep-son-hanh-trinh-de-di-bo-tren-bien-post216057.html
+- https://vneconomy.vn/kinh-te-van-phong-phat-trien-chua-dat-duoc-nhu-ky-vong.htm
+- https://mia.vn/cam-nang-du-lich/mua-he-thien-duong-tai-bai-dai-lanh-nha-trang-684

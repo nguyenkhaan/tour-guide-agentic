@@ -8,7 +8,9 @@ from uuid import UUID
 
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.check_restricted_area.contract import (
     RestrictedAreaArguments,
@@ -24,7 +26,14 @@ from src.agentic.tools.get_travel_time.contract import (
     TravelTimeOutput,
     TravelTimeRequest,
 )
-from src.agentic.tools.get_travel_time.tool import TravelTimeTool
+from src.agentic.tools.get_travel_time.tool import RoutingUnavailableError, TravelTimeTool
+from src.agentic.tools.get_trip_context.contract import (
+    GetTripContextArguments,
+    TripContextOutput,
+)
+from src.agentic.tools.get_trip_context.tool import GetTripContextTool
+from src.agentic.tools.get_user_preferences.contract import GetUserPreferencesArguments
+from src.agentic.tools.get_user_preferences.tool import GetUserPreferencesTool
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastArguments,
     WeatherForecastOutput,
@@ -39,6 +48,12 @@ from src.agentic.tools.search_poi.contract import (
 )
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.validate_itinerary_candidate.contract import (
+    CandidateDayInput,
+    CandidateValidationOutput,
+    ValidateItineraryCandidateArguments,
+)
+from src.agentic.tools.validate_itinerary_candidate.tool import ValidateItineraryCandidateTool
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.services.destination_registry import DestinationRegistry
 
@@ -46,28 +61,34 @@ if TYPE_CHECKING:
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
-
-# Reviewer permissions are narrower than the planner's.  This is enforced by
-# the registry, never by model instructions or caller-supplied arguments.
-ACTOR_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
-    "planner": frozenset(
-        {
-            "search_poi",
-            "get_weather_forecast",
-            "get_poi",
-            "get_opening_hours",
-            "check_restricted_area",
-            "get_travel_time",
-            "retrieve_knowledge",
-        }
-    ),
+REVIEWER_TOOLS = {
     "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
     "budget_reviewer": frozenset({"get_poi"}),
     "safety_reviewer": frozenset({"get_poi", "check_restricted_area", "get_weather_forecast"}),
 }
 
+# Preserve the reviewer permission contract imported by existing callers/tests.
+ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
+
+
+class _ZeroArgStrictTool(StructuredTool):
+    """StructuredTool enforcing extra='forbid' even when args_schema has zero fields."""
+
+    def _to_args_and_kwargs(
+        self, tool_input: str | dict[str, Any], tool_call_id: str | None
+    ) -> tuple[tuple[str, ...], dict[str, Any]]:
+        if isinstance(tool_input, dict) and tool_input and self.args_schema is not None:
+            self._parse_input(tool_input, tool_call_id)
+        return super()._to_args_and_kwargs(tool_input, tool_call_id)
+
 
 class AgentToolRegistry:
+    def with_knowledge(self, knowledge: RetrieveKnowledgeTool) -> AgentToolRegistry:
+        """Attach request-scoped retrieval without discarding shared public tool caches."""
+        return AgentToolRegistry(
+            self._destinations, self._poi, self._weather, knowledge=knowledge, travel=self._travel
+        )
+
     def __init__(
         self,
         destinations: DestinationRegistry,
@@ -75,6 +96,7 @@ class AgentToolRegistry:
         weather: WeatherForecastTool,
         knowledge: RetrieveKnowledgeTool | None = None,
         travel: TravelTimeTool | None = None,
+        session: AsyncSession | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
@@ -84,6 +106,19 @@ class AgentToolRegistry:
         self._opening_hours = GetOpeningHoursTool(destinations)
         self._restricted_area = CheckRestrictedAreaTool(destinations)
         self._travel = travel
+        self._session = session
+        self._user_preferences = GetUserPreferencesTool(session) if session is not None else None
+        self._trip_context = GetTripContextTool(session) if session is not None else None
+        self._validate_candidate = (
+            ValidateItineraryCandidateTool(
+                session,
+                destinations,
+                weather=weather,
+                travel=travel,
+            )
+            if session is not None
+            else None
+        )
 
     def for_context(
         self,
@@ -231,9 +266,63 @@ class AgentToolRegistry:
                     tags=["read-only"],
                 ),
             )
+        if self._session is not None:
+            user_preferences_tool = self._user_preferences
+            trip_context_tool = self._trip_context
+            validate_candidate_tool = self._validate_candidate
+
+            async def get_user_preferences() -> UserPreferenceSnapshot:
+                if user_preferences_tool is None:
+                    raise ToolError("unavailable", "get_user_preferences")
+                return await user_preferences_tool(context)
+
+            async def get_trip_context() -> TripContextOutput:
+                if trip_context_tool is None:
+                    raise ToolError("unavailable", "get_trip_context")
+                return await trip_context_tool(context)
+
+            async def validate_itinerary_candidate(
+                days: tuple[CandidateDayInput, ...] | list[CandidateDayInput],
+            ) -> CandidateValidationOutput:
+                if validate_candidate_tool is None:
+                    raise ToolError("unavailable", "validate_itinerary_candidate")
+                args = ValidateItineraryCandidateArguments.model_validate({"days": days})
+                return await validate_candidate_tool(context, args)
+
+            tools = (
+                *tools,
+                _ZeroArgStrictTool.from_function(
+                    coroutine=get_user_preferences,
+                    name="get_user_preferences",
+                    description="Read authenticated user preferences and consented active memories.",
+                    args_schema=GetUserPreferencesArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+                _ZeroArgStrictTool.from_function(
+                    coroutine=get_trip_context,
+                    name="get_trip_context",
+                    description="Read the authenticated user's active trip profile, itinerary, and completed slots.",
+                    args_schema=GetTripContextArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+                StructuredTool.from_function(
+                    coroutine=validate_itinerary_candidate,
+                    name="validate_itinerary_candidate",
+                    description="Validate a candidate itinerary against saved constraints, hours, weather, and completed slots.",
+                    args_schema=ValidateItineraryCandidateArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
         if self._knowledge is not None:
             tools = (*tools, self._knowledge.bind(destination_id))
-        return tuple(tool for tool in tools if tool.name in ACTOR_TOOL_ALLOWLIST[context.actor])
+        allowed = REVIEWER_TOOLS.get(context.actor)
+        return tuple(tool for tool in tools if allowed is None or tool.name in allowed)
 
     def require(
         self,
@@ -290,6 +379,11 @@ class AgentToolRegistry:
                     "code": mapped_error.code,
                     "retryable": mapped_error.retryable,
                     "source": mapped_error.source,
+                    "rule": (
+                        "routing_no_provider_no_fresh_cache"
+                        if isinstance(mapped_error, RoutingUnavailableError)
+                        else None
+                    ),
                     "data_status": (
                         "anomalous"
                         if name == "get_weather_forecast" and mapped_error.code == "invalid_data"

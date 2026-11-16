@@ -102,6 +102,37 @@ class TripProfileWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(caught.exception.status_code, 503)
 
+    async def _intake_error_status(self, errors: list[ToolError]) -> int:
+        generator = FakeTripProfileGenerator(errors)
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", fake_runtime_factory(generator)),
+            patch(f"{SERVICE}.create_intake_agent", lambda runtime: IntakeAgent(generator)),
+            patch.object(TripProfileService, "_flush_events", autospec=True),
+        ):
+            with self.assertRaises(HTTPException) as caught:
+                await TripProfileService(FakeSession())._intake(  # type: ignore[arg-type]
+                    self.context(), "Trip details"
+                )
+        return caught.exception.status_code
+
+    async def test_provider_permission_denied_maps_to_503_not_422(self) -> None:
+        status = await self._intake_error_status(
+            [ToolError("permission_denied", "model", retryable=False)]
+        )
+        self.assertEqual(status, 503)
+
+    async def test_non_retryable_provider_error_maps_to_503(self) -> None:
+        status = await self._intake_error_status(
+            [ToolError("unavailable", "model", retryable=False)]
+        )
+        self.assertEqual(status, 503)
+
+    async def test_invalid_model_output_after_repairs_maps_to_422(self) -> None:
+        status = await self._intake_error_status(
+            [ToolError("invalid_data", "model", retryable=False)] * 3
+        )
+        self.assertEqual(status, 422)
+
     async def test_destination_guard_conflict_flushes_trace_before_409(self) -> None:
         generator = FakeTripProfileGenerator([complete_extraction()])
 

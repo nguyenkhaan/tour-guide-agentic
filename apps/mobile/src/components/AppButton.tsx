@@ -12,6 +12,7 @@ type AppButtonProps = {
   loading?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 };
 
 export function AppButton({
@@ -21,7 +22,8 @@ export function AppButton({
   disabled = false,
   loading = false,
   fullWidth = true,
-  style
+  style,
+  testID
 }: AppButtonProps) {
   const inactive = disabled || loading;
   return (
@@ -38,6 +40,7 @@ export function AppButton({
         pressed && !inactive && styles.pressed,
         style
       ]}
+      testID={testID}
     >
       <View style={styles.content}>
         {loading ? <ActivityIndicator color={labelStyles[variant].color} /> : null}
