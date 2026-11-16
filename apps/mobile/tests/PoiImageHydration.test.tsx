@@ -18,7 +18,10 @@ import { TimelineSlotCard } from "../src/features/trip/components/TimelineSlotCa
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import type { PoiDisplayInfo, SlotContract } from "../src/features/trip/models/itineraryContracts";
-import { mergeDestinationPoiSummary } from "../src/features/trip/models/itineraryContracts";
+import {
+  mergeDestinationPoiSummary,
+  tripResponseToItineraryResponse
+} from "../src/features/trip/models/itineraryContracts";
 
 const validFixture = getItineraryFixture("valid", "da-lat");
 
@@ -429,5 +432,97 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
     expect(view.getByText("Trang phục lịch sự khi vào lễ đường")).toBeTruthy();
     expect(view.getByText(/Ngày thường: 05:00, 17:00/)).toBeTruthy();
     expect(view.getByText(/Chủ nhật: 05:00, 07:00, 16:30/)).toBeTruthy();
+  });
+
+  it("preserves null optional POI metadata fields without inventing values and hydrates itinerary_confirmation & embedded day weather", () => {
+    const mergedNull = mergeDestinationPoiSummary("da-lat", {
+      poi_id: "da-lat:poi:null-meta",
+      destination_id: "da-lat",
+      name_vi: "Điểm chưa đủ thông tin",
+      name_en: "Minimal POI",
+      category: "sightseeing",
+      lat: 11.94,
+      lon: 108.44,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      opening_hours_scope: null,
+      last_entry_time: null,
+      reception_hours: null,
+      check_in_time: null,
+      check_out_time: null,
+      ticket_price_vnd: null,
+      price_status: "unverified",
+      ticket_price_scope: null,
+      ticket_price_note: null,
+      access_status: null,
+      operating_rule_note: null,
+      visit_duration_range_minutes: null,
+      mass_schedule: null,
+      source_urls: [],
+      ticket_prices: [],
+      images: [],
+      avg_visit_minutes: null,
+      tags: [],
+      source_url: null,
+      license: null,
+      verified_at: "",
+      primary_image: null
+    });
+
+    expect(mergedNull.ticket_price_vnd).toBeNull();
+    expect(mergedNull.opening_hours).toBeNull();
+    expect(mergedNull.visit_duration_range_minutes).toBeNull();
+    expect(mergedNull.access_status).toBeNull();
+    expect(mergedNull.mass_schedule).toBeNull();
+    expect(mergedNull.imageCaptionVi).toBeNull();
+    expect(mergedNull.imageUrl).toBeNull();
+
+    const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={mergedNull} visible />);
+    expect(sheetView.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(sheetView.queryByText(/0 VNĐ/)).toBeNull();
+    expect(sheetView.queryByTestId("poi-access-status-badge")).toBeNull();
+
+    const embeddedWeather = {
+      date: "2026-11-15",
+      status: "available" as const,
+      temp_min_c: 16,
+      temp_max_c: 24,
+      precipitation_mm: 0.2,
+      weather_code: 2,
+      condition_vi: "Ít mây",
+      condition_en: "Partly cloudy",
+      source: "open-meteo",
+      fetched_at: "2026-11-15T00:00:00Z"
+    };
+    const tripResp = {
+      trip_id: "trip-confirm-1",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Đà Lạt",
+      start_date: "2026-11-15",
+      end_date: "2026-11-16",
+      status: "planned",
+      itinerary_confirmation: "draft",
+      version: 4,
+      planner_rounds: 1,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:00:00Z",
+      expires_at: "2026-11-22T00:00:00Z",
+      weather_status: { "2026-11-15": "available" },
+      itinerary: {
+        ...validFixture.itinerary,
+        days: [
+          {
+            ...validFixture.itinerary.days[0],
+            weather: embeddedWeather
+          }
+        ]
+      },
+      validation: validFixture.validation
+    } as TripResponse;
+
+    const hydrated = tripResponseToItineraryResponse(tripResp);
+    expect(hydrated?.status).toBe("draft");
+    expect(hydrated?.daily_weather?.["2026-11-15"]).toEqual(embeddedWeather);
   });
 });

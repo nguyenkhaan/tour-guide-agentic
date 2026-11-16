@@ -376,4 +376,56 @@ describe("ItineraryEditScreen", () => {
       })
     );
   });
+
+  it("keeps screen open and surfaces validator violations when AreaPoiCatalog select-and-save returns applied=false", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog),
+      patchItinerary: jest.fn().mockResolvedValue({
+        applied: false,
+        candidate: tripItinerary.itinerary,
+        validation: {
+          ...tripItinerary.validation,
+          is_valid: false,
+          status: "invalid",
+          violations: [
+            {
+              rule: "outside_opening_hours",
+              severity: "error",
+              slot_ref: "slot-day1-1",
+              message: "Điểm mới đóng cửa trong khung giờ này",
+              suggestion: "Chọn địa điểm khác"
+            }
+          ]
+        },
+        version: 3
+      })
+    });
+    const firstSlotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
+    const { navigation } = renderEdit({
+      slotId: firstSlotId,
+      routeParams: { initialMode: "replace_poi", openPoiPicker: true },
+      tripApi: api
+    });
+
+    fireEvent.press(await screen.findByTestId("select-and-save-poi-da-lat:poi:005"));
+
+    expect(await screen.findByText(/Điểm mới đóng cửa trong khung giờ này/)).toBeTruthy();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+  });
+
+  it("degrades cleanly when AreaPoiCatalog fails to load destination POIs", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest
+        .fn()
+        .mockRejectedValue(new ApiClientError("unavailable", "Không tải được danh sách địa điểm", 503))
+    });
+    renderEdit({
+      slotId: tripItinerary.itinerary.days[0].slots[0].slot_id,
+      routeParams: { initialMode: "replace_poi", openPoiPicker: true },
+      tripApi: api
+    });
+
+    expect(await screen.findByTestId("area-poi-catalog-screen")).toBeTruthy();
+    expect(await screen.findByText(/Không tải được danh sách địa điểm/)).toBeTruthy();
+  });
 });

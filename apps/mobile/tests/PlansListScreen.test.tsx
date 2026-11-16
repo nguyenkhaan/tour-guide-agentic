@@ -462,4 +462,23 @@ describe("PlansListScreen", () => {
     await waitFor(() => expect(screen.queryByTestId("plan-card-trip-dl-1")).toBeNull());
     expect(screen.getByTestId("plan-card-trip-nt-2")).toBeTruthy();
   });
+
+  it("keeps the plan card and displays a safe error when deleteTrip fails with 503 (Single-Fault Isolation)", async () => {
+    const deleteTrip = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("unavailable", "Dịch vụ tạm thời gián đoạn", 503));
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      deleteTrip
+    });
+    renderPlansList(api);
+
+    await screen.findByTestId("plan-card-trip-dl-1");
+    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+    fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
+
+    await waitFor(() => expect(deleteTrip).toHaveBeenCalledWith("trip-dl-1"));
+    expect(await screen.findByText(/Dịch vụ tạm thời gián đoạn/)).toBeTruthy();
+    expect(screen.getByTestId("plan-card-trip-dl-1")).toBeTruthy();
+  });
 });
