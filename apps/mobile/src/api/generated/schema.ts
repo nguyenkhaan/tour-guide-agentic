@@ -699,6 +699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/itinerary/replan/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Replan Run
+         * @description Start an asynchronous scoped itinerary optimization/replan run.
+         */
+        post: operations["start_replan_run_api_trips__trip_id__itinerary_replan_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/itinerary/runs": {
         parameters: {
             query?: never;
@@ -1045,6 +1065,11 @@ export interface components {
         /** ClarificationQuestion */
         ClarificationQuestion: {
             /**
+             * Allow Custom Input
+             * @default true
+             */
+            allow_custom_input: boolean;
+            /**
              * Answer Type
              * @enum {string}
              */
@@ -1053,7 +1078,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "destination" | "dates" | "travelers" | "budget" | "child_height_cm" | "legacy";
+            field: "destination" | "dates" | "travelers" | "budget" | "child_height_cm" | "accommodation" | "preferences" | "legacy";
             /** Max Value */
             max_value?: number | null;
             /** Min Value */
@@ -1067,6 +1092,8 @@ export interface components {
              * @default true
              */
             required: boolean;
+            /** Suggested Options */
+            suggested_options?: string[];
             /** Traveler Index */
             traveler_index?: number | null;
         };
@@ -1599,6 +1626,11 @@ export interface components {
         };
         /** ItineraryRunStatusResponse */
         ItineraryRunStatusResponse: {
+            /**
+             * Clarification Questions
+             * @default []
+             */
+            clarification_questions: components["schemas"]["ClarificationQuestion"][];
             /** Current Step */
             current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft") | null;
             /** Destination Id */
@@ -1620,7 +1652,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "completed" | "failed" | "cancelled";
+            status: "running" | "needs_clarification" | "completed" | "failed" | "cancelled";
             /** Steps */
             steps: components["schemas"]["ItineraryRunStepStatus"][];
             /**
@@ -2521,6 +2553,26 @@ export interface components {
              * @enum {string}
              */
             status: "reviewing" | "resolved" | "rejected";
+        };
+        /** UpdateSlotItineraryRequest */
+        UpdateSlotItineraryRequest: {
+            /** End Time */
+            end_time?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "update_slot";
+            /** Note */
+            note?: string | null;
+            /** Poi Id */
+            poi_id?: string | null;
+            /** Slot Id */
+            slot_id: string;
+            /** Start Time */
+            start_time?: string | null;
         };
         /** UpdateTripProfileRequest */
         UpdateTripProfileRequest: {
@@ -5723,7 +5775,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NoteItineraryRequest"] | components["schemas"]["ReplacePoiItineraryRequest"] | components["schemas"]["RescheduleItineraryRequest"] | components["schemas"]["AddSlotItineraryRequest"] | components["schemas"]["RemoveSlotItineraryRequest"];
+                "application/json": components["schemas"]["NoteItineraryRequest"] | components["schemas"]["ReplacePoiItineraryRequest"] | components["schemas"]["RescheduleItineraryRequest"] | components["schemas"]["AddSlotItineraryRequest"] | components["schemas"]["RemoveSlotItineraryRequest"] | components["schemas"]["UpdateSlotItineraryRequest"];
             };
         };
         responses: {
@@ -5876,6 +5928,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_replan_run_api_trips__trip_id__itinerary_replan_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplanItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryRunStatusResponse"];
                 };
             };
             /** @description Bearer token is missing or invalid */

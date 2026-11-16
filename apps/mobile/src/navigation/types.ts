@@ -1,3 +1,4 @@
+import type { ReplanItineraryRequest } from "../api/client/tourGuideApi";
 import type { ItineraryScenarioId } from "../features/trip/models/itineraryContracts";
 
 export type RootStackParamList = {
@@ -12,7 +13,13 @@ export type RootStackParamList = {
   TripPreferences: undefined;
   TripSuggestions: undefined;
   TripProfileSummary: undefined;
-  PlanGenerating: undefined;
+  PlanGenerating:
+    | {
+        mode?: "create" | "replan";
+        tripId?: string;
+        replanRequest?: ReplanItineraryRequest;
+      }
+    | undefined;
   ItineraryResult:
     | {
         tripId?: string;
@@ -24,7 +31,7 @@ export type RootStackParamList = {
     tripId: string;
     slotId?: string;
     dayNumber?: number;
-    initialMode?: "note" | "replace_poi" | "reschedule" | "add_slot" | "remove_slot" | "replan";
+    initialMode?: "slot" | "note" | "replace_poi" | "reschedule" | "add_slot" | "remove_slot" | "replan";
     openPoiPicker?: boolean;
   };
   Profile: undefined;

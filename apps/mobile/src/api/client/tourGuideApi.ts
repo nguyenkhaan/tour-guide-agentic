@@ -41,7 +41,13 @@ export type CompletedSlotsResponse = components["schemas"]["CompletedSlotsRespon
 export type CreateTripSuggestionsRequest = components["schemas"]["CreateTripSuggestionsRequest"];
 export type TripSuggestionsResponse = components["schemas"]["TripSuggestionsResponse"];
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
-export type ItineraryRunStatusResponse = components["schemas"]["ItineraryRunStatusResponse"];
+type GeneratedItineraryRunStatusResponse = components["schemas"]["ItineraryRunStatusResponse"];
+export type ItineraryRunStatusResponse = Omit<
+  GeneratedItineraryRunStatusResponse,
+  "clarification_questions"
+> & {
+  clarification_questions?: ClarificationQuestion[];
+};
 export type ItineraryRunStepStatus = components["schemas"]["ItineraryRunStepStatus"];
 export type ItineraryDTO = components["schemas"]["ItineraryDTO"];
 export type DayPlanDTO = components["schemas"]["DayPlanDTO"];
@@ -51,7 +57,8 @@ export type PatchItineraryRequest =
   | components["schemas"]["ReplacePoiItineraryRequest"]
   | components["schemas"]["RescheduleItineraryRequest"]
   | components["schemas"]["AddSlotItineraryRequest"]
-  | components["schemas"]["RemoveSlotItineraryRequest"];
+  | components["schemas"]["RemoveSlotItineraryRequest"]
+  | components["schemas"]["UpdateSlotItineraryRequest"];
 export type PatchItineraryResponse = components["schemas"]["PatchItineraryResponse"];
 export type ReplanPreference =
   | "weather_rain"
@@ -107,6 +114,7 @@ export type TourGuideApi = {
   confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
   updateCompletedSlots?: (tripId: string, body: UpdateCompletedSlotsRequest) => Promise<CompletedSlotsResponse>;
   startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
+  startReplanRun?: (tripId: string, body: ReplanItineraryRequest) => Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
@@ -140,6 +148,7 @@ export type TripApi = Pick<
       | "patchItinerary"
       | "replanItinerary"
       | "startItineraryRun"
+      | "startReplanRun"
       | "getItineraryRunStatus"
       | "cancelItineraryRun"
       | "confirmItinerary"
@@ -315,6 +324,14 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.POST("/api/trips/{trip_id}/itinerary/runs", {
         params: { path: { trip_id: tripId } },
         body: { expected_version: expectedVersion }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryRunStatusResponse;
+    },
+    async startReplanRun(tripId: string, body: ReplanItineraryRequest): Promise<ItineraryRunStatusResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/itinerary/replan/runs", {
+        params: { path: { trip_id: tripId } },
+        body
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryRunStatusResponse;

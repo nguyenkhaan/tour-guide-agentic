@@ -146,14 +146,14 @@ function renderEdit({
 }
 
 describe("ItineraryEditScreen", () => {
-  it("edits a note and reloads the canonical itinerary after apply", async () => {
+  it("edits a stop atomically via update_slot and reloads the canonical itinerary after apply", async () => {
     const { api, navigation } = renderEdit();
-    fireEvent.changeText(screen.getByLabelText("Ghi chú"), "Mang nước");
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Mang nước");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
-    await waitFor(() => expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
-      kind: "note", expected_version: 3, slot_id: "slot-day1-1", note: "Mang nước"
-    }));
+    await waitFor(() => expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+      kind: "update_slot", expected_version: 3, slot_id: "slot-day1-1", note: "Mang nước"
+    })));
     await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
@@ -174,28 +174,29 @@ describe("ItineraryEditScreen", () => {
     });
     renderEdit({ tripApi: api });
     await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
-    fireEvent.press(screen.getByText("Đổi giờ"));
-    fireEvent.changeText(screen.getByLabelText("Giờ bắt đầu"), "18:00");
-    fireEvent.changeText(screen.getByLabelText("Giờ kết thúc"), "19:00");
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "18:00");
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "19:00");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     expect(await screen.findByText(/Ngoài giờ mở cửa/)).toBeTruthy();
     expect(api.getTrip).toHaveBeenCalledTimes(1);
   });
 
-  it("uses explicit optimize mode and replaces the result with the new draft", async () => {
+  it("navigates to PlanGenerating in replan mode when optimize is submitted", async () => {
     const { api, navigation } = renderEdit({ slotId: "" });
     fireEvent.changeText(screen.getByLabelText("Ghi chú thêm"), "Ưu tiên điểm trong nhà");
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
-    await waitFor(() => expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
-      expected_version: 3, instruction: "Ưu tiên điểm trong nhà"
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+      mode: "replan",
+      tripId: "trip-1",
+      replanRequest: { expected_version: 3, instruction: "Ưu tiên điểm trong nhà" }
     }));
-    expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" });
+    expect(api.replanItinerary).not.toHaveBeenCalled();
   });
 
   it("serializes form-style replan choices and keeps the note below them", async () => {
-    const { api } = renderEdit({ slotId: "" });
+    const { navigation } = renderEdit({ slotId: "" });
 
     expect(screen.getByText("Thời tiết")).toBeTruthy();
     expect(screen.getByText("Không gian")).toBeTruthy();
@@ -209,21 +210,26 @@ describe("ItineraryEditScreen", () => {
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     await waitFor(() =>
-      expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
-        expected_version: 3,
-        preferences: ["weather_rain", "indoor", "relaxed", "reduce_travel"],
-        instruction: "Cần nghỉ giữa các điểm"
+      expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+        mode: "replan",
+        tripId: "trip-1",
+        replanRequest: {
+          expected_version: 3,
+          preferences: ["weather_rain", "indoor", "relaxed", "reduce_travel"],
+          instruction: "Cần nghỉ giữa các điểm"
+        }
       })
     );
   });
 
   it("requires a preference or note before submitting replan", async () => {
-    const { api } = renderEdit({ slotId: "" });
+    const { api, navigation } = renderEdit({ slotId: "" });
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     expect(await screen.findByText("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú."))
       .toBeTruthy();
     expect(api.replanItinerary).not.toHaveBeenCalled();
+    expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
   it("requires reload after a version conflict and never replays the write", async () => {
@@ -234,6 +240,7 @@ describe("ItineraryEditScreen", () => {
     });
     renderEdit({ tripApi: api });
     await waitFor(() => expect(getTrip).toHaveBeenCalledWith("trip-1"));
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Thay đổi thử");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     expect(await screen.findByTestId("reload-itinerary-after-conflict")).toBeTruthy();
@@ -270,21 +277,21 @@ describe("ItineraryEditScreen", () => {
     const day2Slots = tripItinerary.itinerary.days[1].slots;
     fireEvent.press(screen.getByTestId("edit-day-chip-2"));
     fireEvent.press(screen.getByTestId(`edit-slot-picker-${day2Slots[0].slot_id}`));
-    fireEvent.changeText(screen.getByLabelText("Ghi chú"), "Mang áo khoác");
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Mang áo khoác");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     await waitFor(() =>
-      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
-        kind: "note",
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+        kind: "update_slot",
         expected_version: 3,
         slot_id: day2Slots[0].slot_id,
         note: "Mang áo khoác"
-      })
+      }))
     );
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("opens Area POI Catalog, searches/filters destination POIs, and replaces+saves selected POI immediately", async () => {
+  it("opens Area POI Catalog, searches/filters destination POIs, updates Section 1 locally and saves on apply", async () => {
     const api = createTripApi({
       getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog)
     });
@@ -295,7 +302,7 @@ describe("ItineraryEditScreen", () => {
       tripApi: api
     });
 
-    fireEvent.press(await screen.findByTestId("open-area-poi-catalog-btn"));
+    fireEvent.press(await screen.findByTestId("edit-stop-info-card"));
     expect(screen.getByTestId("area-poi-catalog-screen")).toBeTruthy();
     expect(await screen.findByTestId("area-poi-item-da-lat:poi:002")).toBeTruthy();
     expect(screen.getByTestId("area-poi-item-da-lat:poi:005")).toBeTruthy();
@@ -305,14 +312,17 @@ describe("ItineraryEditScreen", () => {
     expect(screen.getByTestId("area-poi-item-da-lat:poi:005")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("select-and-save-poi-da-lat:poi:005"));
+    expect(api.patchItinerary).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     await waitFor(() =>
-      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
-        kind: "replace_poi",
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+        kind: "update_slot",
         expected_version: 3,
         slot_id: firstSlotId,
         poi_id: "da-lat:poi:005"
-      })
+      }))
     );
     await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
@@ -332,9 +342,9 @@ describe("ItineraryEditScreen", () => {
     fireEvent.press(await screen.findByTestId("select-and-save-poi-da-lat:poi:002"));
 
     expect(screen.queryByTestId("area-poi-catalog-screen")).toBeNull();
-    fireEvent.changeText(screen.getByLabelText("Giờ bắt đầu"), "15:00");
-    fireEvent.changeText(screen.getByLabelText("Giờ kết thúc"), "16:30");
-    fireEvent.changeText(screen.getByLabelText("Ghi chú"), "Chụp ảnh");
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "15:00");
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "16:30");
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Chụp ảnh");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     await waitFor(() =>
@@ -351,8 +361,7 @@ describe("ItineraryEditScreen", () => {
 
     const slotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
     renderEdit({ slotId, tripApi: api });
-    fireEvent.press(screen.getByText("Xóa điểm"));
-    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
+    fireEvent.press(screen.getByTestId("remove-slot-button"));
 
     await waitFor(() =>
       expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
@@ -364,20 +373,24 @@ describe("ItineraryEditScreen", () => {
   });
 
   it("serializes target_days when selected on AI replan", async () => {
-    const { api } = renderEdit({ slotId: "" });
+    const { navigation } = renderEdit({ slotId: "" });
 
     fireEvent.press(screen.getByTestId("replan-target-day-2"));
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     await waitFor(() =>
-      expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
-        expected_version: 3,
-        target_days: [2]
+      expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+        mode: "replan",
+        tripId: "trip-1",
+        replanRequest: {
+          expected_version: 3,
+          target_days: [2]
+        }
       })
     );
   });
 
-  it("keeps screen open and surfaces validator violations when AreaPoiCatalog select-and-save returns applied=false", async () => {
+  it("keeps screen open and surfaces validator violations when save returns applied=false", async () => {
     const api = createTripApi({
       getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog),
       patchItinerary: jest.fn().mockResolvedValue({
@@ -408,6 +421,7 @@ describe("ItineraryEditScreen", () => {
     });
 
     fireEvent.press(await screen.findByTestId("select-and-save-poi-da-lat:poi:005"));
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     expect(await screen.findByText(/Điểm mới đóng cửa trong khung giờ này/)).toBeTruthy();
     expect(navigation.goBack).not.toHaveBeenCalled();

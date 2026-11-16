@@ -132,20 +132,10 @@ function createFullApiMock(plansApi: jest.Mocked<PlansApi>): jest.Mocked<TourGui
   };
 }
 
-function toggleSwitchOrCheckbox(element: ReturnType<typeof screen.getByTestId>, nextValue: boolean) {
-  if (typeof element.props.onValueChange === "function") {
-    fireEvent(element, "valueChange", nextValue);
-  } else {
-    fireEvent.press(element);
-  }
-}
-
 function renderPlansList(
   api: jest.Mocked<PlansApi>,
   options: {
     routeParams?: RootStackParamList["PlansList"];
-    initialOpenCreate?: boolean;
-    preselectedDestinationId?: string;
     onDraftChange?: (draft: TripDraft) => void;
   } = {}
 ) {
@@ -177,8 +167,6 @@ function renderPlansList(
             params: options.routeParams
           } as never}
           apiOverride={api}
-          initialOpenCreate={options.initialOpenCreate}
-          preselectedDestinationId={options.preselectedDestinationId}
         />
       </TripDraftProvider>
     </AuthProvider>
@@ -246,113 +234,14 @@ describe("PlansListScreen", () => {
     });
   });
 
-  it("opens create modal with supported destinations & profile prefill, applying edits only to draft when save-default is OFF (AC 3)", async () => {
-    const api = createPlansApi();
-    let latestDraft: TripDraft = emptyDraft;
-    const { navigation } = renderPlansList(api, {
-      onDraftChange: (d) => {
-        latestDraft = d;
-      }
-    });
-
-    fireEvent.press(await screen.findByTestId("plans-create-btn"));
-
-    expect(await screen.findByTestId("plan-create-modal")).toBeTruthy();
-    expect(await screen.findByTestId("plan-create-dest-da-lat")).toBeTruthy();
-    expect(screen.getByTestId("plan-create-dest-nha-trang")).toBeTruthy();
-    expect(screen.getByTestId("plan-create-profile-section")).toBeTruthy();
-    expect(screen.getByTestId("save-profile-default-toggle")).toBeTruthy();
-
-    // Budget is pre-filled from GET /api/profile (4_500_000) and editable
-    const budgetInput = await screen.findByDisplayValue(/4.?500.?000/);
-    fireEvent.changeText(budgetInput, "7000000");
-
-    // Select destination and confirm with save-default OFF
-    fireEvent.press(screen.getByTestId("plan-create-dest-da-lat"));
-    fireEvent.press(screen.getByTestId("plan-create-confirm-btn"));
-
-    await waitFor(() =>
-      expect(navigation.navigate).toHaveBeenCalledWith(
-        expect.stringMatching(/^(TripBasic|TripPreferences|TripSuggestions|TripProfileSummary)$/)
-      )
-    );
-    expect(api.updateProfile).not.toHaveBeenCalled();
-    expect(latestDraft.destination?.destination_id).toBe("da-lat");
-    expect(latestDraft.budgetDescription.replace(/\D/g, "")).toBe("7000000");
-    expect(latestDraft.pace).toBe("relaxed");
-    expect(latestDraft.transport).toBe("motorbike");
-    expect(latestDraft.interests).toEqual(["cafe", "food"]);
-    expect(latestDraft.adults).toBe(3);
-  });
-
-  it("calls PATCH /api/profile without user_id when save-profile-default-toggle is ON (AC 3)", async () => {
+  it("navigates directly to CreateTrip when plans-create-btn is pressed without rendering plan-create-modal", async () => {
     const api = createPlansApi();
     const { navigation } = renderPlansList(api);
 
     fireEvent.press(await screen.findByTestId("plans-create-btn"));
-    const budgetInput = await screen.findByDisplayValue(/4.?500.?000/);
-    fireEvent.changeText(budgetInput, "6000000");
 
-    const toggle = screen.getByTestId("save-profile-default-toggle");
-    toggleSwitchOrCheckbox(toggle, true);
-
-    fireEvent.press(screen.getByTestId("plan-create-dest-nha-trang"));
-    fireEvent.press(screen.getByTestId("plan-create-confirm-btn"));
-
-    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledTimes(1));
-    const patchArg = api.updateProfile.mock.calls[0][0];
-    expect(patchArg.default_budget_vnd).toBe(6_000_000);
-    expect(JSON.stringify(patchArg)).not.toContain("user_id");
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalled());
-  });
-
-  it("blocks proceeding when getDestinations fails and reports updateProfile failure cleanly (AC 3 & Section 6)", async () => {
-    const destFailApi = createPlansApi({
-      getDestinations: jest
-        .fn()
-        .mockRejectedValue(new ApiClientError("unavailable", "Không tải được điểm đến", 503))
-    });
-    const { navigation: navFail } = renderPlansList(destFailApi);
-
-    fireEvent.press(await screen.findByTestId("plans-create-btn"));
-    expect(await screen.findByText(/Không tải được điểm đến/)).toBeTruthy();
-    expect(screen.queryByTestId("plan-create-dest-da-lat")).toBeNull();
-    expect(navFail.navigate).not.toHaveBeenCalled();
-
-    const saveFailApi = createPlansApi({
-      updateProfile: jest
-        .fn()
-        .mockRejectedValue(new ApiClientError("unavailable", "Lưu hồ sơ thất bại", 503))
-    });
-    const { navigation: navSaveFail } = renderPlansList(saveFailApi);
-    fireEvent.press(await screen.findByTestId("plans-create-btn"));
-    await screen.findByTestId("plan-create-dest-da-lat");
-    toggleSwitchOrCheckbox(screen.getByTestId("save-profile-default-toggle"), true);
-    fireEvent.press(screen.getByTestId("plan-create-dest-da-lat"));
-    fireEvent.press(screen.getByTestId("plan-create-confirm-btn"));
-
-    expect(await screen.findByText(/Lưu hồ sơ thất bại/)).toBeTruthy();
-    expect(navSaveFail.navigate).not.toHaveBeenCalled();
-  });
-
-  it("auto-opens create modal with preselectedDestinationId when navigated from Khám phá (AC 4)", async () => {
-    const api = createPlansApi();
-    let latestDraft: TripDraft = emptyDraft;
-    const { navigation } = renderPlansList(api, {
-      routeParams: { openCreate: true, preselectedDestinationId: "nha-trang" },
-      onDraftChange: (d) => {
-        latestDraft = d;
-      }
-    });
-
-    expect(await screen.findByTestId("plan-create-modal")).toBeTruthy();
-    await screen.findByTestId("plan-create-dest-nha-trang");
-    await screen.findByDisplayValue(/4.?500.?000/);
-
-    fireEvent.press(screen.getByTestId("plan-create-confirm-btn"));
-
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalled());
-    expect(latestDraft.destination?.destination_id).toBe("nha-trang");
+    expect(screen.queryByTestId("plan-create-modal")).toBeNull();
+    expect(navigation.navigate).toHaveBeenCalledWith("CreateTrip");
   });
 
   it("wires bottom-tab-plan on other tabs (e.g. ProfileScreen) to navigate to PlansList (AC 1)", async () => {
@@ -388,7 +277,7 @@ describe("PlansListScreen", () => {
     renderPlansList(api);
 
     await screen.findByTestId("plan-card-trip-dl-1");
-    expect(screen.getByText("Đã xác nhận")).toBeTruthy();
+    expect(screen.queryByText("Đã xác nhận")).toBeNull();
     expect(screen.getByText(/Tạo ngày/)).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("plans-filter-nha-trang"));
@@ -401,7 +290,7 @@ describe("PlansListScreen", () => {
     expect(screen.queryByTestId("plans-filtered-empty-state")).toBeNull();
   });
 
-  it("sorts plans by created_at newest/oldest and displays truthful draft confirmation badge (AC 3)", async () => {
+  it("sorts plans by created_at newest/oldest and displays 'Nháp' badge only for drafts", async () => {
     const mixedTrips: TripResponse[] = [
       {
         ...sampleTrips[0],
@@ -420,8 +309,8 @@ describe("PlansListScreen", () => {
     renderPlansList(api);
 
     await screen.findByTestId("plan-card-trip-dl-1");
-    expect(screen.getByText("Bản nháp")).toBeTruthy();
-    expect(screen.getByText("Đã xác nhận")).toBeTruthy();
+    expect(screen.getAllByText("Nháp")).toHaveLength(1);
+    expect(screen.queryByText("Đã xác nhận")).toBeNull();
 
     const cardsNewest = screen.getAllByTestId(/^plan-card-trip-/);
     expect(cardsNewest.map((el) => el.props.testID)).toEqual([
@@ -429,7 +318,7 @@ describe("PlansListScreen", () => {
       "plan-card-trip-dl-1"
     ]);
 
-    fireEvent.press(screen.getByTestId("plans-sort-oldest"));
+    fireEvent.press(screen.getByTestId("plans-sort-toggle"));
     const cardsOldest = screen.getAllByTestId(/^plan-card-trip-/);
     expect(cardsOldest.map((el) => el.props.testID)).toEqual([
       "plan-card-trip-dl-1",
@@ -437,7 +326,7 @@ describe("PlansListScreen", () => {
     ]);
   });
 
-  it("deletes a plan via plans-list-delete-modal and removes it from the list without navigating (AC 3)", async () => {
+  it("deletes selected plans via long-press selection mode + plans-list-delete-modal without navigating", async () => {
     const deleteTrip = jest.fn().mockResolvedValue(undefined);
     const api = createPlansApi({
       listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
@@ -445,8 +334,9 @@ describe("PlansListScreen", () => {
     });
     const { navigation } = renderPlansList(api);
 
-    await screen.findByTestId("plan-card-trip-dl-1");
-    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    fireEvent(card, "longPress");
+    fireEvent.press(screen.getByTestId("plans-bulk-delete-btn"));
 
     expect(screen.getByTestId("plans-list-delete-modal")).toBeTruthy();
     expect(navigation.navigate).not.toHaveBeenCalled();
@@ -455,7 +345,7 @@ describe("PlansListScreen", () => {
     expect(screen.queryByTestId("plans-list-delete-modal")).toBeNull();
     expect(deleteTrip).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+    fireEvent.press(screen.getByTestId("plans-bulk-delete-btn"));
     fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
 
     await waitFor(() => expect(deleteTrip).toHaveBeenCalledWith("trip-dl-1"));
@@ -473,8 +363,9 @@ describe("PlansListScreen", () => {
     });
     renderPlansList(api);
 
-    await screen.findByTestId("plan-card-trip-dl-1");
-    fireEvent.press(screen.getByTestId("plan-card-delete-trip-dl-1"));
+    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    fireEvent(card, "longPress");
+    fireEvent.press(screen.getByTestId("plans-bulk-delete-btn"));
     fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
 
     await waitFor(() => expect(deleteTrip).toHaveBeenCalledWith("trip-dl-1"));

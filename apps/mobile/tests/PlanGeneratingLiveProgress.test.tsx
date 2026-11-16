@@ -106,10 +106,10 @@ function renderLiveScreen(api: TripApi, pollIntervalMs = 15) {
 describe("PlanGeneratingScreen live polling progress", () => {
   it("exports clean Vietnamese step labels without internal node names", () => {
     expect(PLAN_GENERATING_STEP_LABELS).toEqual([
-      { step: "gather_facts", label: "Thu thập dữ liệu điểm đến & thời tiết" },
-      { step: "draft_itinerary", label: "Tạo bản nháp lịch trình & phân bổ thời gian" },
-      { step: "enrich_slots", label: "Bổ sung đường đi, giờ mở cửa & chi phí" },
-      { step: "validate_draft", label: "Kiểm tra validator & tối ưu hoá" }
+      { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
+      { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
+      { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
+      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
     ]);
   });
 

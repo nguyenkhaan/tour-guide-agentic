@@ -287,7 +287,7 @@ describe("AC 6: Unified Map + Timeline View, Layer Modal & POI Detail Modal", ()
     expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
     expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
     expect(screen.getByText("Vệ tinh")).toBeTruthy();
-    expect(screen.getByText("Giao thông")).toBeTruthy();
+    expect(screen.queryByText("Giao thông")).toBeNull();
   });
 
   it("opens and closes POI detail sheet (PLAN-03)", () => {

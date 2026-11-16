@@ -222,7 +222,7 @@ describe("Google Maps and Leaflet renderers — Multi-Point Polylines", () => {
     const html = buildOsmMapHtml(model, null, "standard");
 
     expect(html).toContain("<!DOCTYPE html");
-    expect(html).toContain("#F59E0B");
+    expect(html).not.toContain("#F59E0B");
     expect(html).toContain("Chưa xác minh di chuyển");
     expect(html).toContain("OpenStreetMap contributors");
     expect(html).not.toContain("Định tuyến: openrouteservice");

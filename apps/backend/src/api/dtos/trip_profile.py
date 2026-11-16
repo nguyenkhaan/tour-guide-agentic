@@ -17,6 +17,8 @@ ClarificationField = Literal[
     "travelers",
     "budget",
     "child_height_cm",
+    "accommodation",
+    "preferences",
     "legacy",
 ]
 ClarificationAnswerType = Literal["text", "date", "integer"]
@@ -49,6 +51,8 @@ class ClarificationQuestion(BaseModel):
     traveler_index: int | None = Field(default=None, ge=0, strict=True)
     min_value: int | None = Field(default=None, strict=True)
     max_value: int | None = Field(default=None, strict=True)
+    suggested_options: list[str] = Field(default_factory=list)
+    allow_custom_input: bool = True
 
     @model_validator(mode="after")
     def validate_question_bounds(self) -> Self:

@@ -146,6 +146,24 @@ def create_gather_facts_node(
                     except ToolError:
                         pass
 
+            for required_category in ("accommodation", "restaurant"):
+                try:
+                    category_poi = SearchPoiOutput.model_validate(
+                        await invoke_tool(
+                            runtime,
+                            tools,
+                            "search_poi",
+                            {"category": required_category, "limit": 10},
+                            node=NODE_NAME,
+                            parent_event_id=skill_event_id,
+                        )
+                    )
+                    for item in category_poi.items:
+                        if not any(existing.poi_id == item.poi_id for existing in poi_items):
+                            poi_items.append(item)
+                except ToolError:
+                    pass
+
             if len(poi_items) < 3:
                 broad_poi = SearchPoiOutput.model_validate(
                     await invoke_tool(

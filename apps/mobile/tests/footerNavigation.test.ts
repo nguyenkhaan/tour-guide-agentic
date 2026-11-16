@@ -31,13 +31,13 @@ it("resets only the creation stack when starting a new trip", () => {
   startTripFlow(navigation as unknown as Parameters<typeof startTripFlow>[0]);
   const state = { index: 0, routes: [{ name: "ExploreTab", key: "explore" }, { name: "PlanTab", key: "plan", state: { routes: [{ name: "TripProfileSummary" }] } }, { name: "ProfileTab", key: "profile", state: { routes: [{ name: "Profile" }] } }] };
   const action = navigation.parent.dispatch.mock.calls[0][0](state);
-  expect(action).toEqual(CommonActions.reset({ ...state, index: 1, routes: [state.routes[0], { ...state.routes[1], state: { stale: true, index: 1, routes: [{ name: "CreateTrip" }, { name: "TripBasic" }] } }, state.routes[2]] }));
+  expect(action).toEqual(CommonActions.reset({ ...state, index: 1, routes: [state.routes[0], { ...state.routes[1], state: { stale: true, index: 0, routes: [{ name: "CreateTrip" }] } }, state.routes[2]] }));
 });
 
-it("opens the new-trip defaults dialog in PlansList with the chosen destination", () => {
+it("opens TripBasic directly with the chosen destination", () => {
   const navigation = createNavigation();
   startTripFlow(navigation as unknown as Parameters<typeof startTripFlow>[0], "nha-trang");
   const action = navigation.parent.dispatch.mock.calls[0][0]({ index: 0, routes: [{ name: "ExploreTab" }, { name: "PlanTab" }] });
   expect(action.payload.index).toBe(1);
-  expect(action.payload.routes[1].state).toEqual({ stale: true, index: 0, routes: [{ name: "PlansList", params: { openCreate: true, preselectedDestinationId: "nha-trang" } }] });
+  expect(action.payload.routes[1].state).toEqual({ stale: true, index: 0, routes: [{ name: "TripBasic" }] });
 });

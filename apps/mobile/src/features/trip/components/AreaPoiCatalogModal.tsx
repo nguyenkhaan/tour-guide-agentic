@@ -10,7 +10,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Clock, MapPin, Search, Tag, Ticket, Timer, X } from "lucide-react-native";
+import { Clock, List, MapPin, Search, Tag, Ticket, Timer, X } from "lucide-react-native";
 
 import { AppButton } from "../../../components/AppButton";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
@@ -25,6 +25,32 @@ import {
   type DestinationId,
   type PoiMetadata
 } from "../models/itineraryContracts";
+
+export type PoiSortOption = "default" | "name_asc" | "price_asc" | "duration_asc";
+
+const SORT_OPTIONS: Array<{ id: PoiSortOption; label: string }> = [
+  { id: "default", label: "Mặc định" },
+  { id: "name_asc", label: "Tên A-Z" },
+  { id: "price_asc", label: "Giá vé tăng dần" },
+  { id: "duration_asc", label: "Thời lượng" }
+];
+
+function effectiveTicketPrice(poi: PoiMetadata): number {
+  if (poi.price_status === "verified" && typeof poi.ticket_price_vnd === "number") {
+    return poi.ticket_price_vnd;
+  }
+  return Number.MAX_SAFE_INTEGER;
+}
+
+function effectiveDurationMinutes(poi: PoiMetadata): number {
+  if (typeof poi.avg_visit_minutes === "number" && poi.avg_visit_minutes > 0) {
+    return poi.avg_visit_minutes;
+  }
+  if (poi.visit_duration_range_minutes) {
+    return poi.visit_duration_range_minutes.min;
+  }
+  return Number.MAX_SAFE_INTEGER;
+}
 
 export interface AreaPoiCatalogModalProps {
   visible: boolean;
@@ -48,7 +74,7 @@ export function AreaPoiCatalogModal({
   loading = false,
   error = null,
   excludedPoiId = null,
-  actionLabel = "Chọn & Lưu",
+  actionLabel = "Chọn địa điểm",
   saving = false,
   onClose,
   onRetry,
@@ -56,12 +82,16 @@ export function AreaPoiCatalogModal({
 }: AreaPoiCatalogModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<PoiSortOption>("default");
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (visible) {
       setSearchQuery("");
       setSelectedCategory("all");
+      setSortBy("default");
+      setSortMenuOpen(false);
     }
   }, [visible]);
 
@@ -75,7 +105,7 @@ export function AreaPoiCatalogModal({
 
   const filteredPois = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return pois.filter((poi) => {
+    const matched = pois.filter((poi) => {
       if (selectedCategory !== "all" && poi.category !== selectedCategory) {
         return false;
       }
@@ -90,7 +120,23 @@ export function AreaPoiCatalogModal({
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [pois, searchQuery, selectedCategory]);
+
+    if (sortBy === "default") return matched;
+
+    return [...matched].sort((a, b) => {
+      if (sortBy === "name_asc") {
+        return a.name_vi.localeCompare(b.name_vi, "vi");
+      }
+      if (sortBy === "price_asc") {
+        const diff = effectiveTicketPrice(a) - effectiveTicketPrice(b);
+        return diff !== 0 ? diff : a.name_vi.localeCompare(b.name_vi, "vi");
+      }
+      const diff = effectiveDurationMinutes(a) - effectiveDurationMinutes(b);
+      return diff !== 0 ? diff : a.name_vi.localeCompare(b.name_vi, "vi");
+    });
+  }, [pois, searchQuery, selectedCategory, sortBy]);
+
+  const currentSortLabel = SORT_OPTIONS.find((opt) => opt.id === sortBy)?.label ?? "Mặc định";
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} visible={visible}>
@@ -114,19 +160,53 @@ export function AreaPoiCatalogModal({
         </View>
 
         <View style={styles.controlsSection}>
-          <View style={styles.searchBox}>
-            <Search color={tokens.color.muted} size={18} />
-            <TextInput
-              accessibilityLabel="Tìm địa điểm"
-              accessibilityRole="search"
-              onChangeText={setSearchQuery}
-              placeholder="Tìm tên địa điểm hoặc thẻ…"
-              placeholderTextColor={tokens.color.muted}
-              style={styles.searchInput}
-              testID="area-poi-search-input"
-              value={searchQuery}
-            />
+          <View style={styles.searchSortRow}>
+            <View style={styles.searchBox}>
+              <Search color={tokens.color.muted} size={18} />
+              <TextInput
+                accessibilityLabel="Tìm địa điểm"
+                accessibilityRole="search"
+                onChangeText={setSearchQuery}
+                placeholder="Tìm tên địa điểm hoặc thẻ…"
+                placeholderTextColor={tokens.color.muted}
+                style={styles.searchInput}
+                testID="area-poi-search-input"
+                value={searchQuery}
+              />
+            </View>
+            <Pressable
+              accessibilityLabel={`Sắp xếp: ${currentSortLabel}`}
+              accessibilityRole="button"
+              onPress={() => setSortMenuOpen((open) => !open)}
+              style={[styles.sortBtn, sortBy !== "default" && styles.sortBtnActive]}
+              testID="area-poi-sort-btn"
+            >
+              <List
+                color={sortBy !== "default" ? tokens.color.primary : tokens.color.text}
+                size={16}
+              />
+              <Text style={[styles.sortBtnText, sortBy !== "default" && styles.sortBtnTextActive]}>
+                {currentSortLabel}
+              </Text>
+            </Pressable>
           </View>
+
+          {sortMenuOpen ? (
+            <View style={styles.sortOptionsRow} testID="area-poi-sort-options">
+              {SORT_OPTIONS.map((option) => (
+                <ChoiceChip
+                  key={option.id}
+                  label={option.label}
+                  onPress={() => {
+                    setSortBy(option.id);
+                    setSortMenuOpen(false);
+                  }}
+                  selected={sortBy === option.id}
+                  testID={`area-poi-sort-option-${option.id}`}
+                />
+              ))}
+            </View>
+          ) : null}
 
           {categories.length > 0 ? (
             <ScrollView
@@ -138,6 +218,7 @@ export function AreaPoiCatalogModal({
                 label="Tất cả"
                 onPress={() => setSelectedCategory("all")}
                 selected={selectedCategory === "all"}
+                testID="area-poi-filter-all"
               />
               {categories.map((category) => (
                 <ChoiceChip
@@ -145,6 +226,7 @@ export function AreaPoiCatalogModal({
                   label={getCategoryLabelVi(category)}
                   onPress={() => setSelectedCategory(category)}
                   selected={selectedCategory === category}
+                  testID={`area-poi-filter-${category}`}
                 />
               ))}
             </ScrollView>
@@ -324,12 +406,18 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     padding: tokens.spacing.md
   },
+  searchSortRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.sm
+  },
   searchBox: {
     alignItems: "center",
     backgroundColor: tokens.color.subtle,
     borderColor: tokens.color.border,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
+    flex: 1,
     flexDirection: "row",
     gap: tokens.spacing.sm,
     minHeight: tokens.size.touchTarget,
@@ -340,6 +428,35 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     minHeight: tokens.size.touchTarget
+  },
+  sortBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.surface,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 5,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
+  },
+  sortBtnActive: {
+    backgroundColor: tokens.color.primarySoft,
+    borderColor: tokens.color.primary
+  },
+  sortBtnText: {
+    color: tokens.color.text,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  sortBtnTextActive: {
+    color: tokens.color.primary
+  },
+  sortOptionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: tokens.spacing.xs
   },
   categoryRow: {
     flexDirection: "row",
