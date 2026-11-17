@@ -45,6 +45,7 @@ export const Home = MockIcon;
 export const Tag = MockIcon;
 export const ChevronDown = MockIcon;
 export const ArrowLeft = MockIcon;
+export const ArrowRight = MockIcon;
 export const List = MockIcon;
 export const Lightbulb = MockIcon;
 export const LoaderCircle = MockIcon;

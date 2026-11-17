@@ -161,23 +161,16 @@ export function ViolationBanner({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: tokens.color.white,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    gap: 10,
-    shadowColor: tokens.color.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2
+    backgroundColor: tokens.color.warningSurfacePale,
+    borderRadius: tokens.radius.md,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs,
+    gap: tokens.spacing.sm
   },
   errorBorder: {
-    borderColor: tokens.color.dangerBorder,
     backgroundColor: tokens.color.dangerSurfacePale
   },
   warningBorder: {
-    borderColor: tokens.color.warningBorderSoft,
     backgroundColor: tokens.color.warningSurfacePale
   },
   exhaustedNotice: {
@@ -198,14 +191,14 @@ const styles = StyleSheet.create({
     lineHeight: 18
   },
   headerToggle: {
-    minHeight: 44,
+    minHeight: 36,
     flexDirection: "row",
     alignItems: "center",
     gap: 8
   },
   headerTitle: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700"
   },
   errorTitle: {

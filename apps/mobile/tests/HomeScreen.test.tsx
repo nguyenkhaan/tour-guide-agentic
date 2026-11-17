@@ -1,0 +1,47 @@
+import { cleanup, render, screen } from "@testing-library/react-native";
+
+import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
+import { HomeScreen, selectPriorityTrip } from "../src/features/trip/HomeScreen";
+
+const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn() };
+jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi }) }));
+
+afterEach(cleanup);
+
+const trip = (overrides: Partial<TripResponse>): TripResponse => ({
+  trip_id: "trip",
+  destination_id: "da-lat",
+  requested_destination: "Đà Lạt",
+  title: "Hành trình Đà Lạt",
+  start_date: "2026-12-20",
+  end_date: "2026-12-22",
+  status: "draft",
+  version: 1,
+  planner_rounds: null,
+  created_at: "2026-11-18T00:00:00Z",
+  updated_at: "2026-11-18T00:00:00Z",
+  expires_at: "2026-12-01T00:00:00Z",
+  profile: null,
+  ...overrides
+});
+
+it("prioritizes in-progress, then nearest planned, then newest draft", () => {
+  const now = Date.parse("2026-11-18T00:00:00Z");
+  const draft = trip({ trip_id: "draft", updated_at: "2026-11-17T00:00:00Z" });
+  const planned = trip({ trip_id: "planned", status: "planned", start_date: "2026-11-20", updated_at: "2026-11-10T00:00:00Z" });
+  const active = trip({ trip_id: "active", status: "in_progress", updated_at: "2026-11-01T00:00:00Z" });
+  expect(selectPriorityTrip([draft, planned, active], now)?.trip_id).toBe("active");
+  expect(selectPriorityTrip([draft, planned], now)?.trip_id).toBe("planned");
+  expect(selectPriorityTrip([draft], now)?.trip_id).toBe("draft");
+});
+
+it("renders the selected trip and keeps the all-plans action explicit", async () => {
+  const destinations: DestinationCatalog = { items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }, { destination_id: "nha-trang", name_vi: "Nha Trang", name_en: "Nha Trang", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }] };
+  mockApi.getDestinations.mockResolvedValue(destinations);
+  mockApi.listTrips.mockResolvedValue({ items: [trip({ status: "in_progress" })] });
+  render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
+  expect(await screen.findByTestId("home-priority-trip")).toBeTruthy();
+  expect(screen.getByText("Tất cả kế hoạch")).toBeTruthy();
+  expect(screen.getByText("Đà Lạt")).toBeTruthy();
+  expect(screen.getByText("Nha Trang")).toBeTruthy();
+});

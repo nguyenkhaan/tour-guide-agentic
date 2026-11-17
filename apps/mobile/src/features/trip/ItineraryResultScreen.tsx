@@ -16,7 +16,11 @@ import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import type {
   DayWeatherDTO,
   DestinationRouteLegInput,
-  TripProfileResponse
+  TripAlert,
+  TripAlerts,
+  TripProfileResponse,
+  TripReviews,
+  TripSummary
 } from "../../api/client/tourGuideApi";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { AppButton } from "../../components/AppButton";
@@ -56,6 +60,9 @@ import { TimelineSlotCard } from "./components/TimelineSlotCard";
 import { TransitPill } from "./components/TransitPill";
 import { PoiDetailSheet } from "./components/PoiDetailSheet";
 import { TripMapView } from "./components/TripMapView";
+import { ReviewSummary } from "./components/ReviewSummary";
+import { TripAlertRow } from "./components/TripAlertRow";
+import { StatusRow } from "../../components/StatusRow";
 import { styles } from "./ItineraryResultScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryResult">;
@@ -122,6 +129,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
   const hydratedTripIdRef = useRef<string | null>(null);
+  const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
+  const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
+  const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
+  const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
+  const [tripStatusError, setTripStatusError] = useState<string | null>(null);
+  const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
+  const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
+  const [tripVersion, setTripVersion] = useState<number | null>(null);
 
   const itinerary: ItineraryResponse | null = useMemo(() => {
     if (selectedScenario) {
@@ -201,6 +216,36 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       cancelled = true;
     };
   }, [selectedScenario, hasMatchingDraftItinerary, tripId, tripApi, updateDraft]);
+
+  useEffect(() => {
+    if (selectedScenario || !tripId) {
+      setTripStatusState("idle");
+      return;
+    }
+    if (!tripApi.getTripReviews && !tripApi.getTripAlerts && !tripApi.getTripSummary) {
+      setTripStatusState("idle");
+      return;
+    }
+    setTripStatusState("loading");
+    setTripStatusError(null);
+    setTripReviews(null);
+    setTripAlerts(null);
+    setTripSummary(null);
+    const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
+    const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
+    const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
+    let cancelled = false;
+    void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
+      if (cancelled) return;
+      if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
+      if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
+      if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
+      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
+      setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
+      setTripStatusState("ready");
+    });
+    return () => { cancelled = true; };
+  }, [selectedScenario, tripApi, tripId]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -565,6 +610,38 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     }
   }, [tripId, tripApi, isDeletingPlan, draft.trip, draft.itinerary, updateDraft, navigation]);
 
+  const handleResolveTripAlert = useCallback(async (alertId: string) => {
+    if (!tripId || !tripApi.resolveTripAlert || resolvingAlertId) return;
+    setResolvingAlertId(alertId);
+    try {
+      const resolved = await tripApi.resolveTripAlert(tripId, alertId, { status: "resolved" });
+      setTripAlerts((current) => current ? { items: current.items.map((item) => item.trip_alert_id === resolved.trip_alert_id ? resolved : item) } : current);
+    } catch (error) {
+      setTripStatusError(asApiClientError(error).message || "Không thể cập nhật cảnh báo.");
+    } finally {
+      setResolvingAlertId(null);
+    }
+  }, [resolvingAlertId, tripApi, tripId]);
+
+  const handleToggleCompletedSlot = useCallback(async (slotId: string, completed: boolean) => {
+    if (!tripId || !itinerary || !tripApi.updateCompletedSlots || completedUpdatingSlotId) return;
+    setCompletedUpdatingSlotId(slotId);
+    try {
+      const response = await tripApi.updateCompletedSlots(tripId, {
+        completed,
+        expected_version: tripVersion ?? itinerary.version,
+        slot_id: slotId
+      });
+      setCompletedSlotIds(response.completed_slot_ids);
+      setTripVersion(response.version);
+      if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
+    } catch (error) {
+      setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : asApiClientError(error).message);
+    } finally {
+      setCompletedUpdatingSlotId(null);
+    }
+  }, [completedUpdatingSlotId, draft.trip, itinerary, tripApi, tripId, tripVersion, updateDraft]);
+
   if (testState === "loading" || isHydrating) {
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
@@ -710,6 +787,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const timelineContentBlocks = (
     <>
+      {tripStatusState === "loading" ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}
+      {tripStatusError ? <StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /> : null}
+      {tripSummary?.is_stale ? <StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /> : null}
+      {tripReviews ? <ReviewSummary reviews={tripReviews} /> : null}
+      {tripAlerts?.items.map((alert: TripAlert) => <TripAlertRow alert={alert} key={alert.trip_alert_id} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} />)}
       {/* Daily Weather Forecast Card & Routing Notices (Directly below map) */}
       <WeatherAndToolBanner
         dayWeather={resolvedDayWeather}
@@ -853,6 +935,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                       setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })
                     }
                     onReplacePoi={tripId && !selectedScenario ? handleReplaceSlotPoi : undefined}
+                    onToggleComplete={tripId && !selectedScenario ? handleToggleCompletedSlot : undefined}
                     orderNumber={orderNumber}
                     poi={poi}
                     slot={slotContract}

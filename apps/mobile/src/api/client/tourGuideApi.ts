@@ -177,6 +177,10 @@ export type TripApi = Pick<
       | "cancelItineraryRun"
       | "confirmItinerary"
       | "updateCompletedSlots"
+      | "getTripReviews"
+      | "getTripAlerts"
+      | "resolveTripAlert"
+      | "getTripSummary"
     >
   >;
 export type NarrationApi = Pick<TourGuideApi, "narrate">;

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Camera,
+  Check,
   ChevronRight,
   Clock,
   Compass,
@@ -42,6 +43,7 @@ interface TimelineSlotCardProps {
   onFocusMap?: (slotId: string) => void;
   onEdit?: (slotId: string) => void;
   onReplacePoi?: (slotId: string) => void;
+  onToggleComplete?: (slotId: string, completed: boolean) => void;
   isCompleted?: boolean;
 }
 
@@ -135,6 +137,7 @@ export function TimelineSlotCard({
   onFocusMap,
   onEdit,
   onReplacePoi,
+  onToggleComplete,
   isCompleted = false
 }: TimelineSlotCardProps) {
   const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
@@ -252,21 +255,7 @@ export function TimelineSlotCard({
         >
           {isHoursVerified ? slot.opening_hours : "Chưa xác minh"}
         </Text>
-        <View
-          style={[
-            styles.statusPill,
-            isHoursVerified ? styles.statusPillVerified : styles.statusPillUnverified
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusPillText,
-              isHoursVerified ? styles.statusTextVerified : styles.statusTextUnverified
-            ]}
-          >
-            {isHoursVerified ? "Đã xác minh" : "Chưa xác minh"}
-          </Text>
-        </View>
+        {isHoursVerified ? <View style={[styles.statusPill, styles.statusPillVerified]}><Text style={[styles.statusPillText, styles.statusTextVerified]}>Đã xác minh</Text></View> : null}
       </View>
 
       {/* Cost / Price Section */}
@@ -281,24 +270,8 @@ export function TimelineSlotCard({
         >
           {isPriceVerified ? formatVnd(slot.cost_vnd) : "Chưa xác minh giá"}
         </Text>
-        <View
-          style={[
-            styles.statusPill,
-            isPriceVerified
-              ? styles.statusPillVerified
-              : styles.statusPillUnverified
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusPillText,
-              isPriceVerified
-                ? styles.statusTextVerified
-                : styles.statusTextUnverified
-            ]}
-          >
-            {isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}
-          </Text>
+        <View style={[styles.statusPill, isPriceVerified ? styles.statusPillVerified : styles.statusPillUnverified]}>
+          <Text style={[styles.statusPillText, isPriceVerified ? styles.statusTextVerified : styles.statusTextUnverified]}>{isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}</Text>
         </View>
       </View>
 
@@ -360,6 +333,18 @@ export function TimelineSlotCard({
 
       {/* Actions Row: Edit, Replace POI, Focus on Map & View POI Details */}
       <View style={styles.actionsRow}>
+        {onToggleComplete ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isCompleted ? `${titleVi} đã hoàn tất` : `Đánh dấu đã đi ${titleVi}`}
+            onPress={() => onToggleComplete(slot.slot_id, !isCompleted)}
+            style={styles.completeButton}
+            testID={`slot-complete-btn-${slot.slot_id}`}
+          >
+            <Check size={14} color={isCompleted ? tokens.color.success : tokens.color.primary} />
+            <Text style={[styles.editButtonText, isCompleted && styles.completeButtonText]}>{isCompleted ? "Đã đi" : "Đánh dấu đã đi"}</Text>
+          </Pressable>
+        ) : null}
         {onEdit ? (
           <Pressable
             accessibilityRole="button"
@@ -688,6 +673,19 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
     borderColor: tokens.color.border
+  },
+  completeButton: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    backgroundColor: tokens.color.successSurface
+  },
+  completeButtonText: {
+    color: tokens.color.success
   },
   editButtonText: {
     fontSize: 12,

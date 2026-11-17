@@ -35,7 +35,7 @@
 - Task 3: complete (focused tests: `tests.test_trip_assistant`, `tests.test_conversation_api`, `tests.test_models`, `tests.test_poi_images_migration` → 32 passed; format/lint passed; OpenAPI route smoke check passed)
 - Task 4: complete (OpenAPI regenerated; wrapper tests 28 passed; `bun run api:check-generated`, `bun run typecheck`, and `bun run lint` passed)
 - Task 5: complete (semantic tokens and shared primitives added; focused Jest 4 passed; lint/typecheck passed; native source has no hard-coded hex outside token/vendor/map asset files)
-- Task 6: not started
+- Task 6: complete (commit d925980; central five-tab navigation, Guide list/detail for Đà Lạt + Nha Trang, language/search/filter/gallery/narration states; focused Jest 12 passed; lint/typecheck passed)
 - Task 7: not started
 - Task 8: not started
 - Task 9: not started

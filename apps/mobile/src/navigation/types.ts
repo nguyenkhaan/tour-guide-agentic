@@ -2,6 +2,7 @@ import type { ReplanItineraryRequest } from "../api/client/tourGuideApi";
 import type { ItineraryScenarioId } from "../features/trip/models/itineraryContracts";
 
 export type RootStackParamList = {
+  Home: undefined;
   CreateTrip: undefined;
   GuideList: undefined;
   GuideDetail: {

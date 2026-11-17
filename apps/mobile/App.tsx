@@ -17,6 +17,7 @@ import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
 import { TripDraftProvider, useTripDraft } from "./src/features/trip/TripDraftContext";
 import { ItineraryResultScreen } from "./src/features/trip/ItineraryResultScreen";
 import { ItineraryEditScreen } from "./src/features/trip/ItineraryEditScreen";
+import { HomeScreen } from "./src/features/trip/HomeScreen";
 import { PlanGeneratingScreen } from "./src/features/trip/PlanGeneratingScreen";
 import { TripPreferencesScreen } from "./src/features/trip/TripPreferencesScreen";
 import { TripProfileSummaryScreen } from "./src/features/trip/TripProfileSummaryScreen";
@@ -61,7 +62,9 @@ function TripNavigator() {
 }
 
 function ExploreStack() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="CreateTrip">
+  return <Stack.Navigator initialRouteName="Home" screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="Home" component={HomeScreen} />
+    <Stack.Screen name="CreateTrip">
     {({ navigation }) => <CatalogEntry navigation={navigation} activeTab="explore" />}
   </Stack.Screen></Stack.Navigator>;
 }

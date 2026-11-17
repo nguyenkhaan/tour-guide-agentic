@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { ChevronLeft } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -60,9 +60,11 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen>
+    <AppScreen scroll={false}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.keyboard}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
-        <Pressable accessibilityLabel="Quay lại hội thoại" accessibilityRole="button" onPress={() => navigation.goBack()}>
+        <Pressable accessibilityLabel="Quay lại hội thoại" accessibilityRole="button" hitSlop={12} onPress={() => navigation.goBack()}>
           <ChevronLeft color={tokens.color.text} size={26} />
         </Pressable>
         <Text numberOfLines={1} style={styles.title}>{title}</Text>
@@ -84,6 +86,8 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       {state !== "loading" && state !== "ready" ? <FailureState state={state} navigation={navigation} logout={logout} onRetry={load} /> : null}
+      </ScrollView>
+      </KeyboardAvoidingView>
     </AppScreen>
   );
 }
