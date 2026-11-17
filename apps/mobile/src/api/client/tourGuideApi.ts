@@ -24,6 +24,11 @@ export type DestinationRoutePathItem = components["schemas"]["DestinationRoutePa
 export type DestinationRoutePathsResponse = components["schemas"]["DestinationRoutePathsResponse"];
 export type DayWeatherDTO = components["schemas"]["DayWeatherDTO"];
 export type DestinationWeatherResponse = components["schemas"]["DestinationWeatherResponse"];
+export type GuideEntrySummary = components["schemas"]["GuideEntrySummary"];
+export type GuideEntryDetail = components["schemas"]["GuideEntryDetail"];
+export type GuideListResponse = components["schemas"]["GuideListResponse"];
+export type GuideLanguage = GuideEntryDetail["language"];
+export type ListGuideQuery = NonNullable<paths["/api/destinations/{destination_id}/guide"]["get"]["parameters"]["query"]>;
 export type CreateTripProfileRequest = components["schemas"]["CreateTripProfileRequest"];
 export type UpdateTripProfileRequest = components["schemas"]["UpdateTripProfileRequest"];
 export type ClarificationQuestion = components["schemas"]["ClarificationQuestion"];
@@ -84,10 +89,19 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
+export type TripAssistantMessageRequest = components["schemas"]["TripAssistantMessageRequest"];
+export type TripAssistantMessageResponse = components["schemas"]["TripAssistantMessageResponse"];
+export type TripAssistantSessionRequest = components["schemas"]["CreateAgentSessionRequest"];
+export type TripReviews = components["schemas"]["ReviewStatusResponse"];
+export type TripAlerts = components["schemas"]["TripAlertListResponse"];
+export type TripAlert = components["schemas"]["TripAlertResponse"];
+export type ResolveTripAlertRequest = components["schemas"]["ResolveTripAlertRequest"];
+export type TripSummary = components["schemas"]["TripSummaryResponse"];
 export type NarrationRequest = components["schemas"]["NarrationRequest"];
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
+export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -102,6 +116,8 @@ export type TourGuideApi = {
   getDestinationPois(destinationId: string): Promise<DestinationPoiCatalog>;
   getDestinationRoutePaths(destinationId: string, legs: DestinationRouteLegInput[]): Promise<DestinationRoutePathsResponse>;
   getDestinationWeather(destinationId: string, targetDate: string): Promise<DestinationWeatherResponse>;
+  listGuideEntries?: (destinationId: string, query?: ListGuideQuery) => Promise<GuideListResponse>;
+  getGuideEntry?: (destinationId: string, docId: string, language?: GuideLanguage) => Promise<GuideEntryDetail>;
   getTrip(tripId: string): Promise<TripResponse>;
   listTrips(query?: ListTripsQuery): Promise<TripListResponse>;
   deleteTrip(tripId: string): Promise<void>;
@@ -113,6 +129,10 @@ export type TourGuideApi = {
   replanItinerary?: (tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal) => Promise<ItineraryResponse>;
   confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
   updateCompletedSlots?: (tripId: string, body: UpdateCompletedSlotsRequest) => Promise<CompletedSlotsResponse>;
+  getTripReviews?: (tripId: string) => Promise<TripReviews>;
+  getTripAlerts?: (tripId: string, status?: "open" | "resolved" | "dismissed") => Promise<TripAlerts>;
+  resolveTripAlert?: (tripId: string, tripAlertId: string, body: ResolveTripAlertRequest) => Promise<TripAlert>;
+  getTripSummary?: (tripId: string) => Promise<TripSummary>;
   startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
   startReplanRun?: (tripId: string, body: ReplanItineraryRequest) => Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
@@ -127,6 +147,10 @@ export type TourGuideApi = {
   deleteAgentSession(agentSessionId: string): Promise<void>;
   listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
+  createTripAssistantSession?: (tripId: string, body?: TripAssistantSessionRequest) => Promise<AgentSession>;
+  listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
+  listTripAssistantMessages?: (tripId: string, agentSessionId: string, query?: ListTripAssistantMessagesQuery) => Promise<MessagePage>;
+  sendTripAssistantMessage?: (tripId: string, agentSessionId: string, body: TripAssistantMessageRequest) => Promise<TripAssistantMessageResponse>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -241,6 +265,23 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationWeatherResponse;
     },
+    async listGuideEntries(destinationId: string, query?: ListGuideQuery): Promise<GuideListResponse> {
+      const response = await client.GET("/api/destinations/{destination_id}/guide", {
+        params: { path: { destination_id: destinationId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as GuideListResponse;
+    },
+    async getGuideEntry(destinationId: string, docId: string, language?: GuideLanguage): Promise<GuideEntryDetail> {
+      const response = await client.GET("/api/destinations/{destination_id}/guide/{doc_id}", {
+        params: {
+          path: { destination_id: destinationId, doc_id: docId },
+          query: language ? { language } : undefined
+        }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as GuideEntryDetail;
+    },
     async getTrip(tripId: string): Promise<TripResponse> {
       const response = await client.GET("/api/trips/{trip_id}", {
         params: { path: { trip_id: tripId } }
@@ -319,6 +360,35 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as CompletedSlotsResponse;
+    },
+    async getTripReviews(tripId: string): Promise<TripReviews> {
+      const response = await client.GET("/api/trips/{trip_id}/reviews", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripReviews;
+    },
+    async getTripAlerts(tripId: string, status?: "open" | "resolved" | "dismissed"): Promise<TripAlerts> {
+      const response = await client.GET("/api/trips/{trip_id}/alerts", {
+        params: { path: { trip_id: tripId }, query: status ? { status } : undefined }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripAlerts;
+    },
+    async resolveTripAlert(tripId: string, tripAlertId: string, body: ResolveTripAlertRequest): Promise<TripAlert> {
+      const response = await client.POST("/api/trips/{trip_id}/alerts/{trip_alert_id}/resolve", {
+        params: { path: { trip_id: tripId, trip_alert_id: tripAlertId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripAlert;
+    },
+    async getTripSummary(tripId: string): Promise<TripSummary> {
+      const response = await client.GET("/api/trips/{trip_id}/summary", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripSummary;
     },
     async startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse> {
       const response = await client.POST("/api/trips/{trip_id}/itinerary/runs", {
@@ -408,6 +478,36 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as Message;
+    },
+    async createTripAssistantSession(tripId: string, body: TripAssistantSessionRequest = {}): Promise<AgentSession> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/assistant/sessions", {
+        params: { path: { trip_id: tripId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async listTripAssistantSessions(tripId: string): Promise<AgentSessionPage> {
+      const response = await client.GET("/api/trips/{trip_id}/assistant/sessions", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSessionPage;
+    },
+    async listTripAssistantMessages(tripId: string, agentSessionId: string, query?: ListTripAssistantMessagesQuery): Promise<MessagePage> {
+      const response = await client.GET("/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages", {
+        params: { path: { trip_id: tripId, agent_session_id: agentSessionId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as MessagePage;
+    },
+    async sendTripAssistantMessage(tripId: string, agentSessionId: string, body: TripAssistantMessageRequest): Promise<TripAssistantMessageResponse> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages", {
+        params: { path: { trip_id: tripId, agent_session_id: agentSessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripAssistantMessageResponse;
     }
   };
 }

@@ -127,6 +127,31 @@ test("maps unauthenticated profile and conversation requests to 401 unauthorized
     status: 401,
     message: "Authentication required"
   });
+
+  await expect(api.listGuideEntries?.("da-lat")).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+  await expect(api.getGuideEntry?.("da-lat", "da-lat:doc:market:vi", "vi")).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+  await expect(api.createTripAssistantSession?.("00000000-0000-4000-8000-000000000001")).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+  await expect(api.sendTripAssistantMessage?.(
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    { content: "Mưa thì đi đâu?", language: "vi" }
+  )).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
 });
 
 test("loads the real catalog and requires authentication for UC-01 writes", async () => {
