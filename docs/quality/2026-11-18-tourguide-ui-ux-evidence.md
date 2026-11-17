@@ -21,6 +21,7 @@ Plan: `docs/superpowers/plans/2026-11-18-tourguide-ui-ux-dictionary-backend-plan
 | Backend lint (`ruff check`) | Pass |
 | Backend types (`mypy --explicit-package-bases src`) | Pass — 222 files |
 | Focused backend suite | Pass — 60 tests |
+| Trip Assistant isolation integration | Test collected — 1 skipped by the repository provider-path guard |
 | Mobile lint | Pass |
 | Mobile typecheck | Pass |
 | Generated API drift | Pass — `bun run api:check-generated` |
@@ -28,7 +29,7 @@ Plan: `docs/superpowers/plans/2026-11-18-tourguide-ui-ux-dictionary-backend-plan
 | Mobile integration suite | Pass — 5 tests, 18 expectations |
 | Secret scan | Pass |
 
-The full `./scripts/run-ci.sh` legacy unit list was not reported as green: after the secret, format, lint and mypy gates passed, the long legacy list emitted an observed `F` and was manually interrupted after the user requested a faster completion. This is kept as a follow-up caveat rather than hidden behind a success claim.
+The full `./scripts/run-ci.sh` legacy unit list was not reported as green: after the secret, format, lint and mypy gates passed, the long legacy list emitted an observed `F` and was manually interrupted after the user requested a faster completion. The dedicated Trip Assistant isolation test is currently skipped by its own provider-path guard. These are kept as follow-up caveats rather than hidden behind a success claim.
 
 ## Visual smoke evidence
 
