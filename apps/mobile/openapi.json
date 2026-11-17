@@ -246,6 +246,18 @@
             "title": "Displayed Price Vnd",
             "type": "integer"
           },
+          "displayed_total_planned_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayed Total Planned Cost Vnd"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -2625,6 +2637,18 @@
             "title": "Displayed Price Vnd",
             "type": "integer"
           },
+          "displayed_total_planned_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayed Total Planned Cost Vnd"
+          },
           "hold_id": {
             "anyOf": [
               {
@@ -3739,6 +3763,22 @@
           "auth"
         ],
         "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "RefreshHoldRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hold_id"
+        ],
+        "title": "RefreshHoldRequest",
         "type": "object"
       },
       "RefreshTokenRequest": {
@@ -10344,6 +10384,104 @@
           }
         ],
         "summary": "Hold Booking",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/refresh-hold": {
+      "post": {
+        "operationId": "refresh_hold_api_trips__trip_id__booking_refresh_hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldBookingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh Hold",
         "tags": [
           "booking"
         ]

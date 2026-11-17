@@ -243,6 +243,12 @@ Ngày 14/11/2026 nhóm chốt cấu trúc một rule trong `ticket_prices` của
 
 `DestinationRegistry` lấy `ticket_price_vnd` từ cùng rule người lớn ở mục 1, nên tool `search_poi`/`get_poi` và planner nhìn thấy cùng một giá.
 
+## D-25 — Booking giả lập dùng trip state bền vững
+
+Ngày 17/11/2026 nhóm duyệt lưu hold, kết quả idempotency và tổng chi đã duyệt trong `trip_states.state_json`; `approval_records` tiếp tục là nguồn xác thực token một lần. Mọi thao tác ghi booking khóa hàng trip và cập nhật state cùng approval trong một giao dịch PostgreSQL, nên restart hoặc nhiều worker không làm mất hold/booking/retry. Không thêm bảng hoặc migration.
+
+Tổng chi dự kiến bằng `itinerary.validation.summary.total_cost_vnd` cộng giá các booking `confirmed`; giá lưu trú mock chưa nằm trong itinerary. `actual_spend_vnd` là chi tiêu thực tế độc lập, confirm/cancel booking không sửa trường này. Khi cấp approval confirm, client phải gửi tổng chi đã hiển thị; server kiểm tra và lưu tổng này, rồi so lại trước khi tiêu thụ approval. Giá đổi yêu cầu `POST /api/trips/{trip_id}/booking/refresh-hold`, xem báo giá/chính sách/tổng mới và cấp approval mới. Approval còn pending từ trước bản sửa này không có snapshot tổng chi nên phải cấp lại; kết quả retry của giao dịch cũ chưa từng lưu không thể khôi phục chính xác.
+
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
 - [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).

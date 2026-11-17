@@ -6,7 +6,6 @@ the human approval gate on mock booking.
 
 import unittest
 import uuid
-from dataclasses import replace as dc_replace
 from typing import Any
 
 import httpx
@@ -17,6 +16,7 @@ from src.modules.booking.booking_dto import (
     ConfirmBookingRequest,
     HoldBookingRequest,
     IssueApprovalRequest,
+    RefreshHoldRequest,
     SearchAvailabilityRequest,
 )
 from src.modules.booking.booking_service import BookingService
@@ -37,6 +37,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         "search_availability": SearchAvailabilityRequest,
         "hold_booking": HoldBookingRequest,
         "issue_approval": IssueApprovalRequest,
+        "refresh_hold": RefreshHoldRequest,
         "confirm_booking": ConfirmBookingRequest,
         "cancel_booking": CancelBookingRequest,
     }
@@ -116,6 +117,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                 "action": "confirm",
                 "hold_id": hold.hold_id,
                 "displayed_price_vnd": hold.price_vnd,
+                "displayed_total_planned_cost_vnd": hold.total_planned_cost_vnd,
                 "idempotency_key": f"approve-{uuid.uuid4().hex[:8]}",
             },
         )
@@ -198,10 +200,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             },
         )
 
-        # Changed price: issue approval at hold price, then simulate a price
-        # bump on the hold.  confirm_booking passes the new hold price as
-        # ``current_price_vnd`` into ``consume_approval`` which rejects the
-        # stale approval → 409.
+        # A catalog price change invalidates the old approval.
         fresh_approval = await self.service_call(
             "issue_approval",
             self.user_a,
@@ -210,13 +209,11 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                 "action": "confirm",
                 "hold_id": hold.hold_id,
                 "displayed_price_vnd": hold.price_vnd,
+                "displayed_total_planned_cost_vnd": hold.total_planned_cost_vnd,
                 "idempotency_key": "approve-price-test",
             },
         )
-        # Mutate the in-memory hold so confirm sees a different price.
-        raw_hold = mock_booking_gateway._holds[hold.hold_id]
-        bumped = dc_replace(raw_hold, price_vnd=raw_hold.price_vnd + 100_000)
-        mock_booking_gateway._holds[hold.hold_id] = bumped
+        mock_booking_gateway.set_price("da-lat", hold.price_vnd + 100_000)
         try:
             await self.assert_http_error(
                 409,
@@ -230,8 +227,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                 },
             )
         finally:
-            # Restore original hold for subsequent tests.
-            mock_booking_gateway._holds[hold.hold_id] = raw_hold
+            mock_booking_gateway.reset()
 
     async def test_confirm_with_matching_approval_persists_booking(self) -> None:
         trip = await self._create_trip(self.user_a, "da-lat")
@@ -277,6 +273,129 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                 "approval_id": approval.approval_id,
                 "idempotency_key": "replay",
             },
+        )
+
+    async def test_restart_restores_hold_booking_and_idempotent_results(self) -> None:
+        trip = await self._create_trip(self.user_a, "da-lat")
+        hold, approval = await self.full_confirm_flow(self.user_a, trip.trip_id)
+        mock_booking_gateway.reset()  # Simulates another worker or process restart.
+        hold_key = next(
+            h["idempotency_key"]
+            for h in (await self._stored_state(self.user_a, trip.trip_id)).booking_holds
+            if h["hold_id"] == hold.hold_id
+        )
+        repeated_hold = await self.service_call(
+            "hold_booking",
+            self.user_a,
+            trip.trip_id,
+            {"option_id": hold.option_id, "idempotency_key": hold_key},
+        )
+        self.assertEqual(repeated_hold.hold_id, hold.hold_id)
+        request = {
+            "hold_id": hold.hold_id,
+            "approval_id": approval.approval_id,
+            "idempotency_key": "restart-confirm",
+        }
+        confirmed = await self.service_call("confirm_booking", self.user_a, trip.trip_id, request)
+        mock_booking_gateway.reset()
+        self.assertEqual(
+            await self.service_call("confirm_booking", self.user_a, trip.trip_id, request),
+            confirmed,
+        )
+        cancel_approval = await self.service_call(
+            "issue_approval",
+            self.user_a,
+            trip.trip_id,
+            {
+                "action": "cancel",
+                "booking_id": confirmed.booking_id,
+                "displayed_price_vnd": confirmed.price_vnd,
+                "idempotency_key": "restart-cancel-approval",
+            },
+        )
+        cancel_request = {
+            "booking_id": confirmed.booking_id,
+            "approval_id": cancel_approval.approval_id,
+            "idempotency_key": "restart-cancel",
+        }
+        cancelled = await self.service_call(
+            "cancel_booking", self.user_a, trip.trip_id, cancel_request
+        )
+        mock_booking_gateway.reset()
+        self.assertEqual(
+            await self.service_call("cancel_booking", self.user_a, trip.trip_id, cancel_request),
+            cancelled,
+        )
+
+    async def test_approval_rejects_budget_total_changed_by_another_booking(self) -> None:
+        trip = await self._create_trip(self.user_a, "da-lat", budget_total=1_500_000)
+        first_hold, first_approval = await self.full_confirm_flow(self.user_a, trip.trip_id)
+        second_hold, second_approval = await self.full_confirm_flow(self.user_a, trip.trip_id)
+        await self.service_call(
+            "confirm_booking",
+            self.user_a,
+            trip.trip_id,
+            {
+                "hold_id": second_hold.hold_id,
+                "approval_id": second_approval.approval_id,
+                "idempotency_key": "second-confirm",
+            },
+        )
+        await self.assert_http_error(
+            409,
+            "confirm_booking",
+            self.user_a,
+            trip.trip_id,
+            {
+                "hold_id": first_hold.hold_id,
+                "approval_id": first_approval.approval_id,
+                "idempotency_key": "stale-total-confirm",
+            },
+        )
+
+    async def _stored_state(self, user_id: str, trip_id: uuid.UUID):
+        from src.api.dtos.trip_state import TripState
+        from src.modules.trip.trip_service import TripService
+
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            trip = await TripService(session).get_trip(user_id, trip_id)
+            return TripState.model_validate(trip.state_json)
+
+    async def test_itinerary_cost_is_included_and_actual_spend_is_preserved(self) -> None:
+        from src.modules.trip.trip_service import TripService
+
+        trip = await self._create_trip(self.user_a, "da-lat", budget_total=1_500_000)
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            state = await self._stored_state(self.user_a, trip.trip_id)
+            await TripService(session).update_trip_state(
+                self.user_a,
+                trip.trip_id,
+                expected_version=trip.version,
+                state_json=state.model_copy(
+                    update={
+                        "itinerary": {"validation": {"summary": {"total_cost_vnd": 1_000_000}}},
+                        "actual_spend_vnd": 123_000,
+                    }
+                ).model_dump(mode="json"),
+            )
+        hold, approval = await self.full_confirm_flow(self.user_a, trip.trip_id)
+        self.assertEqual(hold.total_planned_cost_vnd, 1_900_000)
+        self.assertTrue(hold.over_budget)
+        confirmed = await self.service_call(
+            "confirm_booking",
+            self.user_a,
+            trip.trip_id,
+            {
+                "hold_id": hold.hold_id,
+                "approval_id": approval.approval_id,
+                "idempotency_key": "itinerary-confirm",
+            },
+        )
+        self.assertEqual(confirmed.total_planned_cost_vnd, 1_900_000)
+        self.assertEqual(
+            (await self._stored_state(self.user_a, trip.trip_id)).actual_spend_vnd, 123_000
         )
 
     async def test_cross_user_confirm_is_rejected(self) -> None:
@@ -381,7 +500,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         # Gateway price changes to 1_100_000 VND
         mock_booking_gateway.set_price("da-lat", 1_100_000)
         try:
-            # Confirm with stale price fails with 409 and returns new price / budget impact
+            # Confirm with stale price fails and directs the client to refresh.
             err = await self.assert_http_error(
                 409,
                 "confirm_booking",
@@ -393,10 +512,18 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                     "idempotency_key": "stale-confirm",
                 },
             )
-            self.assertIn("Booking price changed", err.detail)
-            self.assertIn("1100000", err.detail)
+            self.assertIn("refresh-hold", err.detail)
 
-            # Re-confirmation flow: user issues approval at 1_100_000 and confirms
+            refreshed = await self.service_call(
+                "refresh_hold",
+                self.user_a,
+                trip.trip_id,
+                {"hold_id": hold.hold_id},
+            )
+            self.assertEqual(refreshed.price_vnd, 1_100_000)
+            self.assertEqual(refreshed.price_changed, "increased")
+            self.assertEqual(refreshed.total_planned_cost_vnd, 1_100_000)
+            # Re-confirmation flow: user sees the new quote and issues a new approval.
             new_approval = await self.service_call(
                 "issue_approval",
                 self.user_a,
@@ -405,6 +532,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                     "action": "confirm",
                     "hold_id": hold.hold_id,
                     "displayed_price_vnd": 1_100_000,
+                    "displayed_total_planned_cost_vnd": refreshed.total_planned_cost_vnd,
                     "idempotency_key": "re-approve-key",
                 },
             )
@@ -479,6 +607,7 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                     "action": "confirm",
                     "hold_id": hold_id,
                     "displayed_price_vnd": price,
+                    "displayed_total_planned_cost_vnd": hold.json()["total_planned_cost_vnd"],
                     "idempotency_key": "route-approve",
                 },
                 headers=headers,

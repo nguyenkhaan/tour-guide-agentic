@@ -59,7 +59,7 @@ Mọi lỗi HTTP trả cùng một cấu trúc:
 | `Itinerary` | `trip_id`, `destination_id`, `days[]`, `validation_status`, `violations[]` | Mỗi ngày có ngày và `slots[]`; mọi POI phải thuộc cùng địa điểm; lịch trình chưa qua validator vẫn phải ghi vi phạm |
 | `Slot` | `slot_id`, `poi_id`, `start`, `end`, `travel_minutes_from_prev`, `cost_vnd`, `cost_source`, `note` | Dùng múi giờ `Asia/Ho_Chi_Minh`; giá thiếu là `null` + nhãn chưa có giá; thời gian di chuyển là phút |
 | `ReviewReport` | `reviewer`, `verdict`, `findings[]` | `verdict` chỉ `approve/request_changes`; finding gồm `slot_ref`, `severity`, `rule`, `message`, `suggestion`; `slot_ref` phải tồn tại |
-| `TripState` | `trip_id`, `destination_id?`, `version`, `profile`, `itinerary`, `review_reports`, `completed_slot_ids`, `active_slot_id`, `bookings`, `actual_spend_vnd`, `pending_decision`, `checkpoint_at`, `compaction_summary?` | Owner lấy từ JWT, không nhận/trả `user_id`; `destination_id` có thể `null` khi `draft` (`ask_user`/`unsupported`) và không đổi sau khi chốt; version tăng khi commit thay đổi |
+| `TripState` | `trip_id`, `destination_id?`, `version`, `profile`, `itinerary`, `review_reports`, `completed_slot_ids`, `active_slot_id`, `bookings`, `booking_holds`, `booking_operations`, `booking_approvals`, `actual_spend_vnd`, `pending_decision`, `checkpoint_at`, `compaction_summary?` | Owner lấy từ JWT, không nhận/trả `user_id`; `destination_id` có thể `null` khi `draft` (`ask_user`/`unsupported`) và không đổi sau khi chốt; version tăng khi commit thay đổi |
 | `MemoryItem` | `memory_id`, `scope`, `destination_id?`, `kind`, `value`, `source`, `created_at`, `expires_at`, `sensitivity` | Owner lấy từ JWT, không nhận/trả `user_id`; `scope=destination` bắt buộc có địa điểm; sensitive cần consent; không có tọa độ chính xác |
 
 Mỗi kiểu trong bảng là một payload DTO, không phải domain model. Tên class thể hiện hướng dữ liệu, ví dụ `CreateTripRequest`, `TripProfileResponse`, `ItineraryResponse`, `MemoryItemResponse`; structured output nội bộ cũng dùng Pydantic DTO. Request/response không có `user_id`: FastAPI lấy owner từ JWT rồi chỉ gắn vào database model khi truy vấn hoặc lưu dữ liệu.
@@ -131,9 +131,9 @@ Envelope này dùng giữa workflow và tool, không thay thế envelope lỗi H
 
 ## Approval gate cho mock booking
 
-1. UI hiển thị `hold_id`, dịch vụ, giá VND hiện tại, chính sách hủy, tổng chi dự kiến và ngân sách còn lại. Nếu giá đổi hoặc vượt ngân sách, phải cảnh báo và yêu cầu xác nhận lại.
-2. Người dùng bấm xác nhận rõ ràng. Server phát `approval_id` ngắn hạn, một lần, gắn `user_id`, `trip_id`, `destination_id`, `hold_id` (khi `confirm`) hoặc `booking_id` (khi `cancel`), giá đã thấy (`displayed_price_vnd`) và hành động `confirm` hoặc `cancel`.
-3. Mock API chỉ nhận confirm/cancel khi approval còn hạn, cùng chủ sở hữu, đúng hành động và giá. Lặp cùng `idempotency_key` trả cùng kết quả; lặp với khóa khác sau khi approval đã dùng trả `conflict`.
+1. UI hiển thị `hold_id`, dịch vụ, giá VND hiện tại, chính sách hủy, tổng chi dự kiến (itinerary + booking confirmed + hold đang xét) và ngân sách còn lại. Nếu giá đổi, gọi `POST /api/trips/{trip_id}/booking/refresh-hold` với `hold_id` để lấy lại `HoldBookingResponse` có giá/chính sách/tổng mới; người dùng phải xem và duyệt lại. Nếu vượt ngân sách, hiển thị cảnh báo trước khi duyệt.
+2. Người dùng bấm xác nhận rõ ràng. Khi `confirm`, request approval phải có `displayed_price_vnd` và `displayed_total_planned_cost_vnd` đúng với báo giá đã hiển thị. Server phát `approval_id` ngắn hạn, một lần, gắn `user_id`, `trip_id`, `destination_id`, `hold_id` (khi `confirm`) hoặc `booking_id` (khi `cancel`), giá và tổng chi đã thấy.
+3. Mock API chỉ nhận confirm/cancel khi approval còn hạn, cùng chủ sở hữu, đúng hành động, giá và tổng chi hiện tại. Lặp cùng `idempotency_key` trả cùng kết quả đã lưu trong trip state sau restart hoặc qua worker khác; lặp với khóa khác sau khi approval đã dùng trả `conflict`.
 4. Không nhận thông tin thẻ, không gọi OTA/thanh toán thật. Phản hồi mock phải được gắn nhãn rõ ràng trong UI và trace.
 
 ## Skill contract

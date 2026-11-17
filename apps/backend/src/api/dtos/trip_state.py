@@ -58,6 +58,10 @@ class TripState(BaseModel):
     completed_slot_ids: list[str] = Field(default_factory=list)
     active_slot_id: str | None = None
     bookings: list[dict[str, Any]] = Field(default_factory=list)
+    # shortcut: receipts live until trip expiry, move them to a table if booking volume grows.
+    booking_holds: list[dict[str, Any]] = Field(default_factory=list)
+    booking_operations: list[dict[str, Any]] = Field(default_factory=list)
+    booking_approvals: dict[str, int] = Field(default_factory=dict)
     actual_spend_vnd: int | None = Field(default=None, ge=0)
     pending_decision: PendingDecision | None = None
     checkpoint_at: datetime | None = None

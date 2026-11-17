@@ -875,6 +875,7 @@ class TripService:
         idempotency_key: str,
         hold_id: str | None = None,
         booking_id: str | None = None,
+        commit: bool = True,
     ) -> ApprovalRecordModel:
         """Issue a single-use approval; repeating the same key returns the same record."""
         trip = await self.get_trip(user_id, trip_id)
@@ -932,7 +933,8 @@ class TripService:
                 )
             return existing
 
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
         return approval
 
     async def consume_approval(

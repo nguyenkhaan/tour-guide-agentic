@@ -25,7 +25,6 @@ from src.agentic.workflows.harness.contract import HarnessResult
 from src.agentic.workflows.harness.nodes.generate_result import create_generate_result_node
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
 from src.agentic.workflows.harness.nodes.prepare_facts import create_prepare_facts_node
-from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -147,20 +146,16 @@ def build_harness_workflow(
 
 @lru_cache(maxsize=1)
 def get_harness_resources() -> HarnessResources:
-    from src.modules.booking.booking_service import BookingService
-
     destinations = DestinationRegistry()
     http = ProviderHttpClient()
     skills = SkillRegistry()
     skills.check_all()
-    booking_service = BookingService(gateway=mock_booking_gateway)
     return HarnessResources(
         tools=AgentToolRegistry(
             destinations,
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
             travel=TravelTimeTool(destinations, http),
-            booking=BookingToolSet(booking_service),
         ),
         skills=skills,
     )
@@ -173,7 +168,10 @@ def create_harness_workflow(
 ) -> HarnessWorkflow:
     resources = get_harness_resources()
     runtime = create_agent_runtime(context=context, session=session)
-    return build_harness_workflow(runtime, resources.tools, resources.skills)
+    from src.modules.booking.booking_service import BookingService
+
+    tools = resources.tools.with_booking(BookingToolSet(BookingService(session), context))
+    return build_harness_workflow(runtime, tools, resources.skills)
 
 
 ## Kết quả: trả HarnessWorkflow LangGraph request-scoped với dependency dùng chung an toàn.

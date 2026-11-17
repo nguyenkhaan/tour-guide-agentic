@@ -34,7 +34,7 @@ Mỗi năng lực được mobile sử dụng phải có endpoint FastAPI thật
 4. Trong chuyến đi, người dùng hỏi về POI và nhận câu trả lời đúng ngôn ngữ, có trích dẫn hợp lệ hoặc lời báo kho chưa có thông tin.
 5. Khi gặp sự cố, agent giữ state, đưa 1–3 phương án; chỉ cập nhật sau khi người dùng chọn và vẫn tiếp tục được sau ngắt phiên.
 6. Người dùng xem/sửa/xóa sở thích đã lưu. Dữ liệu nhạy cảm chỉ được lưu sau khi đồng ý.
-7. Nếu dùng mock booking, bước xác nhận cuối cùng chỉ chạy với `approval_id` hợp lệ, kèm giá, chính sách hủy và ngân sách còn lại.
+7. Nếu dùng mock booking, bước xác nhận cuối cùng chỉ chạy với `approval_id` hợp lệ, kèm giá, chính sách hủy, tổng chi dự kiến gồm itinerary và booking đã xác nhận, và ngân sách còn lại. Giá hoặc tổng chi đổi phải xem báo giá mới và duyệt lại; booking không ghi đè chi tiêu thực tế.
 
 ### 3.1. Hồ sơ và vòng đời lịch trình
 

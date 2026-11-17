@@ -1,4 +1,7 @@
-"""Deterministic in-process booking mock used by the HTTP booking service."""
+"""Deterministic in-process price fixture and standalone gateway for offline tests.
+
+The authenticated booking service persists holds, bookings and retries in trip_states.
+"""
 
 import uuid
 from dataclasses import dataclass

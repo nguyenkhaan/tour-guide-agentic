@@ -16,6 +16,7 @@ from src.modules.booking.booking_dto import (
     HoldBookingRequest,
     HoldBookingResponse,
     IssueApprovalRequest,
+    RefreshHoldRequest,
     SearchAvailabilityRequest,
     SearchAvailabilityResponse,
 )
@@ -60,6 +61,20 @@ async def hold_booking(
     service: BookingServiceDep,
 ) -> HoldBookingResponse:
     return await service.hold_booking(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/refresh-hold",
+    response_model=HoldBookingResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def refresh_hold(
+    trip_id: UUID,
+    payload: RefreshHoldRequest,
+    current_user: CurrentUser,
+    service: BookingServiceDep,
+) -> HoldBookingResponse:
+    return await service.refresh_hold(current_user.user_id, trip_id, payload)
 
 
 @router.post(

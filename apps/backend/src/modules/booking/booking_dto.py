@@ -67,6 +67,7 @@ class IssueApprovalRequest(BaseModel):
     hold_id: str | None = Field(default=None, min_length=1, max_length=128)
     booking_id: str | None = Field(default=None, min_length=1, max_length=128)
     displayed_price_vnd: int = Field(ge=0)
+    displayed_total_planned_cost_vnd: int | None = Field(default=None, ge=0)
     idempotency_key: str = Field(min_length=1, max_length=128)
 
 
@@ -81,7 +82,14 @@ class ApprovalResponse(BaseModel):
     hold_id: str | None
     booking_id: str | None
     displayed_price_vnd: int = Field(ge=0)
+    displayed_total_planned_cost_vnd: int | None = Field(default=None, ge=0)
     expires_at: datetime
+
+
+class RefreshHoldRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hold_id: str = Field(min_length=1, max_length=128)
 
 
 class ConfirmBookingRequest(BaseModel):

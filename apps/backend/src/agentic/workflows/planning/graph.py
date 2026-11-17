@@ -41,7 +41,6 @@ from src.api.dtos.itinerary import (
     SlotDTO,
 )
 from src.api.dtos.trip_profile import TripProfile
-from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.services.destination_registry import DestinationRegistry
 
 _progress_callback_var: ContextVar[ProgressCallback | None] = ContextVar(
@@ -257,13 +256,10 @@ def build_planner_agent(
 
 @lru_cache(maxsize=1)
 def get_planner_resources() -> PlannerResources:
-    from src.modules.booking.booking_service import BookingService
-
     destinations = DestinationRegistry()
     http = ProviderHttpClient()
     skills = SkillRegistry()
     skills.check_all()
-    booking_service = BookingService(gateway=mock_booking_gateway)
     return PlannerResources(
         destinations=destinations,
         tools=AgentToolRegistry(
@@ -271,7 +267,6 @@ def get_planner_resources() -> PlannerResources:
             PoiSearchTool(destinations),
             WeatherForecastTool(destinations, http),
             travel=TravelTimeTool(destinations, http),
-            booking=BookingToolSet(booking_service),
         ),
         skills=skills,
     )
