@@ -14,6 +14,7 @@ from src.core.setting import get_settings
 from src.modules.auth.auth_router import router as auth_router
 from src.modules.community.community_router import router as community_router
 from src.modules.conversation.conversation_router import router as conversation_router
+from src.modules.guide.guide_router import router as guide_router
 from src.modules.media.media_router import router as media_router
 from src.modules.mocks.mock_router import router as mock_router
 from src.modules.narration.narration_router import router as narration_router
@@ -102,5 +103,6 @@ app.include_router(mock_router)
 app.include_router(trip_profile_router)
 app.include_router(trip_router)
 app.include_router(narration_router)
+app.include_router(guide_router)
 app.include_router(community_router)
 app.include_router(operations_router)
