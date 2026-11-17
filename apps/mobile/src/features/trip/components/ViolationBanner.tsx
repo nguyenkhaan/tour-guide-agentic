@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AlertCircle, AlertTriangle, ChevronDown, ShieldAlert } from "lucide-react-native";
 import type { ValidationStatus, ViolationContract } from "../models/itineraryContracts";
+import { tokens } from "../../../theme/tokens";
 
 export interface ViolationBannerProps {
   violations: ViolationContract[];
@@ -63,7 +64,7 @@ export function ViolationBanner({
       {/* 4-Round Exhaustion Notice */}
       {isExhausted && (
         <View style={styles.exhaustedNotice}>
-          <ShieldAlert size={20} color="#DC2626" />
+          <ShieldAlert size={20} color={tokens.color.dangerStrong} />
           <Text style={styles.exhaustedNoticeText}>
             Đã chạy tối đa 4 vòng tối ưu — Hiển thị phương án tốt nhất kèm vi phạm còn lại
           </Text>
@@ -84,9 +85,9 @@ export function ViolationBanner({
         testID="violation-banner-toggle"
       >
         {hasErrors ? (
-          <AlertCircle size={20} color="#DC2626" />
+          <AlertCircle size={20} color={tokens.color.dangerStrong} />
         ) : (
-          <AlertTriangle size={20} color="#D97706" />
+          <AlertTriangle size={20} color={tokens.color.warningStrong} />
         )}
         <Text style={[styles.headerTitle, hasErrors ? styles.errorTitle : styles.warningTitle]}>
           {hasErrors
@@ -97,7 +98,7 @@ export function ViolationBanner({
           <Text style={styles.roundsBadge}>Vòng AI: {plannerRoundsUsed}/4</Text>
         ) : null}
         <View style={[styles.chevronWrap, expanded && styles.chevronWrapExpanded]}>
-          <ChevronDown size={18} color="#4B5563" />
+          <ChevronDown size={18} color={tokens.color.textSecondary} />
         </View>
       </Pressable>
 
@@ -160,40 +161,40 @@ export function ViolationBanner({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     gap: 10,
-    shadowColor: "#000000",
+    shadowColor: tokens.color.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2
   },
   errorBorder: {
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FFF5F5"
+    borderColor: tokens.color.dangerBorder,
+    backgroundColor: tokens.color.dangerSurfacePale
   },
   warningBorder: {
-    borderColor: "#FDE68A",
-    backgroundColor: "#FFFDF5"
+    borderColor: tokens.color.warningBorderSoft,
+    backgroundColor: tokens.color.warningSurfacePale
   },
   exhaustedNotice: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: tokens.color.dangerSurfaceStrong,
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: "#FCA5A5"
+    borderColor: tokens.color.dangerBorder
   },
   exhaustedNoticeText: {
     flex: 1,
     fontSize: 12,
     fontWeight: "700",
-    color: "#991B1B",
+    color: tokens.color.dangerDark,
     lineHeight: 18
   },
   headerToggle: {
@@ -208,16 +209,16 @@ const styles = StyleSheet.create({
     fontWeight: "700"
   },
   errorTitle: {
-    color: "#991B1B"
+    color: tokens.color.dangerDark
   },
   warningTitle: {
-    color: "#B45309"
+    color: tokens.color.warningText
   },
   roundsBadge: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#687087",
-    backgroundColor: "#F2F4FC",
+    color: tokens.color.muted,
+    backgroundColor: tokens.color.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12
@@ -232,12 +233,12 @@ const styles = StyleSheet.create({
     gap: 10
   },
   violationItem: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 10,
     padding: 10,
     gap: 6,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: tokens.color.borderLight
   },
   badgeRow: {
     flexDirection: "row",
@@ -250,47 +251,47 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   errorBadge: {
-    backgroundColor: "#FEE2E2"
+    backgroundColor: tokens.color.dangerSurfaceStrong
   },
   warningBadge: {
-    backgroundColor: "#FEF3C7"
+    backgroundColor: tokens.color.warningSurfaceDeep
   },
   severityBadgeText: {
     fontSize: 10,
     fontWeight: "800"
   },
   errorBadgeText: {
-    color: "#DC2626"
+    color: tokens.color.dangerStrong
   },
   warningBadgeText: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   ruleNameText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#1F2937"
+    color: tokens.color.textDark
   },
   messageText: {
     fontSize: 13,
-    color: "#374151",
+    color: tokens.color.textGray,
     lineHeight: 18
   },
   suggestionRow: {
     flexDirection: "row",
     gap: 4,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     padding: 6,
     borderRadius: 6
   },
   suggestionLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   suggestionText: {
     flex: 1,
     fontSize: 11,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     lineHeight: 16
   },
   jumpSlotBtn: {
@@ -298,11 +299,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 6,
-    backgroundColor: "#EEF2FF"
+    backgroundColor: tokens.color.primarySoft
   },
   jumpSlotBtnText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#3F52B4"
+    color: tokens.color.indigoText
   }
 });

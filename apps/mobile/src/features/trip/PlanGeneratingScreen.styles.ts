@@ -102,8 +102,8 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.danger
   },
   destinationCard: {
-    backgroundColor: "#F0F4FF",
-    borderColor: "#D9E2FF",
+    backgroundColor: tokens.color.infoSurface,
+    borderColor: tokens.color.infoBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     gap: 4,
@@ -115,7 +115,7 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   destinationTip: {
-    color: "#334155",
+    color: tokens.color.infoText,
     fontSize: 12,
     lineHeight: 18
   }

@@ -34,7 +34,7 @@
 - Task 2: complete (commit be86ee7; tests: `uv run --locked python -m unittest tests.test_guide_service tests.test_guide_router -v` → 10 passed; format/lint passed)
 - Task 3: complete (focused tests: `tests.test_trip_assistant`, `tests.test_conversation_api`, `tests.test_models`, `tests.test_poi_images_migration` → 32 passed; format/lint passed; OpenAPI route smoke check passed)
 - Task 4: complete (OpenAPI regenerated; wrapper tests 28 passed; `bun run api:check-generated`, `bun run typecheck`, and `bun run lint` passed)
-- Task 5: not started
+- Task 5: complete (semantic tokens and shared primitives added; focused Jest 4 passed; lint/typecheck passed; native source has no hard-coded hex outside token/vendor/map asset files)
 - Task 6: not started
 - Task 7: not started
 - Task 8: not started

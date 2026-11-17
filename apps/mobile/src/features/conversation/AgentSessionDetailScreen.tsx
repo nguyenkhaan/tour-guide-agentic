@@ -8,6 +8,7 @@ import type { Message } from "../../api/client/tourGuideApi";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
+import { tokens } from "../../theme/tokens";
 import { TextField } from "../../components/FormControls";
 import type { RootStackParamList } from "../../navigation/types";
 import { useAuth } from "../auth/AuthContext";
@@ -62,7 +63,7 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
     <AppScreen>
       <View style={styles.header}>
         <Pressable accessibilityLabel="Quay lại hội thoại" accessibilityRole="button" onPress={() => navigation.goBack()}>
-          <ChevronLeft color="#171B30" size={26} />
+          <ChevronLeft color={tokens.color.text} size={26} />
         </Pressable>
         <Text numberOfLines={1} style={styles.title}>{title}</Text>
         <View style={styles.spacer} />

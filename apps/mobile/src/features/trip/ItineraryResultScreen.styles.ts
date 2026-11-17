@@ -4,15 +4,15 @@ import { tokens } from "../../theme/tokens";
 export const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#F7F7FA"
+    backgroundColor: tokens.color.surfaceAlt
   },
   topNav: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#E5E7EB",
+    borderBottomColor: tokens.color.borderLight,
     gap: 10
   },
   navHeaderRow: {
@@ -27,7 +27,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   navTitles: {
     flex: 1,
@@ -62,11 +62,11 @@ export const styles = StyleSheet.create({
   destinationTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   dateSubtitle: {
     fontSize: 12,
-    color: "#687087",
+    color: tokens.color.muted,
     marginTop: 1
   },
   scrollBody: {
@@ -99,7 +99,7 @@ export const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   addSlotDayButton: {
     minHeight: 44,
@@ -156,23 +156,23 @@ export const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: "#B22459"
+    backgroundColor: tokens.color.accentStrong
   },
   timelineRailLine: {
     flex: 1,
     width: 2,
-    backgroundColor: "#D9DDEC",
+    backgroundColor: tokens.color.border,
     marginTop: 4
   },
   timelineCardWrapper: {
     flex: 1
   },
   dayOverviewCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     gap: 6
   },
   dayOverviewTitleRow: {
@@ -183,7 +183,7 @@ export const styles = StyleSheet.create({
   dayThemeText: {
     fontSize: 14,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   dayMetricsRow: {
     flexDirection: "row",
@@ -193,7 +193,7 @@ export const styles = StyleSheet.create({
   },
   dayMetricItem: {
     fontSize: 12,
-    color: "#687087"
+    color: tokens.color.muted
   },
   slotsList: {
     gap: 8
@@ -206,8 +206,8 @@ export const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FEF2F2",
+    borderColor: tokens.color.dangerBorder,
+    backgroundColor: tokens.color.dangerSurface,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
@@ -216,7 +216,7 @@ export const styles = StyleSheet.create({
   deletePlanButtonText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#DC2626"
+    color: tokens.color.dangerStrong
   },
   confirmModalOverlay: {
     flex: 1,
@@ -240,7 +240,7 @@ export const styles = StyleSheet.create({
   confirmModalCard: {
     width: "100%",
     maxWidth: 400,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 20,
     padding: 20,
     gap: 12,
@@ -250,24 +250,24 @@ export const styles = StyleSheet.create({
   confirmModalTitle: {
     fontSize: 17,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   confirmModalMessage: {
     fontSize: 14,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     lineHeight: 20
   },
   deleteErrorBanner: {
-    backgroundColor: "#FEF2F2",
+    backgroundColor: tokens.color.dangerSurface,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: tokens.color.dangerBorder,
     borderRadius: 10,
     padding: 10
   },
   deleteErrorText: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#DC2626",
+    color: tokens.color.dangerStrong,
     lineHeight: 18
   },
   confirmModalActions: {
@@ -280,8 +280,8 @@ export const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    backgroundColor: "#FFFFFF",
+    borderColor: tokens.color.borderStrong,
+    backgroundColor: tokens.color.white,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12
@@ -289,13 +289,13 @@ export const styles = StyleSheet.create({
   confirmCancelBtnText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#374151"
+    color: tokens.color.textGray
   },
   confirmDeleteBtn: {
     flex: 1,
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: "#DC2626",
+    backgroundColor: tokens.color.dangerStrong,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12
@@ -306,7 +306,7 @@ export const styles = StyleSheet.create({
   confirmDeleteBtnText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#FFFFFF"
+    color: tokens.color.white
   },
   emptyWrapper: {
     flex: 1,

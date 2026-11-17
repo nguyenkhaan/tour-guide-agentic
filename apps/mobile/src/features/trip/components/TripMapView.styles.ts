@@ -3,16 +3,16 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#F7F7FA",
+    backgroundColor: tokens.color.surfaceAlt,
     gap: 10
   },
   inlineContainer: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 18,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
-    shadowColor: "#111527",
+    borderColor: tokens.color.border,
+    shadowColor: tokens.color.textStrong,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -27,7 +27,7 @@ export const styles = StyleSheet.create({
   },
   layerToggleRow: {
     flexDirection: "row",
-    backgroundColor: "#EEF0F6",
+    backgroundColor: tokens.color.surfaceMuted,
     borderRadius: 10,
     padding: 3,
     gap: 2
@@ -41,7 +41,7 @@ export const styles = StyleSheet.create({
     alignItems: "center"
   },
   activeLayerChip: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
@@ -51,7 +51,7 @@ export const styles = StyleSheet.create({
   layerChipText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   activeLayerChipText: {
     color: tokens.color.primary,
@@ -67,9 +67,9 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
-    borderColor: "#C7D2FE"
+    borderColor: tokens.color.borderIndigo
   },
   layerPickerBtnText: {
     fontSize: 12,
@@ -81,8 +81,8 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#E6EFF9"
+    borderColor: tokens.color.borderSlate,
+    backgroundColor: tokens.color.mapSurface
   },
   floatingControlsCol: {
     position: "absolute",
@@ -99,18 +99,18 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "rgba(255, 255, 255, 0.96)",
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#111527",
+    shadowColor: tokens.color.textStrong,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.14,
     shadowRadius: 4,
     elevation: 4
   },
   expandFloatingBtn: {
-    borderColor: "#C7D2FE",
-    backgroundColor: "#F5F7FF"
+    borderColor: tokens.color.borderIndigo,
+    backgroundColor: tokens.color.surfaceCool
   },
   pinStripContainer: {
     flexDirection: "row",
@@ -124,37 +124,37 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: tokens.color.surfaceCloud,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     paddingHorizontal: 8,
     paddingVertical: 6
   },
   activePinChip: {
-    backgroundColor: "#FDF2F8",
-    borderColor: "#B22459"
+    backgroundColor: tokens.color.surfacePink,
+    borderColor: tokens.color.accentStrong
   },
   errorPinChip: {
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FEF2F2"
+    borderColor: tokens.color.dangerBorder,
+    backgroundColor: tokens.color.dangerSurface
   },
   pinCircle: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: "#3F52B4",
+    backgroundColor: tokens.color.indigoText,
     alignItems: "center",
     justifyContent: "center"
   },
   selectedPinCircle: {
-    backgroundColor: "#B22459"
+    backgroundColor: tokens.color.accentStrong
   },
   errorPinCircle: {
-    backgroundColor: "#DC2626"
+    backgroundColor: tokens.color.dangerStrong
   },
   pinNumber: {
-    color: "#FFFFFF",
+    color: tokens.color.white,
     fontSize: 12,
     fontWeight: "800"
   },
@@ -163,10 +163,10 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: tokens.color.surfaceCloud,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     paddingHorizontal: 12,
     paddingVertical: 8
   },
@@ -177,11 +177,11 @@ export const styles = StyleSheet.create({
   inlineSelectedTitle: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#171B30"
+    color: tokens.color.text
   },
   inlineSelectedSub: {
     fontSize: 11,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   inlineChipDetailBtn: {
     minHeight: 44,
@@ -190,7 +190,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: "#EEF2FF"
+    backgroundColor: tokens.color.primarySoft
   },
   inlineChipDetailText: {
     fontSize: 12,
@@ -198,11 +198,11 @@ export const styles = StyleSheet.create({
     color: tokens.color.primary
   },
   selectedCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     gap: 6
   },
   selectedCardHeader: {
@@ -212,13 +212,13 @@ export const styles = StyleSheet.create({
     gap: 8
   },
   selectedOrderBadge: {
-    backgroundColor: "#B22459",
+    backgroundColor: tokens.color.accentStrong,
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 2
   },
   selectedOrderText: {
-    color: "#FFFFFF",
+    color: tokens.color.white,
     fontSize: 11,
     fontWeight: "800"
   },
@@ -226,10 +226,10 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   selectedCategoryBadge: {
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6
@@ -252,10 +252,10 @@ export const styles = StyleSheet.create({
   },
   selectedMetaText: {
     fontSize: 12,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   unverifiedText: {
-    color: "#D97706",
+    color: tokens.color.warningStrong,
     fontWeight: "600"
   },
   detailActionBtn: {
@@ -264,7 +264,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 10,
     paddingVertical: 10,
     marginTop: 2
@@ -275,15 +275,15 @@ export const styles = StyleSheet.create({
     color: tokens.color.primary
   },
   unverifiedBanner: {
-    backgroundColor: "#FEF3C7",
-    borderColor: "#FCD34D",
+    backgroundColor: tokens.color.warningSurfaceDeep,
+    borderColor: tokens.color.warningBorderSoft,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8
   },
   unverifiedBannerText: {
-    color: "#92400E",
+    color: tokens.color.brownDark,
     fontSize: 12,
     lineHeight: 16
   },
@@ -303,7 +303,7 @@ export const styles = StyleSheet.create({
   layerSheet: {
     width: "100%",
     maxHeight: "80%",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingHorizontal: 20,
@@ -321,7 +321,7 @@ export const styles = StyleSheet.create({
   layerSheetTitle: {
     fontSize: 17,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   layerCloseBtn: {
     minWidth: 44,
@@ -329,7 +329,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   layerOptionBtn: {
     minHeight: 54,
@@ -341,11 +341,11 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#FFFFFF"
+    borderColor: tokens.color.borderLight,
+    backgroundColor: tokens.color.white
   },
   layerOptionBtnActive: {
-    backgroundColor: "#EEF2FF",
+    backgroundColor: tokens.color.primarySoft,
     borderColor: tokens.color.primary
   },
   layerOptionDisabled: {
@@ -358,20 +358,20 @@ export const styles = StyleSheet.create({
   layerOptionTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   layerOptionTitleActive: {
     color: tokens.color.primary
   },
   layerOptionDesc: {
     fontSize: 12,
-    color: "#687087"
+    color: tokens.color.muted
   },
   fullscreenOverlay: {
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     paddingHorizontal: 10,
     paddingVertical: 14,
     justifyContent: "center",
@@ -382,7 +382,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 16,
     padding: 12,
     gap: 10
@@ -397,7 +397,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   fullscreenHeaderActions: {
     flexDirection: "row",
@@ -408,7 +408,7 @@ export const styles = StyleSheet.create({
     minWidth: 44,
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     alignItems: "center",
     justifyContent: "center"
   },

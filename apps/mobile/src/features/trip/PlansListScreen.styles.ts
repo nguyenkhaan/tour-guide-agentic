@@ -195,7 +195,7 @@ export const styles = StyleSheet.create({
     overflow: "hidden"
   },
   cardSelected: {
-    backgroundColor: "#FFF5F8",
+    backgroundColor: tokens.color.surfacePink,
     borderColor: tokens.color.primary
   },
   cardMainPress: {
@@ -236,13 +236,13 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   statusBadge: {
-    backgroundColor: "#FFF4E5",
+    backgroundColor: tokens.color.warningSurface,
     borderRadius: tokens.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 4
   },
   statusText: {
-    color: "#B45309",
+    color: tokens.color.warningText,
     fontSize: 12,
     fontWeight: "700"
   },
@@ -353,8 +353,8 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   errorBanner: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FCA5A5",
+    backgroundColor: tokens.color.dangerSurface,
+    borderColor: tokens.color.dangerBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     padding: tokens.spacing.sm

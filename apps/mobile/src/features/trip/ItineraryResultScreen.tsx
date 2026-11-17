@@ -931,7 +931,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             onPress={() => navigation.navigate("TripProfileSummary")}
             style={styles.backButton}
           >
-            <ArrowLeft color="#111527" size={20} />
+            <ArrowLeft color={tokens.color.textStrong} size={20} />
           </Pressable>
 
           <View style={styles.navTitles}>

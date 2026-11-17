@@ -2,6 +2,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 
 import { tokens } from "../theme/tokens";
 import { AppButton } from "./AppButton";
+export { EmptyState } from "./EmptyState";
 import { styles } from "./AsyncState.styles";
 
 type RetryStateProps = {
@@ -19,10 +20,6 @@ export function ScreenLoader({ label = "Đang tải…" }: { label?: string }) {
     </View>
   );
 }
-export function EmptyState({ title, message, actionLabel, onRetry }: RetryStateProps) {
-  return <StateCard title={title} message={message} actionLabel={actionLabel} onRetry={onRetry} />;
-}
-
 export function RetryState({ title, message, actionLabel = "Thử lại", onRetry }: RetryStateProps) {
   return <StateCard title={title} message={message} actionLabel={actionLabel} onRetry={onRetry} />;
 }

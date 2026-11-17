@@ -59,9 +59,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
-    borderColor: "#D1D3DB",
+    borderColor: tokens.color.borderStrong,
     justifyContent: "center",
     alignItems: "center"
   },
@@ -77,10 +77,10 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   activeTabText: {
-    color: "#FFFFFF",
+    color: tokens.color.white,
     fontWeight: "700"
   }
 });

@@ -81,8 +81,8 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between"
   },
   errorBanner: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FCA5A5",
+    backgroundColor: tokens.color.dangerSurface,
+    borderColor: tokens.color.dangerBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     padding: tokens.spacing.sm
@@ -153,8 +153,8 @@ export const styles = StyleSheet.create({
     lineHeight: 20
   },
   successBanner: {
-    backgroundColor: "#E4FAF0",
-    borderColor: "#86EFAC",
+    backgroundColor: tokens.color.successSurface,
+    borderColor: tokens.color.successBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     padding: tokens.spacing.sm
