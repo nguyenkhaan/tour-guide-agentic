@@ -42,8 +42,8 @@ it("loads both destinations, filters without Vietnamese diacritics, and opens de
 
   expect(await screen.findByTestId("guide-card-da-lat-cafe-1")).toBeTruthy();
   expect(screen.getByTestId("guide-card-nha-trang-cafe-1")).toBeTruthy();
-  expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "vi", kind: "poi", limit: 100 });
-  expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "vi", kind: "poi", limit: 100 });
+  expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "vi", kind: "poi", limit: 50 });
+  expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "vi", kind: "poi", limit: 50 });
 
   fireEvent.changeText(screen.getByLabelText("Tìm địa điểm"), "datanla");
   expect(screen.getByTestId("guide-card-da-lat-cafe-1")).toBeTruthy();
@@ -64,6 +64,6 @@ it("requests English content from both destinations when the language toggle is 
   renderGuide({ listGuideEntries });
   expect(await screen.findByTestId("guide-card-da-lat-cafe-1")).toBeTruthy();
   fireEvent.press(screen.getByTestId("guide-language-toggle"));
-  await waitFor(() => expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "en", kind: "poi", limit: 100 }));
-  expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "en", kind: "poi", limit: 100 });
+  await waitFor(() => expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "en", kind: "poi", limit: 50 }));
+  expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "en", kind: "poi", limit: 50 });
 });

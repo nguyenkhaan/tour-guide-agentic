@@ -52,8 +52,8 @@ export function GuideListScreen({ navigation }: Props) {
     setState("loading");
     setPartial(false);
     void Promise.allSettled([
-      api.listGuideEntries("da-lat", { language, kind: "poi", limit: 100 }),
-      api.listGuideEntries("nha-trang", { language, kind: "poi", limit: 100 })
+      api.listGuideEntries("da-lat", { language, kind: "poi", limit: 50 }),
+      api.listGuideEntries("nha-trang", { language, kind: "poi", limit: 50 })
     ]).then((results) => {
       if (!active) return;
       const successful = results.filter((result): result is PromiseFulfilledResult<GuideListResponse> => result.status === "fulfilled");

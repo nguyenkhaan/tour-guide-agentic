@@ -38,5 +38,5 @@
 - Task 6: complete (commit d925980; central five-tab navigation, Guide list/detail for Đà Lạt + Nha Trang, language/search/filter/gallery/narration states; focused Jest 12 passed; lint/typecheck passed)
 - Task 7: complete (commit 08766b2; Home/itinerary/status/conversation UX, completed-slot API wiring; focused Jest 91 passed across Task 7 suites; lint/typecheck/secret scan passed)
 - Task 8: complete (commit 1995e72; plan-stack TripAssistant, session reuse/new session, trip context, itinerary entry points; focused Jest 62 passed; lint/typecheck passed)
-- Task 9: complete (registry for all 27 items, truthful API/Demo/hidden classification, Profile catalog, coverage/documentation tests; focused Jest 4 passed; lint/typecheck passed; secret scan pending Task 10)
-- Task 10: not started
+- Task 9: complete (registry for all 27 items, truthful API/Demo/hidden classification, Profile catalog, coverage/documentation tests; focused Jest 5 passed; lint/typecheck passed)
+- Task 10: complete with caveat (backend format/lint/mypy + focused 60 tests passed; mobile lint/typecheck/API drift + Jest 321 tests + integration 5 tests passed; secret scan passed; native visual smoke evidence captured; full legacy `run-ci.sh` was manually interrupted after an observed `F` and is documented in `docs/quality/2026-11-18-tourguide-ui-ux-evidence.md`)
