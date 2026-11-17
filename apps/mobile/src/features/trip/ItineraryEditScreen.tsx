@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ChevronRight, Clock, FileText, MapPin, Sparkles, Trash2 } from "lucide-react-native";
+import { Bot, ChevronRight, Clock, FileText, MapPin, Sparkles, Trash2 } from "lucide-react-native";
 
 import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import type {
@@ -472,7 +472,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         <Text style={styles.navTitle}>
           {mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh điểm dừng"}
         </Text>
-        <View style={styles.headerSpacer} />
+        {tripId ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} style={styles.assistantHeaderButton} testID="edit-trip-assistant-entry"><Bot color={tokens.color.primary} size={17} /></Pressable> : <View style={styles.headerSpacer} />}
       </View>
 
       <View style={styles.content}>

@@ -8,6 +8,7 @@ import { AuthNavigator } from "./src/features/auth/AuthNavigator";
 import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
 import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessionDetailScreen";
+import { TripAssistantScreen } from "./src/features/conversation/TripAssistantScreen";
 import { GuideDetailScreen } from "./src/features/guide/GuideDetailScreen";
 import { GuideListScreen } from "./src/features/guide/GuideListScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
@@ -83,6 +84,7 @@ function PlanStack() {
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
         <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
         <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
+        <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
       </Stack.Navigator>
   );
 }

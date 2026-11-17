@@ -10,6 +10,7 @@ export type RootStackParamList = {
     docId: string;
     language?: "vi" | "en";
   };
+  TripAssistant: { tripId: string; destinationId: string };
   PlansList:
     | {
         openCreate?: boolean;

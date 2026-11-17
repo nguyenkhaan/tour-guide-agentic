@@ -218,6 +218,25 @@ export const styles = StyleSheet.create({
     fontWeight: "700",
     color: tokens.color.dangerStrong
   },
+  assistantFab: {
+    alignItems: "center",
+    alignSelf: "flex-end",
+    backgroundColor: tokens.color.primary,
+    borderRadius: tokens.radius.pill,
+    bottom: 82,
+    elevation: 4,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    position: "absolute",
+    right: 16,
+    shadowColor: tokens.color.shadow,
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    zIndex: 20
+  },
+  assistantFabText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
   confirmModalOverlay: {
     flex: 1,
     width: "100%",

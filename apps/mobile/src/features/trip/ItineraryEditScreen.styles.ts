@@ -10,6 +10,7 @@ export const styles = StyleSheet.create({
     marginTop: -tokens.spacing.sm
   },
   headerSpacer: { width: tokens.size.touchTarget },
+  assistantHeaderButton: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, height: 44, justifyContent: "center", width: 44 },
   navTitle: {
     color: tokens.color.text,
     flex: 1,

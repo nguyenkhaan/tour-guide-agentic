@@ -9,7 +9,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Pencil, Plus } from "lucide-react-native";
+import { ArrowLeft, Bot, Pencil, Plus } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../api/client/errors";
@@ -1155,6 +1155,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           </View>
         </Modal>
       ) : null}
+
+      {tripId && !selectedScenario ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} style={styles.assistantFab} testID="trip-assistant-entry"><Bot color={tokens.color.white} size={18} /><Text style={styles.assistantFabText}>Hỏi AI</Text></Pressable> : null}
 
       {/* Bottom Navigator */}
       <BottomNavigator
