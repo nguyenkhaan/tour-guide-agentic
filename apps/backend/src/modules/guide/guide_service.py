@@ -1,9 +1,11 @@
 import re
 import unicodedata
 from datetime import date
+from typing import cast
 
 import yaml
 from fastapi import HTTPException
+from langchain_core.documents import Document
 
 from src.api.dtos.destination import (
     DestinationPoiImage,
@@ -114,7 +116,7 @@ class GuideService:
             images=self._images(poi),
         )
 
-    def _documents(self, destination_id: str) -> list[object]:
+    def _documents(self, destination_id: str) -> list[Document]:
         try:
             self._registry.get(destination_id)
             result = load_corpus(self._registry)
@@ -139,8 +141,8 @@ class GuideService:
         return value
 
     @staticmethod
-    def _group_documents(documents: list[object]) -> dict[str, dict[GuideLanguage, object]]:
-        groups: dict[str, dict[GuideLanguage, object]] = {}
+    def _group_documents(documents: list[Document]) -> dict[str, dict[GuideLanguage, Document]]:
+        groups: dict[str, dict[GuideLanguage, Document]] = {}
         for document in documents:
             metadata = document.metadata
             language = metadata.get("lang")
@@ -148,14 +150,14 @@ class GuideService:
             if language not in {"vi", "en"} or not isinstance(doc_id, str):
                 continue
             base_id = _LANGUAGE_SUFFIX.sub("", doc_id)
-            groups.setdefault(base_id, {})[language] = document
+            groups.setdefault(base_id, {})[cast(GuideLanguage, language)] = document
         return groups
 
     def _summary(
         self,
         destination_id: str,
-        document: object,
-        group: dict[GuideLanguage, object],
+        document: Document,
+        group: dict[GuideLanguage, Document],
     ) -> GuideEntrySummary:
         metadata = document.metadata
         poi = self._poi(destination_id, metadata.get("poi_id"))

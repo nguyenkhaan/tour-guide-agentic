@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query
 
@@ -15,7 +15,9 @@ from src.modules.guide.guide_service import GuideService
 
 router = APIRouter(prefix="/api/destinations", tags=["guide"])
 
-_ERROR_RESPONSES = {code: {"model": ErrorEnvelope} for code in (401, 404, 422, 503)}
+_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    code: {"model": ErrorEnvelope} for code in (401, 404, 422, 503)
+}
 
 
 @router.get(

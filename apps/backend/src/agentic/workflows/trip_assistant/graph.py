@@ -1,5 +1,5 @@
 import json
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
@@ -14,6 +14,7 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.trip_assistant.contract import (
     TripAssistantCitation,
     TripAssistantInput,
+    TripAssistantLanguage,
     TripAssistantOutput,
     TripAssistantProgress,
 )
@@ -73,16 +74,15 @@ class TripAssistantGraph:
     async def run(
         self,
         question: str,
-        language: str = "vi",
-        alerts: tuple[dict, ...] = (),
+        language: TripAssistantLanguage = "vi",
+        alerts: tuple[dict[str, Any], ...] = (),
     ) -> TripAssistantOutput:
-        state = await self._graph.ainvoke(
-            {
-                "input": TripAssistantInput(question=question, language=language),
-                "alerts": alerts,
-                "progress": (),
-            }
-        )
+        initial_state: TripAssistantState = {
+            "input": TripAssistantInput(question=question, language=language),
+            "alerts": alerts,
+            "progress": (),
+        }
+        state = await self._graph.ainvoke(initial_state)
         return TripAssistantOutput.model_validate(state["result"])
 
     async def _load_context(self, state: TripAssistantState) -> TripAssistantState:
@@ -178,7 +178,7 @@ class TripAssistantGraph:
                     citation_id, section, source_url = allowed[evidence_id]
                     if evidence_id == "trip_context":
                         quote = "Server-owned saved trip context"
-                        source_type = "trip_context"
+                        source_type: Literal["trip_context", "knowledge"] = "trip_context"
                     else:
                         hit = next(hit for hit in state["hits"] if hit.chunk_id == evidence_id)
                         quote = hit.text
