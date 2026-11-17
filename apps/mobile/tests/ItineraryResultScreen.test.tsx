@@ -457,6 +457,83 @@ function renderUnseededItineraryScreen(initialDraft: Partial<TripDraft>, customA
   };
 }
 
+function renderDraftForSave(customApi: TripApi) {
+  const dispatch = jest.fn();
+  const navigation = {
+    navigate: jest.fn(),
+    replace: jest.fn(),
+    goBack: jest.fn(),
+    setOptions: jest.fn(),
+    addListener: jest.fn(),
+    getParent: jest.fn(() => ({ dispatch }))
+  };
+  const draftItinerary = { ...validFixture, trip_id: "trip-1", status: "draft" as const };
+
+  render(
+    <AuthProvider tripApi={customApi}>
+      <TripDraftProvider
+        initialDraft={{
+          ...emptyDraft,
+          destination: mockDestinationCatalog[0],
+          trip: {
+            trip_id: "trip-1",
+            version: 2,
+            destination_id: "da-lat",
+            status: "draft"
+          } as TripProfileResponse,
+          itinerary: draftItinerary
+        }}
+      >
+        <ItineraryResultScreen
+          navigation={navigation as never}
+          route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+        />
+      </TripDraftProvider>
+    </AuthProvider>
+  );
+
+  return { dispatch, navigation, draftItinerary };
+}
+
+describe("Itinerary save navigation", () => {
+  it("returns to the Explore tab after saving a draft itinerary", async () => {
+    const confirmItinerary = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      version: 3,
+      status: "planned",
+      itinerary_confirmation: "confirmed",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+
+    await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2));
+    await waitFor(() => {
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "JUMP_TO",
+          payload: expect.objectContaining({ name: "ExploreTab" })
+        })
+      );
+    });
+  });
+
+  it("stays on the itinerary screen when saving fails", async () => {
+    const confirmItinerary = jest.fn().mockRejectedValue(
+      new ApiClientError("unavailable", "Không thể lưu lịch trình.", 503)
+    );
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+
+    await waitFor(() => expect(screen.getByText("Không thể lưu lịch trình.")).toBeTruthy());
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
 describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake dates, and activeDayNumber sync", () => {
   it("renders EmptyState when draft.itinerary is null and no tripId exists", () => {
     const { navigation } = renderUnseededItineraryScreen({ itinerary: null, trip: null });

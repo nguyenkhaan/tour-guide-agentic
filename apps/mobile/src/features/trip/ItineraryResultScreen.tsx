@@ -466,13 +466,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ? { ...draft.trip, version: confirmedTrip.version }
           : draft.trip
       });
+      navigateFooterTab(navigation, "explore", "plan");
     } catch (err) {
       const clientError = asApiClientError(err);
       setConfirmError(clientError.kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại bản mới nhất trước khi xác nhận." : clientError.message || "Không thể lưu lịch trình.");
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip]);
+  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
