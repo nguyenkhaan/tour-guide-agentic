@@ -26,6 +26,8 @@ UC-01, UC-02, UC-03, UC-04, UC-06 và UC-07 là sáu lát cắt agentic bắt bu
 
 Mỗi năng lực được mobile sử dụng phải có endpoint FastAPI thật, Pydantic request/response DTO, xác thực/phân quyền, persistence/transaction khi cần, error envelope, OpenAPI, generated client và test contract tương ứng. Eval workflow không thay thế API application.
 
+Trong pha UI/UX Cẩm nang, năng lực được duyệt gồm tab trung tâm `Cẩm nang` sau đăng nhập và Trip Assistant gắn với `trip_id`. Cẩm nang đọc dữ liệu đã duyệt qua Guide API; Trip Assistant dùng session/message API có owner và destination isolation. Các năng lực không có contract trong pha này phải hiển thị Demo hoặc Ẩn, không được dùng mock để che việc thiếu backend.
+
 ## 3. Luồng người dùng tối thiểu
 
 1. Người dùng chọn một địa điểm đang được hỗ trợ và khai nhu cầu. Agent tạo `TripProfile` có `destination_id`, hỏi lại tối đa ba câu khi thiếu hoặc mâu thuẫn.

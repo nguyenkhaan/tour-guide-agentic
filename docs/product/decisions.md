@@ -243,6 +243,17 @@ Ngày 14/11/2026 nhóm chốt cấu trúc một rule trong `ticket_prices` của
 
 `DestinationRegistry` lấy `ticket_price_vnd` từ cùng rule người lớn ở mục 1, nên tool `search_poi`/`get_poi` và planner nhìn thấy cùng một giá.
 
+## D-25 — Cẩm nang trung tâm và trợ lý theo chuyến đi
+
+Ngày 18/11/2026 nhóm chốt mở rộng bounded scope cho demo UI/UX:
+
+1. Mobile có năm tab độc lập theo thứ tự `Khám phá | Hội thoại | Cẩm nang | Kế hoạch | Hồ sơ`; `Cẩm nang` là tab trung tâm sau đăng nhập, không nằm trong Explore stack và không cần tạo trip.
+2. FastAPI thêm Guide API đọc-only cho dữ liệu từ `DestinationRegistry`, POI catalog và corpus Markdown đã được `rag_corpus` kiểm tra. API chỉ trả DTO cấu trúc gồm nội dung đã duyệt, nguồn/giấy phép, ngôn ngữ, POI và ảnh đã xác minh; mobile không đọc YAML/Markdown trực tiếp.
+3. `agent_sessions.trip_id` được thêm nullable để giữ session cũ tương thích. Session mới của Trip Assistant phải lọc theo `user_id` từ JWT, `trip_id` và `destination_id`; backend trả lời qua runtime/LangGraph hiện có, không cho assistant tự ghi itinerary, booking hoặc memory.
+4. Các năng lực incident/resume, memory/consent, privacy toggle, trace viewer và `/api` booking vẫn deferred; UI của chúng phải là Demo/Ẩn và không được giả làm API thật.
+
+Hệ quả: mọi backend contract mới phải có DTO, route/service, migration nếu cần, test isolation, OpenAPI và generated mobile client trước khi UI tiêu thụ.
+
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
 - [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).
