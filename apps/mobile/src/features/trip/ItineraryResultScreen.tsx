@@ -9,7 +9,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Bot, Pencil, Plus } from "lucide-react-native";
+import { ArrowLeft, Bot, FilePen, Pencil, Plus, UserPen, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../api/client/errors";
@@ -19,6 +19,7 @@ import type {
   TripAlert,
   TripAlerts,
   TripProfileResponse,
+  TripResponse,
   TripReviews,
   TripSummary
 } from "../../api/client/tourGuideApi";
@@ -63,6 +64,11 @@ import { TripMapView } from "./components/TripMapView";
 import { ReviewSummary } from "./components/ReviewSummary";
 import { TripAlertRow } from "./components/TripAlertRow";
 import { StatusRow } from "../../components/StatusRow";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { DemoBanner } from "../../components/DemoBanner";
+import { demoTripAlerts, demoTripReviews } from "./fixtures/tripStatus.demo";
+import { featureIcons } from "../../theme/icons";
+import { openGuideFromAnyTab } from "../../navigation/tripRouting";
 import { styles } from "./ItineraryResultScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryResult">;
@@ -129,11 +135,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
   const hydratedTripIdRef = useRef<string | null>(null);
+  const [loadedTrip, setLoadedTrip] = useState<TripResponse | null>(null);
   const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
   const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
   const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
   const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const [tripStatusError, setTripStatusError] = useState<string | null>(null);
+  /** Review/alert APIs unreachable: their sections show labeled demo data instead of disappearing. */
+  const [tripStatusDemo, setTripStatusDemo] = useState(false);
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
   const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
   const [tripVersion, setTripVersion] = useState<number | null>(null);
@@ -190,6 +199,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         const updatedTrip = await tripApi.getTrip!(tripId);
         if (cancelled) return;
         hydratedTripIdRef.current = tripId;
+        setLoadedTrip(updatedTrip);
         setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
         const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
         if (updatedItinerary) {
@@ -231,21 +241,27 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setTripReviews(null);
     setTripAlerts(null);
     setTripSummary(null);
+    setTripStatusDemo(false);
     const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
     const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
     const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
     let cancelled = false;
     void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
       if (cancelled) return;
+      const unreachable = (result: PromiseSettledResult<unknown>) => result.status === "rejected" && ["unavailable", "server"].includes(asApiClientError(result.reason).kind);
+      const useDemo = unreachable(review) || unreachable(alerts);
       if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
+      else if (unreachable(review)) setTripReviews(demoTripReviews(tripId, destinationId));
       if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
+      else if (unreachable(alerts)) setTripAlerts({ items: demoTripAlerts(tripId, destinationId) } as TripAlerts);
       if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
-      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
+      setTripStatusDemo(useDemo);
+      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected" && !unreachable(result));
       setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
       setTripStatusState("ready");
     });
     return () => { cancelled = true; };
-  }, [selectedScenario, tripApi, tripId]);
+  }, [destinationId, selectedScenario, tripApi, tripId]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -516,7 +532,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       navigateFooterTab(navigation, "explore", "plan");
     } catch (err) {
       const clientError = asApiClientError(err);
-      setConfirmError(clientError.kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại bản mới nhất trước khi xác nhận." : clientError.message || "Không thể lưu lịch trình.");
+      setConfirmError(clientError.kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại bản mới nhất trước khi xác nhận." : "Không thể lưu lịch trình. Hãy thử lại.");
     } finally {
       setConfirming(false);
     }
@@ -604,15 +620,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         updateDraft({ trip: null, itinerary: null });
       }
       navigation.navigate("PlansList");
-    } catch (err) {
-      const clientError = asApiClientError(err);
-      setDeleteError(clientError.message || "Không thể xóa kế hoạch. Vui lòng thử lại.");
+    } catch {
+      setDeleteError("Không thể xóa kế hoạch. Vui lòng thử lại.");
     } finally {
       setIsDeletingPlan(false);
     }
   }, [tripId, tripApi, isDeletingPlan, draft.trip, draft.itinerary, updateDraft, navigation]);
 
   const handleResolveTripAlert = useCallback(async (alertId: string) => {
+    if (alertId.startsWith("demo-")) {
+      setTripAlerts((current) => current ? { items: current.items.map((item) => item.trip_alert_id === alertId ? { ...item, status: "resolved" } : item) } : current);
+      return;
+    }
     if (!tripId || !tripApi.resolveTripAlert || resolvingAlertId) return;
     setResolvingAlertId(alertId);
     try {
@@ -638,7 +657,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setTripVersion(response.version);
       if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
     } catch (error) {
-      setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : asApiClientError(error).message);
+      setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : "Chưa cập nhật được điểm đã đi. Hãy thử lại.");
     } finally {
       setCompletedUpdatingSlotId(null);
     }
@@ -652,68 +671,64 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     );
   }
 
-  if (testState === "error_unauthorized") {
+  const backToPlans = () => navigation.navigate("PlansList");
+  /** Rebuild the in-memory draft from the saved trip so profile/planner screens act on this trip. */
+  const hydrateDraftFromLoadedTrip = () => {
+    if (!loadedTrip || draft.trip?.trip_id === loadedTrip.trip_id) return;
+    updateDraft({
+      trip: {
+        trip_id: loadedTrip.trip_id,
+        destination_id: loadedTrip.destination_id,
+        profile: loadedTrip.profile as TripProfileResponse["profile"],
+        status: "ready_for_plan",
+        title: loadedTrip.title,
+        version: loadedTrip.version,
+        agent_session_id: null,
+        run_id: "",
+        clarification_questions: []
+      }
+    });
+  };
+  const openProfileEditor = () => {
+    hydrateDraftFromLoadedTrip();
+    navigation.navigate("TripProfileSummary");
+  };
+  const errorCopy: Partial<Record<TestState, { title: string; message: string; action: string }>> = {
+    error_unauthorized: { title: "Cần đăng nhập lại", message: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem lịch trình.", action: "Thử lại" },
+    error_conflict: { title: "Lịch trình vừa thay đổi", message: "Lịch trình đã được cập nhật ở nơi khác. Hãy tải bản mới nhất.", action: "Tải bản mới nhất" },
+    error_unavailable: { title: "Chưa tải được lịch trình", message: "Dịch vụ tạm thời không khả dụng. Lịch trình của bạn vẫn được giữ nguyên.", action: "Thử lại" },
+    error_validation: { title: "Dữ liệu chuyến đi chưa hợp lệ", message: "Thông tin chuyến đi chưa đủ để hiển thị lịch trình.", action: "Thử lại" }
+  };
+  const stateError = errorCopy[testState];
+  if (stateError) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <RetryState
-          actionLabel="Thử lại"
-          message="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-          onRetry={handleRetryFromError}
-          title="Lỗi xác thực (401)"
-        />
-      </SafeAreaView>
-    );
-  }
-
-  if (testState === "error_conflict") {
-    return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <RetryState
-          actionLabel="Tải lại bản mới nhất"
-          message="Lịch trình đang được chỉnh sửa bởi phiên khác."
-          onRetry={handleRetryFromError}
-          title="Xung đột dữ liệu (409)"
-        />
-      </SafeAreaView>
-    );
-  }
-
-  if (testState === "error_unavailable") {
-    return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <RetryState
-          actionLabel="Thử lại"
-          message="Hệ thống cơ sở dữ liệu địa điểm hoặc AI planner đang bảo trì."
-          onRetry={handleRetryFromError}
-          title="Dịch vụ không khả dụng (503)"
-        />
-      </SafeAreaView>
-    );
-  }
-
-  if (testState === "error_validation") {
-    return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <RetryState
-          actionLabel="Quay lại"
-          message="Yêu cầu lịch trình không đúng quy cách hoặc thiếu thông tin điểm đến."
-          onRetry={handleRetryFromError}
-          title="Lỗi dữ liệu (422)"
-        />
+      <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
+        <ScreenHeader backLabel="Về danh sách kế hoạch" onBack={backToPlans} title="Lịch trình" />
+        <RetryState actionLabel={stateError.action} message={stateError.message} onRetry={handleRetryFromError} title={stateError.title} />
       </SafeAreaView>
     );
   }
 
   if (testState === "empty" || !itinerary || days.length === 0) {
+    const resumeTrip = loadedTrip ?? null;
+    const resumePlanning = () => {
+      hydrateDraftFromLoadedTrip();
+      if (tripId) navigation.navigate("PlanGenerating", { mode: "create", tripId });
+    };
+    const destinationName = resumeTrip?.destination_id === "nha-trang" ? "Nha Trang" : resumeTrip?.destination_id === "da-lat" ? "Đà Lạt" : null;
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <View style={styles.emptyWrapper}>
+      <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
+        <ScreenHeader backLabel="Về danh sách kế hoạch" onBack={backToPlans} subtitle={destinationName ?? undefined} title={resumeTrip?.title ?? "Kế hoạch nháp"} />
+        <View style={styles.emptyWrapper} testID="itinerary-continue-planning">
           <EmptyState
-            actionLabel="Quay lại hồ sơ"
-            message="Chưa có lịch trình nào được tạo cho chuyến đi này."
-            onRetry={() => navigation.navigate("TripProfileSummary")}
-            title="Chưa có lịch trình"
+            Icon={FilePen}
+            actionLabel={tripId ? "Tạo lịch trình với AI" : "Về danh sách kế hoạch"}
+            message="Chuyến đi này mới có thông tin cơ bản. Tiếp tục để AI tạo lịch trình chi tiết."
+            onRetry={tripId ? resumePlanning : backToPlans}
+            title="Tiếp tục lập kế hoạch"
+            tone="primary"
           />
+          {tripId ? <AppButton fullWidth={false} icon={UserPen} label="Sửa hồ sơ chuyến đi" onPress={openProfileEditor} variant="outline" /> : null}
         </View>
       </SafeAreaView>
     );
@@ -789,10 +804,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const timelineContentBlocks = (
     <>
+      {tripId && !selectedScenario ? (
+        <View style={styles.quickActions} testID="itinerary-quick-actions">
+          <QuickAction Icon={featureIcons.assistant} label="Hỏi trợ lý" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
+          <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
+        </View>
+      ) : null}
       {tripStatusState === "loading" ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}
       {tripStatusError ? <StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /> : null}
       {tripSummary?.is_stale ? <StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /> : null}
-      {tripReviews ? <ReviewSummary reviews={tripReviews} /> : null}
+      {tripStatusDemo ? <DemoBanner message="Kết quả kiểm tra và cảnh báo minh hoạ · chưa kết nối máy chủ" /> : null}
+      {tripReviews ? <ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /> : null}
       {tripAlerts?.items.map((alert: TripAlert) => <TripAlertRow alert={alert} key={alert.trip_alert_id} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} />)}
       {/* Daily Weather Forecast Card & Routing Notices (Directly below map) */}
       <WeatherAndToolBanner
@@ -1011,10 +1034,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       <View style={styles.topNav}>
         <View style={styles.navHeaderRow}>
           <Pressable
-            accessibilityLabel="Quay lại hồ sơ"
+            accessibilityLabel="Về danh sách kế hoạch"
             accessibilityRole="button"
-            onPress={() => navigation.navigate("TripProfileSummary")}
+            hitSlop={8}
+            onPress={backToPlans}
             style={styles.backButton}
+            testID="itinerary-back-to-plans"
           >
             <ArrowLeft color={tokens.color.textStrong} size={20} />
           </Pressable>
@@ -1033,6 +1058,19 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
           {tripId && !selectedScenario ? (
             <Pressable
+              accessibilityLabel="Sửa hồ sơ chuyến đi"
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={openProfileEditor}
+              style={[styles.headerEditButton, viewportWidth < 390 && styles.headerEditButtonCompact]}
+              testID="edit-trip-profile-btn"
+            >
+              <UserPen color={tokens.color.primary} size={15} />
+              {viewportWidth < 390 ? null : <Text style={styles.headerEditButtonText}>Sửa hồ sơ</Text>}
+            </Pressable>
+          ) : null}
+          {tripId && !selectedScenario ? (
+            <Pressable
               accessibilityLabel="Chỉnh sửa kế hoạch"
               accessibilityRole="button"
               onPress={() =>
@@ -1046,7 +1084,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               testID="edit-plan-header-btn"
             >
               <Pencil color={tokens.color.primary} size={15} />
-              <Text style={styles.headerEditButtonText}>Chỉnh sửa</Text>
+              {viewportWidth < 390 ? null : <Text style={styles.headerEditButtonText}>Sửa lịch</Text>}
             </Pressable>
           ) : (
             <View style={styles.navSpacer} />
@@ -1095,6 +1133,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       <PoiDetailSheet
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={handleLocateOnMapFromSheet}
+        onOpenGuide={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          openGuideFromAnyTab(navigation, destinationId, poi.poi_id);
+        }}
         poi={
           selectedDetailContext
             ? (poiCatalogById[selectedDetailContext.poi.poi_id] ?? selectedDetailContext.poi)
@@ -1198,4 +1240,14 @@ function formatCompactDateRange(startIsoDate: string, endIsoDate: string): strin
     return `${start[2]}/${start[1]}–${end[2]}/${end[1]}/${end[0]}`;
   }
   return `${start[2]}/${start[1]}/${start[0]}–${end[2]}/${end[1]}/${end[0]}`;
+}
+
+function QuickAction({ Icon, label, onPress, tone = "primary" }: { Icon: LucideIcon; label: string; onPress: () => void; tone?: "primary" | "danger" }) {
+  const color = tone === "danger" ? tokens.color.danger : tokens.color.primary;
+  return (
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.quickAction, pressed && styles.quickActionPressed]}>
+      <View style={[styles.quickActionIcon, tone === "danger" && styles.quickActionIconDanger]}><Icon color={color} size={20} /></View>
+      <Text numberOfLines={2} style={styles.quickActionText}>{label}</Text>
+    </Pressable>
+  );
 }

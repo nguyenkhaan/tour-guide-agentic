@@ -172,7 +172,7 @@ describe("trip wizard wired to the intake API", () => {
 
     fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
 
-    expect(await screen.findByText("Không thể kết nối máy chủ")).toBeTruthy();
+    expect(await screen.findByText("Chưa gửi được hồ sơ chuyến đi. Hãy thử lại.")).toBeTruthy();
     expect(screen.getByDisplayValue("8 triệu")).toBeTruthy();
     expect(navigation.navigate).not.toHaveBeenCalled();
   });

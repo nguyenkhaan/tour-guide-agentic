@@ -1,23 +1,31 @@
-import { ArrowRight, CalendarDays, Compass } from "lucide-react-native";
+import { ArrowRight, CalendarCheck, CalendarDays, ChevronRight, FilePen, LayoutGrid, MapPin, Navigation, Sparkles, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { CommonActions } from "@react-navigation/native";
 
-import { asApiClientError, type ApiErrorKind } from "../../api/client/errors";
+import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../api/client/errors";
 import type { DestinationSummary, TripResponse } from "../../api/client/tourGuideApi";
+import { ActionTile } from "../../components/ActionTile";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { DemoBanner } from "../../components/DemoBanner";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
+import { SectionHeader } from "../../components/SectionHeader";
+import { VerifiedImage } from "../../components/VerifiedImage";
+import { useDestinationCovers, type DestinationCover } from "../../components/trip/useDestinationCovers";
 import { navigateFooterTab, startTripFlow } from "../../navigation/footerNavigation";
+import { openTripFromAnyTab } from "../../navigation/tripRouting";
 import type { RootStackParamList } from "../../navigation/types";
+import { featureIcons } from "../../theme/icons";
 import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
+import { useTripDraft } from "./TripDraftContext";
+import { HOME_DEMO_DESTINATIONS } from "./home.demo";
 import { styles } from "./HomeScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Home">;
-type LoadState = "loading" | "ready" | ApiErrorKind;
+type LoadState = "loading" | "ready" | "demo" | ApiErrorKind;
 
 export function selectPriorityTrip(trips: TripResponse[], now = Date.now()): TripResponse | null {
   const newest = (items: TripResponse[]) => [...items].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0] ?? null;
@@ -34,12 +42,23 @@ export function selectPriorityTrip(trips: TripResponse[], now = Date.now()): Tri
   return newest(trips.filter((trip) => trip.status === "draft"));
 }
 
-const destinationLabel = (destination: DestinationSummary) => destination.name_vi || destination.name_en || destination.destination_id;
-const formatDate = (date: string | null) => date ? date.split("-").reverse().join("/") : "Ngày chưa xác minh";
+/** API failures that mean "backend not reachable / not implemented": show the labeled demo instead of a dead end. */
+function isDemoFallback(error: ApiClientError): boolean {
+  return error.kind === "unavailable" || error.kind === "server" || (error.kind === "unexpected" && error.status === 404);
+}
+
+const destinationLabel = (destination: DestinationSummary) => destination.name_vi || destination.name_en;
+const formatDate = (date: string | null) => date ? date.split("-").reverse().join("/") : "Chưa xác minh";
+
+type TripStatusMeta = { label: string; Icon: LucideIcon; tone: "success" | "info" | "neutral" };
+const tripStatusMeta = (status: TripResponse["status"]): TripStatusMeta =>
+  status === "in_progress" ? { label: "Đang đi", Icon: Navigation, tone: "success" }
+    : status === "planned" ? { label: "Sắp khởi hành", Icon: CalendarCheck, tone: "info" }
+      : { label: "Bản nháp", Icon: FilePen, tone: "neutral" };
 
 export function HomeScreen({ navigation }: Props) {
-  const { api } = useAuth();
-  const { width: viewportWidth } = useWindowDimensions();
+  const { api, identity } = useAuth();
+  const { resetForDestination } = useTripDraft();
   const [destinations, setDestinations] = useState<DestinationSummary[]>([]);
   const [trips, setTrips] = useState<TripResponse[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -51,48 +70,155 @@ export function HomeScreen({ navigation }: Props) {
       setDestinations(destinationResponse.items);
       setTrips(tripResponse.items);
       setState("ready");
-    } catch (error) {
-      setState(asApiClientError(error).kind);
+    } catch (caught) {
+      const error = asApiClientError(caught);
+      setState(isDemoFallback(error) ? "demo" : error.kind);
     }
   }, [api]);
   useEffect(() => { void load(); }, [attempt, load]);
+  const retry = () => setAttempt((value) => value + 1);
 
   const priorityTrip = useMemo(() => selectPriorityTrip(trips), [trips]);
+  const otherTrips = useMemo(
+    () => trips.filter((trip) => trip.trip_id !== priorityTrip?.trip_id && ["in_progress", "planned", "draft"].includes(trip.status))
+      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+      .slice(0, 2),
+    [priorityTrip, trips]
+  );
+  const coverIds = useMemo(
+    () => [...destinations.slice(0, 4).map((item) => item.destination_id), ...[priorityTrip, ...otherTrips].map((trip) => trip?.destination_id ?? "")].filter(Boolean),
+    [destinations, otherTrips, priorityTrip]
+  );
+  const covers = useDestinationCovers(state === "ready" ? api : null, coverIds);
+
+  const tripDestinationName = (trip: TripResponse) => {
+    const known = destinations.find((item) => item.destination_id === trip.destination_id);
+    return known ? destinationLabel(known) : trip.requested_destination ?? "Điểm đến chưa xác định";
+  };
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "explore");
-  const openTrip = (tripId: string) => navigation.getParent()?.dispatch(CommonActions.navigate({ name: "PlanTab", params: { screen: "ItineraryResult", params: { tripId } } }));
-  const openPlans = () => navigateFooterTab(navigation, "plan", "explore");
+  const openTrip = (tripId: string) => openTripFromAnyTab(navigation, tripId);
+  const startWithDestination = (destination: DestinationSummary) => {
+    resetForDestination(destination);
+    startTripFlow(navigation, destination.destination_id);
+  };
+
+  const displayName = identity?.display_name?.trim() || "Khách du lịch";
+  const initial = displayName.charAt(0).toLocaleUpperCase("vi");
 
   return <AppScreen footer={<BottomNavigator activeTab="explore" onSelect={selectTab} />}>
     <View style={styles.container} testID="home-screen">
-      <View style={styles.hero}><Text style={styles.heroEyebrow}>Tourguide agent</Text><Text style={styles.heroTitle}>Đi đâu cũng có kế hoạch.</Text><Text style={styles.heroSubtitle}>Khám phá điểm đến đã kiểm duyệt, rồi để AI ghép thành hành trình vừa sức bạn.</Text><AppButton fullWidth={false} label="Tạo chuyến đi mới" onPress={() => startTripFlow(navigation)} variant="soft" /></View>
+      <View style={styles.greetingRow}>
+        <View accessibilityLabel={`Ảnh đại diện ${displayName}`} style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
+        <View style={styles.greetingCopy}>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.greetingTitle}>Xin chào, {displayName}!</Text>
+          <Text numberOfLines={1} style={styles.greetingSubtitle}>Một hành trình mới đang chờ bạn.</Text>
+        </View>
+      </View>
+
+      <View style={styles.hero} testID="home-hero">
+        <View style={styles.heroIcon}><Sparkles color={tokens.color.primary} size={22} strokeWidth={2.2} /></View>
+        <Text style={styles.heroTitle}>Tạo chuyến đi mới cùng AI</Text>
+        <Text style={styles.heroSubtitle}>Chọn điểm đến đã kiểm duyệt, AI ghép thành lịch trình vừa sức bạn.</Text>
+        <AppButton icon={featureIcons.ai} label="Bắt đầu lập kế hoạch" onPress={() => startTripFlow(navigation)} style={styles.heroButton} testID="home-start-trip" variant="outline" />
+      </View>
+
+      {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
+
       {state === "loading" ? <ScreenLoader label="Đang chuẩn bị trang chủ…" /> : null}
-      {state !== "loading" && state !== "ready" ? <RetryState actionLabel="Tải lại" message={homeErrorMessage(state)} onRetry={() => setAttempt((value) => value + 1)} title="Trang chủ tạm thời chưa khả dụng" /> : null}
-      {state === "ready" ? <>
-        <View style={[styles.sectionHeader, viewportWidth < 390 && styles.sectionHeaderNarrow]}>
-          <Text style={styles.sectionTitle}>{priorityTrip ? "Tiếp tục hành trình" : "Bắt đầu khám phá"}</Text>
-          <Pressable accessibilityRole="button" onPress={openPlans} style={viewportWidth < 390 && styles.sectionLinkNarrow}>
-            <Text style={styles.link}>Tất cả kế hoạch</Text>
-          </Pressable>
+
+      {state === "ready" ? <View style={styles.section}>
+        <SectionHeader Icon={featureIcons.itinerary} actionLabel="Xem tất cả" onAction={() => selectTab("plan")} title="Chuyến đi của tôi" />
+        {priorityTrip ? <PriorityTripCard cover={covers[priorityTrip.destination_id ?? ""]} destinationName={tripDestinationName(priorityTrip)} onPress={() => openTrip(priorityTrip.trip_id)} trip={priorityTrip} /> : (
+          <View style={styles.emptyCard}>
+            <EmptyState Icon={featureIcons.itinerary} message="Chọn một điểm đến bên dưới hoặc nhấn “Bắt đầu lập kế hoạch” để tạo lịch trình đầu tiên." title="Chưa có chuyến đi đang hoạt động" tone="primary" />
+          </View>
+        )}
+        {otherTrips.map((trip) => <CompactTripRow cover={covers[trip.destination_id ?? ""]} destinationName={tripDestinationName(trip)} key={trip.trip_id} onPress={() => openTrip(trip.trip_id)} trip={trip} />)}
+      </View> : null}
+
+      {state !== "loading" && state !== "ready" && state !== "demo" ? (
+        <View style={styles.emptyCard}>
+          <RetryState actionLabel="Tải lại" message={homeErrorMessage(state)} onRetry={retry} title={state === "unauthorized" ? "Cần đăng nhập lại" : "Chưa tải được trang chủ"} />
         </View>
-        {priorityTrip ? <PriorityTripCard onPress={() => openTrip(priorityTrip.trip_id)} trip={priorityTrip} /> : <EmptyState message="Tạo một lịch trình đầu tiên cho Đà Lạt hoặc Nha Trang." title="Chưa có kế hoạch đang hoạt động" />}
-        <View style={[styles.sectionHeader, viewportWidth < 390 && styles.sectionHeaderNarrow]}>
-          <Text style={styles.sectionTitle}>Chọn điểm đến</Text>
-          <Text style={[styles.link, viewportWidth < 390 && styles.sectionLinkNarrow]}>Đà Lạt · Nha Trang</Text>
+      ) : null}
+
+      <View style={styles.section}>
+        <SectionHeader Icon={LayoutGrid} title="Truy cập nhanh" />
+        <View style={styles.tileGrid}>
+          <ActionTile Icon={featureIcons.guide} caption="Tri thức địa điểm có nguồn" label="Cẩm nang" onPress={() => selectTab("guide")} testID="home-quick-guide" />
+          <ActionTile Icon={featureIcons.conversations} caption="Hỏi đáp và thuyết minh" label="Trợ lý AI" onPress={() => selectTab("sessions")} testID="home-quick-assistant" tone="info" />
+          <ActionTile Icon={featureIcons.itinerary} caption="Lịch trình đã tạo" label="Kế hoạch" onPress={() => selectTab("plan")} testID="home-quick-plans" tone="success" />
+          <ActionTile Icon={featureIcons.memory} caption="Sở thích AI ghi nhớ" label="Sở thích" onPress={() => selectTab("profile")} testID="home-quick-preferences" tone="accent" />
         </View>
-        {!destinations.length ? <Text style={styles.unavailable}>Danh sách điểm đến chưa khả dụng.</Text> : <View style={styles.destinationGrid}>{destinations.slice(0, 2).map((destination) => <Pressable accessibilityRole="button" key={destination.destination_id} onPress={() => startTripFlow(navigation, destination.destination_id)} style={styles.destinationCard}><View style={styles.destinationBadge}><Compass color={tokens.color.primary} size={18} /></View><Text style={styles.destinationName}>{destinationLabel(destination)}</Text><Text style={styles.destinationHint}>Xây lịch trình theo nhịp của bạn</Text></Pressable>)}</View>}
-      </> : null}
+      </View>
+
+      {state === "ready" ? <View style={styles.section}>
+        <SectionHeader Icon={featureIcons.explore} title="Điểm đến" />
+        {!destinations.length
+          ? <EmptyState Icon={featureIcons.place} message="Danh sách điểm đến chưa khả dụng." title="Chưa có điểm đến" />
+          : destinations.map((destination) => <DestinationRow cover={covers[destination.destination_id]} hint={destination.name_en && destination.name_en !== destination.name_vi ? destination.name_en : "Điểm đến được hỗ trợ"} key={destination.destination_id} name={destinationLabel(destination)} onPress={() => startWithDestination(destination)} />)}
+      </View> : null}
+
+      {state === "demo" ? <View style={styles.section} testID="home-demo-destinations">
+        <SectionHeader Icon={featureIcons.explore} title="Điểm đến" />
+        {HOME_DEMO_DESTINATIONS.map((destination) => <DestinationRow category={destination.category} hint={destination.hint} key={destination.key} name={destination.name} onPress={() => startTripFlow(navigation)} />)}
+      </View> : null}
     </View>
   </AppScreen>;
 }
 
-function PriorityTripCard({ onPress, trip }: { onPress: () => void; trip: TripResponse }) {
-  const destination = trip.destination_id === "nha-trang" ? "Nha Trang" : trip.destination_id === "da-lat" ? "Đà Lạt" : trip.requested_destination ?? "Điểm đến";
-  const status = trip.status === "in_progress" ? "Đang đi" : trip.status === "planned" ? "Đã lên lịch" : "Bản nháp";
-  return <View style={styles.tripCard} testID="home-priority-trip"><View style={styles.tripTop}><View style={styles.tripIcon}><CalendarDays color={tokens.color.primary} size={21} /></View><View style={styles.tripCopy}><Text style={styles.tripDestination}>{status} · {destination}</Text><Text numberOfLines={1} style={styles.tripTitle}>{trip.title ?? `Chuyến đi ${destination}`}</Text><Text style={styles.tripMeta}>{formatDate(trip.start_date)} – {formatDate(trip.end_date)}</Text></View></View><Pressable accessibilityRole="button" onPress={onPress} style={styles.tripAction}><Text style={styles.tripActionText}>{trip.status === "draft" ? "Tiếp tục tạo" : "Mở lịch trình"}</Text><ArrowRight color={tokens.color.primary} size={16} /></Pressable></View>;
+function StatusChip({ status }: { status: TripResponse["status"] }) {
+  const meta = tripStatusMeta(status);
+  const color = meta.tone === "success" ? tokens.color.success : meta.tone === "info" ? tokens.color.info : tokens.color.textSecondary;
+  return <View style={[styles.statusChip, meta.tone === "success" ? styles.statusSuccess : meta.tone === "info" ? styles.statusInfo : styles.statusNeutral]}>
+    <meta.Icon color={color} size={14} strokeWidth={2.2} />
+    <Text style={[styles.statusText, { color }]}>{meta.label}</Text>
+  </View>;
+}
+
+type TripCardProps = { trip: TripResponse; destinationName: string; cover?: DestinationCover; onPress: () => void };
+
+function PriorityTripCard({ trip, destinationName, cover, onPress }: TripCardProps) {
+  const isDraft = trip.status === "draft";
+  return <View style={styles.tripCard} testID="home-priority-trip">
+    <VerifiedImage aspectRatio={1.9} category={cover?.category ?? "sightseeing"} fallbackLabel={destinationName} image={cover?.image} />
+    <View style={styles.tripBody}>
+      <StatusChip status={trip.status} />
+      <Text numberOfLines={2} style={styles.tripTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
+      <View style={styles.metaRow}><MapPin color={tokens.color.muted} size={15} /><Text numberOfLines={1} style={styles.metaText}>{destinationName}</Text></View>
+      <View style={styles.metaRow}><CalendarDays color={tokens.color.muted} size={15} /><Text numberOfLines={1} style={styles.metaText}>{formatDate(trip.start_date)} – {formatDate(trip.end_date)}</Text></View>
+      <AppButton icon={isDraft ? FilePen : ArrowRight} label={isDraft ? "Tiếp tục lập kế hoạch" : "Mở lịch trình"} onPress={onPress} testID="home-open-trip" variant="soft" />
+    </View>
+  </View>;
+}
+
+function CompactTripRow({ trip, destinationName, cover, onPress }: TripCardProps) {
+  return <Pressable accessibilityLabel={`Mở ${trip.title ?? destinationName}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowCard, pressed && styles.pressed]} testID={`home-trip-${trip.trip_id}`}>
+    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category ?? "sightseeing"} compact fallbackLabel={destinationName} image={cover?.image} /></View>
+    <View style={styles.rowCopy}>
+      <StatusChip status={trip.status} />
+      <Text numberOfLines={1} style={styles.rowTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
+      <View style={styles.metaRow}><CalendarDays color={tokens.color.muted} size={14} /><Text numberOfLines={1} style={styles.metaText}>{formatDate(trip.start_date)} – {formatDate(trip.end_date)}</Text></View>
+    </View>
+    <ChevronRight color={tokens.color.muted} size={18} />
+  </Pressable>;
+}
+
+type DestinationRowProps = { name: string; hint: string; cover?: DestinationCover; category?: string; onPress: () => void };
+
+function DestinationRow({ name, hint, cover, category, onPress }: DestinationRowProps) {
+  return <Pressable accessibilityLabel={`Lập kế hoạch cho ${name}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowCard, pressed && styles.pressed]}>
+    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category ?? category ?? "sightseeing"} compact fallbackLabel={name} image={cover?.image} /></View>
+    <View style={styles.rowCopy}>
+      <Text numberOfLines={1} style={styles.rowTitle}>{name}</Text>
+      <View style={styles.metaRow}><MapPin color={tokens.color.primary} size={14} /><Text numberOfLines={2} style={styles.metaText}>{hint}</Text></View>
+    </View>
+    <ChevronRight color={tokens.color.muted} size={18} />
+  </Pressable>;
 }
 
 function homeErrorMessage(kind: ApiErrorKind): string {
-  if (kind === "unauthorized") return "Phiên đăng nhập đã hết hạn.";
+  if (kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem chuyến đi của bạn.";
   if (kind === "validation_error" || kind === "conflict") return "Thông tin trang chủ chưa hợp lệ, hãy tải lại.";
-  return "Không thể tải kế hoạch và điểm đến. Dữ liệu chưa được thay thế bằng nội dung giả.";
+  return "Không thể tải chuyến đi và điểm đến. Hãy thử tải lại.";
 }

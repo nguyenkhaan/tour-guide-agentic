@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { GuideListResponse, TourGuideApi } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { GuideListScreen } from "../src/features/guide/GuideListScreen";
+import { clearGuideCatalogCache } from "../src/features/guide/guideCatalog";
+import { ApiClientError } from "../src/api/client/errors";
 
 afterEach(cleanup);
 
@@ -63,7 +65,34 @@ it("requests English content from both destinations when the language toggle is 
   ));
   renderGuide({ listGuideEntries });
   expect(await screen.findByTestId("guide-card-da-lat-cafe-1")).toBeTruthy();
-  fireEvent.press(screen.getByTestId("guide-language-toggle"));
+  fireEvent.press(screen.getByTestId("guide-language-toggle-en"));
   await waitFor(() => expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "en", kind: "poi", limit: 50 }));
   expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "en", kind: "poi", limit: 50 });
+});
+
+it("uses the licensed catalog primary image when the guide entry has none, and labels categories in Vietnamese", async () => {
+  clearGuideCatalogCache();
+  const listGuideEntries = jest.fn((destinationId: string) => Promise.resolve({ ...listResponse(destinationId, `Điểm ${destinationId}`), items: listResponse(destinationId, `Điểm ${destinationId}`).items.map((item) => ({ ...item, category: "sightseeing" })) }));
+  const getDestinationPois = jest.fn((destinationId: string) => Promise.resolve({
+    destination_id: destinationId,
+    bounds: null,
+    items: [{ poi_id: `${destinationId}-poi-1`, destination_id: destinationId, name_vi: "Điểm", name_en: "Place", category: "sightseeing", primary_image: { image_url: `https://upload.example/${destinationId}.jpg`, image_status: "verified", license: "CC BY-SA 4.0", source_url: "https://commons.example" } }]
+  }));
+  renderGuide({ listGuideEntries, getDestinationPois } as never);
+
+  const image = await screen.findByTestId("guide-image-da-lat-cafe-1");
+  expect(image.findByProps({ accessibilityLabel: "Điểm da-lat" }).props.source).toMatchObject({ uri: "https://upload.example/da-lat.jpg" });
+  expect(screen.getAllByText("Tham quan").length).toBeGreaterThan(0);
+  expect(screen.queryByText("sightseeing")).toBeNull();
+});
+
+it("falls back to catalog-only cards when the guide API fails", async () => {
+  clearGuideCatalogCache();
+  const listGuideEntries = jest.fn().mockRejectedValue(new ApiClientError("server", "boom", 500));
+  const getDestinationPois = jest.fn((destinationId: string) => Promise.resolve({ destination_id: destinationId, bounds: null, items: [{ poi_id: `${destinationId}:poi:001`, destination_id: destinationId, name_vi: `Địa điểm ${destinationId}`, name_en: "Place", category: "restaurant", primary_image: null }] }));
+  renderGuide({ listGuideEntries, getDestinationPois } as never);
+
+  expect(await screen.findByText("Địa điểm da-lat")).toBeTruthy();
+  expect(screen.getByText(/Nội dung chi tiết chưa tải được/)).toBeTruthy();
+  expect(screen.queryByTestId("demo-banner")).toBeNull();
 });

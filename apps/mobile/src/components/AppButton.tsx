@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { labelStyles, styles, variantStyles } from "./AppButton.styles";
@@ -13,6 +14,8 @@ type AppButtonProps = {
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Optional leading icon that restates the label (e.g. Sparkles for an AI action). */
+  icon?: LucideIcon;
 };
 
 export function AppButton({
@@ -23,7 +26,8 @@ export function AppButton({
   loading = false,
   fullWidth = true,
   style,
-  testID
+  testID,
+  icon: Icon
 }: AppButtonProps) {
   const inactive = disabled || loading;
   return (
@@ -43,8 +47,8 @@ export function AppButton({
       testID={testID}
     >
       <View style={styles.content}>
-        {loading ? <ActivityIndicator color={labelStyles[variant].color} /> : null}
-        <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
+        {loading ? <ActivityIndicator color={labelStyles[variant].color} /> : Icon ? <Icon color={labelStyles[variant].color} size={18} strokeWidth={2.2} /> : null}
+        <Text numberOfLines={2} style={[styles.label, labelStyles[variant]]}>{label}</Text>
       </View>
     </Pressable>
   );

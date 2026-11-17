@@ -25,6 +25,7 @@ import {
   type DestinationId,
   type PoiMetadata
 } from "../models/itineraryContracts";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 export type PoiSortOption = "default" | "name_asc" | "price_asc" | "duration_asc";
 
@@ -289,7 +290,7 @@ export function AreaPoiCatalogModal({
                             setFailedImageIds((prev) => ({ ...prev, [poi.poi_id]: true }))
                           }
                           resizeMode="cover"
-                          source={{ uri: verifiedImageUrl }}
+                          source={remoteImageSource(verifiedImageUrl)}
                           style={styles.poiThumb}
                         />
                       ) : (

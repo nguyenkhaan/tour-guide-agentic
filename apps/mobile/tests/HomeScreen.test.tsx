@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react-native";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
 import { HomeScreen, selectPriorityTrip } from "../src/features/trip/HomeScreen";
 
 const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn() };
-jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, identity: null }) }));
+jest.mock("../src/features/trip/TripDraftContext", () => ({ useTripDraft: () => ({ resetForDestination: jest.fn() }) }));
 
 afterEach(cleanup);
 
@@ -41,7 +42,18 @@ it("renders the selected trip and keeps the all-plans action explicit", async ()
   mockApi.listTrips.mockResolvedValue({ items: [trip({ status: "in_progress" })] });
   render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
   expect(await screen.findByTestId("home-priority-trip")).toBeTruthy();
-  expect(screen.getByText("Tất cả kế hoạch")).toBeTruthy();
-  expect(screen.getByText("Đà Lạt")).toBeTruthy();
+  expect(screen.getByText("Xem tất cả")).toBeTruthy();
+  // Đà Lạt appears both on the trip card and in the destination list.
+  expect(screen.getAllByText("Đà Lạt").length).toBeGreaterThanOrEqual(2);
   expect(screen.getByText("Nha Trang")).toBeTruthy();
+});
+
+it("opens a trip through the Plan tab so Back returns to the plans list", async () => {
+  mockApi.getDestinations.mockResolvedValue({ items: [] });
+  mockApi.listTrips.mockResolvedValue({ items: [trip({ trip_id: "trip-open", status: "planned" })] });
+  const dispatch = jest.fn();
+  render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} />);
+  fireEvent.press(await screen.findByTestId("home-open-trip"));
+  const action = dispatch.mock.calls[0][0]({ routes: [{ name: "ExploreTab", key: "e" }, { name: "PlanTab", key: "p" }], index: 0 });
+  expect(action.payload.routes[1].state.routes).toEqual([{ name: "PlansList" }, { name: "ItineraryResult", params: { tripId: "trip-open" } }]);
 });

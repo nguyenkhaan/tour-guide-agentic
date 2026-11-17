@@ -1,124 +1,163 @@
-import { ArrowLeft, Volume2 } from "lucide-react-native";
+import { BookOpenText, ExternalLink, FileText, ListTree, ScrollText, Sparkles, Volume2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { asApiClientError, type ApiErrorKind } from "../../api/client/errors";
-import type { GuideEntryDetail, GuideLanguage, NarrationResponse } from "../../api/client/tourGuideApi";
+import type { ApiErrorKind } from "../../api/client/errors";
+import { asApiClientError } from "../../api/client/errors";
+import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage, NarrationResponse } from "../../api/client/tourGuideApi";
+import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator } from "../../components/BottomNavigator";
-import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
+import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { RetryState, ScreenLoader } from "../../components/AsyncState";
+import { DemoBanner } from "../../components/DemoBanner";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { SectionHeader } from "../../components/SectionHeader";
 import { StatusRow } from "../../components/StatusRow";
-import { useAuth } from "../auth/AuthContext";
-import { PoiDetailContent } from "../trip/components/PoiDetailContent";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../navigation/types";
 import { tokens } from "../../theme/tokens";
+import { useAuth } from "../auth/AuthContext";
+import { PoiDetailContent } from "../trip/components/PoiDetailContent";
+import { GuideLanguageSwitch } from "./components/GuideLanguageSwitch";
+import { demoGuideDetail } from "./guide.demo";
+import { canFallBack, entryFromCatalogPoi, NO_GUIDE_DOC, resolveGuideDocId, findCatalogPoiForDoc, guideErrorKind, loadDestinationCatalog, missingGuideApi } from "./guideCatalog";
 import { styles } from "./GuideDetailScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "GuideDetail">;
-type DetailState = "loading" | "ready" | ApiErrorKind;
+type DetailState = "loading" | "ready" | "basic" | "demo" | ApiErrorKind;
 type NarrationState = "idle" | "loading" | "ready" | "unavailable" | "insufficient";
+
+const narrationSteps = [
+  { Icon: BookOpenText, label: "Tra cứu nguồn đã duyệt" },
+  { Icon: Sparkles, label: "Soạn lời thuyết minh" },
+  { Icon: ListTree, label: "Kiểm tra trích dẫn" }
+];
 
 export function GuideDetailScreen({ navigation, route }: Props) {
   const { api } = useAuth();
+  const { destinationId, docId } = route.params;
   const [language, setLanguage] = useState<GuideLanguage>(route.params.language ?? "vi");
   const [entry, setEntry] = useState<GuideEntryDetail | null>(null);
+  const [catalogPoi, setCatalogPoi] = useState<DestinationPoiSummary | null>(null);
+  const [demoCategory, setDemoCategory] = useState<string | null>(null);
+  const [noDoc, setNoDoc] = useState(false);
   const [state, setState] = useState<DetailState>("loading");
   const [attempt, setAttempt] = useState(0);
-  const [narrationMode, setNarrationMode] = useState<"short" | "detailed">("short");
+  const [mode, setMode] = useState<"short" | "detailed">("short");
   const [narrationState, setNarrationState] = useState<NarrationState>("idle");
   const [narration, setNarration] = useState<NarrationResponse | null>(null);
 
   useEffect(() => {
     let active = true;
-    if (!api.getGuideEntry) {
-      setState("unavailable");
-      return () => { active = false; };
-    }
     setState("loading");
-    void api.getGuideEntry(route.params.destinationId, route.params.docId, language).then((value) => {
+    const getEntry = api.getGuideEntry;
+    const guide = getEntry ? resolveGuideDocId(api, destinationId, docId, language).then((id) => getEntry(destinationId, id, language)) : missingGuideApi();
+    const catalog = loadDestinationCatalog(api, destinationId);
+    void Promise.allSettled([guide, catalog]).then(([guideResult, catalogResult]) => {
       if (!active) return;
-      setEntry(value);
-      setState("ready");
-    }).catch((error) => {
-      if (active) setState(asApiClientError(error).kind);
+      const catalogItems = catalogResult.status === "fulfilled" ? catalogResult.value : [];
+      if (guideResult.status === "fulfilled") {
+        const poi = guideResult.value.poi_id ? catalogItems.find((item) => item.poi_id === guideResult.value.poi_id) ?? null : findCatalogPoiForDoc(catalogItems, destinationId, docId);
+        setEntry(guideResult.value);
+        setCatalogPoi(poi);
+        setState("ready");
+        return;
+      }
+      const kind = guideErrorKind(guideResult.reason);
+      if (kind === "unauthorized") { setState(kind); return; }
+      const poi = findCatalogPoiForDoc(catalogItems, destinationId, docId);
+      if (poi) { setEntry(entryFromCatalogPoi(poi, language)); setCatalogPoi(poi); setNoDoc(asApiClientError(guideResult.reason).message === NO_GUIDE_DOC); setState("basic"); return; }
+      const demo = demoGuideDetail(docId, language);
+      if (demo && canFallBack(kind)) { setEntry(demo.entry); setDemoCategory(demo.category); setState("demo"); return; }
+      setState(kind);
     });
     return () => { active = false; };
-  }, [api, attempt, language, route.params.destinationId, route.params.docId]);
+  }, [api, attempt, destinationId, docId, language]);
+
+  const changeLanguage = (next: GuideLanguage) => { setLanguage(next); setNarrationState("idle"); setNarration(null); };
+  const poiId = entry?.poi_id ?? catalogPoi?.poi_id ?? null;
 
   const narrate = () => {
-    if (!entry?.poi_id) {
-      setNarrationState("insufficient");
-      setNarration(null);
-      return;
-    }
+    if (!entry || !poiId) { setNarrationState("insufficient"); return; }
     setNarrationState("loading");
     setNarration(null);
     void api.narrate({
-      destination_id: route.params.destinationId,
-      poi_id: entry.poi_id,
+      destination_id: destinationId,
+      poi_id: poiId,
       question: language === "vi" ? `Hãy giới thiệu ${entry.title}` : `Introduce ${entry.title}`,
       language,
-      mode: narrationMode
+      mode
     }).then((value) => {
       setNarration(value);
       setNarrationState(value.status === "provider_unavailable" ? "unavailable" : value.status === "insufficient_evidence" ? "insufficient" : "ready");
     }).catch((error) => {
-      const kind = asApiClientError(error).kind;
-      setNarrationState(kind === "unavailable" ? "unavailable" : "insufficient");
+      setNarrationState(asApiClientError(error).kind === "validation_error" ? "insufficient" : "unavailable");
     });
   };
 
-  const selectTab = (tab: "explore" | "sessions" | "guide" | "plan" | "profile") => navigateFooterTab(navigation, tab, "guide");
+  const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "guide");
+  const showContent = (state === "ready" || state === "basic" || state === "demo") && entry;
+  const errorState = !showContent && state !== "loading" ? state : null;
+  const sources = entry?.sources ?? [];
+
   return (
     <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />}>
+      <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={<GuideLanguageSwitch onChange={changeLanguage} testID="guide-detail-language" value={language} />} title={entry?.title ?? "Chi tiết địa điểm"} />
       <View style={styles.container} testID="guide-detail-screen">
-        <View style={styles.header}>
-          <Pressable accessibilityLabel="Quay lại cẩm nang" accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.back} testID="guide-detail-back"><ArrowLeft color={tokens.color.text} size={23} /></Pressable>
-          <Text numberOfLines={1} style={styles.headerTitle}>{entry?.title ?? "Chi tiết địa điểm"}</Text>
-          <Pressable accessibilityLabel="Đổi ngôn ngữ" accessibilityRole="button" onPress={() => { setLanguage((value) => value === "vi" ? "en" : "vi"); setNarrationState("idle"); }} style={styles.language} testID="guide-detail-language"><Text style={styles.languageText}>{language.toUpperCase()}</Text></Pressable>
-        </View>
         {state === "loading" ? <ScreenLoader label="Đang mở nội dung địa điểm…" /> : null}
-        {state !== "loading" && state !== "ready" ? <RetryState actionLabel="Tải lại" message={detailErrorMessage(state)} onRetry={() => setAttempt((value) => value + 1)} title={detailErrorTitle(state)} /> : null}
-        {state === "ready" && !entry ? <EmptyState message="Địa điểm này chưa có nội dung chi tiết." title="Nội dung chưa khả dụng" /> : null}
-        {state === "ready" && entry ? <>
-          <PoiDetailContent entry={entry} language={language} />
-          <View style={styles.actionSection}>
-            <View><Text style={styles.actionTitle}>Nghe kể về địa điểm</Text><Text style={styles.actionHint}>AI chỉ sử dụng nội dung đã kiểm duyệt và sẽ báo rõ khi chưa đủ bằng chứng.</Text></View>
+        {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải nội dung địa điểm lúc này."} onRetry={() => setAttempt((value) => value + 1)} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Chi tiết chưa khả dụng"} /> : null}
+        {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={() => setAttempt((value) => value + 1)} /> : null}
+        {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label={noDoc ? "Chưa có bài cẩm nang cho địa điểm này" : "Nội dung chi tiết chưa tải được"} variant="info" /> : null}
+
+        {showContent ? <>
+          <PoiDetailContent catalogPoi={catalogPoi} category={demoCategory} entry={entry} language={language} showCorpus={state !== "basic"} />
+
+          {state !== "demo" ? <View style={styles.panel}>
+            <SectionHeader Icon={Volume2} title="Thuyết minh địa điểm" />
+            <Text style={styles.hint}>Trợ lý chỉ dùng nguồn đã kiểm duyệt và sẽ báo rõ khi chưa đủ thông tin.</Text>
             <View style={styles.modeRow}>
-              <NarrationMode active={narrationMode === "short"} label="Tóm tắt" onPress={() => setNarrationMode("short")} />
-              <NarrationMode active={narrationMode === "detailed"} label="Chi tiết" onPress={() => setNarrationMode("detailed")} />
+              <ModeChip Icon={FileText} active={mode === "short"} label="Ngắn gọn" onPress={() => setMode("short")} />
+              <ModeChip Icon={ScrollText} active={mode === "detailed"} label="Chi tiết" onPress={() => setMode("detailed")} />
             </View>
-            <Pressable accessibilityRole="button" accessibilityState={{ busy: narrationState === "loading" }} disabled={narrationState === "loading"} onPress={narrate} style={styles.mode} testID="guide-narrate-button"><Volume2 color={tokens.color.primary} size={18} /><Text style={styles.modeText}>{narrationState === "loading" ? "Đang tìm nguồn…" : "Bắt đầu thuyết minh"}</Text></Pressable>
-            {narrationState === "loading" ? <Text style={styles.progress}>Đang truy xuất nội dung · tạo câu trả lời · kiểm tra trích dẫn…</Text> : null}
-            {narrationState === "unavailable" ? <StatusRow label="Thuyết minh chưa khả dụng" consequence="Bạn có thể thử lại sau" /> : null}
-            {narrationState === "insufficient" ? <StatusRow label="Chưa đủ bằng chứng để thuyết minh" consequence="Nội dung gốc vẫn có thể đọc bên trên" /> : null}
-            {narrationState === "ready" && narration ? <View style={styles.narration}>
-              {narration.answer ? <Text style={styles.narrationText}>{narration.answer}</Text> : <Text style={styles.unavailable}>Câu trả lời chưa khả dụng.</Text>}
-              {narration.progress.length ? <Text style={styles.progress}>Đã hoàn tất {narration.progress.length} bước kiểm tra nguồn</Text> : null}
-              {narration.citations.map((citation) => <Text key={`${citation.chunk_id}-${citation.doc_id}`} style={styles.citation}>Nguồn: {citation.doc_id} · {citation.section}</Text>)}
+            <AppButton icon={Volume2} label={narrationState === "loading" ? "Đang chuẩn bị…" : "Nghe thuyết minh"} loading={narrationState === "loading"} onPress={narrate} testID="guide-narrate-button" variant="soft" />
+            {narrationState === "loading" ? <View style={styles.steps}>{narrationSteps.map((step) => <View key={step.label} style={styles.step}><step.Icon color={tokens.color.primary} size={15} /><Text style={styles.stepText}>{step.label}</Text></View>)}</View> : null}
+            {narrationState === "unavailable" ? <StatusRow consequence="Bạn có thể thử lại sau" label="Thuyết minh tạm thời chưa khả dụng" /> : null}
+            {narrationState === "insufficient" ? <StatusRow consequence={language === "en" ? "Thử chuyển sang tiếng Việt" : "Bạn vẫn có thể đọc thông tin phía trên"} label="Chưa có nội dung đã xác minh cho ngôn ngữ này" variant="info" /> : null}
+            {narrationState === "ready" && narration ? <View style={styles.answer}>
+              <Text style={styles.answerText}>{narration.answer ?? "Câu trả lời chưa khả dụng."}</Text>
+              {narration.citations.map((citation, index) => <Pressable accessibilityRole="link" disabled={!citation.source_url} key={`${citation.chunk_id}-${index}`} onPress={() => citation.source_url && void Linking.openURL(citation.source_url)} style={styles.citation}>
+                <Text style={styles.citationIndex}>[{index + 1}]</Text>
+                <Text numberOfLines={2} style={styles.citationText}>{citation.section || "Nguồn đã trích dẫn"}</Text>
+                {citation.source_url ? <ExternalLink color={tokens.color.primary} size={14} /> : null}
+              </Pressable>)}
             </View> : null}
-          </View>
-          {entry.sources.length ? <View style={styles.sourceSection}><Text style={styles.actionTitle}>Nguồn tham khảo</Text>{entry.sources.map((source) => <Text key={source.source_id} style={styles.source}>{source.url}{source.license ? ` · ${source.license}` : ""}</Text>)}</View> : null}
+          </View> : null}
+
+          {sources.length ? <View style={styles.panel}>
+            <SectionHeader Icon={ScrollText} title="Nguồn tham khảo" />
+            {sources.map((source) => <Pressable accessibilityRole="link" key={source.source_id} onPress={() => void Linking.openURL(source.url)} style={styles.source}>
+              <ExternalLink color={tokens.color.primary} size={16} />
+              <View style={styles.sourceCopy}>
+                <Text numberOfLines={1} style={styles.sourceUrl}>{hostOf(source.url)}</Text>
+                <Text style={styles.sourceMeta}>{source.license ?? "Chưa xác nhận giấy phép"}{source.retrieved_at ? ` · ${source.retrieved_at}` : ""}</Text>
+              </View>
+            </Pressable>)}
+          </View> : null}
         </> : null}
       </View>
     </AppScreen>
   );
 }
 
-function NarrationMode({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.mode, active && styles.modeActive]}><Text style={[styles.modeText, active && styles.modeTextActive]}>{label}</Text></Pressable>;
+function ModeChip({ Icon, active, label, onPress }: { Icon: typeof FileText; active: boolean; label: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.mode, active && styles.modeActive]}>
+    <Icon color={active ? tokens.color.white : tokens.color.primary} size={15} />
+    <Text style={[styles.modeText, active && styles.modeTextActive]}>{label}</Text>
+  </Pressable>;
 }
 
-function detailErrorTitle(kind: ApiErrorKind): string {
-  if (kind === "unauthorized") return "Cần đăng nhập để xem địa điểm";
-  if (kind === "unexpected") return "Không tìm thấy địa điểm";
-  return "Chi tiết tạm thời chưa khả dụng";
-}
-
-function detailErrorMessage(kind: ApiErrorKind): string {
-  if (kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.";
-  if (kind === "conflict" || kind === "validation_error") return "Thông tin địa điểm không còn phù hợp với lựa chọn hiện tại.";
-  return "Không thể tải nội dung chi tiết lúc này. Bạn có thể thử lại.";
+function hostOf(url: string): string {
+  const match = /^https?:\/\/([^/]+)/i.exec(url);
+  return match?.[1]?.replace(/^www\./, "") ?? url;
 }

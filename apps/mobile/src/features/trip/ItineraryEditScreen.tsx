@@ -1,3 +1,4 @@
+import { groupByRule } from "./models/violationCopy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -28,6 +29,7 @@ import {
   type PoiMetadata
 } from "./models/itineraryContracts";
 import { styles } from "./ItineraryEditScreen.styles";
+import { remoteImageSource } from "../../components/remoteImageSource";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
 type TopMode = "slot" | "add_slot" | "replan";
@@ -86,8 +88,9 @@ function trimTime(value: string): string {
 function formatApiError(error: ApiClientError): string {
   if (error.kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   if (error.kind === "unavailable") return "Dịch vụ chỉnh lịch đang tạm thời không khả dụng. Vui lòng thử lại.";
-  if (error.kind === "validation_error") return error.message || "Dữ liệu chỉnh lịch chưa đúng quy cách.";
-  return error.message || "Không thể cập nhật lịch trình.";
+  if (error.kind === "validation_error") return "Thay đổi chưa hợp lệ. Hãy kiểm tra giờ và địa điểm rồi thử lại.";
+  if (error.kind === "conflict") return "Lịch trình vừa được cập nhật ở nơi khác. Hãy tải lại rồi thử lại.";
+  return "Không thể cập nhật lịch trình. Hãy thử lại.";
 }
 
 function resolveInitialMode(
@@ -219,7 +222,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     } catch (error) {
       const clientError = asApiClientError(error);
       setPois([]);
-      setPoisError(clientError.message || "Không thể tải danh sách địa điểm.");
+      setPoisError(clientError.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn." : "Không thể tải danh sách địa điểm. Hãy thử lại.");
     } finally {
       setPoisLoading(false);
     }
@@ -294,7 +297,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       try {
         const response = await tripApi.patchItinerary(tripId, body);
         if (!response.applied) {
-          setFindings(response.validation.violations.map((violation) => violation.message));
+          setFindings(groupByRule(response.validation.violations).map((group) => `${group.copy.title} — ${group.copy.hint}`));
           setMessage("Bản chỉnh sửa chưa được áp dụng. Hãy xử lý các lưu ý trước khi lưu.");
           setStatus("error");
           return;
@@ -565,7 +568,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                     testID="edit-stop-info-card"
                   >
                     {thumbUrl ? (
-                      <Image source={{ uri: thumbUrl }} style={styles.stopThumb} />
+                      <Image source={remoteImageSource(thumbUrl)} style={styles.stopThumb} />
                     ) : (
                       <View style={styles.stopIconFallback}>
                         <MapPin color={tokens.color.primary} size={22} />

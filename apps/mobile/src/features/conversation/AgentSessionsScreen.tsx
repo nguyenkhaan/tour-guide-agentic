@@ -1,28 +1,159 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Archive, MessageCirclePlus } from "lucide-react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Archive, ArchiveRestore, Clock, Inbox, MapPin, MessageCirclePlus, MessagesSquare, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { asApiClientError } from "../../api/client/errors";
+
+import { asApiClientError, type ApiErrorKind } from "../../api/client/errors";
 import type { AgentSession } from "../../api/client/tourGuideApi";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
-import { tokens } from "../../theme/tokens";
-import type { RootStackParamList } from "../../navigation/types";
+import { DemoBanner } from "../../components/DemoBanner";
+import { IconBadge } from "../../components/IconBadge";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { StatusRow } from "../../components/StatusRow";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
+import type { RootStackParamList } from "../../navigation/types";
+import { featureIcons } from "../../theme/icons";
+import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
+import { actionErrorCopy, destinationLabel, isDemoFallbackKind, relativeDate } from "./conversationCopy";
+import { demoSessions, isDemoId } from "./conversation.demo";
 import { styles } from "./AgentSessionsScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AgentSessions">;
+type Filter = "active" | "archived";
+type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind;
+
+const filters: Array<{ id: Filter; label: string; Icon: LucideIcon }> = [
+  { id: "active", label: "Đang hoạt động", Icon: MessagesSquare },
+  { id: "archived", label: "Đã lưu trữ", Icon: Archive }
+];
+
 export function AgentSessionsScreen({ navigation }: Props) {
-  const { api, logout } = useAuth(); const [filter, setFilter] = useState<"active" | "archived">("active"); const [sessions, setSessions] = useState<AgentSession[]>([]); const [state, setState] = useState<"loading" | "ready" | "unavailable" | "unauthorized">("loading"); const [creating, setCreating] = useState(false);
-  const load = useCallback(async () => { setState("loading"); try { const page = await api.listAgentSessions({ status: filter }); setSessions(page.items ?? []); setState("ready"); } catch (error) { setState(asApiClientError(error).kind === "unauthorized" ? "unauthorized" : "unavailable"); } }, [api, filter]);
+  const { api, logout } = useAuth();
+  const [filter, setFilter] = useState<Filter>("active");
+  const [sessions, setSessions] = useState<AgentSession[]>([]);
+  const [state, setState] = useState<ScreenState>("loading");
+  const [creating, setCreating] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<AgentSession | null>(null);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    setActionError(null);
+    try {
+      const page = await api.listAgentSessions({ status: filter });
+      setSessions(page.items ?? []);
+      setState("ready");
+    } catch (error) {
+      const kind = asApiClientError(error).kind;
+      if (isDemoFallbackKind(kind)) {
+        setSessions(demoSessions(filter));
+        setState("demo");
+      } else setState(kind);
+    }
+  }, [api, filter]);
   useEffect(() => { void load(); }, [load]);
-  const create = async () => { setCreating(true); try { const item = await api.createAgentSession({}); setSessions((current) => [item, ...current]); navigation.navigate("AgentSessionDetail", { agentSessionId: item.agent_session_id, title: item.title ?? "Cuộc trò chuyện" }); } finally { setCreating(false); } };
-  const archive = async (id: string) => { const item = await api.updateAgentSession(id, { status: "archived" }); setSessions((current) => filter === "active" ? current.filter((x) => x.agent_session_id !== item.agent_session_id) : current.map((x) => x.agent_session_id === item.agent_session_id ? item : x)); };
+
+  const openSession = (session: AgentSession) => navigation.navigate("AgentSessionDetail", { agentSessionId: session.agent_session_id, title: session.title ?? "Cuộc trò chuyện" });
+
+  const create = async () => {
+    if (creating) return;
+    if (state === "demo") { const first = demoSessions("active")[0]; if (first) openSession(first); return; }
+    setCreating(true);
+    setActionError(null);
+    try {
+      const item = await api.createAgentSession({});
+      setSessions((current) => [item, ...current]);
+      openSession(item);
+    } catch (error) {
+      setActionError(actionErrorCopy(asApiClientError(error), "create"));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const setStatus = async (session: AgentSession, status: Filter) => {
+    setActionError(null);
+    const removeFromView = status !== filter;
+    if (state === "demo" || isDemoId(session.agent_session_id)) {
+      setSessions((current) => current.filter((item) => item.agent_session_id !== session.agent_session_id));
+      setUndo(status === "archived" ? session : null);
+      return;
+    }
+    try {
+      const item = await api.updateAgentSession(session.agent_session_id, { status });
+      setSessions((current) => removeFromView ? current.filter((x) => x.agent_session_id !== item.agent_session_id) : current.map((x) => x.agent_session_id === item.agent_session_id ? item : x));
+      setUndo(status === "archived" ? item : null);
+    } catch (error) {
+      setActionError(actionErrorCopy(asApiClientError(error), status === "archived" ? "archive" : "restore"));
+    }
+  };
+
+  const undoArchive = async () => {
+    const session = undo;
+    setUndo(null);
+    if (!session) return;
+    if (state === "demo" || isDemoId(session.agent_session_id)) { setSessions((current) => [session, ...current]); return; }
+    try {
+      const item = await api.updateAgentSession(session.agent_session_id, { status: "active" });
+      setSessions((current) => [item, ...current]);
+    } catch (error) {
+      setActionError(actionErrorCopy(asApiClientError(error), "restore"));
+    }
+  };
+
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "sessions");
-  return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}><View style={styles.header}><Text style={styles.nav}>Hội thoại</Text></View><View style={styles.content}><Text style={styles.title}>Hành trình cùng AI</Text><Text style={styles.subtitle}>Xem lại các cuộc trao đổi và tiếp tục lập kế hoạch chuyến đi.</Text><View style={styles.filters}><Filter active={filter === "active"} label="Đang hoạt động" onPress={() => setFilter("active")} /><Filter active={filter === "archived"} label="Đã lưu trữ" onPress={() => setFilter("archived")} /></View>{state === "loading" ? <ScreenLoader label="Đang tải hội thoại…" /> : null}{state === "unavailable" ? <RetryState title="Không thể tải hội thoại" message="Dịch vụ tạm thời không khả dụng." onRetry={() => void load()} /> : null}{state === "unauthorized" ? <RetryState title="Cần đăng nhập" message="Phiên đăng nhập đã hết hạn." actionLabel="Đăng xuất" onRetry={() => void logout()} /> : null}{state === "ready" && !sessions.length ? <EmptyState title="Chưa có hội thoại" message="Bắt đầu cuộc trò chuyện mới để lưu lịch sử trao đổi với AI." /> : null}<View style={styles.list}>{sessions.map((item) => <Card key={item.agent_session_id} onArchive={() => void archive(item.agent_session_id)} onPress={() => navigation.navigate("AgentSessionDetail", { agentSessionId: item.agent_session_id, title: item.title ?? "Cuộc trò chuyện" })} session={item} />)}</View>{filter === "active" ? <AppButton label="Cuộc hội thoại mới" loading={creating} onPress={() => void create()} /> : null}</View></AppScreen>;
+  const showList = state === "ready" || state === "demo";
+
+  return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
+    <ScreenHeader subtitle="Trao đổi với trợ lý về chuyến đi của bạn" title="Hội thoại" />
+    <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
+        {filters.map((item) => {
+          const active = filter === item.id;
+          return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} key={item.id} onPress={() => { setUndo(null); setFilter(item.id); }} style={[styles.filter, active && styles.filterActive]}>
+            <item.Icon color={active ? tokens.color.primary : tokens.color.muted} size={16} />
+            <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
+
+      {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={() => void load()} /> : null}
+      {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
+      {undo ? <View style={styles.undo}><Text style={styles.undoText}>Đã lưu trữ “{undo.title ?? "Cuộc trò chuyện"}”</Text><Pressable accessibilityRole="button" hitSlop={10} onPress={() => void undoArchive()}><Text style={styles.undoAction}>Hoàn tác</Text></Pressable></View> : null}
+
+      {state === "loading" ? <ScreenLoader label="Đang tải hội thoại…" /> : null}
+      {state === "unauthorized" ? <RetryState actionLabel="Đăng xuất" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" /> : null}
+      {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này."} onRetry={() => void load()} title="Chưa tải được hội thoại" /> : null}
+
+      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu một cuộc trò chuyện để hỏi về lịch trình, thời tiết hay chi phí." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
+      {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => void setStatus(item, item.status === "active" ? "archived" : "active")} session={item} />)}</View> : null}
+
+      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" loading={creating} onPress={() => void create()} testID="sessions-create" /> : null}
+    </View>
+  </AppScreen>;
 }
-function Filter({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.filter, active && styles.filterActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text></Pressable>; }
-function Card({ session, onArchive, onPress }: { session: AgentSession; onArchive: () => void; onPress: () => void }) { const date = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(session.updated_at)); return <View style={styles.card}><Pressable accessibilityRole="button" onPress={onPress} style={styles.cardMain}><View style={styles.cardTop}><View style={styles.icon}><MessageCirclePlus color={tokens.color.primary} size={20} /></View><View style={styles.text}><Text numberOfLines={1} style={styles.cardTitle}>{session.title ?? "Cuộc trò chuyện mới"}</Text><Text numberOfLines={2} style={styles.summary}>{session.summary ?? "Chưa có tóm tắt cuộc hội thoại."}</Text></View></View></Pressable><View style={styles.cardFooter}><Text style={styles.date}>Cập nhật {date}</Text>{session.status === "active" ? <Pressable accessibilityLabel="Lưu trữ hội thoại" accessibilityRole="button" onPress={onArchive} style={styles.archive}><Archive color={tokens.color.primary} size={17} /><Text style={styles.archiveText}>Lưu trữ</Text></Pressable> : null}</View></View>; }
+
+function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSession; onOpen: () => void; onToggleArchive: () => void }) {
+  const active = session.status === "active";
+  const hasPlace = Boolean(session.trip_id || session.destination_id);
+  return <View style={styles.card}>
+    <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}>
+      <IconBadge Icon={session.trip_id ? featureIcons.assistant : featureIcons.conversations} tone={session.trip_id ? "info" : "primary"} />
+      <View style={styles.cardCopy}>
+        <Text numberOfLines={1} style={styles.cardTitle}>{session.title ?? "Cuộc trò chuyện mới"}</Text>
+        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? "Chưa có tóm tắt."}</Text>
+        <View style={styles.metaRow}>
+          {hasPlace ? <View style={styles.chip}><MapPin color={tokens.color.primary} size={13} /><Text numberOfLines={1} style={styles.chipText}>{session.trip_id ? `Chuyến đi · ${destinationLabel(session.destination_id)}` : destinationLabel(session.destination_id)}</Text></View> : null}
+          <View style={styles.meta}><Clock color={tokens.color.muted} size={13} /><Text style={styles.metaText}>{relativeDate(session.updated_at)}</Text></View>
+        </View>
+      </View>
+    </Pressable>
+    <Pressable accessibilityLabel={active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại"} accessibilityRole="button" hitSlop={8} onPress={onToggleArchive} style={styles.archive}>
+      {active ? <Archive color={tokens.color.muted} size={18} /> : <ArchiveRestore color={tokens.color.primary} size={18} />}
+    </Pressable>
+  </View>;
+}

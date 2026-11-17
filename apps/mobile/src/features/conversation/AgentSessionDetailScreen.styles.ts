@@ -1,3 +1,10 @@
 import { StyleSheet } from "react-native";
+
 import { tokens } from "../../theme/tokens";
-export const styles = StyleSheet.create({ bubble: { borderRadius: tokens.radius.lg, maxWidth: "84%", padding: tokens.spacing.md }, composer: { borderTopColor: tokens.color.border, borderTopWidth: 1, gap: tokens.spacing.sm, marginTop: tokens.spacing.md, paddingTop: tokens.spacing.md }, content: { gap: tokens.spacing.sm, paddingBottom: tokens.spacing.xl }, error: { color: tokens.color.danger, fontSize: 14, lineHeight: 20 }, header: { alignItems: "center", flexDirection: "row", height: tokens.size.touchTarget, justifyContent: "space-between" }, input: { alignSelf: "stretch" }, keyboard: { flex: 1 }, message: { color: tokens.color.text, lineHeight: 21 }, otherBubble: { alignSelf: "flex-start", backgroundColor: tokens.color.subtle }, scrollContent: { flexGrow: 1, paddingBottom: tokens.spacing.lg }, spacer: { width: 26 }, title: { color: tokens.color.text, flex: 1, fontSize: 18, fontWeight: "700", textAlign: "center" }, userBubble: { alignSelf: "flex-end", backgroundColor: tokens.color.primarySoft } });
+
+export const styles = StyleSheet.create({
+  keyboard: { flex: 1 },
+  banner: { paddingBottom: tokens.spacing.xs, paddingHorizontal: tokens.spacing.md },
+  scroll: { flex: 1 },
+  messages: { flexGrow: 1, gap: 12, paddingBottom: tokens.spacing.md, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }
+});

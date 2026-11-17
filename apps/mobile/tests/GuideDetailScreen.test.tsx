@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
+import { within, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { GuideEntryDetail, NarrationResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
@@ -73,7 +73,7 @@ it("renders verified content states and sends narration with backend context", a
   );
 
   expect(await screen.findByTestId("poi-detail-content")).toBeTruthy();
-  expect(screen.getByText("Chưa xác minh giờ mở cửa")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-hours")).getByText("Chưa xác minh")).toBeTruthy();
   expect(screen.queryByText("Nội dung chi tiết chưa khả dụng.")).toBeNull();
   fireEvent.press(screen.getByTestId("guide-narrate-button"));
   expect(await screen.findByText(narration.answer!)).toBeTruthy();
@@ -84,4 +84,17 @@ it("renders verified content states and sends narration with backend context", a
     language: "vi",
     mode: "short"
   });
+});
+
+it("resolves a POI id route (opened from an itinerary slot) to its guide document", async () => {
+  const listGuideEntries = jest.fn().mockResolvedValue({ destination_id: "da-lat", next_cursor: null, items: [{ ...entry, doc_id: "da-lat:doc:datanla", poi_id: "da-lat:poi:001", excerpt: "", source: { source_id: "s", url: "https://example.com" }, primary_image: null, tags: [], category: "sightseeing" }] });
+  const getGuideEntry = jest.fn().mockResolvedValue(entry);
+  render(
+    <AuthProvider api={{ getGuideEntry, listGuideEntries, narrate: jest.fn() } as never}>
+      <GuideDetailScreen navigation={{ navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn() } as never} route={{ key: "detail", name: "GuideDetail", params: { destinationId: "da-lat", docId: "da-lat:poi:001" } } as never} />
+    </AuthProvider>
+  );
+
+  expect(await screen.findByTestId("poi-detail-content")).toBeTruthy();
+  expect(getGuideEntry).toHaveBeenCalledWith("da-lat", "da-lat:doc:datanla", "vi");
 });

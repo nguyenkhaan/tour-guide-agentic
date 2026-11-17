@@ -235,20 +235,15 @@ describe("AC 4: Human-Friendly Validator Violations & 4-Round Exhaustion", () =>
   it("renders natural Vietnamese violations and inline slot violation warnings", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
 
-    expect(screen.getByText(/Phát hiện \d+ vi phạm cần lưu ý/)).toBeTruthy();
+    expect(screen.getByText(/\d+ vấn đề cần xử lý/)).toBeTruthy();
     expect(screen.getAllByText("Ngoài giờ mở cửa").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Thiếu thời gian di chuyển").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Không đủ thời gian di chuyển").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders 4-round exhaustion banner when planner_rounds is 4", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="max_rounds_exhausted" />);
 
-    expect(
-      screen.getByText(
-        "Đã chạy tối đa 4 vòng tối ưu — Hiển thị phương án tốt nhất kèm vi phạm còn lại"
-      )
-    ).toBeTruthy();
-    expect(screen.getByText("Vòng AI: 4/4")).toBeTruthy();
+    expect(screen.getByText("Đã tối ưu tối đa 4/4 vòng · đây là phương án tốt nhất")).toBeTruthy();
   });
 });
 
@@ -348,7 +343,7 @@ describe("AC 7: Clean Production Screen (No Dev Switcher) & AsyncState Error Sta
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Dịch vụ không khả dụng (503)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Chưa tải được lịch trình")).toBeTruthy());
     fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(screen.getByText("Đà Lạt")).toBeTruthy());
   });
@@ -529,7 +524,7 @@ describe("Itinerary save navigation", () => {
 
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 
-    await waitFor(() => expect(screen.getByText("Không thể lưu lịch trình.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Không thể lưu lịch trình. Hãy thử lại.")).toBeTruthy());
     expect(dispatch).not.toHaveBeenCalled();
   });
 });
@@ -538,13 +533,13 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
   it("renders EmptyState when draft.itinerary is null and no tripId exists", () => {
     const { navigation } = renderUnseededItineraryScreen({ itinerary: null, trip: null });
 
-    expect(screen.getByText("Chưa có lịch trình")).toBeTruthy();
-    expect(screen.getByText("Chưa có lịch trình nào được tạo cho chuyến đi này.")).toBeTruthy();
+    expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy();
+    expect(screen.getByText("Chuyến đi này mới có thông tin cơ bản. Tiếp tục để AI tạo lịch trình chi tiết.")).toBeTruthy();
     expect(screen.queryByText("Thác Datanla")).toBeNull();
     expect(screen.queryByTestId("scenario-modal")).toBeNull();
 
-    fireEvent.press(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
-    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
+    fireEvent.press(screen.getAllByRole("button", { name: "Về danh sách kế hoạch" })[0]);
+    expect(navigation.navigate).toHaveBeenCalledWith("PlansList");
   });
 
   it("hydrates itinerary on mount via tripApi.getTrip(tripId) when draft.itinerary is null", async () => {
@@ -602,7 +597,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       validation: null
     } as TripResponse);
 
-    renderUnseededItineraryScreen(
+    const { navigation } = renderUnseededItineraryScreen(
       {
         trip: { trip_id: "trip-empty-1", version: 1, destination_id: "da-lat", status: "draft" } as TripProfileResponse,
         itinerary: null
@@ -610,8 +605,11 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Chưa có lịch trình")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-empty-1");
+    // A saved draft without itinerary resumes planning for that trip instead of a dead-end profile screen.
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+    expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", { mode: "create", tripId: "trip-empty-1" });
   });
 
   it("maps ApiClientError from initial getTrip hydration to RetryState", async () => {
@@ -627,7 +625,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Lỗi xác thực (401)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Cần đăng nhập lại")).toBeTruthy());
   });
 
   it("never renders 'Miễn phí (0 VNĐ)' or numeric price when price_status is unverified", () => {

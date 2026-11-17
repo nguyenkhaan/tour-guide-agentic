@@ -43,6 +43,10 @@ export type RootStackParamList = {
     openPoiPicker?: boolean;
   };
   Profile: undefined;
+  PrivacyCenter: undefined;
+  MemoryList: undefined;
+  TraceSummary: { tripId?: string } | undefined;
+  IncidentReport: { tripId?: string; destinationId?: string } | undefined;
   AgentSessions: undefined;
   AgentSessionDetail: { agentSessionId: string; title: string };
 };

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react-native";
+import { within, render, screen } from "@testing-library/react-native";
 
 import type { GuideEntryDetail } from "../src/api/client/tourGuideApi";
 import { PoiDetailContent } from "../src/features/trip/components/PoiDetailContent";
@@ -10,7 +10,7 @@ it("keeps missing facts compact instead of rendering a large warning panel", () 
     }
   } as GuideEntryDetail;
   render(<PoiDetailContent entry={entry} language="vi" />);
-  expect(screen.getByText("Chưa xác minh giờ mở cửa")).toBeTruthy();
-  expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-hours")).getByText("Chưa xác minh")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-price")).getByText("Chưa xác minh")).toBeTruthy();
   expect(screen.queryByText("Có 5 lưu ý về lịch trình")).toBeNull();
 });

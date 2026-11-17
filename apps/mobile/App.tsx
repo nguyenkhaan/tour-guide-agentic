@@ -12,6 +12,10 @@ import { TripAssistantScreen } from "./src/features/conversation/TripAssistantSc
 import { GuideDetailScreen } from "./src/features/guide/GuideDetailScreen";
 import { GuideListScreen } from "./src/features/guide/GuideListScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
+import { PrivacyCenterScreen } from "./src/features/profile/PrivacyCenterScreen";
+import { MemoryListScreen } from "./src/features/profile/MemoryListScreen";
+import { IncidentReportScreen } from "./src/features/incident/IncidentReportScreen";
+import { TraceSummaryScreen } from "./src/features/trace/TraceSummaryScreen";
 import { PlansListScreen } from "./src/features/trip/PlansListScreen";
 import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
 import { TripBasicScreen } from "./src/features/trip/TripBasicScreen";
@@ -85,6 +89,8 @@ function PlanStack() {
         <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
         <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
         <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
+        <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
+        <Stack.Screen name="TraceSummary" component={TraceSummaryScreen} />
       </Stack.Navigator>
   );
 }
@@ -104,7 +110,12 @@ function GuideStack() {
 }
 
 function ProfileStack() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="Profile" component={ProfileScreen} /></Stack.Navigator>;
+  return <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="Profile" component={ProfileScreen} />
+    <Stack.Screen name="PrivacyCenter" component={PrivacyCenterScreen} />
+    <Stack.Screen name="MemoryList" component={MemoryListScreen} />
+    <Stack.Screen name="TraceSummary" component={TraceSummaryScreen} />
+  </Stack.Navigator>;
 }
 
 function CatalogEntry({ navigation, activeTab }: { navigation: NativeStackNavigationProp<RootStackParamList, "CreateTrip">; activeTab: "explore" | "plan" }) {

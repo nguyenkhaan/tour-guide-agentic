@@ -38,6 +38,9 @@ def _normalize(value: str) -> str:
 class GuideService:
     def __init__(self, registry: DestinationRegistry) -> None:
         self._registry = registry
+        # Per-instance (per-request) POI index: list_pois() re-parses YAML, so it is loaded
+        # once per destination instead of once per guide document.
+        self._poi_rows: dict[str, dict[str, dict[str, object]]] = {}
 
     async def list_entries(
         self,
@@ -212,14 +215,7 @@ class GuideService:
         if not isinstance(poi_id, str) or not poi_id.startswith(f"{destination_id}:poi:"):
             raise HTTPException(503, "Guide POI metadata is unavailable")
         try:
-            raw = next(
-                (
-                    item
-                    for item in self._registry.list_pois(destination_id)
-                    if item.get("poi_id") == poi_id
-                ),
-                None,
-            )
+            raw = self._poi_rows_for(destination_id).get(poi_id)
         except (OSError, ValueError, yaml.YAMLError):
             raise HTTPException(503, "Guide POI metadata is unavailable") from None
         if raw is None:
@@ -228,6 +224,17 @@ class GuideService:
         return summary.model_copy(
             update={"primary_image": self._primary_image(summary) or summary.primary_image}
         )
+
+    def _poi_rows_for(self, destination_id: str) -> dict[str, dict[str, object]]:
+        rows = self._poi_rows.get(destination_id)
+        if rows is None:
+            rows = {
+                str(item["poi_id"]): item
+                for item in self._registry.list_pois(destination_id)
+                if isinstance(item.get("poi_id"), str)
+            }
+            self._poi_rows[destination_id] = rows
+        return rows
 
     @staticmethod
     def _primary_image(poi: DestinationPoiSummary) -> DestinationPoiImageSummary | None:

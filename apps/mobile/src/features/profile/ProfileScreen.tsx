@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { ChevronRight, LockKeyhole, Plus, UserRound } from "lucide-react-native";
+import { LogOut, Mail, Plus, Settings, Tag, Trash2, UserRound, X } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError } from "../../api/client/errors";
 import type { UserProfile } from "../../api/client/tourGuideApi";
-import { tokens } from "../../theme/tokens";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
-import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
 import { RetryState, ScreenLoader } from "../../components/AsyncState";
-import { TextField } from "../../components/FormControls";
-import type { RootStackParamList } from "../../navigation/types";
+import { BottomNavigator, type FooterTab } from "../../components/BottomNavigator";
+import { ChoiceChip, TextField } from "../../components/FormControls";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { SectionHeader } from "../../components/SectionHeader";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
+import type { RootStackParamList } from "../../navigation/types";
+import { featureIcons } from "../../theme/icons";
+import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
 import { DemoSurfaceCatalog } from "../demo/DemoSurfaceCatalog";
+import { localeLabel, LOCALE_OPTIONS, preferenceGroupLabel, preferenceValueLabel } from "./profileCopy";
 import { preferenceStyles, styles } from "./ProfileScreen.styles";
+import { SettingsRow } from "./SettingsRow";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Profile">;
 
@@ -41,7 +46,15 @@ export function ProfileScreen({ navigation }: Props) {
   }, [api]);
   useEffect(() => { void load(); }, [load]);
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "profile");
-  const openEditor = () => { setDraftName(profile?.display_name ?? identity?.display_name ?? ""); setDraftPreferences(profile?.preferences_json ?? {}); setNewKey(""); setValueDrafts({}); setAddingGroup(false); setAddingValueFor(null); setDraftBudget(profile?.default_budget_vnd?.toString() ?? ""); setDraftLocale(profile?.locale ?? ""); setEditorError(null); setEditing(true); };
+  const openEditor = () => {
+    setDraftName(profile?.display_name ?? identity?.display_name ?? "");
+    setDraftPreferences(profile?.preferences_json ?? {});
+    setNewKey(""); setValueDrafts({}); setAddingGroup(false); setAddingValueFor(null);
+    setDraftBudget(profile?.default_budget_vnd?.toString() ?? "");
+    setDraftLocale(profile?.locale ?? "");
+    setEditorError(null);
+    setEditing(true);
+  };
   const save = async () => {
     const pendingValue = addingValueFor ? (valueDrafts[addingValueFor] ?? "").trim() : "";
     const preferencesToSave = { ...draftPreferences };
@@ -63,25 +76,135 @@ export function ProfileScreen({ navigation }: Props) {
       setEditorError("Không thể lưu thông tin cá nhân. Hãy thử lại.");
     } finally { setSaving(false); }
   };
+  const commitValue = (key: string, text: string) => {
+    const value = text.trim();
+    if (value) setDraftPreferences((current) => {
+      if (!(key in current)) return current;
+      const existing = current[key];
+      return { ...current, [key]: [...(Array.isArray(existing) ? existing : [existing]), value] };
+    });
+    setValueDrafts((current) => ({ ...current, [key]: "" }));
+    setAddingValueFor(null);
+  };
+  const commitGroup = (text: string) => {
+    const key = text.trim();
+    if (key && Object.hasOwn(draftPreferences, key)) setEditorError("Nhóm sở thích này đã tồn tại.");
+    else if (key) { setDraftPreferences((current) => ({ ...current, [key]: [] })); setEditorError(null); }
+    setNewKey("");
+    setAddingGroup(false);
+  };
   const displayName = profile?.display_name || identity?.display_name || "Khách du lịch";
-  return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={selectTab} />}>
-    <View style={styles.header}><Text style={styles.navTitle}>Tài khoản</Text></View>
-    {state === "loading" ? <ScreenLoader label="Đang tải hồ sơ…" /> : null}
-    {state === "unavailable" ? <RetryState title="Không thể tải hồ sơ" message="Dịch vụ tạm thời không khả dụng." onRetry={() => void load()} /> : null}
-    {state === "unauthorized" ? <RetryState title="Cần đăng nhập" message="Phiên đăng nhập đã hết hạn." actionLabel="Đăng xuất" onRetry={() => void logout()} /> : null}
-    {state === "ready" ? <View style={styles.content}>
-      <Text style={styles.title}>Tài khoản</Text><View style={styles.card}><View style={styles.avatar}><Text style={styles.initial}>{displayName.slice(0, 1).toUpperCase()}</Text></View><Text style={styles.name}>{displayName}</Text><Text style={styles.email}>{identity?.email ?? "Email chưa khả dụng"}</Text><AppButton label="Chỉnh sửa hồ sơ" onPress={openEditor} variant="outline" /></View>
-      <Text style={styles.section}>Cài đặt tài khoản</Text><Menu icon={<UserRound size={20} />} label="Thông tin cá nhân" onPress={openEditor} /><Menu icon={<LockKeyhole size={20} />} label="Quyền riêng tư & Quản lý dữ liệu" onPress={() => undefined} /><DemoSurfaceCatalog /><Pressable accessibilityRole="button" onPress={() => void logout()} style={styles.logout}><Text style={styles.logoutText}>Đăng xuất</Text><ChevronRight color={tokens.color.danger} size={20} /></Pressable>
-    </View> : null}
+  const budget = profile?.default_budget_vnd;
+
+  return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={selectTab} />} scroll={false}>
+    <ScreenHeader title="Tài khoản" />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {state === "loading" ? <ScreenLoader label="Đang tải hồ sơ…" /> : null}
+      {state === "unavailable" ? <RetryState title="Không thể tải hồ sơ" message="Dịch vụ tạm thời không khả dụng." onRetry={() => void load()} /> : null}
+      {state === "unauthorized" ? <RetryState title="Cần đăng nhập" message="Phiên đăng nhập đã hết hạn." actionLabel="Đăng xuất" onRetry={() => void logout()} /> : null}
+      {state === "ready" ? <>
+        <View style={styles.profileCard}>
+          <View style={styles.identityRow}>
+            <View style={styles.avatar}><Text style={styles.initial}>{initialOf(displayName)}</Text></View>
+            <View style={styles.identityCopy}>
+              <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
+              <View style={styles.factRow}><Mail color={tokens.color.muted} size={14} /><Text numberOfLines={1} style={styles.factText}>{identity?.email ?? "Email chưa khả dụng"}</Text></View>
+            </View>
+          </View>
+          <View style={styles.facts}>
+            <View style={styles.factChip}><featureIcons.language color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{localeLabel(profile?.locale)}</Text></View>
+            <View style={styles.factChip}><featureIcons.budget color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{budget != null ? `${budget.toLocaleString("vi-VN")} ₫ / chuyến` : "Chưa đặt ngân sách"}</Text></View>
+          </View>
+          <AppButton label="Chỉnh sửa hồ sơ" onPress={openEditor} variant="outline" />
+        </View>
+
+        <View style={styles.section}>
+          <SectionHeader Icon={Settings} title="Cài đặt tài khoản" />
+          <View style={styles.group}>
+            <SettingsRow Icon={UserRound} caption="Tên, ngôn ngữ, ngân sách và sở thích" label="Thông tin cá nhân" onPress={openEditor} />
+            <View style={styles.divider} />
+            <SettingsRow Icon={featureIcons.memory} caption="Những điều trợ lý ghi nhớ cho chuyến sau" label="Sở thích đã ghi nhớ" onPress={() => navigation.navigate("MemoryList")} tone="accent" />
+            <View style={styles.divider} />
+            <SettingsRow Icon={featureIcons.privacy} caption="Vị trí, đồng ý và xóa dữ liệu" label="Quyền riêng tư & dữ liệu" onPress={() => navigation.navigate("PrivacyCenter")} tone="success" />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <SectionHeader Icon={featureIcons.review} title="Minh bạch hệ thống" />
+          <View style={styles.group}>
+            <SettingsRow Icon={featureIcons.trace} caption="Các bước trợ lý đã lập lịch, kiểm tra và cảnh báo" label="Tiến trình xử lý (trace)" onPress={() => navigation.navigate("TraceSummary")} tone="info" />
+          </View>
+          <DemoSurfaceCatalog onOpen={(surface) => {
+            if (surface === "MemoryList" || surface === "PrivacyCenter" || surface === "TraceSummary") navigation.navigate(surface);
+          }} />
+        </View>
+
+        <View style={styles.group}>
+          <SettingsRow Icon={LogOut} danger label="Đăng xuất" onPress={() => void logout()} />
+        </View>
+      </> : null}
+    </ScrollView>
+
     <Modal animationType="fade" transparent visible={editing} onRequestClose={() => setEditing(false)}>
-      <View style={styles.modalBackdrop}><ScrollView contentContainerStyle={styles.modalCard} style={styles.modalScroll} keyboardShouldPersistTaps="handled"><Text style={styles.modalTitle}>Thông tin cá nhân</Text><View style={styles.avatar}><Text style={styles.initial}>{(draftName || displayName).slice(0, 1).toUpperCase()}</Text></View><AppButton disabled label="Đổi ảnh (chưa khả dụng)" onPress={() => undefined} variant="soft" /><Text style={styles.avatarHint}>Tải ảnh đại diện sẽ được bật khi media storage được phê duyệt.</Text><TextField containerStyle={styles.fullWidth} label="Tên hiển thị" onChangeText={setDraftName} value={draftName} /><TextField containerStyle={styles.fullWidth} keyboardType="number-pad" label="Ngân sách mặc định (VND)" onChangeText={setDraftBudget} placeholder="Ví dụ: 5000000" value={draftBudget} /><TextField containerStyle={styles.fullWidth} label="Địa chỉ" onChangeText={setDraftLocale} placeholder="Ví dụ: vi hoặc en" value={draftLocale} /><View style={styles.fullWidth}><Text style={preferenceStyles.title}>Sở thích</Text>{Object.entries(draftPreferences).map(([key, value]) => {
-        const values = Array.isArray(value) ? value : [value];
-        return <View key={key} style={preferenceStyles.group}><View style={preferenceStyles.row}><Text style={preferenceStyles.key}>{key}:</Text><View style={preferenceStyles.badges}>{values.map((item, index) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={`Xóa ${String(item)} khỏi ${key}`} onPress={() => setDraftPreferences((current) => ({ ...current, [key]: values.filter((_, i) => i !== index) }))} style={preferenceStyles.badge}><Text style={preferenceStyles.badgeText}>{typeof item === "string" ? item : JSON.stringify(item) ?? "null"} ×</Text></Pressable>)}{addingValueFor === key ? <TextInput autoFocus accessibilityLabel={`Thêm giá trị cho ${key}`} value={valueDrafts[key] ?? ""} onChangeText={(text) => setValueDrafts((current) => ({ ...current, [key]: text }))} onEndEditing={(event) => { const text = event.nativeEvent.text.trim(); if (text) setDraftPreferences((current) => { if (!(key in current)) return current; const existing = current[key]; return { ...current, [key]: [...(Array.isArray(existing) ? existing : [existing]), text] }; }); setValueDrafts((current) => ({ ...current, [key]: "" })); setAddingValueFor(null); }} placeholder="Giá trị" returnKeyType="done" style={preferenceStyles.inlineInput} /> : <Pressable accessibilityRole="button" accessibilityLabel={`Thêm giá trị cho ${key}`} onPress={() => setAddingValueFor(key)} style={preferenceStyles.addValue}><Plus color={tokens.color.primary} size={18} /></Pressable>}</View><Pressable accessibilityRole="button" accessibilityLabel={`Xóa nhóm ${key}`} onPress={() => setDraftPreferences((current) => { const next = { ...current }; delete next[key]; return next; })}><Text style={preferenceStyles.remove}>Xóa nhóm</Text></Pressable></View></View>;
-      })}{addingGroup ? <TextInput autoFocus accessibilityLabel="Tên nhóm sở thích" value={newKey} onChangeText={setNewKey} onEndEditing={(event) => { const key = event.nativeEvent.text.trim(); if (key && Object.hasOwn(draftPreferences, key)) setEditorError("Nhóm sở thích này đã tồn tại."); else if (key) { setDraftPreferences((current) => ({ ...current, [key]: [] })); setEditorError(null); } setNewKey(""); setAddingGroup(false); }} placeholder="Tên nhóm sở thích" returnKeyType="done" style={preferenceStyles.groupInput} /> : <Pressable accessibilityRole="button" accessibilityLabel="Thêm nhóm sở thích" onPress={() => setAddingGroup(true)} style={preferenceStyles.addGroup}><Plus color={tokens.color.primary} size={22} /></Pressable>}</View>{editorError ? <Text accessibilityRole="alert" style={styles.editorError}>{editorError}</Text> : null}<View style={styles.modalActions}><AppButton label="Hủy" onPress={() => setEditing(false)} variant="outline" /><AppButton label="Lưu thay đổi" loading={saving} onPress={() => void save()} /></View></ScrollView></View>
+      <View style={styles.modalBackdrop}>
+        <ScrollView contentContainerStyle={styles.modalCard} keyboardShouldPersistTaps="handled" style={styles.modalScroll}>
+          <View style={styles.modalHeader}>
+            <Text accessibilityRole="header" style={styles.modalTitle}>Thông tin cá nhân</Text>
+            <Pressable accessibilityLabel="Đóng" accessibilityRole="button" hitSlop={12} onPress={() => setEditing(false)} style={styles.closeButton}><X color={tokens.color.text} size={20} /></Pressable>
+          </View>
+          <View style={styles.avatar}><Text style={styles.initial}>{initialOf(draftName || displayName)}</Text></View>
+          <TextField containerStyle={styles.fullWidth} label="Tên hiển thị" onChangeText={setDraftName} value={draftName} />
+          <TextField containerStyle={styles.fullWidth} keyboardType="number-pad" label="Ngân sách mặc định (VND)" onChangeText={setDraftBudget} placeholder="Ví dụ: 5000000" value={draftBudget} />
+          <View accessibilityLabel="Ngôn ngữ" style={styles.localeField}>
+            <View style={styles.fieldLabelRow}><featureIcons.language color={tokens.color.primary} size={16} /><Text style={styles.fieldLabel}>Ngôn ngữ</Text></View>
+            <View style={styles.localeOptions}>
+              {LOCALE_OPTIONS.map((option) => <ChoiceChip key={option.value} label={option.label} onPress={() => setDraftLocale(option.value)} selected={draftLocale === option.value} />)}
+            </View>
+          </View>
+          <View style={styles.fullWidth}>
+            <View style={styles.fieldLabelRow}><Tag color={tokens.color.primary} size={16} /><Text style={styles.fieldLabel}>Sở thích</Text></View>
+            {Object.entries(draftPreferences).map(([key, value]) => {
+              const values = Array.isArray(value) ? value : [value];
+              const group = preferenceGroupLabel(key);
+              return <View key={key} style={preferenceStyles.group}>
+                <View style={preferenceStyles.groupHeader}>
+                  <Text numberOfLines={1} style={preferenceStyles.key}>{group}</Text>
+                  <Pressable accessibilityLabel={`Xóa nhóm ${group}`} accessibilityRole="button" hitSlop={12} onPress={() => setDraftPreferences((current) => { const next = { ...current }; delete next[key]; return next; })} style={preferenceStyles.iconButton}>
+                    <Trash2 color={tokens.color.danger} size={16} />
+                  </Pressable>
+                </View>
+                <View style={preferenceStyles.badges}>
+                  {values.map((item, index) => {
+                    const text = preferenceValueLabel(item);
+                    return <Pressable key={index} accessibilityLabel={`Xóa ${text} khỏi ${group}`} accessibilityRole="button" onPress={() => setDraftPreferences((current) => ({ ...current, [key]: values.filter((_, i) => i !== index) }))} style={preferenceStyles.badge}>
+                      <Text numberOfLines={1} style={preferenceStyles.badgeText}>{text}</Text>
+                      <X color={tokens.color.primary} size={14} />
+                    </Pressable>;
+                  })}
+                  {addingValueFor === key
+                    ? <TextInput accessibilityLabel={`Thêm giá trị cho ${group}`} autoFocus onChangeText={(text) => setValueDrafts((current) => ({ ...current, [key]: text }))} onEndEditing={(event) => commitValue(key, event.nativeEvent.text)} placeholder="Giá trị" placeholderTextColor={tokens.color.muted} returnKeyType="done" style={preferenceStyles.inlineInput} value={valueDrafts[key] ?? ""} />
+                    : <Pressable accessibilityLabel={`Thêm giá trị cho ${group}`} accessibilityRole="button" onPress={() => setAddingValueFor(key)} style={preferenceStyles.addValue}><Plus color={tokens.color.primary} size={14} /><Text style={preferenceStyles.addValueText}>Thêm</Text></Pressable>}
+                </View>
+              </View>;
+            })}
+            {addingGroup
+              ? <TextInput accessibilityLabel="Tên nhóm sở thích" autoFocus onChangeText={setNewKey} onEndEditing={(event) => commitGroup(event.nativeEvent.text)} placeholder="Tên nhóm sở thích" placeholderTextColor={tokens.color.muted} returnKeyType="done" style={preferenceStyles.groupInput} value={newKey} />
+              : <Pressable accessibilityLabel="Thêm nhóm sở thích" accessibilityRole="button" onPress={() => setAddingGroup(true)} style={preferenceStyles.addGroup}><Plus color={tokens.color.primary} size={18} /><Text style={preferenceStyles.addValueText}>Thêm nhóm sở thích</Text></Pressable>}
+          </View>
+          {editorError ? <Text accessibilityRole="alert" style={styles.editorError}>{editorError}</Text> : null}
+          <View style={styles.modalActions}>
+            <AppButton fullWidth={false} label="Hủy" onPress={() => setEditing(false)} style={styles.modalAction} variant="outline" />
+            <AppButton fullWidth={false} label="Lưu thay đổi" loading={saving} onPress={() => void save()} style={styles.modalAction} />
+          </View>
+        </ScrollView>
+      </View>
     </Modal>
   </AppScreen>;
 }
-function Menu({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={styles.menu}><View style={styles.menuLeft}>{icon}<Text style={styles.menuText}>{label}</Text></View><ChevronRight color={tokens.color.muted} size={20} /></Pressable>; }
+
+function initialOf(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase() || "K";
+}
 
 function parseBudget(value: string): { ok: true; value: number | null } | { ok: false; error: string } {
   const trimmed = value.trim();

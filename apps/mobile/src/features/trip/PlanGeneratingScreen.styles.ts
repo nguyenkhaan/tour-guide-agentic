@@ -118,5 +118,6 @@ export const styles = StyleSheet.create({
     color: tokens.color.infoText,
     fontSize: 12,
     lineHeight: 18
-  }
+  },
+  tipHeader: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm }
 });

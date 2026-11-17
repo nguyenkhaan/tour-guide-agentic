@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  AlertCircle,
-  AlertTriangle,
   Camera,
   Check,
   ChevronRight,
@@ -30,8 +28,9 @@ import {
   getCategoryLabelVi,
   isPoiImageVerified
 } from "../models/itineraryContracts";
-import { VIOLATION_RULE_NAMES_VI } from "./ViolationBanner";
+import { groupByRule } from "../models/violationCopy";
 import { tokens } from "../../../theme/tokens";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 interface TimelineSlotCardProps {
   slot: SlotContract;
@@ -225,7 +224,7 @@ export function TimelineSlotCard({
             accessibilityLabel={titleVi}
             onError={() => setImageLoadFailed(true)}
             resizeMode="cover"
-            source={{ uri: verifiedImageUrl }}
+            source={remoteImageSource(verifiedImageUrl)}
             style={styles.poiThumbnail}
           />
         ) : (
@@ -294,39 +293,20 @@ export function TimelineSlotCard({
         ) : null}
       </Pressable>
 
-      {/* Inline Slot Violations */}
-      {slotViolations.map((violation, i) => {
-        const isError = violation.severity === "error";
+      {/* Inline slot findings: Vietnamese rule copy only, one line per rule */}
+      {groupByRule(slotViolations).map((group) => {
+        const { Icon, title, hint } = group.copy;
+        const isError = group.tone === "danger";
         return (
           <View
-            key={`inline-v-${i}`}
-            style={[
-              styles.inlineViolationBox,
-              isError ? styles.inlineViolationError : styles.inlineViolationWarning
-            ]}
+            key={`inline-v-${group.rule}`}
+            style={[styles.inlineViolationBox, isError ? styles.inlineViolationError : styles.inlineViolationWarning]}
           >
             <View style={styles.inlineViolationHeader}>
-              {isError ? (
-                <AlertCircle size={14} color={tokens.color.dangerStrong} />
-              ) : (
-                <AlertTriangle size={14} color={tokens.color.warningStrong} />
-              )}
-              <Text
-                style={[
-                  styles.inlineViolationTitle,
-                  isError ? styles.textError : styles.textWarning
-                ]}
-              >
-                {VIOLATION_RULE_NAMES_VI[violation.rule] ||
-                  (isError ? "Lỗi lịch trình:" : "Lưu ý:")}
-              </Text>
+              <Icon size={14} color={isError ? tokens.color.danger : tokens.color.warningText} />
+              <Text style={[styles.inlineViolationTitle, isError ? styles.textError : styles.textWarning]}>{title}</Text>
             </View>
-            <Text style={styles.inlineViolationMessage}>{violation.message}</Text>
-            {violation.suggestion ? (
-              <Text style={styles.inlineViolationSuggestion}>
-                Gợi ý: {violation.suggestion}
-              </Text>
-            ) : null}
+            <Text style={styles.inlineViolationMessage}>{hint}</Text>
           </View>
         );
       })}
@@ -398,7 +378,7 @@ export function TimelineSlotCard({
           onPress={() => onOpenDetail(resolvedPoi)}
           style={styles.detailButton}
         >
-          <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
+          <Text style={styles.detailButtonText}>Xem chi tiết</Text>
           <ChevronRight size={15} color={tokens.color.primary} />
         </Pressable>
       </View>

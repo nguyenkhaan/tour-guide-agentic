@@ -1,17 +1,50 @@
 import { StyleSheet } from "react-native";
+
 import { tokens } from "../../theme/tokens";
-export const preferenceStyles = StyleSheet.create({
-  title: { color: tokens.color.text, fontSize: 15, fontWeight: "600", marginBottom: tokens.spacing.sm },
-  group: { gap: tokens.spacing.sm, marginBottom: tokens.spacing.md },
-  row: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  key: { color: tokens.color.text, fontWeight: "700" },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.xs, flex: 1 },
-  badge: { backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs },
-  badgeText: { color: tokens.color.primary },
-  addGroup: { alignItems: "center", borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, justifyContent: "center", minHeight: 44, width: "100%" },
-  addValue: { alignItems: "center", borderColor: tokens.color.primary, borderRadius: 16, borderWidth: 1, height: 28, justifyContent: "center", width: 28 },
-  groupInput: { alignSelf: "flex-start", borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, minHeight: 44, paddingHorizontal: tokens.spacing.sm, width: "100%" },
-  inlineInput: { borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, minWidth: 90, paddingHorizontal: tokens.spacing.sm, paddingVertical: 4 },
-  remove: { color: tokens.color.danger, fontSize: 13 }
+
+export const styles = StyleSheet.create({
+  content: { gap: tokens.spacing.lg, paddingBottom: tokens.spacing.xl, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs },
+  profileCard: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, gap: tokens.spacing.md, padding: tokens.spacing.md },
+  identityRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.md },
+  identityCopy: { flex: 1, gap: tokens.spacing.xs, minWidth: 0 },
+  avatar: { alignItems: "center", backgroundColor: tokens.color.avatarSurface, borderRadius: tokens.radius.pill, height: 64, justifyContent: "center", width: 64 },
+  initial: { color: tokens.color.primary, fontSize: 26, fontWeight: "800" },
+  name: { color: tokens.color.text, fontSize: 20, fontWeight: "800" },
+  factRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xs, minWidth: 0 },
+  factText: { color: tokens.color.muted, flexShrink: 1, fontSize: 13 },
+  facts: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
+  factChip: { alignItems: "center", backgroundColor: tokens.color.surface, borderRadius: tokens.radius.pill, flexDirection: "row", flexShrink: 1, gap: tokens.spacing.xs, paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs, paddingVertical: 6 },
+  factChipText: { color: tokens.color.textSecondary, flexShrink: 1, fontSize: 13, fontWeight: "600" },
+  section: { gap: tokens.spacing.sm + tokens.spacing.xs },
+  group: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, overflow: "hidden" },
+  divider: { backgroundColor: tokens.color.borderSubtle, height: 1, marginLeft: 64 },
+  editorError: { alignSelf: "stretch", color: tokens.color.danger, fontSize: 14, lineHeight: 20 },
+  fullWidth: { alignSelf: "stretch" },
+  modalBackdrop: { alignItems: "center", backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "center", padding: tokens.spacing.md },
+  modalScroll: { maxHeight: "92%", maxWidth: 480, width: "100%" },
+  modalCard: { alignItems: "center", backgroundColor: tokens.color.surface, borderRadius: tokens.radius.xl, gap: tokens.spacing.md, padding: tokens.spacing.md },
+  modalHeader: { alignItems: "center", alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between" },
+  modalTitle: { color: tokens.color.text, flexShrink: 1, fontSize: 20, fontWeight: "800" },
+  closeButton: { alignItems: "center", backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.pill, height: 40, justifyContent: "center", width: 40 },
+  localeField: { alignSelf: "stretch", gap: tokens.spacing.sm },
+  localeOptions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
+  fieldLabelRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xs, marginBottom: tokens.spacing.xs },
+  fieldLabel: { color: tokens.color.text, fontSize: 15, fontWeight: "600" },
+  modalActions: { alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
+  modalAction: { flexBasis: 120, flexGrow: 1 }
 });
-export const styles = StyleSheet.create({ avatar: { alignItems: "center", backgroundColor: tokens.color.avatarSurface, borderRadius: 42, height: 72, justifyContent: "center", width: 72 }, avatarHint: { color: tokens.color.muted, fontSize: 13, lineHeight: 18, textAlign: "center" }, card: { alignItems: "center", backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.xl, gap: tokens.spacing.md, padding: tokens.spacing.lg }, content: { gap: tokens.spacing.md }, editorError: { alignSelf: "stretch", color: tokens.color.danger, fontSize: 14, lineHeight: 20 }, email: { color: tokens.color.muted }, fullWidth: { alignSelf: "stretch" }, header: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center" }, initial: { color: tokens.color.primary, fontSize: 28, fontWeight: "800" }, logout: { alignItems: "center", borderColor: tokens.color.dangerBorder, borderRadius: tokens.radius.md, borderWidth: 1, flexDirection: "row", justifyContent: "space-between", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md }, logoutText: { color: tokens.color.danger, fontWeight: "700" }, menu: { alignItems: "center", borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, flexDirection: "row", justifyContent: "space-between", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md }, menuLeft: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm }, menuText: { color: tokens.color.text, fontWeight: "600" }, modalActions: { alignSelf: "stretch", flexDirection: "row", gap: tokens.spacing.sm }, modalBackdrop: { alignItems: "center", backgroundColor: "rgba(23,27,48,0.42)", flex: 1, justifyContent: "center", padding: tokens.spacing.lg }, modalCard: { alignItems: "center", backgroundColor: tokens.color.white, borderRadius: tokens.radius.xl, gap: tokens.spacing.md, padding: tokens.spacing.lg }, modalScroll: { maxHeight: "90%", width: "100%" }, modalTitle: { color: tokens.color.text, fontSize: 22, fontWeight: "800" }, name: { color: tokens.color.text, fontSize: 22, fontWeight: "800" }, navTitle: { color: tokens.color.text, fontSize: 20, fontWeight: "700" }, section: { color: tokens.color.text, fontSize: 20, fontWeight: "800", marginTop: tokens.spacing.sm }, title: { color: tokens.color.text, fontSize: 28, fontWeight: "800" } });
+
+export const preferenceStyles = StyleSheet.create({
+  group: { backgroundColor: tokens.color.surfaceSoft, borderRadius: tokens.radius.md, gap: tokens.spacing.sm, marginBottom: tokens.spacing.sm, padding: tokens.spacing.sm + tokens.spacing.xs },
+  groupHeader: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "space-between" },
+  key: { color: tokens.color.text, flexShrink: 1, fontSize: 14, fontWeight: "800" },
+  iconButton: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.xs + 2 },
+  badge: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: tokens.spacing.xs, maxWidth: "100%", minHeight: 32, paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs },
+  badgeText: { color: tokens.color.primary, flexShrink: 1, fontSize: 13, fontWeight: "600" },
+  addValue: { alignItems: "center", borderColor: tokens.color.primary, borderRadius: tokens.radius.pill, borderStyle: "dashed", borderWidth: 1, flexDirection: "row", gap: tokens.spacing.xs, minHeight: 32, paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs },
+  addValueText: { color: tokens.color.primary, fontSize: 13, fontWeight: "700" },
+  addGroup: { alignItems: "center", borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderStyle: "dashed", borderWidth: 1, flexDirection: "row", gap: tokens.spacing.xs, justifyContent: "center", minHeight: tokens.size.touchTarget },
+  groupInput: { borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs },
+  inlineInput: { borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, minHeight: 32, minWidth: 100, paddingHorizontal: tokens.spacing.sm, paddingVertical: 4 }
+});

@@ -124,6 +124,29 @@ class GuideServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.items[0].kind, "poi")
         self.assertEqual(response.items[1].kind, "topic")
 
+    async def test_list_reads_the_poi_dataset_once_per_request(self) -> None:
+        docs = self.docs + [
+            _document(doc_id=f"da-lat:doc:extra-{index}:vi", lang="vi", title=f"Extra {index}")
+            for index in range(5)
+        ]
+        with (
+            patch(
+                "src.modules.guide.guide_service.load_corpus", return_value=CorpusResult(docs, {})
+            ),
+            patch.object(self.registry, "list_pois", wraps=self.registry.list_pois) as list_pois,
+        ):
+            await self.service.list_entries(
+                "da-lat",
+                language="vi",
+                query="cho",
+                category=None,
+                kind=None,
+                limit=50,
+                cursor=None,
+            )
+
+        self.assertEqual(list_pois.call_count, 1)
+
     async def test_detail_returns_sections_sources_and_verified_image(self) -> None:
         with patch(
             "src.modules.guide.guide_service.load_corpus",

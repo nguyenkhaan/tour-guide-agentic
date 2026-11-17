@@ -1,3 +1,6 @@
+import base64
+import binascii
+import json
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
@@ -74,6 +77,38 @@ def _owned_active_trip(user_id: str, trip_id: uuid.UUID) -> tuple[ColumnElement[
         TripStateModel.deleted_at.is_(None),
         TripStateModel.expires_at > func.now(),
     )
+
+
+def encode_trip_cursor(updated_at: datetime, trip_id: uuid.UUID) -> str:
+    ts = updated_at if updated_at.tzinfo is not None else updated_at.replace(tzinfo=UTC)
+    raw = json.dumps(
+        {"k": "trips", "ts": ts.astimezone(UTC).isoformat(), "id": str(trip_id)},
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def decode_trip_cursor(token: str) -> tuple[datetime, uuid.UUID]:
+    invalid = HTTPException(status_code=422, detail="Invalid pagination cursor")
+    if not token or not token.isascii() or len(token) > 512 or len(token) % 4 == 1:
+        raise invalid
+    padded = token + ("=" * ((4 - (len(token) % 4)) % 4))
+    try:
+        payload = json.loads(
+            base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
+        )
+        if not isinstance(payload, dict) or payload.get("k") != "trips":
+            raise ValueError("Cursor kind mismatch")
+        ts_raw, id_raw = payload.get("ts"), payload.get("id")
+        if not isinstance(ts_raw, str) or not isinstance(id_raw, str):
+            raise ValueError("Missing cursor fields")
+        parsed_ts = datetime.fromisoformat(ts_raw)
+        if parsed_ts.tzinfo is None:
+            raise ValueError("Cursor timestamp must include timezone")
+        return parsed_ts.astimezone(UTC), uuid.UUID(id_raw)
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        raise invalid from None
 
 
 class TripService:
@@ -523,8 +558,14 @@ class TripService:
         await self._session.commit()
 
     async def list_trips(
-        self, user_id: str, *, limit: int, destination_id: str | None = None
-    ) -> Sequence[TripStateModel]:
+        self,
+        user_id: str,
+        *,
+        limit: int,
+        destination_id: str | None = None,
+        cursor: str | None = None,
+    ) -> tuple[Sequence[TripStateModel], str | None]:
+        """Newest-updated first, keyset-paginated so later pages stay stable while scrolling."""
         _ensure_supported_destination(destination_id)
         conditions = [
             TripStateModel.user_id == user_id,
@@ -533,14 +574,27 @@ class TripService:
         ]
         if destination_id is not None:
             conditions.append(TripStateModel.destination_id == destination_id)
+        if cursor is not None:
+            cursor_ts, cursor_id = decode_trip_cursor(cursor)
+            conditions.append(
+                or_(
+                    TripStateModel.updated_at < cursor_ts,
+                    (TripStateModel.updated_at == cursor_ts) & (TripStateModel.trip_id > cursor_id),
+                )
+            )
         result = await self._session.scalars(
             select(TripStateModel)
             .where(*conditions)
             .order_by(TripStateModel.updated_at.desc(), TripStateModel.trip_id)
-            .limit(limit)
+            .limit(limit + 1)
             .execution_options(**FRESH_ROWS)
         )
-        return result.all()
+        rows = result.all()
+        page = rows[:limit]
+        next_cursor = (
+            encode_trip_cursor(page[-1].updated_at, page[-1].trip_id) if len(rows) > limit else None
+        )
+        return page, next_cursor
 
     async def update_trip_state(
         self,

@@ -1,3 +1,28 @@
 import { StyleSheet } from "react-native";
+
 import { tokens } from "../../theme/tokens";
-export const styles = StyleSheet.create({ archive: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xs }, archiveText: { color: tokens.color.primary, fontSize: 13, fontWeight: "700" }, card: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, gap: tokens.spacing.md, padding: tokens.spacing.md }, cardMain: { gap: tokens.spacing.md }, cardFooter: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" }, cardTitle: { color: tokens.color.text, fontSize: 16, fontWeight: "800" }, cardTop: { alignItems: "flex-start", flexDirection: "row", gap: tokens.spacing.sm }, content: { flex: 1, gap: tokens.spacing.md }, date: { color: tokens.color.muted, fontSize: 12 }, filter: { borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm }, filterActive: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft }, filterText: { color: tokens.color.muted, fontSize: 13, fontWeight: "600" }, filterTextActive: { color: tokens.color.primary }, filters: { flexDirection: "row", gap: tokens.spacing.sm }, header: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center" }, icon: { alignItems: "center", backgroundColor: tokens.color.white, borderRadius: tokens.radius.md, height: 40, justifyContent: "center", width: 40 }, list: { gap: tokens.spacing.sm }, nav: { color: tokens.color.text, fontSize: 20, fontWeight: "700" }, subtitle: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 }, summary: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 }, text: { flex: 1, gap: tokens.spacing.xxs }, title: { color: tokens.color.text, fontSize: 27, fontWeight: "800" } });
+
+export const styles = StyleSheet.create({
+  content: { gap: tokens.spacing.md, paddingBottom: tokens.spacing.xl },
+  filters: { gap: tokens.spacing.sm },
+  filter: { alignItems: "center", borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.pill, borderWidth: 1, flexDirection: "row", gap: tokens.spacing.xs, minHeight: 40, paddingHorizontal: tokens.spacing.md },
+  filterActive: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft },
+  filterText: { color: tokens.color.muted, fontSize: 13, fontWeight: "700" },
+  filterTextActive: { color: tokens.color.primary },
+  undo: { alignItems: "center", backgroundColor: tokens.color.textStrong, borderRadius: tokens.radius.md, flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "space-between", padding: tokens.spacing.sm },
+  undoText: { color: tokens.color.white, flex: 1, fontSize: 13 },
+  undoAction: { color: tokens.color.infoSurfaceBright, fontSize: 13, fontWeight: "800" },
+  list: { gap: tokens.spacing.sm },
+  card: { alignItems: "flex-start", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexDirection: "row" },
+  cardMain: { borderRadius: tokens.radius.lg, flex: 1, flexDirection: "row", gap: tokens.spacing.sm, minWidth: 0, padding: tokens.spacing.md },
+  pressed: { backgroundColor: tokens.color.subtle },
+  cardCopy: { flex: 1, gap: tokens.spacing.xs, minWidth: 0 },
+  cardTitle: { color: tokens.color.text, fontSize: 16, fontWeight: "800" },
+  summary: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 },
+  metaRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
+  chip: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, flexDirection: "row", flexShrink: 1, gap: 4, paddingHorizontal: tokens.spacing.sm, paddingVertical: 3 },
+  chipText: { color: tokens.color.primary, flexShrink: 1, fontSize: 12, fontWeight: "700" },
+  meta: { alignItems: "center", flexDirection: "row", gap: 4 },
+  metaText: { color: tokens.color.muted, fontSize: 12 },
+  archive: { alignItems: "center", height: 48, justifyContent: "center", width: 48 }
+});

@@ -36,3 +36,10 @@ it("renders review findings compactly and exposes the alert resolve action", () 
   fireEvent.press(screen.getByRole("button", { name: "Đã xem" }));
   expect(onResolve).toHaveBeenCalledWith("alert-1");
 });
+
+it("never renders backend alert text or codes", () => {
+  render(<TripAlertRow alert={{ ...alert, alert_type: "weather_rain_v2", message: "Raw backend text for da-lat:poi:001" }} />);
+  expect(screen.getByText("Cảnh báo thời tiết")).toBeTruthy();
+  expect(screen.queryByText(/da-lat:poi:001/)).toBeNull();
+  expect(screen.queryByText(/weather_rain_v2/)).toBeNull();
+});

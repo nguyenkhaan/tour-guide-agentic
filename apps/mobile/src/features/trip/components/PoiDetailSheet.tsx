@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
+  BookOpenText,
   Calendar,
   Camera,
   Clock,
@@ -29,12 +30,15 @@ import {
   isPoiImageVerified
 } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 interface PoiDetailSheetProps {
   poi: PoiDisplayInfo | null;
   visible: boolean;
   onClose: () => void;
   onLocateOnMap?: (poi: PoiDisplayInfo) => void;
+  /** Opens this place in the Cẩm nang tab. */
+  onOpenGuide?: (poi: PoiDisplayInfo) => void;
 }
 
 function HeroCategoryBanner({ category }: { category: string }) {
@@ -75,7 +79,8 @@ export function PoiDetailSheet({
   poi,
   visible,
   onClose,
-  onLocateOnMap
+  onLocateOnMap,
+  onOpenGuide
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -152,7 +157,7 @@ export function PoiDetailSheet({
                   accessibilityLabel={poi.name_vi}
                   onError={() => setImageLoadFailed(true)}
                   resizeMode="cover"
-                  source={{ uri: verifiedImageUrl }}
+                  source={remoteImageSource(verifiedImageUrl)}
                   style={styles.heroImage}
                 />
                 {(extra.imageCaptionVi || poi.imageSourceUrl || poi.imageLicense) ? (
@@ -444,6 +449,19 @@ export function PoiDetailSheet({
             >
               <ExternalLink size={16} color={tokens.color.primary} />
               <Text style={styles.googleMapsActionBtnText}>Mở trên Google Maps</Text>
+            </Pressable>
+          ) : null}
+
+          {onOpenGuide ? (
+            <Pressable
+              accessibilityLabel="Xem trong Cẩm nang"
+              accessibilityRole="button"
+              onPress={() => onOpenGuide(poi)}
+              style={styles.googleMapsActionBtn}
+              testID="poi-open-guide-btn"
+            >
+              <BookOpenText size={16} color={tokens.color.primary} />
+              <Text style={styles.googleMapsActionBtnText}>Xem trong Cẩm nang</Text>
             </Pressable>
           ) : null}
 

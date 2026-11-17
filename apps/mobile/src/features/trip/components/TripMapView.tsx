@@ -387,7 +387,7 @@ export function TripMapView({
               }}
               style={styles.detailActionBtn}
             >
-              <Text style={styles.detailActionBtnText}>Xem chi tiết địa điểm</Text>
+              <Text style={styles.detailActionBtnText}>Xem chi tiết</Text>
             </Pressable>
           </View>
         )

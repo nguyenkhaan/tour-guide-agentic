@@ -4,10 +4,10 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   back: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
-  chip: { borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md, paddingVertical: 10 },
-  chipLabel: { color: tokens.color.muted, fontSize: 14 },
+  chip: { alignItems: "center", borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, flexDirection: "row", gap: tokens.spacing.xs, justifyContent: "center", maxWidth: "100%", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md, paddingVertical: 10 },
+  chipLabel: { color: tokens.color.textSecondary, flexShrink: 1, fontSize: 14 },
   chipLabelSelected: { color: tokens.color.primary, fontWeight: "600" },
-  chipSelected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft },
+  chipSelected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.borderIndigo },
   error: { color: tokens.color.danger, fontSize: 13, marginTop: tokens.spacing.xs },
   field: { gap: tokens.spacing.xs },
   hint: { color: tokens.color.muted, fontSize: 13 },

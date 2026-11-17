@@ -2511,6 +2511,8 @@ export interface components {
         TripListResponse: {
             /** Items */
             items: components["schemas"]["TripResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** TripProfile */
         TripProfile: {
@@ -5588,6 +5590,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 destination_id?: string | null;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

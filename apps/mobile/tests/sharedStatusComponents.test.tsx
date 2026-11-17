@@ -12,9 +12,10 @@ describe("shared compact status components", () => {
   });
 
   it("keeps the image frame stable when image metadata is unavailable", () => {
-    render(<VerifiedImage fallbackLabel="Đà Lạt" testID="image" />);
+    render(<VerifiedImage category="restaurant" fallbackLabel="Quán ăn" testID="image" />);
     expect(screen.getByTestId("image")).toBeTruthy();
-    expect(screen.getByText("Ảnh chưa khả dụng")).toBeTruthy();
+    // Missing photo falls back to the category illustration of the same size.
+    expect(screen.getByText("Ăn uống")).toBeTruthy();
   });
 
   it("offers a small retry action without changing empty-state copy", () => {

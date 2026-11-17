@@ -50,12 +50,13 @@ describe("ProfileScreen", () => {
     fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
 
     expect(screen.getByLabelText("Ngân sách mặc định (VND)").props.value).toBe("2000000");
-    expect(screen.getByLabelText("Địa chỉ").props.value).toBe("vi");
+    expect(screen.getByLabelText("Ngôn ngữ")).toBeTruthy();
+    expect(screen.queryByLabelText("Địa chỉ")).toBeNull();
     fireEvent.changeText(screen.getByLabelText("Tên hiển thị"), "Linh");
     fireEvent.changeText(screen.getByLabelText("Ngân sách mặc định (VND)"), "3000000");
-    fireEvent.press(screen.getByRole("button", { name: "Thêm giá trị cho food" }));
-    fireEvent.changeText(screen.getByLabelText("Thêm giá trị cho food"), "phở");
-    fireEvent(screen.getByLabelText("Thêm giá trị cho food"), "endEditing", { nativeEvent: { text: "phở" } });
+    fireEvent.press(screen.getByRole("button", { name: "Thêm giá trị cho Ẩm thực" }));
+    fireEvent.changeText(screen.getByLabelText("Thêm giá trị cho Ẩm thực"), "phở");
+    fireEvent(screen.getByLabelText("Thêm giá trị cho Ẩm thực"), "endEditing", { nativeEvent: { text: "phở" } });
     fireEvent.press(screen.getByText("Lưu thay đổi"));
 
     await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000, locale: "vi" }));
@@ -79,11 +80,11 @@ describe("ProfileScreen", () => {
     const api = createApi();
     renderProfile(api);
 
-    await waitFor(() => expect(screen.getByText("Khả năng trong bản demo")).toBeTruthy());
-    fireEvent.press(screen.getByRole("button", { name: "Khả năng trong bản demo" }));
+    await waitFor(() => expect(screen.getByText("Tính năng trong bản demo")).toBeTruthy());
+    fireEvent.press(screen.getByRole("button", { name: "Tính năng trong bản demo" }));
 
     expect(screen.getByText("Chatbot đồng hành chuyến đi")).toBeTruthy();
-    expect(screen.getAllByText("Dữ liệu minh hoạ, chưa kết nối máy chủ").length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText("Dữ liệu minh hoạ, chưa kết nối máy chủ").length).toBeGreaterThan(0);
     expect(screen.queryByText("Đặt chỗ giả lập")).toBeNull();
   });
 });
