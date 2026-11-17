@@ -3,6 +3,12 @@ import type { ItineraryScenarioId } from "../features/trip/models/itineraryContr
 
 export type RootStackParamList = {
   CreateTrip: undefined;
+  GuideList: undefined;
+  GuideDetail: {
+    destinationId: string;
+    docId: string;
+    language?: "vi" | "en";
+  };
   PlansList:
     | {
         openCreate?: boolean;

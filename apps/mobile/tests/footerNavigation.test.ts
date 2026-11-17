@@ -7,7 +7,7 @@ function createNavigation() {
 }
 
 it.each([
-  ["explore", "ExploreTab"], ["sessions", "SessionsTab"], ["profile", "ProfileTab"]
+  ["explore", "ExploreTab"], ["sessions", "SessionsTab"], ["guide", "GuideTab"], ["profile", "ProfileTab"]
 ] as const)("switches to %s without pushing a screen into the creation stack", (tab, target) => {
   const navigation = createNavigation();
   navigateFooterTab(navigation as unknown as Parameters<typeof navigateFooterTab>[0], tab, "plan");

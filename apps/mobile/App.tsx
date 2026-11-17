@@ -8,6 +8,8 @@ import { AuthNavigator } from "./src/features/auth/AuthNavigator";
 import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/AgentSessionsScreen";
 import { AgentSessionDetailScreen } from "./src/features/conversation/AgentSessionDetailScreen";
+import { GuideDetailScreen } from "./src/features/guide/GuideDetailScreen";
+import { GuideListScreen } from "./src/features/guide/GuideListScreen";
 import { ProfileScreen } from "./src/features/profile/ProfileScreen";
 import { PlansListScreen } from "./src/features/trip/PlansListScreen";
 import { TripCatalogScreen } from "./src/features/trip/TripCatalogScreen";
@@ -49,8 +51,9 @@ function TripNavigator() {
       <StatusBar style="dark" />
       <Tabs.Navigator initialRouteName="ExploreTab">
         <Tabs.Screen name="ExploreTab" component={ExploreStack} />
-        <Tabs.Screen name="PlanTab" component={PlanStack} />
         <Tabs.Screen name="SessionsTab" component={SessionsStack} />
+        <Tabs.Screen name="GuideTab" component={GuideStack} />
+        <Tabs.Screen name="PlanTab" component={PlanStack} />
         <Tabs.Screen name="ProfileTab" component={ProfileStack} />
       </Tabs.Navigator>
     </NavigationContainer>
@@ -85,6 +88,13 @@ function SessionsStack() {
   return <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
+  </Stack.Navigator>;
+}
+
+function GuideStack() {
+  return <Stack.Navigator initialRouteName="GuideList" screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="GuideList" component={GuideListScreen} />
+    <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
   </Stack.Navigator>;
 }
 

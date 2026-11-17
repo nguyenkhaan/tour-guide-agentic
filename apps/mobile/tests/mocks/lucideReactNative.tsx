@@ -21,11 +21,13 @@ export const Eye = MockIcon;
 export const EyeOff = MockIcon;
 export const Heart = MockIcon;
 export const Map = MockIcon;
+export const BookOpen = MockIcon;
 export const MessageCircle = MockIcon;
 export const MessageCirclePlus = MockIcon;
 export const Minus = MockIcon;
 export const Plus = MockIcon;
 export const Search = MockIcon;
+export const SlidersHorizontal = MockIcon;
 export const Sparkles = MockIcon;
 export const Star = MockIcon;
 export const UserRound = MockIcon;
@@ -68,6 +70,7 @@ export const Utensils = MockIcon;
 export const Camera = MockIcon;
 export const TreePine = MockIcon;
 export const Waves = MockIcon;
+export const Volume2 = MockIcon;
 
 // origin/dev icons
 export const MessageCircleQuestion = MockIcon;
