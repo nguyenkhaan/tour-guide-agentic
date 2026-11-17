@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays, Compass } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { CommonActions } from "@react-navigation/native";
 
@@ -39,6 +39,7 @@ const formatDate = (date: string | null) => date ? date.split("-").reverse().joi
 
 export function HomeScreen({ navigation }: Props) {
   const { api } = useAuth();
+  const { width: viewportWidth } = useWindowDimensions();
   const [destinations, setDestinations] = useState<DestinationSummary[]>([]);
   const [trips, setTrips] = useState<TripResponse[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -67,9 +68,17 @@ export function HomeScreen({ navigation }: Props) {
       {state === "loading" ? <ScreenLoader label="Đang chuẩn bị trang chủ…" /> : null}
       {state !== "loading" && state !== "ready" ? <RetryState actionLabel="Tải lại" message={homeErrorMessage(state)} onRetry={() => setAttempt((value) => value + 1)} title="Trang chủ tạm thời chưa khả dụng" /> : null}
       {state === "ready" ? <>
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{priorityTrip ? "Tiếp tục hành trình" : "Bắt đầu khám phá"}</Text><Pressable accessibilityRole="button" onPress={openPlans}><Text style={styles.link}>Tất cả kế hoạch</Text></Pressable></View>
+        <View style={[styles.sectionHeader, viewportWidth < 390 && styles.sectionHeaderNarrow]}>
+          <Text style={styles.sectionTitle}>{priorityTrip ? "Tiếp tục hành trình" : "Bắt đầu khám phá"}</Text>
+          <Pressable accessibilityRole="button" onPress={openPlans} style={viewportWidth < 390 && styles.sectionLinkNarrow}>
+            <Text style={styles.link}>Tất cả kế hoạch</Text>
+          </Pressable>
+        </View>
         {priorityTrip ? <PriorityTripCard onPress={() => openTrip(priorityTrip.trip_id)} trip={priorityTrip} /> : <EmptyState message="Tạo một lịch trình đầu tiên cho Đà Lạt hoặc Nha Trang." title="Chưa có kế hoạch đang hoạt động" />}
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Chọn điểm đến</Text><Text style={styles.link}>Đà Lạt · Nha Trang</Text></View>
+        <View style={[styles.sectionHeader, viewportWidth < 390 && styles.sectionHeaderNarrow]}>
+          <Text style={styles.sectionTitle}>Chọn điểm đến</Text>
+          <Text style={[styles.link, viewportWidth < 390 && styles.sectionLinkNarrow]}>Đà Lạt · Nha Trang</Text>
+        </View>
         {!destinations.length ? <Text style={styles.unavailable}>Danh sách điểm đến chưa khả dụng.</Text> : <View style={styles.destinationGrid}>{destinations.slice(0, 2).map((destination) => <Pressable accessibilityRole="button" key={destination.destination_id} onPress={() => startTripFlow(navigation, destination.destination_id)} style={styles.destinationCard}><View style={styles.destinationBadge}><Compass color={tokens.color.primary} size={18} /></View><Text style={styles.destinationName}>{destinationLabel(destination)}</Text><Text style={styles.destinationHint}>Xây lịch trình theo nhịp của bạn</Text></Pressable>)}</View>}
       </> : null}
     </View>

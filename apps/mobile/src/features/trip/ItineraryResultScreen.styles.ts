@@ -55,6 +55,10 @@ export const styles = StyleSheet.create({
     fontWeight: "700",
     color: tokens.color.primary
   },
+  headerEditButtonCompact: {
+    paddingHorizontal: 8,
+    gap: 4
+  },
   tabletDayTabsBar: {
     paddingHorizontal: 16,
     paddingTop: 10
@@ -68,6 +72,9 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     color: tokens.color.muted,
     marginTop: 1
+  },
+  compactDateSubtitle: {
+    fontSize: 11
   },
   scrollBody: {
     flex: 1

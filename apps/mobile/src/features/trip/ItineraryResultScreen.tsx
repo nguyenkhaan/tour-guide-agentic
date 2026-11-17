@@ -465,6 +465,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     days.length > 0
       ? `${formatDate(days[0].date)} — ${formatDate(days[days.length - 1].date)}`
       : "";
+  const compactDateRangeLabel =
+    days.length > 0 ? formatCompactDateRange(days[0].date, days[days.length - 1].date) : "";
 
   const handleRefresh = useCallback(async () => {
     if (!tripId || !tripApi.getTrip) {
@@ -1019,7 +1021,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
           <View style={styles.navTitles}>
             <Text style={styles.destinationTitle}>{destinationNameVi}</Text>
-            {dateRangeLabel ? <Text style={styles.dateSubtitle}>{dateRangeLabel}</Text> : null}
+            {dateRangeLabel ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.dateSubtitle, viewportWidth < 390 && styles.compactDateSubtitle]}
+              >
+                {viewportWidth < 390 ? compactDateRangeLabel : dateRangeLabel}
+              </Text>
+            ) : null}
           </View>
 
           {tripId && !selectedScenario ? (
@@ -1033,7 +1042,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                   initialMode: "note"
                 })
               }
-              style={styles.headerEditButton}
+              style={[styles.headerEditButton, viewportWidth < 390 && styles.headerEditButtonCompact]}
               testID="edit-plan-header-btn"
             >
               <Pencil color={tokens.color.primary} size={15} />
@@ -1174,4 +1183,19 @@ function formatDate(isoDate: string): string {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
   return isoDate;
+}
+
+function formatCompactDateRange(startIsoDate: string, endIsoDate: string): string {
+  const start = startIsoDate.split("-");
+  const end = endIsoDate.split("-");
+  if (start.length !== 3 || end.length !== 3) {
+    return `${formatDate(startIsoDate)}–${formatDate(endIsoDate)}`;
+  }
+  if (start[0] === end[0] && start[1] === end[1]) {
+    return `${start[2]}–${end[2]}/${end[1]}/${end[0]}`;
+  }
+  if (start[0] === end[0]) {
+    return `${start[2]}/${start[1]}–${end[2]}/${end[1]}/${end[0]}`;
+  }
+  return `${start[2]}/${start[1]}/${start[0]}–${end[2]}/${end[1]}/${end[0]}`;
 }
