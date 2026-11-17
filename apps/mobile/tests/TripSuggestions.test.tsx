@@ -48,7 +48,7 @@ it("asks at most three clarification questions and does not request POIs for an 
   expect(screen.getByText("Câu 3")).toBeTruthy();
   expect(screen.queryByText("Câu 4")).toBeNull();
   expect(api.createTripSuggestions).not.toHaveBeenCalled();
-  expect(screen.queryByText("Xem hồ sơ chuyến đi")).toBeNull();
+  expect(screen.queryByText("Tiếp tục tạo lịch trình")).toBeNull();
 });
 it.each(["none", "needs_clarification", "temporarily_unavailable", "unsupported"] as const)("renders %s from the API without fabricating questions or POIs", async (status) => {
   const api = makeApi();
@@ -57,7 +57,7 @@ it.each(["none", "needs_clarification", "temporarily_unavailable", "unsupported"
   if (status === "unsupported") await screen.findByText("Điểm đến chưa được hỗ trợ");
   else await screen.findByText(`Thông báo ${status}`);
   expect(screen.queryByRole("checkbox")).toBeNull();
-  if (status === "temporarily_unavailable" || status === "unsupported") expect(screen.queryByText("Xem hồ sơ chuyến đi")).toBeNull();
+  if (status === "temporarily_unavailable" || status === "unsupported") expect(screen.queryByText("Tiếp tục tạo lịch trình")).toBeNull();
 });
 it("preserves the typed answer across a network failure and retry", async () => {
   const api = makeApi();
@@ -75,17 +75,17 @@ it.each(["conflict", "unauthorized"] as const)("does not retry blindly after %s"
   await screen.findByText("Chưa tải được gợi ý");
   expect(screen.queryByText("Thử lại")).toBeNull();
   expect(screen.queryByText("sensitive internal response")).toBeNull();
-  if (kind === "conflict") expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(true);
+  if (kind === "conflict") expect(screen.getByRole("button", { name: "Tiếp tục tạo lịch trình" }).props.accessibilityState.disabled).toBe(true);
 });
-it("saves POI choices and opens the summary without requesting suggestions for the new version", async () => {
+it("saves POI choices and opens PlanGenerating without requesting suggestions for the new version", async () => {
   const api = makeApi();
   api.updateTripProfile.mockResolvedValue({ ...trip, version: 3 });
   api.createTripSuggestions.mockResolvedValueOnce(available).mockResolvedValue({ ...available, profile_version: 3 });
   const { navigation } = mount(api);
   fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
-  expect(screen.getByRole("button", { name: "Xem hồ sơ chuyến đi" }).props.accessibilityState.disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "Tiếp tục tạo lịch trình" }).props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
-  await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
+  await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
   expect(api.updateTripProfile).toHaveBeenCalledWith(trip.trip_id, expect.objectContaining({ expected_version: 2, selected_poi_ids: ["da-lat:poi:004"] }));
   expect(api.updateTripProfile.mock.calls[0][1]).not.toHaveProperty("request_text");
   expect(api.updateTripProfile.mock.calls[0][1]).not.toHaveProperty("start_date");
@@ -104,14 +104,14 @@ it("retains choices and answer after PATCH failure", async () => {
   expect(screen.getByRole("checkbox", { name: "Hồ Tuyền Lâm" }).props.accessibilityState.checked).toBe(true);
 });
 
-it("only loads suggestions for the updated profile when the user explicitly comes back from summary", async () => {
+it("only loads suggestions for the updated profile when the user explicitly comes back from generating", async () => {
   const api = makeApi();
   api.updateTripProfile.mockResolvedValue({ ...trip, version: 3 });
   api.createTripSuggestions.mockResolvedValueOnce(available).mockResolvedValue({ ...available, profile_version: 3 });
   const view = mount(api);
   fireEvent.press(await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" }));
   fireEvent.press(screen.getByText("Lưu lựa chọn và mong muốn"));
-  await waitFor(() => expect(view.navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
+  await waitFor(() => expect(view.navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
   expect(api.createTripSuggestions).toHaveBeenCalledTimes(1);
   view.focus();
   await screen.findByRole("checkbox", { name: "Hồ Tuyền Lâm" });

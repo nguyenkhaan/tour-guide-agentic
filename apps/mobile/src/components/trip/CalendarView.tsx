@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Search, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { tokens } from "../../theme/tokens";
 import { styles } from "./CalendarView.styles";
@@ -15,6 +15,8 @@ const weekdayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const monthFormatter = new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" });
 
 export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 600;
   const selected = parseDate(value);
   const [visible, setVisible] = useState(false);
   const [displayedMonth, setDisplayedMonth] = useState(() => selected ?? new Date());
@@ -52,25 +54,33 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
       <Pressable accessibilityLabel={`Mở lịch ${label}`} accessibilityRole="button" onPress={open} style={styles.trigger}>
         <CalendarDays color={tokens.color.primary} size={21} strokeWidth={2} />
       </Pressable>
-      <Modal animationType="slide" onRequestClose={() => setVisible(false)} transparent visible={visible}>
-        <Pressable accessibilityLabel="Đóng lịch khi bấm bên ngoài" onPress={() => setVisible(false)} style={styles.overlay}>
-          <Pressable accessibilityLabel={`Chọn ${label}`} accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={styles.sheet}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Chọn {label.toLocaleLowerCase("vi")}</Text>
-              <Pressable accessibilityLabel="Đóng lịch" accessibilityRole="button" onPress={() => setVisible(false)} style={styles.closeButton}><X color={tokens.color.text} size={22} /></Pressable>
-            </View>
-            <View style={styles.monthControls}>
-              <MonthButton direction="previous" onPress={() => setDisplayedMonth((month) => addMonths(month, -1))} />
-              <Text style={styles.monthLabel}>{capitalizeMonth(monthFormatter.format(displayedMonth))}</Text>
-              <MonthButton direction="next" onPress={() => setDisplayedMonth((month) => addMonths(month, 1))} />
-            </View>
-            <View style={styles.jumpControls}>
-              <View style={styles.jumpField}><Text style={styles.jumpLabel}>Tháng</Text><TextInput accessibilityLabel="Nhập tháng" keyboardType="number-pad" maxLength={2} onChangeText={setMonthInput} style={styles.jumpInput} value={monthInput} /></View>
-              <View style={styles.jumpField}><Text style={styles.jumpLabel}>Năm</Text><TextInput accessibilityLabel="Nhập năm" keyboardType="number-pad" maxLength={4} onChangeText={setYearInput} style={styles.jumpInput} value={yearInput} /></View>
-              <Pressable accessibilityLabel="Xem lịch theo tháng năm" accessibilityRole="button" onPress={jumpToMonth} style={styles.jumpButton}><Search color={tokens.color.white} size={18} /><Text style={styles.jumpButtonLabel}>Xem lịch</Text></Pressable>
-            </View>
-            {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>{jumpError}</Text> : null}
-            <View style={styles.grid}>{weekdayLabels.map((day) => <Text key={day} style={styles.weekday}>{day}</Text>)}{days.map((date, index) => <DayButton date={date} key={`${date?.toISOString() ?? "blank"}-${index}`} onSelect={choose} selected={sameDay(date, selected)} />)}</View>
+      <Modal animationType={isTablet ? "fade" : "slide"} onRequestClose={() => setVisible(false)} transparent visible={visible}>
+        <Pressable accessibilityLabel="Đóng lịch khi bấm bên ngoài" onPress={() => setVisible(false)} style={[styles.overlay, isTablet && styles.overlayTablet]}>
+          <Pressable
+            accessibilityLabel={`Chọn ${label}`}
+            accessibilityViewIsModal
+            onPress={(event) => event.stopPropagation()}
+            style={[styles.sheet, isTablet && styles.modalCardTablet, isTablet && { maxHeight: Math.round(height * 0.85) }]}
+            testID="calendar-modal-card"
+          >
+            <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Chọn {label.toLocaleLowerCase("vi")}</Text>
+                <Pressable accessibilityLabel="Đóng lịch" accessibilityRole="button" onPress={() => setVisible(false)} style={styles.closeButton}><X color={tokens.color.text} size={22} /></Pressable>
+              </View>
+              <View style={styles.monthControls}>
+                <MonthButton direction="previous" onPress={() => setDisplayedMonth((month) => addMonths(month, -1))} />
+                <Text style={styles.monthLabel}>{capitalizeMonth(monthFormatter.format(displayedMonth))}</Text>
+                <MonthButton direction="next" onPress={() => setDisplayedMonth((month) => addMonths(month, 1))} />
+              </View>
+              <View style={styles.jumpControls}>
+                <View style={styles.jumpField}><Text style={styles.jumpLabel}>Tháng</Text><TextInput accessibilityLabel="Nhập tháng" keyboardType="number-pad" maxLength={2} onChangeText={setMonthInput} style={styles.jumpInput} value={monthInput} /></View>
+                <View style={styles.jumpField}><Text style={styles.jumpLabel}>Năm</Text><TextInput accessibilityLabel="Nhập năm" keyboardType="number-pad" maxLength={4} onChangeText={setYearInput} style={styles.jumpInput} value={yearInput} /></View>
+                <Pressable accessibilityLabel="Xem lịch theo tháng năm" accessibilityRole="button" onPress={jumpToMonth} style={styles.jumpButton}><Search color={tokens.color.white} size={18} /><Text style={styles.jumpButtonLabel}>Xem lịch</Text></Pressable>
+              </View>
+              {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>{jumpError}</Text> : null}
+              <View style={styles.grid}>{weekdayLabels.map((day) => <Text key={day} style={styles.weekday}>{day}</Text>)}{days.map((date, index) => <DayButton date={date} key={`${date?.toISOString() ?? "blank"}-${index}`} onSelect={choose} selected={sameDay(date, selected)} />)}</View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>

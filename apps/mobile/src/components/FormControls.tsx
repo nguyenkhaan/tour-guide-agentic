@@ -44,15 +44,16 @@ export function TextField({ label, hint, error, leadingIcon, secureTextEntry, co
     </View>
   );
 }
-type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void };
+type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string };
 
-export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
+export function ChoiceChip({ label, selected, onPress, testID }: ChoiceChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+      testID={testID}
     >
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
     </Pressable>

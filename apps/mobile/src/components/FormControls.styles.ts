@@ -4,7 +4,7 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   back: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
-  chip: { borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, paddingHorizontal: tokens.spacing.md, paddingVertical: 10 },
+  chip: { borderColor: tokens.color.border, borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.md, paddingVertical: 10 },
   chipLabel: { color: tokens.color.muted, fontSize: 14 },
   chipLabelSelected: { color: tokens.color.primary, fontWeight: "600" },
   chipSelected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft },

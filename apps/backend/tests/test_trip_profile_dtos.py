@@ -486,5 +486,64 @@ class TripProfileDtoTests(unittest.TestCase):
             self.assertIn(gold_profile.route, {"plan", "ask_user", "unsupported"})
 
 
+class PlannerUxV2ClarificationAndRunDtoTests(unittest.TestCase):
+    def test_clarification_question_supports_suggested_options_custom_flag_and_new_fields(
+        self,
+    ) -> None:
+        from src.api.dtos.trip_profile import ClarificationQuestion
+
+        default_q = ClarificationQuestion(
+            question_id="q-budget",
+            field="budget",
+            prompt="Ngân sách dự kiến cho chuyến đi là bao nhiêu?",
+            answer_type="integer",
+        )
+        self.assertEqual(default_q.suggested_options, [])
+        self.assertTrue(default_q.allow_custom_input)
+
+        for field_name in ("accommodation", "preferences"):
+            with self.subTest(field_name=field_name):
+                question = ClarificationQuestion(
+                    question_id=f"q-{field_name}",
+                    field=field_name,  # type: ignore[arg-type]
+                    prompt="Bạn ưu tiên lưu trú khu vực nào?",
+                    answer_type="text",
+                    suggested_options=["Gần trung tâm", "Yên tĩnh ngoại ô"],
+                    allow_custom_input=False,
+                )
+                self.assertEqual(question.field, field_name)
+                self.assertEqual(question.suggested_options, ["Gần trung tâm", "Yên tĩnh ngoại ô"])
+                self.assertFalse(question.allow_custom_input)
+
+    def test_itinerary_run_status_supports_needs_clarification_and_questions(self) -> None:
+        from src.api.dtos.itinerary import ItineraryRunStatusResponse
+        from src.api.dtos.trip_profile import ClarificationQuestion
+
+        question = ClarificationQuestion(
+            question_id="q-stay",
+            field="accommodation",  # type: ignore[arg-type]
+            prompt="Chọn khu vực lưu trú?",
+            answer_type="text",
+            suggested_options=["Trung tâm Đà Lạt", "Hồ Tuyền Lâm"],
+            allow_custom_input=True,
+        )
+        status_resp = ItineraryRunStatusResponse(
+            run_id=uuid4(),
+            trip_id=uuid4(),
+            destination_id="da-lat",
+            status="needs_clarification",  # type: ignore[arg-type]
+            round=1,
+            steps=(),
+            clarification_questions=(question,),
+            updated_at=datetime.now(UTC),
+        )
+        self.assertEqual(status_resp.status, "needs_clarification")
+        self.assertEqual(len(status_resp.clarification_questions), 1)
+        self.assertEqual(
+            status_resp.clarification_questions[0].suggested_options,
+            ["Trung tâm Đà Lạt", "Hồ Tuyền Lâm"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

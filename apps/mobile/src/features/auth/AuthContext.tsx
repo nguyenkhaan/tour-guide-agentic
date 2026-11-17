@@ -73,7 +73,12 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
     return refreshRequestRef.current;
   };
 
-  if (api && apiRef.current !== api) apiRef.current = api as TourGuideApi;
+  if (api && apiRef.current !== api) {
+    apiRef.current = api as TourGuideApi;
+    if (!tripApi && typeof (api as Partial<TourGuideApi>).createTripProfile === "function") {
+      tripApiRef.current = api as TourGuideApi;
+    }
+  }
   if (!apiRef.current || !tripApiRef.current) {
     const authenticatedApi = createTourGuideApi({
       getAccessToken: () => accessTokenRef.current,

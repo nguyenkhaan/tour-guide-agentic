@@ -247,6 +247,22 @@ async def start_itinerary_run(
     return await service.start_itinerary_run(current_user.user_id, trip_id, payload)
 
 
+@router.post(
+    "/{trip_id}/itinerary/replan/runs",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def start_replan_run(
+    trip_id: UUID,
+    payload: ReplanItineraryRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Start an asynchronous scoped itinerary optimization/replan run."""
+    return await service.start_replan_run(current_user.user_id, trip_id, payload)
+
+
 @router.get(
     "/{trip_id}/itinerary/runs/{run_id}",
     response_model=ItineraryRunStatusResponse,

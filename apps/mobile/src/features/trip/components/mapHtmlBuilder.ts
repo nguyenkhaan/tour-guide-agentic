@@ -518,9 +518,10 @@ export function buildGoogleMapHtml(
         var overlaysHtml = [];
         for (var s = 0; s < payload.segments.length; s++) {
           var seg = payload.segments[s];
-          var rawPts = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
-            ? seg.waypoints
-            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          if (seg.isUnverified || !seg.hasRoadGeometry || !seg.waypoints || seg.waypoints.length < 2) {
+            continue;
+          }
+          var rawPts = seg.waypoints;
           var screenPts = [];
           var pathParts = [];
           for (var k = 0; k < rawPts.length; k++) {
@@ -532,17 +533,12 @@ export function buildGoogleMapHtml(
           var isHighlighted = state.selectedPinId != null && (seg.fromPinId === state.selectedPinId || seg.toPinId === state.selectedPinId);
 
           svgMarkup.push('<path d="' + dAttr + '" stroke="#FFFFFF" stroke-width="' + (isHighlighted ? 8 : 6) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9" />');
-          if (seg.isUnverified) {
-            svgMarkup.push('<path d="' + dAttr + '" class="offline-line-unverified" stroke="#F59E0B" stroke-width="3.5" stroke-dasharray="6, 8" stroke-linecap="round" fill="none" />');
-          } else {
-            svgMarkup.push('<path d="' + dAttr + '" stroke="' + (isHighlighted ? "#1D4ED8" : "#2563EB") + '" stroke-width="' + (isHighlighted ? 5 : 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" />');
-          }
+          svgMarkup.push('<path d="' + dAttr + '" stroke="' + (isHighlighted ? "#1D4ED8" : "#2563EB") + '" stroke-width="' + (isHighlighted ? 5 : 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" />');
 
           var mid = midpointOnPoints(screenPts);
-          var pillCls = seg.isUnverified ? "seg-pill is-unverified" : "seg-pill";
           overlaysHtml.push(
             '<div class="seg-pill-wrap" style="left:' + mid.x.toFixed(1) + 'px;top:' + mid.y.toFixed(1) + 'px;">' +
-              '<button type="button" class="' + pillCls + '" data-target-pin="' + escapeText(seg.toPinId) + '">' + escapeText(seg.summaryLabelVi) + '</button>' +
+              '<button type="button" class="seg-pill" data-target-pin="' + escapeText(seg.toPinId) + '">' + escapeText(seg.summaryLabelVi) + '</button>' +
             '</div>'
           );
         }
@@ -600,9 +596,10 @@ export function buildGoogleMapHtml(
 
         for (var s = 0; s < payload.segments.length; s++) {
           var seg = payload.segments[s];
-          var rawPts = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
-            ? seg.waypoints
-            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          if (seg.isUnverified || !seg.hasRoadGeometry || !seg.waypoints || seg.waypoints.length < 2) {
+            continue;
+          }
+          var rawPts = seg.waypoints;
           var path = [];
           for (var k = 0; k < rawPts.length; k++) {
             path.push({ lat: rawPts[k][0], lng: rawPts[k][1] });
@@ -611,12 +608,10 @@ export function buildGoogleMapHtml(
           var polyline = new window.google.maps.Polyline({
             path: path,
             map: state.gMap,
-            strokeColor: seg.isUnverified ? "#F59E0B" : (isHighlighted ? "#1D4ED8" : "#2563EB"),
-            strokeOpacity: seg.isUnverified ? 0.3 : 0.96,
-            strokeWeight: seg.isUnverified ? 3.5 : (isHighlighted ? 5.5 : 4.5),
-            icons: seg.isUnverified
-              ? [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.95, scale: 3 }, offset: "0", repeat: "12px" }]
-              : []
+            strokeColor: isHighlighted ? "#1D4ED8" : "#2563EB",
+            strokeOpacity: 0.96,
+            strokeWeight: isHighlighted ? 5.5 : 4.5,
+            icons: []
           });
           state.gPolylines.push(polyline);
         }

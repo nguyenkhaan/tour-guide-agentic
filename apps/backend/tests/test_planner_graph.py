@@ -393,6 +393,23 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(caught.exception.code, "invalid_data")
 
+    async def test_max_stops_per_day_is_eight_and_supports_full_accommodation_day(self) -> None:
+        from src.agentic.workflows.planning.contract import MAX_STOPS_PER_DAY
+
+        self.assertEqual(MAX_STOPS_PER_DAY, 8)
+        eight_stops = [
+            _stop("da-lat:poi:001", (8, 0), (9, 0)),
+            _stop("da-lat:poi:002", (9, 20), (10, 20)),
+            _stop("da-lat:poi:003", (10, 40), (11, 40)),
+            _stop("da-lat:poi:004", (12, 0), (13, 0)),
+            _stop("da-lat:poi:005", (13, 20), (14, 20)),
+            _stop("da-lat:poi:006", (14, 40), (15, 40)),
+            _stop("da-lat:poi:007", (16, 0), (17, 0)),
+            _stop("da-lat:poi:008", (17, 30), (18, 30)),
+        ]
+        draft = _draft(eight_stops, _valid_day(), _valid_day())
+        self.assertEqual(len(draft.days[0].stops), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

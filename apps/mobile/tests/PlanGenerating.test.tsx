@@ -44,7 +44,7 @@ describe("PlanGeneratingScreen", () => {
     const createItinerary = jest.fn().mockResolvedValue(itinerary);
     const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
 
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult"));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
     expect(createItinerary).toHaveBeenCalledTimes(1);
     expect(createItinerary).toHaveBeenCalledWith("trip-1", 2, expect.any(AbortSignal));
   });
@@ -59,7 +59,7 @@ describe("PlanGeneratingScreen", () => {
 
     expect(navigation.navigate).toHaveBeenCalledWith("TripBasic");
     expect(createItinerary).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Đang tạo")).toBeTruthy();
+    expect(screen.getByText("Đang lập kế hoạch")).toBeTruthy();
   });
 
   it("retries an unavailable planner with the same version", async () => {
@@ -71,7 +71,7 @@ describe("PlanGeneratingScreen", () => {
 
     fireEvent.press(await screen.findByRole("button", { name: "Thử lại" }));
 
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult"));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
     expect(createItinerary).toHaveBeenLastCalledWith("trip-1", 2, expect.any(AbortSignal));
   });
 
