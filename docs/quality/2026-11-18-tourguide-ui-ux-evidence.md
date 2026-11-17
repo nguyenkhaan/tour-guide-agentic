@@ -39,8 +39,13 @@ Captured on the native Expo app with emulator `127.0.0.1:6555` at `570x1230`:
 - `/tmp/tourguide-plan.png` — trip list with Đà Lạt plan card.
 - `/tmp/tourguide-itinerary.png` — itinerary with compact warning and `Hỏi AI` entry.
 - `/tmp/tourguide-assistant.png` — trip-context assistant, session action and truthful provider-unavailable state.
+- `/tmp/tourguide-home-360-fixed.png`, `/tmp/tourguide-home-390-fixed.png`, `/tmp/tourguide-home-430-fixed.png` — narrow-width Home smoke checks after the responsive header fix.
+- `/tmp/tourguide-itinerary-360-fixed.png` — narrow-width itinerary smoke check after compact date-range formatting.
+- `/tmp/tourguide-fontscale-130-home.png` — native font-scale 130% readability smoke check on the authenticated shell/login surface.
 
 These screenshots are local verification artifacts and are intentionally not committed as product assets.
+
+Responsive smoke checks found and fixed two real presentation issues: Home section links could run outside the viewport below 390px, and itinerary dates could wrap into multiple lines in the header. A later Expo Go resize/reload attempt emitted the development-only `GO_BACK` warning while resetting navigation; it was dismissed and is not a production API or data failure. The required feature screens were therefore verified at the stable 570px emulator viewport, with narrow-width checks focused on Home and itinerary layout.
 
 ## UX and safety checks
 
