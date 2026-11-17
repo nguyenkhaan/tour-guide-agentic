@@ -28,3 +28,37 @@
 | 25 | Khi chuyến đi hoàn thành, người dùng xem bản tóm tắt chuyến đi. Nếu lịch trình đã thay đổi sau khi tạo tóm tắt, ứng dụng báo tóm tắt đã cũ. | Tóm tắt sau chuyến đi | Năng lực chung gắn với UC-04 | [PS2.3.3 dòng 70](P2.MoRongNangLuc/03-state-workflow-va-uc04.md#L70); [cổng hoàn thành P2 dòng 132](P2.MoRongNangLuc/03-state-workflow-va-uc04.md#L135). Backend đã có `GET /api/trips/{trip_id}/summary` (có `is_stale`); mobile chưa gọi |
 | 26 | Khi người dùng nói một sở thích trong lúc trò chuyện hoặc lập chuyến đi (ví dụ “gia đình mình ăn chay”), ứng dụng đề nghị lưu và chỉ lưu sau khi người dùng xác nhận; không tự lưu suy đoán của trợ lý. | Xác nhận lưu sở thích từ hội thoại | UC-07 (US62) | [PS3.1.4 dòng 64 và 74](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md#L65) — chỉ ghi điều người dùng nói/xác nhận, tool `memory_write`; [PS3.1.5](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md#L81); [PS3.1.4 dòng 76 — backend trả đề xuất memory để xác nhận](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md#L76); [PS3.1.5 dòng 85 — giao diện xác nhận lưu](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md#L85) |
 | 27 | Trong lúc trợ lý đang xử lý (thuyết minh, điều chỉnh lịch trình, kiểm tra lịch trình), người dùng thấy tiến trình theo từng bước và trạng thái lỗi/thử lại bằng ngôn ngữ dễ hiểu, không chỉ một vòng xoay chờ. | Tiến trình xử lý của trợ lý | Yêu cầu chung cho mọi UC ([requirement §5](../requirement.md#L393)) | [PS2.2.4 dòng 75](P2.MoRongNangLuc/02-rag-va-uc03.md#L75) — trạng thái narration; [PS2.3.6 dòng 99](P2.MoRongNangLuc/03-state-workflow-va-uc04.md#L100) và [PS2.3.7 dòng 112](P2.MoRongNangLuc/03-state-workflow-va-uc04.md#L114) — tiến trình sự cố; [PS3.1.6 dòng 97–98](P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md#L100). Màn hình lập lịch (`PlanGeneratingScreen`) đã có; các luồng khác chưa có |
+
+## Bản đồ triển khai UI-UX trong demo ngày 18/11/2026
+
+Registry mobile tại `apps/mobile/src/features/demo/demoSurfaces.ts` là nguồn kiểm tra cho trạng thái demo. `api` nghĩa là surface đang gọi contract thật; `demo` chỉ là điểm vào UI có trạng thái minh bạch `Dữ liệu minh hoạ, chưa kết nối máy chủ`, không được trộn dữ liệu giả vào response API; `hidden` không hiển thị trong bản demo. Mọi mục đều có test registry tại `apps/mobile/tests/missingFunctionCoverage.test.ts`.
+
+| STT | Nguồn | Surface/route | API hoặc nguồn dữ liệu | Trạng thái đã kiểm tra |
+| --: | --- | --- | --- | --- |
+| 1 | API | `TripAssistant` — Kế hoạch > Hỏi AI | `POST/GET /api/trips/{trip_id}/assistant/sessions` và `.../messages` | Reuse session, giữ context trip, lỗi provider |
+| 2 | API | `GuideDetail` — Cẩm nang > Chi tiết địa điểm | `GET /api/destinations/{destination_id}/guide/{doc_id}` và `POST /api/narration` | VI/EN, short/detailed, tên riêng giữ dấu |
+| 3 | API | `GuideDetail` — Nguồn tham khảo | Guide detail `sources` và narration `citations` | Thiếu evidence không tự bịa nội dung |
+| 4 | Demo | `PrivacyDemo` — Hồ sơ > Quyền riêng tư | Chưa có contract vị trí được phê duyệt | Hiển thị trạng thái demo nhỏ |
+| 5 | Demo | `IncidentDemo` — Kế hoạch > Báo sự cố | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
+| 6 | Demo | `IncidentDemo` — Chi tiết sự cố | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
+| 7 | Demo | `IncidentDemo` — Phương án điều chỉnh | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
+| 8 | Demo | `IncidentDemo` — Xác nhận điều chỉnh | Chưa có mobile incident contract | Không tự cập nhật lịch trình |
+| 9 | Demo | `IncidentDemo` — Tiếp tục sự cố | Chưa có mobile incident resume contract | Không tạo dữ liệu giả khi mở lại |
+| 10 | API | `ItineraryResult` — Kế hoạch > Lịch trình | `PATCH /api/trips/{trip_id}/itinerary`, `POST .../replan` | Conflict giữ màn hình hiện tại và yêu cầu tải lại |
+| 11 | Hidden | `Booking` — Ẩn mặc định | Booking mock chưa có API `/api` được phê duyệt | Không hiển thị flow booking |
+| 12 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Hiển thị riêng local/budget/safety reviewer |
+| 13 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Finding có ngày/slot để định vị |
+| 14 | API | `TripAlertRow` — Kế hoạch > Cảnh báo | `GET /api/trips/{trip_id}/alerts` | Cảnh báo nghiêm trọng vẫn giữ lại |
+| 15 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Chưa hoàn thành/bất đồng không bị gộp |
+| 16 | Demo | `TraceDemo` — Hồ sơ > Trace viewer | Trace viewer mobile chưa có contract công khai | Hiển thị trạng thái demo nhỏ |
+| 17 | Demo | `MemoryDemo` — Sở thích đã ghi nhớ | Memory read/write/consent chưa có mobile contract | Không dùng memory giả cho trip |
+| 18 | Demo | `MemoryDemo` — Chi tiết sở thích | Memory metadata chưa có mobile contract | Hiển thị trạng thái demo nhỏ |
+| 19 | Demo | `MemoryDemo` — Sở thích đã ghi nhớ | Memory CRUD chưa có mobile contract | Không xóa dữ liệu backend |
+| 20 | Demo | `PrivacyDemo` — Quyền riêng tư | Memory consent chưa có mobile contract | Hiển thị trạng thái demo nhỏ |
+| 21 | Demo | `MemoryDemo` — Tạo chuyến > Sở thích | Memory apply chưa có mobile contract | Yêu cầu hiện tại không bị thay đổi ngầm |
+| 22 | Demo | `PrivacyDemo` — Hồ sơ > Quyền riêng tư | Chỉ các API hồ sơ/chuyến đã có; privacy aggregate chưa đủ | Nút chưa khả dụng không giả vờ hoạt động |
+| 23 | API | `ItineraryResult` — Kế hoạch > Lịch trình | `PATCH /api/trips/{trip_id}/completed-slots` | Optimistic update + expected version + conflict |
+| 24 | API | `TripAlertRow` — Kế hoạch > Cảnh báo | `GET .../alerts`, `POST .../alerts/{trip_alert_id}/resolve` | Resolve lỗi vẫn giữ alert và cho retry |
+| 25 | API | `ItineraryResult` — Tóm tắt chuyến đi | `GET /api/trips/{trip_id}/summary` | Hiển thị `is_stale`, không gọi summary giả |
+| 26 | Demo | `MemoryDemo` — Hội thoại > Lưu sở thích | Memory suggestion/consent chưa có mobile contract | Không tự lưu suy đoán của trợ lý |
+| 27 | API | `TripAssistant` — Kế hoạch > Hỏi AI | Assistant response `progress/status/retryable` và itinerary run status | Có tiến trình, unavailable/insufficient evidence, retry |

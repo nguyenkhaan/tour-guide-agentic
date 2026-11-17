@@ -36,7 +36,7 @@
 - Task 4: complete (OpenAPI regenerated; wrapper tests 28 passed; `bun run api:check-generated`, `bun run typecheck`, and `bun run lint` passed)
 - Task 5: complete (semantic tokens and shared primitives added; focused Jest 4 passed; lint/typecheck passed; native source has no hard-coded hex outside token/vendor/map asset files)
 - Task 6: complete (commit d925980; central five-tab navigation, Guide list/detail for Đà Lạt + Nha Trang, language/search/filter/gallery/narration states; focused Jest 12 passed; lint/typecheck passed)
-- Task 7: not started
-- Task 8: not started
-- Task 9: not started
+- Task 7: complete (commit 08766b2; Home/itinerary/status/conversation UX, completed-slot API wiring; focused Jest 91 passed across Task 7 suites; lint/typecheck/secret scan passed)
+- Task 8: complete (commit 1995e72; plan-stack TripAssistant, session reuse/new session, trip context, itinerary entry points; focused Jest 62 passed; lint/typecheck passed)
+- Task 9: complete (registry for all 27 items, truthful API/Demo/hidden classification, Profile catalog, coverage/documentation tests; focused Jest 4 passed; lint/typecheck passed; secret scan pending Task 10)
 - Task 10: not started

@@ -74,4 +74,16 @@ describe("ProfileScreen", () => {
 
     await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ preferences_json: { food: true } })));
   });
+
+  it("makes the supported and demo capability map discoverable without exposing booking", async () => {
+    const api = createApi();
+    renderProfile(api);
+
+    await waitFor(() => expect(screen.getByText("Khả năng trong bản demo")).toBeTruthy());
+    fireEvent.press(screen.getByRole("button", { name: "Khả năng trong bản demo" }));
+
+    expect(screen.getByText("Chatbot đồng hành chuyến đi")).toBeTruthy();
+    expect(screen.getAllByText("Dữ liệu minh hoạ, chưa kết nối máy chủ").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Đặt chỗ giả lập")).toBeNull();
+  });
 });
