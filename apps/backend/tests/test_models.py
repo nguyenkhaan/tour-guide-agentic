@@ -36,6 +36,7 @@ EXPECTED_TABLE_COLUMNS = {
     "agent_sessions": {
         "agent_session_id",
         "user_id",
+        "trip_id",
         "destination_id",
         "title",
         "summary",
@@ -292,6 +293,9 @@ EXPECTED_FOREIGN_KEYS = {
     ("user_sessions", "user_id", "users.user_id", "CASCADE"),
     ("user_profiles", "user_id", "users.user_id", "CASCADE"),
     ("agent_sessions", "user_id", "users.user_id", "CASCADE"),
+    ("agent_sessions", "trip_id", "trip_states.trip_id", "CASCADE"),
+    ("agent_sessions", "user_id", "trip_states.user_id", "CASCADE"),
+    ("agent_sessions", "destination_id", "trip_states.destination_id", "CASCADE"),
     # 0006: composite same-owner FK messages(agent_session_id, user_id).
     ("messages", "agent_session_id", "agent_sessions.agent_session_id", "CASCADE"),
     ("messages", "user_id", "agent_sessions.user_id", "CASCADE"),
@@ -509,7 +513,11 @@ class ModelMetadataTestCase(unittest.TestCase):
                 "ck_user_sessions_last_used",
             },
             "user_profiles": {"ck_user_profiles_budget"},
-            "agent_sessions": {"ck_agent_sessions_status", "ck_agent_sessions_archived"},
+            "agent_sessions": {
+                "ck_agent_sessions_status",
+                "ck_agent_sessions_archived",
+                "ck_agent_sessions_trip_destination",
+            },
             "messages": {"ck_messages_role"},
             "media_files": {"ck_media_files_byte_size", "ck_media_files_deleted"},
             "trip_alerts": {
@@ -543,6 +551,7 @@ class ModelMetadataTestCase(unittest.TestCase):
             "agent_sessions": {
                 "idx_agent_sessions_user_updated",
                 "idx_agent_sessions_user_destination_updated",
+                "idx_agent_sessions_user_trip_updated",
             },
             "messages": {"idx_messages_session_order", "idx_messages_user_created"},
             "media_files": {"idx_media_files_user_created"},

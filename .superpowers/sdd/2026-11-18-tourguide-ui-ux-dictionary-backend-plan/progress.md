@@ -1,0 +1,42 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-11-18-tourguide-ui-ux-dictionary-backend-plan.md
+
+## Pre-flight
+
+- Branch: `fix/enhance-ui-ux`; current unrelated change: `docs/product/ownership.md` (preserve, do not stage).
+- Plan/spec files are untracked but explicitly in scope; preserve their existing content and apply targeted changes only.
+- Interface: Task 1 → Tasks 2–10 — scope/decision documents must authorize the backend Guide API, trip-scoped assistant relation, and five-tab navigation before implementation.
+- Interface: Task 2 → Task 4 → Task 6 — Guide DTOs/routes are exported through OpenAPI and consumed by typed mobile Guide screens.
+- Interface: Task 3 → Task 4 → Task 8 — trip-scoped session/message DTOs and routes are generated, wrapped, and consumed by Plan-stack Trip Assistant.
+- Interface: Task 4 → Tasks 6–8 — mobile wrappers and generated types are the contract consumed by UI slices.
+- Interface: Task 5 → Tasks 6–9 — semantic tokens and shared status/image primitives are the visual foundation for mobile screens.
+- Interface: Tasks 6–8 → Task 9/10 — real surfaces and tests are mapped into the 27-item coverage registry and final verification.
+- Ruling: Existing untracked design spec is an intentional user-owned input; amend it in Task 1 rather than replacing it or creating an isolated copy, because the latest user request explicitly changes its scope.
+- Ruling: The installed executing-plans scripts provide `task-brief` but not the documented `task-start`/`task-done`; use `task-brief`, manual task status updates, and equivalent final test commands while preserving the same evidence requirements.
+- Ruling: `docs/design/application-api-matrix.md` is a source-of-truth contract document omitted from the original Task 1 file list; add the Guide and Trip Assistant rows before backend implementation so the API inventory cannot contradict D-25.
+
+### Pre-flight scan
+
+| Scope | Finding | Ruling |
+|---|---|---|
+| Task 1 → Task 2 | Documents must authorize Guide routes before backend files are added. | Keep Task 1 first. |
+| Task 1 → Task 3 | Database docs must describe `agent_sessions.trip_id` before the migration. | Keep Task 1 first. |
+| Task 2 → Task 4 → Task 6 | Guide DTOs are the OpenAPI/mobile/UI contract chain. | No conflict; regenerate only after Task 2. |
+| Task 3 → Task 4 → Task 8 | Trip assistant route and DTO names flow backend → wrapper → screen. | No conflict; preserve exact names. |
+| Task 4 → Task 7 | Existing trip status surfaces consume wrappers added in Task 4. | No conflict; Task 7 waits for Task 4. |
+| Task 5 → Tasks 6–9 | Token and shared primitives are common UI dependencies. | No conflict; keep visual foundation before screens. |
+| Task 7 ↔ Task 8 | Both touch itinerary screens. | Task 7 owns status/polish; Task 8 owns only assistant entry/route, with no competing handler logic. |
+| Task 6 ↔ Task 9 | Guide real surfaces are referenced by coverage mapping. | No conflict; Task 9 records evidence after Task 6. |
+| Every task | Tests and implementation files match their stated interfaces; broad `git add apps/mobile/src/features` commands may stage unrelated feature edits. | Preserve unrelated work and stage only the task's changed files during execution. |
+
+## Task status
+
+- Task 1: complete (commit 7a4496d; verification: scope `rg` + `git diff --check` passed)
+- Task 2: complete (commit be86ee7; tests: `uv run --locked python -m unittest tests.test_guide_service tests.test_guide_router -v` → 10 passed; format/lint passed)
+- Task 3: complete (focused tests: `tests.test_trip_assistant`, `tests.test_conversation_api`, `tests.test_models`, `tests.test_poi_images_migration` → 32 passed; format/lint passed; OpenAPI route smoke check passed)
+- Task 4: not started
+- Task 5: not started
+- Task 6: not started
+- Task 7: not started
+- Task 8: not started
+- Task 9: not started
+- Task 10: not started
