@@ -72,3 +72,5 @@ export const Waves = MockIcon;
 // origin/dev icons
 export const MessageCircleQuestion = MockIcon;
 export const Braces = MockIcon;
+export const Timer = MockIcon;
+export const Trash2 = MockIcon;

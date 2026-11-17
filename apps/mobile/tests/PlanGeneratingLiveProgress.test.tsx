@@ -106,10 +106,10 @@ function renderLiveScreen(api: TripApi, pollIntervalMs = 15) {
 describe("PlanGeneratingScreen live polling progress", () => {
   it("exports clean Vietnamese step labels without internal node names", () => {
     expect(PLAN_GENERATING_STEP_LABELS).toEqual([
-      { step: "gather_facts", label: "Thu thập dữ liệu điểm đến & thời tiết" },
-      { step: "draft_itinerary", label: "Tạo bản nháp lịch trình & phân bổ thời gian" },
-      { step: "enrich_slots", label: "Bổ sung đường đi, giờ mở cửa & chi phí" },
-      { step: "validate_draft", label: "Kiểm tra validator & tối ưu hoá" }
+      { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
+      { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
+      { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
+      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
     ]);
   });
 
@@ -332,5 +332,31 @@ describe("PlanGeneratingScreen live polling progress", () => {
     await Promise.resolve();
 
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("falls back to trip.destination_id when draft.destination is null", async () => {
+    const nhaTrangTrip = {
+      ...trip,
+      destination_id: "nha-trang"
+    } as TripProfileResponse;
+    const api = createRunTripApi({
+      getItineraryRunStatus: jest.fn().mockResolvedValue(makeRunStatus({ destination_id: "nha-trang" }))
+    });
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, destination: null, trip: nhaTrangTrip }}>
+          <PlanGeneratingScreen
+            navigation={navigation as never}
+            route={{ key: "gen", name: "PlanGenerating" } as never}
+            pollIntervalMs={40}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("AI đang xây dựng chuyến đi Nha Trang cho bạn")).toBeTruthy();
+    expect(screen.getByText(/Mẹo hữu ích khi khám phá Nha Trang/)).toBeTruthy();
+    await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
   });
 });

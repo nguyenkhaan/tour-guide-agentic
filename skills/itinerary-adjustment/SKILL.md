@@ -28,10 +28,11 @@ Output schema is in `contract.json`.
 
 1. Verify skill permission and read `get_trip_context` and `get_user_preferences`.
 2. Identify locked completed slots (`completed_slot_ids`) and days outside `target_days` that must remain verbatim.
-3. Gather candidate replacements with `search_poi`, `get_poi`, `check_restricted_area`, and `get_opening_hours`, excluding `must_exclude_poi_ids` and prioritizing `must_include_poi_ids`.
-4. Verify weather forecasts via `get_weather_forecast` and consecutive leg travel times via `get_travel_time`.
-5. Call `validate_itinerary_candidate` to confirm `preserved_completed_slots=true` and zero scheduling conflicts before returning.
-6. Emit trace events for every skill and tool call.
+3. Gather candidate replacements with `search_poi` (including `accommodation` and `restaurant` candidates when needed for realistic daily anchoring and meals), `get_poi`, `check_restricted_area`, and `get_opening_hours`, excluding `must_exclude_poi_ids` and prioritizing `must_include_poi_ids`.
+4. Keep accommodation consistency (check-in, daily return, and check-out logistics) across adjusted days without touching locked completed slots or untouched days.
+5. Verify weather forecasts via `get_weather_forecast` and consecutive leg travel times via `get_travel_time`.
+6. Call `validate_itinerary_candidate` to confirm `preserved_completed_slots=true` and zero scheduling conflicts before returning.
+7. Emit trace events for every skill and tool call.
 
 ## Constraints
 

@@ -12,6 +12,7 @@ import {
   Landmark,
   MapPin,
   Pencil,
+  RefreshCw,
   Sun,
   Tag,
   TreePine,
@@ -40,7 +41,29 @@ interface TimelineSlotCardProps {
   isSelected?: boolean;
   onFocusMap?: (slotId: string) => void;
   onEdit?: (slotId: string) => void;
+  onReplacePoi?: (slotId: string) => void;
   isCompleted?: boolean;
+}
+
+function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
+  return {
+    poi_id: slot.poi_id,
+    destination_id: slot.destination_id,
+    name_vi: slot.poi_name || slot.poi_id,
+    name_en: "",
+    category: "sightseeing",
+    lat: Number.NaN,
+    lon: Number.NaN,
+    opening_hours: slot.opening_hours,
+    opening_hours_status: slot.opening_hours_status,
+    ticket_price_vnd: slot.price_status === "verified" ? slot.cost_vnd : null,
+    price_status: slot.price_status,
+    avg_visit_minutes: null,
+    tags: [],
+    source_url: slot.cost_source,
+    license: null,
+    verified_at: ""
+  };
 }
 
 function formatSourceSummary(rawSource: string): string {
@@ -111,14 +134,16 @@ export function TimelineSlotCard({
   isSelected = false,
   onFocusMap,
   onEdit,
+  onReplacePoi,
   isCompleted = false
 }: TimelineSlotCardProps) {
+  const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const isHoursVerified =
     slot.opening_hours_status === "verified" && slot.opening_hours !== null;
   const isPriceVerified =
     slot.price_status === "verified" && slot.cost_vnd !== null;
 
-  const titleVi = poi?.name_vi || slot.poi_id;
+  const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
   const category = poi?.category || "sightseeing";
   const categoryVi = getCategoryLabelVi(category);
   const tileStyle = getCategoryTileStyle(category);
@@ -148,8 +173,15 @@ export function TimelineSlotCard({
       ]}
       testID="timeline-slot-card"
     >
-      {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
-      <View style={styles.headerRow}>
+      <Pressable
+        accessibilityLabel={`Mở thông tin chi tiết ${titleVi}`}
+        accessibilityRole="button"
+        onPress={() => onOpenDetail(resolvedPoi)}
+        style={styles.cardSummaryPress}
+        testID={`slot-card-detail-press-${slot.slot_id}`}
+      >
+        {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
+        <View style={styles.headerRow}>
         <View style={[styles.orderBadge, isSelected && styles.orderBadgeSelected]}>
           <Text style={styles.orderText}>#{orderNumber}</Text>
         </View>
@@ -280,13 +312,14 @@ export function TimelineSlotCard({
         </Text>
       </View>
 
-      {/* Note if present */}
-      {slot.note ? (
-        <View style={styles.noteBox}>
-          <FileText size={12} color="#687087" />
-          <Text style={styles.noteText}>{slot.note}</Text>
-        </View>
-      ) : null}
+        {/* Note if present */}
+        {slot.note ? (
+          <View style={styles.noteBox}>
+            <FileText size={12} color="#687087" />
+            <Text style={styles.noteText}>{slot.note}</Text>
+          </View>
+        ) : null}
+      </Pressable>
 
       {/* Inline Slot Violations */}
       {slotViolations.map((violation, i) => {
@@ -325,7 +358,7 @@ export function TimelineSlotCard({
         );
       })}
 
-      {/* Actions Row: Focus on Map & View POI Details */}
+      {/* Actions Row: Edit, Replace POI, Focus on Map & View POI Details */}
       <View style={styles.actionsRow}>
         {onEdit ? (
           <Pressable
@@ -340,6 +373,18 @@ export function TimelineSlotCard({
             <Text style={[styles.editButtonText, isCompleted && styles.editButtonTextDisabled]}>
               {isCompleted ? "Đã hoàn tất" : "Chỉnh sửa"}
             </Text>
+          </Pressable>
+        ) : null}
+        {onReplacePoi && !isCompleted ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Đổi địa điểm ${titleVi}`}
+            onPress={() => onReplacePoi(slot.slot_id)}
+            style={styles.editButton}
+            testID={`slot-replace-poi-btn-${slot.slot_id}`}
+          >
+            <RefreshCw size={14} color={tokens.color.primary} />
+            <Text style={styles.editButtonText}>Đổi địa điểm</Text>
           </Pressable>
         ) : null}
         {onFocusMap ? (
@@ -362,17 +407,15 @@ export function TimelineSlotCard({
           </Pressable>
         ) : null}
 
-        {poi ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Xem chi tiết ${titleVi}`}
-            onPress={() => onOpenDetail(poi)}
-            style={styles.detailButton}
-          >
-            <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
-            <ChevronRight size={15} color={tokens.color.primary} />
-          </Pressable>
-        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xem chi tiết ${titleVi}`}
+          onPress={() => onOpenDetail(resolvedPoi)}
+          style={styles.detailButton}
+        >
+          <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
+          <ChevronRight size={15} color={tokens.color.primary} />
+        </Pressable>
       </View>
     </View>
   );
@@ -402,6 +445,9 @@ const styles = StyleSheet.create({
   },
   cardErrorBorder: {
     borderColor: "#FCA5A5"
+  },
+  cardSummaryPress: {
+    gap: 10
   },
   headerRow: {
     flexDirection: "row",
@@ -625,9 +671,10 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 8,
     paddingTop: 2
   },
   editButton: {

@@ -9,13 +9,12 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, Pencil, Plus } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../api/client/errors";
 import type {
   DayWeatherDTO,
-  DestinationPoiSummary,
   DestinationRouteLegInput,
   TripProfileResponse
 } from "../../api/client/tourGuideApi";
@@ -24,6 +23,7 @@ import { AppButton } from "../../components/AppButton";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../navigation/types";
+import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
 import { useTripDraft } from "./TripDraftContext";
 import { lookupCatalogPoi } from "./data/poiCatalog";
@@ -32,7 +32,6 @@ import type {
   DestinationId,
   ItineraryResponse,
   PoiDisplayInfo,
-  PoiMetadata,
   SlotContract,
   SlotDTO,
   ValidationSummaryContract,
@@ -40,6 +39,7 @@ import type {
 } from "./models/itineraryContracts";
 import {
   formatWalkingMetersLabel,
+  mergeDestinationPoiSummary,
   toDestinationId,
   tripResponseToItineraryResponse
 } from "./models/itineraryContracts";
@@ -490,19 +490,45 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const handleEditSlot = useCallback((slotId: string) => {
     if (!tripId || selectedScenario) return;
-    navigation.navigate("ItineraryEdit", { tripId, slotId });
-  }, [navigation, selectedScenario, tripId]);
+    navigation.navigate("ItineraryEdit", { tripId, slotId, dayNumber: resolvedDayNumber });
+  }, [navigation, resolvedDayNumber, selectedScenario, tripId]);
+
+  const handleReplaceSlotPoi = useCallback((slotId: string) => {
+    if (!tripId || selectedScenario) return;
+    navigation.navigate("ItineraryEdit", {
+      tripId,
+      slotId,
+      dayNumber: resolvedDayNumber,
+      initialMode: "replace_poi",
+      openPoiPicker: true
+    });
+  }, [navigation, resolvedDayNumber, selectedScenario, tripId]);
 
   const handleOpenDetailBySlotId = useCallback(
     (slotId: string) => {
       const matchedSlot = activeDayPlan?.slots.find((s) => s.slot_id === slotId);
       if (!matchedSlot) return;
-      const poi = resolvePoi(matchedSlot.poi_id);
-      if (poi) {
-        setSelectedDetailContext({ poi, slotId });
-      }
+      const poi = resolvePoi(matchedSlot.poi_id) ?? {
+        poi_id: matchedSlot.poi_id,
+        destination_id: toDestinationId(matchedSlot.destination_id || destinationId),
+        name_vi: matchedSlot.poi_name || matchedSlot.poi_id,
+        name_en: "",
+        category: "sightseeing",
+        lat: Number.NaN,
+        lon: Number.NaN,
+        opening_hours: matchedSlot.opening_hours ?? null,
+        opening_hours_status: matchedSlot.opening_hours_status ?? "unverified",
+        ticket_price_vnd: matchedSlot.price_status === "verified" ? matchedSlot.cost_vnd ?? null : null,
+        price_status: matchedSlot.price_status ?? "unverified",
+        avg_visit_minutes: null,
+        tags: [],
+        source_url: matchedSlot.cost_source ?? null,
+        license: null,
+        verified_at: ""
+      };
+      setSelectedDetailContext({ poi, slotId });
     },
-    [activeDayPlan, resolvePoi]
+    [activeDayPlan, destinationId, resolvePoi]
   );
 
   const handleLocateOnMapFromSheet = useCallback(
@@ -660,6 +686,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       : null
   };
 
+  const daySelectorNode = availableDays.length > 0 ? (
+    <DaySelectorTabs
+      activeDayNumber={resolvedDayNumber}
+      availableDays={availableDays}
+      onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
+    />
+  ) : null;
+
   const inlineMapNode = mapViewModel ? (
     <View style={styles.inlineMapSection} testID="inline-trip-map-section">
       <Text style={styles.sectionHeading}>Bản đồ</Text>
@@ -675,15 +709,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const timelineContentBlocks = (
     <>
-      <Text style={styles.sectionHeading}>Lịch trình</Text>
-      {/* Day Selector Tabs */}
-      {availableDays.length > 0 ? (
-        <DaySelectorTabs
-          activeDayNumber={resolvedDayNumber}
-          availableDays={availableDays}
-          onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
-        />
-      ) : null}
+      {/* Daily Weather Forecast Card & Routing Notices (Directly below map) */}
+      <WeatherAndToolBanner
+        dayWeather={resolvedDayWeather}
+        destinationName={destinationNameVi}
+        routingNotice={routingNotice}
+        weather={weatherDayInfo}
+      />
 
       {/* Budget & Cost Summary Card */}
       <CostSummaryCard
@@ -722,13 +754,28 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Daily Weather Forecast Card & Routing Notices (Placed below travel/cost info) */}
-      <WeatherAndToolBanner
-        dayWeather={resolvedDayWeather}
-        destinationName={destinationNameVi}
-        routingNotice={routingNotice}
-        weather={weatherDayInfo}
-      />
+      <View style={styles.sectionHeadingRow}>
+        <Text style={styles.sectionHeading}>Lịch trình</Text>
+        {tripId && !selectedScenario ? (
+          <Pressable
+            accessibilityLabel="Thêm địa điểm"
+            accessibilityRole="button"
+            onPress={() =>
+              navigation.navigate("ItineraryEdit", {
+                tripId,
+                dayNumber: resolvedDayNumber,
+                initialMode: "add_slot",
+                openPoiPicker: true
+              })
+            }
+            style={styles.addSlotDayButton}
+            testID="add-slot-day-btn"
+          >
+            <Plus color={tokens.color.primary} size={15} />
+            <Text style={styles.addSlotDayButtonText}>Thêm địa điểm</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       {/* Timeline Slot Cards & Transit Pills */}
       <View style={styles.slotsList}>
@@ -747,6 +794,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           const slotContract: SlotContract = {
             slot_id: slot.slot_id,
             poi_id: slot.poi_id,
+            poi_name: slot.poi_name ?? null,
             destination_id: destinationId,
             start_time: slot.start_time.slice(0, 5),
             end_time: slot.end_time.slice(0, 5),
@@ -803,6 +851,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     onOpenDetail={(detailPoi) =>
                       setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })
                     }
+                    onReplacePoi={tripId && !selectedScenario ? handleReplaceSlotPoi : undefined}
                     orderNumber={orderNumber}
                     poi={poi}
                     slot={slotContract}
@@ -889,11 +938,35 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             {dateRangeLabel ? <Text style={styles.dateSubtitle}>{dateRangeLabel}</Text> : null}
           </View>
 
-          <View style={styles.navSpacer} />
+          {tripId && !selectedScenario ? (
+            <Pressable
+              accessibilityLabel="Chỉnh sửa kế hoạch"
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate("ItineraryEdit", {
+                  tripId,
+                  dayNumber: resolvedDayNumber,
+                  initialMode: "note"
+                })
+              }
+              style={styles.headerEditButton}
+              testID="edit-plan-header-btn"
+            >
+              <Pencil color={tokens.color.primary} size={15} />
+              <Text style={styles.headerEditButtonText}>Chỉnh sửa</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.navSpacer} />
+          )}
         </View>
       </View>
 
-      {/* Unified Main Body (Map above / left, Timeline below / right) */}
+      {/* Day Selector Tabs above per-day content on Tablet */}
+      {isTablet && daySelectorNode ? (
+        <View style={styles.tabletDayTabsBar}>{daySelectorNode}</View>
+      ) : null}
+
+      {/* Unified Main Body (Day tabs -> Map -> Weather -> Timeline) */}
       {isTablet ? (
         <View style={styles.tabletSplitContainer}>
           <ScrollView
@@ -919,6 +992,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
           style={styles.scrollBody}
         >
+          {daySelectorNode}
           {inlineMapNode}
           {timelineContentBlocks}
         </ScrollView>
@@ -1005,53 +1079,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       />
     </SafeAreaView>
   );
-}
-
-function mergeDestinationPoiSummary(
-  destinationId: DestinationId,
-  item: DestinationPoiSummary,
-  fallback: PoiDisplayInfo | null
-): PoiMetadata {
-  const primaryImage = item.primary_image ?? null;
-  const imageStatus = primaryImage?.image_status ?? "unavailable";
-  const verifiedUrl =
-    imageStatus === "verified" &&
-    typeof primaryImage?.image_url === "string" &&
-    primaryImage.image_url.trim().length > 0
-      ? primaryImage.image_url.trim()
-      : null;
-
-  return {
-    poi_id: item.poi_id,
-    destination_id: toDestinationId(item.destination_id || destinationId),
-    name_vi: item.name_vi || fallback?.name_vi || item.poi_id,
-    name_en: item.name_en || fallback?.name_en || item.poi_id,
-    category: item.category || fallback?.category || "sightseeing",
-    lat: item.lat,
-    lon: item.lon,
-    opening_hours: item.opening_hours ?? fallback?.opening_hours ?? null,
-    opening_hours_status: item.opening_hours_status,
-    ticket_price_vnd: item.price_status === "verified" ? item.ticket_price_vnd ?? null : null,
-    price_status: item.price_status,
-    ticket_prices: item.ticket_prices.filter((price) => price.price_status === "verified"),
-    price_range_vnd:
-      item.price_range_vnd?.price_status === "verified" ? item.price_range_vnd : null,
-    ticket_price_range_vnd:
-      item.ticket_price_range_vnd?.price_status === "verified"
-        ? item.ticket_price_range_vnd
-        : null,
-    avg_visit_minutes: item.avg_visit_minutes ?? fallback?.avg_visit_minutes ?? null,
-    tags: item.tags ?? fallback?.tags ?? [],
-    source_url: item.source_url ?? fallback?.source_url ?? null,
-    license: item.license ?? fallback?.license ?? null,
-    verified_at: item.verified_at || fallback?.verified_at || "",
-    highlight_note: fallback?.highlight_note,
-    best_time_to_visit: fallback?.best_time_to_visit,
-    imageUrl: verifiedUrl,
-    imageStatus,
-    imageSourceUrl: primaryImage?.source_url ?? primaryImage?.attribution ?? null,
-    imageLicense: primaryImage?.license ?? null
-  };
 }
 
 function formatDate(isoDate: string): string {

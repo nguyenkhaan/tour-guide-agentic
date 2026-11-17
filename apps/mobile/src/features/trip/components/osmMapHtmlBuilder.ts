@@ -598,76 +598,59 @@ export function buildOsmMapHtml(
 
         for (var i = 0; i < payload.segments.length; i++) {
           var seg = payload.segments[i];
-          var points = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
-            ? seg.waypoints
-            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          if (seg.isUnverified || !seg.hasRoadGeometry || !seg.waypoints || seg.waypoints.length < 2) {
+            continue;
+          }
+          var points = seg.waypoints;
 
           var isHighlighted =
             state.selectedPinId != null &&
             (seg.fromPinId === state.selectedPinId || seg.toPinId === state.selectedPinId);
 
-          if (seg.isUnverified || !seg.hasRoadGeometry) {
-            L.polyline(points, {
-              color: "#FFFFFF",
-              weight: 6,
-              opacity: 0.85,
-              lineCap: "round",
-              interactive: false
-            }).addTo(routeLayerGroup);
+          L.polyline(points, {
+            color: "#FFFFFF",
+            weight: isHighlighted ? 9 : 7,
+            opacity: 0.95,
+            lineCap: "round",
+            lineJoin: "round",
+            interactive: false
+          }).addTo(routeLayerGroup);
 
-            L.polyline(points, {
-              color: "#F59E0B",
-              weight: 3.5,
-              opacity: 0.95,
-              dashArray: "6, 8",
-              lineCap: "round"
-            }).addTo(routeLayerGroup);
-          } else {
-            L.polyline(points, {
-              color: "#FFFFFF",
-              weight: isHighlighted ? 9 : 7,
-              opacity: 0.95,
-              lineCap: "round",
-              lineJoin: "round",
-              interactive: false
-            }).addTo(routeLayerGroup);
+          var innerLine = L.polyline(points, {
+            color: isHighlighted ? "#1D4ED8" : "#2563EB",
+            weight: isHighlighted ? 5.5 : 4.5,
+            opacity: 0.96,
+            lineCap: "round",
+            lineJoin: "round"
+          });
+          innerLine.on("click", (function(targetPinId) {
+            return function() {
+              selectPin(targetPinId, true, true);
+            };
+          })(seg.toPinId));
+          innerLine.addTo(routeLayerGroup);
 
-            var innerLine = L.polyline(points, {
-              color: isHighlighted ? "#1D4ED8" : "#2563EB",
-              weight: isHighlighted ? 5.5 : 4.5,
-              opacity: 0.96,
-              lineCap: "round",
-              lineJoin: "round"
+          if (points.length >= 2) {
+            var midIdx = Math.max(0, Math.min(points.length - 2, Math.floor((points.length - 1) / 2)));
+            var a = map.latLngToContainerPoint(points[midIdx]);
+            var b = map.latLngToContainerPoint(points[midIdx + 1]);
+            var angleDeg = Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI);
+            var midPt = [
+              (points[midIdx][0] + points[midIdx + 1][0]) / 2,
+              (points[midIdx][1] + points[midIdx + 1][1]) / 2
+            ];
+            var arrowIcon = L.divIcon({
+              className: "seg-chevron-icon",
+              iconSize: [14, 14],
+              iconAnchor: [7, 7],
+              html:
+                '<div class="seg-chevron" style="transform: rotate(' + Math.round(angleDeg) + 'deg);">' +
+                  '<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">' +
+                    '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/>' +
+                  '</svg>' +
+                '</div>'
             });
-            innerLine.on("click", (function(targetPinId) {
-              return function() {
-                selectPin(targetPinId, true, true);
-              };
-            })(seg.toPinId));
-            innerLine.addTo(routeLayerGroup);
-
-            if (points.length >= 2) {
-              var midIdx = Math.max(0, Math.min(points.length - 2, Math.floor((points.length - 1) / 2)));
-              var a = map.latLngToContainerPoint(points[midIdx]);
-              var b = map.latLngToContainerPoint(points[midIdx + 1]);
-              var angleDeg = Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI);
-              var midPt = [
-                (points[midIdx][0] + points[midIdx + 1][0]) / 2,
-                (points[midIdx][1] + points[midIdx + 1][1]) / 2
-              ];
-              var arrowIcon = L.divIcon({
-                className: "seg-chevron-icon",
-                iconSize: [14, 14],
-                iconAnchor: [7, 7],
-                html:
-                  '<div class="seg-chevron" style="transform: rotate(' + Math.round(angleDeg) + 'deg);">' +
-                    '<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">' +
-                      '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/>' +
-                    '</svg>' +
-                  '</div>'
-              });
-              L.marker(midPt, { icon: arrowIcon, interactive: false, zIndexOffset: 200 }).addTo(chevronLayerGroup);
-            }
+            L.marker(midPt, { icon: arrowIcon, interactive: false, zIndexOffset: 200 }).addTo(chevronLayerGroup);
           }
         }
       }
@@ -693,14 +676,15 @@ export function buildOsmMapHtml(
 
         for (var i = 0; i < payload.segments.length; i++) {
           var seg = payload.segments[i];
+          if (seg.isUnverified || !seg.hasRoadGeometry || !seg.waypoints || seg.waypoints.length < 2) {
+            continue;
+          }
           var p1 = map.latLngToContainerPoint([seg.fromLat, seg.fromLon]);
           var p2 = map.latLngToContainerPoint([seg.toLat, seg.toLon]);
           var distPx = Math.sqrt((p2.x - p1.x) * (p2.x - p1.x) + (p2.y - p1.y) * (p2.y - p1.y));
           if (distPx < 44) continue;
 
-          var points = (!seg.isUnverified && seg.hasRoadGeometry && seg.waypoints.length >= 2)
-            ? seg.waypoints
-            : [[seg.fromLat, seg.fromLon], [seg.toLat, seg.toLon]];
+          var points = seg.waypoints;
           var midLatLng = midpointOnPolyline(points);
           var midPx = map.latLngToContainerPoint(midLatLng);
           var pillW = Math.min(148, Math.max(66, seg.summaryLabelVi.length * 5.8 + 18));

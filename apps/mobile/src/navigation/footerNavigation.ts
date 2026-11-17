@@ -22,8 +22,8 @@ export function startTripFlow(navigation: Navigation, destinationId?: string) {
     routes: state.routes.map((route) => route.name === "PlanTab" ? {
       ...route,
       state: destinationId
-        ? { stale: true, index: 0, routes: [{ name: "PlansList", params: { openCreate: true, preselectedDestinationId: destinationId } }] }
-        : { stale: true, index: 1, routes: [{ name: "CreateTrip" }, { name: "TripBasic" }] }
+        ? { stale: true, index: 0, routes: [{ name: "TripBasic" }] }
+        : { stale: true, index: 0, routes: [{ name: "CreateTrip" }] }
     } : route)
   }));
 }

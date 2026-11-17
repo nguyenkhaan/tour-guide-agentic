@@ -1499,5 +1499,109 @@ class ScopedReplanTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("da-lat:poi:005", day2_pois)
 
 
+class AccommodationAwarePlanningTests(unittest.IsolatedAsyncioTestCase):
+    async def test_gather_facts_always_includes_accommodation_and_restaurant_for_narrow_interests(
+        self,
+    ) -> None:
+        sample_stop_by_dest = {
+            "da-lat": "da-lat:poi:001",
+            "nha-trang": "nha-trang:poi:001",
+        }
+        for destination_id, stop_poi in sample_stop_by_dest.items():
+            with self.subTest(destination_id=destination_id):
+                draft = PlannerDraft(
+                    days=[
+                        PlannerDraftDay(
+                            day_number=1,
+                            stops=[
+                                PlannerDraftStop(
+                                    poi_id=stop_poi,
+                                    start_time=time(9, 0),
+                                    end_time=time(10, 30),
+                                )
+                            ],
+                        )
+                    ]
+                )
+                context = AuthenticatedRunContext(
+                    user_id="user-a",
+                    trip_id=uuid4(),
+                    destination_id=destination_id,
+                )
+                model = _FakeModel([draft])
+
+                async def sink(_event: TraceEvent) -> None:
+                    return None
+
+                runtime = AgentRuntime(
+                    context=context,
+                    model=model,  # type: ignore[arg-type]
+                    trace=TraceRecorder(context, sink),
+                    model_provider="fake",
+                    model_name="fake-planner",
+                )
+                destinations = DestinationRegistry()
+                tools = AgentToolRegistry(
+                    destinations,
+                    PoiSearchTool(destinations),
+                    _FakeWeatherTool(),
+                    travel=_FakeTravelTool(),  # type: ignore[arg-type]
+                )
+                agent = build_planner_agent(runtime, tools, SkillRegistry(), destinations)
+                profile = TripProfile(
+                    destination_id=destination_id,
+                    start_date=date(2026, 12, 20),
+                    end_date=date(2026, 12, 20),
+                    travelers=Travelers(adults=2),
+                    budget_vnd=BudgetVnd(total=5_000_000),
+                    interests=["nature"],
+                    pace="relaxed",
+                    transport="motorbike",
+                    missing_info=[],
+                    route="plan",
+                )
+                result = await agent.plan(profile, trip_id=context.trip_id or uuid4())
+                self.assertIsNotNone(result.facts)
+                categories = {poi.category for poi in result.facts.candidates}
+                self.assertIn("accommodation", categories)
+                self.assertIn("restaurant", categories)
+                self.assertTrue(
+                    all(poi.destination_id == destination_id for poi in result.facts.candidates)
+                )
+
+                system_prompt = str(model.inputs[0][0].content).lower()
+                self.assertTrue(
+                    "accommodation" in system_prompt
+                    and "check-in" in system_prompt
+                    or "lưu trú" in system_prompt,
+                    "Expected planner SYSTEM_PROMPT to include accommodation & check-in guidance",
+                )
+                self.assertTrue(
+                    "check-out" in system_prompt or "trả phòng" in system_prompt,
+                    "Expected planner SYSTEM_PROMPT to include final-day check-out guidance",
+                )
+
+    def test_declarative_skills_document_accommodation_checkin_and_checkout_logistics(self) -> None:
+        contracts = {contract.name: contract for contract in SkillRegistry().check_all()}
+        self.assertIn("itinerary-planning", contracts)
+        self.assertIn("itinerary-adjustment", contracts)
+
+        planning_doc = (
+            (DEFAULT_SKILLS_ROOT / "itinerary-planning" / "SKILL.md")
+            .read_text(encoding="utf-8")
+            .lower()
+        )
+        adjustment_doc = (
+            (DEFAULT_SKILLS_ROOT / "itinerary-adjustment" / "SKILL.md")
+            .read_text(encoding="utf-8")
+            .lower()
+        )
+
+        self.assertIn("accommodation", planning_doc)
+        self.assertIn("check-in", planning_doc)
+        self.assertIn("check-out", planning_doc)
+        self.assertIn("accommodation", adjustment_doc)
+
+
 if __name__ == "__main__":
     unittest.main()

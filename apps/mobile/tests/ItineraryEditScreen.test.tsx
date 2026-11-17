@@ -2,7 +2,13 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
-import type { TripApi, TripProfileResponse, TripResponse } from "../src/api/client/tourGuideApi";
+import type {
+  DestinationPoiCatalog,
+  TripApi,
+  TripProfileResponse,
+  TripResponse
+} from "../src/api/client/tourGuideApi";
+import type { RootStackParamList } from "../src/navigation/types";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryEditScreen } from "../src/features/trip/ItineraryEditScreen";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
@@ -37,9 +43,92 @@ function createTripApi(overrides: Partial<TripApi> = {}): TripApi {
   };
 }
 
-function renderEdit({ tripApi, slotId = "slot-day1-1" }: { tripApi?: TripApi; slotId?: string } = {}) {
+const samplePoiCatalog: DestinationPoiCatalog = {
+  destination_id: "da-lat",
+  bounds: { north: 12.1, south: 11.65, east: 108.55, west: 108.2 },
+  items: [
+    {
+      poi_id: "da-lat:poi:001",
+      destination_id: "da-lat",
+      name_vi: "Thác Datanla",
+      name_en: "Datanla Waterfall",
+      category: "sightseeing",
+      lat: 11.9028,
+      lon: 108.4489,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 120000,
+      price_status: "verified",
+      source_urls: [],
+      ticket_prices: [],
+      images: [],
+      avg_visit_minutes: 90,
+      tags: ["waterfall"],
+      source_url: "https://example.org/datanla",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14"
+    },
+    {
+      poi_id: "da-lat:poi:002",
+      destination_id: "da-lat",
+      name_vi: "Ga Đà Lạt",
+      name_en: "Da Lat Railway Station",
+      category: "culture",
+      lat: 11.9417,
+      lon: 108.4549,
+      opening_hours: "Mo-Su 07:30-17:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 50000,
+      price_status: "verified",
+      source_urls: [],
+      ticket_prices: [],
+      images: [],
+      avg_visit_minutes: 60,
+      tags: ["heritage", "train"],
+      source_url: "https://example.org/ga-da-lat",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14"
+    },
+    {
+      poi_id: "da-lat:poi:005",
+      destination_id: "da-lat",
+      name_vi: "Vườn hoa Đà Lạt",
+      name_en: "Da Lat Flower Gardens",
+      category: "nature",
+      lat: 11.9482,
+      lon: 108.4487,
+      opening_hours: "Mo-Su 07:00-18:00",
+      opening_hours_status: "verified",
+      ticket_price_vnd: 100000,
+      price_status: "verified",
+      source_urls: [],
+      ticket_prices: [],
+      images: [],
+      avg_visit_minutes: 75,
+      tags: ["flowers", "park"],
+      source_url: "https://example.org/flower-garden",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14"
+    }
+  ]
+};
+
+function renderEdit({
+  tripApi,
+  slotId = "slot-day1-1",
+  routeParams
+}: {
+  tripApi?: TripApi;
+  slotId?: string;
+  routeParams?: Partial<RootStackParamList["ItineraryEdit"]>;
+} = {}) {
   const navigation = { goBack: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
-  const route = { key: "itinerary-edit", name: "ItineraryEdit" as const, params: slotId ? { tripId: "trip-1", slotId } : { tripId: "trip-1" } };
+  const params: RootStackParamList["ItineraryEdit"] = {
+    tripId: "trip-1",
+    ...(slotId ? { slotId } : {}),
+    ...routeParams
+  };
+  const route = { key: "itinerary-edit", name: "ItineraryEdit" as const, params };
   const api = tripApi ?? createTripApi();
   const initialDraft = {
     ...emptyDraft,
@@ -57,14 +146,14 @@ function renderEdit({ tripApi, slotId = "slot-day1-1" }: { tripApi?: TripApi; sl
 }
 
 describe("ItineraryEditScreen", () => {
-  it("edits a note and reloads the canonical itinerary after apply", async () => {
+  it("edits a stop atomically via update_slot and reloads the canonical itinerary after apply", async () => {
     const { api, navigation } = renderEdit();
-    fireEvent.changeText(screen.getByLabelText("Ghi chú"), "Mang nước");
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Mang nước");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
-    await waitFor(() => expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
-      kind: "note", expected_version: 3, slot_id: "slot-day1-1", note: "Mang nước"
-    }));
+    await waitFor(() => expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+      kind: "update_slot", expected_version: 3, slot_id: "slot-day1-1", note: "Mang nước"
+    })));
     await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
@@ -85,28 +174,29 @@ describe("ItineraryEditScreen", () => {
     });
     renderEdit({ tripApi: api });
     await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
-    fireEvent.press(screen.getByText("Đổi giờ"));
-    fireEvent.changeText(screen.getByLabelText("Giờ bắt đầu"), "18:00");
-    fireEvent.changeText(screen.getByLabelText("Giờ kết thúc"), "19:00");
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "18:00");
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "19:00");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     expect(await screen.findByText(/Ngoài giờ mở cửa/)).toBeTruthy();
     expect(api.getTrip).toHaveBeenCalledTimes(1);
   });
 
-  it("uses explicit optimize mode and replaces the result with the new draft", async () => {
+  it("navigates to PlanGenerating in replan mode when optimize is submitted", async () => {
     const { api, navigation } = renderEdit({ slotId: "" });
     fireEvent.changeText(screen.getByLabelText("Ghi chú thêm"), "Ưu tiên điểm trong nhà");
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
-    await waitFor(() => expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
-      expected_version: 3, instruction: "Ưu tiên điểm trong nhà"
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+      mode: "replan",
+      tripId: "trip-1",
+      replanRequest: { expected_version: 3, instruction: "Ưu tiên điểm trong nhà" }
     }));
-    expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" });
+    expect(api.replanItinerary).not.toHaveBeenCalled();
   });
 
   it("serializes form-style replan choices and keeps the note below them", async () => {
-    const { api } = renderEdit({ slotId: "" });
+    const { navigation } = renderEdit({ slotId: "" });
 
     expect(screen.getByText("Thời tiết")).toBeTruthy();
     expect(screen.getByText("Không gian")).toBeTruthy();
@@ -120,21 +210,26 @@ describe("ItineraryEditScreen", () => {
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     await waitFor(() =>
-      expect(api.replanItinerary).toHaveBeenCalledWith("trip-1", {
-        expected_version: 3,
-        preferences: ["weather_rain", "indoor", "relaxed", "reduce_travel"],
-        instruction: "Cần nghỉ giữa các điểm"
+      expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+        mode: "replan",
+        tripId: "trip-1",
+        replanRequest: {
+          expected_version: 3,
+          preferences: ["weather_rain", "indoor", "relaxed", "reduce_travel"],
+          instruction: "Cần nghỉ giữa các điểm"
+        }
       })
     );
   });
 
   it("requires a preference or note before submitting replan", async () => {
-    const { api } = renderEdit({ slotId: "" });
+    const { api, navigation } = renderEdit({ slotId: "" });
     fireEvent.press(screen.getByTestId("replan-itinerary-button"));
 
     expect(await screen.findByText("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú."))
       .toBeTruthy();
     expect(api.replanItinerary).not.toHaveBeenCalled();
+    expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
   it("requires reload after a version conflict and never replays the write", async () => {
@@ -145,6 +240,7 @@ describe("ItineraryEditScreen", () => {
     });
     renderEdit({ tripApi: api });
     await waitFor(() => expect(getTrip).toHaveBeenCalledWith("trip-1"));
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Thay đổi thử");
     fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
 
     expect(await screen.findByTestId("reload-itinerary-after-conflict")).toBeTruthy();
@@ -170,5 +266,180 @@ describe("ItineraryEditScreen", () => {
 
     expect(await screen.findByText(/đã hoàn tất nên không thể chỉnh sửa/)).toBeTruthy();
     expect(screen.queryByTestId("apply-itinerary-edit")).toBeNull();
+  });
+
+  it("allows picking any day/slot when opened from plan header without slotId", async () => {
+    const { api, navigation } = renderEdit({
+      slotId: "",
+      routeParams: { dayNumber: 1, initialMode: "note" }
+    });
+
+    const day2Slots = tripItinerary.itinerary.days[1].slots;
+    fireEvent.press(screen.getByTestId("edit-day-chip-2"));
+    fireEvent.press(screen.getByTestId(`edit-slot-picker-${day2Slots[0].slot_id}`));
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Mang áo khoác");
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
+
+    await waitFor(() =>
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+        kind: "update_slot",
+        expected_version: 3,
+        slot_id: day2Slots[0].slot_id,
+        note: "Mang áo khoác"
+      }))
+    );
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Area POI Catalog, searches/filters destination POIs, updates Section 1 locally and saves on apply", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog)
+    });
+    const firstSlotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
+    const { navigation } = renderEdit({
+      slotId: firstSlotId,
+      routeParams: { initialMode: "replace_poi" },
+      tripApi: api
+    });
+
+    fireEvent.press(await screen.findByTestId("edit-stop-info-card"));
+    expect(screen.getByTestId("area-poi-catalog-screen")).toBeTruthy();
+    expect(await screen.findByTestId("area-poi-item-da-lat:poi:002")).toBeTruthy();
+    expect(screen.getByTestId("area-poi-item-da-lat:poi:005")).toBeTruthy();
+
+    fireEvent.changeText(screen.getByTestId("area-poi-search-input"), "Vườn hoa");
+    expect(screen.queryByTestId("area-poi-item-da-lat:poi:002")).toBeNull();
+    expect(screen.getByTestId("area-poi-item-da-lat:poi:005")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("select-and-save-poi-da-lat:poi:005"));
+    expect(api.patchItinerary).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
+
+    await waitFor(() =>
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", expect.objectContaining({
+        kind: "update_slot",
+        expected_version: 3,
+        slot_id: firstSlotId,
+        poi_id: "da-lat:poi:005"
+      }))
+    );
+    await waitFor(() => expect(api.getTrip).toHaveBeenCalledWith("trip-1"));
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("auto-opens Area POI Catalog when openPoiPicker is true and supports add_slot and remove_slot", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog)
+    });
+    renderEdit({
+      slotId: "",
+      routeParams: { dayNumber: 2, initialMode: "add_slot", openPoiPicker: true },
+      tripApi: api
+    });
+
+    expect(await screen.findByTestId("area-poi-catalog-screen")).toBeTruthy();
+    fireEvent.press(await screen.findByTestId("select-and-save-poi-da-lat:poi:002"));
+
+    expect(screen.queryByTestId("area-poi-catalog-screen")).toBeNull();
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "15:00");
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "16:30");
+    fireEvent.changeText(screen.getByTestId("edit-note-input"), "Chụp ảnh");
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
+
+    await waitFor(() =>
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
+        kind: "add_slot",
+        expected_version: 3,
+        day_number: 2,
+        poi_id: "da-lat:poi:002",
+        start_time: "15:00",
+        end_time: "16:30",
+        note: "Chụp ảnh"
+      })
+    );
+
+    const slotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
+    renderEdit({ slotId, tripApi: api });
+    fireEvent.press(screen.getByTestId("remove-slot-button"));
+
+    await waitFor(() =>
+      expect(api.patchItinerary).toHaveBeenCalledWith("trip-1", {
+        kind: "remove_slot",
+        expected_version: 3,
+        slot_id: slotId
+      })
+    );
+  });
+
+  it("serializes target_days when selected on AI replan", async () => {
+    const { navigation } = renderEdit({ slotId: "" });
+
+    fireEvent.press(screen.getByTestId("replan-target-day-2"));
+    fireEvent.press(screen.getByTestId("replan-itinerary-button"));
+
+    await waitFor(() =>
+      expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", {
+        mode: "replan",
+        tripId: "trip-1",
+        replanRequest: {
+          expected_version: 3,
+          target_days: [2]
+        }
+      })
+    );
+  });
+
+  it("keeps screen open and surfaces validator violations when save returns applied=false", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest.fn().mockResolvedValue(samplePoiCatalog),
+      patchItinerary: jest.fn().mockResolvedValue({
+        applied: false,
+        candidate: tripItinerary.itinerary,
+        validation: {
+          ...tripItinerary.validation,
+          is_valid: false,
+          status: "invalid",
+          violations: [
+            {
+              rule: "outside_opening_hours",
+              severity: "error",
+              slot_ref: "slot-day1-1",
+              message: "Điểm mới đóng cửa trong khung giờ này",
+              suggestion: "Chọn địa điểm khác"
+            }
+          ]
+        },
+        version: 3
+      })
+    });
+    const firstSlotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
+    const { navigation } = renderEdit({
+      slotId: firstSlotId,
+      routeParams: { initialMode: "replace_poi", openPoiPicker: true },
+      tripApi: api
+    });
+
+    fireEvent.press(await screen.findByTestId("select-and-save-poi-da-lat:poi:005"));
+    fireEvent.press(screen.getByTestId("apply-itinerary-edit"));
+
+    expect(await screen.findByText(/Điểm mới đóng cửa trong khung giờ này/)).toBeTruthy();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+  });
+
+  it("degrades cleanly when AreaPoiCatalog fails to load destination POIs", async () => {
+    const api = createTripApi({
+      getDestinationPois: jest
+        .fn()
+        .mockRejectedValue(new ApiClientError("unavailable", "Không tải được danh sách địa điểm", 503))
+    });
+    renderEdit({
+      slotId: tripItinerary.itinerary.days[0].slots[0].slot_id,
+      routeParams: { initialMode: "replace_poi", openPoiPicker: true },
+      tripApi: api
+    });
+
+    expect(await screen.findByTestId("area-poi-catalog-screen")).toBeTruthy();
+    expect(await screen.findByText(/Không tải được danh sách địa điểm/)).toBeTruthy();
   });
 });

@@ -419,12 +419,10 @@ export function TripMapView({
                 </Pressable>
               </View>
 
-              {MAP_LAYER_OPTIONS.map((layerOpt) => {
+              {MAP_LAYER_OPTIONS.filter((layerOpt) => layerOpt.id !== "traffic" || usesGoogleMaps).map((layerOpt) => {
                 const isSelected = activeLayer === layerOpt.id;
-                const isDisabled = layerOpt.id === "traffic" && !usesGoogleMaps;
-                const description = isDisabled
-                  ? "Không khả dụng với bản đồ OpenStreetMap"
-                  : layerOpt.id === "satellite" && !usesGoogleMaps
+                const description =
+                  layerOpt.id === "satellite" && !usesGoogleMaps
                     ? "Ảnh vệ tinh Esri World Imagery"
                     : layerOpt.desc;
                 return (
@@ -432,15 +430,13 @@ export function TripMapView({
                     key={layerOpt.id}
                     testID={`map-layer-option-${layerOpt.id}`}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected, disabled: isDisabled }}
-                    disabled={isDisabled}
+                    accessibilityState={{ selected: isSelected }}
                     onPress={() => {
                       setActiveLayer(layerOpt.id);
                       setIsLayerModalOpen(false);
                     }}
                     style={[
                       styles.layerOptionBtn,
-                      isDisabled && styles.layerOptionDisabled,
                       isSelected && styles.layerOptionBtnActive
                     ]}
                   >

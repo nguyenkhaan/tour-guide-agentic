@@ -15,7 +15,13 @@ const Stack = createNavigatorFactory(TestStack)();
 const Tabs = createIndependentTabs();
 function Catalog() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  return <><Text>catalog</Text><Button title="start" onPress={() => startTripFlow(navigation)} /></>;
+  return (
+    <>
+      <Text>catalog</Text>
+      <Button title="start" onPress={() => startTripFlow(navigation)} />
+      <Button title="choose-dest" onPress={() => startTripFlow(navigation, "da-lat")} />
+    </>
+  );
 }
 function Basic() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -42,6 +48,7 @@ function ProfileStack() { return <Stack.Navigator><Stack.Screen name="Profile" c
 it("preserves the form and its own back history across repeated Profile tab visits", () => {
   render(<NavigationContainer><Tabs.Navigator initialRouteName="PlanTab"><Tabs.Screen name="PlanTab" component={PlanStack} /><Tabs.Screen name="ProfileTab" component={ProfileStack} /></Tabs.Navigator></NavigationContainer>);
   fireEvent.press(screen.getByText("start"));
+  fireEvent.press(screen.getByText("choose-dest"));
   fireEvent.changeText(screen.getByLabelText("draft"), "13/11/2026");
   fireEvent.press(screen.getByText("profile"));
   expect(screen.getByText("profile screen")).toBeTruthy();
@@ -53,7 +60,5 @@ it("preserves the form and its own back history across repeated Profile tab visi
   expect(screen.getByText("preferences step")).toBeTruthy();
   fireEvent.press(screen.getByText("back"));
   expect(screen.getByText("basic")).toBeTruthy();
-  fireEvent.press(screen.getByText("back"));
-  expect(screen.getByText("catalog")).toBeTruthy();
   expect(screen.queryByText("profile screen")).toBeNull();
 });

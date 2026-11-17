@@ -445,7 +445,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
 });
 
 describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () => {
-  it("opens map-layer-modal, disables unavailable live traffic, and selects satellite", () => {
+  it("opens map-layer-modal, hides unavailable live traffic on OSM, and selects satellite", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -457,11 +457,8 @@ describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () =>
     expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
     expect(screen.getByTestId("map-layer-option-standard")).toBeTruthy();
     expect(screen.getByTestId("map-layer-option-satellite")).toBeTruthy();
-    expect(screen.getByTestId("map-layer-option-traffic")).toBeTruthy();
+    expect(screen.queryByTestId("map-layer-option-traffic")).toBeNull();
 
-    fireEvent.press(screen.getByTestId("map-layer-option-traffic"));
-    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
-    expect(screen.getByText("Không khả dụng với bản đồ OpenStreetMap")).toBeTruthy();
     fireEvent.press(screen.getByTestId("map-layer-option-satellite"));
     expect(screen.queryByTestId("map-layer-modal")).toBeNull();
   });
@@ -769,22 +766,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
 
     await waitFor(() => expect(listTrips).toHaveBeenCalledTimes(2));
 
-    // Check hitSlop >= 8 on save-profile-default-toggle
+    // Pressing plans-create-btn routes directly to CreateTrip instead of opening a create modal
     fireEvent.press(await screen.findByTestId("plans-create-btn"));
-    const toggle = await screen.findByTestId("save-profile-default-toggle");
-    const rawHitSlop = toggle.props.hitSlop as
-      | number
-      | { top?: number; bottom?: number; left?: number; right?: number }
-      | undefined;
-    const minHitSlop =
-      typeof rawHitSlop === "number"
-        ? rawHitSlop
-        : Math.min(
-            rawHitSlop?.top ?? 0,
-            rawHitSlop?.bottom ?? 0,
-            rawHitSlop?.left ?? 0,
-            rawHitSlop?.right ?? 0
-          );
-    expect(minHitSlop).toBeGreaterThanOrEqual(8);
+    expect(screen.queryByTestId("plan-create-modal")).toBeNull();
+    expect(navigation.navigate).toHaveBeenCalledWith("CreateTrip");
   });
 });

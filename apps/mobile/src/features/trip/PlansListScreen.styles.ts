@@ -9,8 +9,7 @@ export const styles = StyleSheet.create({
     borderBottomWidth: 1,
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.md
+    paddingBottom: tokens.spacing.md
   },
   headerTextGroup: {
     flex: 1,
@@ -30,10 +29,124 @@ export const styles = StyleSheet.create({
     minHeight: tokens.size.touchTarget,
     paddingHorizontal: tokens.spacing.md
   },
+  selectionHeader: {
+    alignItems: "center",
+    backgroundColor: tokens.color.subtle,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    minHeight: 52,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs
+  },
+  selectionLeft: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.sm
+  },
+  selectionRight: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.xs
+  },
+  selectionActionBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    minWidth: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
+  },
+  selectionCancelText: {
+    color: tokens.color.muted,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  selectionCount: {
+    color: tokens.color.text,
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  selectionSelectAllText: {
+    color: tokens.color.primary,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  selectionDeleteBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.danger,
+    borderRadius: tokens.radius.md,
+    flexDirection: "row",
+    gap: 4,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.md
+  },
+  selectionDeleteBtnDisabled: {
+    opacity: 0.45
+  },
+  selectionDeleteText: {
+    color: tokens.color.white,
+    fontSize: 14,
+    fontWeight: "700"
+  },
   content: {
     flex: 1,
     gap: tokens.spacing.md,
     padding: tokens.spacing.md
+  },
+  compactBar: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: tokens.spacing.xs,
+    justifyContent: "space-between"
+  },
+  filterPillGroup: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6
+  },
+  filterPill: {
+    alignItems: "center",
+    backgroundColor: tokens.color.subtle,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 36,
+    paddingHorizontal: 12
+  },
+  filterPillSelected: {
+    backgroundColor: tokens.color.primarySoft,
+    borderColor: tokens.color.primary
+  },
+  filterPillText: {
+    color: tokens.color.text,
+    fontSize: 13,
+    fontWeight: "600"
+  },
+  filterPillTextSelected: {
+    color: tokens.color.primary,
+    fontWeight: "700"
+  },
+  sortToggleBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.surface,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 5,
+    justifyContent: "center",
+    minHeight: 36,
+    paddingHorizontal: 12
+  },
+  sortToggleText: {
+    color: tokens.color.text,
+    fontSize: 13,
+    fontWeight: "700"
   },
   emptyCard: {
     alignItems: "center",
@@ -78,8 +191,15 @@ export const styles = StyleSheet.create({
     borderColor: tokens.color.border,
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
-    gap: tokens.spacing.sm,
     minHeight: 88,
+    overflow: "hidden"
+  },
+  cardSelected: {
+    backgroundColor: "#FFF5F8",
+    borderColor: tokens.color.primary
+  },
+  cardMainPress: {
+    gap: tokens.spacing.sm,
     padding: tokens.spacing.md
   },
   cardTablet: {
@@ -90,10 +210,24 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.subtle
   },
   cardTop: {
-    alignItems: "flex-start",
+    alignItems: "center",
     flexDirection: "row",
     gap: tokens.spacing.sm,
     justifyContent: "space-between"
+  },
+  checkbox: {
+    alignItems: "center",
+    backgroundColor: tokens.color.surface,
+    borderColor: tokens.color.muted,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    height: 22,
+    justifyContent: "center",
+    width: 22
+  },
+  checkboxChecked: {
+    backgroundColor: tokens.color.primary,
+    borderColor: tokens.color.primary
   },
   cardTitle: {
     color: tokens.color.text,
@@ -102,21 +236,15 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   statusBadge: {
-    backgroundColor: tokens.color.primarySoft,
+    backgroundColor: "#FFF4E5",
     borderRadius: tokens.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 4
   },
-  statusBadgePlanned: {
-    backgroundColor: "#E8F7EF"
-  },
   statusText: {
-    color: tokens.color.primary,
+    color: "#B45309",
     fontSize: 12,
     fontWeight: "700"
-  },
-  statusTextPlanned: {
-    color: tokens.color.success
   },
   cardMetaRow: {
     alignItems: "center",
@@ -156,181 +284,83 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700"
   },
-  modalBackdrop: {
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    flex: 1,
-    justifyContent: "flex-end"
-  },
-  modalBackdropTablet: {
+  deleteModalOverlay: {
     alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    flex: 1,
     justifyContent: "center",
     padding: tokens.spacing.lg
   },
-  modalSheet: {
+  deleteModalBackdrop: {
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0
+  },
+  deleteModalCard: {
     backgroundColor: tokens.color.background,
-    borderTopLeftRadius: tokens.radius.xl,
-    borderTopRightRadius: tokens.radius.xl,
-    maxHeight: "92%",
+    borderRadius: tokens.radius.xl,
+    gap: tokens.spacing.md,
+    maxWidth: 400,
+    padding: tokens.spacing.lg,
     width: "100%"
   },
-  modalSheetTablet: {
-    borderRadius: tokens.radius.xl,
-    maxHeight: "88%",
-    maxWidth: 620
-  },
-  modalHeader: {
-    alignItems: "center",
-    borderBottomColor: tokens.color.border,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.md
-  },
-  modalTitle: {
+  deleteModalTitle: {
     color: tokens.color.text,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800"
   },
-  modalCloseBtn: {
+  deleteModalMessage: {
+    color: tokens.color.muted,
+    fontSize: 14,
+    lineHeight: 20
+  },
+  deleteModalActions: {
+    flexDirection: "row",
+    gap: tokens.spacing.sm
+  },
+  deleteCancelBtn: {
     alignItems: "center",
-    height: tokens.size.touchTarget,
+    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    flex: 1,
     justifyContent: "center",
-    width: tokens.size.touchTarget
-  },
-  modalScrollContent: {
-    gap: tokens.spacing.md,
-    padding: tokens.spacing.md
-  },
-  sectionLabel: {
-    color: tokens.color.text,
-    fontSize: 15,
-    fontWeight: "700"
-  },
-  sectionHint: {
-    color: tokens.color.muted,
-    fontSize: 13,
-    lineHeight: 18
-  },
-  destGrid: {
-    gap: tokens.spacing.sm
-  },
-  destCard: {
-    alignItems: "center",
-    backgroundColor: tokens.color.surface,
-    borderColor: tokens.color.border,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: tokens.spacing.sm,
-    justifyContent: "space-between",
     minHeight: tokens.size.touchTarget,
-    padding: tokens.spacing.md
+    paddingHorizontal: tokens.spacing.sm
   },
-  destCardSelected: {
-    backgroundColor: tokens.color.primarySoft,
-    borderColor: tokens.color.primary,
-    borderWidth: 1.5
-  },
-  destInfo: {
-    flex: 1,
-    gap: 2
-  },
-  destName: {
-    color: tokens.color.text,
-    fontSize: 15,
-    fontWeight: "700"
-  },
-  destSub: {
-    color: tokens.color.muted,
-    fontSize: 12
-  },
-  profileSection: {
-    backgroundColor: tokens.color.subtle,
-    borderColor: tokens.color.border,
-    borderRadius: tokens.radius.lg,
-    borderWidth: 1,
-    gap: tokens.spacing.md,
-    padding: tokens.spacing.md
-  },
-  fieldLabel: {
-    color: tokens.color.text,
-    fontSize: 13,
-    fontWeight: "700"
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: tokens.spacing.sm
-  },
-  switchRow: {
-    alignItems: "center",
-    backgroundColor: tokens.color.surface,
-    borderColor: tokens.color.border,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: tokens.spacing.md,
-    justifyContent: "space-between",
-    minHeight: tokens.size.touchTarget,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm
-  },
-  switchTextWrap: {
-    flex: 1,
-    gap: 2
-  },
-  switchTitle: {
+  deleteCancelBtnText: {
     color: tokens.color.text,
     fontSize: 14,
     fontWeight: "700"
   },
-  switchSubtitle: {
-    color: tokens.color.muted,
-    fontSize: 12,
-    lineHeight: 16
-  },
-  switchTrack: {
-    backgroundColor: tokens.color.border,
-    borderRadius: tokens.radius.pill,
-    height: 28,
+  deleteConfirmBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.danger,
+    borderRadius: tokens.radius.md,
+    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 3,
-    width: 50
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.sm
   },
-  switchTrackActive: {
-    backgroundColor: tokens.color.primary
+  deleteConfirmBtnDisabled: {
+    opacity: 0.6
   },
-  switchThumb: {
-    backgroundColor: tokens.color.white,
-    borderRadius: tokens.radius.pill,
-    height: 22,
-    width: 22
-  },
-  switchThumbActive: {
-    alignSelf: "flex-end"
+  deleteConfirmBtnText: {
+    color: tokens.color.white,
+    fontSize: 14,
+    fontWeight: "700"
   },
   errorBanner: {
-    backgroundColor: "#FEF3F2",
-    borderColor: "#FECDCA",
+    backgroundColor: "#FEF2F2",
+    borderColor: "#FCA5A5",
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     padding: tokens.spacing.sm
   },
   errorText: {
     color: tokens.color.danger,
-    fontSize: 13,
-    fontWeight: "600",
-    lineHeight: 18
-  },
-  modalFooter: {
-    borderTopColor: tokens.color.border,
-    borderTopWidth: 1,
-    flexDirection: "row",
-    gap: tokens.spacing.sm,
-    padding: tokens.spacing.md
-  },
-  modalFooterBtn: {
-    flex: 1
+    fontSize: 13
   }
 });

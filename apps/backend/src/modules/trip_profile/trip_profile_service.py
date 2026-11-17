@@ -299,7 +299,7 @@ class TripProfileService:
         structured_input: TripProfileInput | None = None,
         selected_start_date: date | None = None,
         selected_end_date: date | None = None,
-    ) -> tuple[TripProfile, tuple[str, ...], list[TraceEvent]]:
+    ) -> tuple[TripProfile, tuple[ClarificationQuestion, ...], list[TraceEvent]]:
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
