@@ -99,7 +99,7 @@ export type TourGuideApi = {
   createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<ItineraryResponse>;
   patchItinerary?: (tripId: string, body: PatchItineraryRequest) => Promise<PatchItineraryResponse>;
   replanItinerary?: (tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal) => Promise<ItineraryResponse>;
-  confirmItinerary?: (tripId: string, expectedVersion: number) => Promise<TripResponse>;
+  confirmItinerary?: (tripId: string, expectedVersion: number, acknowledgeHighFindings?: boolean) => Promise<TripResponse>;
   startItineraryRun(tripId: string, expectedVersion: number): Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
@@ -288,10 +288,10 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryResponse;
     },
-    async confirmItinerary(tripId: string, expectedVersion: number): Promise<TripResponse> {
+    async confirmItinerary(tripId: string, expectedVersion: number, acknowledgeHighFindings = false): Promise<TripResponse> {
       const response = await client.POST("/api/trips/{trip_id}/itinerary/confirm", {
         params: { path: { trip_id: tripId } },
-        body: { expected_version: expectedVersion }
+        body: { expected_version: expectedVersion, acknowledge_high_findings: acknowledgeHighFindings }
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripResponse;

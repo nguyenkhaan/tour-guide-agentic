@@ -36,7 +36,7 @@
 - [x] Không cấp tool ghi, booking, memory write hoặc state update cho reviewer.
 - [x] Validate mọi `ReviewReport` và yêu cầu `slot_ref` tồn tại.
 - [x] Cho planner sửa theo findings và review lại tối đa hai vòng.
-- [ ] Nếu còn finding `high`, trình vấn đề cho người dùng và không gắn nhãn an toàn.
+- [x] Backend giữ finding `high`, trả trạng thái attention/high trong response và yêu cầu acknowledgement gắn version khi xác nhận; không xóa cảnh báo hoặc gắn nhãn an toàn. Phần trình cảnh báo trên UI thuộc PS3.1.3.
 - [x] Ghi coordination trace riêng cho từng reviewer, vòng, verdict và finding.
 - [x] Thêm test reviewer cố gọi tool vượt quyền, timeout và output sai schema.
 - [x] Tạo endpoint lấy review status/report theo trip và chỉ cho đúng owner/role đọc.
@@ -49,19 +49,21 @@
 - Đã thêm guardrail đối chiếu verdict local expert với travel facts: mỗi chặng chưa xác minh phải có finding `travel_time_unverified` cho slot đích; report không đáp ứng bị repair tối đa hai lần rồi báo thiếu reviewer. Không đánh dấu nhầm slot đầu ngày.
 - Đã có telemetry kích thước prompt/timeout, rút gọn knowledge có nhãn lược bỏ, giữ cache routing của planner và diagnostic routing thiếu provider/cache. Không suy diễn thời gian di chuyển khi không có dữ liệu.
 - `tests.test_review_workflow`, `tests.test_planning_review_orchestration`, `tests.test_agentic_trace`: 31 tests pass sau bổ sung guardrail. Kiểm thử API thực tế do người dùng cung cấp đã nhận đủ ba report và chạy hai vòng review; đây không thay thế bộ contract/isolation test tự động.
-- Mục finding `high`: backend đã giữ report, trả `has_high_findings` và tính `requires_user_attention`; còn cần kiểm chứng cách trình cảnh báo cho người dùng.
+- Mục finding `high` (17/11/2026): response tạo itinerary đã có `requires_user_attention`, `has_high_findings`, `review_complete`, `review_round`; confirm thiếu `acknowledge_high_findings=true` khi còn high trả 409. Xác nhận đúng version giữ nguyên findings và lưu acknowledgement trong itinerary state. Không cần migration; UI xác nhận đã đọc cảnh báo vẫn thuộc PS3.1.3.
 - Sau merge với `dev`: đã hợp nhất facts/guardrail mới với contract `ReviewerError` và bộ tests cũ (`test_review_workflow_compat`). Contract tests `/reviews` trong `test_trip_review_api` đã chạy pass. Hai integration DB tests `/reviews` vẫn có trong `tests/integration/test_trip_service.py`; cần chạy lại trên schema test để xác nhận sau merge, không coi source test là bằng chứng DB mới.
 
 **Phần còn lại để đóng PS3.1.2:**
 
-- [ ] Chặn budget checker approve trái facts khi còn giá thiếu hoặc tổng chi phí đã biết vượt ngân sách.
-- [ ] Đối chiếu verdict safety với restriction active và các dữ kiện an toàn xác định được; không coi `unknown` là chứng nhận an toàn.
+- [x] Chặn budget checker approve trái facts khi còn giá thiếu hoặc tổng chi phí đã biết vượt ngân sách.
+- [x] Đối chiếu verdict safety với restriction active và nguy cơ weather theo validator D-07; giữ unknown/unavailable là thiếu bằng chứng, không tự chuyển thành nguy cơ active hoặc chứng nhận an toàn.
 - [ ] Chuẩn hóa message/suggestion của finding travel: mô tả chặng đi vào slot, yêu cầu routing/cache có nguồn, không đề nghị phút phỏng đoán.
 - [ ] Chạy lại integration DB review API sau merge để xác nhận owner/destination isolation theo source mới; kiểm chứng phần trình cảnh báo high cho người dùng.
 
 PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở: chưa có baseline đầy đủ hoặc bằng chứng freeze/metric theo destination; smoke và unit tests không thay thế baseline.
 
 ## PS3.1.3 — Frontend: tích hợp màn hình review UC-06 với API thật
+
+- [ ] Hiển thị rõ findings high và yêu cầu người dùng đọc/xác nhận trước khi gửi `acknowledge_high_findings=true` cùng version hiện tại; không tự bật cờ hoặc gọi trạng thái confirmed là an toàn.
 
 - [ ] Chuẩn bị ít nhất 10 itinerary sạch/cài 1–2 lỗi.
 - [ ] Đo reviewer recall, precision và false positive.

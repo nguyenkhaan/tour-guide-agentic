@@ -1096,6 +1096,11 @@ export interface components {
         };
         /** ConfirmItineraryRequest */
         ConfirmItineraryRequest: {
+            /**
+             * Acknowledge High Findings
+             * @default false
+             */
+            acknowledge_high_findings: boolean;
             /** Expected Version */
             expected_version: number;
         };
@@ -1565,9 +1570,29 @@ export interface components {
             };
             /** Destination Id */
             destination_id: string;
+            /**
+             * Has High Findings
+             * @default false
+             */
+            has_high_findings: boolean;
             itinerary: components["schemas"]["ItineraryDTO"];
             /** Planner Rounds */
             planner_rounds: number;
+            /**
+             * Requires User Attention
+             * @default true
+             */
+            requires_user_attention: boolean;
+            /**
+             * Review Complete
+             * @default false
+             */
+            review_complete: boolean;
+            /**
+             * Review Round
+             * @default 0
+             */
+            review_round: number;
             /**
              * Run Id
              * Format: uuid

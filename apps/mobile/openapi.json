@@ -676,6 +676,11 @@
       "ConfirmItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "acknowledge_high_findings": {
+            "default": false,
+            "title": "Acknowledge High Findings",
+            "type": "boolean"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -2329,12 +2334,34 @@
             "title": "Destination Id",
             "type": "string"
           },
+          "has_high_findings": {
+            "default": false,
+            "title": "Has High Findings",
+            "type": "boolean"
+          },
           "itinerary": {
             "$ref": "#/components/schemas/ItineraryDTO"
           },
           "planner_rounds": {
             "minimum": 1.0,
             "title": "Planner Rounds",
+            "type": "integer"
+          },
+          "requires_user_attention": {
+            "default": true,
+            "title": "Requires User Attention",
+            "type": "boolean"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
             "type": "integer"
           },
           "run_id": {

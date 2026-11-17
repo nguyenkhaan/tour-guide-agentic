@@ -145,7 +145,12 @@ class TripService:
         return trip
 
     async def confirm_itinerary(
-        self, user_id: str, trip_id: uuid.UUID, *, expected_version: int
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        *,
+        expected_version: int,
+        acknowledge_high_findings: bool = False,
     ) -> TripStateModel:
         """Atomically promote a valid planner draft to the confirmed trip state."""
         trip = await self.get_trip(user_id, trip_id)
@@ -176,7 +181,30 @@ class TripService:
                 status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Itinerary draft is invalid",
             )
-        confirmed_state = state.model_copy(update={"itinerary_confirmation": "confirmed"})
+        from src.api.dtos.review import ReviewReportResponse
+
+        try:
+            reports = tuple(
+                ReviewReportResponse.model_validate(item) for item in state.review_reports
+            )
+        except ValueError:
+            await self._session.rollback()
+            raise HTTPException(409, "Trip review state is invalid") from None
+        has_high = any(
+            finding.severity == "high" for report in reports for finding in report.findings
+        )
+        if has_high and not acknowledge_high_findings:
+            await self._session.rollback()
+            raise HTTPException(409, "High review findings require explicit acknowledgement")
+        itinerary_state = dict(state.itinerary)
+        if has_high:
+            itinerary_state["review_acknowledgement"] = {
+                "state_version": expected_version,
+                "review_round": state.review_round,
+            }
+        confirmed_state = state.model_copy(
+            update={"itinerary_confirmation": "confirmed", "itinerary": itinerary_state}
+        )
         return await self.update_trip_state(
             user_id,
             trip_id,

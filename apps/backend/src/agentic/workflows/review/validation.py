@@ -1,11 +1,77 @@
 """Deterministic report checks against backend facts, independent of model instructions."""
 
+from dataclasses import dataclass
 from typing import Any
 
+from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.shared.contract import ToolError
+from src.api.dtos.itinerary import SlotDTO
 from src.api.dtos.review import ReviewReportResponse
+from src.services.itinerary_validator import ItineraryValidator
 
 TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
+
+
+@dataclass(frozen=True)
+class RequiredFinding:
+    rule: str
+    slot_ref: str
+    high: bool = False
+
+
+def required_fact_findings(
+    reviewer: str, itinerary: dict[str, Any], facts: dict[str, Any]
+) -> tuple[RequiredFinding, ...]:
+    required: list[RequiredFinding] = []
+    slots = {slot["slot_id"]: (day, slot) for day in itinerary["days"] for slot in day["slots"]}
+    if reviewer == "budget_checker":
+        known = []
+        for item in facts["slots"]:
+            cost = item.get("cost_vnd")
+            if type(cost) is not int or cost < 0 or item.get("price_status") != "verified":
+                required.append(RequiredFinding("cost_unverified", item["slot_id"]))
+            else:
+                known.append((item["slot_id"], cost))
+        budget = (facts.get("budget") or {}).get("total")
+        if type(budget) is int and sum(cost for _, cost in known) > budget:
+            required.append(
+                RequiredFinding("budget_exceeded", next(ref for ref, cost in known if cost > 0))
+            )
+    elif reviewer == "safety_reviewer":
+        validator = ItineraryValidator()
+        travelers = facts.get("travelers") or {}
+        for item in facts["slots"]:
+            ref = item["slot_id"]
+            restriction = item.get("restriction") or {}
+            if restriction.get("status") == "active" or any(
+                area.get("status") == "active" for area in restriction.get("matched_areas", [])
+            ):
+                required.append(RequiredFinding("active_restriction", ref, True))
+            if travelers.get("mobility_requires_confirmation"):
+                required.append(RequiredFinding("mobility_unverified", ref))
+            day, raw_slot = slots[ref]
+            weather = (facts.get("weather") or {}).get(day["date"], {})
+            if weather.get("status") == "unavailable" or not weather.get("hours"):
+                continue
+            forecast = WeatherForecastOutput.model_validate(weather)
+            # Reuse the approved deterministic weather rules and thresholds (D-07).
+            slot = SlotDTO.model_validate(raw_slot)
+            for violation in validator._validate_slot_weather(forecast.date, forecast, slot):
+                required.append(RequiredFinding(violation.rule, ref, True))
+    return tuple(required)
+
+
+def validate_fact_verdict(
+    report: ReviewReportResponse, required: tuple[RequiredFinding, ...]
+) -> None:
+    for expected in required:
+        if report.verdict != "request_changes" or not any(
+            finding.rule == expected.rule
+            and finding.slot_ref == expected.slot_ref
+            and (not expected.high or finding.severity == "high")
+            for finding in report.findings
+        ):
+            raise ToolError("invalid_data", "review_fact_evidence")
 
 
 def unverified_travel_slots(itinerary: dict[str, Any], facts: dict[str, Any]) -> tuple[str, ...]:

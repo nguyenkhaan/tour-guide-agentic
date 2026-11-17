@@ -1,6 +1,19 @@
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 
 describe("TourGuideApi auth requests", () => {
+  it("only acknowledges high findings when the caller explicitly requests it", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(
+      JSON.stringify({ trip_id: "synthetic-trip" }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    ));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    await api.confirmItinerary!("synthetic-trip", 4);
+    await expect((fetchSpy.mock.calls[0][0] as Request).json()).resolves.toEqual({ expected_version: 4, acknowledge_high_findings: false });
+    await api.confirmItinerary!("synthetic-trip", 4, true);
+    await expect((fetchSpy.mock.calls[1][0] as Request).json()).resolves.toEqual({
+      expected_version: 4, acknowledge_high_findings: true
+    });
+  });
   it("maps intake timeout without replaying the write", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockImplementation((input) => new Promise((_resolve, reject) => {
       (input as Request).signal.addEventListener("abort", () => reject(new DOMException("Synthetic timeout", "AbortError")));

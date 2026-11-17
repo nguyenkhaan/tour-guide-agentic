@@ -37,6 +37,7 @@ class ConfirmItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     expected_version: int = Field(ge=1, strict=True)
+    acknowledge_high_findings: bool = Field(default=False, strict=True)
 
 
 class ItineraryEditBase(BaseModel):

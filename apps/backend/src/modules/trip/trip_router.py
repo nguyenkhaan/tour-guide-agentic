@@ -212,7 +212,10 @@ async def confirm_itinerary(
     service: TripServiceDep,
 ) -> TripResponse:
     trip = await service.confirm_itinerary(
-        current_user.user_id, trip_id, expected_version=payload.expected_version
+        current_user.user_id,
+        trip_id,
+        expected_version=payload.expected_version,
+        acknowledge_high_findings=payload.acknowledge_high_findings,
     )
     return TripResponse.model_validate(trip)
 

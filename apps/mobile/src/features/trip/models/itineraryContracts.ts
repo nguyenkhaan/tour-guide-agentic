@@ -300,6 +300,10 @@ export function tripResponseToItineraryResponse(trip: TripResponse): ItineraryRe
     validation_status: trip.validation.status,
     planner_rounds: trip.planner_rounds ?? 1,
     weather_status: trip.weather_status ?? {},
+    review_round: 0,
+    review_complete: false,
+    requires_user_attention: true,
+    has_high_findings: false,
     itinerary: trip.itinerary,
     validation: trip.validation
   };

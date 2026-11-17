@@ -1,6 +1,7 @@
 """Bounded LangGraph fan-out for the three UC-06 reviewers."""
 
 import json
+from dataclasses import asdict
 from time import perf_counter
 from typing import Any, NotRequired, TypedDict, cast
 
@@ -27,7 +28,9 @@ from src.agentic.workflows.review.contract import (
 from src.agentic.workflows.review.facts import collect_facts, compact_facts, review_tools
 from src.agentic.workflows.review.validation import (
     TRAVEL_UNVERIFIED_RULE,
+    required_fact_findings,
     unverified_travel_slots,
+    validate_fact_verdict,
     validate_travel_verdict,
 )
 from src.api.dtos.review import (
@@ -151,6 +154,9 @@ class LangChainReviewerGenerator:
         required_travel = (
             unverified_travel_slots(request.itinerary, facts) if reviewer == "local_expert" else ()
         )
+        required_facts = required_fact_findings(reviewer, request.itinerary, facts)
+        if required_facts:
+            facts["required_fact_findings"] = [asdict(item) for item in required_facts]
         if required_travel:
             facts["required_travel_findings"] = {
                 "rule": TRAVEL_UNVERIFIED_RULE,
@@ -185,6 +191,9 @@ class LangChainReviewerGenerator:
                     "For local_expert, required_travel_findings requires request_changes and one "
                     "travel_time_unverified finding for each listed slot. Do not claim the route "
                     "is infeasible or invent a duration merely because routing is unverified. "
+                    "required_fact_findings requires request_changes and a finding with the exact rule "
+                    "and slot_ref for every entry; high=true requires severity high. Missing prices "
+                    "and unverified mobility are uncertainty, not invented measurements or diagnoses. "
                     f"Your role is {reviewer}. {_ROLE_INSTRUCTIONS[reviewer]}"
                 )
             ),
@@ -221,7 +230,8 @@ class LangChainReviewerGenerator:
                     raise ToolError("invalid_data", "review_slot_ref") from None
                 try:
                     validate_travel_verdict(report, required_travel)
-                except ToolError:
+                    validate_fact_verdict(report, required_facts)
+                except ToolError as evidence_error:
                     await self._runtime.trace.record(
                         node=reviewer,
                         event_type="guardrail",
@@ -229,8 +239,12 @@ class LangChainReviewerGenerator:
                         status="error",
                         metadata={
                             "decision": "rejected",
-                            "rule": "review_travel_evidence",
-                            "violation_refs": required_travel,
+                            "rule": evidence_error.source,
+                            "violation_refs": tuple(
+                                dict.fromkeys(
+                                    (*required_travel, *(item.slot_ref for item in required_facts))
+                                )
+                            ),
                             "round": request.review_round,
                             "code": "invalid_data",
                         },
@@ -259,7 +273,13 @@ class LangChainReviewerGenerator:
                             "Use existing slot_id values only. request_changes needs findings; approve needs none."
                         )
                         + " Required travel findings (data): "
-                        + json.dumps({"rule": TRAVEL_UNVERIFIED_RULE, "slot_refs": required_travel})
+                        + json.dumps(
+                            {
+                                "rule": TRAVEL_UNVERIFIED_RULE,
+                                "slot_refs": required_travel,
+                                "required_fact_findings": [asdict(item) for item in required_facts],
+                            }
+                        )
                     )
                 )
         raise ToolError("invalid_data", reviewer)

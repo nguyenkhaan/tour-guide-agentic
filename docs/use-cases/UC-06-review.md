@@ -48,6 +48,14 @@ Mỗi reviewer trả về một đối tượng Pydantic `ReviewReport` độc l
 
 ## 3. Điều kiện chấp nhận (Acceptance Criteria)
 
+### Guardrail đối chiếu facts và luồng xác nhận (17/11/2026)
+
+- Budget bắt buộc `cost_unverified` cho từng slot còn giá thiếu/chưa xác minh. Nếu tổng chi phí đã biết vượt `budget.total`, bắt buộc `budget_exceeded` ngay cả khi còn khoản chưa rõ; số 0 đã xác minh vẫn hợp lệ. Backend tính yêu cầu từ facts, không tin verdict của model.
+- Safety bắt buộc finding high `active_restriction` khi tool đã xác định restriction active; nguy cơ weather dùng lại rule/ngưỡng của validator D-07. Mobility có nhu cầu chưa xác nhận tạo `mobility_unverified`, không suy diễn chẩn đoán hoặc gán nguy hiểm từ dữ liệu thiếu. Restriction unknown không bị chuyển thành active. Report approve hoặc bỏ sót yêu cầu bị từ chối và sửa tối đa hai lần, sau đó báo thiếu reviewer.
+- `ItineraryResponse` thêm `review_round`, `review_complete`, `requires_user_attention`, `has_high_findings`. Complete chỉ nói đủ reports, không phải chứng nhận an toàn. Luồng chưa chạy review trả `review_complete=false`, `requires_user_attention=true`; khi tạo itinerary mới phải xóa snapshot review cũ.
+- `POST /api/trips/{trip_id}/itinerary/confirm`: nếu còn finding high mà không có `acknowledge_high_findings=true` thì trả 409, không ghi state. Người dùng vẫn có quyền quyết định sau khi đọc cảnh báo theo UC-06; acknowledgement ràng buộc `expected_version` qua optimistic concurrency. Xác nhận không xóa finding high hoặc đổi report thành approve. Phiên bản và vòng review đã xác nhận được ghi vào `state_json.itinerary.review_acknowledgement`.
+- Contract không cần migration: bổ sung metadata trong JSON state hiện có. Service trùng `src/services/trip_review_service.py` không có caller đã được loại bỏ; service module và transaction của planner là đường thực thi chính.
+
 ### Ghi chú triển khai reviewer (15/11/2026)
 
 - Backend thu thập facts trước model call bằng actor riêng: `local_reviewer` chỉ đọc POI/knowledge/travel; `budget_reviewer` chỉ đọc bảng giá POI; `safety_reviewer` đọc POI/restriction/weather. Reviewer không nhận session database hoặc tool ghi. Quyền được registry kiểm tra, không lấy từ output model.
