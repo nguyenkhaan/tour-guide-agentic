@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   Text,
+  TextInput,
   useWindowDimensions,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Bot, FilePen, Pencil, Plus, UserPen, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Bot, FilePen, Pencil, Plus, Save, UserPen, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../api/client/errors";
@@ -146,6 +148,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
   const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
   const [tripVersion, setTripVersion] = useState<number | null>(null);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [isSavingTitle, setIsSavingTitle] = useState(false);
+  const [titleEditError, setTitleEditError] = useState<string | null>(null);
+  const draftTripRef = useRef(draft.trip);
+  draftTripRef.current = draft.trip;
 
   const itinerary: ItineraryResponse | null = useMemo(() => {
     if (selectedScenario) {
@@ -181,7 +189,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [resolvedDayNumber, selectedScenario, destinationId]);
 
   useEffect(() => {
-    if (selectedScenario || hasMatchingDraftItinerary || !tripId || !tripApi.getTrip) {
+    if (selectedScenario || !tripId || !tripApi.getTrip) {
       setIsHydrating(false);
       return;
     }
@@ -191,32 +199,60 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     }
 
     let cancelled = false;
-    setIsHydrating(true);
-    setTestState("ready");
+    const blockingHydration = !hasMatchingDraftItinerary;
+    if (blockingHydration) {
+      setIsHydrating(true);
+      setTestState("ready");
+    }
 
     void (async () => {
       try {
         const updatedTrip = await tripApi.getTrip!(tripId);
         if (cancelled) return;
         hydratedTripIdRef.current = tripId;
+        if (!updatedTrip || typeof updatedTrip !== "object" || !updatedTrip.trip_id) {
+          return;
+        }
         setLoadedTrip(updatedTrip);
-        setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
-        const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
-        if (updatedItinerary) {
-          updateDraft({ itinerary: updatedItinerary });
+        setTripVersion(updatedTrip.version);
+        if (blockingHydration) {
+          setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
+        }
+        const currentDraftTrip = draftTripRef.current;
+        const shouldSyncDraftTrip =
+          currentDraftTrip?.trip_id === updatedTrip.trip_id &&
+          (currentDraftTrip.title !== updatedTrip.title ||
+            currentDraftTrip.version !== updatedTrip.version);
+        const syncedDraftTrip = shouldSyncDraftTrip && currentDraftTrip
+          ? { ...currentDraftTrip, title: updatedTrip.title, version: updatedTrip.version }
+          : currentDraftTrip;
+        if (blockingHydration) {
+          const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
+          if (updatedItinerary) {
+            updateDraft({
+              itinerary: updatedItinerary,
+              trip: syncedDraftTrip
+            });
+          } else if (shouldSyncDraftTrip) {
+            updateDraft({ trip: syncedDraftTrip });
+          }
+        } else if (shouldSyncDraftTrip) {
+          updateDraft({ trip: syncedDraftTrip });
         }
       } catch (err) {
         if (cancelled) return;
         hydratedTripIdRef.current = tripId;
-        if (err instanceof ApiClientError) {
-          if (err.kind === "unauthorized") setTestState("error_unauthorized");
-          else if (err.kind === "conflict") setTestState("error_conflict");
-          else setTestState("error_unavailable");
-        } else {
-          setTestState("error_unavailable");
+        if (blockingHydration) {
+          if (err instanceof ApiClientError) {
+            if (err.kind === "unauthorized") setTestState("error_unauthorized");
+            else if (err.kind === "conflict") setTestState("error_conflict");
+            else setTestState("error_unavailable");
+          } else {
+            setTestState("error_unavailable");
+          }
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && blockingHydration) {
           setIsHydrating(false);
         }
       }
@@ -299,6 +335,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     }
 
     const itineraryDays = itinerary.itinerary?.days ?? [];
+    const seenLegs = new Set<string>();
     const legs: DestinationRouteLegInput[] = [];
 
     for (const day of itineraryDays) {
@@ -311,6 +348,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         }
         const mode: "walking" | "driving" =
           toSlot.travel_mode === "driving-car" ? "driving" : "walking";
+        const dedupeKey = `${fromSlot.poi_id}->${toSlot.poi_id}:${mode}`;
+        if (seenLegs.has(dedupeKey)) {
+          continue;
+        }
+        seenLegs.add(dedupeKey);
         legs.push({
           from_poi_id: fromSlot.poi_id,
           to_poi_id: toSlot.poi_id,
@@ -369,7 +411,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 source: item.source ?? null,
                 calculatedAt: item.calculated_at ?? null
               };
-              nextPaths[`${item.from_poi_id}->${item.to_poi_id}`] = legData;
+              const modeKey = `${item.from_poi_id}->${item.to_poi_id}:${item.mode}`;
+              const baseKey = `${item.from_poi_id}->${item.to_poi_id}`;
+              nextPaths[modeKey] = legData;
+              if (!(baseKey in nextPaths)) {
+                nextPaths[baseKey] = legData;
+              }
             }
           }
         }
@@ -492,16 +539,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setIsRefreshing(true);
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
+      setLoadedTrip(updatedTrip);
+      setTripVersion(updatedTrip.version);
       setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
-      if (updatedItinerary) {
-        updateDraft({
-          itinerary: updatedItinerary,
-          trip: draft.trip?.trip_id === updatedTrip.trip_id
-            ? { ...draft.trip, version: updatedTrip.version }
-            : draft.trip
-        });
-      }
+      updateDraft({
+        ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
+        trip: draft.trip?.trip_id === updatedTrip.trip_id
+          ? { ...draft.trip, title: updatedTrip.title, version: updatedTrip.version }
+          : draft.trip
+      });
       setTestState("ready");
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -662,6 +709,77 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setCompletedUpdatingSlotId(null);
     }
   }, [completedUpdatingSlotId, draft.trip, itinerary, tripApi, tripId, tripVersion, updateDraft]);
+
+  const canEditTitle = Boolean(tripId && !selectedScenario);
+  const draftTrip = draft.trip;
+  const planTitle = canEditTitle
+    ? loadedTrip?.title ||
+      (draftTrip && draftTrip.trip_id === tripId ? draftTrip.title : undefined) ||
+      `Chuyến đi ${destinationNameVi}`
+    : destinationNameVi;
+
+  const handleSaveTitle = useCallback(async () => {
+    if (!tripId || isSavingTitle) return;
+    const trimmed = editingTitle.trim();
+    if (!trimmed) {
+      setTitleEditError("Tên kế hoạch không được để trống.");
+      return;
+    }
+    if (!tripApi.updateTripTitle) {
+      setTitleEditError("Chức năng đổi tên hiện chưa sẵn sàng.");
+      return;
+    }
+    const expectedVersion =
+      tripVersion ??
+      loadedTrip?.version ??
+      (draftTrip && draftTrip.trip_id === tripId ? draftTrip.version : undefined) ??
+      itinerary?.version ??
+      1;
+    setIsSavingTitle(true);
+    setTitleEditError(null);
+    try {
+      const updatedTrip = await tripApi.updateTripTitle(tripId, {
+        expected_version: expectedVersion,
+        title: trimmed
+      });
+      setLoadedTrip(updatedTrip);
+      setTripVersion(updatedTrip.version);
+      if (draftTrip?.trip_id === updatedTrip.trip_id) {
+        updateDraft({
+          trip: {
+            ...draftTrip,
+            title: updatedTrip.title,
+            version: updatedTrip.version
+          }
+        });
+      }
+      setIsEditingTitle(false);
+      setEditingTitle("");
+    } catch (err) {
+      const clientError = asApiClientError(err);
+      if (clientError.kind === "conflict") {
+        setTitleEditError("Kế hoạch vừa thay đổi. Hãy tải lại rồi thử đổi tên lại.");
+      } else if (clientError.kind === "validation_error") {
+        setTitleEditError("Tên kế hoạch không hợp lệ (1-255 ký tự).");
+      } else if (clientError.kind === "unauthorized") {
+        setTitleEditError("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+      } else {
+        setTitleEditError("Chưa lưu được tên kế hoạch. Hãy thử lại.");
+      }
+    } finally {
+      setIsSavingTitle(false);
+    }
+  }, [
+    draftTrip,
+    editingTitle,
+    isSavingTitle,
+    itinerary?.version,
+    loadedTrip?.version,
+    tripApi,
+    tripId,
+    tripVersion,
+    updateDraft
+  ]);
 
   if (testState === "loading" || isHydrating) {
     return (
@@ -1028,6 +1146,101 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     </>
   );
 
+  const headerTitlesNode = canEditTitle ? (
+    <View style={isTablet ? styles.navTitles : styles.mobileHeaderTitles}>
+      <View style={[styles.titleEditRow, !isTablet && styles.titleEditRowMobile]}>
+        {isEditingTitle ? (
+          <>
+            <TextInput
+              accessibilityLabel="Tên kế hoạch"
+              autoFocus
+              editable={!isSavingTitle}
+              maxLength={255}
+              onChangeText={(text) => {
+                setEditingTitle(text);
+                if (titleEditError) setTitleEditError(null);
+              }}
+              onSubmitEditing={() => void handleSaveTitle()}
+              returnKeyType="done"
+              style={styles.titleInput}
+              testID="itinerary-title-input"
+              value={editingTitle}
+            />
+            <Pressable
+              accessibilityLabel="Lưu tên kế hoạch"
+              accessibilityRole="button"
+              disabled={isSavingTitle}
+              hitSlop={6}
+              onPress={() => void handleSaveTitle()}
+              style={({ pressed }) => [
+                styles.titleIconButton,
+                pressed && styles.titleIconButtonPressed
+              ]}
+              testID="itinerary-title-save-btn"
+            >
+              {isSavingTitle ? (
+                <ActivityIndicator color={tokens.color.primary} size="small" />
+              ) : (
+                <Save color={tokens.color.primary} size={16} />
+              )}
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text numberOfLines={2} style={styles.destinationTitle}>
+              {planTitle}
+            </Text>
+            <Pressable
+              accessibilityLabel="Đổi tên kế hoạch"
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => {
+                setIsEditingTitle(true);
+                setEditingTitle(planTitle);
+                setTitleEditError(null);
+              }}
+              style={({ pressed }) => [
+                styles.titleIconButton,
+                pressed && styles.titleIconButtonPressed
+              ]}
+              testID="itinerary-title-edit-btn"
+            >
+              <Pencil color={tokens.color.primary} size={16} />
+            </Pressable>
+          </>
+        )}
+      </View>
+      <View style={styles.headerSubtitleRow}>
+        <Text numberOfLines={1} style={styles.destinationSubtitle}>
+          {destinationNameVi}
+        </Text>
+        {dateRangeLabel ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.dateSubtitle, viewportWidth < 390 && styles.compactDateSubtitle]}
+          >
+            {viewportWidth < 390 ? compactDateRangeLabel : dateRangeLabel}
+          </Text>
+        ) : null}
+      </View>
+      {isEditingTitle && titleEditError ? (
+        <Text style={styles.titleEditError}>{titleEditError}</Text>
+      ) : null}
+    </View>
+  ) : (
+    <View style={styles.navTitles}>
+      <Text style={styles.destinationTitle}>{destinationNameVi}</Text>
+      {dateRangeLabel ? (
+        <Text
+          numberOfLines={1}
+          style={[styles.dateSubtitle, viewportWidth < 390 && styles.compactDateSubtitle]}
+        >
+          {viewportWidth < 390 ? compactDateRangeLabel : dateRangeLabel}
+        </Text>
+      ) : null}
+    </View>
+  );
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       {/* Top Header */}
@@ -1044,17 +1257,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             <ArrowLeft color={tokens.color.textStrong} size={20} />
           </Pressable>
 
-          <View style={styles.navTitles}>
-            <Text style={styles.destinationTitle}>{destinationNameVi}</Text>
-            {dateRangeLabel ? (
-              <Text
-                numberOfLines={1}
-                style={[styles.dateSubtitle, viewportWidth < 390 && styles.compactDateSubtitle]}
-              >
-                {viewportWidth < 390 ? compactDateRangeLabel : dateRangeLabel}
-              </Text>
-            ) : null}
-          </View>
+          {!canEditTitle || isTablet ? headerTitlesNode : <View style={styles.navTitles} />}
 
           {tripId && !selectedScenario ? (
             <Pressable
@@ -1090,6 +1293,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             <View style={styles.navSpacer} />
           )}
         </View>
+        {canEditTitle && !isTablet ? headerTitlesNode : null}
       </View>
 
       {/* Day Selector Tabs above per-day content on Tablet */}

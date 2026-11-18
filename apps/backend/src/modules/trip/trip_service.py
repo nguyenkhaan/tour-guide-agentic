@@ -705,6 +705,49 @@ class TripService:
             await self._session.commit()
         return trip
 
+    async def update_trip_title(
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        *,
+        expected_version: int,
+        title: str,
+    ) -> TripStateModel:
+        """Compare-and-swap on ``version`` to update only the trip's ``title``."""
+        conditions = [
+            *_owned_active_trip(user_id, trip_id),
+            TripStateModel.version == expected_version,
+        ]
+        statement = (
+            update(TripStateModel)
+            .where(*conditions)
+            .values(
+                title=title.strip(),
+                version=TripStateModel.version + 1,
+                updated_at=func.now(),
+            )
+            .returning(TripStateModel)
+            .execution_options(synchronize_session=False, **FRESH_ROWS)
+        )
+        try:
+            async with self._session.begin_nested():
+                trip = (await self._session.execute(statement)).scalar_one_or_none()
+        except IntegrityError:
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Trip data is invalid",
+            ) from None
+
+        if trip is None:
+            await self.get_trip(user_id, trip_id)
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip state has changed; reload it and try again",
+            )
+
+        await self._session.commit()
+        return trip
+
     async def delete_trip(self, user_id: str, trip_id: uuid.UUID) -> None:
         """Soft delete, revoke pending approvals and drop the trip's traces now
         (docs/design/database.md §5.2). The retention job hard-deletes later."""

@@ -164,6 +164,53 @@ describe("TourGuideApi trip requests", () => {
     });
   });
 
+  it("updateTripTitle sends PATCH /api/trips/{trip_id} and maps 409 to conflict", async () => {
+    const updatedTrip = {
+      trip_id: "t-1",
+      destination_id: "da-lat",
+      requested_destination: null,
+      title: "Đà Lạt mùa hoa",
+      start_date: null,
+      end_date: null,
+      status: "planned",
+      version: 4,
+      created_at: "2026-11-18T00:00:00Z",
+      updated_at: "2026-11-18T00:01:00Z",
+      expires_at: "2026-12-18T00:00:00Z"
+    };
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(updatedTrip), {
+          headers: { "content-type": "application/json" },
+          status: 200
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Trip state has changed" }), {
+          headers: { "content-type": "application/json" },
+          status: 409
+        })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Đà Lạt mùa hoa" })
+    ).resolves.toEqual(updatedTrip);
+
+    const firstReq = fetchSpy.mock.calls[0][0] as Request;
+    expect(firstReq.url).toBe("http://127.0.0.1:4000/api/trips/t-1");
+    expect(firstReq.method).toBe("PATCH");
+    await expect(firstReq.json()).resolves.toEqual({
+      expected_version: 3,
+      title: "Đà Lạt mùa hoa"
+    });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Đà Lạt mới" })
+    ).rejects.toMatchObject({ kind: "conflict", status: 409 });
+  });
+
   it("replanItinerary posts an explicit instruction and maps 409 to conflict", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ detail: "Trip version conflict" }), {

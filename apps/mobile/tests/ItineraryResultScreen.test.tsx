@@ -1318,4 +1318,81 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
       })
     );
   });
+
+  it("displays plan title with destination subtitle and edits title inline via pencil -> input + save icon", async () => {
+    const updateTripTitle = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Đà Lạt cuối thu",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      status: "planned",
+      version: 5,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T01:00:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const getTrip = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Nghỉ dưỡng Đà Lạt",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      status: "planned",
+      version: 4,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:30:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+
+    renderLiveResult(createMockTripApi({ getTrip, updateTripTitle }));
+
+    expect(await screen.findByText("Nghỉ dưỡng Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("itinerary-title-edit-btn"));
+    const input = screen.getByTestId("itinerary-title-input");
+    expect(input.props.value).toBe("Nghỉ dưỡng Đà Lạt");
+
+    fireEvent.changeText(input, "  Đà Lạt cuối thu  ");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenCalledWith("trip-1", {
+        expected_version: 4,
+        title: "Đà Lạt cuối thu"
+      })
+    );
+    expect(await screen.findByText("Đà Lạt cuối thu")).toBeTruthy();
+    expect(screen.queryByTestId("itinerary-title-input")).toBeNull();
+    expect(screen.getByTestId("itinerary-title-edit-btn")).toBeTruthy();
+  });
+
+  it("keeps edit mode open and renders inline error on blank title or 409 conflict in header", async () => {
+    const updateTripTitle = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("conflict", "Trip state has changed", 409));
+    renderLiveResult(createMockTripApi({ updateTripTitle }));
+
+    fireEvent.press(await screen.findByTestId("itinerary-title-edit-btn"));
+    const input = screen.getByTestId("itinerary-title-input");
+
+    fireEvent.changeText(input, "   ");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+    expect(await screen.findByText(/không được để trống/i)).toBeTruthy();
+    expect(updateTripTitle).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByTestId("itinerary-title-input"), "Đà Lạt mới");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+
+    await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Kế hoạch vừa thay đổi/)).toBeTruthy();
+    expect(screen.getByTestId("itinerary-title-input").props.value).toBe("Đà Lạt mới");
+  });
 });

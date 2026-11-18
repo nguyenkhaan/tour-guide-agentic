@@ -5,6 +5,7 @@ import {
   Modal,
   Pressable,
   Text,
+  TextInput,
   useWindowDimensions,
   View
 } from "react-native";
@@ -17,6 +18,8 @@ import {
   FilePen,
   List,
   MapPin,
+  Pencil,
+  Save,
   Sparkles,
   Trash2,
   Wallet
@@ -44,7 +47,7 @@ export interface PlansListScreenProps {
     TourGuideApi,
     "listTrips" | "getDestinations" | "getProfile" | "updateProfile"
   > &
-    Partial<Pick<TourGuideApi, "deleteTrip">>;
+    Partial<Pick<TourGuideApi, "deleteTrip" | "updateTripTitle">>;
 }
 
 type Props = NativeStackScreenProps<RootStackParamList, "PlansList"> & PlansListScreenProps;
@@ -115,6 +118,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const plansApi = apiOverride ?? authApi;
   const deleteTripApi = apiOverride?.deleteTrip ?? authApi.deleteTrip;
+  const updateTripTitleApi = apiOverride?.updateTripTitle ?? authApi.updateTripTitle;
   const [coverIds, setCoverIds] = useState<string[]>([]);
   const covers = useDestinationCovers(authApi, coverIds);
   const { width: viewportWidth } = useWindowDimensions();
@@ -136,6 +140,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingTrips, setDeletingTrips] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editingTripId, setEditingTripId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState<string>("");
+  const [savingTitleTripId, setSavingTitleTripId] = useState<string | null>(null);
+  const [titleEditError, setTitleEditError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
 
@@ -241,6 +249,8 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   const enterSelectionMode = (tripId: string) => {
     setSelectionMode(true);
     setDeleteError(null);
+    setEditingTripId(null);
+    setTitleEditError(null);
     setSelectedIds((current) => (current.includes(tripId) ? current : [...current, tripId]));
   };
 
@@ -315,11 +325,65 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     setSelectedIds([]);
   };
 
+  const handleSaveTripTitle = useCallback(async (trip: TripResponse) => {
+    if (savingTitleTripId === trip.trip_id) return;
+    const trimmed = editingTitle.trim();
+    if (!trimmed) {
+      setTitleEditError("Tên kế hoạch không được để trống.");
+      return;
+    }
+    if (!updateTripTitleApi) {
+      setTitleEditError("Chức năng đổi tên hiện chưa sẵn sàng.");
+      return;
+    }
+    setSavingTitleTripId(trip.trip_id);
+    setTitleEditError(null);
+    try {
+      const updatedTrip = await updateTripTitleApi(trip.trip_id, {
+        expected_version: trip.version,
+        title: trimmed
+      });
+      if (!mountedRef.current) return;
+      setTrips((current) =>
+        current.map((item) => (item.trip_id === updatedTrip.trip_id ? updatedTrip : item))
+      );
+      if (draft.trip?.trip_id === updatedTrip.trip_id) {
+        updateDraft({
+          trip: {
+            ...draft.trip,
+            title: updatedTrip.title,
+            version: updatedTrip.version
+          }
+        });
+      }
+      setEditingTripId(null);
+      setEditingTitle("");
+    } catch (error) {
+      if (!mountedRef.current) return;
+      const clientError = asApiClientError(error);
+      if (clientError.kind === "conflict") {
+        setTitleEditError("Kế hoạch vừa thay đổi. Hãy tải lại rồi thử đổi tên lại.");
+      } else if (clientError.kind === "validation_error") {
+        setTitleEditError("Tên kế hoạch không hợp lệ (1-255 ký tự).");
+      } else if (clientError.kind === "unauthorized") {
+        setTitleEditError("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+      } else {
+        setTitleEditError("Chưa lưu được tên kế hoạch. Hãy thử lại.");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setSavingTitleTripId(null);
+      }
+    }
+  }, [draft.trip, editingTitle, savingTitleTripId, updateDraft, updateTripTitleApi]);
+
   const renderTripCard = ({ item: trip }: { item: TripResponse }) => {
     const draftBadge = isDraftPlan(trip);
     const budgetVnd = readTripBudgetVnd(trip.profile);
     const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
     const isSelected = selectedIds.includes(trip.trip_id);
+    const isEditingTitle = !selectionMode && editingTripId === trip.trip_id;
+    const isSavingTitle = savingTitleTripId === trip.trip_id;
     const status = tripStatusChip(trip.status, draftBadge);
     return (
       <View
@@ -336,6 +400,9 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           onPress={() => {
             if (selectionMode) {
               toggleSelectedTrip(trip.trip_id);
+              return;
+            }
+            if (isEditingTitle) {
               return;
             }
             navigation.navigate("ItineraryResult", { tripId: trip.trip_id });
@@ -365,9 +432,70 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 <status.Icon color={toneColor(status.tone)} size={13} />
                 <Text style={[styles.statusText, { color: toneColor(status.tone) }]}>{status.label}</Text>
               </View>
-              <Text numberOfLines={2} style={styles.cardTitle}>
-                {displayTitle}
-              </Text>
+              <View style={styles.cardTitleRow}>
+                {isEditingTitle ? (
+                  <TextInput
+                    accessibilityLabel="Tên kế hoạch"
+                    autoFocus
+                    editable={!isSavingTitle}
+                    maxLength={255}
+                    onChangeText={(value) => {
+                      setEditingTitle(value);
+                      if (titleEditError) setTitleEditError(null);
+                    }}
+                    onSubmitEditing={() => void handleSaveTripTitle(trip)}
+                    returnKeyType="done"
+                    style={styles.titleInput}
+                    testID={`plan-title-input-${trip.trip_id}`}
+                    value={editingTitle}
+                  />
+                ) : (
+                  <Text numberOfLines={2} style={styles.cardTitle}>
+                    {displayTitle}
+                  </Text>
+                )}
+                {!selectionMode ? (
+                  isEditingTitle ? (
+                    <Pressable
+                      accessibilityLabel="Lưu tên kế hoạch"
+                      accessibilityRole="button"
+                      disabled={isSavingTitle}
+                      hitSlop={6}
+                      onPress={(event) => {
+                        event?.stopPropagation?.();
+                        void handleSaveTripTitle(trip);
+                      }}
+                      style={({ pressed }) => [styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}
+                      testID={`plan-title-save-btn-${trip.trip_id}`}
+                    >
+                      {isSavingTitle ? (
+                        <ActivityIndicator color={tokens.color.primary} size="small" />
+                      ) : (
+                        <Save color={tokens.color.primary} size={16} />
+                      )}
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                      onPress={(event) => {
+                        event?.stopPropagation?.();
+                        setEditingTripId(trip.trip_id);
+                        setEditingTitle(displayTitle);
+                        setTitleEditError(null);
+                      }}
+                      style={({ pressed }) => [styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}
+                      testID={`plan-title-edit-btn-${trip.trip_id}`}
+                    >
+                      <Pencil color={tokens.color.primary} size={16} />
+                    </Pressable>
+                  )
+                ) : null}
+              </View>
+              {isEditingTitle && titleEditError ? (
+                <Text style={styles.titleEditError}>{titleEditError}</Text>
+              ) : null}
             </View>
           </View>
 

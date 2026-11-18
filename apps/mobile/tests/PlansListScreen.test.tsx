@@ -372,6 +372,69 @@ describe("PlansListScreen", () => {
     expect(await screen.findByText(/Không thể xóa một số kế hoạch/)).toBeTruthy();
     expect(screen.getByTestId("plan-card-trip-dl-1")).toBeTruthy();
   });
+
+  it("edits a plan title inline via pencil -> input + save icon without navigating", async () => {
+    const updateTripTitle = jest.fn().mockResolvedValue({
+      ...sampleTrips[0],
+      title: "Đà Lạt mùa hoa",
+      version: 4
+    });
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      updateTripTitle
+    });
+    const { navigation } = renderPlansList(api);
+
+    const editBtn = await screen.findByTestId("plan-title-edit-btn-trip-dl-1");
+    fireEvent.press(editBtn, { stopPropagation: jest.fn() });
+
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    const input = screen.getByTestId("plan-title-input-trip-dl-1");
+    expect(input.props.value).toBe("Nghỉ dưỡng Đà Lạt 3N2Đ");
+
+    fireEvent.changeText(input, "  Đà Lạt mùa hoa  ");
+    fireEvent.press(screen.getByTestId("plan-title-save-btn-trip-dl-1"), { stopPropagation: jest.fn() });
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenCalledWith("trip-dl-1", {
+        expected_version: 3,
+        title: "Đà Lạt mùa hoa"
+      })
+    );
+    expect(await screen.findByText("Đà Lạt mùa hoa")).toBeTruthy();
+    expect(screen.queryByTestId("plan-title-input-trip-dl-1")).toBeNull();
+    expect(screen.getByTestId("plan-title-edit-btn-trip-dl-1")).toBeTruthy();
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it("keeps edit mode open and displays inline error on blank title or 409 conflict", async () => {
+    const updateTripTitle = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("conflict", "Trip state has changed", 409));
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      updateTripTitle
+    });
+    renderPlansList(api);
+
+    fireEvent.press(await screen.findByTestId("plan-title-edit-btn-trip-dl-1"), {
+      stopPropagation: jest.fn()
+    });
+    const input = screen.getByTestId("plan-title-input-trip-dl-1");
+
+    fireEvent.changeText(input, "   ");
+    fireEvent.press(screen.getByTestId("plan-title-save-btn-trip-dl-1"), { stopPropagation: jest.fn() });
+    expect(await screen.findByText(/không được để trống/i)).toBeTruthy();
+    expect(updateTripTitle).not.toHaveBeenCalled();
+    expect(screen.getByTestId("plan-title-input-trip-dl-1")).toBeTruthy();
+
+    fireEvent.changeText(screen.getByTestId("plan-title-input-trip-dl-1"), "Đà Lạt mới");
+    fireEvent.press(screen.getByTestId("plan-title-save-btn-trip-dl-1"), { stopPropagation: jest.fn() });
+
+    await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Kế hoạch vừa thay đổi/)).toBeTruthy();
+    expect(screen.getByTestId("plan-title-input-trip-dl-1").props.value).toBe("Đà Lạt mới");
+  });
 });
 
 describe("PlansListScreen lazy loading", () => {

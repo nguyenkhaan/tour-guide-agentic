@@ -34,6 +34,63 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: "center"
   },
+  mobileHeaderTitles: {
+    width: "100%",
+    minWidth: 0,
+    alignItems: "flex-start",
+    gap: 2
+  },
+  titleEditRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: "100%",
+    minWidth: 0
+  },
+  titleEditRowMobile: {
+    width: "100%"
+  },
+  titleIconButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10
+  },
+  titleIconButtonPressed: {
+    backgroundColor: tokens.color.primarySoft
+  },
+  titleInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: tokens.color.primary,
+    backgroundColor: tokens.color.subtle,
+    color: tokens.color.textStrong,
+    fontSize: 16,
+    fontWeight: "600"
+  },
+  titleEditError: {
+    color: tokens.color.danger,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2
+  },
+  headerSubtitleRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6
+  },
+  destinationSubtitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: tokens.color.textSecondary
+  },
   navSpacer: {
     width: 44,
     height: 44
@@ -67,7 +124,8 @@ export const styles = StyleSheet.create({
   destinationTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: tokens.color.textStrong
+    color: tokens.color.textStrong,
+    flexShrink: 1
   },
   dateSubtitle: {
     fontSize: 12,
