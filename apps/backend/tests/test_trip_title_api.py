@@ -138,14 +138,21 @@ class UpdateTripRequestTests(unittest.TestCase):
         self.assertEqual(dto.title, "Đà Lạt mùa hoa")
         self.assertEqual(dto.expected_version, 2)
 
-    def test_rejects_invalid_payloads(self) -> None:
+    def test_accepts_exact_255_char_title_boundary(self) -> None:
+        max_title = "Đ" * 255
+        dto = UpdateTripRequest.model_validate({"title": max_title, "expected_version": 1})
+        self.assertEqual(dto.title, max_title)
+
+    def test_rejects_non_strict_int_and_invalid_payloads_individually(self) -> None:
         bad_payloads: list[dict[str, Any]] = [
             {"title": "", "expected_version": 1},
             {"title": "   \t\n ", "expected_version": 1},
             {"title": "a" * 256, "expected_version": 1},
+            {"title": "  " + ("a" * 254), "expected_version": 1},
             {"title": "Valid", "expected_version": 0},
             {"title": "Valid", "expected_version": -1},
             {"title": "Valid", "expected_version": True},
+            {"title": "Valid", "expected_version": "1"},
             {"title": "Valid", "expected_version": 1, "user_id": "user-b"},
             {"expected_version": 1},
             {"title": "Valid"},
@@ -261,6 +268,8 @@ class TripTitleEndpointTests(unittest.TestCase):
             {"title": "x" * 256, "expected_version": 2},
             {"title": "Hợp lệ", "expected_version": 0},
             {"title": "Hợp lệ", "expected_version": 2, "user_id": "user-b"},
+            {"expected_version": 2},
+            {"title": "Hợp lệ"},
         ):
             with self.subTest(body=body):
                 response = self.client.patch(
@@ -270,6 +279,33 @@ class TripTitleEndpointTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 422)
                 self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+
+    def test_patch_trip_title_rejects_invalid_uuid_path_with_422_envelope(self) -> None:
+        response = self.client.patch(
+            "/api/trips/not-a-uuid",
+            headers=bearer_headers("user-a"),
+            json={"title": "Hợp lệ", "expected_version": 2},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+
+    def test_patch_trip_title_wires_real_trip_service_and_session(self) -> None:
+        row = _make_trip_row(user_id="user-a", title="Kế hoạch gốc", version=5)
+        session = _FakeTitleSession(row)
+        app.dependency_overrides[get_trip_service] = lambda: TripService(session)  # type: ignore[arg-type]
+
+        response = self.client.patch(
+            f"/api/trips/{row.trip_id}",
+            headers=bearer_headers("user-a"),
+            json={"title": "  Kế hoạch mới  ", "expected_version": 5},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["trip_id"], str(row.trip_id))
+        self.assertEqual(payload["title"], "Kế hoạch mới")
+        self.assertEqual(payload["version"], 6)
+        self.assertEqual(session.log, ["begin_nested", "execute", "commit"])
 
 
 if __name__ == "__main__":

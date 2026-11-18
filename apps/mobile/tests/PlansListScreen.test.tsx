@@ -1,4 +1,5 @@
 import React from "react";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -6,6 +7,7 @@ import type {
   DestinationCatalog,
   TourGuideApi,
   TripListResponse,
+  TripProfileResponse,
   TripResponse,
   UserProfile
 } from "../src/api/client/tourGuideApi";
@@ -137,6 +139,7 @@ function renderPlansList(
   options: {
     routeParams?: RootStackParamList["PlansList"];
     onDraftChange?: (draft: TripDraft) => void;
+    initialDraft?: TripDraft;
   } = {}
 ) {
   const navigation = {
@@ -157,7 +160,7 @@ function renderPlansList(
 
   render(
     <AuthProvider api={fullApi}>
-      <TripDraftProvider initialDraft={emptyDraft}>
+      <TripDraftProvider initialDraft={options.initialDraft ?? emptyDraft}>
         <DraftObserver />
         <PlansListScreen
           navigation={navigation as never}
@@ -434,6 +437,134 @@ describe("PlansListScreen", () => {
     await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Kế hoạch vừa thay đổi/)).toBeTruthy();
     expect(screen.getByTestId("plan-title-input-trip-dl-1").props.value).toBe("Đà Lạt mới");
+  });
+
+  it("submits via keyboard, syncs matching draft.trip, and enforces >=44x44 touch targets and accessibility labels", async () => {
+    const assertTouchTarget = (element: {
+      props: { style?: StyleProp<ViewStyle>; hitSlop?: unknown; accessibilityRole?: unknown };
+    }) => {
+      expect(element.props.accessibilityRole).toBe("button");
+      const flat = StyleSheet.flatten(element.props.style) as
+        | { width?: number; minWidth?: number; height?: number; minHeight?: number }
+        | undefined;
+      const rawHitSlop = element.props.hitSlop;
+      const hit =
+        typeof rawHitSlop === "number"
+          ? { top: rawHitSlop, bottom: rawHitSlop, left: rawHitSlop, right: rawHitSlop }
+          : (rawHitSlop as { top?: number; bottom?: number; left?: number; right?: number } | undefined);
+      const effW = Math.max(flat?.minWidth ?? 0, flat?.width ?? 0) + (hit?.left ?? 0) + (hit?.right ?? 0);
+      const effH = Math.max(flat?.minHeight ?? 0, flat?.height ?? 0) + (hit?.top ?? 0) + (hit?.bottom ?? 0);
+      expect(effW).toBeGreaterThanOrEqual(44);
+      expect(effH).toBeGreaterThanOrEqual(44);
+    };
+
+    const updateTripTitle = jest.fn().mockResolvedValue({
+      ...sampleTrips[0],
+      title: "Đà Lạt sương sớm",
+      version: 4
+    });
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      updateTripTitle
+    });
+    let latestDraft: TripDraft = emptyDraft;
+    renderPlansList(api, {
+      initialDraft: {
+        ...emptyDraft,
+        trip: {
+          trip_id: "trip-dl-1",
+          version: 3,
+          destination_id: "da-lat",
+          status: "planned",
+          title: "Nghỉ dưỡng Đà Lạt 3N2Đ"
+        } as TripProfileResponse
+      },
+      onDraftChange: (d) => {
+        latestDraft = d;
+      }
+    });
+
+    const editBtn = await screen.findByTestId("plan-title-edit-btn-trip-dl-1");
+    expect(editBtn.props.accessibilityLabel).toBe("Đổi tên kế hoạch Nghỉ dưỡng Đà Lạt 3N2Đ");
+    assertTouchTarget(editBtn);
+
+    fireEvent.press(editBtn, { stopPropagation: jest.fn() });
+    const input = screen.getByTestId("plan-title-input-trip-dl-1");
+    const saveBtn = screen.getByTestId("plan-title-save-btn-trip-dl-1");
+    expect(saveBtn.props.accessibilityLabel).toBe("Lưu tên kế hoạch");
+    assertTouchTarget(saveBtn);
+
+    fireEvent.changeText(input, "Đà Lạt sương sớm");
+    fireEvent(input, "submitEditing");
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenCalledWith("trip-dl-1", {
+        expected_version: 3,
+        title: "Đà Lạt sương sớm"
+      })
+    );
+    expect(await screen.findByText("Đà Lạt sương sớm")).toBeTruthy();
+    expect(latestDraft.trip?.title).toBe("Đà Lạt sương sớm");
+    expect(latestDraft.trip?.version).toBe(4);
+  });
+
+  it("hides inline edit pencil button while in multi-select mode", async () => {
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips })
+    });
+    renderPlansList(api);
+
+    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    expect(screen.getByTestId("plan-title-edit-btn-trip-dl-1")).toBeTruthy();
+
+    fireEvent(card, "longPress");
+    expect(screen.queryByTestId("plan-title-edit-btn-trip-dl-1")).toBeNull();
+  });
+
+  it("keeps edit mode open on 503 unavailable error (Single-Fault Isolation)", async () => {
+    const updateTripTitle = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("unavailable", "Dịch vụ tạm thời gián đoạn", 503));
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      updateTripTitle
+    });
+    renderPlansList(api);
+
+    fireEvent.press(await screen.findByTestId("plan-title-edit-btn-trip-dl-1"), {
+      stopPropagation: jest.fn()
+    });
+    fireEvent.changeText(screen.getByTestId("plan-title-input-trip-dl-1"), "Đà Lạt bình yên");
+    fireEvent.press(screen.getByTestId("plan-title-save-btn-trip-dl-1"), {
+      stopPropagation: jest.fn()
+    });
+
+    await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Chưa lưu được tên kế hoạch/)).toBeTruthy();
+    expect(screen.getByTestId("plan-title-input-trip-dl-1").props.value).toBe("Đà Lạt bình yên");
+  });
+
+  it("keeps edit mode open on 422 validation error (Single-Fault Isolation)", async () => {
+    const updateTripTitle = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("validation_error", "Tên kế hoạch không hợp lệ", 422));
+    const api = createPlansApi({
+      listTrips: jest.fn().mockResolvedValue({ items: sampleTrips }),
+      updateTripTitle
+    });
+    renderPlansList(api);
+
+    fireEvent.press(await screen.findByTestId("plan-title-edit-btn-trip-dl-1"), {
+      stopPropagation: jest.fn()
+    });
+    fireEvent.changeText(screen.getByTestId("plan-title-input-trip-dl-1"), "Tên bị từ chối");
+    fireEvent.press(screen.getByTestId("plan-title-save-btn-trip-dl-1"), {
+      stopPropagation: jest.fn()
+    });
+
+    await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Tên kế hoạch không hợp lệ/)).toBeTruthy();
+    expect(screen.getByTestId("plan-title-input-trip-dl-1").props.value).toBe("Tên bị từ chối");
   });
 });
 

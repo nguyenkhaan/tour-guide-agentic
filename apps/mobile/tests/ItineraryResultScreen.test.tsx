@@ -1395,4 +1395,220 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     expect(await screen.findByText(/Kế hoạch vừa thay đổi/)).toBeTruthy();
     expect(screen.getByTestId("itinerary-title-input").props.value).toBe("Đà Lạt mới");
   });
+
+  it("uses fallback 'Chuyến đi Đà Lạt' when title is null, enforces >=44x44 touch targets, and supports consecutive keyboard saves", async () => {
+    const getTrip = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: null,
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      status: "planned",
+      version: 4,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:30:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const updateTripTitle = jest
+      .fn()
+      .mockResolvedValueOnce({
+        trip_id: "trip-1",
+        destination_id: "da-lat",
+        requested_destination: "Đà Lạt",
+        title: "Chuyến đi lần 1",
+        start_date: "2026-11-15",
+        end_date: "2026-11-17",
+        status: "planned",
+        version: 5,
+        created_at: "2026-11-15T00:00:00Z",
+        updated_at: "2026-11-15T01:00:00Z",
+        expires_at: "2026-11-20T00:00:00Z",
+        itinerary: validFixture.itinerary,
+        validation: validFixture.validation
+      } as TripResponse)
+      .mockResolvedValueOnce({
+        trip_id: "trip-1",
+        destination_id: "da-lat",
+        requested_destination: "Đà Lạt",
+        title: "Chuyến đi lần 2",
+        start_date: "2026-11-15",
+        end_date: "2026-11-17",
+        status: "planned",
+        version: 6,
+        created_at: "2026-11-15T00:00:00Z",
+        updated_at: "2026-11-15T01:05:00Z",
+        expires_at: "2026-11-20T00:00:00Z",
+        itinerary: validFixture.itinerary,
+        validation: validFixture.validation
+      } as TripResponse);
+
+    let latestDraft: TripDraft = emptyDraft;
+    function DraftObserver() {
+      const { draft } = useTripDraft();
+      React.useEffect(() => {
+        latestDraft = draft;
+      }, [draft]);
+      return null;
+    }
+
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+    const api = createMockTripApi({ getTrip, updateTripTitle });
+
+    render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: {
+              trip_id: "trip-1",
+              version: 2,
+              destination_id: "da-lat",
+              status: "planned",
+              title: null
+            } as TripProfileResponse,
+            startDate: "2026-11-15",
+            endDate: "2026-11-17",
+            adults: 2,
+            itinerary: { ...validFixture, trip_id: "trip-1" }
+          }}
+        >
+          <DraftObserver />
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(await screen.findByText("Chuyến đi Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+
+    const editBtn = screen.getByTestId("itinerary-title-edit-btn");
+    expect(editBtn.props.accessibilityLabel).toBe("Đổi tên kế hoạch");
+    assertInteractiveTouchTarget(editBtn);
+
+    fireEvent.press(editBtn);
+    const input = screen.getByTestId("itinerary-title-input");
+    const saveBtn = screen.getByTestId("itinerary-title-save-btn");
+    expect(saveBtn.props.accessibilityLabel).toBe("Lưu tên kế hoạch");
+    assertInteractiveTouchTarget(saveBtn);
+
+    fireEvent.changeText(input, "Chuyến đi lần 1");
+    fireEvent(input, "submitEditing");
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenNthCalledWith(1, "trip-1", {
+        expected_version: 4,
+        title: "Chuyến đi lần 1"
+      })
+    );
+    expect(await screen.findByText("Chuyến đi lần 1")).toBeTruthy();
+    expect(latestDraft.trip?.title).toBe("Chuyến đi lần 1");
+    expect(latestDraft.trip?.version).toBe(5);
+
+    fireEvent.press(screen.getByTestId("itinerary-title-edit-btn"));
+    fireEvent.changeText(screen.getByTestId("itinerary-title-input"), "Chuyến đi lần 2");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenNthCalledWith(2, "trip-1", {
+        expected_version: 5,
+        title: "Chuyến đi lần 2"
+      })
+    );
+    expect(await screen.findByText("Chuyến đi lần 2")).toBeTruthy();
+  });
+
+  it("keeps header edit mode open on 503 unavailable error (Single-Fault Isolation)", async () => {
+    const updateTripTitle = jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("unavailable", "Dịch vụ tạm thời gián đoạn", 503));
+    renderLiveResult(createMockTripApi({ updateTripTitle }));
+
+    fireEvent.press(await screen.findByTestId("itinerary-title-edit-btn"));
+    fireEvent.changeText(screen.getByTestId("itinerary-title-input"), "Đà Lạt tháng 12");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+
+    await waitFor(() => expect(updateTripTitle).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Chưa lưu được tên kế hoạch/)).toBeTruthy();
+    expect(screen.getByTestId("itinerary-title-input").props.value).toBe("Đà Lạt tháng 12");
+  });
+
+  it("hydrates loadedTrip and tripVersion on mount even when draft.trip is empty for { tripId } route param (AC 5)", async () => {
+    const getTrip = jest.fn().mockResolvedValue({
+      trip_id: "trip-route-only",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Tiêu đề từ server",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      status: "planned",
+      version: 7,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:30:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const updateTripTitle = jest.fn().mockResolvedValue({
+      trip_id: "trip-route-only",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Tiêu đề đã đổi",
+      start_date: "2026-11-15",
+      end_date: "2026-11-17",
+      status: "planned",
+      version: 8,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:31:00Z",
+      expires_at: "2026-11-20T00:00:00Z",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+
+    render(
+      <AuthProvider tripApi={createMockTripApi({ getTrip, updateTripTitle })}>
+        <TripDraftProvider initialDraft={emptyDraft}>
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-route-only" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(await screen.findByText("Tiêu đề từ server")).toBeTruthy();
+    expect(getTrip).toHaveBeenCalledWith("trip-route-only");
+
+    fireEvent.press(screen.getByTestId("itinerary-title-edit-btn"));
+    fireEvent.changeText(screen.getByTestId("itinerary-title-input"), "Tiêu đề đã đổi");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+
+    await waitFor(() =>
+      expect(updateTripTitle).toHaveBeenCalledWith("trip-route-only", {
+        expected_version: 7,
+        title: "Tiêu đề đã đổi"
+      })
+    );
+    expect(await screen.findByText("Tiêu đề đã đổi")).toBeTruthy();
+  });
 });

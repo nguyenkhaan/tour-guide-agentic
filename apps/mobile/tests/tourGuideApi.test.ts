@@ -211,6 +211,57 @@ describe("TourGuideApi trip requests", () => {
     ).rejects.toMatchObject({ kind: "conflict", status: 409 });
   });
 
+  it("updateTripTitle maps 422 validation_error, 404 not_found, 503 unavailable, and 401 unauthorized", async () => {
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "title must not be blank" }), {
+          headers: { "content-type": "application/json" },
+          status: 422
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Trip not found" }), {
+          headers: { "content-type": "application/json" },
+          status: 404
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Service temporarily unavailable" }), {
+          headers: { "content-type": "application/json" },
+          status: 503
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Authentication required" }), {
+          headers: { "content-type": "application/json" },
+          status: 401
+        })
+      );
+    const refreshAccessToken = jest.fn().mockResolvedValue(false);
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => "token",
+      refreshAccessToken
+    });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "   " })
+    ).rejects.toMatchObject({ kind: "validation_error", status: 422 });
+    await expect(
+      api.updateTripTitle?.("t-missing", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unexpected", status: 404 });
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unavailable", status: 503 });
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+  });
+
   it("replanItinerary posts an explicit instruction and maps 409 to conflict", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ detail: "Trip version conflict" }), {
