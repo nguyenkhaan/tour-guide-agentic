@@ -14,8 +14,11 @@ from src.modules.conversation.conversation_dto import (
     AgentSessionStatus,
     CreateAgentSessionRequest,
     CreateMessageRequest,
+    CreateTripAssistantSessionRequest,
     MessagePageResponse,
     MessageResponse,
+    TripAssistantMessageRequest,
+    TripAssistantMessageResponse,
     UpdateAgentSessionRequest,
 )
 from src.modules.conversation.conversation_service import ConversationService
@@ -134,4 +137,74 @@ async def list_session_messages(
 ) -> MessagePageResponse:
     return await service.list_messages(
         agent_session_id, current_user.user_id, limit=limit, cursor=cursor
+    )
+
+
+trip_router = APIRouter(prefix="/api/trips", tags=["trip-assistant"])
+
+
+@trip_router.post(
+    "/{trip_id}/assistant/sessions",
+    response_model=AgentSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=ERROR_RESPONSES,
+)
+async def create_trip_assistant_session(
+    trip_id: UUID,
+    body: CreateTripAssistantSessionRequest,
+    current_user: CurrentUser,
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> AgentSessionResponse:
+    return await service.create_trip_session(trip_id, current_user.user_id, body)
+
+
+@trip_router.get(
+    "/{trip_id}/assistant/sessions",
+    response_model=AgentSessionPageResponse,
+    responses=ERROR_RESPONSES,
+)
+async def list_trip_assistant_sessions(
+    trip_id: UUID,
+    current_user: CurrentUser,
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> AgentSessionPageResponse:
+    return await service.list_trip_sessions(trip_id, current_user.user_id, limit=limit)
+
+
+@trip_router.get(
+    "/{trip_id}/assistant/sessions/{agent_session_id}/messages",
+    response_model=MessagePageResponse,
+    responses=ERROR_RESPONSES,
+)
+async def list_trip_assistant_messages(
+    trip_id: UUID,
+    agent_session_id: UUID,
+    current_user: CurrentUser,
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> MessagePageResponse:
+    return await service.list_trip_messages(
+        trip_id, agent_session_id, current_user.user_id, limit=limit
+    )
+
+
+@trip_router.post(
+    "/{trip_id}/assistant/sessions/{agent_session_id}/messages",
+    response_model=TripAssistantMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=ERROR_RESPONSES,
+)
+async def send_trip_assistant_message(
+    trip_id: UUID,
+    agent_session_id: UUID,
+    body: TripAssistantMessageRequest,
+    current_user: CurrentUser,
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> TripAssistantMessageResponse:
+    return await service.send_trip_message(
+        trip_id,
+        agent_session_id,
+        body,
+        current_user.user_id,
     )

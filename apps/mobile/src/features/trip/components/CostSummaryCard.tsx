@@ -86,7 +86,7 @@ export function CostSummaryCard({
           accessibilityLabel="Dự toán chưa đầy đủ"
           style={styles.incompleteWarningBadge}
         >
-          <AlertTriangle size={18} color="#B45309" />
+          <AlertTriangle size={18} color={tokens.color.warningText} />
           <Text style={styles.incompleteWarningText}>
             Dự toán chưa đầy đủ (có khoản chi chưa xác minh giá)
           </Text>
@@ -104,12 +104,12 @@ export function CostSummaryCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#D1D3DB",
-    shadowColor: "#000000",
+    borderColor: tokens.color.borderStrong,
+    shadowColor: tokens.color.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 6,
@@ -128,15 +128,15 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   statLabel: {
     fontSize: 12,
-    color: "#687087"
+    color: tokens.color.muted
   },
   divider: {
     height: 1,
-    backgroundColor: "#EEF0F6",
+    backgroundColor: tokens.color.surfaceMuted,
     marginVertical: 12
   },
   budgetRow: {
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   },
   costTitle: {
     fontSize: 14,
-    color: "#373B51",
+    color: tokens.color.textTertiary,
     fontWeight: "500"
   },
   costAmount: {
@@ -161,15 +161,15 @@ const styles = StyleSheet.create({
   },
   budgetLimitText: {
     fontSize: 12,
-    color: "#687087"
+    color: tokens.color.muted
   },
   incompleteWarningBadge: {
     marginTop: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FDE68A",
+    backgroundColor: tokens.color.warningSurface,
+    borderColor: tokens.color.warningBorderSoft,
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 12,
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: "600",
-    color: "#B45309",
+    color: tokens.color.warningText,
     lineHeight: 18
   },
   budgetOkBadge: {
@@ -187,8 +187,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#ECFDF5",
-    borderColor: "#A7F3D0",
+    backgroundColor: tokens.color.successSurface,
+    borderColor: tokens.color.successBorder,
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,

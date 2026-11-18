@@ -5,6 +5,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     String,
     Text,
@@ -25,12 +26,28 @@ class AgentSessionModel(Base):
             "(status = 'archived') = (archived_at IS NOT NULL)",
             name="ck_agent_sessions_archived",
         ),
+        CheckConstraint(
+            "trip_id IS NULL OR destination_id IS NOT NULL",
+            name="ck_agent_sessions_trip_destination",
+        ),
+        ForeignKeyConstraint(
+            ["trip_id", "user_id", "destination_id"],
+            ["trip_states.trip_id", "trip_states.user_id", "trip_states.destination_id"],
+            ondelete="CASCADE",
+            name="fk_agent_sessions_trip_owner",
+        ),
         UniqueConstraint("agent_session_id", "user_id", name="uq_agent_sessions_id_owner"),
         Index("idx_agent_sessions_user_updated", "user_id", text("updated_at DESC")),
         Index(
             "idx_agent_sessions_user_destination_updated",
             "user_id",
             "destination_id",
+            text("updated_at DESC"),
+        ),
+        Index(
+            "idx_agent_sessions_user_trip_updated",
+            "user_id",
+            "trip_id",
             text("updated_at DESC"),
         ),
     )
@@ -40,6 +57,7 @@ class AgentSessionModel(Base):
         String(128), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
     )
     destination_id: Mapped[str | None] = mapped_column(String(64))
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     title: Mapped[str | None] = mapped_column(String(255))
     summary: Mapped[str | None] = mapped_column(Text())
     status: Mapped[str] = mapped_column(

@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from src.api.dtos.trip_profile import NonEmptyStr, validate_non_blank
 
 MessageRole = Literal["user", "assistant", "system", "tool"]
+TripAssistantStatus = Literal["completed", "insufficient_evidence", "provider_unavailable"]
+TripAssistantLanguage = Literal["vi", "en"]
 # Clients may only author user turns; assistant/system/tool messages are written by
 # backend code so untrusted input can never be replayed as an instruction.
 ClientMessageRole = Literal["user"]
@@ -17,6 +19,18 @@ class CreateMessageRequest(BaseModel):
 
     content: NonEmptyStr
     role: ClientMessageRole = "user"
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        return validate_non_blank(value, "content")
+
+
+class TripAssistantMessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    content: NonEmptyStr
+    language: TripAssistantLanguage = "vi"
 
     @field_validator("content")
     @classmethod
@@ -61,3 +75,16 @@ class MessagePageResponse(BaseModel):
     items: list[MessageResponse] = Field(default_factory=list)
     next_cursor: str | None = None
     has_more: bool = False
+
+
+class TripAssistantMessageResponse(BaseModel):
+    """One trip assistant turn, including the persisted user turn and optional answer."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    user_message: MessageResponse
+    assistant_message: MessageResponse | None = None
+    status: TripAssistantStatus
+    citations: list[dict[str, Any]] = Field(default_factory=list)
+    retryable: bool = False
+    progress: list[str] = Field(default_factory=list)

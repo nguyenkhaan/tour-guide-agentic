@@ -7,7 +7,8 @@ import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
-import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
+import { ChoiceChip, TextField } from "../../components/FormControls";
+import { ScreenHeader } from "../../components/ScreenHeader";
 import { StepProgressBar } from "../../components/StepProgressBar";
 import { TripSuggestionCard } from "../../components/trip/TripSuggestionCard";
 import { TripRequestState } from "../../components/trip/TripRequestState";
@@ -123,9 +124,8 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   };
 
   return <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
-    <View style={styles.header}><BackButton onPress={() => navigation.goBack()} /><Text style={styles.navTitle}>AI hỗ trợ</Text><View style={styles.headerSpacer} /></View>
+    <ScreenHeader onBack={() => navigation.goBack()} subtitle="AI hỏi thêm để lịch trình sát ý bạn" title="Làm rõ chuyến đi" />
     <View style={styles.content}>
-      <Text style={styles.title}>Làm rõ chuyến đi</Text>
       <StepProgressBar currentStep={2} label="Làm rõ thông tin còn thiếu" />
       <View style={styles.aiHeader}><Bot color={tokens.color.primary} size={28} /><Text style={styles.aiName}>TourGuide AI</Text></View>
       <TripRequestState />

@@ -21,10 +21,10 @@ export interface WeatherAndToolBannerProps {
 
 function renderForecastIcon(weatherCode: number | null | undefined) {
   if (weatherCode === 0 || weatherCode === 1) {
-    return <Sun size={24} color="#D97706" />;
+    return <Sun size={24} color={tokens.color.warningStrong} />;
   }
   if (typeof weatherCode === "number" && weatherCode >= 51) {
-    return <Droplets size={24} color="#0284C7" />;
+    return <Droplets size={24} color={tokens.color.sky} />;
   }
   return <CloudSun size={24} color={tokens.color.primary} />;
 }
@@ -73,9 +73,9 @@ export function WeatherAndToolBanner({
       >
         <View style={styles.weatherHeader}>
           {dw.status === "unavailable" ? (
-            <CloudAlert size={22} color="#DC2626" />
+            <CloudAlert size={22} color={tokens.color.dangerStrong} />
           ) : dw.status === "out_of_window" ? (
-            <CloudAlert size={22} color="#D97706" />
+            <CloudAlert size={22} color={tokens.color.warningStrong} />
           ) : (
             renderForecastIcon(dw.weather_code)
           )}
@@ -105,7 +105,7 @@ export function WeatherAndToolBanner({
         Number.isFinite(dw.precipitation_mm) ? (
           <View style={styles.weatherDetails}>
             <View style={styles.detailItem}>
-              <Droplets size={14} color="#0284C7" />
+              <Droplets size={14} color={tokens.color.sky} />
               <Text style={styles.detailText}>
                 Lượng mưa: {dw.precipitation_mm} mm
               </Text>
@@ -130,7 +130,7 @@ export function WeatherAndToolBanner({
         >
           <View style={styles.weatherHeader}>
             {isWeatherUnavailable ? (
-              <CloudAlert size={22} color="#DC2626" />
+              <CloudAlert size={22} color={tokens.color.dangerStrong} />
             ) : (
               <CloudSun size={22} color={tokens.color.primary} />
             )}
@@ -159,7 +159,7 @@ export function WeatherAndToolBanner({
               <View style={styles.weatherDetails}>
                 {weather.humidity_pct !== null && (
                   <View style={styles.detailItem}>
-                    <Droplets size={14} color="#687087" />
+                    <Droplets size={14} color={tokens.color.muted} />
                     <Text style={styles.detailText}>Độ ẩm: {weather.humidity_pct}%</Text>
                   </View>
                 )}
@@ -175,7 +175,7 @@ export function WeatherAndToolBanner({
 
           {isWeatherUnavailable && weather.next_action_vi && (
             <View style={styles.nextActionBox}>
-              <RefreshCw size={14} color="#DC2626" />
+              <RefreshCw size={14} color={tokens.color.dangerStrong} />
               <Text style={styles.nextActionText}>{weather.next_action_vi}</Text>
             </View>
           )}
@@ -186,7 +186,7 @@ export function WeatherAndToolBanner({
       {isRoutingUnavailable && (
         <View style={styles.routingAlertBox}>
           <View style={styles.routingAlertHeader}>
-            <Navigation size={18} color="#D97706" />
+            <Navigation size={18} color={tokens.color.warningStrong} />
             <Text style={styles.routingAlertTitle}>
               {routingNotice.message_vi || "Khoảng cách/tuyến đường chưa xác minh"}
             </Text>
@@ -212,19 +212,19 @@ const styles = StyleSheet.create({
     gap: 10
   },
   weatherCard: {
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#D9DDEC"
+    borderColor: tokens.color.border
   },
   weatherCardUnavailable: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FECACA"
+    backgroundColor: tokens.color.dangerSurface,
+    borderColor: tokens.color.dangerBorderSoft
   },
   weatherCardOutOfWindow: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FDE68A"
+    backgroundColor: tokens.color.warningSurface,
+    borderColor: tokens.color.warningBorderSoft
   },
   weatherHeader: {
     flexDirection: "row",
@@ -237,11 +237,11 @@ const styles = StyleSheet.create({
   weatherCondition: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   weatherSourceText: {
     fontSize: 11,
-    color: "#687087",
+    color: tokens.color.muted,
     marginTop: 2
   },
   tempText: {
@@ -258,8 +258,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#ECFDF5",
-    borderColor: "#A7F3D0",
+    backgroundColor: tokens.color.successSurface,
+    borderColor: tokens.color.successBorder,
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 8,
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: "#E2E5F1"
+    borderTopColor: tokens.color.borderSubtle
   },
   detailItem: {
     flexDirection: "row",
@@ -285,29 +285,29 @@ const styles = StyleSheet.create({
   },
   detailText: {
     fontSize: 12,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   nextActionBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     marginTop: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#FCA5A5"
+    borderColor: tokens.color.dangerBorder
   },
   nextActionText: {
     flex: 1,
     fontSize: 11,
     fontWeight: "600",
-    color: "#DC2626",
+    color: tokens.color.dangerStrong,
     lineHeight: 16
   },
   routingAlertBox: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FDE68A",
+    backgroundColor: tokens.color.warningSurface,
+    borderColor: tokens.color.warningBorderSoft,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -321,17 +321,17 @@ const styles = StyleSheet.create({
   routingAlertTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#B45309",
+    color: tokens.color.warningText,
     flex: 1
   },
   routingNextActionText: {
     fontSize: 12,
-    color: "#92400E",
+    color: tokens.color.brownDark,
     lineHeight: 17
   },
   cacheNoticeText: {
     fontSize: 11,
-    color: "#78350F",
+    color: tokens.color.brown,
     fontStyle: "italic"
   }
 });

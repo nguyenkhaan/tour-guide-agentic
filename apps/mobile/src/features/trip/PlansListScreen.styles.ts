@@ -92,9 +92,29 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   content: {
-    flex: 1,
     gap: tokens.spacing.md,
-    padding: tokens.spacing.md
+    paddingBottom: tokens.spacing.md
+  },
+  listContent: {
+    padding: tokens.spacing.md,
+    paddingBottom: tokens.spacing.xl
+  },
+  columnWrapper: {
+    gap: tokens.spacing.md
+  },
+  listFooter: {
+    alignItems: "center",
+    gap: tokens.spacing.sm,
+    minHeight: tokens.spacing.xl,
+    paddingVertical: tokens.spacing.md
+  },
+  loadMoreRetry: {
+    minHeight: tokens.size.touchTarget,
+    justifyContent: "center"
+  },
+  listEnd: {
+    color: tokens.color.muted,
+    fontSize: 12
   },
   compactBar: {
     alignItems: "center",
@@ -188,14 +208,15 @@ export const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: tokens.color.surface,
-    borderColor: tokens.color.border,
+    borderColor: tokens.color.borderSubtle,
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
+    marginBottom: tokens.spacing.sm,
     minHeight: 88,
     overflow: "hidden"
   },
   cardSelected: {
-    backgroundColor: "#FFF5F8",
+    backgroundColor: tokens.color.surfacePink,
     borderColor: tokens.color.primary
   },
   cardMainPress: {
@@ -203,8 +224,7 @@ export const styles = StyleSheet.create({
     padding: tokens.spacing.md
   },
   cardTablet: {
-    flexBasis: "48%",
-    flexGrow: 1
+    flex: 1
   },
   cardPressed: {
     backgroundColor: tokens.color.subtle
@@ -212,8 +232,7 @@ export const styles = StyleSheet.create({
   cardTop: {
     alignItems: "center",
     flexDirection: "row",
-    gap: tokens.spacing.sm,
-    justifyContent: "space-between"
+    gap: tokens.spacing.md
   },
   checkbox: {
     alignItems: "center",
@@ -236,13 +255,25 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   statusBadge: {
-    backgroundColor: "#FFF4E5",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: tokens.color.warningSurface,
     borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 4
+    paddingVertical: 3
+  },
+  cardThumb: {
+    width: 64
+  },
+  cardHeading: {
+    flex: 1,
+    gap: 6,
+    minWidth: 0
   },
   statusText: {
-    color: "#B45309",
+    color: tokens.color.warningText,
     fontSize: 12,
     fontWeight: "700"
   },
@@ -263,7 +294,9 @@ export const styles = StyleSheet.create({
   },
   cardFooter: {
     alignItems: "center",
-    borderTopColor: tokens.color.border,
+    flexWrap: "wrap",
+    gap: tokens.spacing.sm,
+    borderTopColor: tokens.color.borderSubtle,
     borderTopWidth: 1,
     flexDirection: "row",
     justifyContent: "space-between",
@@ -353,8 +386,8 @@ export const styles = StyleSheet.create({
     fontWeight: "700"
   },
   errorBanner: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FCA5A5",
+    backgroundColor: tokens.color.dangerSurface,
+    borderColor: tokens.color.dangerBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     padding: tokens.spacing.sm

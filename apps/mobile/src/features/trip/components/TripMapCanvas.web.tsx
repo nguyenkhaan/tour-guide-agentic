@@ -8,6 +8,7 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
+import { tokens } from "../../../theme/tokens";
 import { buildTripMapHtml } from "./mapHtmlBuilder";
 import type {
   TripMapCanvasHandle,
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
     width: "100%",
     overflow: "hidden",
     borderRadius: 14,
-    backgroundColor: "#E6EFF9"
+    backgroundColor: tokens.color.mapSurface
   },
   inlineContainer: {
     height: 232

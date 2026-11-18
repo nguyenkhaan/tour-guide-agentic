@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
-import { Compass } from "lucide-react-native";
+import { ArrowRight } from "lucide-react-native";
 
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { DestinationCard } from "../../components/trip/DestinationCard";
 import { BottomNavigator } from "../../components/BottomNavigator";
 import type { FooterTab } from "../../components/BottomNavigator";
-import { BackButton, TextField } from "../../components/FormControls";
+import { TextField } from "../../components/FormControls";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import type { DestinationCover } from "../../components/trip/useDestinationCovers";
 import { EmptyState, RetryState, ScreenLoader } from "../../components/AsyncState";
 import type { components } from "../../api/generated/schema";
-import { tokens } from "../../theme/tokens";
 import { styles } from "./CreateTripScreen.styles";
 
 type CatalogState = "ready" | "loading" | "empty" | "unavailable";
@@ -24,6 +25,7 @@ type CreateTripScreenProps = {
   onBack?: () => void;
   onSelectTab?: (tab: FooterTab) => void;
   activeTab?: FooterTab;
+  covers?: Record<string, DestinationCover>;
 };
 
 export function CreateTripScreen({
@@ -33,7 +35,8 @@ export function CreateTripScreen({
   onRetryCatalog,
   onBack,
   onSelectTab,
-  activeTab = "explore"
+  activeTab = "explore",
+  covers
 }: CreateTripScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -77,6 +80,7 @@ export function CreateTripScreen({
               <DestinationCard
                 destination={destination}
                 key={destination.destination_id}
+                cover={covers?.[destination.destination_id]}
                 onPress={() => setSelectedId(destination.destination_id)}
                 selected={destination.destination_id === selectedId}
               />
@@ -91,14 +95,8 @@ export function CreateTripScreen({
 
   return (
     <AppScreen footer={<BottomNavigator activeTab={activeTab} onSelect={onSelectTab} />}>
-      <View style={styles.header}>
-        {onBack ? <BackButton onPress={onBack} /> : <View style={styles.headerSpacer} />}
-        <Text style={styles.navTitle}>Tạo chuyến đi</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader onBack={onBack} subtitle="Chọn điểm đến đã được kiểm duyệt" title="Bạn muốn đi đâu?" />
       <View style={styles.content}>
-        <View style={styles.compass}><Compass color={tokens.color.success} size={24} strokeWidth={1.8} /></View>
-        <Text style={styles.title}>Bạn muốn đi đâu?</Text>
         {body()}
       </View>
       {catalogState === "ready" ? (
@@ -107,6 +105,7 @@ export function CreateTripScreen({
           <Text style={styles.autosaveDetail}>Hồ sơ được lưu sau khi gửi yêu cầu thành công.</Text>
           <AppButton
             disabled={!selectedDestination}
+            icon={ArrowRight}
             label="Tiếp tục"
             onPress={() => selectedDestination && onContinue?.(selectedDestination)}
           />

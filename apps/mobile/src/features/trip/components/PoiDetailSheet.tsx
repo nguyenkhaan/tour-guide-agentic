@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
+  BookOpenText,
   Calendar,
   Camera,
   Clock,
@@ -29,27 +30,30 @@ import {
   isPoiImageVerified
 } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 interface PoiDetailSheetProps {
   poi: PoiDisplayInfo | null;
   visible: boolean;
   onClose: () => void;
   onLocateOnMap?: (poi: PoiDisplayInfo) => void;
+  /** Opens this place in the Cẩm nang tab. */
+  onOpenGuide?: (poi: PoiDisplayInfo) => void;
 }
 
 function HeroCategoryBanner({ category }: { category: string }) {
   switch (category) {
     case "restaurant":
     case "food":
-      return <Utensils size={28} color="#B45309" />;
+      return <Utensils size={28} color={tokens.color.warningText} />;
     case "accommodation":
-      return <Home size={28} color="#4338CA" />;
+      return <Home size={28} color={tokens.color.violet} />;
     case "nature":
-      return <TreePine size={28} color="#047857" />;
+      return <TreePine size={28} color={tokens.color.emerald} />;
     case "beach":
-      return <Waves size={28} color="#0369A1" />;
+      return <Waves size={28} color={tokens.color.ocean} />;
     case "culture":
-      return <Landmark size={28} color="#7E22CE" />;
+      return <Landmark size={28} color={tokens.color.purple} />;
     default:
       return <Camera size={28} color={tokens.color.primary} />;
   }
@@ -75,7 +79,8 @@ export function PoiDetailSheet({
   poi,
   visible,
   onClose,
-  onLocateOnMap
+  onLocateOnMap,
+  onOpenGuide
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -140,7 +145,7 @@ export function PoiDetailSheet({
               style={styles.closeBtn}
               testID="poi-detail-close-btn"
             >
-              <X size={20} color="#111527" />
+              <X size={20} color={tokens.color.textStrong} />
             </Pressable>
           </View>
 
@@ -152,7 +157,7 @@ export function PoiDetailSheet({
                   accessibilityLabel={poi.name_vi}
                   onError={() => setImageLoadFailed(true)}
                   resizeMode="cover"
-                  source={{ uri: verifiedImageUrl }}
+                  source={remoteImageSource(verifiedImageUrl)}
                   style={styles.heroImage}
                 />
                 {(extra.imageCaptionVi || poi.imageSourceUrl || poi.imageLicense) ? (
@@ -186,7 +191,7 @@ export function PoiDetailSheet({
               </View>
 
               <View style={styles.coordBadge}>
-                <MapPin size={12} color="#687087" />
+                <MapPin size={12} color={tokens.color.muted} />
                 <Text style={styles.coordText}>
                   {hasValidCoords
                     ? `${poi.lat.toFixed(4)}, ${poi.lon.toFixed(4)}`
@@ -205,7 +210,7 @@ export function PoiDetailSheet({
             {poi.highlight_note ? (
               <View style={styles.highlightCard}>
                 <View style={styles.highlightHeader}>
-                  <Sparkles size={16} color="#B22459" />
+                  <Sparkles size={16} color={tokens.color.accentStrong} />
                   <Text style={styles.highlightTitle}>Điểm nổi bật theo gợi ý AI</Text>
                 </View>
                 <Text style={styles.highlightContent}>{poi.highlight_note}</Text>
@@ -408,7 +413,7 @@ export function PoiDetailSheet({
             {/* Attribution & Data Verification Section */}
             <View style={styles.attributionCard}>
               <View style={styles.attributionHeader}>
-                <Shield size={14} color="#687087" />
+                <Shield size={14} color={tokens.color.muted} />
                 <Text style={styles.attributionTitle}>Minh bạch nguồn dữ liệu</Text>
               </View>
 
@@ -444,6 +449,19 @@ export function PoiDetailSheet({
             >
               <ExternalLink size={16} color={tokens.color.primary} />
               <Text style={styles.googleMapsActionBtnText}>Mở trên Google Maps</Text>
+            </Pressable>
+          ) : null}
+
+          {onOpenGuide ? (
+            <Pressable
+              accessibilityLabel="Xem trong Cẩm nang"
+              accessibilityRole="button"
+              onPress={() => onOpenGuide(poi)}
+              style={styles.googleMapsActionBtn}
+              testID="poi-open-guide-btn"
+            >
+              <BookOpenText size={16} color={tokens.color.primary} />
+              <Text style={styles.googleMapsActionBtnText}>Xem trong Cẩm nang</Text>
             </Pressable>
           ) : null}
 
@@ -486,7 +504,7 @@ const styles = StyleSheet.create({
     flex: 1
   },
   sheetContainer: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "88%",
@@ -507,12 +525,12 @@ const styles = StyleSheet.create({
   titleVi: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#111527",
+    color: tokens.color.textStrong,
     lineHeight: 26
   },
   titleEn: {
     fontSize: 14,
-    color: "#687087",
+    color: tokens.color.muted,
     marginTop: 2
   },
   closeBtn: {
@@ -521,7 +539,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   scrollContent: {
     gap: 14
@@ -530,9 +548,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     marginBottom: 12,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   heroImage: {
     width: "100%",
@@ -541,26 +559,26 @@ const styles = StyleSheet.create({
   imageAttributionStrip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: tokens.color.borderLight,
     gap: 2
   },
   imageCaptionText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   imageAttributionText: {
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   heroBannerFallback: {
     height: 92,
     borderRadius: 14,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
@@ -569,7 +587,7 @@ const styles = StyleSheet.create({
   heroBannerLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   badgeRow: {
     flexDirection: "row",
@@ -582,7 +600,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8
@@ -596,17 +614,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8
   },
   coordText: {
     fontSize: 11,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   accessBadge: {
-    backgroundColor: "#ECFDF5",
+    backgroundColor: tokens.color.successSurface,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8
@@ -614,11 +632,11 @@ const styles = StyleSheet.create({
   accessBadgeText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#059669"
+    color: tokens.color.successStrong
   },
   highlightCard: {
-    backgroundColor: "#FDF2F8",
-    borderColor: "#FBCFE8",
+    backgroundColor: tokens.color.surfacePink,
+    borderColor: tokens.color.accentBorder,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -633,19 +651,19 @@ const styles = StyleSheet.create({
   highlightTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#B22459"
+    color: tokens.color.accentStrong
   },
   highlightContent: {
     fontSize: 13,
-    color: "#831843",
+    color: tokens.color.accentDark,
     lineHeight: 19
   },
   infoCard: {
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     gap: 10,
     marginBottom: 12
   },
@@ -659,32 +677,32 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   infoValue: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111527",
+    color: tokens.color.textStrong,
     marginTop: 2
   },
   infoSubtle: {
     fontSize: 12,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     marginTop: 3,
     lineHeight: 17
   },
   priceTier: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111527",
+    color: tokens.color.textStrong,
     marginTop: 2
   },
   textUnverified: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   rowDivider: {
     height: 1,
-    backgroundColor: "#E5E7EB"
+    backgroundColor: tokens.color.borderLight
   },
   verifyPill: {
     paddingHorizontal: 8,
@@ -692,20 +710,20 @@ const styles = StyleSheet.create({
     borderRadius: 6
   },
   verifyPillOk: {
-    backgroundColor: "#ECFDF5"
+    backgroundColor: tokens.color.successSurface
   },
   verifyPillWarning: {
-    backgroundColor: "#FFFBEB"
+    backgroundColor: tokens.color.warningSurface
   },
   verifyPillText: {
     fontSize: 10,
     fontWeight: "700"
   },
   textOk: {
-    color: "#059669"
+    color: tokens.color.successStrong
   },
   textWarning: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   tagsContainer: {
     gap: 6,
@@ -714,7 +732,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   tagChipsWrapper: {
     flexDirection: "row",
@@ -722,22 +740,22 @@ const styles = StyleSheet.create({
     gap: 6
   },
   tagChip: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6
   },
   tagChipText: {
     fontSize: 11,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   attributionCard: {
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderRadius: 10,
     padding: 10,
     gap: 4,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     marginBottom: 8
   },
   attributionHeader: {
@@ -749,19 +767,19 @@ const styles = StyleSheet.create({
   attributionTitle: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#687087"
+    color: tokens.color.muted
   },
   attrRow: {
     fontSize: 11,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     lineHeight: 16
   },
   attrLabel: {
     fontWeight: "600",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   attrValue: {
-    color: "#687087"
+    color: tokens.color.muted
   },
   footer: {
     flexDirection: "row",
@@ -775,10 +793,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     paddingVertical: 11,
     paddingHorizontal: 14
   },
@@ -794,10 +812,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#C7D2FE",
+    borderColor: tokens.color.borderIndigo,
     paddingVertical: 12,
     paddingHorizontal: 12
   },
@@ -818,6 +836,6 @@ const styles = StyleSheet.create({
   closeActionBtnText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#FFFFFF"
+    color: tokens.color.white
   }
 });

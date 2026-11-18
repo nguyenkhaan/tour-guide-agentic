@@ -12,20 +12,33 @@ from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
 from src.api.dtos.trip_profile import get_enabled_destination_ids
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
+from src.models.trip_alerts import TripAlertModel
+from src.models.trip_states import TripStateModel
 from src.modules.conversation.conversation_dto import (
     AgentSessionPageResponse,
     AgentSessionResponse,
     AgentSessionStatus,
     CreateAgentSessionRequest,
     CreateMessageRequest,
+    CreateTripAssistantSessionRequest,
     MessagePageResponse,
     MessageResponse,
     MessageRole,
+    TripAssistantMessageRequest,
+    TripAssistantMessageResponse,
     UpdateAgentSessionRequest,
 )
+from src.modules.conversation.trip_assistant_dependency import (
+    TripAssistantConfigurationError,
+    trip_assistant_graph,
+)
+from src.services.destination_registry import DestinationRegistry
 
 _REDACTED = "[REDACTED]"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
@@ -186,6 +199,64 @@ class ConversationService:
             raise
         return self._to_session_response(row)
 
+    async def create_trip_session(
+        self, trip_id: UUID, subject: str, body: CreateTripAssistantSessionRequest
+    ) -> AgentSessionResponse:
+        trip = await self._get_owned_trip(trip_id, subject)
+        destination_id = trip.destination_id
+        if destination_id is None:
+            raise HTTPException(status_code=409, detail="Trip has no destination")
+        if body.destination_id is not None and body.destination_id != destination_id:
+            raise HTTPException(status_code=409, detail="Trip assistant destination conflict")
+        now = datetime.now(UTC)
+        row = AgentSessionModel(
+            agent_session_id=uuid4(),
+            user_id=subject,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            title=redact_sensitive_text(body.title) if body.title is not None else None,
+            summary=None,
+            status="active",
+            created_at=now,
+            updated_at=now,
+            archived_at=None,
+        )
+        self.db.add(row)
+        try:
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return self._to_session_response(row)
+
+    async def list_trip_sessions(
+        self, trip_id: UUID, subject: str, *, limit: int = 20
+    ) -> AgentSessionPageResponse:
+        trip = await self._get_owned_trip(trip_id, subject)
+        destination_id = trip.destination_id
+        if destination_id is None:
+            raise HTTPException(status_code=409, detail="Trip has no destination")
+        result = await self.db.execute(
+            select(AgentSessionModel)
+            .where(
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.trip_id == trip_id,
+                AgentSessionModel.destination_id == destination_id,
+            )
+            .order_by(
+                AgentSessionModel.updated_at.desc(),
+                AgentSessionModel.agent_session_id.desc(),
+            )
+            .limit(limit + 1)
+        )
+        rows = list(result.scalars().all())
+        return AgentSessionPageResponse(
+            items=[self._to_session_response(row) for row in rows[:limit]],
+            next_cursor=None,
+            has_more=len(rows) > limit,
+        )
+
     async def list_sessions(
         self,
         subject: str,
@@ -317,6 +388,141 @@ class ConversationService:
             raise
         return self._to_message_response(row)
 
+    async def send_trip_message(
+        self,
+        trip_id: UUID,
+        agent_session_id: UUID,
+        body: TripAssistantMessageRequest,
+        subject: str,
+        assistant: Any | None = None,
+    ) -> TripAssistantMessageResponse:
+        trip = await self._get_owned_trip(trip_id, subject)
+        destination_id = trip.destination_id
+        if destination_id is None:
+            raise HTTPException(status_code=409, detail="Trip has no destination")
+        session = await self._get_owned_trip_session(
+            trip_id, agent_session_id, subject, destination_id
+        )
+        if session.status != "active":
+            raise HTTPException(
+                status_code=409,
+                detail="Archived agent session cannot accept new messages",
+            )
+
+        now = datetime.now(UTC)
+        redacted_content = redact_sensitive_text(body.content)
+        user_row = MessageModel(
+            message_id=uuid4(),
+            agent_session_id=agent_session_id,
+            user_id=subject,
+            role="user",
+            content=redacted_content,
+            citations_json=[],
+            metadata_json=({"redacted": True} if redacted_content != body.content else {}),
+            run_id=None,
+            created_at=now,
+        )
+        alerts = await self._get_trip_alerts(trip_id, subject, destination_id)
+
+        if assistant is not None:
+            result = await assistant.run(redacted_content, language=body.language)
+        else:
+            context = AuthenticatedRunContext(
+                user_id=subject,
+                agent_session_id=agent_session_id,
+                trip_id=trip_id,
+                destination_id=destination_id,
+                actor="planner",
+            )
+            try:
+                runtime = create_agent_runtime(context=context, session=self.db)
+                async with trip_assistant_graph(runtime, DestinationRegistry(), self.db) as graph:
+                    result = await graph.run(
+                        redacted_content,
+                        language=body.language,
+                        alerts=alerts,
+                    )
+            except (TripAssistantConfigurationError, ValueError):
+                result = TripAssistantOutput(
+                    run_id=context.run_id,
+                    answer=None,
+                    status="provider_unavailable",
+                    citations=(),
+                    retryable=False,
+                    progress=(),
+                )
+
+        # Do not alter the conversation when the provider is unavailable. The client
+        # receives the redacted question and can retry without a fabricated answer.
+        if result.status == "provider_unavailable":
+            return TripAssistantMessageResponse(
+                user_message=self._to_message_response(user_row),
+                assistant_message=None,
+                status=result.status,
+                citations=[citation.model_dump(mode="json") for citation in result.citations],
+                retryable=result.retryable,
+                progress=[item.stage for item in result.progress],
+            )
+
+        self.db.add(user_row)
+        assistant_row: MessageModel | None = None
+        if result.answer is not None:
+            assistant_row = MessageModel(
+                message_id=uuid4(),
+                agent_session_id=agent_session_id,
+                user_id=subject,
+                role="assistant",
+                content=result.answer,
+                citations_json=[citation.model_dump(mode="json") for citation in result.citations],
+                metadata_json={
+                    "status": result.status,
+                    "progress": [item.stage for item in result.progress],
+                },
+                run_id=str(result.run_id),
+                created_at=now,
+            )
+            self.db.add(assistant_row)
+        session.updated_at = now
+        try:
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+        return TripAssistantMessageResponse(
+            user_message=self._to_message_response(user_row),
+            assistant_message=(
+                self._to_message_response(assistant_row) if assistant_row is not None else None
+            ),
+            status=result.status,
+            citations=[citation.model_dump(mode="json") for citation in result.citations],
+            retryable=result.retryable,
+            progress=[item.stage for item in result.progress],
+        )
+
+    async def list_trip_messages(
+        self, trip_id: UUID, agent_session_id: UUID, subject: str, *, limit: int = 20
+    ) -> MessagePageResponse:
+        trip = await self._get_owned_trip(trip_id, subject)
+        destination_id = trip.destination_id
+        if destination_id is None:
+            raise HTTPException(status_code=409, detail="Trip has no destination")
+        await self._get_owned_trip_session(trip_id, agent_session_id, subject, destination_id)
+        result = await self.db.execute(
+            select(MessageModel)
+            .where(
+                MessageModel.agent_session_id == agent_session_id,
+                MessageModel.user_id == subject,
+            )
+            .order_by(MessageModel.created_at.asc(), MessageModel.message_id.asc())
+            .limit(limit)
+        )
+        return MessagePageResponse(
+            items=[self._to_message_response(row) for row in result.scalars().all()],
+            next_cursor=None,
+            has_more=False,
+        )
+
     async def list_messages(
         self,
         agent_session_id: UUID,
@@ -373,6 +579,64 @@ class ConversationService:
             raise HTTPException(status_code=404, detail="Agent session not found")
         return row
 
+    async def _get_owned_trip(self, trip_id: UUID, subject: str) -> TripStateModel:
+        result = await self.db.execute(
+            select(TripStateModel).where(
+                TripStateModel.trip_id == trip_id,
+                TripStateModel.user_id == subject,
+                TripStateModel.deleted_at.is_(None),
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Trip not found")
+        return row
+
+    async def _get_owned_trip_session(
+        self,
+        trip_id: UUID,
+        agent_session_id: UUID,
+        subject: str,
+        destination_id: str,
+    ) -> AgentSessionModel:
+        result = await self.db.execute(
+            select(AgentSessionModel).where(
+                AgentSessionModel.agent_session_id == agent_session_id,
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.trip_id == trip_id,
+                AgentSessionModel.destination_id == destination_id,
+            )
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Trip assistant session not found")
+        return row
+
+    async def _get_trip_alerts(
+        self, trip_id: UUID, subject: str, destination_id: str
+    ) -> tuple[dict[str, Any], ...]:
+        result = await self.db.execute(
+            select(TripAlertModel)
+            .where(
+                TripAlertModel.trip_id == trip_id,
+                TripAlertModel.user_id == subject,
+                TripAlertModel.destination_id == destination_id,
+                TripAlertModel.status == "open",
+            )
+            .order_by(TripAlertModel.created_at.desc())
+            .limit(20)
+        )
+        return tuple(
+            {
+                "alert_type": row.alert_type,
+                "severity": row.severity,
+                "message": redact_sensitive_text(row.message),
+                "source_ref": row.source_ref,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in result.scalars().all()
+        )
+
     @staticmethod
     def _validate_destination(destination_id: str | None) -> None:
         if destination_id is not None and destination_id not in get_enabled_destination_ids():
@@ -386,6 +650,7 @@ class ConversationService:
         return AgentSessionResponse.model_validate(
             {
                 "agent_session_id": row.agent_session_id,
+                "trip_id": row.trip_id,
                 "destination_id": row.destination_id,
                 "title": row.title,
                 "summary": row.summary,

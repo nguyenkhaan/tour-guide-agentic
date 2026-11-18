@@ -52,6 +52,7 @@ class AgentSessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     agent_session_id: UUID
+    trip_id: UUID | None = None
     destination_id: DestinationId | None = None
     title: str | None = None
     summary: str | None = None

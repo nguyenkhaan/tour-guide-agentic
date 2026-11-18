@@ -1,76 +1,12 @@
 import React from "react";
 import { View } from "react-native";
 
+// Any lucide icon resolves to an empty view so new icons never break component tests.
 const MockIcon = () => <View />;
 
-export const ChevronLeft = MockIcon;
-export const Bot = MockIcon;
-export const CheckCircle2 = MockIcon;
-export const CircleAlert = MockIcon;
-export const ChevronRight = MockIcon;
-export const Archive = MockIcon;
-export const CalendarDays = MockIcon;
-export const CarFront = MockIcon;
-export const Circle = MockIcon;
-export const CircleDot = MockIcon;
-export const Compass = MockIcon;
-export const Check = MockIcon;
-export const LockKeyhole = MockIcon;
-export const Mail = MockIcon;
-export const Eye = MockIcon;
-export const EyeOff = MockIcon;
-export const Heart = MockIcon;
-export const Map = MockIcon;
-export const MessageCircle = MockIcon;
-export const MessageCirclePlus = MockIcon;
-export const Minus = MockIcon;
-export const Plus = MockIcon;
-export const Search = MockIcon;
-export const Sparkles = MockIcon;
-export const Star = MockIcon;
-export const UserRound = MockIcon;
-export const WalletCards = MockIcon;
-export const X = MockIcon;
-
-// Additional icons used across features
-export const Clock = MockIcon;
-export const Footprints = MockIcon;
-export const AlertTriangle = MockIcon;
-export const AlertCircle = MockIcon;
-export const ShieldAlert = MockIcon;
-export const Sun = MockIcon;
-export const Home = MockIcon;
-export const Tag = MockIcon;
-export const ChevronDown = MockIcon;
-export const ArrowLeft = MockIcon;
-export const List = MockIcon;
-export const Lightbulb = MockIcon;
-export const LoaderCircle = MockIcon;
-export const CloudAlert = MockIcon;
-export const CloudSun = MockIcon;
-export const Droplets = MockIcon;
-export const Navigation = MockIcon;
-export const RefreshCw = MockIcon;
-export const Landmark = MockIcon;
-export const CheckCircle = MockIcon;
-export const MapPin = MockIcon;
-export const Pencil = MockIcon;
-export const Bike = MockIcon;
-export const Car = MockIcon;
-export const FileText = MockIcon;
-export const Calendar = MockIcon;
-export const Shield = MockIcon;
-export const Ticket = MockIcon;
-export const Layers = MockIcon;
-export const Info = MockIcon;
-export const ExternalLink = MockIcon;
-export const Utensils = MockIcon;
-export const Camera = MockIcon;
-export const TreePine = MockIcon;
-export const Waves = MockIcon;
-
-// origin/dev icons
-export const MessageCircleQuestion = MockIcon;
-export const Braces = MockIcon;
-export const Timer = MockIcon;
-export const Trash2 = MockIcon;
+module.exports = new Proxy({ __esModule: true }, {
+  get(target: Record<string | symbol, unknown>, property: string | symbol) {
+    if (property in target) return target[property];
+    return MockIcon;
+  }
+});
