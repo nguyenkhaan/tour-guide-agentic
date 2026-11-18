@@ -9,6 +9,7 @@ from src.agentic.tools.shared.contract import ToolError
 from src.api.dtos.destination import DestinationId
 from src.api.dtos.trip_profile import (
     BudgetVnd,
+    ClarificationQuestion,
     InterestCategory,
     NonEmptyStr,
     TransportMode,
@@ -93,7 +94,7 @@ class TripProfileGenerator(Protocol):
 @dataclass(frozen=True)
 class IntakeResult:
     profile: TripProfile | None
-    questions: tuple[str, ...] = ()
+    questions: tuple[ClarificationQuestion, ...] = ()
     error: ToolError | None = None
 
 

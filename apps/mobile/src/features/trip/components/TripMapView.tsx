@@ -236,7 +236,7 @@ export function TripMapView({
             onPress={() => canvasRef.current?.zoomIn()}
             style={styles.mapControlBtn}
           >
-            <Plus size={18} color="#171B30" />
+            <Plus size={18} color={tokens.color.text} />
           </Pressable>
 
           <Pressable
@@ -246,7 +246,7 @@ export function TripMapView({
             onPress={() => canvasRef.current?.zoomOut()}
             style={styles.mapControlBtn}
           >
-            <Minus size={18} color="#171B30" />
+            <Minus size={18} color={tokens.color.text} />
           </Pressable>
 
           <Pressable
@@ -256,7 +256,7 @@ export function TripMapView({
             onPress={() => canvasRef.current?.fitBounds()}
             style={styles.mapControlBtn}
           >
-            <Compass size={18} color="#171B30" />
+            <Compass size={18} color={tokens.color.text} />
           </Pressable>
 
           <Pressable
@@ -329,13 +329,13 @@ export function TripMapView({
 
             <View style={styles.selectedMetaRow}>
               <View style={styles.selectedMetaItem}>
-                <Clock size={13} color="#687087" />
+                <Clock size={13} color={tokens.color.muted} />
                 <Text style={styles.selectedMetaText}>{activePin.timeWindow}</Text>
               </View>
 
               {activePin.orderNumber > 1 ? (
                 <View style={styles.selectedMetaItem}>
-                  <Footprints size={13} color="#687087" />
+                  <Footprints size={13} color={tokens.color.muted} />
                   <Text
                     style={[
                       styles.selectedMetaText,
@@ -387,7 +387,7 @@ export function TripMapView({
               }}
               style={styles.detailActionBtn}
             >
-              <Text style={styles.detailActionBtnText}>Xem chi tiết địa điểm</Text>
+              <Text style={styles.detailActionBtnText}>Xem chi tiết</Text>
             </Pressable>
           </View>
         )
@@ -415,16 +415,14 @@ export function TripMapView({
                   onPress={() => setIsLayerModalOpen(false)}
                   style={styles.layerCloseBtn}
                 >
-                  <X size={18} color="#171B30" />
+                  <X size={18} color={tokens.color.text} />
                 </Pressable>
               </View>
 
-              {MAP_LAYER_OPTIONS.map((layerOpt) => {
+              {MAP_LAYER_OPTIONS.filter((layerOpt) => layerOpt.id !== "traffic" || usesGoogleMaps).map((layerOpt) => {
                 const isSelected = activeLayer === layerOpt.id;
-                const isDisabled = layerOpt.id === "traffic" && !usesGoogleMaps;
-                const description = isDisabled
-                  ? "Không khả dụng với bản đồ OpenStreetMap"
-                  : layerOpt.id === "satellite" && !usesGoogleMaps
+                const description =
+                  layerOpt.id === "satellite" && !usesGoogleMaps
                     ? "Ảnh vệ tinh Esri World Imagery"
                     : layerOpt.desc;
                 return (
@@ -432,15 +430,13 @@ export function TripMapView({
                     key={layerOpt.id}
                     testID={`map-layer-option-${layerOpt.id}`}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected, disabled: isDisabled }}
-                    disabled={isDisabled}
+                    accessibilityState={{ selected: isSelected }}
                     onPress={() => {
                       setActiveLayer(layerOpt.id);
                       setIsLayerModalOpen(false);
                     }}
                     style={[
                       styles.layerOptionBtn,
-                      isDisabled && styles.layerOptionDisabled,
                       isSelected && styles.layerOptionBtnActive
                     ]}
                   >
@@ -498,7 +494,7 @@ export function TripMapView({
                     onPress={() => setIsFullscreenOpen(false)}
                     style={styles.collapseBtn}
                   >
-                    <X size={20} color="#171B30" />
+                    <X size={20} color={tokens.color.text} />
                   </Pressable>
                 </View>
               </View>
@@ -521,7 +517,7 @@ export function TripMapView({
                     onPress={() => fullscreenCanvasRef.current?.zoomIn()}
                     style={styles.mapControlBtn}
                   >
-                    <Plus size={18} color="#171B30" />
+                    <Plus size={18} color={tokens.color.text} />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -529,7 +525,7 @@ export function TripMapView({
                     onPress={() => fullscreenCanvasRef.current?.zoomOut()}
                     style={styles.mapControlBtn}
                   >
-                    <Minus size={18} color="#171B30" />
+                    <Minus size={18} color={tokens.color.text} />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -537,7 +533,7 @@ export function TripMapView({
                     onPress={() => fullscreenCanvasRef.current?.fitBounds()}
                     style={styles.mapControlBtn}
                   >
-                    <Compass size={18} color="#171B30" />
+                    <Compass size={18} color={tokens.color.text} />
                   </Pressable>
                 </View>
               </View>

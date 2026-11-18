@@ -42,12 +42,12 @@ export function TransitPill({
   const renderIcon = () => {
     switch (mode) {
       case "walking":
-        return <Footprints size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+        return <Footprints size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
       case "motorcycle":
-        return <Bike size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+        return <Bike size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
       case "car":
       default:
-        return <Car size={14} color={isUnverified ? "#D97706" : tokens.color.primary} />;
+        return <Car size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
     }
   };
 
@@ -86,7 +86,7 @@ export function TransitPill({
 
             {isUnverified ? (
               <View style={styles.unverifiedGroup}>
-                <AlertTriangle size={12} color="#D97706" />
+                <AlertTriangle size={12} color={tokens.color.warningStrong} />
                 <Text style={styles.unverifiedText}>
                   Khoảng cách/tuyến đường chưa xác minh
                 </Text>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   verticalLine: {
     width: 2,
     height: 10,
-    backgroundColor: "#D1D3DB"
+    backgroundColor: tokens.color.borderStrong
   },
   pillContainer: {
     flexDirection: "row",
@@ -133,12 +133,12 @@ const styles = StyleSheet.create({
     maxWidth: "92%"
   },
   pillVerified: {
-    backgroundColor: "#F2F4FC",
-    borderColor: "#D9DDEC"
+    backgroundColor: tokens.color.primarySoft,
+    borderColor: tokens.color.border
   },
   pillUnverified: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FDE68A"
+    backgroundColor: tokens.color.warningSurface,
+    borderColor: tokens.color.warningBorderSoft
   },
   leftGroup: {
     flexDirection: "row",
@@ -148,11 +148,11 @@ const styles = StyleSheet.create({
   durationText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#1F2937"
+    color: tokens.color.textDark
   },
   dot: {
     fontSize: 12,
-    color: "#9C9FAF"
+    color: tokens.color.mutedStrong
   },
   verifiedGroup: {
     flexDirection: "row",
@@ -163,11 +163,11 @@ const styles = StyleSheet.create({
   distanceText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   sourceText: {
     fontSize: 10,
-    color: "#687087"
+    color: tokens.color.muted
   },
   unverifiedGroup: {
     flexDirection: "row",
@@ -177,9 +177,9 @@ const styles = StyleSheet.create({
   unverifiedText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#B45309"
+    color: tokens.color.warningText
   },
   textWarning: {
-    color: "#B45309"
+    color: tokens.color.warningText
   }
 });

@@ -31,6 +31,13 @@ CACHE_LIFETIME = timedelta(days=7)
 PROFILES = {"walking": "foot-walking", "driving": "driving-car"}
 
 
+class RoutingUnavailableError(ToolError):
+    diagnostic = "routing_no_provider_no_fresh_cache"
+
+    def __init__(self) -> None:
+        super().__init__("unavailable", "openrouteservice")
+
+
 def decode_polyline5(encoded: object) -> tuple[tuple[float, float], ...] | None:
     """Decode a Google/ORS precision-5 encoded polyline string into (lat, lon) pairs."""
     if not isinstance(encoded, str) or not encoded:
@@ -391,4 +398,4 @@ class TravelTimeTool:
             return matrix
         if last_error is not None:
             raise last_error
-        raise ToolError("unavailable", "openrouteservice")
+        raise RoutingUnavailableError()

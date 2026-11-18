@@ -159,6 +159,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -198,6 +200,18 @@
               }
             ],
             "title": "Title"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
           },
           "updated_at": {
             "format": "date-time",
@@ -739,6 +753,11 @@
       "ClarificationQuestion": {
         "additionalProperties": false,
         "properties": {
+          "allow_custom_input": {
+            "default": true,
+            "title": "Allow Custom Input",
+            "type": "boolean"
+          },
           "answer_type": {
             "enum": [
               "text",
@@ -755,6 +774,8 @@
               "travelers",
               "budget",
               "child_height_cm",
+              "accommodation",
+              "preferences",
               "legacy"
             ],
             "title": "Field",
@@ -796,6 +817,13 @@
             "default": true,
             "title": "Required",
             "type": "boolean"
+          },
+          "suggested_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Options",
+            "type": "array"
           },
           "traveler_index": {
             "anyOf": [
@@ -914,6 +942,11 @@
       "ConfirmItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "acknowledge_high_findings": {
+            "default": false,
+            "title": "Acknowledge High Findings",
+            "type": "boolean"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -932,6 +965,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -1130,6 +1165,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -1562,6 +1599,8 @@
             "$ref": "#/components/schemas/DestinationBounds"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -1821,6 +1860,8 @@
             "title": "Check Out Time"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2308,6 +2349,8 @@
         "additionalProperties": false,
         "properties": {
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2336,6 +2379,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2447,6 +2492,8 @@
         "additionalProperties": false,
         "properties": {
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2484,6 +2531,331 @@
           "detail"
         ],
         "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "GuideEntryDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "available_languages": {
+            "items": {
+              "enum": [
+                "vi",
+                "en"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Available Languages",
+            "type": "array"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "doc_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationPoiImageSummary"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "poi",
+              "topic"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "poi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPoiSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/GuideSection"
+            },
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/GuideSource"
+            },
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_id",
+          "destination_id",
+          "kind",
+          "title",
+          "language",
+          "available_languages",
+          "sections",
+          "sources"
+        ],
+        "title": "GuideEntryDetail",
+        "type": "object"
+      },
+      "GuideEntrySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "available_languages": {
+            "items": {
+              "enum": [
+                "vi",
+                "en"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Available Languages",
+            "type": "array"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "doc_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "poi",
+              "topic"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "primary_image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationPoiImageSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/GuideSource"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_id",
+          "destination_id",
+          "kind",
+          "title",
+          "excerpt",
+          "language",
+          "available_languages",
+          "source"
+        ],
+        "title": "GuideEntrySummary",
+        "type": "object"
+      },
+      "GuideListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GuideEntrySummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "destination_id",
+          "items"
+        ],
+        "title": "GuideListResponse",
+        "type": "object"
+      },
+      "GuideSection": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "heading": {
+            "minLength": 1,
+            "title": "Heading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "content"
+        ],
+        "title": "GuideSection",
+        "type": "object"
+      },
+      "GuideSource": {
+        "additionalProperties": false,
+        "properties": {
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "license_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Url"
+          },
+          "retrieved_at": {
+            "format": "date",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "retrieved_at"
+        ],
+        "title": "GuideSource",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2725,9 +3097,16 @@
             "type": "object"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
+          },
+          "has_high_findings": {
+            "default": false,
+            "title": "Has High Findings",
+            "type": "boolean"
           },
           "itinerary": {
             "$ref": "#/components/schemas/ItineraryDTO"
@@ -2735,6 +3114,23 @@
           "planner_rounds": {
             "minimum": 1.0,
             "title": "Planner Rounds",
+            "type": "integer"
+          },
+          "requires_user_attention": {
+            "default": true,
+            "title": "Requires User Attention",
+            "type": "boolean"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
             "type": "integer"
           },
           "run_id": {
@@ -2841,6 +3237,14 @@
       "ItineraryRunStatusResponse": {
         "additionalProperties": false,
         "properties": {
+          "clarification_questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ClarificationQuestion"
+            },
+            "title": "Clarification Questions",
+            "type": "array"
+          },
           "current_step": {
             "anyOf": [
               {
@@ -2859,6 +3263,8 @@
             "title": "Current Step"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2899,6 +3305,7 @@
           "status": {
             "enum": [
               "running",
+              "needs_clarification",
               "completed",
               "failed",
               "cancelled"
@@ -3341,6 +3748,8 @@
             "title": "Agent Session Id"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -3410,6 +3819,8 @@
             "type": "array"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4225,6 +4636,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4690,6 +5103,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4765,6 +5180,84 @@
         "title": "TripAlertResponse",
         "type": "object"
       },
+      "TripAssistantMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "language": {
+            "default": "vi",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "TripAssistantMessageRequest",
+        "type": "object"
+      },
+      "TripAssistantMessageResponse": {
+        "additionalProperties": false,
+        "description": "One trip assistant turn, including the persisted user turn and optional answer.",
+        "properties": {
+          "assistant_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "citations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "progress": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "insufficient_evidence",
+              "provider_unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "user_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          }
+        },
+        "required": [
+          "user_message",
+          "status"
+        ],
+        "title": "TripAssistantMessageResponse",
+        "type": "object"
+      },
       "TripListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -4774,6 +5267,17 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
@@ -4791,6 +5295,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5077,6 +5583,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5159,6 +5667,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5386,6 +5896,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5462,6 +5974,8 @@
             "type": "integer"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -5621,6 +6135,83 @@
         "title": "UpdateReviewReportStatusRequest",
         "type": "object"
       },
+      "UpdateSlotItineraryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "update_slot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          }
+        },
+        "required": [
+          "expected_version",
+          "slot_id",
+          "kind"
+        ],
+        "title": "UpdateSlotItineraryRequest",
+        "type": "object"
+      },
       "UpdateTripProfileRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5647,6 +6238,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -7520,6 +8113,282 @@
         ]
       }
     },
+    "/api/destinations/{destination_id}/guide": {
+      "get": {
+        "operationId": "list_guide_entries_api_destinations__destination_id__guide_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "vi",
+              "enum": [
+                "vi",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "poi",
+                    "topic"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Guide Entries",
+        "tags": [
+          "guide"
+        ]
+      }
+    },
+    "/api/destinations/{destination_id}/guide/{doc_id}": {
+      "get": {
+        "operationId": "get_guide_entry_api_destinations__destination_id__guide__doc_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "vi",
+              "enum": [
+                "vi",
+                "en"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideEntryDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Guide Entry",
+        "tags": [
+          "guide"
+        ]
+      }
+    },
     "/api/destinations/{destination_id}/pois": {
       "get": {
         "operationId": "get_destination_pois_api_destinations__destination_id__pois_get",
@@ -7529,6 +8398,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -7592,6 +8463,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -7665,6 +8538,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -9503,6 +10378,23 @@
               ],
               "title": "Destination Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -9993,6 +10885,418 @@
         "summary": "Resolve Trip Alert",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/assistant/sessions": {
+      "get": {
+        "operationId": "list_trip_assistant_sessions_api_trips__trip_id__assistant_sessions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Trip Assistant Sessions",
+        "tags": [
+          "trip-assistant"
+        ]
+      },
+      "post": {
+        "operationId": "create_trip_assistant_session_api_trips__trip_id__assistant_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Trip Assistant Session",
+        "tags": [
+          "trip-assistant"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages": {
+      "get": {
+        "operationId": "list_trip_assistant_messages_api_trips__trip_id__assistant_sessions__agent_session_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Trip Assistant Messages",
+        "tags": [
+          "trip-assistant"
+        ]
+      },
+      "post": {
+        "operationId": "send_trip_assistant_message_api_trips__trip_id__assistant_sessions__agent_session_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripAssistantMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripAssistantMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Trip Assistant Message",
+        "tags": [
+          "trip-assistant"
         ]
       }
     },
@@ -10698,7 +12002,8 @@
                     "note": "#/components/schemas/NoteItineraryRequest",
                     "remove_slot": "#/components/schemas/RemoveSlotItineraryRequest",
                     "replace_poi": "#/components/schemas/ReplacePoiItineraryRequest",
-                    "reschedule": "#/components/schemas/RescheduleItineraryRequest"
+                    "reschedule": "#/components/schemas/RescheduleItineraryRequest",
+                    "update_slot": "#/components/schemas/UpdateSlotItineraryRequest"
                   },
                   "propertyName": "kind"
                 },
@@ -10717,6 +12022,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RemoveSlotItineraryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdateSlotItineraryRequest"
                   }
                 ],
                 "title": "Payload"
@@ -11086,6 +12394,105 @@
           }
         ],
         "summary": "Replan Itinerary",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/itinerary/replan/runs": {
+      "post": {
+        "description": "Start an asynchronous scoped itinerary optimization/replan run.",
+        "operationId": "start_replan_run_api_trips__trip_id__itinerary_replan_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplanItineraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryRunStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Replan Run",
         "tags": [
           "trips"
         ]
@@ -11536,11 +12943,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
           },
           "503": {
             "content": {

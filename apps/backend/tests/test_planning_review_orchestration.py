@@ -133,6 +133,42 @@ class _Validator:
 
 
 class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_high_findings_after_second_round_require_attention(self) -> None:
+        class HighReviewer:
+            calls = 0
+
+            async def review(self, request):
+                self.calls += 1
+                slot_ref = request.itinerary["days"][0]["slots"][0]["slot_id"]
+                safety = ReviewReportResponse.model_validate(
+                    {
+                        "reviewer": "safety_reviewer",
+                        "verdict": "request_changes",
+                        "findings": [
+                            {
+                                "slot_ref": slot_ref,
+                                "severity": "high",
+                                "rule": "restriction",
+                                "message": "Restriction is active",
+                                "suggestion": "Replace slot",
+                            }
+                        ],
+                    }
+                )
+                return ReviewWorkflowResult(
+                    review_round=self.calls,
+                    reports=(_report("local_expert"), _report("budget_checker"), safety),
+                )
+
+        planner, reviewer = _Planner(), HighReviewer()
+        result = await PlanningReviewAgent(planner, reviewer, _Validator()).coordinate(
+            _draft("slot-1")
+        )
+        self.assertEqual(reviewer.calls, 2)
+        self.assertEqual(planner.calls, 1)
+        self.assertTrue(result.unresolved_high_findings)
+        self.assertTrue(result.requires_user_attention)
+
     async def test_revises_once_then_runs_bounded_second_review(self) -> None:
         planner, reviewer = _Planner(), _Reviewer()
         result = await PlanningReviewAgent(planner, reviewer, _Validator()).coordinate(

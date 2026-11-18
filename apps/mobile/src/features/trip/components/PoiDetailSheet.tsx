@@ -1,60 +1,86 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
+  BookOpenText,
   Calendar,
   Camera,
   Clock,
   ExternalLink,
   Home,
+  Info,
   Landmark,
   MapPin,
   Shield,
   Sparkles,
   Tag,
   Ticket,
+  Timer,
   TreePine,
   Utensils,
   Waves,
   X
 } from "lucide-react-native";
-import type { PoiDisplayInfo } from "../models/itineraryContracts";
+import type { PoiDisplayInfo, PoiMetadata } from "../models/itineraryContracts";
 import {
+  formatAccessStatusVi,
+  formatTicketPriceRuleLabel,
+  formatVisitDurationVi,
   formatVnd,
   getCategoryLabelVi,
   isPoiImageVerified
 } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 interface PoiDetailSheetProps {
   poi: PoiDisplayInfo | null;
   visible: boolean;
   onClose: () => void;
   onLocateOnMap?: (poi: PoiDisplayInfo) => void;
+  /** Opens this place in the Cẩm nang tab. */
+  onOpenGuide?: (poi: PoiDisplayInfo) => void;
 }
 
 function HeroCategoryBanner({ category }: { category: string }) {
   switch (category) {
     case "restaurant":
     case "food":
-      return <Utensils size={28} color="#B45309" />;
+      return <Utensils size={28} color={tokens.color.warningText} />;
     case "accommodation":
-      return <Home size={28} color="#4338CA" />;
+      return <Home size={28} color={tokens.color.violet} />;
     case "nature":
-      return <TreePine size={28} color="#047857" />;
+      return <TreePine size={28} color={tokens.color.emerald} />;
     case "beach":
-      return <Waves size={28} color="#0369A1" />;
+      return <Waves size={28} color={tokens.color.ocean} />;
     case "culture":
-      return <Landmark size={28} color="#7E22CE" />;
+      return <Landmark size={28} color={tokens.color.purple} />;
     default:
       return <Camera size={28} color={tokens.color.primary} />;
   }
+}
+
+function readExtendedPoiFields(poi: PoiDisplayInfo): Partial<PoiMetadata> {
+  return {
+    opening_hours_scope: "opening_hours_scope" in poi ? poi.opening_hours_scope : null,
+    last_entry_time: "last_entry_time" in poi ? poi.last_entry_time : null,
+    reception_hours: "reception_hours" in poi ? poi.reception_hours : null,
+    check_in_time: "check_in_time" in poi ? poi.check_in_time : null,
+    check_out_time: "check_out_time" in poi ? poi.check_out_time : null,
+    ticket_price_scope: "ticket_price_scope" in poi ? poi.ticket_price_scope : null,
+    ticket_price_note: "ticket_price_note" in poi ? poi.ticket_price_note : null,
+    access_status: "access_status" in poi ? poi.access_status : null,
+    operating_rule_note: "operating_rule_note" in poi ? poi.operating_rule_note : null,
+    mass_schedule: "mass_schedule" in poi ? poi.mass_schedule : null,
+    imageCaptionVi: "imageCaptionVi" in poi ? poi.imageCaptionVi : null
+  };
 }
 
 export function PoiDetailSheet({
   poi,
   visible,
   onClose,
-  onLocateOnMap
+  onLocateOnMap,
+  onOpenGuide
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -64,6 +90,14 @@ export function PoiDetailSheet({
 
   if (!poi) return null;
 
+  const extra = readExtendedPoiFields(poi);
+  const accessStatusLabel = formatAccessStatusVi(extra.access_status);
+  const visitDurationLabel = formatVisitDurationVi(poi);
+  const hasMassSchedule = Boolean(
+    extra.mass_schedule &&
+      ((extra.mass_schedule.weekday?.length ?? 0) > 0 ||
+        (extra.mass_schedule.sunday?.length ?? 0) > 0)
+  );
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
   const verifiedTicketPrices = (poi.ticket_prices ?? []).filter(
@@ -111,7 +145,7 @@ export function PoiDetailSheet({
               style={styles.closeBtn}
               testID="poi-detail-close-btn"
             >
-              <X size={20} color="#111527" />
+              <X size={20} color={tokens.color.textStrong} />
             </Pressable>
           </View>
 
@@ -123,15 +157,22 @@ export function PoiDetailSheet({
                   accessibilityLabel={poi.name_vi}
                   onError={() => setImageLoadFailed(true)}
                   resizeMode="cover"
-                  source={{ uri: verifiedImageUrl }}
+                  source={remoteImageSource(verifiedImageUrl)}
                   style={styles.heroImage}
                 />
-                {(poi.imageSourceUrl || poi.imageLicense) ? (
+                {(extra.imageCaptionVi || poi.imageSourceUrl || poi.imageLicense) ? (
                   <View style={styles.imageAttributionStrip}>
-                    <Text style={styles.imageAttributionText} numberOfLines={2}>
-                      Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
-                      {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
-                    </Text>
+                    {extra.imageCaptionVi ? (
+                      <Text style={styles.imageCaptionText} numberOfLines={2}>
+                        {extra.imageCaptionVi}
+                      </Text>
+                    ) : null}
+                    {(poi.imageSourceUrl || poi.imageLicense) ? (
+                      <Text style={styles.imageAttributionText} numberOfLines={2}>
+                        Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
+                        {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -150,20 +191,26 @@ export function PoiDetailSheet({
               </View>
 
               <View style={styles.coordBadge}>
-                <MapPin size={12} color="#687087" />
+                <MapPin size={12} color={tokens.color.muted} />
                 <Text style={styles.coordText}>
                   {hasValidCoords
                     ? `${poi.lat.toFixed(4)}, ${poi.lon.toFixed(4)}`
                     : "Chưa xác minh toạ độ"}
                 </Text>
               </View>
+
+              {accessStatusLabel ? (
+                <View style={styles.accessBadge} testID="poi-access-status-badge">
+                  <Text style={styles.accessBadgeText}>{accessStatusLabel}</Text>
+                </View>
+              ) : null}
             </View>
 
             {/* AI Highlight Section */}
             {poi.highlight_note ? (
               <View style={styles.highlightCard}>
                 <View style={styles.highlightHeader}>
-                  <Sparkles size={16} color="#B22459" />
+                  <Sparkles size={16} color={tokens.color.accentStrong} />
                   <Text style={styles.highlightTitle}>Điểm nổi bật theo gợi ý AI</Text>
                 </View>
                 <Text style={styles.highlightContent}>{poi.highlight_note}</Text>
@@ -185,6 +232,27 @@ export function PoiDetailSheet({
                   >
                     {isHoursVerified ? poi.opening_hours : "Chưa xác minh"}
                   </Text>
+                  {extra.opening_hours_scope ? (
+                    <Text style={styles.infoSubtle}>
+                      Phạm vi giờ: {extra.opening_hours_scope}
+                    </Text>
+                  ) : null}
+                  {extra.last_entry_time ? (
+                    <Text style={styles.infoSubtle}>
+                      Nhận khách cuối: {extra.last_entry_time}
+                    </Text>
+                  ) : null}
+                  {extra.reception_hours ? (
+                    <Text style={styles.infoSubtle}>
+                      Giờ lễ tân: {extra.reception_hours}
+                    </Text>
+                  ) : null}
+                  {extra.check_in_time || extra.check_out_time ? (
+                    <Text style={styles.infoSubtle}>
+                      Nhận phòng: {extra.check_in_time ?? "Chưa xác minh"} · Trả phòng:{" "}
+                      {extra.check_out_time ?? "Chưa xác minh"}
+                    </Text>
+                  ) : null}
                 </View>
                 <View
                   style={[
@@ -222,7 +290,7 @@ export function PoiDetailSheet({
                       ) : verifiedTicketPrices.length > 0 ? (
                         verifiedTicketPrices.map((price) => (
                           <Text key={`${price.source_id}:${price.label_vn}`} style={styles.priceTier}>
-                            {price.label_vn}: {formatVnd(price.price_vnd)}
+                            {formatTicketPriceRuleLabel(price)}: {formatVnd(price.price_vnd)}
                           </Text>
                         ))
                       ) : verifiedPriceRange ? (
@@ -234,6 +302,16 @@ export function PoiDetailSheet({
                       "Chưa xác minh giá"
                     )}
                   </Text>
+                  {extra.ticket_price_scope ? (
+                    <Text style={styles.infoSubtle}>
+                      Áp dụng: {extra.ticket_price_scope}
+                    </Text>
+                  ) : null}
+                  {extra.ticket_price_note ? (
+                    <Text style={styles.infoSubtle}>
+                      Lưu ý giá vé: {extra.ticket_price_note}
+                    </Text>
+                  ) : null}
                 </View>
                 <View
                   style={[
@@ -252,6 +330,20 @@ export function PoiDetailSheet({
                 </View>
               </View>
 
+              {/* Visit duration if available */}
+              {visitDurationLabel ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Timer size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Thời lượng tham quan</Text>
+                      <Text style={styles.infoValue}>{visitDurationLabel}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
               {/* Best time to visit if available */}
               {poi.best_time_to_visit ? (
                 <>
@@ -261,6 +353,43 @@ export function PoiDetailSheet({
                     <View style={styles.infoCol}>
                       <Text style={styles.infoLabel}>Thời điểm lý tưởng nhất</Text>
                       <Text style={styles.infoValue}>{poi.best_time_to_visit}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
+              {/* Operating rules if available */}
+              {extra.operating_rule_note ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Info size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Quy định vận hành</Text>
+                      <Text style={styles.infoValue}>{extra.operating_rule_note}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
+              {/* Mass schedule if available */}
+              {hasMassSchedule && extra.mass_schedule ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <View style={styles.infoRow}>
+                    <Clock size={16} color={tokens.color.primary} />
+                    <View style={styles.infoCol}>
+                      <Text style={styles.infoLabel}>Lịch lễ</Text>
+                      {extra.mass_schedule.weekday && extra.mass_schedule.weekday.length > 0 ? (
+                        <Text style={styles.infoSubtle}>
+                          Ngày thường: {extra.mass_schedule.weekday.join(", ")}
+                        </Text>
+                      ) : null}
+                      {extra.mass_schedule.sunday && extra.mass_schedule.sunday.length > 0 ? (
+                        <Text style={styles.infoSubtle}>
+                          Chủ nhật: {extra.mass_schedule.sunday.join(", ")}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 </>
@@ -284,18 +413,18 @@ export function PoiDetailSheet({
             {/* Attribution & Data Verification Section */}
             <View style={styles.attributionCard}>
               <View style={styles.attributionHeader}>
-                <Shield size={14} color="#687087" />
+                <Shield size={14} color={tokens.color.muted} />
                 <Text style={styles.attributionTitle}>Minh bạch nguồn dữ liệu</Text>
               </View>
 
               <Text style={styles.attrRow}>
                 <Text style={styles.attrLabel}>Nguồn: </Text>
-                <Text style={styles.attrValue}>{poi.source_url}</Text>
+                <Text style={styles.attrValue}>{poi.source_url || "Chưa xác minh"}</Text>
               </Text>
 
               <Text style={styles.attrRow}>
                 <Text style={styles.attrLabel}>Giấy phép: </Text>
-                <Text style={styles.attrValue}>{poi.license}</Text>
+                <Text style={styles.attrValue}>{poi.license || "Chưa xác minh"}</Text>
               </Text>
 
               <Text style={styles.attrRow}>
@@ -320,6 +449,19 @@ export function PoiDetailSheet({
             >
               <ExternalLink size={16} color={tokens.color.primary} />
               <Text style={styles.googleMapsActionBtnText}>Mở trên Google Maps</Text>
+            </Pressable>
+          ) : null}
+
+          {onOpenGuide ? (
+            <Pressable
+              accessibilityLabel="Xem trong Cẩm nang"
+              accessibilityRole="button"
+              onPress={() => onOpenGuide(poi)}
+              style={styles.googleMapsActionBtn}
+              testID="poi-open-guide-btn"
+            >
+              <BookOpenText size={16} color={tokens.color.primary} />
+              <Text style={styles.googleMapsActionBtnText}>Xem trong Cẩm nang</Text>
             </Pressable>
           ) : null}
 
@@ -362,7 +504,7 @@ const styles = StyleSheet.create({
     flex: 1
   },
   sheetContainer: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "88%",
@@ -383,12 +525,12 @@ const styles = StyleSheet.create({
   titleVi: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#111527",
+    color: tokens.color.textStrong,
     lineHeight: 26
   },
   titleEn: {
     fontSize: 14,
-    color: "#687087",
+    color: tokens.color.muted,
     marginTop: 2
   },
   closeBtn: {
@@ -397,7 +539,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   scrollContent: {
     gap: 14
@@ -406,9 +548,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     marginBottom: 12,
-    backgroundColor: "#F3F4F6"
+    backgroundColor: tokens.color.surfaceMuted
   },
   heroImage: {
     width: "100%",
@@ -417,20 +559,26 @@ const styles = StyleSheet.create({
   imageAttributionStrip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB"
+    borderTopColor: tokens.color.borderLight,
+    gap: 2
+  },
+  imageCaptionText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: tokens.color.textTertiary
   },
   imageAttributionText: {
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   heroBannerFallback: {
     height: 92,
     borderRadius: 14,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
@@ -439,7 +587,7 @@ const styles = StyleSheet.create({
   heroBannerLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   badgeRow: {
     flexDirection: "row",
@@ -452,7 +600,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8
@@ -466,18 +614,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8
   },
   coordText: {
     fontSize: 11,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
+  },
+  accessBadge: {
+    backgroundColor: tokens.color.successSurface,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8
+  },
+  accessBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: tokens.color.successStrong
   },
   highlightCard: {
-    backgroundColor: "#FDF2F8",
-    borderColor: "#FBCFE8",
+    backgroundColor: tokens.color.surfacePink,
+    borderColor: tokens.color.accentBorder,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
@@ -492,19 +651,19 @@ const styles = StyleSheet.create({
   highlightTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#B22459"
+    color: tokens.color.accentStrong
   },
   highlightContent: {
     fontSize: 13,
-    color: "#831843",
+    color: tokens.color.accentDark,
     lineHeight: 19
   },
   infoCard: {
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     gap: 10,
     marginBottom: 12
   },
@@ -518,26 +677,32 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   infoValue: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111527",
+    color: tokens.color.textStrong,
     marginTop: 2
+  },
+  infoSubtle: {
+    fontSize: 12,
+    color: tokens.color.textSecondary,
+    marginTop: 3,
+    lineHeight: 17
   },
   priceTier: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111527",
+    color: tokens.color.textStrong,
     marginTop: 2
   },
   textUnverified: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   rowDivider: {
     height: 1,
-    backgroundColor: "#E5E7EB"
+    backgroundColor: tokens.color.borderLight
   },
   verifyPill: {
     paddingHorizontal: 8,
@@ -545,20 +710,20 @@ const styles = StyleSheet.create({
     borderRadius: 6
   },
   verifyPillOk: {
-    backgroundColor: "#ECFDF5"
+    backgroundColor: tokens.color.successSurface
   },
   verifyPillWarning: {
-    backgroundColor: "#FFFBEB"
+    backgroundColor: tokens.color.warningSurface
   },
   verifyPillText: {
     fontSize: 10,
     fontWeight: "700"
   },
   textOk: {
-    color: "#059669"
+    color: tokens.color.successStrong
   },
   textWarning: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   tagsContainer: {
     gap: 6,
@@ -567,7 +732,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   tagChipsWrapper: {
     flexDirection: "row",
@@ -575,22 +740,22 @@ const styles = StyleSheet.create({
     gap: 6
   },
   tagChip: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6
   },
   tagChipText: {
     fontSize: 11,
-    color: "#4B5563"
+    color: tokens.color.textSecondary
   },
   attributionCard: {
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     borderRadius: 10,
     padding: 10,
     gap: 4,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: tokens.color.borderLight,
     marginBottom: 8
   },
   attributionHeader: {
@@ -602,19 +767,19 @@ const styles = StyleSheet.create({
   attributionTitle: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#687087"
+    color: tokens.color.muted
   },
   attrRow: {
     fontSize: 11,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     lineHeight: 16
   },
   attrLabel: {
     fontWeight: "600",
-    color: "#373B51"
+    color: tokens.color.textTertiary
   },
   attrValue: {
-    color: "#687087"
+    color: tokens.color.muted
   },
   footer: {
     flexDirection: "row",
@@ -628,10 +793,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#D9DDEC",
+    borderColor: tokens.color.border,
     paddingVertical: 11,
     paddingHorizontal: 14
   },
@@ -647,10 +812,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: tokens.color.primarySoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#C7D2FE",
+    borderColor: tokens.color.borderIndigo,
     paddingVertical: 12,
     paddingHorizontal: 12
   },
@@ -671,6 +836,6 @@ const styles = StyleSheet.create({
   closeActionBtnText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#FFFFFF"
+    color: tokens.color.white
   }
 });

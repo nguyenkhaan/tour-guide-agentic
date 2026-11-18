@@ -32,10 +32,45 @@ CLARIFICATION_QUESTIONS = {
         "Vui lòng cho biết chiều cao của từng trẻ được hỏi (cm).",
         "What is the height of each child listed below (cm)?",
     ),
+    "accommodation": (
+        "Bạn ưu tiên khu vực hoặc loại hình lưu trú nào?",
+        "Which accommodation area or style do you prefer?",
+    ),
+    "preferences": (
+        "Bạn có ưu tiên đặc biệt nào cho lịch trình không?",
+        "Do you have any specific preferences for this itinerary?",
+    ),
+}
+
+CLARIFICATION_SUGGESTED_OPTIONS: dict[str, tuple[list[str], list[str]]] = {
+    "destination": (["Đà Lạt", "Nha Trang"], ["Da Lat", "Nha Trang"]),
+    "dates": (
+        ["2 ngày 1 đêm", "3 ngày 2 đêm", "4 ngày 3 đêm"],
+        ["2 days 1 night", "3 days 2 nights", "4 days 3 nights"],
+    ),
+    "travelers": (
+        ["1 người lớn", "2 người lớn", "2 người lớn, 1 trẻ em"],
+        ["1 adult", "2 adults", "2 adults, 1 child"],
+    ),
+    "budget": (
+        ["3.000.000 VNĐ", "5.000.000 VNĐ", "8.000.000 VNĐ"],
+        ["3,000,000 VND", "5,000,000 VND", "8,000,000 VND"],
+    ),
+    "child_height_cm": (["95", "115", "135"], ["95", "115", "135"]),
+    "accommodation": (
+        ["Gần trung tâm", "Yên tĩnh ngoại ô", "Gần biển / hồ"],
+        ["Near city center", "Quiet outskirts", "Near beach or lake"],
+    ),
+    "preferences": (
+        ["Thoải mái, ít di chuyển", "Nhiều trải nghiệm ẩm thực", "Ưu tiên trong nhà"],
+        ["Relaxed pace", "Food focused", "Indoor friendly"],
+    ),
 }
 
 
-def build_trip_profile(extraction: TripProfileExtraction) -> tuple[TripProfile, tuple[str, ...]]:
+def build_trip_profile(
+    extraction: TripProfileExtraction,
+) -> tuple[TripProfile, tuple[ClarificationQuestion, ...]]:
     if is_unsupported_destination(extraction):
         return (
             TripProfile(
@@ -71,7 +106,7 @@ def build_trip_profile(extraction: TripProfileExtraction) -> tuple[TripProfile, 
         route="ask_user" if missing_info else "plan",
     )
     profile = apply_height_policy(profile)
-    return profile, clarification_questions(missing_info, profile.language)
+    return profile, build_clarification_questions(profile, DestinationRegistry())
 
 
 def profile_from_structured(
@@ -81,7 +116,7 @@ def profile_from_structured(
     language: TripLanguage | None,
 ) -> tuple[TripProfile, tuple[str, ...]]:
     travelers = structured.travelers
-    return build_trip_profile(
+    profile, questions = build_trip_profile(
         TripProfileExtraction(
             destination_id=selected_destination_id,
             start_date=structured.start_date,
@@ -103,9 +138,12 @@ def profile_from_structured(
             preferred_poi_ids=structured.selected_poi_ids,
         )
     )
+    return profile, tuple(question.prompt for question in questions)
 
 
-def profile_from_client(profile: TripProfile) -> tuple[TripProfile, tuple[str, ...]]:
+def profile_from_client(
+    profile: TripProfile,
+) -> tuple[TripProfile, tuple[ClarificationQuestion, ...]]:
     """Recompute route and missing_info from the data fields a client sent."""
     travelers = profile.travelers
     return build_trip_profile(
@@ -167,11 +205,14 @@ def _height_question_indexes(
                 break
         if needs_height:
             break
-    if not needs_height:
-        return ()
     heights = profile.travelers.child_heights_cm
     if not heights:
         heights = [None] * len(profile.travelers.children)
+    has_explicit_unknown_height = any(
+        height is None for height in profile.travelers.child_heights_cm
+    )
+    if not needs_height and not has_explicit_unknown_height:
+        return ()
     return tuple(
         index for index in range(len(profile.travelers.children)) if heights[index] is None
     )
@@ -218,6 +259,10 @@ def build_clarification_questions(
                 prompt=CLARIFICATION_QUESTIONS[field][language_index],
                 answer_type="text" if field != "dates" else "date",
                 required=True,
+                suggested_options=list(
+                    CLARIFICATION_SUGGESTED_OPTIONS.get(field, ([], []))[language_index]
+                ),
+                allow_custom_input=True,
             )
         )
         if len(result) == MAX_CLARIFICATION_QUESTIONS:
@@ -237,6 +282,10 @@ def build_clarification_questions(
                 traveler_index=index,
                 min_value=30,
                 max_value=250,
+                suggested_options=list(
+                    CLARIFICATION_SUGGESTED_OPTIONS["child_height_cm"][language_index]
+                ),
+                allow_custom_input=True,
             )
         )
         if len(result) == MAX_CLARIFICATION_QUESTIONS:
@@ -376,10 +425,14 @@ def valid_dates(
 def valid_travelers(extraction: TripProfileExtraction) -> Travelers | None:
     if extraction.travelers is None or extraction.travelers.adults is None:
         return None
+    child_heights = extraction.travelers.child_heights_cm
+    if len(child_heights) != len(extraction.travelers.children):
+        child_heights = []
     try:
         return Travelers(
             adults=extraction.travelers.adults,
             children=extraction.travelers.children,
+            child_heights_cm=child_heights,
             mobility_notes=extraction.travelers.mobility_notes,
         )
     except ValueError:

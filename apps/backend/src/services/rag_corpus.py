@@ -207,3 +207,21 @@ def split_document(document: Document) -> list[Document]:
             }
             chunks.append(Document(id=str(key), page_content=content, metadata=metadata))
     return chunks
+
+
+def document_sections(document: Document) -> list[tuple[str, str]]:
+    """Return approved Markdown content grouped into displayable sections."""
+
+    sections: list[tuple[str, str]] = []
+    current_heading: str | None = None
+    current_parts: list[str] = []
+    for chunk in split_document(document):
+        heading = str(chunk.metadata.get("section", "Tổng quan"))
+        if current_heading is not None and heading != current_heading:
+            sections.append((current_heading, "\n\n".join(current_parts).strip()))
+            current_parts = []
+        current_heading = heading
+        current_parts.append(chunk.page_content)
+    if current_heading is not None and current_parts:
+        sections.append((current_heading, "\n\n".join(current_parts).strip()))
+    return [(heading, content) for heading, content in sections if content]

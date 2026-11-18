@@ -1,4 +1,4 @@
-import { Bot, CheckCircle2, CircleAlert } from "lucide-react-native";
+import { ArrowLeft, Bot, CalendarRange, CheckCircle2, CircleAlert, Lightbulb, Route, Search, ShieldCheck, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -21,10 +21,10 @@ export const PLAN_GENERATING_STEP_LABELS: ReadonlyArray<{
   step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
   label: string;
 }> = [
-  { step: "gather_facts", label: "Thu thập dữ liệu điểm đến & thời tiết" },
-  { step: "draft_itinerary", label: "Tạo bản nháp lịch trình & phân bổ thời gian" },
-  { step: "enrich_slots", label: "Bổ sung đường đi, giờ mở cửa & chi phí" },
-  { step: "validate_draft", label: "Kiểm tra validator & tối ưu hoá" }
+  { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
+  { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
+  { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
+  { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
 ];
 
 type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating"> & {
@@ -42,13 +42,26 @@ const DESTINATION_TIPS: Record<string, string> = {
 
 const MAX_VALIDATION_ROUNDS = 4;
 
-function errorMessage(error: unknown): string {
+const STEP_ICONS: Record<(typeof PLAN_GENERATING_STEP_LABELS)[number]["step"], LucideIcon> = {
+  gather_facts: Search,
+  draft_itinerary: CalendarRange,
+  enrich_slots: Route,
+  validate_draft: ShieldCheck
+};
+
+function errorMessage(error: unknown, isReplan: boolean): string {
   if (error instanceof ApiClientError) {
-    if (error.kind === "conflict") return "Hồ sơ đã thay đổi hoặc chưa sẵn sàng để lập lịch.";
+    if (error.kind === "conflict") {
+      return isReplan
+        ? "Lịch trình đã thay đổi hoặc có mục đã hoàn tất. Hãy tải lại trước khi tối ưu."
+        : "Hồ sơ đã thay đổi hoặc chưa sẵn sàng để lập lịch.";
+    }
     if (error.kind === "unavailable") return "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.";
-    return error.message;
+    if (error.kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.";
+    if (error.kind === "validation_error") return "Hồ sơ chuyến đi chưa đủ thông tin để lập lịch.";
+    return isReplan ? "Không thể tối ưu lại lịch trình. Hãy thử lại." : "Không thể tạo lịch trình. Hãy thử lại.";
   }
-  return "Không thể tạo lịch trình.";
+  return isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.";
 }
 
 function formatElapsed(seconds: number): string {
@@ -68,9 +81,14 @@ function stepStatusLabel(status: ItineraryRunStepStatus["status"]): string {
   }
 }
 
-export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props) {
+export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const { tripApi } = useAuth();
+  const mode = route?.params?.mode ?? "create";
+  const isReplan = mode === "replan";
+  const paramTripId = route?.params?.tripId;
+  const replanRequest = route?.params?.replanRequest;
+
   const [error, setError] = useState<PlanError | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [runStatus, setRunStatus] = useState<ItineraryRunStatusResponse | null>(null);
@@ -81,8 +99,9 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
   const activeRunId = useRef<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trip = draft.trip;
+  const activeTripId = paramTripId ?? trip?.trip_id;
 
-  const destinationId = draft.destination?.destination_id || "da-lat";
+  const destinationId = draft.destination?.destination_id || trip?.destination_id || "da-lat";
   const destinationName =
     draft.destination?.name_vi || (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
 
@@ -111,21 +130,25 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
   );
 
   const generate = useCallback(async () => {
-    if (!trip) return;
+    if (!activeTripId) return;
     setError(null);
     setElapsed(0);
     setRunStatus(null);
     cancelled.current = false;
     activeRunId.current = null;
     clearPollTimer();
-    updateDraft({ planningTripId: trip.trip_id });
+    updateDraft({ planningTripId: activeTripId });
 
-    const startRun = tripApi.startItineraryRun;
     const getRunStatus = tripApi.getItineraryRunStatus;
+    const canStartRun = isReplan
+      ? Boolean(tripApi.startReplanRun && replanRequest && getRunStatus)
+      : Boolean(tripApi.startItineraryRun && trip && getRunStatus);
 
-    if (startRun && getRunStatus) {
+    if (canStartRun && getRunStatus) {
       try {
-        let currentRun = await startRun(trip.trip_id, trip.version);
+        let currentRun = isReplan
+          ? await tripApi.startReplanRun!(activeTripId, replanRequest!)
+          : await tripApi.startItineraryRun!(activeTripId, trip!.version);
         if (!mounted.current || cancelled.current) return;
         activeRunId.current = currentRun.run_id;
         setRunStatus(currentRun);
@@ -133,9 +156,28 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
         while (currentRun.status === "running") {
           await sleepPollInterval();
           if (!mounted.current || cancelled.current) return;
-          currentRun = await getRunStatus(trip.trip_id, currentRun.run_id);
+          currentRun = await getRunStatus(activeTripId, currentRun.run_id);
           if (!mounted.current || cancelled.current) return;
           setRunStatus(currentRun);
+        }
+
+        if (currentRun.status === "needs_clarification") {
+          const questions = currentRun.clarification_questions ?? [];
+          updateDraft({
+            planningTripId: null,
+            trip: trip
+              ? {
+                  ...trip,
+                  status: "clarifying",
+                  profile: { ...trip.profile, route: "ask_user" },
+                  clarification_questions: questions
+                }
+              : trip
+          });
+          if (mounted.current && !cancelled.current) {
+            navigation.replace("TripSuggestions");
+          }
+          return;
         }
 
         if (currentRun.status === "completed") {
@@ -143,10 +185,13 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
           updateDraft({
             itinerary: nextItinerary,
             planningTripId: null,
-            trip: nextItinerary ? { ...trip, version: nextItinerary.version } : trip
+            trip:
+              trip && nextItinerary
+                ? { ...trip, version: nextItinerary.version }
+                : trip
           });
           if (mounted.current && !cancelled.current) {
-            navigation.replace("ItineraryResult", { tripId: trip.trip_id });
+            navigation.replace("ItineraryResult", { tripId: activeTripId });
           }
           return;
         }
@@ -154,7 +199,7 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
         if (currentRun.status === "failed") {
           updateDraft({ planningTripId: null });
           setError({
-            message: currentRun.error_detail || "Không thể tạo lịch trình.",
+            message: currentRun.error_detail || (isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình."),
             conflict: false
           });
           return;
@@ -167,7 +212,7 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
           return;
         }
         setError({
-          message: errorMessage(caught),
+          message: errorMessage(caught, isReplan),
           conflict: caught instanceof ApiClientError && caught.kind === "conflict"
         });
       }
@@ -177,28 +222,34 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
     const controller = new AbortController();
     inFlight.current = controller;
     try {
-      const itinerary = await tripApi.createItinerary(trip.trip_id, trip.version, controller.signal);
-      updateDraft({ itinerary, planningTripId: null, trip: { ...trip, version: itinerary.version } });
-      if (mounted.current) navigation.replace("ItineraryResult");
+      const itinerary = isReplan && tripApi.replanItinerary && replanRequest
+        ? await tripApi.replanItinerary(activeTripId, replanRequest, controller.signal)
+        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal);
+      updateDraft({
+        itinerary,
+        planningTripId: null,
+        trip: trip ? { ...trip, version: itinerary.version } : trip
+      });
+      if (mounted.current) navigation.replace("ItineraryResult", { tripId: activeTripId });
     } catch (caught) {
       updateDraft({ planningTripId: null });
       if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
       setError({
-        message: errorMessage(caught),
+        message: errorMessage(caught, isReplan),
         conflict: caught instanceof ApiClientError && caught.kind === "conflict"
       });
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
     }
-  }, [clearPollTimer, navigation, sleepPollInterval, trip, tripApi, updateDraft]);
+  }, [activeTripId, clearPollTimer, isReplan, navigation, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
 
   const cancelPlanning = () => {
     cancelled.current = true;
     clearPollTimer();
     inFlight.current?.abort();
     const runId = activeRunId.current;
-    if (trip && runId && tripApi.cancelItineraryRun) {
-      void tripApi.cancelItineraryRun(trip.trip_id, runId).catch(() => undefined);
+    if (activeTripId && runId && tripApi.cancelItineraryRun) {
+      void tripApi.cancelItineraryRun(activeTripId, runId).catch(() => undefined);
     }
     updateDraft({ planningTripId: null });
     navigation.goBack();
@@ -237,23 +288,27 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
   return (
     <AppScreen scroll={false}>
       <View style={styles.content}>
-        <Text style={styles.navTitle}>Đang tạo</Text>
+        <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
         {error ? (
           error.conflict ? (
             <RetryState
-              actionLabel="Tạo lại hồ sơ"
+              actionLabel={isReplan ? "Quay lại lịch trình" : "Tạo lại hồ sơ"}
               message={error.message}
               onRetry={() => {
+                if (isReplan) {
+                  navigation.goBack();
+                  return;
+                }
                 updateDraft({ trip: null, submittedRequest: null, itinerary: null });
                 navigation.navigate("TripBasic");
               }}
-              title="Chưa tạo được lịch trình"
+              title={isReplan ? "Chưa tối ưu được lịch trình" : "Chưa tạo được lịch trình"}
             />
           ) : (
             <RetryState
               message={error.message}
               onRetry={() => void generate()}
-              title="Chưa tạo được lịch trình"
+              title={isReplan ? "Chưa tối ưu được lịch trình" : "Chưa tạo được lịch trình"}
             />
           )
         ) : (
@@ -270,15 +325,20 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
             </View>
 
             <Text style={styles.title}>
-              AI đang xây dựng chuyến đi {destinationName} cho bạn
+              {isReplan
+                ? `AI đang tối ưu lại lịch trình ${destinationName}`
+                : `AI đang xây dựng chuyến đi ${destinationName} cho bạn`}
             </Text>
             <Text style={styles.subtitle}>
-              Planner đang chọn điểm đến, kiểm tra thời tiết, đường đi và giờ mở cửa. Có thể mất vài phút.
+              {isReplan
+                ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
+                : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa. Có thể mất vài phút."}
             </Text>
 
             <View style={styles.stageList}>
               {PLAN_GENERATING_STEP_LABELS.map(({ step, label }) => {
                 const status = stepStatusMap.get(step) ?? "pending";
+                const StepIcon = STEP_ICONS[step];
                 return (
                   <View key={step} style={styles.stageRow} testID={`generating-step-${step}`}>
                     {status === "completed" ? (
@@ -288,7 +348,7 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
                     ) : status === "running" ? (
                       <ActivityIndicator color={tokens.color.primary} size="small" />
                     ) : (
-                      <View style={styles.stageDot} />
+                      <StepIcon color={tokens.color.muted} size={16} />
                     )}
                     <Text
                       style={[
@@ -307,15 +367,20 @@ export function PlanGeneratingScreen({ navigation, pollIntervalMs = 750 }: Props
             </View>
 
             <View style={styles.destinationCard}>
-              <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
+              <View style={styles.tipHeader}><Lightbulb color={tokens.color.warningText} size={18} /><Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text></View>
               <Text style={styles.destinationTip}>{destinationTip}</Text>
             </View>
           </>
         )}
 
         <View style={styles.action}>
-          <AppButton label="Quay lại hồ sơ" onPress={() => navigation.goBack()} variant="outline" />
-          {error ? null : <AppButton label="Hủy" onPress={cancelPlanning} variant="soft" />}
+          <AppButton
+            icon={ArrowLeft}
+            label={isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"}
+            onPress={() => navigation.goBack()}
+            variant="outline"
+          />
+          {error ? null : <AppButton icon={X} label="Hủy" onPress={cancelPlanning} variant="soft" />}
         </View>
       </View>
     </AppScreen>

@@ -243,11 +243,19 @@ Ngày 14/11/2026 nhóm chốt cấu trúc một rule trong `ticket_prices` của
 
 `DestinationRegistry` lấy `ticket_price_vnd` từ cùng rule người lớn ở mục 1, nên tool `search_poi`/`get_poi` và planner nhìn thấy cùng một giá.
 
-## D-25 — Booking giả lập dùng trip state bền vững
+## D-25 — Cẩm nang trung tâm và trợ lý theo chuyến đi
 
-Ngày 17/11/2026 nhóm duyệt lưu hold, kết quả idempotency và tổng chi đã duyệt trong `trip_states.state_json`; `approval_records` tiếp tục là nguồn xác thực token một lần. Mọi thao tác ghi booking khóa hàng trip và cập nhật state cùng approval trong một giao dịch PostgreSQL, nên restart hoặc nhiều worker không làm mất hold/booking/retry. Không thêm bảng hoặc migration.
+Ngày 18/11/2026 nhóm chốt mở rộng bounded scope cho demo UI/UX:
 
-Tổng chi dự kiến bằng `itinerary.validation.summary.total_cost_vnd` cộng giá các booking `confirmed`; giá lưu trú mock chưa nằm trong itinerary. `actual_spend_vnd` là chi tiêu thực tế độc lập, confirm/cancel booking không sửa trường này. Khi cấp approval confirm, client phải gửi tổng chi đã hiển thị; server kiểm tra và lưu tổng này, rồi so lại trước khi tiêu thụ approval. Giá đổi yêu cầu `POST /api/trips/{trip_id}/booking/refresh-hold`, xem báo giá/chính sách/tổng mới và cấp approval mới. Approval còn pending từ trước bản sửa này không có snapshot tổng chi nên phải cấp lại; kết quả retry của giao dịch cũ chưa từng lưu không thể khôi phục chính xác.
+1. Mobile có năm tab độc lập theo thứ tự `Khám phá | Hội thoại | Cẩm nang | Kế hoạch | Hồ sơ`; `Cẩm nang` là tab trung tâm sau đăng nhập, không nằm trong Explore stack và không cần tạo trip.
+2. FastAPI thêm Guide API đọc-only cho dữ liệu từ `DestinationRegistry`, POI catalog và corpus Markdown đã được `rag_corpus` kiểm tra. API chỉ trả DTO cấu trúc gồm nội dung đã duyệt, nguồn/giấy phép, ngôn ngữ, POI và ảnh đã xác minh; mobile không đọc YAML/Markdown trực tiếp.
+3. `agent_sessions.trip_id` được thêm nullable để giữ session cũ tương thích. Session mới của Trip Assistant phải lọc theo `user_id` từ JWT, `trip_id` và `destination_id`; backend trả lời qua runtime/LangGraph hiện có, không cho assistant tự ghi itinerary, booking hoặc memory.
+4. Các năng lực incident/resume, memory/consent, privacy toggle và trace viewer vẫn deferred; UI của chúng phải là Demo/Ẩn và không được giả làm API thật.
+5. Booking giả lập đã có API `POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}` thuộc PS2.3.5; không còn deferred ở backend. Tích hợp giao diện mobile thuộc PS2.3.6–PS2.3.7, nên UI hiện chưa kết nối vẫn phải Demo/Ẩn. Không thực hiện booking OTA hoặc thanh toán thật.
+
+Hold, booking, kết quả idempotency và tổng chi đã duyệt được lưu trong `trip_states.state_json`; `approval_records` xác thực token ngắn hạn, một lần. Mọi ghi booking khóa hàng trip và cập nhật state cùng approval trong một giao dịch PostgreSQL, không thêm bảng hoặc migration. Tổng chi bằng `itinerary.validation.summary.total_cost_vnd` cộng booking `confirmed` và hold đang xét; confirm/cancel không sửa `actual_spend_vnd`. Approval confirm bắt buộc gắn với giá và tổng chi client đã hiển thị; giá hoặc tổng chi đổi phải duyệt lại. Approval cũ thiếu snapshot tổng chi phải cấp lại; kết quả retry cũ chưa từng lưu không thể khôi phục chính xác.
+
+Hệ quả: mọi backend contract mới phải có DTO, route/service, migration nếu cần, test isolation, OpenAPI và generated mobile client trước khi UI tiêu thụ.
 
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 

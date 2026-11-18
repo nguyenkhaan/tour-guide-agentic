@@ -3,7 +3,18 @@
 > **Mã công việc**: `PS2.3.5` (GitHub Issue #55)  
 > **Người thực hiện**: Backend Team (`nguyenkhaan`)  
 > **Thời điểm review**: 13-11-2026  
-> **Trạng thái**: ✅ **Hoàn tất (Đạt 100%)** — Đã sửa lỗi test, lint, đồng bộ OpenAPI contract và CI pipeline.
+> **Cập nhật 18/11/2026**: Backend mock booking đã có API theo D-25; tích hợp mobile thuộc PS2.3.6–PS2.3.7. Báo cáo ngày 13/11 bên dưới là lịch sử review, không phải bằng chứng CI hiện tại.
+
+## Đối chiếu và sửa lỗi ngày 18/11/2026
+
+- Hold, booking và kết quả retry hiện lưu bền vững trong `trip_states.state_json`; `approval_records` giữ quyền duyệt một lần. Gateway chỉ cung cấp dữ liệu giá giả lập cho luồng API.
+- Đã tái hiện lỗi `HTTPException` thoát khỏi booking tool, khiến registry không ghi trace lỗi. Sau sửa, cả bốn tool chuyển lỗi service thành `ToolError` đã che detail; registry ghi code/source theo contract hiện có. Test hồi quy bao phủ bốn tool và bảy mã HTTP, kèm test trace lỗi không chứa detail.
+- CI bổ sung `tests.test_booking_state` cùng `tests.test_booking_tools`, bảo vệ cách tính tổng chi và phục hồi kết quả retry.
+- Kiểm tra offline cho booking tools/state/registry/trace: 40 test pass. Không suy ra toàn bộ CI xanh: lượt kiểm tra backend đầy đủ trước đó có 9 failure và 23 error, chưa xác định nguyên nhân từng lỗi trong thay đổi này.
+- Chạy lại 13 integration test booking trên schema `integration_test`: 13 pass, không skip. Ruff format/lint, mypy và kiểm tra OpenAPI/generated types đều pass.
+- D-25, product spec, contract và tài liệu UI thống nhất rằng API booking đã tồn tại; UI chưa tích hợp vẫn Demo/Ẩn.
+
+## Lịch sử review ngày 13/11/2026
 
 ---
 

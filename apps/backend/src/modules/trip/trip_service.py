@@ -1,3 +1,6 @@
+import base64
+import binascii
+import json
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
@@ -76,6 +79,38 @@ def _owned_active_trip(user_id: str, trip_id: uuid.UUID) -> tuple[ColumnElement[
     )
 
 
+def encode_trip_cursor(updated_at: datetime, trip_id: uuid.UUID) -> str:
+    ts = updated_at if updated_at.tzinfo is not None else updated_at.replace(tzinfo=UTC)
+    raw = json.dumps(
+        {"k": "trips", "ts": ts.astimezone(UTC).isoformat(), "id": str(trip_id)},
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def decode_trip_cursor(token: str) -> tuple[datetime, uuid.UUID]:
+    invalid = HTTPException(status_code=422, detail="Invalid pagination cursor")
+    if not token or not token.isascii() or len(token) > 512 or len(token) % 4 == 1:
+        raise invalid
+    padded = token + ("=" * ((4 - (len(token) % 4)) % 4))
+    try:
+        payload = json.loads(
+            base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
+        )
+        if not isinstance(payload, dict) or payload.get("k") != "trips":
+            raise ValueError("Cursor kind mismatch")
+        ts_raw, id_raw = payload.get("ts"), payload.get("id")
+        if not isinstance(ts_raw, str) or not isinstance(id_raw, str):
+            raise ValueError("Missing cursor fields")
+        parsed_ts = datetime.fromisoformat(ts_raw)
+        if parsed_ts.tzinfo is None:
+            raise ValueError("Cursor timestamp must include timezone")
+        return parsed_ts.astimezone(UTC), uuid.UUID(id_raw)
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        raise invalid from None
+
+
 class TripService:
     """Owner-scoped persistence for trip state and its child records.
 
@@ -145,7 +180,12 @@ class TripService:
         return trip
 
     async def confirm_itinerary(
-        self, user_id: str, trip_id: uuid.UUID, *, expected_version: int
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        *,
+        expected_version: int,
+        acknowledge_high_findings: bool = False,
     ) -> TripStateModel:
         """Atomically promote a valid planner draft to the confirmed trip state."""
         trip = await self.get_trip(user_id, trip_id)
@@ -176,7 +216,30 @@ class TripService:
                 status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Itinerary draft is invalid",
             )
-        confirmed_state = state.model_copy(update={"itinerary_confirmation": "confirmed"})
+        from src.api.dtos.review import ReviewReportResponse
+
+        try:
+            reports = tuple(
+                ReviewReportResponse.model_validate(item) for item in state.review_reports
+            )
+        except ValueError:
+            await self._session.rollback()
+            raise HTTPException(409, "Trip review state is invalid") from None
+        has_high = any(
+            finding.severity == "high" for report in reports for finding in report.findings
+        )
+        if has_high and not acknowledge_high_findings:
+            await self._session.rollback()
+            raise HTTPException(409, "High review findings require explicit acknowledgement")
+        itinerary_state = dict(state.itinerary)
+        if has_high:
+            itinerary_state["review_acknowledgement"] = {
+                "state_version": expected_version,
+                "review_round": state.review_round,
+            }
+        confirmed_state = state.model_copy(
+            update={"itinerary_confirmation": "confirmed", "itinerary": itinerary_state}
+        )
         return await self.update_trip_state(
             user_id,
             trip_id,
@@ -289,8 +352,20 @@ class TripService:
 
         trace = TraceRecorder(context, buffer)
         started = perf_counter()
+        note_only_update = body.kind == "note" or (
+            body.kind == "update_slot"
+            and body.poi_id is None
+            and body.start_time is None
+            and body.end_time is None
+        )
+        requires_validation = not note_only_update
         try:
-            if body.kind == "note":
+            if body.kind == "note" or (
+                body.kind == "update_slot"
+                and body.poi_id is None
+                and body.start_time is None
+                and body.end_time is None
+            ):
                 slots[slot_index] = slots[slot_index].model_copy(update={"note": body.note})
             else:
                 resources = get_planner_resources()
@@ -298,6 +373,27 @@ class TripService:
                 async def read(name: str, arguments: dict[str, Any]) -> Any:
                     return await resources.tools.invoke(
                         name, arguments, context=context, trace=trace, node="edit_itinerary"
+                    )
+
+                async def apply_poi_fields(slot_obj: SlotDTO, poi_id: str) -> SlotDTO:
+                    poi = await read("get_poi", {"poi_id": poi_id})
+                    quote = (
+                        quote_ticket_price(poi, state.profile.travelers)
+                        if state.profile and state.profile.travelers
+                        else None
+                    )
+                    known_price = quote is not None and quote.status == "verified"
+                    return slot_obj.model_copy(
+                        update={
+                            "poi_id": poi.poi_id,
+                            "poi_name": poi.name_vi,
+                            "cost_vnd": quote.total_vnd if quote else None,
+                            "cost_source": "poi_catalog" if known_price else None,
+                            "price_status": "verified" if known_price else "unverified",
+                            "opening_hours": poi.opening_hours,
+                            "opening_hours_status": poi.opening_hours_status,
+                            "is_outdoor": bool(set(poi.tags) & OUTDOOR_TAGS),
+                        }
                     )
 
                 async def recompute_leg(index: int) -> None:
@@ -345,28 +441,28 @@ class TripService:
                         update={"start_time": body.start_time, "end_time": body.end_time}
                     )
                 elif body.kind == "replace_poi":
-                    poi = await read("get_poi", {"poi_id": body.poi_id})
-                    quote = (
-                        quote_ticket_price(poi, state.profile.travelers)
-                        if state.profile and state.profile.travelers
-                        else None
-                    )
-                    known_price = quote is not None and quote.status == "verified"
-                    slots[slot_index] = slots[slot_index].model_copy(
-                        update={
-                            "poi_id": poi.poi_id,
-                            "poi_name": poi.name_vi,
-                            "cost_vnd": quote.total_vnd if quote else None,
-                            "cost_source": "poi_catalog" if known_price else None,
-                            "price_status": "verified" if known_price else "unverified",
-                            "opening_hours": poi.opening_hours,
-                            "opening_hours_status": poi.opening_hours_status,
-                            "is_outdoor": bool(set(poi.tags) & OUTDOOR_TAGS),
-                        }
-                    )
+                    slots[slot_index] = await apply_poi_fields(slots[slot_index], body.poi_id)
                     for index in (slot_index, slot_index + 1):
                         if index > 0:
                             await recompute_leg(index)
+                elif body.kind == "update_slot":
+                    updated_slot = slots[slot_index]
+                    if body.poi_id is not None:
+                        updated_slot = await apply_poi_fields(updated_slot, body.poi_id)
+                    time_updates: dict[str, Any] = {}
+                    if body.start_time is not None:
+                        time_updates["start_time"] = body.start_time
+                    if body.end_time is not None:
+                        time_updates["end_time"] = body.end_time
+                    if "note" in body.model_fields_set:
+                        time_updates["note"] = body.note
+                    if time_updates:
+                        updated_slot = updated_slot.model_copy(update=time_updates)
+                    slots[slot_index] = updated_slot
+                    if body.poi_id is not None:
+                        for index in (slot_index, slot_index + 1):
+                            if index > 0:
+                                await recompute_leg(index)
                 elif body.kind == "add_slot":
                     poi = await read("get_poi", {"poi_id": body.poi_id})
                     quote = (
@@ -424,7 +520,7 @@ class TripService:
                     )
             days[day_index] = days[day_index].model_copy(update={"slots": tuple(slots)})
             candidate = itinerary.model_copy(update={"days": tuple(days)})
-            if body.kind != "note":
+            if requires_validation:
                 validation = ItineraryValidator(
                     restrictions=list(_restrictions(resources.destinations, destination_id)),
                     weather_forecasts=weather,
@@ -453,7 +549,7 @@ class TripService:
             raise HTTPException(
                 404 if error.code == "not_found" else 503, "Itinerary edit facts are unavailable"
             ) from None
-        if body.kind != "note" and validation.status == "invalid":
+        if requires_validation and validation.status == "invalid":
             await self._write_edit_trace(events, user_id)
             return PatchItineraryResponse(
                 candidate=candidate, validation=validation, applied=False, version=version
@@ -463,7 +559,7 @@ class TripService:
             "itinerary": candidate.model_dump(mode="json"),
             "validation": validation.model_dump(mode="json"),
         }
-        if body.kind != "note":
+        if requires_validation:
             stored_itinerary["weather_status"] = {
                 day.date.isoformat(): ("available" if day.date in weather else "unavailable")
                 for day in candidate.days
@@ -490,8 +586,14 @@ class TripService:
         await self._session.commit()
 
     async def list_trips(
-        self, user_id: str, *, limit: int, destination_id: str | None = None
-    ) -> Sequence[TripStateModel]:
+        self,
+        user_id: str,
+        *,
+        limit: int,
+        destination_id: str | None = None,
+        cursor: str | None = None,
+    ) -> tuple[Sequence[TripStateModel], str | None]:
+        """Newest-updated first, keyset-paginated so later pages stay stable while scrolling."""
         _ensure_supported_destination(destination_id)
         conditions = [
             TripStateModel.user_id == user_id,
@@ -500,14 +602,27 @@ class TripService:
         ]
         if destination_id is not None:
             conditions.append(TripStateModel.destination_id == destination_id)
+        if cursor is not None:
+            cursor_ts, cursor_id = decode_trip_cursor(cursor)
+            conditions.append(
+                or_(
+                    TripStateModel.updated_at < cursor_ts,
+                    (TripStateModel.updated_at == cursor_ts) & (TripStateModel.trip_id > cursor_id),
+                )
+            )
         result = await self._session.scalars(
             select(TripStateModel)
             .where(*conditions)
             .order_by(TripStateModel.updated_at.desc(), TripStateModel.trip_id)
-            .limit(limit)
+            .limit(limit + 1)
             .execution_options(**FRESH_ROWS)
         )
-        return result.all()
+        rows = result.all()
+        page = rows[:limit]
+        next_cursor = (
+            encode_trip_cursor(page[-1].updated_at, page[-1].trip_id) if len(rows) > limit else None
+        )
+        return page, next_cursor
 
     async def update_trip_state(
         self,

@@ -1,6 +1,19 @@
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 
 describe("TourGuideApi auth requests", () => {
+  it("only acknowledges high findings when the caller explicitly requests it", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(
+      JSON.stringify({ trip_id: "synthetic-trip" }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    ));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    await api.confirmItinerary!("synthetic-trip", 4);
+    await expect((fetchSpy.mock.calls[0][0] as Request).json()).resolves.toEqual({ expected_version: 4, acknowledge_high_findings: false });
+    await api.confirmItinerary!("synthetic-trip", 4, true);
+    await expect((fetchSpy.mock.calls[1][0] as Request).json()).resolves.toEqual({
+      expected_version: 4, acknowledge_high_findings: true
+    });
+  });
   it("maps intake timeout without replaying the write", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockImplementation((input) => new Promise((_resolve, reject) => {
       (input as Request).signal.addEventListener("abort", () => reject(new DOMException("Synthetic timeout", "AbortError")));
@@ -289,6 +302,321 @@ describe("TourGuideApi trip requests", () => {
     const request = fetchSpy.mock.calls[0][0] as Request;
     expect(request.url).toBe("http://127.0.0.1:4000/api/trips");
     expect(request.method).toBe("GET");
+  });
+
+  it("listTrips passes destination_id and limit query parameters when provided", async () => {
+    const mockList = { items: [] };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockList), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.listTrips({ destination_id: "nha-trang", limit: 10 })).resolves.toEqual(mockList);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    const parsedUrl = new URL(request.url);
+    expect(`${parsedUrl.origin}${parsedUrl.pathname}`).toBe("http://127.0.0.1:4000/api/trips");
+    expect(parsedUrl.searchParams.get("destination_id")).toBe("nha-trang");
+    expect(parsedUrl.searchParams.get("limit")).toBe("10");
+    expect(request.method).toBe("GET");
+  });
+
+  it("patchItinerary supports add_slot and remove_slot discriminated variants", async () => {
+    const payload = {
+      applied: true,
+      candidate: { destination_id: "da-lat", days: [] },
+      validation: {
+        is_valid: true,
+        status: "valid",
+        violations: [],
+        summary: {
+          total_cost_vnd: 0,
+          has_incomplete_budget: false,
+          total_activity_minutes: {},
+          total_walking_distance_m: {},
+          unverified_walking_legs: 0
+        }
+      },
+      version: 5
+    };
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.patchItinerary?.("t-1", {
+      kind: "add_slot",
+      expected_version: 4,
+      day_number: 1,
+      poi_id: "da-lat:poi:002",
+      start_time: "14:00",
+      end_time: "15:30",
+      note: "Chiều tham quan"
+    });
+    await api.patchItinerary?.("t-1", {
+      kind: "remove_slot",
+      expected_version: 5,
+      slot_id: "d1-s2"
+    });
+
+    const addReq = fetchSpy.mock.calls[0][0] as Request;
+    expect(addReq.method).toBe("PATCH");
+    await expect(addReq.json()).resolves.toEqual({
+      kind: "add_slot",
+      expected_version: 4,
+      day_number: 1,
+      poi_id: "da-lat:poi:002",
+      start_time: "14:00",
+      end_time: "15:30",
+      note: "Chiều tham quan"
+    });
+
+    const removeReq = fetchSpy.mock.calls[1][0] as Request;
+    expect(removeReq.method).toBe("PATCH");
+    await expect(removeReq.json()).resolves.toEqual({
+      kind: "remove_slot",
+      expected_version: 5,
+      slot_id: "d1-s2"
+    });
+  });
+
+  it("updateCompletedSlots posts to /api/trips/{trip_id}/completed-slots", async () => {
+    const responseBody = {
+      trip_id: "t-1",
+      version: 6,
+      completed_slot_ids: ["d1-s1"]
+    };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.updateCompletedSlots?.("t-1", {
+        expected_version: 5,
+        slot_id: "d1-s1",
+        completed: true
+      })
+    ).resolves.toEqual(responseBody);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/completed-slots");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({
+      expected_version: 5,
+      slot_id: "d1-s1",
+      completed: true
+    });
+  });
+
+  it("patchItinerary supports replace_poi and reschedule discriminated variants", async () => {
+    const payload = {
+      applied: true,
+      candidate: { destination_id: "da-lat", days: [] },
+      validation: {
+        is_valid: true,
+        status: "valid",
+        violations: [],
+        summary: {
+          total_cost_vnd: 0,
+          has_incomplete_budget: false,
+          total_activity_minutes: {},
+          total_walking_distance_m: {},
+          unverified_walking_legs: 0
+        }
+      },
+      version: 7
+    };
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), { headers: { "content-type": "application/json" }, status: 200 })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.patchItinerary?.("t-1", {
+      kind: "replace_poi",
+      expected_version: 6,
+      slot_id: "d1-s1",
+      poi_id: "da-lat:poi:005"
+    });
+    await api.patchItinerary?.("t-1", {
+      kind: "reschedule",
+      expected_version: 7,
+      slot_id: "d1-s1",
+      start_time: "09:00",
+      end_time: "11:00"
+    });
+
+    const replaceReq = fetchSpy.mock.calls[0][0] as Request;
+    expect(replaceReq.method).toBe("PATCH");
+    await expect(replaceReq.json()).resolves.toEqual({
+      kind: "replace_poi",
+      expected_version: 6,
+      slot_id: "d1-s1",
+      poi_id: "da-lat:poi:005"
+    });
+
+    const rescheduleReq = fetchSpy.mock.calls[1][0] as Request;
+    expect(rescheduleReq.method).toBe("PATCH");
+    await expect(rescheduleReq.json()).resolves.toEqual({
+      kind: "reschedule",
+      expected_version: 7,
+      slot_id: "d1-s1",
+      start_time: "09:00",
+      end_time: "11:00"
+    });
+  });
+
+  it("replanItinerary forwards target_days and POI constraint arrays without user_id", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ trip_id: "t-1", status: "draft", version: 8 }), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.replanItinerary?.("t-1", {
+      expected_version: 7,
+      target_days: [2],
+      must_include_poi_ids: ["da-lat:poi:005"],
+      must_exclude_poi_ids: ["da-lat:poi:002"],
+      preferences: ["indoor"]
+    });
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary/replan");
+    expect(request.method).toBe("POST");
+    const sentBody = await request.json();
+    expect(sentBody).toEqual({
+      expected_version: 7,
+      target_days: [2],
+      must_include_poi_ids: ["da-lat:poi:005"],
+      must_exclude_poi_ids: ["da-lat:poi:002"],
+      preferences: ["indoor"]
+    });
+    expect(JSON.stringify(sentBody)).not.toContain("user_id");
+  });
+
+  it("confirmItinerary posts expected_version to /api/trips/{trip_id}/itinerary/confirm", async () => {
+    const confirmedTrip = { trip_id: "t-1", version: 8, itinerary_confirmation: "confirmed" };
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(confirmedTrip), {
+        headers: { "content-type": "application/json" },
+        status: 200
+      })
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(api.confirmItinerary?.("t-1", 7)).resolves.toEqual(confirmedTrip);
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://127.0.0.1:4000/api/trips/t-1/itinerary/confirm");
+    expect(request.method).toBe("POST");
+    await expect(request.json()).resolves.toEqual({ expected_version: 7, acknowledge_high_findings: false });
+  });
+
+  it("updateCompletedSlots maps 409 conflict and 401 unauthorized cleanly", async () => {
+    jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Trip version conflict" }), {
+          headers: { "content-type": "application/json" },
+          status: 409
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Authentication required" }), {
+          headers: { "content-type": "application/json" },
+          status: 401
+        })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await expect(
+      api.updateCompletedSlots?.("t-1", { expected_version: 1, slot_id: "d1-s1", completed: true })
+    ).rejects.toMatchObject({ kind: "conflict", status: 409 });
+
+    await expect(
+      api.updateCompletedSlots?.("t-1", { expected_version: 1, slot_id: "d1-s1", completed: true })
+    ).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+  });
+});
+
+describe("TourGuideApi guide and trip assistant requests", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("lists and opens Guide entries through the generated paths", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({ destination_id: "da-lat", items: [] }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await api.listGuideEntries?.("da-lat", { language: "vi", query: "chợ", limit: 10 });
+    const listRequest = fetchSpy.mock.calls[0][0] as Request;
+    expect(new URL(listRequest.url).pathname).toBe("/api/destinations/da-lat/guide");
+    expect(new URL(listRequest.url).searchParams.get("language")).toBe("vi");
+    expect(new URL(listRequest.url).searchParams.get("query")).toBe("chợ");
+
+    await api.getGuideEntry?.("da-lat", "da-lat:doc:market:vi", "vi");
+    const detailRequest = fetchSpy.mock.calls[1][0] as Request;
+    expect(new URL(detailRequest.url).pathname).toBe(
+      "/api/destinations/da-lat/guide/da-lat%3Adoc%3Amarket%3Avi"
+    );
+    expect(new URL(detailRequest.url).searchParams.get("language")).toBe("vi");
+  });
+
+  it("creates and sends a trip assistant turn with persisted trip params", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          agent_session_id: "session-1",
+          trip_id: "trip-1",
+          destination_id: "da-lat",
+          status: "active",
+          created_at: "2026-11-18T00:00:00Z",
+          updated_at: "2026-11-18T00:00:00Z"
+        }),
+        { status: 201, headers: { "content-type": "application/json" } }
+      )
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.createTripAssistantSession?.("trip-1", { title: "Lịch trình" });
+    const createRequest = fetchSpy.mock.calls[0][0] as Request;
+    expect(createRequest.url).toBe("http://127.0.0.1:4000/api/trips/trip-1/assistant/sessions");
+    expect(createRequest.method).toBe("POST");
+    expect(createRequest.headers.get("authorization")).toBe("Bearer token");
+    await expect(createRequest.json()).resolves.toEqual({ title: "Lịch trình" });
+
+    await api.sendTripAssistantMessage?.("trip-1", "session-1", {
+      content: "Mưa thì đi đâu?",
+      language: "vi"
+    });
+    const messageRequest = fetchSpy.mock.calls[1][0] as Request;
+    expect(messageRequest.url).toBe(
+      "http://127.0.0.1:4000/api/trips/trip-1/assistant/sessions/session-1/messages"
+    );
+    expect(messageRequest.method).toBe("POST");
+    await expect(messageRequest.json()).resolves.toEqual({ content: "Mưa thì đi đâu?", language: "vi" });
   });
 });
 

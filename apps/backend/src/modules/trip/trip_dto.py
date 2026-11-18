@@ -37,6 +37,7 @@ class ConfirmItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     expected_version: int = Field(ge=1, strict=True)
+    acknowledge_high_findings: bool = Field(default=False, strict=True)
 
 
 class ItineraryEditBase(BaseModel):
@@ -93,12 +94,28 @@ class RemoveSlotItineraryRequest(ItineraryEditBase):
     kind: Literal["remove_slot"]
 
 
+class UpdateSlotItineraryRequest(ItineraryEditBase):
+    kind: Literal["update_slot"]
+    poi_id: str | None = Field(default=None, min_length=1, max_length=100)
+    start_time: time | None = None
+    end_time: time | None = None
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def require_local_time(cls, value: time | None) -> time | None:
+        if value is not None and value.tzinfo is not None:
+            raise ValueError("Use local destination time without a timezone")
+        return value
+
+
 PatchItineraryRequest = Annotated[
     NoteItineraryRequest
     | ReplacePoiItineraryRequest
     | RescheduleItineraryRequest
     | AddSlotItineraryRequest
-    | RemoveSlotItineraryRequest,
+    | RemoveSlotItineraryRequest
+    | UpdateSlotItineraryRequest,
     Field(discriminator="kind"),
 ]
 
@@ -334,6 +351,8 @@ class TripListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     items: list[TripResponse]
+    # Opaque keyset cursor for the next page; null when this is the last page.
+    next_cursor: str | None = None
 
 
 class TripAlertResponse(BaseModel):

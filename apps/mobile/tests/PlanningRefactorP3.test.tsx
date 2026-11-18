@@ -445,7 +445,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
 });
 
 describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () => {
-  it("opens map-layer-modal, disables unavailable live traffic, and selects satellite", () => {
+  it("opens map-layer-modal, hides unavailable live traffic on OSM, and selects satellite", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);
 
@@ -457,11 +457,8 @@ describe("Phase 3 AC 3: Compact Layer Modal & Near-Fullscreen Map Expand", () =>
     expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
     expect(screen.getByTestId("map-layer-option-standard")).toBeTruthy();
     expect(screen.getByTestId("map-layer-option-satellite")).toBeTruthy();
-    expect(screen.getByTestId("map-layer-option-traffic")).toBeTruthy();
+    expect(screen.queryByTestId("map-layer-option-traffic")).toBeNull();
 
-    fireEvent.press(screen.getByTestId("map-layer-option-traffic"));
-    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
-    expect(screen.getByText("Không khả dụng với bản đồ OpenStreetMap")).toBeTruthy();
     fireEvent.press(screen.getByTestId("map-layer-option-satellite"));
     expect(screen.queryByTestId("map-layer-modal")).toBeNull();
   });
@@ -603,6 +600,31 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
     }
   ];
 
+  it("shows labeled demo review results when the review API is unreachable", async () => {
+    renderItineraryScreen({
+      tripId: "trip-demo-1",
+      tripApi: createMockTripApi({
+        getTripReviews: jest.fn().mockRejectedValue(new ApiClientError("server", "boom", 500)),
+        getTripAlerts: jest.fn().mockResolvedValue({ items: [] }),
+        getTripSummary: jest.fn().mockResolvedValue(null)
+      })
+    });
+    expect(await screen.findByTestId("demo-banner")).toBeTruthy();
+    expect(screen.getByTestId("trip-review-summary")).toBeTruthy();
+    expect(screen.getByText("Kiểm tra an toàn")).toBeTruthy();
+  });
+
+  it("header Back returns to the plans list and a separate button edits the trip profile", () => {
+    const { navigation } = renderItineraryScreen({ tripId: "trip-nav-1" });
+
+    fireEvent.press(screen.getByTestId("itinerary-back-to-plans"));
+    expect(navigation.navigate).toHaveBeenCalledWith("PlansList");
+    expect(navigation.navigate).not.toHaveBeenCalledWith("TripProfileSummary");
+
+    fireEvent.press(screen.getByTestId("edit-trip-profile-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
+  });
+
   it("renders ViolationBanner collapsed by default and toggles violation-banner-list on press", () => {
     render(<ViolationBanner violations={sampleViolations} validationStatus="warning" />);
 
@@ -614,7 +636,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
 
     fireEvent.press(toggle);
     expect(screen.getByTestId("violation-banner-list")).toBeTruthy();
-    expect(screen.getByText("Điểm tham quan đóng cửa sau 17:00")).toBeTruthy();
+    // Raw backend message/suggestion are never rendered; the rule maps to Vietnamese copy.
+    expect(screen.queryByText("Điểm tham quan đóng cửa sau 17:00")).toBeNull();
+    expect(screen.getByText("Cần kiểm tra lại hoạt động này")).toBeTruthy();
 
     fireEvent.press(toggle);
     expect(screen.queryByTestId("violation-banner-list")).toBeNull();
@@ -672,7 +696,7 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       fireEvent.press(screen.getByTestId("delete-plan-button"));
       fireEvent.press(screen.getByTestId("delete-plan-confirm-btn"));
 
-      expect(await screen.findByText(errCase.message)).toBeTruthy();
+      expect(await screen.findByText("Không thể xóa kế hoạch. Vui lòng thử lại.")).toBeTruthy();
       expect(navigation.navigate).not.toHaveBeenCalledWith("PlansList");
       unmount();
     }
@@ -761,30 +785,21 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
     await waitFor(() => expect(listTrips).toHaveBeenCalledTimes(1));
     expect(navigation.addListener).toHaveBeenCalledWith("focus", expect.any(Function));
 
+    // A focus immediately after mount is deduplicated; a later focus refreshes the list.
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now + 5_000);
     await act(async () => {
       for (const cb of listeners.focus ?? []) {
         cb();
       }
     });
+    clock.mockRestore();
 
     await waitFor(() => expect(listTrips).toHaveBeenCalledTimes(2));
 
-    // Check hitSlop >= 8 on save-profile-default-toggle
+    // Pressing plans-create-btn routes directly to CreateTrip instead of opening a create modal
     fireEvent.press(await screen.findByTestId("plans-create-btn"));
-    const toggle = await screen.findByTestId("save-profile-default-toggle");
-    const rawHitSlop = toggle.props.hitSlop as
-      | number
-      | { top?: number; bottom?: number; left?: number; right?: number }
-      | undefined;
-    const minHitSlop =
-      typeof rawHitSlop === "number"
-        ? rawHitSlop
-        : Math.min(
-            rawHitSlop?.top ?? 0,
-            rawHitSlop?.bottom ?? 0,
-            rawHitSlop?.left ?? 0,
-            rawHitSlop?.right ?? 0
-          );
-    expect(minHitSlop).toBeGreaterThanOrEqual(8);
+    expect(screen.queryByTestId("plan-create-modal")).toBeNull();
+    expect(navigation.navigate).toHaveBeenCalledWith("CreateTrip");
   });
 });

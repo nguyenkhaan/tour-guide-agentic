@@ -15,7 +15,7 @@ from src.api.dtos.itinerary import (
 )
 
 MAX_PLANNER_ROUNDS = 4
-MAX_STOPS_PER_DAY = 6
+MAX_STOPS_PER_DAY = 8
 MAX_TRIP_DAYS = 5
 DAY_START = time(8, 0)
 DAY_END = time(21, 0)

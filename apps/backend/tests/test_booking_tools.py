@@ -3,8 +3,10 @@
 import unittest
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -274,6 +276,41 @@ class BookingToolSetTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ToolError) as raised:
             await tools["confirm_booking"].ainvoke({"hold_id": "hold:x", "idempotency_key": "k"})
         self.assertEqual(raised.exception.code, "approval_required")
+
+    async def test_service_http_errors_become_safe_tool_errors(self) -> None:
+        async def approval(action):
+            return uuid4()
+
+        operations = {
+            "search_availability": {},
+            "hold_booking": {"option_id": "option:x", "idempotency_key": "k"},
+            "confirm_booking": {"hold_id": "hold:x", "idempotency_key": "k"},
+            "cancel_booking": {"booking_id": "booking:x", "idempotency_key": "k"},
+        }
+        errors = {
+            401: "permission_denied",
+            403: "permission_denied",
+            404: "not_found",
+            409: "conflict",
+            422: "invalid_data",
+            500: "unavailable",
+            503: "unavailable",
+        }
+        for name, arguments in operations.items():
+            for status, code in errors.items():
+                with self.subTest(tool=name, status=status):
+                    service = _FakeBookingService()
+                    setattr(
+                        service,
+                        name,
+                        AsyncMock(side_effect=HTTPException(status, "synthetic private detail")),
+                    )
+                    tool = self._tools(service, approval)[name]
+                    with self.assertRaises(ToolError) as raised:
+                        await tool.ainvoke(arguments)
+                    self.assertEqual(raised.exception.code, code)
+                    self.assertEqual(raised.exception.source, "mock_booking")
+                    self.assertNotIn("synthetic private detail", str(raised.exception))
 
     async def test_search_and_hold_work(self) -> None:
         tools = self._tools()

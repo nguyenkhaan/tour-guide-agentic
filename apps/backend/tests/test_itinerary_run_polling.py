@@ -39,8 +39,10 @@ from src.agentic.workflows.planning.contract import (
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.api.dtos.itinerary import (
     CreateItineraryRequest,
+    DayPlanDTO,
     ItineraryDTO,
     ItineraryProgressEvent,
+    SlotDTO,
     ValidationResult,
     ValidationSummary,
 )
@@ -611,6 +613,310 @@ class AsyncItineraryRunsHttpAndOpenApiTests(unittest.TestCase):
         self.assertNotIn("user_id", run_schema["properties"])
         for prop in ("run_id", "trip_id", "destination_id", "status", "steps", "round"):
             self.assertIn(prop, run_schema["properties"])
+
+
+class AsyncReplanRunServiceTests(unittest.IsolatedAsyncioTestCase):
+    def _saved_replan_state(self, *, completed_slot_ids: list[str] | None = None) -> dict[str, Any]:
+        day1 = DayPlanDTO(
+            day_number=1,
+            date=START_DATE,
+            slots=(
+                SlotDTO(
+                    slot_id="d1-s1",
+                    poi_id="da-lat:poi:001",
+                    poi_name="Thác Datanla",
+                    destination_id="da-lat",
+                    start_time=time(8, 30),
+                    end_time=time(10, 0),
+                    cost_vnd=120_000,
+                    opening_hours="Mo-Su 07:30-17:00",
+                    price_status="verified",
+                ),
+            ),
+        )
+        day2 = DayPlanDTO(
+            day_number=2,
+            date=START_DATE + timedelta(days=1),
+            slots=(
+                SlotDTO(
+                    slot_id="d2-s1",
+                    poi_id="da-lat:poi:003",
+                    poi_name="Dinh III Bảo Đại",
+                    destination_id="da-lat",
+                    start_time=time(9, 0),
+                    end_time=time(10, 30),
+                    cost_vnd=30_000,
+                    opening_hours="Mo-Su 07:00-17:30",
+                    price_status="verified",
+                ),
+            ),
+        )
+        itinerary = ItineraryDTO(destination_id="da-lat", days=(day1, day2))
+        state: dict[str, Any] = {
+            "profile": _profile_dict("plan"),
+            "itinerary_confirmation": "confirmed",
+            "itinerary": {
+                "itinerary": itinerary.model_dump(mode="json"),
+                "validation": _planning_result(uuid4()).validation.model_dump(mode="json"),
+            },
+        }
+        if completed_slot_ids is not None:
+            state["completed_slot_ids"] = completed_slot_ids
+        return state
+
+    async def test_start_replan_run_tracks_progress_preserves_day1_and_saves_draft(self) -> None:
+        from src.modules.trip.trip_dto import ReplanItineraryRequest
+
+        log: list[str] = []
+        trips = FakeTripService(log, self._saved_replan_state(completed_slot_ids=["d1-s1"]))
+        service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
+        self.assertTrue(hasattr(service, "start_replan_run"), "start_replan_run is absent")
+
+        new_day2 = DayPlanDTO(
+            day_number=2,
+            date=START_DATE + timedelta(days=1),
+            slots=(
+                SlotDTO(
+                    slot_id="d2-s1-new",
+                    poi_id="da-lat:poi:002",
+                    poi_name="Ga Đà Lạt",
+                    destination_id="da-lat",
+                    start_time=time(9, 0),
+                    end_time=time(10, 30),
+                    cost_vnd=0,
+                    opening_hours="Mo-Su 07:30-17:00",
+                    price_status="verified",
+                ),
+            ),
+        )
+        planned_result = PlanningResult(
+            itinerary=ItineraryDTO(
+                trip_id=str(trips.row.trip_id),
+                destination_id="da-lat",
+                days=(
+                    DayPlanDTO(
+                        day_number=1,
+                        date=START_DATE,
+                        slots=(
+                            SlotDTO(
+                                slot_id="wrong-d1",
+                                poi_id="da-lat:poi:005",
+                                destination_id="da-lat",
+                                start_time=time(8, 0),
+                                end_time=time(9, 0),
+                            ),
+                        ),
+                    ),
+                    new_day2,
+                ),
+            ),
+            validation=_planning_result(trips.row.trip_id).validation,
+            planner_rounds=1,
+            weather_status={START_DATE: "available"},
+            skill_version="1.2.0",
+        )
+
+        class ControlledReplanPlanner:
+            async def plan(
+                self,
+                profile: TripProfile,
+                *,
+                trip_id: UUID,
+                feedback: Any = None,
+                progress_callback: Callable[[ItineraryProgressEvent], Awaitable[None] | None]
+                | None = None,
+                **kwargs: Any,
+            ) -> PlanningResult:
+                if progress_callback is not None:
+                    for stage, status in (
+                        ("gather_facts", "completed"),
+                        ("draft_itinerary", "completed"),
+                        ("enrich_slots", "completed"),
+                        ("validate_draft", "completed"),
+                    ):
+                        maybe = progress_callback(
+                            ItineraryProgressEvent(
+                                stage=stage,
+                                round=1,
+                                status=status,
+                                destination_id=profile.destination_id,
+                            )
+                        )
+                        if asyncio.iscoroutine(maybe):
+                            await maybe
+                return planned_result
+
+        review = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                )
+            )
+        )
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=ControlledReplanPlanner()),
+            patch(f"{SERVICE}.create_planning_review_agent", return_value=review),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_replan_run(  # type: ignore[attr-defined]
+                "user-a",
+                trips.row.trip_id,
+                ReplanItineraryRequest(
+                    expected_version=5,
+                    target_days=(2,),
+                    preferences=("indoor",),
+                ),
+            )
+            self.assertEqual(started.status, "running")
+
+            snapshot = started
+            for _ in range(40):
+                snapshot = await service.get_itinerary_run(
+                    "user-a", trips.row.trip_id, started.run_id
+                )
+                if snapshot.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+
+        self.assertEqual(snapshot.status, "completed")
+        assert snapshot.result is not None
+        self.assertEqual(snapshot.result.status, "draft")
+        self.assertEqual(snapshot.result.version, 6)
+        self.assertEqual(snapshot.result.itinerary.days[0].slots[0].slot_id, "d1-s1")
+        self.assertEqual(snapshot.result.itinerary.days[1].slots[0].poi_id, "da-lat:poi:002")
+        self.assertEqual(trips.update_calls[0]["state_json"]["itinerary_confirmation"], "draft")
+        review.coordinate.assert_awaited_once()
+
+    async def test_start_replan_run_rejects_stale_version_and_completed_slot_before_model(
+        self,
+    ) -> None:
+        from src.modules.trip.trip_dto import ReplanItineraryRequest
+
+        for completed, version in (([], 4), (["d1-s1"], 5)):
+            log: list[str] = []
+            trips = FakeTripService(
+                log, self._saved_replan_state(completed_slot_ids=completed or None)
+            )
+            service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
+            with (
+                patch(f"{SERVICE}.create_agent_runtime") as runtime,
+                self.assertRaises(HTTPException) as caught,
+            ):
+                await service.start_replan_run(  # type: ignore[attr-defined]
+                    "user-a",
+                    trips.row.trip_id,
+                    ReplanItineraryRequest(expected_version=version, preferences=("indoor",)),
+                )
+            self.assertEqual(caught.exception.status_code, 409)
+            runtime.assert_not_called()
+            self.assertEqual(trips.update_calls, [])
+
+    async def test_start_replan_run_enforces_owner_isolation_and_clean_cancellation(self) -> None:
+        from src.modules.trip.trip_dto import ReplanItineraryRequest
+
+        log: list[str] = []
+        trips = FakeTripService(log, self._saved_replan_state())
+        service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
+        started_event = asyncio.Event()
+
+        class HangingPlanner:
+            async def plan(self, *args: Any, **kwargs: Any) -> PlanningResult:
+                started_event.set()
+                await asyncio.sleep(10)
+                raise AssertionError("Cancelled replan run must not complete")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=HangingPlanner()),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_replan_run(  # type: ignore[attr-defined]
+                "user-a",
+                trips.row.trip_id,
+                ReplanItineraryRequest(expected_version=5, preferences=("indoor",)),
+            )
+            await asyncio.wait_for(started_event.wait(), timeout=2.0)
+
+            with self.assertRaises(HTTPException) as foreign_err:
+                await service.get_itinerary_run("user-b", trips.row.trip_id, started.run_id)
+            self.assertEqual(foreign_err.exception.status_code, 404)
+
+            cancelled = await service.cancel_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(cancelled.status, "cancelled")
+            self.assertEqual(trips.update_calls, [])
+
+
+class AsyncReplanRunsHttpAndOpenApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        use_synthetic_auth(self)
+        self.service = SimpleNamespace(
+            create_itinerary=AsyncMock(),
+            start_itinerary_run=AsyncMock(),
+            start_replan_run=AsyncMock(),
+            get_itinerary_run=AsyncMock(),
+            cancel_itinerary_run=AsyncMock(),
+        )
+        app.dependency_overrides[get_trip_planning_service] = lambda: self.service
+        self.addCleanup(app.dependency_overrides.pop, get_trip_planning_service, None)
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.trip_id = uuid4()
+        self.run_id = uuid4()
+
+    def test_replan_run_endpoint_requires_auth_rejects_extra_fields_and_returns_202(self) -> None:
+        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+
+        unauth = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/replan/runs",
+            json={"expected_version": 5, "preferences": ["indoor"]},
+        )
+        self.assertEqual(unauth.status_code, 401)
+        self.assertEqual(set(unauth.json()), {"path", "timestamp", "detail"})
+
+        spoof = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/replan/runs",
+            headers=bearer_headers("user-a"),
+            json={"expected_version": 5, "preferences": ["indoor"], "user_id": "user-b"},
+        )
+        self.assertEqual(spoof.status_code, 422)
+        self.service.start_replan_run.assert_not_called()
+
+        now = datetime.now(UTC)
+        payload = ItineraryRunStatusResponse(
+            run_id=self.run_id,
+            trip_id=self.trip_id,
+            destination_id="da-lat",
+            status="running",
+            current_step="gather_facts",
+            round=1,
+            steps=(
+                ItineraryRunStepStatus(
+                    step="gather_facts", status="running", round=1, updated_at=now
+                ),
+            ),
+            result=None,
+            error_detail=None,
+            updated_at=now,
+        )
+        self.service.start_replan_run.return_value = payload
+
+        ok = self.client.post(
+            f"/api/trips/{self.trip_id}/itinerary/replan/runs",
+            headers=bearer_headers("user-a"),
+            json={"expected_version": 5, "preferences": ["indoor"], "target_days": [2]},
+        )
+        self.assertEqual(ok.status_code, 202)
+        self.assertEqual(ok.json()["run_id"], str(self.run_id))
+        self.assertNotIn("user_id", ok.json())
+        self.assertEqual(self.service.start_replan_run.call_args.args[:2], ("user-a", self.trip_id))
+
+    def test_openapi_exposes_async_replan_run_endpoint(self) -> None:
+        schema = app.openapi()
+        self.assertIn("/api/trips/{trip_id}/itinerary/replan/runs", schema["paths"])
+        replan_op = schema["paths"]["/api/trips/{trip_id}/itinerary/replan/runs"]["post"]
+        self.assertTrue(replan_op["security"])
 
 
 if __name__ == "__main__":

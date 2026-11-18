@@ -257,6 +257,76 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
         self.assertEqual(anonymous.status_code, 401)
 
+    async def test_review_status_endpoint_returns_empty_or_persisted_owner_scoped_reports(
+        self,
+    ) -> None:
+        empty_trip = await self.planned_trip(self.user_a)
+        reviewed_trip = await self.planned_trip(self.user_a)
+        await self.service_call(
+            "update_trip_state",
+            self.user_a,
+            reviewed_trip.trip_id,
+            expected_version=1,
+            state_json={
+                "itinerary": {
+                    "destination_id": "da-lat",
+                    "days": [{"slots": [{"slot_id": "slot-1"}]}],
+                },
+                "review_round": 1,
+                "review_reports": [
+                    {
+                        "reviewer": "safety_reviewer",
+                        "verdict": "request_changes",
+                        "findings": [
+                            {
+                                "slot_ref": "slot-1",
+                                "severity": "high",
+                                "rule": "restricted_area",
+                                "message": "Active restriction.",
+                                "suggestion": "Choose another slot.",
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+        async with self.client() as client:
+            empty = await client.get(
+                f"/api/trips/{empty_trip.trip_id}/reviews", headers=self.bearer(self.user_a)
+            )
+            reviewed = await client.get(
+                f"/api/trips/{reviewed_trip.trip_id}/reviews", headers=self.bearer(self.user_a)
+            )
+            foreign = await client.get(
+                f"/api/trips/{reviewed_trip.trip_id}/reviews", headers=self.bearer(self.user_b)
+            )
+
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.json()["review_round"], 0)
+        self.assertEqual(
+            empty.json()["missing_reviewers"],
+            ["local_expert", "budget_checker", "safety_reviewer"],
+        )
+        self.assertEqual(reviewed.status_code, 200)
+        self.assertEqual(reviewed.json()["review_round"], 1)
+        self.assertEqual(reviewed.json()["reports"][0]["reviewer"], "safety_reviewer")
+        self.assertTrue(reviewed.json()["has_high_findings"])
+        self.assertNotIn("user_id", reviewed.text)
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
+
+    async def test_review_status_endpoint_rejects_trip_without_destination(self) -> None:
+        draft = await self.service_call("create_trip", self.user_a)
+
+        async with self.client() as client:
+            response = await client.get(
+                f"/api/trips/{draft.trip_id}/reviews", headers=self.bearer(self.user_a)
+            )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(set(response.json()), {"path", "timestamp", "detail"})
+
     # ------------------------------------------------------------------ approvals
 
     async def test_approval_is_idempotent_single_use_and_bound_to_price(self) -> None:

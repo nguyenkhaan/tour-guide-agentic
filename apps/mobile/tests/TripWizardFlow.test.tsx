@@ -6,7 +6,6 @@ import type { TripApi, TripProfileResponse } from "../src/api/client/tourGuideAp
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripBasicScreen } from "../src/features/trip/TripBasicScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
-import { TripPreferencesScreen } from "../src/features/trip/TripPreferencesScreen";
 import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
 import { TripSuggestionsScreen } from "../src/features/trip/TripSuggestionsScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
@@ -85,27 +84,27 @@ function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initia
 }
 
 describe("trip wizard wired to the intake API", () => {
-  it("routes a ready profile through TRIP-03 instead of skipping POI suggestions", async () => {
+  it("skips TripSuggestions and routes directly to PlanGenerating when route === 'plan' and questions are empty", async () => {
     const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue(ready) });
-    const navigation = renderScreen(TripPreferencesScreen, api);
-    fireEvent.press(screen.getByText("Tiếp tục: AI hỗ trợ"));
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripSuggestions"));
+    const navigation = renderScreen(TripBasicScreen, api);
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
   });
-  it("blocks continue until every child age is entered", () => {
+  it("blocks submit until every child age is entered", () => {
     renderScreen(TripBasicScreen, fakeTripApi(), { ...draft, children: 1, childAges: [null] });
-    const next = screen.getByRole("button", { name: "Tiếp theo: Sở thích" });
-    expect(next.props.accessibilityState.disabled).toBe(true);
+    const submitBtn = screen.getByRole("button", { name: "Tạo lịch trình với AI" });
+    expect(submitBtn.props.accessibilityState.disabled).toBe(true);
 
     fireEvent.changeText(screen.getByLabelText("Tuổi trẻ em 1"), "6");
 
-    expect(screen.getByRole("button", { name: "Tiếp theo: Sở thích" }).props.accessibilityState.disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Tạo lịch trình với AI" }).props.accessibilityState.disabled).toBe(false);
   });
 
   it("creates the trip profile and opens clarification when the agent asks", async () => {
     const tripApi = fakeTripApi();
-    const navigation = renderScreen(TripPreferencesScreen, tripApi);
+    const navigation = renderScreen(TripBasicScreen, tripApi);
 
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
 
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripSuggestions"));
     expect(tripApi.createTripProfile).toHaveBeenCalledWith(expect.objectContaining({ destination_id: "da-lat" }));
@@ -119,8 +118,7 @@ describe("trip wizard wired to the intake API", () => {
     fireEvent.changeText(screen.getByLabelText("Câu trả lời của bạn"), "5 triệu");
     fireEvent.press(screen.getByRole("button", { name: "Gửi câu trả lời" }));
 
-    await waitFor(() => expect(tripApi.createTripSuggestions).toHaveBeenCalledWith("trip-1", 2, expect.any(AbortSignal)));
-    expect(navigation.navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
     expect(tripApi.updateTripProfile).toHaveBeenCalledWith("trip-1", {
       destination_id: "da-lat",
       expected_version: 1,
@@ -142,11 +140,11 @@ describe("trip wizard wired to the intake API", () => {
 
   it("reuses the created trip when the wizard input is unchanged", async () => {
     const tripApi = fakeTripApi();
-    const navigation = renderScreen(TripPreferencesScreen, tripApi);
+    const navigation = renderScreen(TripBasicScreen, tripApi);
 
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(1));
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(2));
 
     expect(tripApi.createTripProfile).toHaveBeenCalledTimes(1);
@@ -155,12 +153,12 @@ describe("trip wizard wired to the intake API", () => {
 
   it("creates a new trip when the wizard input changed", async () => {
     const tripApi = fakeTripApi();
-    const navigation = renderScreen(TripPreferencesScreen, tripApi);
+    const navigation = renderScreen(TripBasicScreen, tripApi);
 
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(1));
-    fireEvent.changeText(screen.getByLabelText("Mô tả ngân sách"), "5 triệu");
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.changeText(screen.getByLabelText("Ngân sách dự kiến"), "5 triệu");
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
     await waitFor(() => expect(navigation.navigate).toHaveBeenCalledTimes(2));
 
     expect(tripApi.createTripProfile).toHaveBeenCalledTimes(2);
@@ -170,11 +168,11 @@ describe("trip wizard wired to the intake API", () => {
     const tripApi = fakeTripApi({
       createTripProfile: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Không thể kết nối máy chủ"))
     });
-    const navigation = renderScreen(TripPreferencesScreen, tripApi, { ...draft, budgetDescription: "8 triệu" });
+    const navigation = renderScreen(TripBasicScreen, tripApi, { ...draft, budgetDescription: "8 triệu" });
 
-    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục: AI hỗ trợ" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
 
-    expect(await screen.findByText("Không thể kết nối máy chủ")).toBeTruthy();
+    expect(await screen.findByText("Chưa gửi được hồ sơ chuyến đi. Hãy thử lại.")).toBeTruthy();
     expect(screen.getByDisplayValue("8 triệu")).toBeTruthy();
     expect(navigation.navigate).not.toHaveBeenCalled();
   });

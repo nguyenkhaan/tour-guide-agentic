@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
-from src.api.dtos.trip_profile import validate_non_blank
+from src.api.dtos.trip_profile import ClarificationQuestion, validate_non_blank
 from src.api.dtos.weather import DayWeatherDTO, DayWeatherStatus
 
 RuleSeverity = Literal["error", "warning"]
@@ -115,11 +115,15 @@ class ItineraryResponse(BaseModel):
     daily_weather: dict[date, DayWeatherDTO] = Field(default_factory=dict)
     itinerary: ItineraryDTO
     validation: ValidationResult
+    review_round: int = Field(default=0, ge=0, le=2)
+    review_complete: bool = False
+    requires_user_attention: bool = True
+    has_high_findings: bool = False
 
 
 RunStepName = Literal["gather_facts", "draft_itinerary", "enrich_slots", "validate_draft"]
 RunStepState = Literal["pending", "running", "completed", "failed"]
-ItineraryRunState = Literal["running", "completed", "failed", "cancelled"]
+ItineraryRunState = Literal["running", "needs_clarification", "completed", "failed", "cancelled"]
 
 
 class ItineraryRunStepStatus(BaseModel):
@@ -142,6 +146,7 @@ class ItineraryRunStatusResponse(BaseModel):
     round: int = Field(default=1, ge=0, le=4)
     steps: tuple[ItineraryRunStepStatus, ...]
     result: ItineraryResponse | None = None
+    clarification_questions: tuple[ClarificationQuestion, ...] = ()
     error_detail: str | None = None
     updated_at: datetime
 

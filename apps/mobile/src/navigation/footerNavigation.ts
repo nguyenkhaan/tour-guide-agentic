@@ -4,7 +4,13 @@ import type { FooterTab } from "../components/BottomNavigator";
 import type { RootStackParamList } from "./types";
 
 type Navigation = Pick<NativeStackNavigationProp<RootStackParamList>, "getParent"> & Partial<Pick<NativeStackNavigationProp<RootStackParamList>, "navigate">>;
-export const footerRoutes = { explore: "ExploreTab", plan: "PlanTab", sessions: "SessionsTab", profile: "ProfileTab" } as const;
+export const footerRoutes = {
+  explore: "ExploreTab",
+  sessions: "SessionsTab",
+  guide: "GuideTab",
+  plan: "PlanTab",
+  profile: "ProfileTab"
+} as const;
 
 export function navigateFooterTab(navigation: Navigation, tab: FooterTab, activeTab: FooterTab) {
   if (tab === activeTab) {
@@ -22,8 +28,8 @@ export function startTripFlow(navigation: Navigation, destinationId?: string) {
     routes: state.routes.map((route) => route.name === "PlanTab" ? {
       ...route,
       state: destinationId
-        ? { stale: true, index: 0, routes: [{ name: "PlansList", params: { openCreate: true, preselectedDestinationId: destinationId } }] }
-        : { stale: true, index: 1, routes: [{ name: "CreateTrip" }, { name: "TripBasic" }] }
+        ? { stale: true, index: 0, routes: [{ name: "TripBasic" }] }
+        : { stale: true, index: 0, routes: [{ name: "CreateTrip" }] }
     } : route)
   }));
 }

@@ -15,6 +15,8 @@ from src.modules.auth.auth_router import router as auth_router
 from src.modules.booking.booking_router import router as booking_router
 from src.modules.community.community_router import router as community_router
 from src.modules.conversation.conversation_router import router as conversation_router
+from src.modules.conversation.conversation_router import trip_router as trip_assistant_router
+from src.modules.guide.guide_router import router as guide_router
 from src.modules.media.media_router import router as media_router
 from src.modules.mocks.mock_router import router as mock_router
 from src.modules.narration.narration_router import router as narration_router
@@ -98,11 +100,13 @@ app.include_router(destinations_router, prefix="/api")
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(conversation_router)
+app.include_router(trip_assistant_router)
 app.include_router(media_router)
 app.include_router(mock_router)
 app.include_router(trip_profile_router)
 app.include_router(trip_router)
 app.include_router(booking_router)
 app.include_router(narration_router)
+app.include_router(guide_router)
 app.include_router(community_router)
 app.include_router(operations_router)

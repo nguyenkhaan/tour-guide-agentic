@@ -55,11 +55,14 @@ async def list_trips(
     service: TripServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
     destination_id: Annotated[str | None, Query(max_length=64)] = None,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> TripListResponse:
-    trips = await service.list_trips(
-        current_user.user_id, limit=limit, destination_id=destination_id
+    trips, next_cursor = await service.list_trips(
+        current_user.user_id, limit=limit, destination_id=destination_id, cursor=cursor
     )
-    return TripListResponse(items=[TripResponse.model_validate(trip) for trip in trips])
+    return TripListResponse(
+        items=[TripResponse.model_validate(trip) for trip in trips], next_cursor=next_cursor
+    )
 
 
 @router.get("/{trip_id}", response_model=TripResponse, responses=_errors(401, 404, 503))
@@ -72,7 +75,7 @@ async def get_trip(
 @router.get(
     "/{trip_id}/reviews",
     response_model=ReviewStatusResponse,
-    responses=_errors(401, 404, 409, 503),
+    responses=_errors(401, 404, 409, 422, 503),
 )
 async def get_trip_reviews(
     trip_id: UUID, current_user: CurrentUser, service: TripReviewServiceDep
@@ -212,7 +215,10 @@ async def confirm_itinerary(
     service: TripServiceDep,
 ) -> TripResponse:
     trip = await service.confirm_itinerary(
-        current_user.user_id, trip_id, expected_version=payload.expected_version
+        current_user.user_id,
+        trip_id,
+        expected_version=payload.expected_version,
+        acknowledge_high_findings=payload.acknowledge_high_findings,
     )
     return TripResponse.model_validate(trip)
 
@@ -245,6 +251,22 @@ async def start_itinerary_run(
 ) -> ItineraryRunStatusResponse:
     """Start an asynchronous UC-02 itinerary planning run and return its pollable status."""
     return await service.start_itinerary_run(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/{trip_id}/itinerary/replan/runs",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ItineraryRunStatusResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def start_replan_run(
+    trip_id: UUID,
+    payload: ReplanItineraryRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> ItineraryRunStatusResponse:
+    """Start an asynchronous scoped itinerary optimization/replan run."""
+    return await service.start_replan_run(current_user.user_id, trip_id, payload)
 
 
 @router.get(

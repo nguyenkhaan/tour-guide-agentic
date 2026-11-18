@@ -18,6 +18,10 @@ import { TimelineSlotCard } from "../src/features/trip/components/TimelineSlotCa
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import type { PoiDisplayInfo, SlotContract } from "../src/features/trip/models/itineraryContracts";
+import {
+  mergeDestinationPoiSummary,
+  tripResponseToItineraryResponse
+} from "../src/features/trip/models/itineraryContracts";
 
 const validFixture = getItineraryFixture("valid", "da-lat");
 
@@ -352,5 +356,173 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
 
     expect(view.getByText("Người lớn: 1.050.000 VNĐ")).toBeTruthy();
     expect(view.getByText("Trẻ em: 800.000 VNĐ")).toBeTruthy();
+  });
+
+  it("merges and displays rich BE POI metadata fields including height rules, duration range, schedules, and caption_vi", () => {
+    const merged = mergeDestinationPoiSummary("nha-trang", {
+      poi_id: "nha-trang:poi:010",
+      destination_id: "nha-trang",
+      name_vi: "Nhà thờ Núi Nha Trang",
+      name_en: "Christ the King Cathedral",
+      category: "culture",
+      lat: 12.2465,
+      lon: 109.1887,
+      opening_hours: "Mo-Su 05:00-18:00",
+      opening_hours_status: "verified",
+      opening_hours_scope: "khuôn viên nhà thờ",
+      last_entry_time: "17:30",
+      reception_hours: "08:00-11:30",
+      check_in_time: "14:00",
+      check_out_time: "12:00",
+      ticket_price_vnd: null,
+      price_status: "verified",
+      ticket_price_scope: "vé cáp treo",
+      ticket_price_note: "Miễn phí trẻ dưới 100cm",
+      access_status: "open",
+      operating_rule_note: "Trang phục lịch sự khi vào lễ đường",
+      visit_duration_range_minutes: { min: 45, max: 75, source_id: "src-1" },
+      mass_schedule: {
+        weekday: ["05:00", "17:00"],
+        sunday: ["05:00", "07:00", "16:30"],
+        source_id: "src-1"
+      },
+      source_urls: [],
+      ticket_prices: [
+        {
+          label_vn: "Trẻ em",
+          price_vnd: 800_000,
+          price_status: "verified",
+          source_id: "src-1",
+          traveler_group: "child",
+          min_height_cm: 100,
+          max_height_cm_exclusive: 140
+        }
+      ],
+      images: [],
+      avg_visit_minutes: 60,
+      tags: ["heritage"],
+      source_url: "https://example.org/nha-tho-nui",
+      license: "CC BY-SA 4.0",
+      verified_at: "2026-11-14",
+      primary_image: {
+        poi_image_id: "img-nt-1",
+        image_url: "https://commons.wikimedia.org/wiki/Special:FilePath/NhaThoNui.jpg",
+        image_status: "verified",
+        caption_vi: "Toàn cảnh Nhà thờ Đá nhìn từ sân trước",
+        source_url: "https://commons.wikimedia.org/wiki/File:NhaThoNui.jpg",
+        license: "CC BY-SA 4.0",
+        attribution: "Wikimedia Commons",
+        verified_at: "2026-11-14"
+      }
+    });
+
+    const view = render(<PoiDetailSheet onClose={jest.fn()} poi={merged} visible />);
+
+    expect(view.getByTestId("poi-access-status-badge")).toBeTruthy();
+    expect(view.getByText("Đang mở cửa")).toBeTruthy();
+    expect(view.getByText("Toàn cảnh Nhà thờ Đá nhìn từ sân trước")).toBeTruthy();
+    expect(view.getByText(/Phạm vi giờ: khuôn viên nhà thờ/)).toBeTruthy();
+    expect(view.getByText(/Nhận khách cuối: 17:30/)).toBeTruthy();
+    expect(view.getByText(/Giờ lễ tân: 08:00-11:30/)).toBeTruthy();
+    expect(view.getByText(/Nhận phòng: 14:00 · Trả phòng: 12:00/)).toBeTruthy();
+    expect(view.getByText("Trẻ em (100–<140 cm): 800.000 VNĐ")).toBeTruthy();
+    expect(view.getByText(/Áp dụng: vé cáp treo/)).toBeTruthy();
+    expect(view.getByText(/Lưu ý giá vé: Miễn phí trẻ dưới 100cm/)).toBeTruthy();
+    expect(view.getByText("45–75 phút")).toBeTruthy();
+    expect(view.getByText("Trang phục lịch sự khi vào lễ đường")).toBeTruthy();
+    expect(view.getByText(/Ngày thường: 05:00, 17:00/)).toBeTruthy();
+    expect(view.getByText(/Chủ nhật: 05:00, 07:00, 16:30/)).toBeTruthy();
+  });
+
+  it("preserves null optional POI metadata fields without inventing values and hydrates itinerary_confirmation & embedded day weather", () => {
+    const mergedNull = mergeDestinationPoiSummary("da-lat", {
+      poi_id: "da-lat:poi:null-meta",
+      destination_id: "da-lat",
+      name_vi: "Điểm chưa đủ thông tin",
+      name_en: "Minimal POI",
+      category: "sightseeing",
+      lat: 11.94,
+      lon: 108.44,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      opening_hours_scope: null,
+      last_entry_time: null,
+      reception_hours: null,
+      check_in_time: null,
+      check_out_time: null,
+      ticket_price_vnd: null,
+      price_status: "unverified",
+      ticket_price_scope: null,
+      ticket_price_note: null,
+      access_status: null,
+      operating_rule_note: null,
+      visit_duration_range_minutes: null,
+      mass_schedule: null,
+      source_urls: [],
+      ticket_prices: [],
+      images: [],
+      avg_visit_minutes: null,
+      tags: [],
+      source_url: null,
+      license: null,
+      verified_at: "",
+      primary_image: null
+    });
+
+    expect(mergedNull.ticket_price_vnd).toBeNull();
+    expect(mergedNull.opening_hours).toBeNull();
+    expect(mergedNull.visit_duration_range_minutes).toBeNull();
+    expect(mergedNull.access_status).toBeNull();
+    expect(mergedNull.mass_schedule).toBeNull();
+    expect(mergedNull.imageCaptionVi).toBeNull();
+    expect(mergedNull.imageUrl).toBeNull();
+
+    const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={mergedNull} visible />);
+    expect(sheetView.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(sheetView.queryByText(/0 VNĐ/)).toBeNull();
+    expect(sheetView.queryByTestId("poi-access-status-badge")).toBeNull();
+
+    const embeddedWeather = {
+      date: "2026-11-15",
+      status: "available" as const,
+      temp_min_c: 16,
+      temp_max_c: 24,
+      precipitation_mm: 0.2,
+      weather_code: 2,
+      condition_vi: "Ít mây",
+      condition_en: "Partly cloudy",
+      source: "open-meteo",
+      fetched_at: "2026-11-15T00:00:00Z"
+    };
+    const tripResp = {
+      trip_id: "trip-confirm-1",
+      destination_id: "da-lat",
+      requested_destination: "Đà Lạt",
+      title: "Đà Lạt",
+      start_date: "2026-11-15",
+      end_date: "2026-11-16",
+      status: "planned",
+      itinerary_confirmation: "draft",
+      version: 4,
+      planner_rounds: 1,
+      created_at: "2026-11-15T00:00:00Z",
+      updated_at: "2026-11-15T00:00:00Z",
+      expires_at: "2026-11-22T00:00:00Z",
+      weather_status: { "2026-11-15": "available" },
+      itinerary: {
+        ...validFixture.itinerary,
+        days: [
+          {
+            ...validFixture.itinerary.days[0],
+            weather: embeddedWeather
+          }
+        ]
+      },
+      validation: validFixture.validation
+    } as TripResponse;
+
+    const hydrated = tripResponseToItineraryResponse(tripResp);
+    expect(hydrated?.status).toBe("draft");
+    expect(hydrated?.daily_weather?.["2026-11-15"]).toEqual(embeddedWeather);
   });
 });

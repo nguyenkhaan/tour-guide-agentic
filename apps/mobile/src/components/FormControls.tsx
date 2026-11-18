@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
-import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
+import { ChevronLeft, Eye, EyeOff, type LucideIcon } from "lucide-react-native";
 
 import { tokens } from "../theme/tokens";
 import { styles } from "./FormControls.styles";
@@ -44,16 +44,18 @@ export function TextField({ label, hint, error, leadingIcon, secureTextEntry, co
     </View>
   );
 }
-type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void };
+type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string; Icon?: LucideIcon };
 
-export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
+export function ChoiceChip({ label, selected, onPress, testID, Icon }: ChoiceChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+      testID={testID}
     >
+      {Icon ? <Icon color={selected ? tokens.color.primary : tokens.color.muted} size={16} strokeWidth={2.2} /> : null}
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
     </Pressable>
   );

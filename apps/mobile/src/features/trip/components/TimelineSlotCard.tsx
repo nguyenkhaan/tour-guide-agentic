@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  AlertCircle,
-  AlertTriangle,
   Camera,
+  Check,
   ChevronRight,
   Clock,
   Compass,
@@ -12,6 +11,7 @@ import {
   Landmark,
   MapPin,
   Pencil,
+  RefreshCw,
   Sun,
   Tag,
   TreePine,
@@ -28,8 +28,9 @@ import {
   getCategoryLabelVi,
   isPoiImageVerified
 } from "../models/itineraryContracts";
-import { VIOLATION_RULE_NAMES_VI } from "./ViolationBanner";
+import { groupByRule } from "../models/violationCopy";
 import { tokens } from "../../../theme/tokens";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 interface TimelineSlotCardProps {
   slot: SlotContract;
@@ -40,7 +41,30 @@ interface TimelineSlotCardProps {
   isSelected?: boolean;
   onFocusMap?: (slotId: string) => void;
   onEdit?: (slotId: string) => void;
+  onReplacePoi?: (slotId: string) => void;
+  onToggleComplete?: (slotId: string, completed: boolean) => void;
   isCompleted?: boolean;
+}
+
+function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
+  return {
+    poi_id: slot.poi_id,
+    destination_id: slot.destination_id,
+    name_vi: slot.poi_name || slot.poi_id,
+    name_en: "",
+    category: "sightseeing",
+    lat: Number.NaN,
+    lon: Number.NaN,
+    opening_hours: slot.opening_hours,
+    opening_hours_status: slot.opening_hours_status,
+    ticket_price_vnd: slot.price_status === "verified" ? slot.cost_vnd : null,
+    price_status: slot.price_status,
+    avg_visit_minutes: null,
+    tags: [],
+    source_url: slot.cost_source,
+    license: null,
+    verified_at: ""
+  };
 }
 
 function formatSourceSummary(rawSource: string): string {
@@ -70,17 +94,17 @@ function getCategoryTileStyle(category: string): {
   switch (category) {
     case "restaurant":
     case "food":
-      return { bg: "#FEF3C7", fg: "#B45309" };
+      return { bg: tokens.color.warningSurfaceDeep, fg: tokens.color.warningText };
     case "accommodation":
-      return { bg: "#EEF2FF", fg: "#4338CA" };
+      return { bg: tokens.color.primarySoft, fg: tokens.color.violet };
     case "nature":
-      return { bg: "#ECFDF5", fg: "#047857" };
+      return { bg: tokens.color.successSurface, fg: tokens.color.emerald };
     case "beach":
-      return { bg: "#E0F2FE", fg: "#0369A1" };
+      return { bg: tokens.color.infoSurfaceBright, fg: tokens.color.ocean };
     case "culture":
-      return { bg: "#F3E8FF", fg: "#7E22CE" };
+      return { bg: tokens.color.accentSurface, fg: tokens.color.purple };
     default:
-      return { bg: "#F2F4FC", fg: tokens.color.primary };
+      return { bg: tokens.color.primarySoft, fg: tokens.color.primary };
   }
 }
 
@@ -111,14 +135,17 @@ export function TimelineSlotCard({
   isSelected = false,
   onFocusMap,
   onEdit,
+  onReplacePoi,
+  onToggleComplete,
   isCompleted = false
 }: TimelineSlotCardProps) {
+  const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const isHoursVerified =
     slot.opening_hours_status === "verified" && slot.opening_hours !== null;
   const isPriceVerified =
     slot.price_status === "verified" && slot.cost_vnd !== null;
 
-  const titleVi = poi?.name_vi || slot.poi_id;
+  const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
   const category = poi?.category || "sightseeing";
   const categoryVi = getCategoryLabelVi(category);
   const tileStyle = getCategoryTileStyle(category);
@@ -148,14 +175,21 @@ export function TimelineSlotCard({
       ]}
       testID="timeline-slot-card"
     >
-      {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
-      <View style={styles.headerRow}>
+      <Pressable
+        accessibilityLabel={`Mở thông tin chi tiết ${titleVi}`}
+        accessibilityRole="button"
+        onPress={() => onOpenDetail(resolvedPoi)}
+        style={styles.cardSummaryPress}
+        testID={`slot-card-detail-press-${slot.slot_id}`}
+      >
+        {/* Top Header: Order Number, Time Window, and Indoor/Outdoor Badge */}
+        <View style={styles.headerRow}>
         <View style={[styles.orderBadge, isSelected && styles.orderBadgeSelected]}>
           <Text style={styles.orderText}>#{orderNumber}</Text>
         </View>
 
         <View style={styles.timeBadge}>
-          <Clock size={13} color="#4B5563" />
+          <Clock size={13} color={tokens.color.textSecondary} />
           <Text style={styles.timeText}>
             {slot.start_time} - {slot.end_time}
           </Text>
@@ -168,9 +202,9 @@ export function TimelineSlotCard({
           ]}
         >
           {slot.is_outdoor ? (
-            <Sun size={12} color="#D97706" />
+            <Sun size={12} color={tokens.color.warningStrong} />
           ) : (
-            <Home size={12} color="#4338CA" />
+            <Home size={12} color={tokens.color.violet} />
           )}
           <Text
             style={[
@@ -190,7 +224,7 @@ export function TimelineSlotCard({
             accessibilityLabel={titleVi}
             onError={() => setImageLoadFailed(true)}
             resizeMode="cover"
-            source={{ uri: verifiedImageUrl }}
+            source={remoteImageSource(verifiedImageUrl)}
             style={styles.poiThumbnail}
           />
         ) : (
@@ -210,7 +244,7 @@ export function TimelineSlotCard({
 
       {/* Opening Hours Section */}
       <View style={styles.metaRow}>
-        <Clock size={14} color="#687087" />
+        <Clock size={14} color={tokens.color.muted} />
         <Text style={styles.metaLabel}>Giờ mở cửa:</Text>
         <Text
           style={[
@@ -220,26 +254,12 @@ export function TimelineSlotCard({
         >
           {isHoursVerified ? slot.opening_hours : "Chưa xác minh"}
         </Text>
-        <View
-          style={[
-            styles.statusPill,
-            isHoursVerified ? styles.statusPillVerified : styles.statusPillUnverified
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusPillText,
-              isHoursVerified ? styles.statusTextVerified : styles.statusTextUnverified
-            ]}
-          >
-            {isHoursVerified ? "Đã xác minh" : "Chưa xác minh"}
-          </Text>
-        </View>
+        {isHoursVerified ? <View style={[styles.statusPill, styles.statusPillVerified]}><Text style={[styles.statusPillText, styles.statusTextVerified]}>Đã xác minh</Text></View> : null}
       </View>
 
       {/* Cost / Price Section */}
       <View style={styles.metaRow}>
-        <Compass size={14} color="#687087" />
+        <Compass size={14} color={tokens.color.muted} />
         <Text style={styles.metaLabel}>Chi phí:</Text>
         <Text
           style={[
@@ -249,24 +269,8 @@ export function TimelineSlotCard({
         >
           {isPriceVerified ? formatVnd(slot.cost_vnd) : "Chưa xác minh giá"}
         </Text>
-        <View
-          style={[
-            styles.statusPill,
-            isPriceVerified
-              ? styles.statusPillVerified
-              : styles.statusPillUnverified
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusPillText,
-              isPriceVerified
-                ? styles.statusTextVerified
-                : styles.statusTextUnverified
-            ]}
-          >
-            {isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}
-          </Text>
+        <View style={[styles.statusPill, isPriceVerified ? styles.statusPillVerified : styles.statusPillUnverified]}>
+          <Text style={[styles.statusPillText, isPriceVerified ? styles.statusTextVerified : styles.statusTextUnverified]}>{isPriceVerified ? "Đã xác minh" : "Chưa xác minh"}</Text>
         </View>
       </View>
 
@@ -280,53 +284,47 @@ export function TimelineSlotCard({
         </Text>
       </View>
 
-      {/* Note if present */}
-      {slot.note ? (
-        <View style={styles.noteBox}>
-          <FileText size={12} color="#687087" />
-          <Text style={styles.noteText}>{slot.note}</Text>
-        </View>
-      ) : null}
+        {/* Note if present */}
+        {slot.note ? (
+          <View style={styles.noteBox}>
+            <FileText size={12} color={tokens.color.muted} />
+            <Text style={styles.noteText}>{slot.note}</Text>
+          </View>
+        ) : null}
+      </Pressable>
 
-      {/* Inline Slot Violations */}
-      {slotViolations.map((violation, i) => {
-        const isError = violation.severity === "error";
+      {/* Inline slot findings: Vietnamese rule copy only, one line per rule */}
+      {groupByRule(slotViolations).map((group) => {
+        const { Icon, title, hint } = group.copy;
+        const isError = group.tone === "danger";
         return (
           <View
-            key={`inline-v-${i}`}
-            style={[
-              styles.inlineViolationBox,
-              isError ? styles.inlineViolationError : styles.inlineViolationWarning
-            ]}
+            key={`inline-v-${group.rule}`}
+            style={[styles.inlineViolationBox, isError ? styles.inlineViolationError : styles.inlineViolationWarning]}
           >
             <View style={styles.inlineViolationHeader}>
-              {isError ? (
-                <AlertCircle size={14} color="#DC2626" />
-              ) : (
-                <AlertTriangle size={14} color="#D97706" />
-              )}
-              <Text
-                style={[
-                  styles.inlineViolationTitle,
-                  isError ? styles.textError : styles.textWarning
-                ]}
-              >
-                {VIOLATION_RULE_NAMES_VI[violation.rule] ||
-                  (isError ? "Lỗi lịch trình:" : "Lưu ý:")}
-              </Text>
+              <Icon size={14} color={isError ? tokens.color.danger : tokens.color.warningText} />
+              <Text style={[styles.inlineViolationTitle, isError ? styles.textError : styles.textWarning]}>{title}</Text>
             </View>
-            <Text style={styles.inlineViolationMessage}>{violation.message}</Text>
-            {violation.suggestion ? (
-              <Text style={styles.inlineViolationSuggestion}>
-                Gợi ý: {violation.suggestion}
-              </Text>
-            ) : null}
+            <Text style={styles.inlineViolationMessage}>{hint}</Text>
           </View>
         );
       })}
 
-      {/* Actions Row: Focus on Map & View POI Details */}
+      {/* Actions Row: Edit, Replace POI, Focus on Map & View POI Details */}
       <View style={styles.actionsRow}>
+        {onToggleComplete ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isCompleted ? `${titleVi} đã hoàn tất` : `Đánh dấu đã đi ${titleVi}`}
+            onPress={() => onToggleComplete(slot.slot_id, !isCompleted)}
+            style={styles.completeButton}
+            testID={`slot-complete-btn-${slot.slot_id}`}
+          >
+            <Check size={14} color={isCompleted ? tokens.color.success : tokens.color.primary} />
+            <Text style={[styles.editButtonText, isCompleted && styles.completeButtonText]}>{isCompleted ? "Đã đi" : "Đánh dấu đã đi"}</Text>
+          </Pressable>
+        ) : null}
         {onEdit ? (
           <Pressable
             accessibilityRole="button"
@@ -342,6 +340,18 @@ export function TimelineSlotCard({
             </Text>
           </Pressable>
         ) : null}
+        {onReplacePoi && !isCompleted ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Đổi địa điểm ${titleVi}`}
+            onPress={() => onReplacePoi(slot.slot_id)}
+            style={styles.editButton}
+            testID={`slot-replace-poi-btn-${slot.slot_id}`}
+          >
+            <RefreshCw size={14} color={tokens.color.primary} />
+            <Text style={styles.editButtonText}>Đổi địa điểm</Text>
+          </Pressable>
+        ) : null}
         {onFocusMap ? (
           <Pressable
             accessibilityRole="button"
@@ -350,7 +360,7 @@ export function TimelineSlotCard({
             style={styles.focusMapButton}
             testID={`slot-focus-map-btn-${slot.slot_id}`}
           >
-            <MapPin size={14} color={isSelected ? "#B22459" : tokens.color.primary} />
+            <MapPin size={14} color={isSelected ? tokens.color.accentStrong : tokens.color.primary} />
             <Text
               style={[
                 styles.focusMapButtonText,
@@ -362,17 +372,15 @@ export function TimelineSlotCard({
           </Pressable>
         ) : null}
 
-        {poi ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Xem chi tiết ${titleVi}`}
-            onPress={() => onOpenDetail(poi)}
-            style={styles.detailButton}
-          >
-            <Text style={styles.detailButtonText}>Xem chi tiết địa điểm</Text>
-            <ChevronRight size={15} color={tokens.color.primary} />
-          </Pressable>
-        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xem chi tiết ${titleVi}`}
+          onPress={() => onOpenDetail(resolvedPoi)}
+          style={styles.detailButton}
+        >
+          <Text style={styles.detailButtonText}>Xem chi tiết</Text>
+          <ChevronRight size={15} color={tokens.color.primary} />
+        </Pressable>
       </View>
     </View>
   );
@@ -380,28 +388,31 @@ export function TimelineSlotCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.white,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#D1D3DB",
+    borderColor: tokens.color.borderStrong,
     gap: 10,
-    shadowColor: "#000000",
+    shadowColor: tokens.color.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 1
   },
   cardSelected: {
-    borderColor: "#B22459",
+    borderColor: tokens.color.accentStrong,
     borderWidth: 2,
-    backgroundColor: "#FFF9FB",
-    shadowColor: "#B22459",
+    backgroundColor: tokens.color.surfacePinkSoft,
+    shadowColor: tokens.color.accentStrong,
     shadowOpacity: 0.1,
     elevation: 3
   },
   cardErrorBorder: {
-    borderColor: "#FCA5A5"
+    borderColor: tokens.color.dangerBorder
+  },
+  cardSummaryPress: {
+    gap: 10
   },
   headerRow: {
     flexDirection: "row",
@@ -416,10 +427,10 @@ const styles = StyleSheet.create({
     paddingVertical: 3
   },
   orderBadgeSelected: {
-    backgroundColor: "#B22459"
+    backgroundColor: tokens.color.accentStrong
   },
   orderText: {
-    color: "#FFFFFF",
+    color: tokens.color.white,
     fontSize: 12,
     fontWeight: "800"
   },
@@ -427,7 +438,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: tokens.color.surfaceMuted,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8
@@ -435,7 +446,7 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#374151"
+    color: tokens.color.textGray
   },
   environmentBadge: {
     flexDirection: "row",
@@ -446,20 +457,20 @@ const styles = StyleSheet.create({
     borderRadius: 8
   },
   badgeOutdoor: {
-    backgroundColor: "#FEF3C7"
+    backgroundColor: tokens.color.warningSurfaceDeep
   },
   badgeIndoor: {
-    backgroundColor: "#EEF2FF"
+    backgroundColor: tokens.color.primarySoft
   },
   environmentText: {
     fontSize: 11,
     fontWeight: "700"
   },
   textOutdoor: {
-    color: "#B45309"
+    color: tokens.color.warningText
   },
   textIndoor: {
-    color: "#4338CA"
+    color: tokens.color.violet
   },
   heroRow: {
     flexDirection: "row",
@@ -470,7 +481,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 12,
-    backgroundColor: "#E5E7EB"
+    backgroundColor: tokens.color.borderLight
   },
   categoryTile: {
     width: 56,
@@ -486,14 +497,14 @@ const styles = StyleSheet.create({
   poiTitle: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   categoryBadge: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6
@@ -511,15 +522,15 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 13,
-    color: "#687087"
+    color: tokens.color.muted
   },
   metaValue: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#111527"
+    color: tokens.color.textStrong
   },
   unverifiedMetaValue: {
-    color: "#D97706",
+    color: tokens.color.warningStrong,
     fontWeight: "600"
   },
   costValue: {
@@ -528,7 +539,7 @@ const styles = StyleSheet.create({
     color: tokens.color.primary
   },
   unverifiedCostValue: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   statusPill: {
     paddingHorizontal: 6,
@@ -536,20 +547,20 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   statusPillVerified: {
-    backgroundColor: "#ECFDF5"
+    backgroundColor: tokens.color.successSurface
   },
   statusPillUnverified: {
-    backgroundColor: "#FFFBEB"
+    backgroundColor: tokens.color.warningSurface
   },
   statusPillText: {
     fontSize: 10,
     fontWeight: "700"
   },
   statusTextVerified: {
-    color: "#059669"
+    color: tokens.color.successStrong
   },
   statusTextUnverified: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   sourceFooter: {
     flexDirection: "row",
@@ -557,31 +568,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
+    borderTopColor: tokens.color.surfaceMuted,
     flexWrap: "wrap",
     gap: 4
   },
   sourceText: {
     flex: 1,
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   dateText: {
     fontSize: 11,
-    color: "#687087"
+    color: tokens.color.muted
   },
   noteBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: tokens.color.surfaceSoft,
     padding: 8,
     borderRadius: 6
   },
   noteText: {
     flex: 1,
     fontSize: 12,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     fontStyle: "italic"
   },
   inlineViolationBox: {
@@ -591,12 +602,12 @@ const styles = StyleSheet.create({
     borderWidth: 1
   },
   inlineViolationError: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FECACA"
+    backgroundColor: tokens.color.dangerSurface,
+    borderColor: tokens.color.dangerBorderSoft
   },
   inlineViolationWarning: {
-    backgroundColor: "#FFFBEB",
-    borderColor: "#FDE68A"
+    backgroundColor: tokens.color.warningSurface,
+    borderColor: tokens.color.warningBorderSoft
   },
   inlineViolationHeader: {
     flexDirection: "row",
@@ -608,26 +619,27 @@ const styles = StyleSheet.create({
     fontWeight: "700"
   },
   textError: {
-    color: "#DC2626"
+    color: tokens.color.dangerStrong
   },
   textWarning: {
-    color: "#D97706"
+    color: tokens.color.warningStrong
   },
   inlineViolationMessage: {
     fontSize: 12,
-    color: "#374151",
+    color: tokens.color.textGray,
     lineHeight: 16
   },
   inlineViolationSuggestion: {
     fontSize: 11,
-    color: "#4B5563",
+    color: tokens.color.textSecondary,
     lineHeight: 15
   },
   actionsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 8,
     paddingTop: 2
   },
   editButton: {
@@ -642,14 +654,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: tokens.color.border
   },
+  completeButton: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    backgroundColor: tokens.color.successSurface
+  },
+  completeButtonText: {
+    color: tokens.color.success
+  },
   editButtonText: {
     fontSize: 12,
     fontWeight: "700",
     color: tokens.color.primary
   },
   editButtonDisabled: {
-    backgroundColor: "#F3F4F6",
-    borderColor: "#E5E7EB"
+    backgroundColor: tokens.color.surfaceMuted,
+    borderColor: tokens.color.borderLight
   },
   editButtonTextDisabled: {
     color: tokens.color.muted
@@ -663,9 +688,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: "#F2F4FC",
+    backgroundColor: tokens.color.primarySoft,
     borderWidth: 1,
-    borderColor: "#D9DDEC"
+    borderColor: tokens.color.border
   },
   focusMapButtonText: {
     fontSize: 12,
@@ -673,7 +698,7 @@ const styles = StyleSheet.create({
     color: tokens.color.primary
   },
   focusMapButtonTextSelected: {
-    color: "#B22459"
+    color: tokens.color.accentStrong
   },
   detailButton: {
     minHeight: 44,

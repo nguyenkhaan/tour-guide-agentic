@@ -1,15 +1,15 @@
 """Agent-facing booking tools.
 
-These are write tools and deliberately live outside the read-only
-``AgentToolRegistry`` (planners/reviewers never receive them). The model schema
-never carries an ``approval_id``: the server injects it from the user's explicit
-approval, and confirm/cancel refuse to run without one.
+The registry exposes these tools to the planner only; reviewers never receive
+them. The model schema never carries an ``approval_id``: the server injects it
+from the user's explicit approval, and confirm/cancel refuse to run without one.
 """
 
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from fastapi import HTTPException
 from langchain_core.tools import StructuredTool
 
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -24,10 +24,24 @@ from src.agentic.tools.booking.contract import (
     SearchAvailabilityArguments,
     SearchAvailabilityOutput,
 )
-from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.contract import ToolError, ToolErrorCode
 
 # Returns the approval_id the user explicitly issued for this action, or None.
 ApprovalProvider = Callable[[str], Awaitable[uuid.UUID | None]]
+
+
+async def _call_service(operation: Awaitable[Any]) -> Any:
+    try:
+        return await operation
+    except HTTPException as error:
+        codes: dict[int, ToolErrorCode] = {
+            401: "permission_denied",
+            403: "permission_denied",
+            404: "not_found",
+            409: "conflict",
+            422: "invalid_data",
+        }
+        raise ToolError(codes.get(error.status_code, "unavailable"), "mock_booking") from None
 
 
 class BookingToolSet:
@@ -60,10 +74,12 @@ class BookingToolSet:
 
             if service_type != "stay":
                 raise ToolError("invalid_data", "search_availability")
-            result = await self._service.search_availability(
-                run_context.user_id,
-                run_context.trip_id,
-                SearchAvailabilityRequest(service_type=cast(Literal["stay"], service_type)),
+            result = await _call_service(
+                self._service.search_availability(
+                    run_context.user_id,
+                    run_context.trip_id,
+                    SearchAvailabilityRequest(service_type=cast(Literal["stay"], service_type)),
+                )
             )
             return SearchAvailabilityOutput(
                 destination_id=result.destination_id,
@@ -81,10 +97,12 @@ class BookingToolSet:
         async def hold_booking(option_id: str, idempotency_key: str) -> HoldBookingOutput:
             from src.modules.booking.booking_dto import HoldBookingRequest
 
-            result = await self._service.hold_booking(
-                run_context.user_id,
-                run_context.trip_id,
-                HoldBookingRequest(option_id=option_id, idempotency_key=idempotency_key),
+            result = await _call_service(
+                self._service.hold_booking(
+                    run_context.user_id,
+                    run_context.trip_id,
+                    HoldBookingRequest(option_id=option_id, idempotency_key=idempotency_key),
+                )
             )
             return HoldBookingOutput(
                 destination_id=result.destination_id,
@@ -101,14 +119,16 @@ class BookingToolSet:
             from src.modules.booking.booking_dto import ConfirmBookingRequest
 
             approval_id = await self._approval("confirm")
-            result = await self._service.confirm_booking(
-                run_context.user_id,
-                run_context.trip_id,
-                ConfirmBookingRequest(
-                    hold_id=hold_id,
-                    approval_id=approval_id,
-                    idempotency_key=idempotency_key,
-                ),
+            result = await _call_service(
+                self._service.confirm_booking(
+                    run_context.user_id,
+                    run_context.trip_id,
+                    ConfirmBookingRequest(
+                        hold_id=hold_id,
+                        approval_id=approval_id,
+                        idempotency_key=idempotency_key,
+                    ),
+                )
             )
             return ConfirmBookingOutput(
                 destination_id=result.destination_id,
@@ -123,14 +143,16 @@ class BookingToolSet:
             from src.modules.booking.booking_dto import CancelBookingRequest
 
             approval_id = await self._approval("cancel")
-            result = await self._service.cancel_booking(
-                run_context.user_id,
-                run_context.trip_id,
-                CancelBookingRequest(
-                    booking_id=booking_id,
-                    approval_id=approval_id,
-                    idempotency_key=idempotency_key,
-                ),
+            result = await _call_service(
+                self._service.cancel_booking(
+                    run_context.user_id,
+                    run_context.trip_id,
+                    CancelBookingRequest(
+                        booking_id=booking_id,
+                        approval_id=approval_id,
+                        idempotency_key=idempotency_key,
+                    ),
+                )
             )
             return CancelBookingOutput(
                 destination_id=result.destination_id,

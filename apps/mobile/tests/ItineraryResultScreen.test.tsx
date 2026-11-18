@@ -235,20 +235,15 @@ describe("AC 4: Human-Friendly Validator Violations & 4-Round Exhaustion", () =>
   it("renders natural Vietnamese violations and inline slot violation warnings", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="violations" />);
 
-    expect(screen.getByText(/Phát hiện \d+ vi phạm cần lưu ý/)).toBeTruthy();
+    expect(screen.getByText(/\d+ vấn đề cần xử lý/)).toBeTruthy();
     expect(screen.getAllByText("Ngoài giờ mở cửa").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Thiếu thời gian di chuyển").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Không đủ thời gian di chuyển").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders 4-round exhaustion banner when planner_rounds is 4", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="max_rounds_exhausted" />);
 
-    expect(
-      screen.getByText(
-        "Đã chạy tối đa 4 vòng tối ưu — Hiển thị phương án tốt nhất kèm vi phạm còn lại"
-      )
-    ).toBeTruthy();
-    expect(screen.getByText("Vòng AI: 4/4")).toBeTruthy();
+    expect(screen.getByText("Đã tối ưu tối đa 4/4 vòng · đây là phương án tốt nhất")).toBeTruthy();
   });
 });
 
@@ -287,7 +282,7 @@ describe("AC 6: Unified Map + Timeline View, Layer Modal & POI Detail Modal", ()
     expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
     expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
     expect(screen.getByText("Vệ tinh")).toBeTruthy();
-    expect(screen.getByText("Giao thông")).toBeTruthy();
+    expect(screen.queryByText("Giao thông")).toBeNull();
   });
 
   it("opens and closes POI detail sheet (PLAN-03)", () => {
@@ -348,7 +343,7 @@ describe("AC 7: Clean Production Screen (No Dev Switcher) & AsyncState Error Sta
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Dịch vụ không khả dụng (503)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Chưa tải được lịch trình")).toBeTruthy());
     fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(screen.getByText("Đà Lạt")).toBeTruthy());
   });
@@ -457,17 +452,94 @@ function renderUnseededItineraryScreen(initialDraft: Partial<TripDraft>, customA
   };
 }
 
+function renderDraftForSave(customApi: TripApi) {
+  const dispatch = jest.fn();
+  const navigation = {
+    navigate: jest.fn(),
+    replace: jest.fn(),
+    goBack: jest.fn(),
+    setOptions: jest.fn(),
+    addListener: jest.fn(),
+    getParent: jest.fn(() => ({ dispatch }))
+  };
+  const draftItinerary = { ...validFixture, trip_id: "trip-1", status: "draft" as const };
+
+  render(
+    <AuthProvider tripApi={customApi}>
+      <TripDraftProvider
+        initialDraft={{
+          ...emptyDraft,
+          destination: mockDestinationCatalog[0],
+          trip: {
+            trip_id: "trip-1",
+            version: 2,
+            destination_id: "da-lat",
+            status: "draft"
+          } as TripProfileResponse,
+          itinerary: draftItinerary
+        }}
+      >
+        <ItineraryResultScreen
+          navigation={navigation as never}
+          route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+        />
+      </TripDraftProvider>
+    </AuthProvider>
+  );
+
+  return { dispatch, navigation, draftItinerary };
+}
+
+describe("Itinerary save navigation", () => {
+  it("returns to the Explore tab after saving a draft itinerary", async () => {
+    const confirmItinerary = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      version: 3,
+      status: "planned",
+      itinerary_confirmation: "confirmed",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+
+    await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2));
+    await waitFor(() => {
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "JUMP_TO",
+          payload: expect.objectContaining({ name: "ExploreTab" })
+        })
+      );
+    });
+  });
+
+  it("stays on the itinerary screen when saving fails", async () => {
+    const confirmItinerary = jest.fn().mockRejectedValue(
+      new ApiClientError("unavailable", "Không thể lưu lịch trình.", 503)
+    );
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+
+    await waitFor(() => expect(screen.getByText("Không thể lưu lịch trình. Hãy thử lại.")).toBeTruthy());
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
 describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake dates, and activeDayNumber sync", () => {
   it("renders EmptyState when draft.itinerary is null and no tripId exists", () => {
     const { navigation } = renderUnseededItineraryScreen({ itinerary: null, trip: null });
 
-    expect(screen.getByText("Chưa có lịch trình")).toBeTruthy();
-    expect(screen.getByText("Chưa có lịch trình nào được tạo cho chuyến đi này.")).toBeTruthy();
+    expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy();
+    expect(screen.getByText("Chuyến đi này mới có thông tin cơ bản. Tiếp tục để AI tạo lịch trình chi tiết.")).toBeTruthy();
     expect(screen.queryByText("Thác Datanla")).toBeNull();
     expect(screen.queryByTestId("scenario-modal")).toBeNull();
 
-    fireEvent.press(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
-    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
+    fireEvent.press(screen.getAllByRole("button", { name: "Về danh sách kế hoạch" })[0]);
+    expect(navigation.navigate).toHaveBeenCalledWith("PlansList");
   });
 
   it("hydrates itinerary on mount via tripApi.getTrip(tripId) when draft.itinerary is null", async () => {
@@ -525,7 +597,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       validation: null
     } as TripResponse);
 
-    renderUnseededItineraryScreen(
+    const { navigation } = renderUnseededItineraryScreen(
       {
         trip: { trip_id: "trip-empty-1", version: 1, destination_id: "da-lat", status: "draft" } as TripProfileResponse,
         itinerary: null
@@ -533,8 +605,11 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Chưa có lịch trình")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-empty-1");
+    // A saved draft without itinerary resumes planning for that trip instead of a dead-end profile screen.
+    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+    expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", { mode: "create", tripId: "trip-empty-1" });
   });
 
   it("maps ApiClientError from initial getTrip hydration to RetryState", async () => {
@@ -550,7 +625,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       createMockTripApi({ getTrip })
     );
 
-    await waitFor(() => expect(screen.getByText("Lỗi xác thực (401)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Cần đăng nhập lại")).toBeTruthy());
   });
 
   it("never renders 'Miễn phí (0 VNĐ)' or numeric price when price_status is unverified", () => {
@@ -720,7 +795,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
             startDate: "2026-11-15",
             endDate: "2026-11-17",
             adults: 2,
-            itinerary: validFixture
+            itinerary: { ...validFixture, trip_id: "trip-1" }
           }}
         >
           <SwitchHarness />
@@ -1101,5 +1176,146 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
     expect(screen.queryByTestId("poi-detail-sheet")).toBeNull();
     const slotCards = screen.getAllByTestId("timeline-slot-card");
     expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+  });
+});
+
+describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail & Quick Replace/Add POI", () => {
+  function renderLiveResult(customApi?: TripApi) {
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+    const api = customApi ?? createMockTripApi();
+    const view = render(
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: {
+              trip_id: "trip-1",
+              version: 2,
+              destination_id: "da-lat",
+              status: "planned"
+            } as TripProfileResponse,
+            startDate: "2026-11-15",
+            endDate: "2026-11-17",
+            adults: 2,
+            itinerary: { ...validFixture, trip_id: "trip-1" }
+          }}
+        >
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    return { navigation: mockNavigation, api, ...view };
+  }
+
+  it("orders DaySelectorTabs above inline map, weather banner, and timeline slot cards", () => {
+    const view = renderLiveResult();
+    const collectedTestIds: string[] = [];
+    const collect = (node: ReturnType<typeof view.toJSON>) => {
+      if (!node) return;
+      if (Array.isArray(node)) {
+        node.forEach(collect);
+        return;
+      }
+      if (typeof node === "object") {
+        const maybeTestId = (node.props as { testID?: unknown } | undefined)?.testID;
+        if (typeof maybeTestId === "string") {
+          collectedTestIds.push(maybeTestId);
+        }
+        if (Array.isArray(node.children)) {
+          node.children.forEach((child) => collect(child as ReturnType<typeof view.toJSON>));
+        }
+      }
+    };
+    collect(view.toJSON());
+
+    const dayTabsIdx = collectedTestIds.indexOf("day-selector-tabs");
+    const mapIdx = collectedTestIds.indexOf("inline-trip-map-section");
+    const weatherIdx = collectedTestIds.indexOf("weather-and-tool-banner");
+    const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
+
+    expect(dayTabsIdx).toBeGreaterThan(-1);
+    expect(mapIdx).toBeGreaterThan(dayTabsIdx);
+    expect(weatherIdx).toBeGreaterThan(mapIdx);
+    expect(timelineIdx).toBeGreaterThan(weatherIdx);
+  });
+
+  it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {
+    const { navigation } = renderLiveResult();
+    const firstSlot = validFixture.itinerary.days[0].slots[0];
+
+    fireEvent.press(screen.getByTestId("edit-plan-header-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      dayNumber: 1,
+      initialMode: "note"
+    });
+
+    fireEvent.press(screen.getByTestId("add-slot-day-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      dayNumber: 1,
+      initialMode: "add_slot",
+      openPoiPicker: true
+    });
+
+    fireEvent.press(screen.getByTestId(`slot-replace-poi-btn-${firstSlot.slot_id}`));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
+      tripId: "trip-1",
+      slotId: firstSlot.slot_id,
+      dayNumber: 1,
+      initialMode: "replace_poi",
+      openPoiPicker: true
+    });
+  });
+
+  it("opens PoiDetailSheet when tapping slot-card-detail-press-<slot_id> even if catalog POI is missing", () => {
+    const unknownSlot: SlotContract = {
+      slot_id: "slot-unknown-1",
+      poi_id: "da-lat:poi:missing",
+      poi_name: "Điểm tham quan mới",
+      destination_id: "da-lat",
+      start_time: "09:00",
+      end_time: "10:00",
+      travel_minutes_from_prev: null,
+      walking_distance_m_from_prev: null,
+      route_status: "unverified",
+      cost_vnd: null,
+      cost_source: null,
+      price_status: "unverified",
+      is_outdoor: true,
+      opening_hours: null,
+      opening_hours_status: "unverified",
+      note: null
+    };
+    const onOpenDetail = jest.fn();
+
+    render(
+      <TimelineSlotCard
+        onOpenDetail={onOpenDetail}
+        orderNumber={1}
+        poi={null}
+        slot={unknownSlot}
+        violations={[]}
+      />
+    );
+
+    fireEvent.press(screen.getByTestId("slot-card-detail-press-slot-unknown-1"));
+    expect(onOpenDetail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        poi_id: "da-lat:poi:missing",
+        name_vi: "Điểm tham quan mới",
+        price_status: "unverified"
+      })
+    );
   });
 });
