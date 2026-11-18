@@ -558,6 +558,68 @@ describe("TourGuideApi trip requests", () => {
   });
 });
 
+describe("TourGuideApi guide and trip assistant requests", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("lists and opens Guide entries through the generated paths", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({ destination_id: "da-lat", items: [] }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+
+    await api.listGuideEntries?.("da-lat", { language: "vi", query: "chợ", limit: 10 });
+    const listRequest = fetchSpy.mock.calls[0][0] as Request;
+    expect(new URL(listRequest.url).pathname).toBe("/api/destinations/da-lat/guide");
+    expect(new URL(listRequest.url).searchParams.get("language")).toBe("vi");
+    expect(new URL(listRequest.url).searchParams.get("query")).toBe("chợ");
+
+    await api.getGuideEntry?.("da-lat", "da-lat:doc:market:vi", "vi");
+    const detailRequest = fetchSpy.mock.calls[1][0] as Request;
+    expect(new URL(detailRequest.url).pathname).toBe(
+      "/api/destinations/da-lat/guide/da-lat%3Adoc%3Amarket%3Avi"
+    );
+    expect(new URL(detailRequest.url).searchParams.get("language")).toBe("vi");
+  });
+
+  it("creates and sends a trip assistant turn with persisted trip params", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          agent_session_id: "session-1",
+          trip_id: "trip-1",
+          destination_id: "da-lat",
+          status: "active",
+          created_at: "2026-11-18T00:00:00Z",
+          updated_at: "2026-11-18T00:00:00Z"
+        }),
+        { status: 201, headers: { "content-type": "application/json" } }
+      )
+    );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.createTripAssistantSession?.("trip-1", { title: "Lịch trình" });
+    const createRequest = fetchSpy.mock.calls[0][0] as Request;
+    expect(createRequest.url).toBe("http://127.0.0.1:4000/api/trips/trip-1/assistant/sessions");
+    expect(createRequest.method).toBe("POST");
+    expect(createRequest.headers.get("authorization")).toBe("Bearer token");
+    await expect(createRequest.json()).resolves.toEqual({ title: "Lịch trình" });
+
+    await api.sendTripAssistantMessage?.("trip-1", "session-1", {
+      content: "Mưa thì đi đâu?",
+      language: "vi"
+    });
+    const messageRequest = fetchSpy.mock.calls[1][0] as Request;
+    expect(messageRequest.url).toBe(
+      "http://127.0.0.1:4000/api/trips/trip-1/assistant/sessions/session-1/messages"
+    );
+    expect(messageRequest.method).toBe("POST");
+    await expect(messageRequest.json()).resolves.toEqual({ content: "Mưa thì đi đâu?", language: "vi" });
+  });
+});
+
 describe("TourGuideApi token refresh", () => {
   afterEach(() => jest.restoreAllMocks());
 

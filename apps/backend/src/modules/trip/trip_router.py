@@ -55,11 +55,14 @@ async def list_trips(
     service: TripServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
     destination_id: Annotated[str | None, Query(max_length=64)] = None,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> TripListResponse:
-    trips = await service.list_trips(
-        current_user.user_id, limit=limit, destination_id=destination_id
+    trips, next_cursor = await service.list_trips(
+        current_user.user_id, limit=limit, destination_id=destination_id, cursor=cursor
     )
-    return TripListResponse(items=[TripResponse.model_validate(trip) for trip in trips])
+    return TripListResponse(
+        items=[TripResponse.model_validate(trip) for trip in trips], next_cursor=next_cursor
+    )
 
 
 @router.get("/{trip_id}", response_model=TripResponse, responses=_errors(401, 404, 503))

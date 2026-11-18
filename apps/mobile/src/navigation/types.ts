@@ -2,7 +2,15 @@ import type { ReplanItineraryRequest } from "../api/client/tourGuideApi";
 import type { ItineraryScenarioId } from "../features/trip/models/itineraryContracts";
 
 export type RootStackParamList = {
+  Home: undefined;
   CreateTrip: undefined;
+  GuideList: undefined;
+  GuideDetail: {
+    destinationId: string;
+    docId: string;
+    language?: "vi" | "en";
+  };
+  TripAssistant: { tripId: string; destinationId: string };
   PlansList:
     | {
         openCreate?: boolean;
@@ -35,6 +43,10 @@ export type RootStackParamList = {
     openPoiPicker?: boolean;
   };
   Profile: undefined;
+  PrivacyCenter: undefined;
+  MemoryList: undefined;
+  TraceSummary: { tripId?: string } | undefined;
+  IncidentReport: { tripId?: string; destinationId?: string } | undefined;
   AgentSessions: undefined;
   AgentSessionDetail: { agentSessionId: string; title: string };
 };

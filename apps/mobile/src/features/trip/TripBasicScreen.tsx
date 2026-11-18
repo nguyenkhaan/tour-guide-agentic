@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Calendar, CarFront, FileText, MapPin, Sparkles, UserRound, WalletCards } from "lucide-react-native";
+import { Armchair, Baby, Bike, Bus, Calendar, CarFront, CarTaxiFront, Coffee, FileText, Flower2, Footprints, Gauge, Landmark, MapPin, Mountain, Sparkles, UserRound, UtensilsCrossed, WalletCards, Zap, type LucideIcon } from "lucide-react-native";
 
 import { asApiClientError } from "../../api/client/errors";
 import type { UserProfile } from "../../api/client/tourGuideApi";
@@ -9,7 +9,8 @@ import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { RetryState } from "../../components/AsyncState";
 import { BottomNavigator } from "../../components/BottomNavigator";
-import { BackButton, ChoiceChip, TextField } from "../../components/FormControls";
+import { ChoiceChip, TextField } from "../../components/FormControls";
+import { ScreenHeader } from "../../components/ScreenHeader";
 import { CalendarView } from "../../components/trip/CalendarView";
 import { TravelerCounter } from "../../components/trip/TravelerCounter";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
@@ -27,20 +28,22 @@ import { styles } from "./TripBasicScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripBasic">;
 
-const PACE_OPTIONS: Array<{ value: NonNullable<TripDraft["pace"]>; label: string }> = [
-  { value: "relaxed", label: "Thong thả" },
-  { value: "moderate", label: "Cân bằng" },
-  { value: "packed", label: "Nhanh · Check-in" }
+const PACE_OPTIONS: Array<{ value: NonNullable<TripDraft["pace"]>; label: string; Icon: LucideIcon }> = [
+  { value: "relaxed", label: "Thong thả", Icon: Armchair },
+  { value: "moderate", label: "Cân bằng", Icon: Gauge },
+  { value: "packed", label: "Nhanh · Check-in", Icon: Zap }
 ];
 
-const INTEREST_OPTIONS: Array<{ value: NonNullable<TripDraft["interests"]>[number]; label: string }> = [
-  { value: "food", label: "Ẩm thực bản địa" },
-  { value: "nature", label: "Thiên nhiên & Check-in" },
-  { value: "cafe", label: "Cà phê view đẹp" },
-  { value: "history", label: "Văn hóa - Lịch sử" },
-  { value: "wellness", label: "Nghỉ dưỡng Spa" },
-  { value: "family", label: "Dành cho gia đình" }
+const INTEREST_OPTIONS: Array<{ value: NonNullable<TripDraft["interests"]>[number]; label: string; Icon: LucideIcon }> = [
+  { value: "food", label: "Ẩm thực bản địa", Icon: UtensilsCrossed },
+  { value: "nature", label: "Thiên nhiên & Check-in", Icon: Mountain },
+  { value: "cafe", label: "Cà phê view đẹp", Icon: Coffee },
+  { value: "history", label: "Văn hóa - Lịch sử", Icon: Landmark },
+  { value: "wellness", label: "Nghỉ dưỡng Spa", Icon: Flower2 },
+  { value: "family", label: "Dành cho gia đình", Icon: Baby }
 ];
+
+const TRANSPORT_ICONS: Record<string, LucideIcon> = { motorbike: Bike, car: CarTaxiFront, bus: Bus, walking: Footprints };
 
 function extractDefaultsFromDraft(draft: TripDraft): ProfileTravelDefaults {
   return {
@@ -207,7 +210,7 @@ export function TripBasicScreen({ navigation }: Props) {
     } catch (caught) {
       if (!mountedRef.current) return;
       const err = asApiClientError(caught);
-      setSubmitError(err.message || "Không thể gửi hồ sơ chuyến đi");
+      setSubmitError(err.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : err.kind === "validation_error" ? "Thông tin chuyến đi chưa hợp lệ. Hãy kiểm tra ngày và số người." : "Chưa gửi được hồ sơ chuyến đi. Hãy thử lại.");
     } finally {
       if (mountedRef.current) {
         setSubmitting(false);
@@ -219,14 +222,9 @@ export function TripBasicScreen({ navigation }: Props) {
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.navTitle}>Lập kế hoạch</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader onBack={() => navigation.goBack()} subtitle="Bước 1 · Thông tin chuyến đi" title="Thiết lập chuyến đi" />
 
       <View style={styles.content}>
-        <Text style={styles.title}>Thiết lập chuyến đi</Text>
         <Text style={styles.subtitle}>
           Thông tin được điền sẵn từ hồ sơ cá nhân. Bạn có thể tùy chỉnh riêng cho chuyến đi này.
         </Text>
@@ -351,6 +349,7 @@ export function TripBasicScreen({ navigation }: Props) {
           <View style={styles.chips}>
             {TRANSPORT_OPTIONS.map((option) => (
               <ChoiceChip
+                Icon={TRANSPORT_ICONS[option.value]}
                 key={option.value}
                 label={option.label}
                 onPress={() => {
@@ -373,6 +372,7 @@ export function TripBasicScreen({ navigation }: Props) {
           <View style={styles.chips}>
             {PACE_OPTIONS.map((option) => (
               <ChoiceChip
+                Icon={option.Icon}
                 key={option.value}
                 label={option.label}
                 onPress={() => {
@@ -388,6 +388,7 @@ export function TripBasicScreen({ navigation }: Props) {
           <View style={styles.chips}>
             {INTEREST_OPTIONS.map((option) => (
               <ChoiceChip
+                Icon={option.Icon}
                 key={option.value}
                 label={option.label}
                 onPress={() => {
@@ -483,6 +484,7 @@ export function TripBasicScreen({ navigation }: Props) {
           ) : null}
           <AppButton
             disabled={!canSubmit}
+            icon={Sparkles}
             label="Tạo lịch trình với AI"
             loading={submitting}
             onPress={() => void submitProfile()}

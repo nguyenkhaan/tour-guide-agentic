@@ -351,6 +351,8 @@ class TripListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     items: list[TripResponse]
+    # Opaque keyset cursor for the next page; null when this is the last page.
+    next_cursor: str | None = None
 
 
 class TripAlertResponse(BaseModel):

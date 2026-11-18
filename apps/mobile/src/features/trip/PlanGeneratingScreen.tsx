@@ -1,4 +1,4 @@
-import { Bot, CheckCircle2, CircleAlert } from "lucide-react-native";
+import { ArrowLeft, Bot, CalendarRange, CheckCircle2, CircleAlert, Lightbulb, Route, Search, ShieldCheck, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -42,6 +42,13 @@ const DESTINATION_TIPS: Record<string, string> = {
 
 const MAX_VALIDATION_ROUNDS = 4;
 
+const STEP_ICONS: Record<(typeof PLAN_GENERATING_STEP_LABELS)[number]["step"], LucideIcon> = {
+  gather_facts: Search,
+  draft_itinerary: CalendarRange,
+  enrich_slots: Route,
+  validate_draft: ShieldCheck
+};
+
 function errorMessage(error: unknown, isReplan: boolean): string {
   if (error instanceof ApiClientError) {
     if (error.kind === "conflict") {
@@ -50,7 +57,9 @@ function errorMessage(error: unknown, isReplan: boolean): string {
         : "Hồ sơ đã thay đổi hoặc chưa sẵn sàng để lập lịch.";
     }
     if (error.kind === "unavailable") return "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.";
-    return error.message;
+    if (error.kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.";
+    if (error.kind === "validation_error") return "Hồ sơ chuyến đi chưa đủ thông tin để lập lịch.";
+    return isReplan ? "Không thể tối ưu lại lịch trình. Hãy thử lại." : "Không thể tạo lịch trình. Hãy thử lại.";
   }
   return isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.";
 }
@@ -329,6 +338,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <View style={styles.stageList}>
               {PLAN_GENERATING_STEP_LABELS.map(({ step, label }) => {
                 const status = stepStatusMap.get(step) ?? "pending";
+                const StepIcon = STEP_ICONS[step];
                 return (
                   <View key={step} style={styles.stageRow} testID={`generating-step-${step}`}>
                     {status === "completed" ? (
@@ -338,7 +348,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                     ) : status === "running" ? (
                       <ActivityIndicator color={tokens.color.primary} size="small" />
                     ) : (
-                      <View style={styles.stageDot} />
+                      <StepIcon color={tokens.color.muted} size={16} />
                     )}
                     <Text
                       style={[
@@ -357,7 +367,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             </View>
 
             <View style={styles.destinationCard}>
-              <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
+              <View style={styles.tipHeader}><Lightbulb color={tokens.color.warningText} size={18} /><Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text></View>
               <Text style={styles.destinationTip}>{destinationTip}</Text>
             </View>
           </>
@@ -365,11 +375,12 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
         <View style={styles.action}>
           <AppButton
+            icon={ArrowLeft}
             label={isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"}
             onPress={() => navigation.goBack()}
             variant="outline"
           />
-          {error ? null : <AppButton label="Hủy" onPress={cancelPlanning} variant="soft" />}
+          {error ? null : <AppButton icon={X} label="Hủy" onPress={cancelPlanning} variant="soft" />}
         </View>
       </View>
     </AppScreen>

@@ -12,16 +12,23 @@ from src.api.dtos.message import (
     MessagePageResponse,
     MessageResponse,
     MessageRole,
+    TripAssistantMessageRequest,
+    TripAssistantMessageResponse,
 )
+
+CreateTripAssistantSessionRequest = CreateAgentSessionRequest
 
 __all__ = [
     "AgentSessionPageResponse",
     "AgentSessionResponse",
     "AgentSessionStatus",
     "CreateAgentSessionRequest",
+    "CreateTripAssistantSessionRequest",
     "CreateMessageRequest",
     "MessagePageResponse",
     "MessageResponse",
     "MessageRole",
+    "TripAssistantMessageRequest",
+    "TripAssistantMessageResponse",
     "UpdateAgentSessionRequest",
 ]

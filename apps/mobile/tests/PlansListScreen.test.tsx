@@ -369,7 +369,23 @@ describe("PlansListScreen", () => {
     fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
 
     await waitFor(() => expect(deleteTrip).toHaveBeenCalledWith("trip-dl-1"));
-    expect(await screen.findByText(/Dịch vụ tạm thời gián đoạn/)).toBeTruthy();
+    expect(await screen.findByText(/Không thể xóa một số kế hoạch/)).toBeTruthy();
     expect(screen.getByTestId("plan-card-trip-dl-1")).toBeTruthy();
+  });
+});
+
+describe("PlansListScreen lazy loading", () => {
+  it("loads the first page only, then fetches the next page with the cursor when scrolled to the end", async () => {
+    const firstPage = Array.from({ length: 10 }, (_, index) => ({ ...sampleTrips[0], trip_id: `trip-${index}`, title: `Chuyến ${index}` }));
+    const listTrips = jest.fn()
+      .mockResolvedValueOnce({ items: firstPage, next_cursor: "cursor-1" })
+      .mockResolvedValueOnce({ items: [{ ...sampleTrips[0], trip_id: "trip-10", title: "Chuyến 10" }], next_cursor: null });
+    renderPlansList(createPlansApi({ listTrips }));
+
+    await waitFor(() => expect(listTrips).toHaveBeenCalledWith({ limit: 10 }));
+    fireEvent(await screen.findByTestId("plans-flat-list"), "onEndReached");
+
+    await waitFor(() => expect(listTrips).toHaveBeenCalledWith({ limit: 10, cursor: "cursor-1" }));
+    expect(listTrips).toHaveBeenCalledTimes(2);
   });
 });

@@ -18,9 +18,9 @@ export const labelStyles = StyleSheet.create({
 
 export const styles = StyleSheet.create({
   button: { alignItems: "center", borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.lg },
-  content: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "center" },
+  content: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "center", maxWidth: "100%" },
   disabled: { opacity: 0.48 },
   fullWidth: { alignSelf: "stretch" },
-  label: { fontSize: 16, fontWeight: "700" },
+  label: { flexShrink: 1, fontSize: 16, fontWeight: "700", textAlign: "center" },
   pressed: { opacity: 0.85 }
 });

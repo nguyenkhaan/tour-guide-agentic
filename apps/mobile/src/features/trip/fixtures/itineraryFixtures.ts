@@ -362,7 +362,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_INCOMPLETE_BUDGET",
+            rule: "budget_incomplete",
             severity: "warning",
             slot_ref: "slot-day1-1",
             message: "Một số điểm tham quan chưa xác minh giá vé thực tế.",
@@ -448,7 +448,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_ROUTE_UNVERIFIED",
+            rule: "travel_time_unverified",
             severity: "warning",
             slot_ref: "slot-day1-2",
             message: "Hệ thống định tuyến chưa thể xác minh khoảng cách và thời gian cho chặng này.",
@@ -516,7 +516,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_WEATHER_UNAVAILABLE",
+            rule: "weather_unavailable",
             severity: "warning",
             slot_ref: null,
             message: "Dịch vụ thời tiết không phản hồi cho ngày 2026-11-15.",
@@ -602,7 +602,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_OPENING_HOURS",
+            rule: "outside_opening_hours",
             severity: "warning",
             slot_ref: "slot-day1-2",
             message: "Planner đã chạy tối đa 4 vòng nhưng vẫn còn xung đột giờ mở cửa tại Dinh III Bảo Đại.",
@@ -941,7 +941,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_INCOMPLETE_BUDGET",
+            rule: "budget_incomplete",
             severity: "warning",
             slot_ref: "nt-slot-day1-1",
             message: "Một số điểm tham quan tại Nha Trang chưa xác minh giá vé thực tế.",
@@ -1026,7 +1026,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_ROUTE_UNVERIFIED",
+            rule: "travel_time_unverified",
             severity: "warning",
             slot_ref: "nt-slot-day1-2",
             message: "Hệ thống định tuyến chưa thể xác minh khoảng cách và thời gian cho chặng này.",
@@ -1092,7 +1092,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_WEATHER_UNAVAILABLE",
+            rule: "weather_unavailable",
             severity: "warning",
             slot_ref: null,
             message: "Dịch vụ thời tiết không phản hồi cho ngày 2026-11-15 tại Nha Trang.",
@@ -1177,7 +1177,7 @@ export const ITINERARY_FIXTURES: Record<string, Record<ItineraryScenarioId, Itin
         status: "warning",
         violations: [
           {
-            rule: "RULE_OPENING_HOURS",
+            rule: "outside_opening_hours",
             severity: "warning",
             slot_ref: "nt-slot-day1-2",
             message: "Planner đã chạy tối đa 4 vòng nhưng vẫn còn xung đột giờ mở cửa tại Chùa Long Sơn.",

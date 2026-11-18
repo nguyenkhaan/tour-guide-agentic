@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  FlatList,
   Modal,
   Pressable,
   Text,
@@ -12,10 +14,12 @@ import {
   Check,
   ChevronRight,
   Clock,
+  FilePen,
   List,
   MapPin,
   Sparkles,
-  Trash2
+  Trash2,
+  Wallet
 } from "lucide-react-native";
 
 import { asApiClientError } from "../../api/client/errors";
@@ -28,6 +32,10 @@ import type { RootStackParamList } from "../../navigation/types";
 import { navigateFooterTab } from "../../navigation/footerNavigation";
 import { tokens } from "../../theme/tokens";
 import { useAuth } from "../auth/AuthContext";
+import { toneColor } from "../../components/IconBadge";
+import { VerifiedImage } from "../../components/VerifiedImage";
+import { useDestinationCovers } from "../../components/trip/useDestinationCovers";
+import { tripStatusChip } from "./models/tripStatusCopy";
 import { useTripDraft } from "./TripDraftContext";
 import { styles } from "./PlansListScreen.styles";
 
@@ -99,17 +107,27 @@ function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
   return typeof total === "number" && Number.isFinite(total) && total > 0 ? total : null;
 }
 
+const PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 50;
+
 export function PlansListScreen({ navigation, apiOverride }: Props) {
   const { api: authApi, logout } = useAuth();
   const { draft, updateDraft } = useTripDraft();
   const plansApi = apiOverride ?? authApi;
   const deleteTripApi = apiOverride?.deleteTrip ?? authApi.deleteTrip;
+  const [coverIds, setCoverIds] = useState<string[]>([]);
+  const covers = useDestinationCovers(authApi, coverIds);
   const { width: viewportWidth } = useWindowDimensions();
   const isTablet = viewportWidth >= TABLET_BREAKPOINT_PX;
 
   const [listState, setListState] = useState<ListState>("loading");
   const [listErrorMessage, setListErrorMessage] = useState<string>("");
   const [trips, setTrips] = useState<TripResponse[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const tripsLoadedRef = useRef(0);
+  const lastLoadAtRef = useRef(0);
   const [destinationFilter, setDestinationFilter] = useState<DestinationFilter>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
 
@@ -128,21 +146,53 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     };
   }, []);
 
-  const loadTrips = useCallback(async () => {
-    setListState("loading");
-    setListErrorMessage("");
+  const applyPage = useCallback((items: TripResponse[], cursor: string | null | undefined, append: boolean) => {
+    setTrips((current) => {
+      const merged = append ? [...current, ...items.filter((item) => !current.some((existing) => existing.trip_id === item.trip_id))] : items;
+      tripsLoadedRef.current = merged.length;
+      setCoverIds(Array.from(new Set(merged.map((item) => item.destination_id).filter((id): id is string => Boolean(id)))));
+      return merged;
+    });
+    setNextCursor(cursor ?? null);
+  }, []);
+
+  /** First page; `silent` refreshes on focus without hiding the current list or showing a spinner. */
+  const loadTrips = useCallback(async (silent = false) => {
+    if (!silent) {
+      setListState("loading");
+      setListErrorMessage("");
+    }
+    setLoadMoreError(false);
+    lastLoadAtRef.current = Date.now();
     try {
-      const response = await plansApi.listTrips();
+      const limit = silent ? Math.min(MAX_PAGE_SIZE, Math.max(PAGE_SIZE, tripsLoadedRef.current)) : PAGE_SIZE;
+      const response = await plansApi.listTrips({ limit });
       if (!mountedRef.current) return;
-      setTrips(response.items ?? []);
+      applyPage(response.items ?? [], response.next_cursor, false);
       setListState("ready");
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || silent) return;
       const clientError = asApiClientError(error);
-      setListErrorMessage(clientError.message);
+      setListErrorMessage(clientError.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn." : "Không thể kết nối máy chủ. Vui lòng thử lại.");
       setListState(clientError.kind === "unauthorized" ? "unauthorized" : "unavailable");
     }
-  }, [plansApi]);
+  }, [applyPage, plansApi]);
+
+  /** Next page when the list nears its end (lazy loading). */
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore || listState !== "ready") return;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    try {
+      const response = await plansApi.listTrips({ limit: PAGE_SIZE, cursor: nextCursor });
+      if (!mountedRef.current) return;
+      applyPage(response.items ?? [], response.next_cursor, true);
+    } catch {
+      if (mountedRef.current) setLoadMoreError(true);
+    } finally {
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  }, [applyPage, listState, loadingMore, nextCursor, plansApi]);
 
   useEffect(() => {
     void loadTrips();
@@ -153,7 +203,9 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       return undefined;
     }
     return navigation.addListener("focus", () => {
-      void loadTrips();
+      // The mount effect already loads the first page; a focus right after it is not refetched.
+      if (Date.now() - lastLoadAtRef.current < 1000) return;
+      void loadTrips(true);
     });
   }, [loadTrips, navigation]);
 
@@ -178,6 +230,13 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       return sortOrder === "newest" ? safeB - safeA : safeA - safeB;
     });
   }, [destinationFilter, sortOrder, trips]);
+
+  // Sorting oldest-first or filtering a destination over a partial list would hide trips that
+  // are not loaded yet, so keep fetching pages until the view is complete.
+  const needsMorePages = Boolean(nextCursor) && (sortOrder === "oldest" || (destinationFilter !== "all" && filteredTrips.length < PAGE_SIZE));
+  useEffect(() => {
+    if (needsMorePages && !loadingMore && !loadMoreError) void loadMore();
+  }, [loadMore, loadMoreError, loadingMore, needsMorePages]);
 
   const enterSelectionMode = (tripId: string) => {
     setSelectionMode(true);
@@ -245,8 +304,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     }
 
     if (firstError) {
-      const clientError = asApiClientError(firstError);
-      setDeleteError(clientError.message || "Không thể xóa một số kế hoạch. Vui lòng thử lại.");
+      setDeleteError("Không thể xóa một số kế hoạch. Vui lòng thử lại.");
       setDeletingTrips(false);
       return;
     }
@@ -255,6 +313,101 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     setDeleteModalOpen(false);
     setSelectionMode(false);
     setSelectedIds([]);
+  };
+
+  const renderTripCard = ({ item: trip }: { item: TripResponse }) => {
+    const draftBadge = isDraftPlan(trip);
+    const budgetVnd = readTripBudgetVnd(trip.profile);
+    const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
+    const isSelected = selectedIds.includes(trip.trip_id);
+    const status = tripStatusChip(trip.status, draftBadge);
+    return (
+      <View
+        key={trip.trip_id}
+        style={[
+          styles.card,
+          isTablet && styles.cardTablet,
+          isSelected && styles.cardSelected
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onLongPress={() => enterSelectionMode(trip.trip_id)}
+          onPress={() => {
+            if (selectionMode) {
+              toggleSelectedTrip(trip.trip_id);
+              return;
+            }
+            navigation.navigate("ItineraryResult", { tripId: trip.trip_id });
+          }}
+          style={({ pressed }) => [styles.cardMainPress, pressed && styles.cardPressed]}
+          testID={`plan-card-${trip.trip_id}`}
+        >
+          <View style={styles.cardTop}>
+            {selectionMode ? (
+              <Pressable
+                accessibilityLabel={`Chọn ${displayTitle}`}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
+                hitSlop={8}
+                onPress={() => toggleSelectedTrip(trip.trip_id)}
+                style={[styles.checkbox, isSelected && styles.checkboxChecked]}
+                testID={`plan-card-checkbox-${trip.trip_id}`}
+              >
+                {isSelected ? <Check color={tokens.color.white} size={14} strokeWidth={3} /> : null}
+              </Pressable>
+            ) : null}
+            <View style={styles.cardThumb}>
+              <VerifiedImage aspectRatio={1} category={covers[trip.destination_id ?? ""]?.category ?? "sightseeing"} compact fallbackLabel={destinationLabel(trip)} image={covers[trip.destination_id ?? ""]?.image} />
+            </View>
+            <View style={styles.cardHeading}>
+              <View style={[styles.statusBadge, { backgroundColor: chipSurface(status.tone) }]}>
+                <status.Icon color={toneColor(status.tone)} size={13} />
+                <Text style={[styles.statusText, { color: toneColor(status.tone) }]}>{status.label}</Text>
+              </View>
+              <Text numberOfLines={2} style={styles.cardTitle}>
+                {displayTitle}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.cardMetaRow}>
+            <View style={styles.cardMetaItem}>
+              <MapPin color={tokens.color.muted} size={14} />
+              <Text style={styles.cardMetaText}>{destinationLabel(trip)}</Text>
+            </View>
+            <View style={styles.cardMetaItem}>
+              <Calendar color={tokens.color.muted} size={14} />
+              <Text style={styles.cardMetaText}>
+                {formatDateRange(trip.start_date, trip.end_date)}
+              </Text>
+            </View>
+            <View style={styles.cardMetaItem}>
+              <Clock color={tokens.color.muted} size={14} />
+              <Text style={styles.cardMetaText}>{formatCreatedAtVi(trip.created_at)}</Text>
+            </View>
+          </View>
+
+          <View style={styles.cardFooter}>
+            <View style={styles.cardMetaItem}>
+              <Wallet color={tokens.color.muted} size={14} />
+              <Text style={styles.cardBudget}>
+                {budgetVnd !== null
+                  ? `${budgetVnd.toLocaleString("vi-VN")} VND`
+                  : "Ngân sách chưa xác minh"}
+              </Text>
+            </View>
+            {!selectionMode ? (
+              <View style={styles.cardOpenHint}>
+                {draftBadge ? <FilePen color={tokens.color.primary} size={14} /> : null}
+                <Text style={styles.cardOpenText}>{draftBadge ? "Tiếp tục" : "Xem lịch trình"}</Text>
+                <ChevronRight color={tokens.color.primary} size={16} />
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+      </View>
+    );
   };
 
   const renderBody = () => {
@@ -354,103 +507,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
               variant="outline"
             />
           </View>
-        ) : (
-          <View style={isTablet ? styles.listTablet : styles.list}>
-            {filteredTrips.map((trip) => {
-              const draftBadge = isDraftPlan(trip);
-              const budgetVnd = readTripBudgetVnd(trip.profile);
-              const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
-              const isSelected = selectedIds.includes(trip.trip_id);
-              return (
-                <View
-                  key={trip.trip_id}
-                  style={[
-                    styles.card,
-                    isTablet && styles.cardTablet,
-                    isSelected && styles.cardSelected
-                  ]}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    onLongPress={() => enterSelectionMode(trip.trip_id)}
-                    onPress={() => {
-                      if (selectionMode) {
-                        toggleSelectedTrip(trip.trip_id);
-                        return;
-                      }
-                      navigation.navigate("ItineraryResult", { tripId: trip.trip_id });
-                    }}
-                    style={({ pressed }) => [styles.cardMainPress, pressed && styles.cardPressed]}
-                    testID={`plan-card-${trip.trip_id}`}
-                  >
-                    <View style={styles.cardTop}>
-                      {selectionMode ? (
-                        <Pressable
-                          accessibilityLabel={`Chọn ${displayTitle}`}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: isSelected }}
-                          hitSlop={8}
-                          onPress={() => toggleSelectedTrip(trip.trip_id)}
-                          style={[styles.checkbox, isSelected && styles.checkboxChecked]}
-                          testID={`plan-card-checkbox-${trip.trip_id}`}
-                        >
-                          {isSelected ? <Check color={tokens.color.white} size={14} strokeWidth={3} /> : null}
-                        </Pressable>
-                      ) : null}
-
-                      <Text numberOfLines={2} style={styles.cardTitle}>
-                        {displayTitle}
-                      </Text>
-
-                      {draftBadge ? (
-                        <View style={styles.statusBadge}>
-                          <Text style={styles.statusText}>Nháp</Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <View style={styles.cardMetaRow}>
-                      <View style={styles.cardMetaItem}>
-                        <MapPin color={tokens.color.muted} size={14} />
-                        <Text style={styles.cardMetaText}>{destinationLabel(trip)}</Text>
-                      </View>
-                      <View style={styles.cardMetaItem}>
-                        <Calendar color={tokens.color.muted} size={14} />
-                        <Text style={styles.cardMetaText}>
-                          {formatDateRange(trip.start_date, trip.end_date)}
-                        </Text>
-                      </View>
-                      <View style={styles.cardMetaItem}>
-                        <Clock color={tokens.color.muted} size={14} />
-                        <Text style={styles.cardMetaText}>{formatCreatedAtVi(trip.created_at)}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.cardFooter}>
-                      <Text style={styles.cardBudget}>
-                        {budgetVnd !== null
-                          ? `${budgetVnd.toLocaleString("vi-VN")} VND`
-                          : "Ngân sách chưa xác minh"}
-                      </Text>
-                      {!selectionMode ? (
-                        <View style={styles.cardOpenHint}>
-                          <Text style={styles.cardOpenText}>Xem lịch trình</Text>
-                          <ChevronRight color={tokens.color.primary} size={16} />
-                        </View>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-        )}
+        ) : null}
       </>
     );
   };
 
-  return (
-    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />}>
+  const listHeader = (
       <View style={styles.content} testID="plans-list-screen">
         {selectionMode ? (
           <View style={styles.selectionHeader} testID="plans-selection-header">
@@ -515,6 +577,42 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
         {renderBody()}
       </View>
+  );
+
+  const showList = listState === "ready" && trips.length > 0;
+  const listFooter = showList ? (
+    <View style={styles.listFooter}>
+      {loadingMore ? <ActivityIndicator color={tokens.color.primary} /> : null}
+      {loadMoreError ? (
+        <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={styles.loadMoreRetry} testID="plans-load-more-retry">
+          <Text style={styles.cardOpenText}>Chưa tải thêm được · Thử lại</Text>
+        </Pressable>
+      ) : null}
+      {!nextCursor && !loadingMore && trips.length > PAGE_SIZE ? <Text style={styles.listEnd}>Đã hiển thị tất cả {trips.length} kế hoạch</Text> : null}
+    </View>
+  ) : null;
+
+  return (
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={selectTab} />} scroll={false}>
+      <FlatList
+        ListFooterComponent={listFooter ?? undefined}
+        ListHeaderComponent={listHeader}
+        columnWrapperStyle={isTablet ? styles.columnWrapper : undefined}
+        contentContainerStyle={styles.listContent}
+        data={showList ? filteredTrips : []}
+        initialNumToRender={6}
+        key={isTablet ? "grid" : "list"}
+        keyExtractor={(trip) => trip.trip_id}
+        keyboardShouldPersistTaps="handled"
+        maxToRenderPerBatch={6}
+        numColumns={isTablet ? 2 : 1}
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={0.4}
+        refreshing={false}
+        renderItem={renderTripCard}
+        testID="plans-flat-list"
+        windowSize={7}
+      />
 
       {deleteModalOpen ? (
         <Modal
@@ -579,4 +677,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       ) : null}
     </AppScreen>
   );
+}
+
+function chipSurface(tone: ReturnType<typeof tripStatusChip>["tone"]): string {
+  if (tone === "warning") return tokens.color.warningSurface;
+  if (tone === "success") return tokens.color.successSurface;
+  if (tone === "info") return tokens.color.infoSurface;
+  if (tone === "neutral") return tokens.color.surfaceMuted;
+  return tokens.color.primarySoft;
 }

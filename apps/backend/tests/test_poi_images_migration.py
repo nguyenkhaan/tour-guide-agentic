@@ -195,7 +195,7 @@ class PoiImagesMigrationSqlTestCase(unittest.TestCase):
 
 
 class PoiImagesMigrationLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
-    async def test_runner_upgrade_downgrade_and_reupgrade_0008(self) -> None:
+    async def test_runner_upgrade_downgrade_and_reupgrade_latest_pair(self) -> None:
         migrations = discover_migrations(MIGRATIONS_DIR)
         prior_applied = {
             migration.version: datetime(2026, 11, 12, 0, 0, 0)
@@ -220,21 +220,24 @@ class PoiImagesMigrationLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         runner = MigrationRunner(mock_engine, MIGRATIONS_DIR)
 
         applied = await runner.upgrade()
-        self.assertEqual(applied, ["0008_poi_images"])
+        self.assertEqual(applied, ["0008_poi_images", "0009_trip_scoped_agent_sessions"])
         self.assertIn("0008_poi_images", db_state.applied)
+        self.assertIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
         # Idempotent re-run applies nothing
         self.assertEqual(await runner.upgrade(), [])
 
-        # Downgrade 1 step rolls back 0008_poi_images
-        rolled_back = await runner.downgrade(steps=1)
-        self.assertEqual(rolled_back, ["0008_poi_images"])
+        # Downgrade both newly added migrations in reverse order.
+        rolled_back = await runner.downgrade(steps=2)
+        self.assertEqual(rolled_back, ["0009_trip_scoped_agent_sessions", "0008_poi_images"])
         self.assertNotIn("0008_poi_images", db_state.applied)
+        self.assertNotIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
-        # Re-upgrade applies 0008_poi_images again cleanly
+        # Re-upgrade applies both migrations again cleanly.
         reapplied = await runner.upgrade()
-        self.assertEqual(reapplied, ["0008_poi_images"])
+        self.assertEqual(reapplied, ["0008_poi_images", "0009_trip_scoped_agent_sessions"])
         self.assertIn("0008_poi_images", db_state.applied)
+        self.assertIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
 
 class PoiImageModelMetadataTestCase(unittest.TestCase):

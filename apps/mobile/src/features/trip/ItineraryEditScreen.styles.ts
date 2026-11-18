@@ -10,6 +10,7 @@ export const styles = StyleSheet.create({
     marginTop: -tokens.spacing.sm
   },
   headerSpacer: { width: tokens.size.touchTarget },
+  assistantHeaderButton: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, height: 44, justifyContent: "center", width: 44 },
   navTitle: {
     color: tokens.color.text,
     flex: 1,
@@ -112,7 +113,7 @@ export const styles = StyleSheet.create({
   action: { gap: tokens.spacing.sm, marginTop: tokens.spacing.xs },
   removeButton: {
     alignItems: "center",
-    borderColor: "#FCA5A5",
+    borderColor: tokens.color.dangerBorder,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     flexDirection: "row",
@@ -149,17 +150,17 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19
   },
-  disabledNotice: { backgroundColor: "#FFF5E8", borderRadius: tokens.radius.md, padding: tokens.spacing.md },
+  disabledNotice: { backgroundColor: tokens.color.warningSurfaceAlt, borderRadius: tokens.radius.md, padding: tokens.spacing.md },
   disabledNoticeText: { color: tokens.color.text, fontSize: 14, lineHeight: 20 },
   findingsCard: {
-    backgroundColor: "#FFF9E8",
-    borderColor: "#F0C36A",
+    backgroundColor: tokens.color.warningSurfaceSoft,
+    borderColor: tokens.color.warningBorderStrong,
     borderRadius: tokens.radius.md,
     borderWidth: 1,
     gap: tokens.spacing.xs,
     padding: tokens.spacing.md
   },
-  findingsTitle: { color: "#9A5B00", fontSize: 15, fontWeight: "800" },
+  findingsTitle: { color: tokens.color.warningDark, fontSize: 15, fontWeight: "800" },
   finding: { color: tokens.color.text, fontSize: 14, lineHeight: 20 },
   errorText: { color: tokens.color.danger, fontSize: 14, lineHeight: 20 },
   emptyText: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 },

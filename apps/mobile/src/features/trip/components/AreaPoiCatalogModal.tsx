@@ -25,6 +25,7 @@ import {
   type DestinationId,
   type PoiMetadata
 } from "../models/itineraryContracts";
+import { remoteImageSource } from "../../../components/remoteImageSource";
 
 export type PoiSortOption = "default" | "name_asc" | "price_asc" | "duration_asc";
 
@@ -289,7 +290,7 @@ export function AreaPoiCatalogModal({
                             setFailedImageIds((prev) => ({ ...prev, [poi.poi_id]: true }))
                           }
                           resizeMode="cover"
-                          source={{ uri: verifiedImageUrl }}
+                          source={remoteImageSource(verifiedImageUrl)}
                           style={styles.poiThumb}
                         />
                       ) : (
@@ -547,13 +548,13 @@ const styles = StyleSheet.create({
     fontWeight: "600"
   },
   accessBadge: {
-    backgroundColor: "#ECFDF5",
+    backgroundColor: tokens.color.successSurface,
     borderRadius: tokens.radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 3
   },
   accessBadgeText: {
-    color: "#059669",
+    color: tokens.color.successStrong,
     fontSize: 11,
     fontWeight: "700"
   },

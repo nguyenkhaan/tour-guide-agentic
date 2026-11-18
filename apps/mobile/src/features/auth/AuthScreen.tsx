@@ -10,6 +10,7 @@ import { asApiClientError, type ApiErrorKind } from "../../api/client/errors";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { TextField } from "../../components/FormControls";
+import { tokens } from "../../theme/tokens";
 import { useAuth } from "./AuthContext";
 import { styles } from "./AuthScreen.styles";
 
@@ -88,7 +89,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
         <View style={styles.heading}>
           <Text style={styles.title}>{title}</Text>
         </View>
-        {isRegister ? <TextField autoCapitalize="words" label="Họ và tên" leadingIcon={<UserRound color="#8A91A8" size={21} />} onChangeText={setDisplayName} placeholder="Nhập họ và tên" testID="display-name-input" value={displayName} /> : null}
+        {isRegister ? <TextField autoCapitalize="words" label="Họ và tên" leadingIcon={<UserRound color={tokens.color.mutedStrong} size={21} />} onChangeText={setDisplayName} placeholder="Nhập họ và tên" testID="display-name-input" value={displayName} /> : null}
         <TextField
           autoCapitalize="none"
           autoComplete="email"
@@ -96,7 +97,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
           error={emailError}
           keyboardType="email-address"
           label="Email"
-          leadingIcon={<Mail color="#8A91A8" size={21} />}
+          leadingIcon={<Mail color={tokens.color.mutedStrong} size={21} />}
           onChangeText={setEmail}
           placeholder="ban@example.com"
           testID="email-input"
@@ -107,7 +108,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
           autoComplete={isRegister ? "new-password" : "current-password"}
           error={passwordError}
           label="Mật khẩu"
-          leadingIcon={<LockKeyhole color="#8A91A8" size={21} />}
+          leadingIcon={<LockKeyhole color={tokens.color.mutedStrong} size={21} />}
           onChangeText={setPassword}
           placeholder="Ít nhất 8 ký tự"
           secureTextEntry
@@ -121,7 +122,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
               autoComplete="new-password"
               error={confirmPasswordError}
               label="Xác nhận mật khẩu"
-              leadingIcon={<LockKeyhole color="#8A91A8" size={21} />}
+              leadingIcon={<LockKeyhole color={tokens.color.mutedStrong} size={21} />}
               onChangeText={setConfirmPassword}
               placeholder="Nhập lại mật khẩu"
               secureTextEntry
@@ -129,7 +130,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
               value={confirmPassword}
             />
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms((accepted) => !accepted)} style={styles.termsRow} testID="terms-checkbox">
-              <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>{acceptedTerms ? <Check color="#FFFFFF" size={15} strokeWidth={3} /> : null}</View>
+              <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>{acceptedTerms ? <Check color={tokens.color.white} size={15} strokeWidth={3} /> : null}</View>
               <Text style={styles.termsText}>Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật</Text>
             </Pressable>
           </>
@@ -160,7 +161,7 @@ function LoginHeader() {
 function RegisterHeader({ onBack }: { onBack?: () => void }) {
   return (
     <>
-      <View style={styles.registerNav}><Pressable accessibilityLabel="Quay lại đăng nhập" accessibilityRole="button" hitSlop={8} onPress={onBack ?? (() => undefined)}><ChevronLeft color="#475569" size={25} /></Pressable><Text style={styles.registerNavTitle}>Đăng ký</Text><View style={styles.navSpacer} /></View>
+      <View style={styles.registerNav}><Pressable accessibilityLabel="Quay lại đăng nhập" accessibilityRole="button" hitSlop={8} onPress={onBack ?? (() => undefined)}><ChevronLeft color={tokens.color.mutedDark} size={25} /></Pressable><Text style={styles.registerNavTitle}>Đăng ký</Text><View style={styles.navSpacer} /></View>
     </>
   );
 }
