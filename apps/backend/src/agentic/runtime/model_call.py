@@ -5,9 +5,11 @@ from time import perf_counter
 from typing import Generic
 
 from langchain_core.messages import BaseMessage
+from langchain_core.messages.utils import count_tokens_approximately
 
 from src.agentic.model.contract import Output
 from src.agentic.model.structured_output import (
+    StructuredOutputError,
     parse_structured_output,
     provider_metadata,
     usage_metadata,
@@ -38,7 +40,13 @@ async def invoke_structured_model(
         "model": runtime.model_name,
         "model_config_version": MODEL_CONFIG_VERSION,
         "operation": operation,
+        "prompt_chars": sum(len(str(message.content)) for message in messages),
+        "prompt_tokens": count_tokens_approximately(list(messages), chars_per_token=2.5),
+        "prompt_token_source": "estimated",
     }
+    limits = getattr(runtime.model, "call_limits", None)
+    if callable(limits):
+        metadata.update(limits())
     try:
         raw_result = await runtime.model.structured(schema).ainvoke(list(messages))
         output = parse_structured_output(raw_result, schema)
@@ -54,6 +62,7 @@ async def invoke_structured_model(
                 "code": safe_error.code,
                 "retryable": safe_error.retryable,
                 "token_source": "unavailable",
+                "rule": error.reason if isinstance(error, StructuredOutputError) else None,
             },
         )
         raise safe_error from None

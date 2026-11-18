@@ -4,6 +4,12 @@
 
 ## Contract API nền
 
+### Trạng thái UC-06 và xác nhận itinerary
+
+`ItineraryResponse` trả thêm `review_round`, `review_complete`, `requires_user_attention`, `has_high_findings`. Đủ reports không đồng nghĩa lịch an toàn. Chưa chạy review thì `review_complete=false`, `requires_user_attention=true`.
+
+`ConfirmItineraryRequest` gồm `expected_version` và `acknowledge_high_findings` (boolean strict, mặc định false). Nếu còn finding high, thiếu acknowledgement trả 409 bằng error envelope chuẩn. Acknowledgement chỉ áp dụng cho state/version hiện tại, không xóa findings hoặc biến verdict thành approve; sai version vẫn trả 409. `confirmed/planned` diễn tả quyết định của người dùng, không phải nhãn chứng nhận an toàn. Chi tiết được quy định trong UC-06.
+
 ### Nguyên tắc bao phủ API application
 
 Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, model provider, Gemini Embedding, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.

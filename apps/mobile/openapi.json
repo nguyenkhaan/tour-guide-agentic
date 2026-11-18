@@ -159,6 +159,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -700,6 +702,11 @@
       "ConfirmItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "acknowledge_high_findings": {
+            "default": false,
+            "title": "Acknowledge High Findings",
+            "type": "boolean"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -718,6 +725,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -916,6 +925,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -1348,6 +1359,8 @@
             "$ref": "#/components/schemas/DestinationBounds"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -1607,6 +1620,8 @@
             "title": "Check Out Time"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2094,6 +2109,8 @@
         "additionalProperties": false,
         "properties": {
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2122,6 +2139,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2233,6 +2252,8 @@
         "additionalProperties": false,
         "properties": {
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2652,9 +2673,16 @@
             "type": "object"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
+          },
+          "has_high_findings": {
+            "default": false,
+            "title": "Has High Findings",
+            "type": "boolean"
           },
           "itinerary": {
             "$ref": "#/components/schemas/ItineraryDTO"
@@ -2662,6 +2690,23 @@
           "planner_rounds": {
             "minimum": 1.0,
             "title": "Planner Rounds",
+            "type": "integer"
+          },
+          "requires_user_attention": {
+            "default": true,
+            "title": "Requires User Attention",
+            "type": "boolean"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
             "type": "integer"
           },
           "run_id": {
@@ -2758,6 +2803,8 @@
             "title": "Current Step"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -3241,6 +3288,8 @@
             "title": "Agent Session Id"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -3310,6 +3359,8 @@
             "type": "array"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4031,6 +4082,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4431,6 +4484,8 @@
             "type": "string"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -4621,6 +4676,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -4907,6 +4964,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -4989,6 +5048,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5216,6 +5277,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -5292,6 +5355,8 @@
             "type": "integer"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -5554,6 +5619,8 @@
           "destination_id": {
             "anyOf": [
               {
+                "maxLength": 64,
+                "minLength": 1,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -7826,6 +7893,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -7889,6 +7958,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -7962,6 +8033,8 @@
             "name": "destination_id",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
@@ -11786,11 +11859,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
           },
           "503": {
             "content": {

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.review import itinerary_slot_refs
+from src.agentic.workflows.review.contract import ReviewerError
 from src.agentic.workflows.review.graph import (
     ReviewAgent,
     ReviewRequest,
@@ -103,7 +104,7 @@ class PlanningReviewAgent:
                 reports=(),
                 missing_reviewers=("local_expert", "budget_checker", "safety_reviewer"),
                 errors={
-                    reviewer: "invalid_data"
+                    reviewer: ReviewerError(code="invalid_data", source=reviewer, retryable=False)
                     for reviewer in ("local_expert", "budget_checker", "safety_reviewer")
                 },
             )
@@ -158,6 +159,9 @@ class PlanningReviewAgent:
             or latest is None
             or bool(latest.missing_reviewers)
             or incomplete_review
+            or bool(
+                latest and any(report.verdict == "request_changes" for report in latest.reports)
+            )
             or high
         )
         return {

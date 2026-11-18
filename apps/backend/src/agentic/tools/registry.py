@@ -26,7 +26,7 @@ from src.agentic.tools.get_travel_time.contract import (
     TravelTimeOutput,
     TravelTimeRequest,
 )
-from src.agentic.tools.get_travel_time.tool import TravelTimeTool
+from src.agentic.tools.get_travel_time.tool import RoutingUnavailableError, TravelTimeTool
 from src.agentic.tools.get_trip_context.contract import (
     GetTripContextArguments,
     TripContextOutput,
@@ -61,6 +61,14 @@ if TYPE_CHECKING:
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
+REVIEWER_TOOLS = {
+    "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
+    "budget_reviewer": frozenset({"get_poi"}),
+    "safety_reviewer": frozenset({"get_poi", "check_restricted_area", "get_weather_forecast"}),
+}
+
+# Preserve the reviewer permission contract imported by existing callers/tests.
+ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
 
 
 class _ZeroArgStrictTool(StructuredTool):
@@ -75,6 +83,12 @@ class _ZeroArgStrictTool(StructuredTool):
 
 
 class AgentToolRegistry:
+    def with_knowledge(self, knowledge: RetrieveKnowledgeTool) -> AgentToolRegistry:
+        """Attach request-scoped retrieval without discarding shared public tool caches."""
+        return AgentToolRegistry(
+            self._destinations, self._poi, self._weather, knowledge=knowledge, travel=self._travel
+        )
+
     def __init__(
         self,
         destinations: DestinationRegistry,
@@ -305,9 +319,10 @@ class AgentToolRegistry:
                     tags=["read-only"],
                 ),
             )
-        if self._knowledge is None:
-            return tools
-        return (*tools, self._knowledge.bind(destination_id))
+        if self._knowledge is not None:
+            tools = (*tools, self._knowledge.bind(destination_id))
+        allowed = REVIEWER_TOOLS.get(context.actor)
+        return tuple(tool for tool in tools if allowed is None or tool.name in allowed)
 
     def require(
         self,
@@ -364,6 +379,11 @@ class AgentToolRegistry:
                     "code": mapped_error.code,
                     "retryable": mapped_error.retryable,
                     "source": mapped_error.source,
+                    "rule": (
+                        "routing_no_provider_no_fresh_cache"
+                        if isinstance(mapped_error, RoutingUnavailableError)
+                        else None
+                    ),
                     "data_status": (
                         "anomalous"
                         if name == "get_weather_forecast" and mapped_error.code == "invalid_data"

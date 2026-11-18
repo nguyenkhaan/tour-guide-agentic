@@ -115,6 +115,10 @@ class ItineraryResponse(BaseModel):
     daily_weather: dict[date, DayWeatherDTO] = Field(default_factory=dict)
     itinerary: ItineraryDTO
     validation: ValidationResult
+    review_round: int = Field(default=0, ge=0, le=2)
+    review_complete: bool = False
+    requires_user_attention: bool = True
+    has_high_findings: bool = False
 
 
 RunStepName = Literal["gather_facts", "draft_itinerary", "enrich_slots", "validate_draft"]

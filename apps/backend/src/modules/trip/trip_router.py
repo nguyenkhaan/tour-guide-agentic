@@ -75,7 +75,7 @@ async def get_trip(
 @router.get(
     "/{trip_id}/reviews",
     response_model=ReviewStatusResponse,
-    responses=_errors(401, 404, 409, 503),
+    responses=_errors(401, 404, 409, 422, 503),
 )
 async def get_trip_reviews(
     trip_id: UUID, current_user: CurrentUser, service: TripReviewServiceDep
@@ -215,7 +215,10 @@ async def confirm_itinerary(
     service: TripServiceDep,
 ) -> TripResponse:
     trip = await service.confirm_itinerary(
-        current_user.user_id, trip_id, expected_version=payload.expected_version
+        current_user.user_id,
+        trip_id,
+        expected_version=payload.expected_version,
+        acknowledge_high_findings=payload.acknowledge_high_findings,
     )
     return TripResponse.model_validate(trip)
 

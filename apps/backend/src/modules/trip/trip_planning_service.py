@@ -31,7 +31,10 @@ from src.agentic.workflows.planning.contract import (
 )
 from src.agentic.workflows.planning.graph import PlannerAgent, create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
-from src.agentic.workflows.planning_review.graph import create_planning_review_agent
+from src.agentic.workflows.planning_review.graph import (
+    PlanningReviewResult,
+    create_planning_review_agent,
+)
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.api.dtos.itinerary import (
@@ -217,6 +220,8 @@ def _build_stored_state(
                 "validation": planning.validation.model_dump(mode="json"),
             },
             "itinerary_confirmation": "draft",
+            "review_round": 0,
+            "review_reports": [],
         }
     )
 
@@ -228,6 +233,7 @@ def _build_itinerary_response(
     version: int,
     plan_status: Literal["draft", "planned"],
     planning: PlanningResult,
+    review: PlanningReviewResult | None = None,
 ) -> ItineraryResponse:
     return ItineraryResponse(
         trip_id=trip_id,
@@ -241,6 +247,12 @@ def _build_itinerary_response(
         daily_weather=_daily_weather_for_planning(planning),
         itinerary=planning.itinerary,
         validation=planning.validation,
+        review_round=review.review_rounds_completed if review else 0,
+        review_complete=bool(
+            review and review.review_results and not review.review_results[-1].missing_reviewers
+        ),
+        requires_user_attention=review.requires_user_attention if review else True,
+        has_high_findings=review.unresolved_high_findings if review else False,
     )
 
 
@@ -624,6 +636,7 @@ class TripPlanningService:
             version=new_version,
             plan_status=plan_status,
             planning=planning,
+            review=review,
         )
 
     async def start_itinerary_run(
