@@ -6,7 +6,7 @@ function isLocalDevelopmentHost(hostname: string): boolean {
   return localHttpHosts.has(hostname) || privateLanIpv4Pattern.test(hostname);
 }
 
-export function getApiBaseUrl(rawUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://10.0.2.2:8000"): string {
+export function getApiBaseUrl(rawUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://10.0.2.2:4000"): string {
   const url = new URL(rawUrl);
   if (url.protocol !== "https:" && !isLocalDevelopmentHost(url.hostname)) {
     throw new Error("EXPO_PUBLIC_API_BASE_URL must use HTTPS outside local development");

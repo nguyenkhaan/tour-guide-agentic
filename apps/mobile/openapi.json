@@ -227,6 +227,79 @@
         "title": "AgentSessionResponse",
         "type": "object"
       },
+      "ApprovalResponse": {
+        "additionalProperties": false,
+        "description": "The approval_id is the short-lived single-use token; it is only issued\nafter this explicit request from the authenticated owner.",
+        "properties": {
+          "action": {
+            "enum": [
+              "confirm",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "booking_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Id"
+          },
+          "displayed_price_vnd": {
+            "minimum": 0.0,
+            "title": "Displayed Price Vnd",
+            "type": "integer"
+          },
+          "displayed_total_planned_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayed Total Planned Cost Vnd"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "hold_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Id"
+          }
+        },
+        "required": [
+          "approval_id",
+          "action",
+          "hold_id",
+          "booking_id",
+          "displayed_price_vnd",
+          "expires_at"
+        ],
+        "title": "ApprovalResponse",
+        "type": "object"
+      },
       "AuditAccessLogListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -435,6 +508,115 @@
         "title": "Body_upload_media_api_media_post",
         "type": "object"
       },
+      "BookingOptionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "cancellation_policy": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Cancellation Policy",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "option_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Option Id",
+            "type": "string"
+          },
+          "price_vnd": {
+            "minimum": 0.0,
+            "title": "Price Vnd",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "option_id",
+          "name",
+          "price_vnd",
+          "cancellation_policy"
+        ],
+        "title": "BookingOptionResponse",
+        "type": "object"
+      },
+      "BookingRecordResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "budget_remaining_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Remaining Vnd"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "price_vnd": {
+            "minimum": 0.0,
+            "title": "Price Vnd",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "held",
+              "confirmed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_planned_cost_vnd": {
+            "minimum": 0.0,
+            "title": "Total Planned Cost Vnd",
+            "type": "integer"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "booking_id",
+          "hold_id",
+          "status",
+          "price_vnd",
+          "total_planned_cost_vnd",
+          "over_budget"
+        ],
+        "title": "BookingRecordResponse",
+        "type": "object"
+      },
       "BudgetVnd": {
         "additionalProperties": false,
         "properties": {
@@ -465,6 +647,35 @@
           }
         },
         "title": "BudgetVnd",
+        "type": "object"
+      },
+      "CancelBookingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "booking_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "approval_id",
+          "idempotency_key"
+        ],
+        "title": "CancelBookingRequest",
         "type": "object"
       },
       "CitationResponse": {
@@ -697,6 +908,35 @@
           "message"
         ],
         "title": "ComponentHealth",
+        "type": "object"
+      },
+      "ConfirmBookingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hold_id",
+          "approval_id",
+          "idempotency_key"
+        ],
+        "title": "ConfirmBookingRequest",
         "type": "object"
       },
       "ConfirmItineraryRequest": {
@@ -2309,6 +2549,8 @@
             "type": "array"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2425,6 +2667,8 @@
             "title": "Category"
           },
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2511,6 +2755,8 @@
         "additionalProperties": false,
         "properties": {
           "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
@@ -2623,6 +2869,184 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HoldBookingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "option_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Option Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option_id",
+          "idempotency_key"
+        ],
+        "title": "HoldBookingRequest",
+        "type": "object"
+      },
+      "HoldBookingResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_remaining_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Remaining Vnd"
+          },
+          "cancellation_policy": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Cancellation Policy",
+            "type": "string"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          },
+          "option_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Option Id",
+            "type": "string"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "price_changed": {
+            "enum": [
+              "none",
+              "increased",
+              "decreased"
+            ],
+            "title": "Price Changed",
+            "type": "string"
+          },
+          "price_vnd": {
+            "minimum": 0.0,
+            "title": "Price Vnd",
+            "type": "integer"
+          },
+          "total_planned_cost_vnd": {
+            "minimum": 0.0,
+            "title": "Total Planned Cost Vnd",
+            "type": "integer"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "hold_id",
+          "option_id",
+          "price_vnd",
+          "cancellation_policy",
+          "total_planned_cost_vnd",
+          "over_budget",
+          "price_changed",
+          "expires_at"
+        ],
+        "title": "HoldBookingResponse",
+        "type": "object"
+      },
+      "IssueApprovalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "confirm",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "booking_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Id"
+          },
+          "displayed_price_vnd": {
+            "minimum": 0.0,
+            "title": "Displayed Price Vnd",
+            "type": "integer"
+          },
+          "displayed_total_planned_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayed Total Planned Cost Vnd"
+          },
+          "hold_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Id"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "displayed_price_vnd",
+          "idempotency_key"
+        ],
+        "title": "IssueApprovalRequest",
         "type": "object"
       },
       "ItineraryDTO": {
@@ -2772,6 +3196,42 @@
           "validation"
         ],
         "title": "ItineraryResponse",
+        "type": "object"
+      },
+      "ItineraryReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "reviewer": {
+            "enum": [
+              "local_expert",
+              "budget_checker",
+              "safety_reviewer"
+            ],
+            "title": "Reviewer",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "approve",
+              "request_changes"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict"
+        ],
+        "title": "ItineraryReviewReportResponse",
         "type": "object"
       },
       "ItineraryRunStatusResponse": {
@@ -3716,6 +4176,22 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "RefreshHoldRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hold_id"
+        ],
+        "title": "RefreshHoldRequest",
+        "type": "object"
+      },
       "RefreshTokenRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4061,13 +4537,91 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+              "$ref": "#/components/schemas/ReviewReportResponse"
             },
             "title": "Items",
             "type": "array"
           }
         },
         "title": "ReviewReportListResponse",
+        "type": "object"
+      },
+      "ReviewReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "place_review_id": {
+            "format": "uuid",
+            "title": "Place Review Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "spam",
+              "abuse",
+              "irrelevant",
+              "false_information",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "reporter_user_id": {
+            "title": "Reporter User Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "review_report_id": {
+            "format": "uuid",
+            "title": "Review Report Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "reviewing",
+              "resolved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_report_id",
+          "place_review_id",
+          "reporter_user_id",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "ReviewReportResponse",
         "type": "object"
       },
       "ReviewStatusResponse": {
@@ -4108,7 +4662,7 @@
           "reports": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/src__api__dtos__review__ReviewReportResponse"
+              "$ref": "#/components/schemas/ItineraryReviewReportResponse"
             },
             "title": "Reports",
             "type": "array"
@@ -4139,6 +4693,71 @@
           "has_high_findings"
         ],
         "title": "ReviewStatusResponse",
+        "type": "object"
+      },
+      "SearchAvailabilityRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "service_type": {
+            "const": "stay",
+            "default": "stay",
+            "title": "Service Type",
+            "type": "string"
+          }
+        },
+        "title": "SearchAvailabilityRequest",
+        "type": "object"
+      },
+      "SearchAvailabilityResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_remaining_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Remaining Vnd"
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BookingOptionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_planned_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Planned Cost Vnd"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "items"
+        ],
+        "title": "SearchAvailabilityResponse",
         "type": "object"
       },
       "SessionResponse": {
@@ -6002,120 +6621,6 @@
           "message"
         ],
         "title": "Violation",
-        "type": "object"
-      },
-      "src__api__dtos__community__ReviewReportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "place_review_id": {
-            "format": "uuid",
-            "title": "Place Review Id",
-            "type": "string"
-          },
-          "reason": {
-            "enum": [
-              "spam",
-              "abuse",
-              "irrelevant",
-              "false_information",
-              "other"
-            ],
-            "title": "Reason",
-            "type": "string"
-          },
-          "reporter_user_id": {
-            "title": "Reporter User Id",
-            "type": "string"
-          },
-          "resolved_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolved At"
-          },
-          "review_report_id": {
-            "format": "uuid",
-            "title": "Review Report Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "open",
-              "reviewing",
-              "resolved",
-              "rejected"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "review_report_id",
-          "place_review_id",
-          "reporter_user_id",
-          "reason",
-          "status",
-          "created_at"
-        ],
-        "title": "ReviewReportResponse",
-        "type": "object"
-      },
-      "src__api__dtos__review__ReviewReportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "findings": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ReviewFindingResponse"
-            },
-            "title": "Findings",
-            "type": "array"
-          },
-          "reviewer": {
-            "enum": [
-              "local_expert",
-              "budget_checker",
-              "safety_reviewer"
-            ],
-            "title": "Reviewer",
-            "type": "string"
-          },
-          "verdict": {
-            "enum": [
-              "approve",
-              "request_changes"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reviewer",
-          "verdict"
-        ],
-        "title": "ReviewReportResponse",
         "type": "object"
       }
     },
@@ -8538,7 +9043,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+                  "$ref": "#/components/schemas/ReviewReportResponse"
                 }
               }
             },
@@ -9763,7 +10268,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/src__api__dtos__community__ReviewReportResponse"
+                  "$ref": "#/components/schemas/ReviewReportResponse"
                 }
               }
             },
@@ -10792,6 +11297,585 @@
         "summary": "Send Trip Assistant Message",
         "tags": [
           "trip-assistant"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/approval": {
+      "post": {
+        "description": "Issue the short-lived single-use approval after the user's explicit confirm.",
+        "operationId": "issue_approval_api_trips__trip_id__booking_approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueApprovalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Issue Approval",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/cancel": {
+      "post": {
+        "operationId": "cancel_booking_api_trips__trip_id__booking_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Booking",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/confirm": {
+      "post": {
+        "operationId": "confirm_booking_api_trips__trip_id__booking_confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Booking",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/hold": {
+      "post": {
+        "operationId": "hold_booking_api_trips__trip_id__booking_hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldBookingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hold Booking",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/refresh-hold": {
+      "post": {
+        "operationId": "refresh_hold_api_trips__trip_id__booking_refresh_hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldBookingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh Hold",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/search": {
+      "post": {
+        "operationId": "search_availability_api_trips__trip_id__booking_search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchAvailabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAvailabilityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Availability",
+        "tags": [
+          "booking"
         ]
       }
     },

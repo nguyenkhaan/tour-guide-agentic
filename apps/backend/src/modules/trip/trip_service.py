@@ -636,6 +636,7 @@ class TripService:
         destination_id: str | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
+        commit: bool = True,
     ) -> TripStateModel:
         """Compare-and-swap on ``version``; ``None`` keeps the stored value.
 
@@ -700,7 +701,8 @@ class TripService:
                 detail="Trip state has changed; reload it and try again",
             )
 
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
         return trip
 
     async def delete_trip(self, user_id: str, trip_id: uuid.UUID) -> None:
@@ -988,6 +990,7 @@ class TripService:
         idempotency_key: str,
         hold_id: str | None = None,
         booking_id: str | None = None,
+        commit: bool = True,
     ) -> ApprovalRecordModel:
         """Issue a single-use approval; repeating the same key returns the same record."""
         trip = await self.get_trip(user_id, trip_id)
@@ -1045,7 +1048,8 @@ class TripService:
                 )
             return existing
 
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
         return approval
 
     async def consume_approval(
@@ -1058,6 +1062,7 @@ class TripService:
         current_price_vnd: int,
         hold_id: str | None = None,
         booking_id: str | None = None,
+        commit: bool = True,
     ) -> ApprovalRecordModel:
         """Atomically consume a pending approval (docs/design/database.md §5.3)."""
         trip = await self.get_trip(user_id, trip_id)
@@ -1096,7 +1101,8 @@ class TripService:
                 status_code=http_status.HTTP_409_CONFLICT,
                 detail="Approval is invalid, expired or already used",
             )
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
         return approval
 
 

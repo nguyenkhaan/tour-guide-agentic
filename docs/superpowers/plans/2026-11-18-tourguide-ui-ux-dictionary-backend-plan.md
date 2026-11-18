@@ -67,7 +67,7 @@
 
 - [ ] **Step 2: Update the decision and product documents**
 
-  Add the next available decision covering the new central GuideTab and the backend contract/corpus ownership. State that the backend addition is limited to reviewed guide content and trip-scoped assistant context; incident/resume, memory/consent, trace viewer, and real booking remain separate deferred capabilities unless later approved.
+  Keep D-25 aligned with the central GuideTab and backend contract/corpus ownership. This phase adds reviewed guide content and trip-scoped assistant context; incident/resume, memory/consent, and trace viewer remain deferred. Mock booking APIs already exist under PS2.3.5; mobile booking integration belongs to PS2.3.6–PS2.3.7. Real OTA booking and payments remain prohibited.
 
 - [ ] **Step 3: Update interface and database documentation**
 

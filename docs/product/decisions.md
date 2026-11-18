@@ -250,7 +250,10 @@ Ngày 18/11/2026 nhóm chốt mở rộng bounded scope cho demo UI/UX:
 1. Mobile có năm tab độc lập theo thứ tự `Khám phá | Hội thoại | Cẩm nang | Kế hoạch | Hồ sơ`; `Cẩm nang` là tab trung tâm sau đăng nhập, không nằm trong Explore stack và không cần tạo trip.
 2. FastAPI thêm Guide API đọc-only cho dữ liệu từ `DestinationRegistry`, POI catalog và corpus Markdown đã được `rag_corpus` kiểm tra. API chỉ trả DTO cấu trúc gồm nội dung đã duyệt, nguồn/giấy phép, ngôn ngữ, POI và ảnh đã xác minh; mobile không đọc YAML/Markdown trực tiếp.
 3. `agent_sessions.trip_id` được thêm nullable để giữ session cũ tương thích. Session mới của Trip Assistant phải lọc theo `user_id` từ JWT, `trip_id` và `destination_id`; backend trả lời qua runtime/LangGraph hiện có, không cho assistant tự ghi itinerary, booking hoặc memory.
-4. Các năng lực incident/resume, memory/consent, privacy toggle, trace viewer và `/api` booking vẫn deferred; UI của chúng phải là Demo/Ẩn và không được giả làm API thật.
+4. Các năng lực incident/resume, memory/consent, privacy toggle và trace viewer vẫn deferred; UI của chúng phải là Demo/Ẩn và không được giả làm API thật.
+5. Booking giả lập đã có API `POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}` thuộc PS2.3.5; không còn deferred ở backend. Tích hợp giao diện mobile thuộc PS2.3.6–PS2.3.7, nên UI hiện chưa kết nối vẫn phải Demo/Ẩn. Không thực hiện booking OTA hoặc thanh toán thật.
+
+Hold, booking, kết quả idempotency và tổng chi đã duyệt được lưu trong `trip_states.state_json`; `approval_records` xác thực token ngắn hạn, một lần. Mọi ghi booking khóa hàng trip và cập nhật state cùng approval trong một giao dịch PostgreSQL, không thêm bảng hoặc migration. Tổng chi bằng `itinerary.validation.summary.total_cost_vnd` cộng booking `confirmed` và hold đang xét; confirm/cancel không sửa `actual_spend_vnd`. Approval confirm bắt buộc gắn với giá và tổng chi client đã hiển thị; giá hoặc tổng chi đổi phải duyệt lại. Approval cũ thiếu snapshot tổng chi phải cấp lại; kết quả retry cũ chưa từng lưu không thể khôi phục chính xác.
 
 Hệ quả: mọi backend contract mới phải có DTO, route/service, migration nếu cần, test isolation, OpenAPI và generated mobile client trước khi UI tiêu thụ.
 

@@ -14,6 +14,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.planning import PlanningState
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
@@ -271,10 +272,13 @@ def get_planner_resources() -> PlannerResources:
     )
 
 
-def create_planner_agent(runtime: AgentRuntime) -> PlannerAgent:
+def create_planner_agent(runtime: AgentRuntime, booking_service: Any | None = None) -> PlannerAgent:
     """Ghép planner graph với runtime request-scoped và tool/skill dùng chung an toàn."""
     resources = get_planner_resources()
-    return build_planner_agent(runtime, resources.tools, resources.skills, resources.destinations)
+    tools = resources.tools
+    if booking_service is not None:
+        tools = tools.with_booking(BookingToolSet(booking_service, runtime.context))
+    return build_planner_agent(runtime, tools, resources.skills, resources.destinations)
 
 
 ## Kết quả: trả PlanningResult bản tốt nhất; không draft nào parse được → ToolError invalid_data.

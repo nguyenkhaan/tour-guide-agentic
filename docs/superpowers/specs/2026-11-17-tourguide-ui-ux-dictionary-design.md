@@ -29,11 +29,11 @@ This phase changes `apps/backend`, `apps/mobile`, migrations, generated OpenAPI 
 - Map all 27 missing-function items, not eight groups, and fix the existing UX defects found in review.
 - Add visual and accessibility acceptance criteria.
 
-**2026-11-18 — Scope update.** The latest approved direction restores a bounded backend slice: reviewed corpus/Guide API, `agent_sessions.trip_id`, trip-scoped assistant replies, migrations, and backend tests. It also promotes `Cẩm nang` from an Explore-stack screen to the central fifth tab. Unrelated incident, memory/consent, trace, and booking APIs remain deferred.
+**2026-11-18 — Scope update.** The latest approved direction restores a bounded backend slice: reviewed corpus/Guide API, `agent_sessions.trip_id`, trip-scoped assistant replies, migrations, and backend tests. It also promotes `Cẩm nang` from an Explore-stack screen to the central fifth tab. Unrelated incident, memory/consent, and trace APIs remain deferred. D-25 confirms that mock booking APIs already exist under PS2.3.5; mobile booking integration remains under PS2.3.6–PS2.3.7.
 
 ## Prerequisites
 
-- The central fifth tab, Guide API, and trip-scoped assistant are approved by the next available D-xx decision; incident/resume, memory/consent, trace, and booking remain outside this phase.
+- The central fifth tab, Guide API, and trip-scoped assistant are approved by D-25; incident/resume, memory/consent, trace, and mobile booking integration remain outside this phase.
 - `Cẩm nang`, `GuideTab`, and the assistant surfaces are new UI; record screens and navigation in `docs/design/interface.md` in the same change as the code.
 - The assistant backend must derive trip context from the authenticated owner and `trip_id`; the client cannot supply ownership, destination, or trip state to the model.
 
@@ -72,8 +72,8 @@ Verified on 2026-11-18:
 - **POI images.** 9/30 Đà Lạt and 19/30 Nha Trang POIs have no image; only a few Đà Lạt POIs have a second image. URLs are Wikimedia `Special:FilePath` originals (often several MB).
 - **Narration API.** `POST /api/narration` takes `destination_id`, `poi_id`, `question` (required, 1–500 chars), `language` (`vi | en`), `mode` (`short | detailed`), optional `agent_session_id`; returns `answer`, `citations`, `status` (`completed | insufficient_evidence | provider_unavailable`), `retryable` and `progress`. `narrate()` exists in `tourGuideApi.ts` but no screen calls it.
 - **Sessions.** `agent_sessions` currently has `destination_id` and `title` but no `trip_id`; this phase adds a nullable legacy-compatible `trip_id` and trip-scoped assistant message replies.
-- **Existing APIs not used by mobile.** Reviews, alerts, alert resolve, summary (with `is_stale`) and completed slots.
-- **APIs absent or incomplete.** Incident/resume, memory, privacy/consent, trace viewing and `/api` booking remain absent; the Guide and trip-scoped assistant APIs are added by this phase.
+- **Existing APIs not used by mobile.** Reviews, alerts, alert resolve, summary (with `is_stale`), completed slots, and mock booking (`POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}`).
+- **APIs absent or incomplete.** Incident/resume, memory, privacy/consent, and trace viewing remain absent; the Guide and trip-scoped assistant APIs are added by this phase.
 - **Trip status.** `draft | planned | in_progress | completed | cancelled`.
 
 ## Approach
@@ -307,7 +307,9 @@ Documentation:
 
 Not part of this spec. Each item needs its own backend-first spec before the matching Demo/Ẩn surface becomes real:
 
-- Incident/resume API (items 5–9), memory and consent API (17–21, 26), privacy toggles (22), trace viewer API (16), `/api` mock booking (11).
+- Incident/resume API (items 5–9), memory and consent API (17–21, 26), privacy toggles (22), trace viewer API (16).
+
+Mock booking APIs (item 11) already exist under PS2.3.5. Connecting the Demo/Ẩn mobile booking surface to those APIs belongs to PS2.3.6–PS2.3.7.
 
 ## Open decisions left to implementation
 

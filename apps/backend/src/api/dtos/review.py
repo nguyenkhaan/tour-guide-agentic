@@ -31,12 +31,15 @@ class ReviewFindingResponse(BaseModel):
     suggestion: str = Field(min_length=1, max_length=2_000)
 
 
-class ReviewReportResponse(BaseModel):
+class ItineraryReviewReportResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     reviewer: ReviewerName
     verdict: ReviewVerdict
     findings: tuple[ReviewFindingResponse, ...] = ()
+
+
+ReviewReportResponse = ItineraryReviewReportResponse
 
 
 class ReviewStatusResponse(BaseModel):

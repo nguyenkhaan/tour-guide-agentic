@@ -520,6 +520,8 @@ Cột `state_json` phản ánh đầy đủ đối tượng `TripState` và lị
 }
 ```
 
+Booking mock bổ sung ba trường tùy chọn trong `trip_states.state_json` (mặc định rỗng để đọc state cũ): `booking_holds[]` lưu `hold_id`, `option_id`, giá, hạn và idempotency key; `booking_operations[]` lưu action, key, target và response confirm/cancel để trả lại đúng kết quả sau retry; `booking_approvals` ánh xạ approval ID nội bộ sang tổng chi đã hiển thị. Chỉ đọc/ghi chúng qua trip của đúng owner và destination trong một transaction có khóa hàng. Booking confirm/cancel không sửa `actual_spend_vnd`. Những trường này được xóa cùng trip theo retention D-08; không ghi approval ID hay dữ liệu riêng vào trace.
+
 ### 4.2. Cấu trúc `memory_items.value` (UC-07)
 
 Mỗi bản ghi `memory_items` lưu cấu trúc JSONB tương ứng với `kind`, tuyệt đối **không chứa tọa độ `lat`/`lon` chính xác**:

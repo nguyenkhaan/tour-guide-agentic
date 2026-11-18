@@ -695,6 +695,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/booking/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Approval
+         * @description Issue the short-lived single-use approval after the user's explicit confirm.
+         */
+        post: operations["issue_approval_api_trips__trip_id__booking_approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/booking/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Booking */
+        post: operations["cancel_booking_api_trips__trip_id__booking_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/booking/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Booking */
+        post: operations["confirm_booking_api_trips__trip_id__booking_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/booking/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hold Booking */
+        post: operations["hold_booking_api_trips__trip_id__booking_hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/booking/refresh-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Hold */
+        post: operations["refresh_hold_api_trips__trip_id__booking_refresh_hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/booking/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Availability */
+        post: operations["search_availability_api_trips__trip_id__booking_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/completed-slots": {
         parameters: {
             query?: never;
@@ -1014,6 +1119,36 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ApprovalResponse
+         * @description The approval_id is the short-lived single-use token; it is only issued
+         *     after this explicit request from the authenticated owner.
+         */
+        ApprovalResponse: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "cancel";
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /** Booking Id */
+            booking_id: string | null;
+            /** Displayed Price Vnd */
+            displayed_price_vnd: number;
+            /** Displayed Total Planned Cost Vnd */
+            displayed_total_planned_cost_vnd?: number | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Hold Id */
+            hold_id: string | null;
+        };
         /** AuditAccessLogListResponse */
         AuditAccessLogListResponse: {
             /** Items */
@@ -1104,12 +1239,62 @@ export interface components {
              */
             purpose: string;
         };
+        /** BookingOptionResponse */
+        BookingOptionResponse: {
+            /** Cancellation Policy */
+            cancellation_policy: string;
+            /** Name */
+            name: string;
+            /** Option Id */
+            option_id: string;
+            /** Price Vnd */
+            price_vnd: number;
+        };
+        /** BookingRecordResponse */
+        BookingRecordResponse: {
+            /** Booking Id */
+            booking_id: string;
+            /** Budget Remaining Vnd */
+            budget_remaining_vnd?: number | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Hold Id */
+            hold_id: string;
+            /** Over Budget */
+            over_budget: boolean;
+            /** Price Vnd */
+            price_vnd: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "held" | "confirmed" | "cancelled";
+            /** Total Planned Cost Vnd */
+            total_planned_cost_vnd: number;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
         /** BudgetVnd */
         BudgetVnd: {
             /** Includes */
             includes?: ("stay" | "food" | "tickets" | "transport")[];
             /** Total */
             total?: number | null;
+        };
+        /** CancelBookingRequest */
+        CancelBookingRequest: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /** Booking Id */
+            booking_id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
         };
         /** CitationResponse */
         CitationResponse: {
@@ -1192,6 +1377,18 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** ConfirmBookingRequest */
+        ConfirmBookingRequest: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /** Hold Id */
+            hold_id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
         };
         /** ConfirmItineraryRequest */
         ConfirmItineraryRequest: {
@@ -1742,6 +1939,65 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HoldBookingRequest */
+        HoldBookingRequest: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Option Id */
+            option_id: string;
+        };
+        /** HoldBookingResponse */
+        HoldBookingResponse: {
+            /** Budget Remaining Vnd */
+            budget_remaining_vnd?: number | null;
+            /** Cancellation Policy */
+            cancellation_policy: string;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Hold Id */
+            hold_id: string;
+            /** Option Id */
+            option_id: string;
+            /** Over Budget */
+            over_budget: boolean;
+            /**
+             * Price Changed
+             * @enum {string}
+             */
+            price_changed: "none" | "increased" | "decreased";
+            /** Price Vnd */
+            price_vnd: number;
+            /** Total Planned Cost Vnd */
+            total_planned_cost_vnd: number;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
+        /** IssueApprovalRequest */
+        IssueApprovalRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "cancel";
+            /** Booking Id */
+            booking_id?: string | null;
+            /** Displayed Price Vnd */
+            displayed_price_vnd: number;
+            /** Displayed Total Planned Cost Vnd */
+            displayed_total_planned_cost_vnd?: number | null;
+            /** Hold Id */
+            hold_id?: string | null;
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
         /** ItineraryDTO */
         ItineraryDTO: {
             /** Days */
@@ -1813,6 +2069,24 @@ export interface components {
             weather_status: {
                 [key: string]: "available" | "unavailable";
             };
+        };
+        /** ItineraryReviewReportResponse */
+        ItineraryReviewReportResponse: {
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ReviewFindingResponse"][];
+            /**
+             * Reviewer
+             * @enum {string}
+             */
+            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "approve" | "request_changes";
         };
         /** ItineraryRunStatusResponse */
         ItineraryRunStatusResponse: {
@@ -2191,6 +2465,11 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** RefreshHoldRequest */
+        RefreshHoldRequest: {
+            /** Hold Id */
+            hold_id: string;
+        };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
             /** Refresh Token */
@@ -2310,7 +2589,41 @@ export interface components {
         /** ReviewReportListResponse */
         ReviewReportListResponse: {
             /** Items */
-            items?: components["schemas"]["src__api__dtos__community__ReviewReportResponse"][];
+            items?: components["schemas"]["ReviewReportResponse"][];
+        };
+        /** ReviewReportResponse */
+        ReviewReportResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Place Review Id
+             * Format: uuid
+             */
+            place_review_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
+            /** Reporter User Id */
+            reporter_user_id: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /**
+             * Review Report Id
+             * Format: uuid
+             */
+            review_report_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "reviewing" | "resolved" | "rejected";
         };
         /** ReviewStatusResponse */
         ReviewStatusResponse: {
@@ -2332,7 +2645,7 @@ export interface components {
              * Reports
              * @default []
              */
-            reports: components["schemas"]["src__api__dtos__review__ReviewReportResponse"][];
+            reports: components["schemas"]["ItineraryReviewReportResponse"][];
             /** Review Round */
             review_round: number;
             /**
@@ -2342,6 +2655,31 @@ export interface components {
             trip_id: string;
             /** Version */
             version: number;
+        };
+        /** SearchAvailabilityRequest */
+        SearchAvailabilityRequest: {
+            /**
+             * Service Type
+             * @default stay
+             * @constant
+             */
+            service_type: "stay";
+        };
+        /** SearchAvailabilityResponse */
+        SearchAvailabilityResponse: {
+            /** Budget Remaining Vnd */
+            budget_remaining_vnd?: number | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["BookingOptionResponse"][];
+            /** Total Planned Cost Vnd */
+            total_planned_cost_vnd?: number | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -2917,58 +3255,6 @@ export interface components {
             slot_ref?: string | null;
             /** Suggestion */
             suggestion?: string | null;
-        };
-        /** ReviewReportResponse */
-        src__api__dtos__community__ReviewReportResponse: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Detail */
-            detail?: string | null;
-            /**
-             * Place Review Id
-             * Format: uuid
-             */
-            place_review_id: string;
-            /**
-             * Reason
-             * @enum {string}
-             */
-            reason: "spam" | "abuse" | "irrelevant" | "false_information" | "other";
-            /** Reporter User Id */
-            reporter_user_id: string;
-            /** Resolved At */
-            resolved_at?: string | null;
-            /**
-             * Review Report Id
-             * Format: uuid
-             */
-            review_report_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "reviewing" | "resolved" | "rejected";
-        };
-        /** ReviewReportResponse */
-        src__api__dtos__review__ReviewReportResponse: {
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["ReviewFindingResponse"][];
-            /**
-             * Reviewer
-             * @enum {string}
-             */
-            reviewer: "local_expert" | "budget_checker" | "safety_reviewer";
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "approve" | "request_changes";
         };
     };
     responses: never;
@@ -4638,7 +4924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
+                    "application/json": components["schemas"]["ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -5551,7 +5837,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["src__api__dtos__community__ReviewReportResponse"];
+                    "application/json": components["schemas"]["ReviewReportResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -6248,6 +6534,423 @@ export interface operations {
                 };
             };
             /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    issue_approval_api_trips__trip_id__booking_approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_booking_api_trips__trip_id__booking_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRecordResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_booking_api_trips__trip_id__booking_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRecordResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    hold_booking_api_trips__trip_id__booking_hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldBookingResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    refresh_hold_api_trips__trip_id__booking_refresh_hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldBookingResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    search_availability_api_trips__trip_id__booking_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchAvailabilityResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

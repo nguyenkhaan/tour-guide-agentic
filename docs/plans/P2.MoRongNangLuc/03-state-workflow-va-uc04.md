@@ -41,7 +41,7 @@
 - [ ] Checkpoint trước/sau node có thể dừng hoặc tạo side effect. — Còn lại: đã có `save_checkpoint`/`save_checkpoint_update` + `TripCheckpointStore` (CAS version; 409 → `conflict` → HTTP 409, 404 → HTTP 404, trace vẫn được lưu) và test; chưa có node dừng/side effect nào gọi nó. Node incident (PS2.3.3) và approval/booking (PS2.3.5) phải trả kết quả của `save_checkpoint_update` để `TripWorkflowResult.state_version` là version mới.
 - [x] Không giữ database transaction mở trong lúc graph dừng chờ người dùng; commit checkpoint rồi đóng session của request. (`TripWorkflowService` rollback transaction đọc trước khi chạy graph, buffer trace và commit một lần ở cuối.)
 - [x] Ghi progress event cho node, tool, skill, validation, checkpoint và error. (Node: `workflow_step` qua `traced_node`; checkpoint: `event_type=checkpoint` có `state_version`/`checkpoint_ref`; tool/skill/validation dùng `TraceRecorder` sẵn có.)
-- [ ] Thêm integration test cho route UC-01, UC-02, UC-03 và nhánh lỗi. — Còn lại: UC-01 qua graph được phủ bởi `tests/integration/test_trip_profile_api.py` (cần chạy `./scripts/run-ci.sh --all` để xác nhận); route UC-02/UC-03 mới có unit test trả `unavailable`. Viết integration test khi có graph PS2.1.4/PS2.2.4.
+- [x] Thêm integration test cho route UC-01, UC-02, UC-03 và nhánh lỗi. (UC-01: `tests/integration/test_trip_profile_api.py`; UC-02: `tests/integration/test_itinerary_api.py`; UC-03: `tests/integration/test_narration_api.py`. Đã phủ nhánh lỗi 409/404/422, stale `expected_version`, cross-user và cross-destination. Tất cả chạy trong `scripts/run-ci.sh --all` qua `unittest discover -s tests/integration`.)
 - [ ] Xác nhận cuối P2 có hơn ba UC chạy được từ ứng dụng: UC-01, UC-02, UC-03 và UC-04. — Còn lại: hiện chỉ UC-01 chạy qua graph điều phối; chờ PS2.1.4 (UC-02), PS2.2.4 (UC-03), PS2.3.3 (UC-04).
 - [x] Graph được gọi qua workflow service của FastAPI; router không import node trực tiếp và graph không tạo database session riêng. (`TripWorkflowService` và `TripProfileService` gọi `create_trip_workflow`; graph chỉ nhận `CheckpointStore`/`TraceRecorder`.)
 
@@ -83,15 +83,15 @@
 
 ## PS2.3.5 — Backend: human approval cho mock booking
 
-- [ ] Định nghĩa request/response DTO và đăng ký tool `search_availability`, `hold_booking`, `confirm_booking`, `cancel_booking` với schema/quyền tương ứng; không đưa approval token thô vào response không cần thiết.
-- [ ] Triển khai search/hold với idempotency key và thời hạn hold.
-- [ ] Trả response đủ giá, chính sách hủy, tổng chi và ngân sách còn lại để UI xác nhận.
-- [ ] Cảnh báo và yêu cầu xác nhận lại nếu giá thay đổi hoặc vượt ngân sách.
-- [ ] Chỉ phát `approval_id` sau thao tác xác nhận rõ ràng của đúng người dùng.
+- [x] Định nghĩa request/response DTO và đăng ký tool `search_availability`, `hold_booking`, `confirm_booking`, `cancel_booking` với schema/quyền tương ứng; không đưa approval token thô vào response không cần thiết.
+- [x] Triển khai search/hold với idempotency key và thời hạn hold.
+- [x] Trả response đủ giá, chính sách hủy, tổng chi và ngân sách còn lại để UI xác nhận.
+- [x] Cảnh báo và yêu cầu xác nhận lại nếu giá thay đổi hoặc vượt ngân sách.
+- [x] Chỉ phát `approval_id` sau thao tác xác nhận rõ ràng của đúng người dùng.
 - [x] Gắn approval với user, trip, hold, giá, action và thời hạn; chỉ dùng một lần.
-- [ ] Mock confirm/cancel phải từ chối approval sai action, sai giá, sai owner, hết hạn hoặc đã dùng.
-- [ ] Không ghi approval token thô vào trace.
-- [ ] Viết test idempotency, replay, cross-user, changed price và missing approval.
+- [x] Mock confirm/cancel phải từ chối approval sai action, sai giá, sai owner, hết hạn hoặc đã dùng.
+- [x] Không ghi approval token thô vào trace.
+- [x] Viết test idempotency, replay, cross-user, changed price và missing approval.
 
 ## PS2.3.6 — Frontend: tích hợp incident, resume và booking với API thật
 

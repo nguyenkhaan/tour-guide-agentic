@@ -13,6 +13,7 @@ from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.harness import HarnessState
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
@@ -167,7 +168,10 @@ def create_harness_workflow(
 ) -> HarnessWorkflow:
     resources = get_harness_resources()
     runtime = create_agent_runtime(context=context, session=session)
-    return build_harness_workflow(runtime, resources.tools, resources.skills)
+    from src.modules.booking.booking_service import BookingService
+
+    tools = resources.tools.with_booking(BookingToolSet(BookingService(session), context))
+    return build_harness_workflow(runtime, tools, resources.skills)
 
 
 ## Kết quả: trả HarnessWorkflow LangGraph request-scoped với dependency dùng chung an toàn.

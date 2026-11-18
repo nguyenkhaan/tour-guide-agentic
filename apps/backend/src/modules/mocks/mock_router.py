@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry
+from src.modules.mocks.mock_booking import mock_booking_gateway
 
 router = APIRouter(prefix="/mock", tags=["local-mocks"], include_in_schema=False)
 registry = FixtureDestinationRegistry.default()
@@ -34,6 +35,7 @@ def supported_destination(destination_id: str) -> bool:
 class HoldRequest(BaseModel):
     destination_id: str
     option_id: str
+    idempotency_key: str | None = None
 
 
 class ApprovalRequest(BaseModel):
@@ -94,7 +96,9 @@ async def weather_forecast(
 
 @router.get("/booking/search")
 async def booking_search(destination_id: str) -> JSONResponse:
-    if not supported_destination(destination_id):
+    try:
+        options = mock_booking_gateway.search_availability(destination_id)
+    except Exception:
         return error_response(404, "DESTINATION_NOT_FOUND", "Destination is not in the registry")
     return JSONResponse(
         status_code=200,
@@ -103,11 +107,13 @@ async def booking_search(destination_id: str) -> JSONResponse:
             "synthetic": True,
             "items": [
                 {
-                    "option_id": f"{destination_id}:stay:synthetic-001",
-                    "name": f"Synthetic stay in {destination_id}",
-                    "price_vnd": 900_000,
+                    "option_id": option.option_id,
+                    "name": option.name,
+                    "price_vnd": option.price_vnd,
+                    "cancellation_policy": option.cancellation_policy,
                     "synthetic": True,
                 }
+                for option in options
             ],
         },
     )
@@ -115,58 +121,17 @@ async def booking_search(destination_id: str) -> JSONResponse:
 
 @router.post("/booking/hold", status_code=201)
 async def booking_hold(request: HoldRequest) -> JSONResponse:
-    if not supported_destination(request.destination_id):
-        return error_response(404, "DESTINATION_NOT_FOUND", "Destination is not in the registry")
-    if not request.option_id.startswith(f"{request.destination_id}:"):
-        return error_response(
-            422, "DESTINATION_MISMATCH", "Option belongs to a different destination"
-        )
-    return JSONResponse(
-        status_code=201,
-        content={
-            "destination_id": request.destination_id,
-            "hold_id": f"hold:{request.option_id}",
-            "status": "held",
-            "synthetic": True,
-        },
-    )
-
-
-def approval_required(request: ApprovalRequest) -> JSONResponse | None:
-    if not request.approval_id or not request.approval_id.strip():
-        return error_response(
-            403, "APPROVAL_REQUIRED", "approval_id is required for this operation"
-        )
-    return None
+    del request
+    return error_response(403, "AUTH_REQUIRED", "Use the authenticated trip booking API")
 
 
 @router.post("/booking/confirm")
 async def booking_confirm(request: ConfirmRequest) -> JSONResponse:
-    denied = approval_required(request)
-    if denied:
-        return denied
-    return JSONResponse(
-        status_code=200,
-        content={
-            "booking_id": request.hold_id.replace("hold:", "booking:", 1),
-            "status": "confirmed",
-            "approval_id": request.approval_id,
-            "synthetic": True,
-        },
-    )
+    del request
+    return error_response(403, "AUTH_REQUIRED", "Use the authenticated trip booking API")
 
 
 @router.post("/booking/cancel")
 async def booking_cancel(request: CancelRequest) -> JSONResponse:
-    denied = approval_required(request)
-    if denied:
-        return denied
-    return JSONResponse(
-        status_code=200,
-        content={
-            "booking_id": request.booking_id,
-            "status": "cancelled",
-            "approval_id": request.approval_id,
-            "synthetic": True,
-        },
-    )
+    del request
+    return error_response(403, "AUTH_REQUIRED", "Use the authenticated trip booking API")

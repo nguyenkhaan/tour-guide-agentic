@@ -1,9 +1,13 @@
 # Kiểm tra LangChain tool registry luôn ẩn identity và khóa tool theo authenticated context.
 import unittest
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+from fastapi import HTTPException
+
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastOutput,
     WeatherForecastRequest,
@@ -14,6 +18,8 @@ from src.agentic.tools.search_poi.contract import SearchPoiOutput, SearchPoiRequ
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
+from src.modules.booking.booking_service import BookingService
+from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.services.destination_registry import DestinationRegistry
 
 
@@ -64,6 +70,33 @@ def _context(*, actor: str = "planner") -> AuthenticatedRunContext:
 
 
 class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_booking_service_conflict_records_safe_tool_error_trace(self) -> None:
+        service = AsyncMock(spec=BookingService)
+        service.hold_booking.side_effect = HTTPException(409, "synthetic private detail")
+        registry = AgentToolRegistry(
+            DestinationRegistry(), _PoiHandler(), _WeatherHandler(), booking=BookingToolSet(service)
+        )
+        context = _context()
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        with self.assertRaises(ToolError) as raised:
+            await registry.invoke(
+                "hold_booking",
+                {"option_id": "da-lat:stay:synthetic-001", "idempotency_key": "expired-hold"},
+                context=context,
+                trace=TraceRecorder(context, sink),
+                node="booking",
+            )
+        self.assertEqual(raised.exception.code, "conflict")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].event_type, "tool_call")
+        self.assertEqual(events[0].payload.code, "conflict")
+        self.assertEqual(events[0].payload.source, "mock_booking")
+        self.assertNotIn("synthetic private detail", events[0].model_dump_json())
+
     async def test_schema_hides_server_context_and_injects_destination(self) -> None:
         poi = _PoiHandler()
         registry = AgentToolRegistry(DestinationRegistry(), poi, _WeatherHandler())
@@ -110,12 +143,65 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with self.assertRaises(ToolError) as unknown:
-            registry.require("confirm_booking", context)
+            registry.require("unknown_tool", context)
         self.assertEqual(unknown.exception.code, "permission_denied")
+
+        with self.assertRaises(ToolError) as unconfigured:
+            registry.require("confirm_booking", context)
+        self.assertEqual(unconfigured.exception.code, "permission_denied")
 
         with self.assertRaises(ToolError) as mismatched:
             await registry.require("search_poi", context).ainvoke({})
         self.assertEqual(mismatched.exception.code, "invalid_data")
+
+    async def test_booking_tools_registered_for_planner_and_denied_for_reviewers(self) -> None:
+        booking_service = BookingService(gateway=mock_booking_gateway)
+        booking_tools = BookingToolSet(booking_service)
+        registry = AgentToolRegistry(
+            DestinationRegistry(),
+            _PoiHandler(),
+            _WeatherHandler(),
+            booking=booking_tools,
+        )
+        planner_context = _context(actor="planner")
+        tools = {tool.name: tool for tool in registry.for_context(planner_context)}
+
+        # Planner receives read tools plus all 4 booking tools
+        self.assertIn("search_availability", tools)
+        self.assertIn("hold_booking", tools)
+        self.assertIn("confirm_booking", tools)
+        self.assertIn("cancel_booking", tools)
+
+        # Reviewers remain read-only and booking tools are denied
+        reviewer_context = _context(actor="safety_reviewer")
+        reviewer_tools = {tool.name: tool for tool in registry.for_context(reviewer_context)}
+        self.assertNotIn("hold_booking", reviewer_tools)
+        self.assertNotIn("confirm_booking", reviewer_tools)
+        self.assertNotIn("cancel_booking", reviewer_tools)
+        self.assertTrue(
+            all(tool.metadata.get("permission") == "read" for tool in reviewer_tools.values())
+        )
+        with self.assertRaises(ToolError) as denied:
+            registry.require("confirm_booking", reviewer_context)
+        self.assertEqual(denied.exception.code, "permission_denied")
+
+    async def test_with_booking_retains_session_scoped_tools(self) -> None:
+        registry = AgentToolRegistry(
+            DestinationRegistry(),
+            _PoiHandler(),
+            _WeatherHandler(),
+            session=object(),  # type: ignore[arg-type]
+        ).with_booking(BookingToolSet(BookingService(gateway=mock_booking_gateway)))
+
+        names = {tool.name for tool in registry.for_context(_context())}
+        self.assertTrue(
+            {
+                "get_user_preferences",
+                "get_trip_context",
+                "validate_itinerary_candidate",
+                "search_availability",
+            }.issubset(names)
+        )
 
     async def test_reviewers_receive_read_only_tools_and_weather_errors_propagate(self) -> None:
         weather = _WeatherHandler(ToolError("timeout", "open-meteo", True))

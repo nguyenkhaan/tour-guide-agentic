@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.check_restricted_area.contract import (
     RestrictedAreaArguments,
     RestrictedAreaOutput,
@@ -60,7 +61,8 @@ from src.services.destination_registry import DestinationRegistry
 if TYPE_CHECKING:
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
-READ_ACTORS = frozenset({"planner", "local_reviewer", "budget_reviewer", "safety_reviewer"})
+REVIEWER_ACTORS = frozenset({"local_reviewer", "budget_reviewer", "safety_reviewer"})
+READ_ACTORS = frozenset({"planner", *REVIEWER_ACTORS})
 REVIEWER_TOOLS = {
     "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
     "budget_reviewer": frozenset({"get_poi"}),
@@ -97,6 +99,7 @@ class AgentToolRegistry:
         knowledge: RetrieveKnowledgeTool | None = None,
         travel: TravelTimeTool | None = None,
         session: AsyncSession | None = None,
+        booking: BookingToolSet | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
@@ -118,6 +121,18 @@ class AgentToolRegistry:
             )
             if session is not None
             else None
+        )
+        self._booking = booking
+
+    def with_booking(self, booking: BookingToolSet) -> AgentToolRegistry:
+        return AgentToolRegistry(
+            destinations=self._destinations,
+            poi=self._poi,
+            weather=self._weather,
+            knowledge=self._knowledge,
+            travel=self._travel,
+            session=self._session,
+            booking=booking,
         )
 
     def for_context(
@@ -321,6 +336,11 @@ class AgentToolRegistry:
             )
         if self._knowledge is not None:
             tools = (*tools, self._knowledge.bind(destination_id))
+        if self._booking is not None and context.actor not in REVIEWER_ACTORS:
+            try:
+                tools = (*tools, *self._booking.for_context(context))
+            except ToolError:
+                pass
         allowed = REVIEWER_TOOLS.get(context.actor)
         return tuple(tool for tool in tools if allowed is None or tool.name in allowed)
 
@@ -406,7 +426,21 @@ class AgentToolRegistry:
             parent_event_id=parent_event_id,
             metadata={
                 "tool_name": name,
-                "source": getattr(result, "source", "repo"),
+                "source": getattr(
+                    result,
+                    "source",
+                    (
+                        "mock_booking"
+                        if name
+                        in (
+                            "search_availability",
+                            "hold_booking",
+                            "confirm_booking",
+                            "cancel_booking",
+                        )
+                        else "repo"
+                    ),
+                ),
                 "fetched_at": fetched_at,
                 "cache_at": getattr(result, "cache_at", None),
                 "fallback_used": getattr(result, "fallback_used", False),
