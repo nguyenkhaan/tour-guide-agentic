@@ -4,12 +4,6 @@
 
 ## Contract API nền
 
-### Trạng thái UC-06 và xác nhận itinerary
-
-`ItineraryResponse` trả thêm `review_round`, `review_complete`, `requires_user_attention`, `has_high_findings`. Đủ reports không đồng nghĩa lịch an toàn. Chưa chạy review thì `review_complete=false`, `requires_user_attention=true`.
-
-`ConfirmItineraryRequest` gồm `expected_version` và `acknowledge_high_findings` (boolean strict, mặc định false). Nếu còn finding high, thiếu acknowledgement trả 409 bằng error envelope chuẩn. Acknowledgement chỉ áp dụng cho state/version hiện tại, không xóa findings hoặc biến verdict thành approve; sai version vẫn trả 409. `confirmed/planned` diễn tả quyết định của người dùng, không phải nhãn chứng nhận an toàn. Chi tiết được quy định trong UC-06.
-
 ### Nguyên tắc bao phủ API application
 
 Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, model provider, Gemini Embedding, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.
@@ -154,3 +148,44 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 `POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mảng citation theo thứ tự các đoạn trong câu trả lời, mỗi mục giữ `chunk_id`, `doc_id`, `section`, `source_url` và `quote` đã kiểm. Xem [luồng trả lời và trạng thái](rag.md#câu-trả-lời).
 
+### Trạng thái UC-06 và xác nhận itinerary
+
+`ItineraryResponse` trả thêm `review_round`, `review_complete`, `requires_user_attention`, `has_high_findings`. Đủ reports không đồng nghĩa lịch an toàn. Chưa chạy review thì `review_complete=false`, `requires_user_attention=true`.
+
+`ConfirmItineraryRequest` gồm `expected_version` và `acknowledge_high_findings` (boolean strict, mặc định false). Nếu còn finding high, thiếu acknowledgement trả 409 bằng error envelope chuẩn. Acknowledgement chỉ áp dụng cho state/version hiện tại, không xóa findings hoặc biến verdict thành approve; sai version vẫn trả 409. `confirmed/planned` diễn tả quyết định của người dùng, không phải nhãn chứng nhận an toàn. Chi tiết được quy định trong UC-06.
+
+### UC-07 — Contract memory PS3.1.4
+
+**Trạng thái:** DTO đã định nghĩa ở `apps/backend/src/api/dtos/memory.py`; các endpoint dưới đây đã khóa contract nhưng **chưa đăng ký**, chưa có memory service và chưa xuất schema endpoint vào OpenAPI. Không coi DTO là bằng chứng API đã hoạt động. Chủ sở hữu duy nhất lấy từ JWT `sub`, không có `user_id` trong request, response hoặc tham số tool.
+
+| Method và đường dẫn dự kiến | Request → response | Quy tắc |
+| --- | --- | --- |
+| `GET /api/memory` | Query `destination_id?`, `cursor?`, `limit` (1–100, mặc định 20) → `MemoryPageResponse` | Chỉ mục còn hạn của owner; có destination thì lấy global và đúng destination; không có destination thì lấy mọi scope của owner để quản lý |
+| `GET /api/memory/{memory_id}` | → `MemoryItemResponse` | Mục khác owner, hết hạn hoặc đã xóa trả 404 |
+| `POST /api/memory` | `CreateMemoryRequest` → `MemoryItemResponse` (201) | Hành động lưu trực tiếp do người dùng thực hiện; service kiểm source, trùng và mâu thuẫn |
+| `PUT /api/memory/{memory_id}` | `UpdateMemoryRequest` → `MemoryItemResponse` | Thay thế toàn bộ nội dung, bắt buộc `expected_updated_at` từ response gần nhất; stale/mâu thuẫn chưa xác nhận trả 409 |
+| `DELETE /api/memory/{memory_id}` | → 204, không body | Không dùng lại mục đã xóa ở lần đọc/chuyến mới; khác owner trả 404 |
+| `POST /api/memory/proposals/{proposal_id}/confirm` | `ConfirmMemoryProposalRequest` → `MemoryItemResponse` (201) | Server xác thực proposal theo owner, nguồn và phạm vi; client không được thay nội dung proposal bằng payload confirm |
+
+`MemoryContent` gồm `kind`, `scope`, `destination_id?`, `sensitivity` và `value`, `source` (1–2000 ký tự sau trim). `scope=global` yêu cầu destination null; `scope=destination` yêu cầu destination slug hợp lệ. DTO kiểm cấu trúc; service phải kiểm destination đang bật qua `DestinationRegistry` và kiểm POI thực sự tồn tại. Sáu `kind` dùng cùng alias với snapshot nội bộ, nhưng snapshot cũ không thay thế public response DTO.
+
+| `kind` | Schema `value` | Phân loại |
+| --- | --- | --- |
+| `dietary_allergy` | `{item, label_vi, severity?: low/medium/high, note?}` | Bắt buộc sensitive; không tự đoán severity khi người dùng chưa nói |
+| `food_preference` | `{preference: like/dislike, cuisine_or_dish, note?}` | Thông thường normal |
+| `pace` | `{preferred_pace: relaxed/moderate/packed, max_walking_km_per_day?}` | Thông thường normal; khoảng cách nếu có phải dương và hữu hạn |
+| `mobility` | `{note, requires_step_free_access?: boolean, max_walking_km_per_day?}` | Ghi chú khả năng tiếp cận/sức khỏe cá nhân: sensitive; sở thích nhịp đi không liên quan sức khỏe dùng `pace` |
+| `visited_poi` | `{poi_id, visited_date: YYYY-MM-DD, city_name?}` | Bắt buộc scope destination và namespace POI cùng destination |
+| `general_note` | `{note}` | Service phải phân loại nội dung nhạy cảm trước khi lưu; không dùng loại này để lách consent |
+
+Mọi DTO/value đều `extra=forbid`: chặn owner, tọa độ dạng trường JSON và các key ngoài schema. Trường văn bản còn chặn cặp tọa độ thập phân và tọa độ gắn nhãn lat/lon thông dụng; đây không phải bộ phân loại privacy hoàn chỉnh. Service vẫn phải chặn thông tin vị trí/nhạy cảm bị giấu trong free text, xác minh source là lời nói/hành động của user, và lọc dữ liệu trước provider/trace. Public DTO chứa thông tin riêng chỉ để trả đúng owner, **không phải payload an toàn để gửi model**.
+
+Create/update nhận `consent_to_sensitive_storage` là boolean strict, mặc định false. Mọi lưu sensitive phải có consent riêng bằng true; update sensitive cũng cần xác nhận lại rõ ràng, không tự kéo dài TTL từ một consent cũ. Request không nhận `memory_id`, `consent_at`, `created_at`, `updated_at` hay `expires_at`; UUID của mục cần sửa nằm trong path. Server ghi consent tại thời điểm hành động đã xác thực, đặt normal expiry = thời điểm tạo/sửa + 90 ngày, sensitive expiry = consent_at + 30 ngày. `MemoryItemResponse` bổ sung UUID, consent nullable và các timestamp có timezone; validator kiểm thứ tự thời gian và không vượt TTL. Không so với đồng hồ thực trong DTO; service lọc hết hạn bằng clock của nó.
+
+`MemoryPageResponse` gồm `items`, `next_cursor?`, `has_more`; có trang sau thì bắt buộc cursor. Cursor phải được service xác thực theo owner và bộ lọc, không làm nguồn danh tính.
+
+`MemoryProposalResponse` chứa content/source, `proposal_id`, `created_at`, `retention_days` (30 hoặc 90), `proposed_expires_at`, `requires_sensitive_consent`, `conflicting_memory_ids`. Đề xuất sensitive hợp lệ khi **chưa consent**: không có consent_at/memory_id và chưa được ghi vào `memory_items` hoặc dùng cho chuyến sau. Expiry hiển thị là preview từ thời điểm đề xuất, phải tính lại từ hành động xác nhận thực tế. Đề xuất được tạo từ đầu vào người dùng trong workflow, không cho model tự ghi memory. Tích hợp đề xuất vào response intake/hội thoại sẽ làm ở bước workflow; hiện chưa sửa các endpoint đó. Khi từ chối, dữ liệu sensitive chỉ dùng trong RAM của phiên, không ghi proposal/content nhạy cảm xuống DB.
+
+Confirm chỉ nhận `consent_to_sensitive_storage` và tùy chọn cặp `replace_memory_id`/`expected_updated_at` để người dùng chủ động thay mục mâu thuẫn. Service phải kiểm mục thay thế cùng owner/scope/destination/kind và đúng conflict được trình bày, không tin ID hay boolean do model tự tạo. Với proposal sensitive, consent false thì không ghi. Đối với scope/nguồn/owner đã đổi hoặc proposal không còn hợp lệ, không áp dụng xác nhận cũ.
+
+Lỗi dùng envelope D-17: 401 JWT lỗi; 404 không tìm thấy tài nguyên của owner; 409 stale hoặc cần xác nhận mâu thuẫn; 422 dữ liệu/scope/consent sai; 503 dependency unavailable. POST/PUT/confirm phải tuân thủ quy tắc idempotency chung khi service được triển khai. Reviewer không có memory-write; `memory_read`/`memory_write` sẽ dùng cùng service với API và giữ tương thích tool `get_user_preferences` hiện tại.

@@ -1,20 +1,12 @@
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.api.dtos.destination import DestinationId
-
-MemoryScope = Literal["global", "destination"]
-MemoryKind = Literal[
-    "dietary_allergy",
-    "food_preference",
-    "pace",
-    "mobility",
-    "visited_poi",
-    "general_note",
-]
-MemorySensitivity = Literal["normal", "sensitive"]
+from src.api.dtos.memory import MemoryKind as MemoryKind
+from src.api.dtos.memory import MemoryScope as MemoryScope
+from src.api.dtos.memory import MemorySensitivity as MemorySensitivity
 
 
 class UserPreferenceMemoryItem(BaseModel):

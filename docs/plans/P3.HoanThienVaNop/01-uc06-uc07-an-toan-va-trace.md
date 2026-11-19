@@ -43,17 +43,6 @@
 - [x] Phát OpenAPI review và chạy contract test trước khi frontend tích hợp.
 - [x] Kiểm reviewer chỉ đọc dữ liệu cùng `destination_id` và báo lỗi khi itinerary chứa POI/vùng của địa điểm khác.
 - [x] Triển khai ba reviewer dưới dạng LangGraph nodes/subgraph; planner gọi subgraph qua workflow service và giữ giới hạn tối đa hai vòng.
-
-**Đối chiếu source và kiểm chứng ngày 16/11/2026:**
-
-- Đã thêm guardrail đối chiếu verdict local expert với travel facts: mỗi chặng chưa xác minh phải có finding `travel_time_unverified` cho slot đích; report không đáp ứng bị repair tối đa hai lần rồi báo thiếu reviewer. Không đánh dấu nhầm slot đầu ngày.
-- Đã có telemetry kích thước prompt/timeout, rút gọn knowledge có nhãn lược bỏ, giữ cache routing của planner và diagnostic routing thiếu provider/cache. Không suy diễn thời gian di chuyển khi không có dữ liệu.
-- `tests.test_review_workflow`, `tests.test_planning_review_orchestration`, `tests.test_agentic_trace`: 31 tests pass sau bổ sung guardrail. Kiểm thử API thực tế do người dùng cung cấp đã nhận đủ ba report và chạy hai vòng review; đây không thay thế bộ contract/isolation test tự động.
-- Mục finding `high` (17/11/2026): response tạo itinerary đã có `requires_user_attention`, `has_high_findings`, `review_complete`, `review_round`; confirm thiếu `acknowledge_high_findings=true` khi còn high trả 409. Xác nhận đúng version giữ nguyên findings và lưu acknowledgement trong itinerary state. Không cần migration; UI xác nhận đã đọc cảnh báo vẫn thuộc PS3.1.3.
-- Sau merge với `dev`: đã hợp nhất facts/guardrail mới với contract `ReviewerError` và bộ tests cũ (`test_review_workflow_compat`). Contract tests `/reviews` trong `test_trip_review_api` đã chạy pass. Hai integration DB tests `/reviews` vẫn có trong `tests/integration/test_trip_service.py`; cần chạy lại trên schema test để xác nhận sau merge, không coi source test là bằng chứng DB mới.
-
-**Phần còn lại để đóng PS3.1.2:**
-
 - [x] Chặn budget checker approve trái facts khi còn giá thiếu hoặc tổng chi phí đã biết vượt ngân sách.
 - [x] Đối chiếu verdict safety với restriction active và nguy cơ weather theo validator D-07; giữ unknown/unavailable là thiếu bằng chứng, không tự chuyển thành nguy cơ active hoặc chứng nhận an toàn.
 - [ ] Chuẩn hóa message/suggestion của finding travel: mô tả chặng đi vào slot, yêu cầu routing/cache có nguồn, không đề nghị phút phỏng đoán.
@@ -78,6 +67,8 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
+
+Tiến độ DTO/contract: đã định nghĩa create/update/item/page/proposal/confirm tại `src/api/dtos/memory.py` và khóa contract ở `docs/design/contracts.md`; thêm unit tests `tests.test_memory_dtos` vào CI. Chưa có router/service hay OpenAPI endpoint, vì vậy giữ các checkbox API/session/integration bên dưới chưa hoàn thành.
 
 - [ ] Tạo migration `memory_items` gồm owner, `scope`, `destination_id?`, source, sensitivity, consent và expiry.
 - [ ] Hoàn thiện `MemoryItemModel`; memory service nhận `AsyncSession` từ endpoint và truy vấn trực tiếp, không trả model ra response.
