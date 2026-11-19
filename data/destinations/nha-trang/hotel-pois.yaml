@@ -1,0 +1,419 @@
+# Khách sạn (POI category: accommodation) cho nha-trang.
+# 15 khách sạn: 5 chuyển từ pois.yaml (giữ nguyên poi_id 026-030) + 10 khung mới (031-040).
+# price_tier theo giá phòng đôi tiêu chuẩn/đêm: budget < 800.000; midrange 800.000-2.000.000;
+#   upscale 2.000.000-4.000.000; luxury > 4.000.000 (VND).
+# Trường thiếu nguồn để null kèm *_status: unverified; mọi source_id phải có trong
+#   data/sources/inventory.yaml (collector/reviewer: nguyenkhaan, status: needs_review).
+# Khung 031-040: chưa nghiên cứu; '# mục tiêu' là phân khúc/khu vực dự kiến, chưa phải dữ liệu.
+pois:
+- poi_id: nha-trang:poi:026
+  destination_id: nha-trang
+  name_vi: Novotel Nha Trang
+  name_en: Novotel Nha Trang
+  category: accommodation
+  lat: 12.2406
+  lon: 109.1964
+  source_urls:
+  - source_id: src:nha-trang:poi:026:booking-rules
+    url: https://www.booking.com/hotel/vn/novotel-nhatrang.html
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - beachfront
+  verified_at: '2026-11-14'
+- poi_id: nha-trang:poi:027
+  destination_id: nha-trang
+  name_vi: Sheraton Nha Trang Hotel & Spa
+  name_en: Sheraton Nha Trang
+  category: accommodation
+  lat: 12.2458
+  lon: 109.1961
+  source_urls:
+  - source_id: src:nha-trang:poi:027:official-hotel-info
+    url: https://www.marriott.com/vi/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/overview/
+    license: null
+  - source_id: src:nha-trang:poi:027:booking-frontdesk
+    url: https://www.booking.com/hotel/vn/sheraton-nha-trang.en-gb.html
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - luxury
+  verified_at: '2026-11-14'
+- poi_id: nha-trang:poi:028
+  destination_id: nha-trang
+  name_vi: Citadines Bayfront Nha Trang
+  name_en: Citadines Bayfront Nha Trang
+  category: accommodation
+  lat: 12.2372
+  lon: 109.1969
+  source_urls:
+  - source_id: src:nha-trang:poi:028:booking-rules-frontdesk
+    url: https://www.booking.com/hotel/vn/citadines-bayfront-nha-trang-nha-trang.html
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - apartment
+  verified_at: '2026-11-14'
+- poi_id: nha-trang:poi:029
+  destination_id: nha-trang
+  name_vi: Nha Trang Lodge Hotel
+  name_en: Nha Trang Lodge Hotel
+  category: accommodation
+  lat: 12.2417
+  lon: 109.1961
+  source_urls:
+  - source_id: src:nha-trang:poi:029:booking-rules
+    url: https://www.booking.com/hotel/vn/nha-trang-lodge.html
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  verified_at: '2026-11-14'
+- poi_id: nha-trang:poi:030
+  destination_id: nha-trang
+  name_vi: Viễn Đông Hotel
+  name_en: Vien Dong Hotel Nha Trang
+  category: accommodation
+  lat: 12.2433
+  lon: 109.1947
+  source_urls:
+  - source_id: src:nha-trang:poi:030:booking-rules
+    url: https://www.booking.com/hotel/vn/vien-dong-nha-trang.vi.html
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  verified_at: '2026-11-14'
+# mục tiêu: price_tier=budget; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:031
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:032
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:033
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: phía bắc (Tháp Bà / Hòn Chồng)
+- poi_id: nha-trang:poi:034
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:035
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: phía bắc (Tháp Bà / Hòn Chồng)
+- poi_id: nha-trang:poi:036
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=upscale; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:037
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=luxury; khu vực: dải biển Trần Phú
+- poi_id: nha-trang:poi:038
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=luxury; khu vực: đảo Hòn Tre (Vinpearl)
+- poi_id: nha-trang:poi:039
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=luxury; khu vực: phía bắc (Tháp Bà / Hòn Chồng)
+- poi_id: nha-trang:poi:040
+  destination_id: nha-trang
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null

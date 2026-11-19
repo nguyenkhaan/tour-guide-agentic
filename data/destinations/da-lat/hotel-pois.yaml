@@ -1,0 +1,448 @@
+# Khách sạn (POI category: accommodation) cho da-lat.
+# 15 khách sạn: 5 chuyển từ pois.yaml (giữ nguyên poi_id 026-030) + 10 khung mới (031-040).
+# price_tier theo giá phòng đôi tiêu chuẩn/đêm: budget < 800.000; midrange 800.000-2.000.000;
+#   upscale 2.000.000-4.000.000; luxury > 4.000.000 (VND).
+# Trường thiếu nguồn để null kèm *_status: unverified; mọi source_id phải có trong
+#   data/sources/inventory.yaml (collector/reviewer: nguyenkhaan, status: needs_review).
+# Khung 031-040: chưa nghiên cứu; '# mục tiêu' là phân khúc/khu vực dự kiến, chưa phải dữ liệu.
+pois:
+- poi_id: da-lat:poi:026
+  destination_id: da-lat
+  name_vi: Ana Mandara Villas
+  name_en: Ana Mandara Villas Dalat
+  category: accommodation
+  lat: 11.9467
+  lon: 108.4239
+  source_urls:
+  - source_id: src:da-lat:poi:026:official-policy
+    url: https://anamandara-resort.com/vi/resort-policy/
+    license: null
+  - source_id: src:da-lat:poi:026:image1
+    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    license: Public domain (author release)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:026:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - villa
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:027
+  destination_id: da-lat
+  name_vi: Dalat Du Parc Heritage Boutique Hotel
+  name_en: Dalat Du Parc Hotel
+  category: accommodation
+  lat: 11.9361
+  lon: 108.4367
+  source_urls:
+  - source_id: src:da-lat:poi:027:official-hotel-info
+    url: https://www.duparchoteldalat.com/en/gminfo/
+    license: null
+  - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
+    url: https://dalat.vn/en/dalatduparc
+    license: null
+  - source_id: src:da-lat:poi:027:image1
+    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
+    license: Public domain (author release)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
+    is_primary: true
+    source_id: src:da-lat:poi:027:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - heritage
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:028
+  destination_id: da-lat
+  name_vi: Dalat Edensee Lake Resort & Spa
+  name_en: Dalat Edensee Lake Resort
+  category: accommodation
+  lat: 11.8847
+  lon: 108.4172
+  source_urls:
+  - source_id: src:da-lat:poi:028:resort-guest-directory
+    url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - spa
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:029
+  destination_id: da-lat
+  name_vi: The Dalat Palace Heritage
+  name_en: Dalat Palace Heritage Hotel
+  category: accommodation
+  lat: 11.9381
+  lon: 108.4411
+  source_urls:
+  - source_id: src:da-lat:poi:029:official-hotel-info
+    url: https://www.dalatpalacehotel.com/thong-tin-chung/
+    license: null
+  - source_id: src:da-lat:poi:029:image1
+    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
+    license: CC BY-SA 2.0
+  - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
+    url: https://dalat.vn/en/khachsandalat
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images:
+  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
+    is_primary: true
+    source_id: src:da-lat:poi:029:image1
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - luxury
+  verified_at: '2026-11-14'
+- poi_id: da-lat:poi:030
+  destination_id: da-lat
+  name_vi: Binh An Village
+  name_en: Binh An Village Resort Dalat
+  category: accommodation
+  lat: 11.8986
+  lon: 108.4231
+  source_urls:
+  - source_id: src:da-lat:poi:030:official-contact
+    url: https://binhanvillage.com/contact-us
+    license: null
+  - source_id: src:da-lat:poi:030:booking-info
+    url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
+    license: null
+  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
+    url: https://dalat.vn/en/binhanvillageresort
+    license: null
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - lake
+  verified_at: '2026-11-14'
+# mục tiêu: price_tier=budget; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:031
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:032
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:033
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=budget; khu vực: phía bắc (hướng Langbiang)
+- poi_id: da-lat:poi:034
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:035
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:036
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: khu Tuyền Lâm - Datanla
+- poi_id: da-lat:poi:037
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=midrange; khu vực: phía bắc (hướng Langbiang)
+- poi_id: da-lat:poi:038
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=upscale; khu vực: trung tâm (Hồ Xuân Hương / chợ Đà Lạt)
+- poi_id: da-lat:poi:039
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
+# mục tiêu: price_tier=upscale; khu vực: khu Tuyền Lâm - Datanla
+- poi_id: da-lat:poi:040
+  destination_id: da-lat
+  name_vi: null
+  name_en: null
+  category: accommodation
+  lat: null
+  lon: null
+  source_urls: []
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: null
+  price_tier_source_id: null
+  price_range_vnd: null
+  check_in_time: null
+  check_out_time: null
+  reception_hours: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  verified_at: null
