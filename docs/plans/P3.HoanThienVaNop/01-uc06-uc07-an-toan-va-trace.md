@@ -68,8 +68,6 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 
-Tiến độ CRUD: đã có memory service/router, năm endpoint CRUD, OpenAPI/generated client và tests DTO/API/DB. Unit tests kiểm owner/consent/scope/OCC/replay/privacy; hai PostgreSQL integration tests kiểm CRUD A/B, concurrent create và purge 90/30 ngày bằng clock cố định. Proposal/confirm, tool-write, tích hợp workflow đầy đủ và eval UC-07 vẫn còn; receipt idempotency hiện bounded theo worker, chưa là durable ledger. Kịch bản Swagger: `docs/quality/uc07-memory-api-test-scenarios.md`.
-
 - [ ] Tạo migration `memory_items` gồm owner, `scope`, `destination_id?`, source, sensitivity, consent và expiry.
 - [x] Hoàn thiện `MemoryItemModel`; memory service nhận `AsyncSession` từ endpoint và truy vấn trực tiếp, không trả model ra response.
 - [ ] Chỉ ghi điều người dùng nói hoặc xác nhận; không ghi suy luận của model thành sự thật.

@@ -15,6 +15,7 @@ let backendOutput = "";
 test("memory generated client requires authentication on real FastAPI routes", async () => {
   const api = createMemoryApi({ baseUrl });
   await expect(api.listMemory()).rejects.toMatchObject({ kind: "unauthorized" });
+  await expect(api.proposeMemory({ statement: "Tôi thích lịch trình nhẹ nhàng", scope: "global" })).rejects.toMatchObject({ kind: "unauthorized" });
   await expect(api.createMemory({
     kind: "pace", scope: "global", sensitivity: "normal",
     consent_to_sensitive_storage: false, value: { preferred_pace: "relaxed" },

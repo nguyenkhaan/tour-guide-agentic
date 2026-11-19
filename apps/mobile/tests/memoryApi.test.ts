@@ -1,4 +1,4 @@
-import { createMemoryApi, type CreateMemory, type MemoryItem } from "../src/api/client/memoryApi";
+import { createMemoryApi, type CreateMemory, type MemoryItem, type MemoryProposal } from "../src/api/client/memoryApi";
 
 const body: CreateMemory = {
   kind: "pace", scope: "global", sensitivity: "normal", consent_to_sensitive_storage: false,
@@ -12,6 +12,34 @@ const item: MemoryItem = {
 };
 
 afterEach(() => jest.restoreAllMocks());
+
+it("proposes, fetches, confirms and declines through generated contracts without manual write keys", async () => {
+  const proposal: MemoryProposal = {
+    kind: item.kind, scope: item.scope, sensitivity: item.sensitivity, value: item.value,
+    source: item.source, proposal_id: "00000000-0000-4000-8000-000000000002",
+    created_at: item.created_at, retention_days: 90, requires_sensitive_consent: false,
+    conflicting_memory_ids: [], conflicting_memories: [],
+    proposed_expires_at: item.expires_at, confirmation_expires_at: "2026-11-19T00:15:00Z"
+  };
+  const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
+  const fetchSpy = jest.spyOn(global, "fetch")
+    .mockResolvedValueOnce(json({ status: "proposed", proposals: [proposal], message: "Synthetic suggestion" }))
+    .mockResolvedValueOnce(json(proposal))
+    .mockResolvedValueOnce(json(item))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const api = createMemoryApi({ baseUrl: "http://127.0.0.1:4000" });
+  await api.proposeMemory({ statement: "Tôi thích lịch trình nhẹ nhàng", scope: "global" });
+  const proposed = fetchSpy.mock.calls[0][0] as Request;
+  expect(proposed.headers.get("Idempotency-Key")).toBeNull();
+  await expect(proposed.json()).resolves.toEqual({ statement: "Tôi thích lịch trình nhẹ nhàng", scope: "global" });
+  await api.getMemoryProposal(proposal.proposal_id);
+  await api.confirmMemoryProposal(proposal.proposal_id);
+  const confirmed = fetchSpy.mock.calls[2][0] as Request;
+  expect(confirmed.headers.get("Idempotency-Key")).toBeNull();
+  expect(confirmed.url).toContain(`/api/memory/proposals/${proposal.proposal_id}/confirm`);
+  await expect(confirmed.json()).resolves.toEqual({ consent_to_sensitive_storage: false });
+  await expect(api.declineMemoryProposal(proposal.proposal_id)).resolves.toBeUndefined();
+});
 
 it("sends generated DTOs, auth, write keys and optimistic timestamps without owner fields", async () => {
   const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(JSON.stringify(item), { status: 200, headers: { "content-type": "application/json" } }));

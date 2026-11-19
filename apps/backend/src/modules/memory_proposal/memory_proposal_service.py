@@ -1,0 +1,478 @@
+"""Statement -> pending suggestion -> explicit confirmation. Pending content stays in RAM."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+from collections.abc import Callable
+from copy import copy
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from src.api.dtos.memory import (
+    ConfirmMemoryProposalRequest,
+    CreateMemoryProposalRequest,
+    CreateMemoryRequest,
+    MemoryContent,
+    MemoryItemResponse,
+    MemoryProposalResponse,
+    MemoryProposalResultResponse,
+    UpdateMemoryRequest,
+)
+from src.models.trip_states import TripStateModel
+from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
+
+PROPOSAL_TTL = timedelta(minutes=15)
+_SUBJECT = r"(?:tôi|toi|mình|minh|gia đình tôi|gia đình mình|i|we)"
+_ALLERGY = re.compile(
+    rf"^{_SUBJECT}\s+(?:(?:bị\s+)?dị ứng(?:\s+với)?|(?:bi\s+)?di ung(?:\s+voi)?|am allergic to)\s+(.+)$",
+    re.IGNORECASE,
+)
+_FOOD = re.compile(
+    rf"^{_SUBJECT}\s+(?P<verb>không thích|khong thich|thích|thich|dislike|like|love)\s+(?:ăn|an|món|mon|eating)\s+(?P<food>.+)$",
+    re.IGNORECASE,
+)
+_REMEMBER = re.compile(
+    r"^(?:hãy ghi nhớ(?: rằng)?|hay ghi nho(?: rang)?|please remember(?: that)?)\s+", re.IGNORECASE
+)
+_POI = re.compile(r"\b([a-z0-9]+(?:-[a-z0-9]+)*):poi:[A-Za-z0-9_-]+\b")
+_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def extract_memory_contents(
+    body: CreateMemoryProposalRequest, destination_id: str | None
+) -> tuple[MemoryContent, ...]:
+    """Bounded local extraction, not an LLM inference or a general language classifier."""
+    if _PRIVATE.search(_plain(body.statement)):
+        raise HTTPException(422, "Private identifiers or precise location must not be stored")
+    found: list[MemoryContent] = []
+    for source in re.split(r"[;\n]|(?<!\d)[.!?]+(?!\d)", body.statement):
+        source = source.strip()
+        if not source:
+            continue
+        if _PRIVATE.search(_plain(source)):
+            raise HTTPException(422, "Private identifiers or precise location must not be stored")
+        statement = _REMEMBER.sub("", source)
+        plain = _plain(statement)
+        subject = re.match(r"^(?:toi|minh|gia dinh toi|gia dinh minh|i|we)\s+", plain)
+        kind: str
+        value: dict[str, object]
+        scope, destination = body.scope, destination_id if body.scope == "destination" else None
+        allergy, food = _ALLERGY.match(statement), _FOOD.match(statement)
+        pace_matches = {
+            pace
+            for pace, phrases in {
+                "relaxed": (
+                    "di cham",
+                    "lich trinh nhe nhang",
+                    "nhip di nhe nhang",
+                    "relaxed pace",
+                    "slow pace",
+                ),
+                "moderate": ("nhip do vua phai", "nhip di vua phai", "moderate pace"),
+                "packed": ("lich trinh day dac", "packed pace", "di nhieu diem"),
+            }.items()
+            if any(phrase in plain for phrase in phrases)
+        }
+        if subject and pace_matches:
+            if (
+                len(pace_matches) != 1
+                or re.search(r"\b(?:khong|not|never|don.t)\b", plain)
+                or food
+                or "cham soc" in plain
+            ):
+                return ()
+            if not re.search(r"\b(?:thich|muon|thuong|prefer|like|want)\b", plain):
+                continue
+            kind, value = "pace", {"preferred_pace": next(iter(pace_matches))}
+        elif allergy:
+            kind, value = (
+                "dietary_allergy",
+                {"item": allergy[1].strip(), "label_vi": allergy[1].strip()},
+            )
+        elif food:
+            negative = _plain(food["verb"]) in ("khong thich", "dislike")
+            kind, value = (
+                "food_preference",
+                {
+                    "preference": "dislike" if negative else "like",
+                    "cuisine_or_dish": food["food"].strip(),
+                },
+            )
+        elif subject and re.search(r"\b(?:an chay|am vegetarian|eat vegetarian)\b", plain):
+            if re.search(r"\b(?:khong|not|never)\b", plain):
+                return ()
+            kind, value = "food_preference", {"preference": "like", "cuisine_or_dish": "vegetarian"}
+        elif subject and (
+            "can loi di khong co bac thang" in plain or "need step-free access" in plain
+        ):
+            kind, value = "mobility", {"note": source, "requires_step_free_access": True}
+        elif subject and re.search(r"\b(?:da ghe|da den|visited)\b", plain):
+            poi, visited_date = _POI.search(statement), _DATE.search(statement)
+            if (
+                poi is None
+                or visited_date is None
+                or len(_POI.findall(statement)) != 1
+                or len(_DATE.findall(statement)) != 1
+            ):
+                return ()
+            if destination_id is not None and poi[1] != destination_id:
+                raise HTTPException(422, "POI does not belong to the proposal destination")
+            kind, value = "visited_poi", {"poi_id": poi[0], "visited_date": visited_date[0]}
+            scope, destination = "destination", poi[1]
+        elif _REMEMBER.match(source):
+            kind, value = "general_note", {"note": statement}
+        else:
+            continue
+        sensitive = kind in ("dietary_allergy", "mobility") or bool(_HEALTH.search(_plain(source)))
+        try:
+            candidate = MemoryContent.model_validate(
+                {
+                    "kind": kind,
+                    "scope": scope,
+                    "destination_id": destination,
+                    "sensitivity": "sensitive" if sensitive else "normal",
+                    "value": value,
+                    "source": source,
+                }
+            )
+        except ValidationError:
+            raise HTTPException(422, "Statement does not describe a valid memory") from None
+        for prior in found:
+            if prior.kind == candidate.kind and prior.kind in ("pace", "mobility"):
+                if prior.value != candidate.value:
+                    return ()
+            if prior.kind == candidate.kind == "food_preference":
+                first, second = prior.value.model_dump(), candidate.value.model_dump()
+                if (
+                    _normalized(first["cuisine_or_dish"]) == _normalized(second["cuisine_or_dish"])
+                    and first["preference"] != second["preference"]
+                ):
+                    return ()
+        if not any(
+            existing.model_dump(exclude={"source"}) == candidate.model_dump(exclude={"source"})
+            for existing in found
+        ):
+            found.append(candidate)
+    return tuple(found) if len(found) <= 5 else ()
+
+
+@dataclass
+class _Pending:
+    owner: str
+    session: str
+    expires_at: datetime
+    proposal: MemoryProposalResponse | None
+    dependencies: tuple[MemoryItemResponse, ...]
+    trip_id: UUID | None
+    trip_version: int | None
+    trip_destination: str | None
+    state: Literal["pending", "saving", "confirmed"] = "pending"
+    confirm_digest: str | None = None
+    memory_id: UUID | None = None
+    updated_at: datetime | None = None
+
+
+class MemoryProposalStore:
+    """Single-worker, session-bound RAM store; no pending payloads enter Postgres."""
+
+    def __init__(self, *, auto_cleanup: bool = False) -> None:
+        self._items: dict[UUID, _Pending] = {}
+        self._lock = threading.Lock()
+        self._auto_cleanup = auto_cleanup
+        self._wake = threading.Event()
+        self._sweeper: threading.Thread | None = None
+
+    def _sweep(self) -> None:
+        while True:
+            with self._lock:
+                now = datetime.now(UTC)
+                self._prune(now)
+                if not self._items:
+                    self._sweeper = None
+                    return
+                delay = max(
+                    0.0,
+                    (min(item.expires_at for item in self._items.values()) - now).total_seconds(),
+                )
+                self._wake.clear()
+            self._wake.wait(delay)
+
+    def _prune(self, now: datetime) -> None:
+        for key in [key for key, value in self._items.items() if value.expires_at <= now]:
+            del self._items[key]
+
+    def issue(self, entries: tuple[_Pending, ...], now: datetime) -> None:
+        with self._lock:
+            self._prune(now)
+            if (
+                len(self._items) + len(entries) > 512
+                or sum(item.owner == entries[0].owner for item in self._items.values())
+                + len(entries)
+                > 20
+            ):
+                raise HTTPException(503, "Pending memory capacity is temporarily unavailable")
+            for entry in entries:
+                assert entry.proposal is not None
+                self._items[entry.proposal.proposal_id] = entry
+            if self._auto_cleanup:
+                if self._sweeper is None:
+                    self._sweeper = threading.Thread(
+                        target=self._sweep, daemon=True, name="memory-proposal-expiry"
+                    )
+                    self._sweeper.start()
+                self._wake.set()
+
+    def read(self, proposal_id: UUID, owner: str, session: str, now: datetime) -> _Pending:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            if entry is None or entry.owner != owner or entry.session != session:
+                raise HTTPException(404, "Memory proposal not found")
+            return copy(entry)
+
+    def claim(
+        self, proposal_id: UUID, owner: str, session: str, digest: str, now: datetime
+    ) -> _Pending:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            if entry is None or entry.owner != owner or entry.session != session:
+                raise HTTPException(404, "Memory proposal not found")
+            if entry.state == "saving":
+                raise HTTPException(409, "Memory proposal confirmation is already running")
+            if entry.state == "confirmed":
+                if digest != entry.confirm_digest:
+                    raise HTTPException(409, "Memory proposal was confirmed with another decision")
+                return copy(entry)
+            entry.state = "saving"
+            entry.confirm_digest = digest
+            return copy(entry)
+
+    def release(self, proposal_id: UUID) -> None:
+        with self._lock:
+            entry = self._items.get(proposal_id)
+            if entry is not None and entry.state == "saving":
+                entry.state, entry.confirm_digest = "pending", None
+
+    def confirmed(self, proposal_id: UUID, result: MemoryItemResponse) -> None:
+        with self._lock:
+            entry = self._items.get(proposal_id)
+            if entry is not None:
+                entry.state, entry.memory_id, entry.updated_at = (
+                    "confirmed",
+                    result.memory_id,
+                    result.updated_at,
+                )
+                entry.proposal, entry.dependencies = None, ()  # Drop raw pending content.
+
+    def discard(self, proposal_id: UUID, owner: str, session: str, now: datetime) -> None:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            if entry is None or entry.owner != owner or entry.session != session:
+                raise HTTPException(404, "Memory proposal not found")
+            if entry.state != "pending":
+                raise HTTPException(409, "Memory proposal is already being confirmed or consumed")
+            del self._items[proposal_id]
+
+
+PENDING_MEMORY_PROPOSALS = MemoryProposalStore(auto_cleanup=True)
+
+
+class MemoryProposalService:
+    def __init__(
+        self,
+        memory: MemoryService,
+        *,
+        store: MemoryProposalStore | None = None,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self.memory = memory
+        self.db = memory.db
+        self.store = store if store is not None else PENDING_MEMORY_PROPOSALS
+        self.clock = clock or (lambda: datetime.now(UTC))
+
+    @staticmethod
+    def _session(jti: str) -> str:
+        return hashlib.sha256(jti.encode()).hexdigest()
+
+    async def _trip(self, owner: str, trip_id: UUID, *, lock: bool = False) -> TripStateModel:
+        stmt = (
+            select(TripStateModel)
+            .where(
+                TripStateModel.trip_id == trip_id,
+                TripStateModel.user_id == owner,
+                TripStateModel.deleted_at.is_(None),
+                TripStateModel.expires_at > self.clock(),
+            )
+            .execution_options(populate_existing=True)
+        )
+        if lock:
+            stmt = stmt.with_for_update()
+        row = (await self.db.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(404, "Trip not found")
+        return row
+
+    async def propose(
+        self, owner: str, jti: str, body: CreateMemoryProposalRequest
+    ) -> MemoryProposalResultResponse:
+        entries: list[_Pending] = []
+        now = self.clock()
+        try:
+            trip = await self._trip(owner, body.trip_id) if body.trip_id is not None else None
+            destination = body.destination_id
+            if trip is not None:
+                if destination is not None and destination != trip.destination_id:
+                    raise HTTPException(404, "Trip not found")
+                destination = trip.destination_id
+            if body.scope == "destination" and destination is None:
+                raise HTTPException(422, "Trip has no destination for destination-scoped memory")
+            self.memory._destination(destination)
+            contents = extract_memory_contents(body, destination)
+            for content in contents:
+                related, conflicts = await self.memory.preview(owner, content)
+                if content.sensitivity != "sensitive" and any(
+                    item.sensitivity == "sensitive" for item in related
+                ):
+                    content = content.model_copy(update={"sensitivity": "sensitive"})
+                    related, conflicts = await self.memory.preview(owner, content)
+                days: Literal[30, 90] = 30 if content.sensitivity == "sensitive" else 90
+                deadline = min(
+                    [now + PROPOSAL_TTL, *(item.expires_at for item in related)]
+                    + ([trip.expires_at] if trip is not None else [])
+                )
+                proposal = MemoryProposalResponse(
+                    **content.model_dump(),
+                    proposal_id=uuid4(),
+                    created_at=now,
+                    retention_days=days,
+                    proposed_expires_at=now + timedelta(days=days),
+                    confirmation_expires_at=deadline,
+                    requires_sensitive_consent=content.sensitivity == "sensitive",
+                    conflicting_memory_ids=tuple(item.memory_id for item in conflicts),
+                    conflicting_memories=conflicts,
+                    trip_id=trip.trip_id if trip else None,
+                    trip_version=trip.version if trip else None,
+                )
+                entries.append(
+                    _Pending(
+                        owner,
+                        self._session(jti),
+                        deadline,
+                        proposal,
+                        related,
+                        trip.trip_id if trip else None,
+                        trip.version if trip else None,
+                        trip.destination_id if trip else None,
+                    )
+                )
+        finally:
+            await self.db.rollback()  # End read transaction before waiting for confirmation.
+        if not entries:
+            return MemoryProposalResultResponse(
+                status="needs_clarification",
+                message="Hãy nêu rõ sở thích của bạn; chưa có thông tin đủ rõ để đề xuất lưu.",
+            )
+        issued_at = self.clock()
+        if any(entry.expires_at <= issued_at for entry in entries):
+            raise HTTPException(404, "Memory proposal context has expired")
+        self.store.issue(tuple(entries), issued_at)
+        return MemoryProposalResultResponse(
+            status="proposed",
+            proposals=tuple(entry.proposal for entry in entries if entry.proposal is not None),
+            message="Chỉ lưu các đề xuất bạn xác nhận; bạn có thể từ chối từng mục.",
+        )
+
+    async def _check_bindings(
+        self, owner: str, entry: _Pending, *, lock_trip: bool = False
+    ) -> None:
+        if entry.trip_id is not None:
+            trip = await self._trip(owner, entry.trip_id, lock=lock_trip)
+            if trip.version != entry.trip_version or trip.destination_id != entry.trip_destination:
+                raise HTTPException(409, "Trip changed; request a new memory proposal")
+        for dependency in entry.dependencies:
+            current = await self.memory.get(owner, dependency.memory_id)
+            if current.updated_at != dependency.updated_at:
+                raise HTTPException(409, "Related memory changed; request a new proposal")
+
+    async def get(self, owner: str, jti: str, proposal_id: UUID) -> MemoryProposalResponse:
+        entry = self.store.read(proposal_id, owner, self._session(jti), self.clock())
+        if entry.proposal is None:
+            raise HTTPException(404, "Memory proposal not found")
+        try:
+            await self._check_bindings(owner, entry)
+            if self.clock() >= entry.expires_at:
+                raise HTTPException(404, "Memory proposal not found")
+            return entry.proposal
+        finally:
+            await self.db.rollback()
+
+    def decline(self, owner: str, jti: str, proposal_id: UUID) -> None:
+        self.store.discard(proposal_id, owner, self._session(jti), self.clock())
+
+    async def confirm(
+        self, owner: str, jti: str, proposal_id: UUID, body: ConfirmMemoryProposalRequest
+    ) -> MemoryItemResponse:
+        digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
+        entry = self.store.claim(proposal_id, owner, self._session(jti), digest, self.clock())
+        if entry.state == "confirmed":
+            assert entry.memory_id is not None
+            current = await self.memory.get(owner, entry.memory_id)
+            if current.updated_at != entry.updated_at:
+                raise HTTPException(409, "Memory has changed; load the latest version")
+            return current
+        assert entry.proposal is not None
+        try:
+            proposal = entry.proposal
+            if proposal.requires_sensitive_consent and not body.consent_to_sensitive_storage:
+                raise HTTPException(422, "Sensitive storage requires separate explicit consent")
+            if body.replace_memory_id is not None:
+                conflict = next(
+                    (
+                        item
+                        for item in proposal.conflicting_memories
+                        if item.memory_id == body.replace_memory_id
+                    ),
+                    None,
+                )
+                if conflict is None:
+                    raise HTTPException(422, "Replacement must be one of the displayed conflicts")
+                if conflict.updated_at != body.expected_updated_at:
+                    raise HTTPException(409, "Conflict changed; request a new proposal")
+            elif proposal.conflicting_memory_ids:
+                raise HTTPException(409, "Confirm which conflicting memory should be replaced")
+            await self.memory.lock_owner(owner)
+            await self._check_bindings(owner, entry, lock_trip=True)
+            if self.clock() >= entry.expires_at:
+                raise HTTPException(404, "Memory proposal not found")
+            content = proposal.model_dump(include=set(MemoryContent.model_fields))
+            content["consent_to_sensitive_storage"] = body.consent_to_sensitive_storage
+            key = f"proposal-confirm:{proposal_id}"
+            if body.replace_memory_id is None:
+                result = await self.memory.create(
+                    owner, CreateMemoryRequest.model_validate(content), key
+                )
+            else:
+                result = await self.memory.update(
+                    owner,
+                    body.replace_memory_id,
+                    UpdateMemoryRequest.model_validate(
+                        {**content, "expected_updated_at": body.expected_updated_at}
+                    ),
+                    key,
+                )
+            self.store.confirmed(proposal_id, result)
+            return result
+        except Exception:
+            await self.db.rollback()
+            self.store.release(proposal_id)
+            raise

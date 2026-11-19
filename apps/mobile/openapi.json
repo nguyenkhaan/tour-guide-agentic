@@ -959,6 +959,43 @@
         "title": "ConfirmItineraryRequest",
         "type": "object"
       },
+      "ConfirmMemoryProposalRequest": {
+        "additionalProperties": false,
+        "description": "The proposal ID is in the path; its content and owner are resolved by the server.",
+        "properties": {
+          "consent_to_sensitive_storage": {
+            "default": false,
+            "title": "Consent To Sensitive Storage",
+            "type": "boolean"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
+          "replace_memory_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Memory Id"
+          }
+        },
+        "title": "ConfirmMemoryProposalRequest",
+        "type": "object"
+      },
       "CreateAgentSessionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1005,6 +1042,58 @@
           "expected_version"
         ],
         "title": "CreateItineraryRequest",
+        "type": "object"
+      },
+      "CreateMemoryProposalRequest": {
+        "additionalProperties": false,
+        "description": "An authenticated user's statement, never an agent-authored memory payload.",
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "scope": {
+            "default": "global",
+            "enum": [
+              "global",
+              "destination"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "title": "CreateMemoryProposalRequest",
         "type": "object"
       },
       "CreateMemoryRequest": {
@@ -3862,6 +3951,205 @@
           }
         },
         "title": "MemoryPageResponse",
+        "type": "object"
+      },
+      "MemoryProposalResponse": {
+        "additionalProperties": false,
+        "description": "Pending, server-bound suggestion; never an active or persisted memory item.",
+        "properties": {
+          "confirmation_expires_at": {
+            "format": "date-time",
+            "title": "Confirmation Expires At",
+            "type": "string"
+          },
+          "conflicting_memories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MemoryItemResponse"
+            },
+            "title": "Conflicting Memories",
+            "type": "array"
+          },
+          "conflicting_memory_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Conflicting Memory Ids",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "kind": {
+            "enum": [
+              "dietary_allergy",
+              "food_preference",
+              "pace",
+              "mobility",
+              "visited_poi",
+              "general_note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "proposed_expires_at": {
+            "format": "date-time",
+            "title": "Proposed Expires At",
+            "type": "string"
+          },
+          "requires_sensitive_consent": {
+            "title": "Requires Sensitive Consent",
+            "type": "boolean"
+          },
+          "retention_days": {
+            "enum": [
+              30,
+              90
+            ],
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "destination"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sensitivity": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "sensitive"
+            ],
+            "title": "Sensitivity",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "trip_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Version"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DietaryAllergyMemoryValue"
+              },
+              {
+                "$ref": "#/components/schemas/FoodPreferenceMemoryValue"
+              },
+              {
+                "$ref": "#/components/schemas/PaceMemoryValue"
+              },
+              {
+                "$ref": "#/components/schemas/MobilityMemoryValue"
+              },
+              {
+                "$ref": "#/components/schemas/VisitedPoiMemoryValue"
+              },
+              {
+                "$ref": "#/components/schemas/GeneralNoteMemoryValue"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "scope",
+          "value",
+          "source",
+          "proposal_id",
+          "created_at",
+          "retention_days",
+          "proposed_expires_at",
+          "confirmation_expires_at",
+          "requires_sensitive_consent"
+        ],
+        "title": "MemoryProposalResponse",
+        "type": "object"
+      },
+      "MemoryProposalResultResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "proposals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MemoryProposalResponse"
+            },
+            "maxItems": 5,
+            "title": "Proposals",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "needs_clarification"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "MemoryProposalResultResponse",
         "type": "object"
       },
       "MessagePageResponse": {
@@ -9661,6 +9949,357 @@
         "summary": "Create Memory",
         "tags": [
           "memory"
+        ]
+      }
+    },
+    "/api/memory/proposals": {
+      "post": {
+        "operationId": "propose_memory_api_memory_proposals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMemoryProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryProposalResultResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose Memory",
+        "tags": [
+          "memory-proposals"
+        ]
+      }
+    },
+    "/api/memory/proposals/{proposal_id}": {
+      "delete": {
+        "operationId": "decline_memory_proposal_api_memory_proposals__proposal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Memory Proposal",
+        "tags": [
+          "memory-proposals"
+        ]
+      },
+      "get": {
+        "operationId": "get_memory_proposal_api_memory_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Memory Proposal",
+        "tags": [
+          "memory-proposals"
+        ]
+      }
+    },
+    "/api/memory/proposals/{proposal_id}/confirm": {
+      "post": {
+        "operationId": "confirm_memory_proposal_api_memory_proposals__proposal_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmMemoryProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Memory Proposal",
+        "tags": [
+          "memory-proposals"
         ]
       }
     },

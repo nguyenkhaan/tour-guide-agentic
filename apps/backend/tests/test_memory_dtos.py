@@ -217,6 +217,7 @@ class MemoryResponseDtoTests(unittest.TestCase):
             "created_at": NOW,
             "retention_days": 30,
             "proposed_expires_at": NOW + timedelta(days=30),
+            "confirmation_expires_at": NOW + timedelta(minutes=15),
             "requires_sensitive_consent": True,
         }
         proposal = MemoryProposalResponse.model_validate(raw)

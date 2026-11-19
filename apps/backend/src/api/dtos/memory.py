@@ -172,6 +172,23 @@ class ConfirmMemoryProposalRequest(_MemoryDto):
         return self
 
 
+class CreateMemoryProposalRequest(_MemoryDto):
+    """An authenticated user's statement, never an agent-authored memory payload."""
+
+    statement: MemoryText
+    scope: MemoryScope = "global"
+    destination_id: DestinationId | None = None
+    trip_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_context(self) -> Self:
+        if self.scope == "global" and self.destination_id is not None:
+            raise ValueError("Global scope must not carry destination_id")
+        if self.scope == "destination" and self.destination_id is None and self.trip_id is None:
+            raise ValueError("Destination scope requires a destination or an owned trip")
+        return self
+
+
 class MemoryItemResponse(MemoryContent):
     memory_id: UUID
     consent_at: AwareDatetime | None = None
@@ -219,8 +236,12 @@ class MemoryProposalResponse(MemoryContent):
     created_at: AwareDatetime
     retention_days: Literal[30, 90]
     proposed_expires_at: AwareDatetime
+    confirmation_expires_at: AwareDatetime
     requires_sensitive_consent: bool = Field(strict=True)
     conflicting_memory_ids: tuple[UUID, ...] = ()
+    conflicting_memories: tuple[MemoryItemResponse, ...] = ()
+    trip_id: UUID | None = None
+    trip_version: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def validate_retention_preview(self) -> Self:
@@ -232,4 +253,24 @@ class MemoryProposalResponse(MemoryContent):
             raise ValueError("Proposal must display the applicable consent and retention policy")
         if self.proposed_expires_at != self.created_at + timedelta(days=expected_days):
             raise ValueError("Proposal expiry preview must agree with its retention period")
+        if self.confirmation_expires_at <= self.created_at:
+            raise ValueError("Proposal confirmation must expire after creation")
+        if (self.trip_id is None) != (self.trip_version is None):
+            raise ValueError("Trip-bound proposals must carry a trip version")
+        if self.conflicting_memory_ids != tuple(
+            item.memory_id for item in self.conflicting_memories
+        ):
+            raise ValueError("Conflict identities must match the displayed memories")
+        return self
+
+
+class MemoryProposalResultResponse(_MemoryDto):
+    status: Literal["proposed", "needs_clarification"]
+    proposals: tuple[MemoryProposalResponse, ...] = Field(default=(), max_length=5)
+    message: str = Field(min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def validate_status(self) -> Self:
+        if (self.status == "proposed") != bool(self.proposals):
+            raise ValueError("Only proposed results contain pending proposals")
         return self

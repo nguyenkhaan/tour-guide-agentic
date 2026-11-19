@@ -215,6 +215,49 @@ class MemoryApiTests(unittest.TestCase):
             self.create({**content(), "value": {"preferred_pace": "packed"}}).status_code, 409
         )
 
+    def test_same_pace_without_optional_details_reuses_existing_memory_without_erasing_it(
+        self,
+    ) -> None:
+        original = self.create().json()  # relaxed with an explicitly verified walking limit
+        incoming = {**content(), "value": {"preferred_pace": "relaxed"}}
+        repeated = self.create(incoming)
+        self.assertEqual(repeated.status_code, 201, repeated.text)
+        self.assertEqual(repeated.json(), original)
+        self.assertEqual(len(self.db.saved), 1)
+
+    def test_delete_then_recreate_with_fresh_key_does_not_keep_a_business_conflict(self) -> None:
+        original = self.create().json()
+        path = f"/api/memory/{original['memory_id']}"
+        self.assertEqual(self.client.delete(path, headers=self.headers()).status_code, 204)
+        self.assertEqual(self.client.get("/api/memory", headers=self.headers()).json()["items"], [])
+        recreated = self.create({**content(), "value": {"preferred_pace": "relaxed"}})
+        self.assertEqual(recreated.status_code, 201, recreated.text)
+        self.assertNotEqual(recreated.json()["memory_id"], original["memory_id"])
+        self.assertIsNone(recreated.json()["value"]["max_walking_km_per_day"])
+
+    def test_optional_fact_compatibility_does_not_allow_sensitivity_changes_or_real_conflicts(
+        self,
+    ) -> None:
+        original = self.create().json()
+        partial = {**content(), "value": {"preferred_pace": "relaxed"}}
+        changed_classification = self.create(
+            {**partial, "sensitivity": "sensitive", "consent_to_sensitive_storage": True}
+        )
+        self.assertEqual(changed_classification.status_code, 409)
+        self.assertEqual(
+            self.create({**content(), "value": {"preferred_pace": "packed"}}).status_code, 409
+        )
+        self.assertEqual(
+            self.create(
+                {**content(), "value": {"preferred_pace": "relaxed", "max_walking_km_per_day": 5}}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/memory/{original['memory_id']}", headers=self.headers()).json(),
+            original,
+        )
+
     def test_sensitive_consent_has_30_day_ttl_and_rejects_downgrade(self) -> None:
         sensitive_note = {
             **content("general_note"),
@@ -355,7 +398,7 @@ class MemoryApiTests(unittest.TestCase):
                 operation = schema["paths"][path][method]
                 self.assertTrue(operation["security"])
                 self.assertIn("401", operation["responses"])
-        self.assertNotIn("/api/memory/proposals/{proposal_id}/confirm", schema["paths"])
+        self.assertIn("/api/memory/proposals/{proposal_id}/confirm", schema["paths"])
         parameters = schema["paths"]["/api/memory"]["post"]["parameters"]
         self.assertTrue(any(p["name"] == "Idempotency-Key" and p["required"] for p in parameters))
 

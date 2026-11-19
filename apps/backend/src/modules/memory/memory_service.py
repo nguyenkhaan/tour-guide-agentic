@@ -27,6 +27,7 @@ from src.api.dtos.memory import (
     NORMAL_MEMORY_RETENTION_DAYS,
     SENSITIVE_MEMORY_RETENTION_DAYS,
     CreateMemoryRequest,
+    MemoryContent,
     MemoryItemResponse,
     MemoryPageResponse,
     UpdateMemoryRequest,
@@ -69,6 +70,8 @@ _PRIVATE = re.compile(
     r"\b(?:lat|lon|lng)\s*[:=]\s*[+-]?\d|"
     r"(?<!\d)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}(?!\d)|"
     r"\b(?:bearer|api[_-]?key|access[_-]?token|refresh[_-]?token|password|approval_id)\s*[:= ]|"
+    r"\b(?:mat khau|khoa api|ma truy cap|passwd|pwd)\b|"
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|"
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|"
     r"(?<!\d)(?:\+84|0)(?:[ .-]?\d){9}(?!\d))",
     re.IGNORECASE,
@@ -125,7 +128,7 @@ class MemoryService:
             except ValueError:
                 raise HTTPException(422, "Destination is not supported") from None
 
-    def _validate_input(self, body: CreateMemoryRequest) -> None:
+    def validate_content(self, body: MemoryContent) -> None:
         self._destination(body.destination_id)
         value = body.value.model_dump(mode="json", exclude_none=True)
         texts = [body.source, *(str(v) for v in value.values())]
@@ -257,14 +260,14 @@ class MemoryService:
             else None,
         )
 
-    async def _lock_owner(self, user_id: str) -> None:
+    async def lock_owner(self, user_id: str) -> None:
         digest = hashlib.sha256(f"memory:{user_id}".encode()).digest()
         await self.db.execute(
             text("SELECT pg_advisory_xact_lock(:key)"),
             {"key": int.from_bytes(digest[:8], "big", signed=True)},
         )
 
-    async def _siblings(self, user_id: str, body: CreateMemoryRequest) -> list[MemoryItemModel]:
+    async def _siblings(self, user_id: str, body: MemoryContent) -> list[MemoryItemModel]:
         return list(
             (
                 await self.db.scalars(
@@ -279,20 +282,42 @@ class MemoryService:
         )
 
     @staticmethod
-    def _conflicts(body: CreateMemoryRequest, row: MemoryItemModel) -> bool:
+    def _same_subject(body: MemoryContent, row: MemoryItemModel) -> bool:
         new = _normalized(body.value.model_dump(mode="json", exclude_none=True))
         old = _normalized(row.value)
-        if new == old:
-            return False
         if body.kind in ("pace", "mobility"):
             return True
-        if body.kind == "food_preference":
-            return new.get("cuisine_or_dish") == old.get("cuisine_or_dish")
-        if body.kind == "dietary_allergy":
-            return new.get("item") == old.get("item")
-        if body.kind == "visited_poi":
-            return new.get("poi_id") == old.get("poi_id")
-        return False
+        identity = {
+            "food_preference": "cuisine_or_dish",
+            "dietary_allergy": "item",
+            "visited_poi": "poi_id",
+            "general_note": "note",
+        }[body.kind]
+        return new.get(identity) is not None and new.get(identity) == old.get(identity)
+
+    @classmethod
+    def _conflicts(cls, body: MemoryContent, row: MemoryItemModel) -> bool:
+        if not cls._same_subject(body, row):
+            return False
+        new = _normalized(body.value.model_dump(mode="json", exclude_none=True))
+        old = _normalized(row.value)
+        # Omitting an optional fact is not a contradiction. Conflicting known
+        # facts, or simultaneously adding facts and dropping others, need review.
+        return (
+            any(new[key] != old[key] for key in new.keys() & old.keys())
+            or (bool(new.keys() - old.keys()) and bool(old.keys() - new.keys()))
+            or (body.sensitivity != row.sensitivity and new.keys() < old.keys())
+        )
+
+    async def preview(
+        self, user_id: str, content: MemoryContent
+    ) -> tuple[tuple[MemoryItemResponse, ...], tuple[MemoryItemResponse, ...]]:
+        """Inspect related data without writing or granting storage consent."""
+        self.validate_content(content)
+        rows = await self._siblings(user_id, content)
+        related = tuple(self._response(row) for row in rows if self._same_subject(content, row))
+        conflicts = tuple(self._response(row) for row in rows if self._conflicts(content, row))
+        return related, conflicts
 
     @staticmethod
     def _apply(row: MemoryItemModel, body: CreateMemoryRequest, now: datetime) -> None:
@@ -330,18 +355,35 @@ class MemoryService:
     async def create(
         self, user_id: str, body: CreateMemoryRequest, idempotency_key: str
     ) -> MemoryItemResponse:
-        self._validate_input(body)
+        self.validate_content(body)
         fingerprint, digest = self._request_key(user_id, "create", idempotency_key, body)
         try:
-            await self._lock_owner(user_id)
+            await self.lock_owner(user_id)
             replay = await self._replay(user_id, fingerprint, digest)
             if replay is not None:
                 await self.db.commit()
                 return replay
             siblings = await self._siblings(user_id, body)
             expected_value = _normalized(body.value.model_dump(mode="json", exclude_none=True))
+            for existing in siblings:
+                if (
+                    existing.sensitivity == "sensitive"
+                    and body.sensitivity == "normal"
+                    and self._same_subject(body, existing)
+                ):
+                    saved_value = _normalized(existing.value)
+                    if all(
+                        expected_value[key] == saved_value[key]
+                        for key in expected_value.keys() & saved_value.keys()
+                    ):
+                        raise HTTPException(422, "Sensitive memory cannot be downgraded")
             duplicate = next(
-                (row for row in siblings if _normalized(row.value) == expected_value), None
+                (
+                    row
+                    for row in siblings
+                    if self._same_subject(body, row) and not self._conflicts(body, row)
+                ),
+                None,
             )
             if (
                 duplicate is not None
@@ -367,7 +409,11 @@ class MemoryService:
                 and duplicate.source == body.source
                 and duplicate.sensitivity == body.sensitivity
             )
-            if not same:
+            covered_subset = (
+                duplicate is not None
+                and expected_value.keys() < _normalized(duplicate.value).keys()
+            )
+            if not same and not covered_subset:
                 self._apply(row, body, now)
             if duplicate is None:
                 self.db.add(row)
@@ -386,12 +432,12 @@ class MemoryService:
     async def update(
         self, user_id: str, memory_id: UUID, body: UpdateMemoryRequest, idempotency_key: str
     ) -> MemoryItemResponse:
-        self._validate_input(body)
+        self.validate_content(body)
         fingerprint, digest = self._request_key(
             user_id, f"update:{memory_id}", idempotency_key, body
         )
         try:
-            await self._lock_owner(user_id)
+            await self.lock_owner(user_id)
             replay = await self._replay(user_id, fingerprint, digest)
             if replay is not None:
                 await self.db.commit()
@@ -402,12 +448,7 @@ class MemoryService:
             if row.sensitivity == "sensitive" and body.sensitivity != "sensitive":
                 raise HTTPException(422, "Sensitive memory cannot be downgraded")
             if any(
-                other.memory_id != memory_id
-                and (
-                    _normalized(other.value)
-                    == _normalized(body.value.model_dump(mode="json", exclude_none=True))
-                    or self._conflicts(body, other)
-                )
+                other.memory_id != memory_id and self._same_subject(body, other)
                 for other in await self._siblings(user_id, body)
             ):
                 raise HTTPException(409, "Another matching or conflicting memory already exists")
@@ -426,7 +467,7 @@ class MemoryService:
 
     async def delete(self, user_id: str, memory_id: UUID) -> None:
         try:
-            await self._lock_owner(user_id)
+            await self.lock_owner(user_id)
             row = await self._find(user_id, memory_id, lock=True)
             await self.db.delete(row)
             await self.db.commit()

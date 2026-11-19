@@ -32,7 +32,7 @@
 
 ## Trạng thái triển khai PS3.1.4
 
-Đã có DTO public và `MemoryService`/router cho năm endpoint CRUD, gồm full update với `expected_updated_at`, consent và TTL do server quản lý, owner/destination filters, duplicate/conflict và phân trang. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314), kịch bản API ở [memory CRUD](../quality/uc07-memory-api-test-scenarios.md). Proposal/confirm mới có DTO, chưa có endpoint hoặc tool ghi; chưa hoàn thành toàn bộ UC-07/eval/UI. Snapshot `UserPreferenceSnapshot` hiện có tiếp tục phục vụ reader/planner, không phải public item response.
+Đã có CRUD và API proposal/get/decline/confirm. Proposal nhận statement riêng, nhận diện cục bộ một tập phát biểu rõ ràng, giữ RAM tối đa 15 phút theo owner/access JWT; chưa consent không ghi database. Confirm dùng cùng memory service, kiểm version trip/memory và quyết định thay conflict trước khi commit. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314), kịch bản ở [memory API](../quality/uc07-memory-api-test-scenarios.md). Chưa tự gắn vào mọi response hội thoại/intake, chưa có tool-write và chưa hoàn thành toàn bộ memory context/eval/UI. Snapshot `UserPreferenceSnapshot` hiện có tiếp tục phục vụ reader/planner, không phải public item response.
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 

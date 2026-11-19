@@ -238,7 +238,7 @@ CREATE INDEX idx_memory_items_expiry
 
 *Cơ chế Quản lý Đa mục & Chống trùng lặp ở tầng Service:*
 - Không áp đặt Unique Index cứng trên `(user_id, kind)` để một người dùng có thể lưu nhiều mục độc lập cùng loại (ví dụ: nhiều dị ứng thực phẩm, nhiều món yêu thích, nhiều điểm đã ghé thăm) và dễ dàng sửa/xóa từng mục qua `memory_id` trên màn hình **Sở thích và riêng tư** (UC-07).
-- Trước khi thêm mục mới, tầng `MemoryService` kiểm tra các bản ghi còn hạn của cùng `(user_id, scope, destination_id, kind)`: nếu trùng nội dung chuẩn hóa trong `value` thì cập nhật (`UPDATE`) bản ghi hiện có và làm mới `expires_at`; nếu mâu thuẫn với sở thích cũ (ví dụ chuyến trước chọn `pace = relaxed`, chuyến này nói luôn thích `packed`) thì đánh dấu để hỏi lại hoặc cập nhật sau khi người dùng xác nhận.
+- Trước khi thêm mục mới, tầng `MemoryService` kiểm tra các bản ghi còn hạn của cùng `(user_id, scope, destination_id, kind)`: nếu trùng toàn bộ nội dung chuẩn hóa thì dùng lại mục hiện có và có thể làm mới `expires_at` cho một hành động lưu mới; nếu request chỉ lặp một tập con các fact đã biết thì trả nguyên mục cũ, giữ source/expiry và những chi tiết không được gửi lại. Thiếu trường tùy chọn không phải mâu thuẫn. Nếu khác fact đã biết (ví dụ `pace = relaxed` so với `packed`) hoặc vừa thêm vừa bỏ chi tiết thì hỏi lại/cập nhật sau khi người dùng xác nhận, không tự ghi đè.
 
 ---
 

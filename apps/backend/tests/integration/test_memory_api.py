@@ -17,6 +17,72 @@ from tests.test_memory_dtos import content
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_pending_sensitive_proposal_does_not_persist_until_confirmed(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner, foreign = f"proposal-a-{uuid4().hex}", f"proposal-b-{uuid4().hex}"
+        await self.create_test_users(owner, foreign)
+        headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
+        other = {"Authorization": f"Bearer {self.create_test_jwt(foreign)}"}
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/memory/proposals",
+                json={"statement": "Tôi bị dị ứng với đậu phộng"},
+                headers=headers,
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            proposal = response.json()["proposals"][0]
+            path = f"/api/memory/proposals/{proposal['proposal_id']}"
+            self.assertEqual(
+                client.post(f"{path}/confirm", json={}, headers=headers).status_code, 422
+            )
+            self.assertEqual(
+                client.post(
+                    f"{path}/confirm", json={"consent_to_sensitive_storage": True}, headers=other
+                ).status_code,
+                404,
+            )
+            async with self.test_sessionmaker() as session:
+                count = (
+                    await session.execute(
+                        text("SELECT COUNT(*) FROM memory_items WHERE user_id = :uid"),
+                        {"uid": owner},
+                    )
+                ).scalar_one()
+                self.assertEqual(count, 0)
+            self.assertEqual(client.delete(path, headers=headers).status_code, 204)
+            self.assertEqual(
+                client.post(
+                    f"{path}/confirm", json={"consent_to_sensitive_storage": True}, headers=headers
+                ).status_code,
+                404,
+            )
+            response = client.post(
+                "/api/memory/proposals",
+                json={"statement": "Tôi bị dị ứng với đậu phộng"},
+                headers=headers,
+            )
+            proposal = response.json()["proposals"][0]
+            path = f"/api/memory/proposals/{proposal['proposal_id']}/confirm"
+            result = client.post(path, json={"consent_to_sensitive_storage": True}, headers=headers)
+            self.assertEqual(result.status_code, 201, result.text)
+            row = result.json()
+            self.assertEqual(
+                datetime.fromisoformat(row["expires_at"])
+                - datetime.fromisoformat(row["consent_at"]),
+                timedelta(days=30),
+            )
+            replay = client.post(path, json={"consent_to_sensitive_storage": True}, headers=headers)
+            self.assertEqual(replay.status_code, 201, replay.text)
+            self.assertEqual(replay.json(), row)
+            async with self.test_sessionmaker() as session:
+                count = (
+                    await session.execute(
+                        text("SELECT COUNT(*) FROM memory_items WHERE user_id = :uid"),
+                        {"uid": owner},
+                    )
+                ).scalar_one()
+                self.assertEqual(count, 1)
+
     async def test_api_crud_is_owner_scoped_and_version_guarded_in_postgres(self) -> None:
         owner, foreign = f"memory-a-{uuid4().hex}", f"memory-b-{uuid4().hex}"
         await self.create_test_users(owner, foreign)
@@ -33,6 +99,14 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(result.status_code, 201, result.text)
             row = result.json()
             path = f"/api/memory/{row['memory_id']}"
+            partial_body = {**content(), "value": {"preferred_pace": "relaxed"}}
+            partial = client.post(
+                "/api/memory",
+                json=partial_body,
+                headers={**headers, "Idempotency-Key": str(uuid4())},
+            )
+            self.assertEqual(partial.status_code, 201, partial.text)
+            self.assertEqual(partial.json(), row)
             self.assertEqual(client.get(path, headers=other).status_code, 404)
             self.assertEqual(client.get("/api/memory", headers=other).json()["items"], [])
             payload = {
@@ -53,6 +127,19 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             )
             self.assertEqual(client.delete(path, headers=headers).status_code, 204)
             self.assertEqual(client.get(path, headers=headers).status_code, 404)
+            recreated = client.post(
+                "/api/memory",
+                json=partial_body,
+                headers={**headers, "Idempotency-Key": str(uuid4())},
+            )
+            self.assertEqual(recreated.status_code, 201, recreated.text)
+            self.assertNotEqual(recreated.json()["memory_id"], row["memory_id"])
+            self.assertEqual(
+                client.delete(
+                    f"/api/memory/{recreated.json()['memory_id']}", headers=headers
+                ).status_code,
+                204,
+            )
 
     async def test_concurrent_workers_deduplicate_and_retention_uses_fixed_clock(self) -> None:
         assert self.test_sessionmaker is not None
