@@ -11,8 +11,8 @@ from src.agentic.workflows.intake.contract import IntakeResult
 from src.agentic.workflows.intake.graph import IntakeAgent
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import PlannerAgent
-from src.api.dtos.trip_profile import TripProfile, TripProfileInput
-from src.api.dtos.trip_state import CheckpointReason, PendingDecision, TripState
+from src.shared.trip_profile_dto import TripProfile, TripProfileInput
+from src.shared.trip_state_dto import CheckpointReason, PendingDecision, TripState
 
 TripCommand = Literal["intake", "plan", "narrate", "incident", "approval", "resume"]
 TripRunStatus = Literal["completed", "awaiting_user", "failed"]

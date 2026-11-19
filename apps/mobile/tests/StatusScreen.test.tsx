@@ -4,7 +4,7 @@ import React from "react";
 import { ApiClientError } from "../src/api/client/errors";
 import { createTourGuideApi, type StatusApi, type TourGuideApi } from "../src/api/client/tourGuideApi";
 import { getApiBaseUrl } from "../src/config/environment";
-import { StatusScreen } from "../src/features/status/StatusScreen";
+import { StatusScreen } from "../src/features/status/screens/StatusScreen";
 
 function buildMockApi(overrides: Partial<StatusApi> = {}): StatusApi & Partial<TourGuideApi> {
   return {

@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { TourGuideApi } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { AgentSessionDetailScreen } from "../src/features/conversation/AgentSessionDetailScreen";
-import { AgentSessionsScreen } from "../src/features/conversation/AgentSessionsScreen";
+import { AgentSessionDetailScreen } from "../src/features/conversation/screens/AgentSessionDetailScreen";
+import { AgentSessionsScreen } from "../src/features/conversation/screens/AgentSessionsScreen";
 
 function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Mocked<TourGuideApi> {
   return {

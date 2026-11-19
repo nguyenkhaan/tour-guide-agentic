@@ -5,9 +5,9 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.routes.destinations import get_destination_registry
 from src.db import get_db
 from src.modules.community.community_service import CommunityService
+from src.modules.guide.destination_router import get_destination_registry
 from src.services.destination_registry import DestinationRegistry
 
 

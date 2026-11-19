@@ -11,31 +11,9 @@ from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastOutput,
     WeatherHour,
 )
-from src.api.dtos import (
-    DayPlanDTO as ExportedDayPlanDTO,
-)
-from src.api.dtos import (
-    ItineraryDTO as ExportedItineraryDTO,
-)
-from src.api.dtos import (
-    RuleSeverity as ExportedRuleSeverity,
-)
-from src.api.dtos import (
-    SlotDTO as ExportedSlotDTO,
-)
-from src.api.dtos import (
-    ValidationResult as ExportedValidationResult,
-)
-from src.api.dtos import (
-    ValidationStatus as ExportedValidationStatus,
-)
-from src.api.dtos import (
-    ValidationSummary as ExportedValidationSummary,
-)
-from src.api.dtos import (
-    Violation as ExportedViolation,
-)
-from src.api.dtos.itinerary import (
+from src.services.destination_registry import REPOSITORY_ROOT
+from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     ItineraryDTO,
     RuleSeverity,
@@ -45,9 +23,31 @@ from src.api.dtos.itinerary import (
     ValidationSummary,
     Violation,
 )
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripPace, TripProfile
-from src.services.destination_registry import REPOSITORY_ROOT
-from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import (
+    DayPlanDTO as ExportedDayPlanDTO,
+)
+from src.shared.itinerary_dto import (
+    ItineraryDTO as ExportedItineraryDTO,
+)
+from src.shared.itinerary_dto import (
+    RuleSeverity as ExportedRuleSeverity,
+)
+from src.shared.itinerary_dto import (
+    SlotDTO as ExportedSlotDTO,
+)
+from src.shared.itinerary_dto import (
+    ValidationResult as ExportedValidationResult,
+)
+from src.shared.itinerary_dto import (
+    ValidationStatus as ExportedValidationStatus,
+)
+from src.shared.itinerary_dto import (
+    ValidationSummary as ExportedValidationSummary,
+)
+from src.shared.itinerary_dto import (
+    Violation as ExportedViolation,
+)
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripPace, TripProfile
 
 TZ_VN = ZoneInfo("Asia/Ho_Chi_Minh")
 

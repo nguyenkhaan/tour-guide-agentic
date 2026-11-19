@@ -21,12 +21,12 @@ from src.agentic.workflows.suggestions.graph import (
     SuggestionsAgent,
     SuggestionSelection,
 )
-from src.api.dtos.trip_suggestions import (
+from src.app import app
+from src.db import get_db
+from src.modules.trip_profile.trip_suggestions_dto import (
     CreateTripSuggestionsRequest,
     TripSuggestionsResponse,
 )
-from src.app import app
-from src.db import get_db
 from src.modules.trip_profile.trip_suggestions_service import TripSuggestionsService
 from src.services.destination_registry import DestinationRegistry
 from tests.auth_helpers import bearer_headers, use_synthetic_auth

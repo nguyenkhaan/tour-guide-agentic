@@ -10,8 +10,8 @@ from fastapi import HTTPException
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.trip.nodes.checkpoint import save_checkpoint
-from src.api.dtos.trip_state import PendingDecision, TripState
 from src.modules.trip.trip_service import TripCheckpointStore, TripWorkflowService
+from src.shared.trip_state_dto import PendingDecision, TripState
 
 SERVICE = "src.modules.trip.trip_service"
 

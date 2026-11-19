@@ -21,15 +21,15 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.suggestions.graph import SuggestionsAgent
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_suggestions import (
+from src.models.trip_states import TripStateModel
+from src.modules.trip_profile.trip_suggestions_dto import (
     CreateTripSuggestionsRequest,
     SuggestionStatus,
     TripSuggestion,
     TripSuggestionsResponse,
 )
-from src.models.trip_states import TripStateModel
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import TripProfile
 
 MAX_CANDIDATES = 20
 

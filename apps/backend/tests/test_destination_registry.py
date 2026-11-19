@@ -8,8 +8,8 @@ from unittest.mock import patch
 import yaml
 from fastapi.testclient import TestClient
 
-from src.api.routes.destinations import get_destination_registry
 from src.app import app
+from src.modules.guide.destination_router import get_destination_registry
 from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
 
 
@@ -57,7 +57,7 @@ class DestinationRegistryTests(unittest.TestCase):
 
     def test_missing_manifest_returns_safe_unavailable(self) -> None:
         with patch(
-            "src.api.routes.destinations.DestinationRegistry",
+            "src.modules.guide.destination_router.DestinationRegistry",
             side_effect=yaml.YAMLError("private-value"),
         ):
             response = TestClient(app).get("/api/destinations")

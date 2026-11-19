@@ -1,9 +1,9 @@
 from typing import Literal
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
-from src.api.dtos.trip_profile import TripProfile
+from src.shared.destination_dto import DestinationId
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
+from src.shared.trip_profile_dto import TripProfile
 
 
 class GetTripContextArguments(ToolPayload):

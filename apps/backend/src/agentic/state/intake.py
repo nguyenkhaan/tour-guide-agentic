@@ -4,7 +4,7 @@ from typing import NotRequired, TypedDict
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.intake.contract import IntakeResult, TripProfileExtraction
-from src.api.dtos.trip_profile import TripProfile, TripProfileInput
+from src.shared.trip_profile_dto import TripProfile, TripProfileInput
 
 
 class IntakeState(TypedDict):

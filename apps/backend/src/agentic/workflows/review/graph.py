@@ -33,7 +33,7 @@ from src.agentic.workflows.review.validation import (
     validate_fact_verdict,
     validate_travel_verdict,
 )
-from src.api.dtos.review import (
+from src.shared.review_dto import (
     REVIEWER_NAMES,
     ReviewerName,
     ReviewReportResponse,

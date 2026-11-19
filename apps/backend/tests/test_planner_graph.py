@@ -30,8 +30,8 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 
 START = date(2026, 12, 20)
 

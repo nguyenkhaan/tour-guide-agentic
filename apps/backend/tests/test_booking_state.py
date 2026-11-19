@@ -5,8 +5,8 @@ import uuid
 
 from fastapi import HTTPException
 
-from src.api.dtos.trip_state import TripState
 from src.modules.booking.booking_service import BookingService, _budget, _planned_cost
+from src.shared.trip_state_dto import TripState
 
 
 class BookingStateTests(unittest.TestCase):

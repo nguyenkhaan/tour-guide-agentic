@@ -33,16 +33,16 @@ from src.agentic.workflows.intake.contract import (
 from src.agentic.workflows.intake.graph import IntakeAgent
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.message import CreateMessageRequest
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
 from src.models.agent_sessions import AgentSessionModel
 from src.models.trip_states import TripStateModel
 from src.modules.auth.auth_service import _hash_password, _verify_password
 from src.modules.conversation.conversation_service import ConversationService
+from src.modules.conversation.message_dto import CreateMessageRequest
 from src.modules.profile.profile_dto import UpdateUserProfileRequest
 from src.modules.profile.profile_service import ProfileService
 from src.modules.trip_profile.trip_profile_dto import UpdateTripProfileRequest
 from src.modules.trip_profile.trip_profile_service import TripProfileService
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.auth_helpers import use_synthetic_auth
 from tests.test_conversation_api import _InMemoryConversationAsyncSession
 from tests.test_profile_api import _InMemoryProfileAsyncSession

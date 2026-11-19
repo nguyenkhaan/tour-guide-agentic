@@ -14,7 +14,7 @@ from src.agentic.workflows.trip.nodes.plan import create_plan_node
 from src.agentic.workflows.trip.nodes.resume import create_resume_node
 from src.agentic.workflows.trip.nodes.traced import NodeUpdate, traced_node
 from src.agentic.workflows.trip.nodes.unavailable import create_unavailable_node
-from src.api.dtos.trip_state import TripState
+from src.shared.trip_state_dto import TripState
 
 _UNAVAILABLE_COMMANDS: tuple[TripCommand, ...] = ("narrate", "incident", "approval")
 

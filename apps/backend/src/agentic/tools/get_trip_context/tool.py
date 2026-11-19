@@ -5,9 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.get_trip_context.contract import TripContextOutput
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
-from src.api.dtos.trip_state import TripState
 from src.models.trip_states import TripStateModel
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
+from src.shared.trip_state_dto import TripState
 
 
 class GetTripContextTool:

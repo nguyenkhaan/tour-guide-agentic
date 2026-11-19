@@ -3,7 +3,7 @@ from datetime import time
 from pydantic import Field
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.itinerary import TravelMode, ValidationStatus, ValidationSummary, Violation
+from src.shared.itinerary_dto import TravelMode, ValidationStatus, ValidationSummary, Violation
 
 
 class CandidateStopInput(ToolPayload):

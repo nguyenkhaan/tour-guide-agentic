@@ -33,15 +33,15 @@ from src.agentic.workflows.planning.nodes.draft_itinerary import create_draft_it
 from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slots_node
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
-from src.api.dtos.itinerary import (
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     ItineraryProgressEvent,
     ProgressStage,
     ProgressStatus,
     SlotDTO,
 )
-from src.api.dtos.trip_profile import TripProfile
-from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import TripProfile
 
 _progress_callback_var: ContextVar[ProgressCallback | None] = ContextVar(
     "planner_progress_callback", default=None

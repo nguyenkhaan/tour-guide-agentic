@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from src.api.routes.destinations import get_destination_registry
+from src.modules.guide.destination_router import get_destination_registry
 from src.modules.guide.guide_service import GuideService
 from src.services.destination_registry import DestinationRegistry
 

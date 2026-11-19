@@ -9,8 +9,8 @@ from pydantic import Field, ValidationError, model_validator
 
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.itinerary import TravelMode
 from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import TravelMode
 
 OUTDOOR_TAGS = frozenset(
     {"nature", "waterfall", "beach", "lake", "park", "garden", "hiking", "island"}

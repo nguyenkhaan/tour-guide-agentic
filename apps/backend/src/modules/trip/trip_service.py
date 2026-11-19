@@ -34,9 +34,6 @@ from src.agentic.workflows.trip.contract import (
     TripWorkflowResult,
 )
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.itinerary import ItineraryDTO, SlotDTO, ValidationResult
-from src.api.dtos.trip_profile import get_enabled_destination_ids
-from src.api.dtos.trip_state import CheckpointReason, TripState
 from src.models.approval_records import ApprovalRecordModel
 from src.models.trace_events import TraceEventModel
 from src.models.trip_alerts import TripAlertModel
@@ -55,6 +52,9 @@ from src.modules.trip.trip_dto import (
 )
 from src.services.itinerary_validator import ItineraryValidator
 from src.services.poi_pricing import quote_ticket_price
+from src.shared.itinerary_dto import ItineraryDTO, SlotDTO, ValidationResult
+from src.shared.trip_profile_dto import get_enabled_destination_ids
+from src.shared.trip_state_dto import CheckpointReason, TripState
 
 MAX_TRACE_EVENTS = 500
 # Always reload rows from the database: the session may already hold an older
@@ -216,7 +216,7 @@ class TripService:
                 status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Itinerary draft is invalid",
             )
-        from src.api.dtos.review import ReviewReportResponse
+        from src.shared.review_dto import ReviewReportResponse
 
         try:
             reports = tuple(

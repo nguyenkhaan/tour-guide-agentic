@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { ItineraryResponse, TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
+import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
-import { PlanGeneratingScreen } from "../src/features/trip/PlanGeneratingScreen";
-import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
+import { PlanGeneratingScreen } from "../src/features/trip/screens/PlanGeneratingScreen";
+import { TripProfileSummaryScreen } from "../src/features/trip/screens/TripProfileSummaryScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
 
 const trip = { trip_id: "trip-1", version: 2, status: "ready_for_plan" } as TripProfileResponse;

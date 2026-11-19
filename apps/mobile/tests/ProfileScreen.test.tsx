@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 
 import type { TourGuideApi, UserProfile } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ProfileScreen } from "../src/features/profile/ProfileScreen";
+import { ProfileScreen } from "../src/features/profile/screens/ProfileScreen";
 
 const profile: UserProfile = {
   display_name: "Khách",

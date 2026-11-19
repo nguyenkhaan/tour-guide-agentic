@@ -4,7 +4,7 @@ from time import perf_counter
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
-from src.api.dtos.trip_state import CheckpointReason, CheckpointRecord, TripState
+from src.shared.trip_state_dto import CheckpointReason, CheckpointRecord, TripState
 
 
 async def save_checkpoint(

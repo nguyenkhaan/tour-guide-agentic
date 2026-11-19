@@ -11,7 +11,7 @@ from src.agentic.workflows.trip_assistant.contract import (
     TripAssistantCitation,
     TripAssistantOutput,
 )
-from src.api.dtos.agent_session import AgentSessionResponse
+from src.modules.conversation.agent_session_dto import AgentSessionResponse
 from src.modules.conversation.conversation_dto import (
     CreateTripAssistantSessionRequest,
     TripAssistantMessageRequest,

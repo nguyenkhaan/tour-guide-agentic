@@ -24,8 +24,8 @@ from src.agentic.workflows.review.graph import (
     ReviewRequest,
 )
 from src.agentic.workflows.review.validation import unverified_travel_slots, validate_travel_verdict
-from src.api.dtos.review import ReviewReportResponse
 from src.services.destination_registry import DestinationRegistry
+from src.shared.review_dto import ReviewReportResponse
 
 
 def request():

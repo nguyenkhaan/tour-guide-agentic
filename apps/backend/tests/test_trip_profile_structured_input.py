@@ -12,14 +12,17 @@ from src.agentic.workflows.intake.nodes.validate_profile import (
     profile_from_client,
     profile_from_structured,
 )
-from src.api.dtos.trip_profile import (
+from src.modules.trip_profile.trip_profile_request_dto import (
+    CreateTripProfileRequest,
+    UpdateTripProfileRequest,
+)
+from src.modules.trip_profile.trip_profile_service import TripProfileService
+from src.shared.trip_profile_dto import (
     BudgetVnd,
     Travelers,
     TripProfile,
     TripProfileInput,
 )
-from src.api.dtos.trip_profile_request import CreateTripProfileRequest, UpdateTripProfileRequest
-from src.modules.trip_profile.trip_profile_service import TripProfileService
 from tests.test_intake_agent import FakeTripProfileGenerator, complete_extraction
 
 SERVICE = "src.modules.trip_profile.trip_profile_service"

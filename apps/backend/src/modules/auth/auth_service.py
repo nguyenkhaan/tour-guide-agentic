@@ -13,23 +13,23 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.dtos.auth import (
-    AccessTokenResponse,
-    AuthTokenResponse,
-    LoginRequest,
-    RegisterRequest,
-)
-from src.api.dtos.auth import (
-    UserRole as UserRoleType,
-)
-from src.api.dtos.auth import (
-    UserStatus as UserStatusType,
-)
 from src.core.setting import get_settings
 from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import UserRole, UserStatus
 from src.models.user_profiles import UserProfileModel
 from src.models.users import UserModel
+from src.modules.auth.auth_dto import (
+    AccessTokenResponse,
+    AuthTokenResponse,
+    LoginRequest,
+    RegisterRequest,
+)
+from src.modules.auth.auth_dto import (
+    UserRole as UserRoleType,
+)
+from src.modules.auth.auth_dto import (
+    UserStatus as UserStatusType,
+)
 
 ACCESS_LIFETIME = timedelta(minutes=15)
 REFRESH_LIFETIME = timedelta(days=7)

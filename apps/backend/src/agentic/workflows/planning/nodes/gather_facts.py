@@ -21,8 +21,8 @@ from src.agentic.tools.search_poi.contract import PoiSummary, SearchPoiOutput
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.planning.contract import WeatherStatus
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
-from src.api.dtos.itinerary import DayWeatherDTO
 from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import DayWeatherDTO
 
 NODE_NAME = "gather_facts"
 SKILL_NAME = "itinerary-planning"

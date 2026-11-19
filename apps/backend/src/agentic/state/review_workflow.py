@@ -4,7 +4,7 @@ from typing import NotRequired, TypedDict
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.contract import ReviewRequest, ReviewWorkflowResult
-from src.api.dtos.review import ReviewReportResponse
+from src.shared.review_dto import ReviewReportResponse
 
 
 class ReviewWorkflowState(TypedDict):

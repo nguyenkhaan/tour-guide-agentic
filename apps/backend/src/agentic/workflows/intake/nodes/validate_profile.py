@@ -4,7 +4,8 @@ from datetime import date
 from typing import cast
 
 from src.agentic.workflows.intake.contract import ExtractedTravelers, TripProfileExtraction
-from src.api.dtos.trip_profile import (
+from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import (
     BudgetVnd,
     ClarificationAnswer,
     ClarificationField,
@@ -15,7 +16,6 @@ from src.api.dtos.trip_profile import (
     TripProfileInput,
     get_enabled_destination_ids,
 )
-from src.services.destination_registry import DestinationRegistry
 
 MAX_TRIP_DAYS = 5
 MAX_CLARIFICATION_QUESTIONS = 3

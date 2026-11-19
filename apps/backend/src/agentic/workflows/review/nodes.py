@@ -7,7 +7,7 @@ from src.agentic.state.review_workflow import ReviewWorkflowState
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.review.contract import ReviewerGenerator, ReviewerPromptInput
-from src.api.dtos.review import ReviewerName, ReviewReportResponse
+from src.shared.review_dto import ReviewerName, ReviewReportResponse
 
 
 def create_reviewer_node(

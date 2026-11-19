@@ -7,14 +7,14 @@ from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.workflows.planning.contract import PlannerDraft, WeatherStatus
-from src.api.dtos.itinerary import (
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     DayWeatherDTO,
     ItineraryDTO,
     SlotDTO,
     ValidationResult,
 )
-from src.api.dtos.trip_profile import TripProfile
+from src.shared.trip_profile_dto import TripProfile
 
 
 class PlanningState(TypedDict):

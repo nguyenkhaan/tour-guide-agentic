@@ -21,9 +21,9 @@ class HealthEndpointTestCase(unittest.TestCase):
             {"status": "ok", "message": "Cloudian 💙 Cloud"},
         )
 
-    @patch("src.api.routes.health._get_latest_migration", new_callable=AsyncMock)
-    @patch("src.api.routes.health.check_qdrant_connection")
-    @patch("src.api.routes.health.check_database_connection", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router._get_latest_migration", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router.check_qdrant_connection")
+    @patch("src.modules.health.health_router.check_database_connection", new_callable=AsyncMock)
     def test_readiness_healthy_returns_200(
         self,
         mock_check_db: AsyncMock,
@@ -57,9 +57,9 @@ class HealthEndpointTestCase(unittest.TestCase):
         self.assertEqual(body["auth"]["status"], "ok")
         self.assertIn("JWT authentication configured", body["auth"]["message"])
 
-    @patch("src.api.routes.health._get_latest_migration", new_callable=AsyncMock)
-    @patch("src.api.routes.health.check_qdrant_connection")
-    @patch("src.api.routes.health.check_database_connection", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router._get_latest_migration", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router.check_qdrant_connection")
+    @patch("src.modules.health.health_router.check_database_connection", new_callable=AsyncMock)
     def test_readiness_database_failure_returns_503(
         self,
         mock_check_db: AsyncMock,
@@ -82,9 +82,9 @@ class HealthEndpointTestCase(unittest.TestCase):
         self.assertEqual(body["qdrant"]["status"], "ok")
         mock_latest_migration.assert_not_called()
 
-    @patch("src.api.routes.health._get_latest_migration", new_callable=AsyncMock)
-    @patch("src.api.routes.health.check_qdrant_connection")
-    @patch("src.api.routes.health.check_database_connection", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router._get_latest_migration", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router.check_qdrant_connection")
+    @patch("src.modules.health.health_router.check_database_connection", new_callable=AsyncMock)
     def test_readiness_qdrant_failure_returns_503(
         self,
         mock_check_db: AsyncMock,
@@ -106,9 +106,9 @@ class HealthEndpointTestCase(unittest.TestCase):
         self.assertEqual(body["qdrant"]["status"], "unavailable")
         self.assertEqual(body["qdrant"]["message"], "Qdrant connection failed: timeout")
 
-    @patch("src.api.routes.health._get_latest_migration", new_callable=AsyncMock)
-    @patch("src.api.routes.health.check_qdrant_connection")
-    @patch("src.api.routes.health.check_database_connection", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router._get_latest_migration", new_callable=AsyncMock)
+    @patch("src.modules.health.health_router.check_qdrant_connection")
+    @patch("src.modules.health.health_router.check_database_connection", new_callable=AsyncMock)
     def test_readiness_auth_short_secret_returns_503_degraded(
         self,
         mock_check_db: AsyncMock,

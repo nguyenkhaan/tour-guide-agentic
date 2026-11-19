@@ -4,7 +4,6 @@ from datetime import date
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from src.api.dtos.destination import DestinationPoiImageSummary
 from src.app import app
 from src.modules.guide.guide_dependency import get_guide_service
 from src.modules.guide.guide_dto import (
@@ -14,6 +13,7 @@ from src.modules.guide.guide_dto import (
     GuideSection,
     GuideSource,
 )
+from src.shared.destination_dto import DestinationPoiImageSummary
 from tests.auth_helpers import make_access_token, use_synthetic_auth
 
 

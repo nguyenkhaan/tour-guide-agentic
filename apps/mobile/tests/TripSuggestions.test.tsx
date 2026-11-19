@@ -4,7 +4,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { TripApi, TripProfileResponse, TripSuggestionsResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
-import { TripSuggestionsScreen } from "../src/features/trip/TripSuggestionsScreen";
+import { TripSuggestionsScreen } from "../src/features/trip/screens/TripSuggestionsScreen";
 
 const trip: TripProfileResponse = {
   trip_id: "synthetic-trip", run_id: "synthetic-run", version: 2, destination_id: "da-lat", status: "ready_for_plan",

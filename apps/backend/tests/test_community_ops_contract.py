@@ -8,8 +8,10 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-import src.api.dtos as dtos_pkg
-from src.api.dtos.community import (
+import src.modules.community.community_dto as community_dtos
+import src.modules.operations.operations_dto as operations_dtos
+from src.app import app
+from src.modules.community.community_dto import (
     CreatePlaceReviewRequest,
     CreateReviewReportRequest,
     ModerateReviewRequest,
@@ -22,7 +24,7 @@ from src.api.dtos.community import (
     UpdatePlaceReviewRequest,
     UpdateReviewReportStatusRequest,
 )
-from src.api.dtos.operations import (
+from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
     AuditAccessLogResponse,
     CreateOperatorProposalRequest,
@@ -33,7 +35,6 @@ from src.api.dtos.operations import (
     SystemConfigResponse,
     SystemConfigUpsertRequest,
 )
-from src.app import app
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MOBILE_OPENAPI_PATH = REPO_ROOT / "apps" / "mobile" / "openapi.json"
@@ -257,7 +258,7 @@ class CommunityOpsOpenApiContractTests(unittest.TestCase):
 
 
 class CommunityOpsDtoTests(unittest.TestCase):
-    def test_dtos_package_exports_all_community_and_operations_dtos(self) -> None:
+    def test_module_dtos_expose_all_community_and_operations_dtos(self) -> None:
         expected_exports = {
             "CreatePlaceReviewRequest",
             "UpdatePlaceReviewRequest",
@@ -280,7 +281,8 @@ class CommunityOpsDtoTests(unittest.TestCase):
             "AuditAccessLogResponse",
             "AuditAccessLogListResponse",
         }
-        self.assertTrue(expected_exports.issubset(set(dtos_pkg.__all__)))
+        available_exports = set(dir(community_dtos)) | set(dir(operations_dtos))
+        self.assertTrue(expected_exports.issubset(available_exports))
 
     def test_place_review_dto_validation_and_frozen_immutability(self) -> None:
         req = CreatePlaceReviewRequest(

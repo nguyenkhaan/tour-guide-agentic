@@ -4,9 +4,9 @@ import asyncio
 import uuid
 
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.trip_state import TripState
 from src.models.trip_states import TripStateModel
 from src.modules.trip.trip_service import TripCheckpointStore, TripService
+from src.shared.trip_state_dto import TripState
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 
 
@@ -52,7 +52,7 @@ class TripCheckpointStoreIntegrationTests(IsolatedSupabaseIntegrationTestCase):
     async def test_save_increments_version_and_persists_checkpoint(self) -> None:
         from datetime import UTC, datetime
 
-        from src.api.dtos.trip_state import CheckpointRecord
+        from src.shared.trip_state_dto import CheckpointRecord
 
         now = datetime.now(UTC)
         state = TripState(

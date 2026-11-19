@@ -7,7 +7,7 @@ from src.agentic.state.review import (
     itinerary_slot_refs,
     validate_finding_slot_refs,
 )
-from src.api.dtos.review import ReviewFindingResponse, ReviewReportResponse
+from src.shared.review_dto import ReviewFindingResponse, ReviewReportResponse
 
 
 def _finding(slot_ref: str = "slot-1", severity: str = "high") -> ReviewFindingResponse:

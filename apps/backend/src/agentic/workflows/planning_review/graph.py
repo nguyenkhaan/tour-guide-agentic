@@ -14,9 +14,9 @@ from src.agentic.workflows.review.graph import (
     ReviewWorkflowResult,
     create_review_agent,
 )
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
-from src.api.dtos.review import MAX_REVIEW_ROUNDS, ReviewReportResponse
 from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
+from src.shared.review_dto import MAX_REVIEW_ROUNDS, ReviewReportResponse
 
 
 class PlanningDraft(BaseModel):

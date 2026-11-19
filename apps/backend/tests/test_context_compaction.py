@@ -18,8 +18,8 @@ from src.agentic.runtime.context_budget import ContextBudget, build_context_budg
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.api.dtos.trip_state import PendingDecision, TripState
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_state_dto import PendingDecision, TripState
 
 
 def _config(window: int | None, max_output_tokens: int = 1024) -> AgentModelConfig:

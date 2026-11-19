@@ -15,11 +15,11 @@ from src.agentic.tools.shared.privacy import (
     sanitize_replan_instruction,
     sanitize_replan_preferences,
 )
-from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.app import app
 from src.modules.trip import trip_dto
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
+from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_itinerary_api import _profile, _result
 from tests.test_itinerary_validator import _make_weather

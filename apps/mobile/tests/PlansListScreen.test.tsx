@@ -10,12 +10,12 @@ import type {
   UserProfile
 } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ProfileScreen } from "../src/features/profile/ProfileScreen";
+import { ProfileScreen } from "../src/features/profile/screens/ProfileScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import {
   PlansListScreen,
   type PlansListScreenProps
-} from "../src/features/trip/PlansListScreen";
+} from "../src/features/trip/screens/PlansListScreen";
 import {
   emptyDraft,
   TripDraftProvider,

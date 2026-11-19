@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.api.dtos.trip_profile import validate_non_blank
+from src.shared.trip_profile_dto import validate_non_blank
 
 
 class UserProfileResponse(BaseModel):

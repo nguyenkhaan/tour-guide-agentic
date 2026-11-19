@@ -12,7 +12,7 @@ from src.agentic.workflows.intake.nodes.extract_profile import (
     redact_intake_message,
 )
 from src.agentic.workflows.intake.nodes.route_profile import next_after_extract, route_profile
-from src.api.dtos.trip_profile import TripProfile, TripProfileInput
+from src.shared.trip_profile_dto import TripProfile, TripProfileInput
 
 
 class IntakeAgent:

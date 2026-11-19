@@ -18,9 +18,9 @@ from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.agentic.workflows.trip.nodes.checkpoint import save_checkpoint, save_checkpoint_update
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult, ValidationSummary
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_state import CheckpointReason, PendingDecision, TripState
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult, ValidationSummary
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import CheckpointReason, PendingDecision, TripState
 
 
 class FakeTripProfileGenerator:

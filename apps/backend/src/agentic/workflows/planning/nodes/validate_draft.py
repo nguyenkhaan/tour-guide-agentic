@@ -5,9 +5,9 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.shared.poi_catalog import read_restrictions as _restrictions
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult, Violation
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult, Violation
 
 NODE_NAME = "validate_draft"
 

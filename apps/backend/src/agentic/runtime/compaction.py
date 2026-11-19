@@ -14,8 +14,8 @@ from src.agentic.runtime.model_call import MODEL_CONFIG_VERSION
 from src.agentic.state.compaction import CompactionSummary
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_state import TripState
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import TripState
 
 SummarySource = Literal["stored", "checkpoint"]
 

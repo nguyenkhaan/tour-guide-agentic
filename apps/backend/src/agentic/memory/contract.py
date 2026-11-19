@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.api.dtos.destination import DestinationId
+from src.shared.destination_dto import DestinationId
 
 MemoryScope = Literal["global", "destination"]
 MemoryKind = Literal[

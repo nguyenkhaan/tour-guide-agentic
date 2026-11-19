@@ -8,7 +8,6 @@ import jwt
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from src.api.dtos.auth import LoginRequest, RegisterRequest
 from src.app import app
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.middlewares.role_middleware import role_middleware
@@ -16,6 +15,7 @@ from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import UserRole
 from src.models.user_sessions import UserSessionModel
 from src.models.users import UserModel
+from src.modules.auth.auth_dto import LoginRequest, RegisterRequest
 from src.modules.auth.auth_service import (
     AuthService,
     _hash_password,

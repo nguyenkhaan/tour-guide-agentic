@@ -37,7 +37,11 @@ from src.agentic.workflows.planning.contract import (
     PlanningResult,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.api.dtos.itinerary import (
+from src.app import app
+from src.modules.trip.trip_dependency import get_trip_planning_service
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import (
     CreateItineraryRequest,
     DayPlanDTO,
     ItineraryDTO,
@@ -46,11 +50,7 @@ from src.api.dtos.itinerary import (
     ValidationResult,
     ValidationSummary,
 )
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.app import app
-from src.modules.trip.trip_dependency import get_trip_planning_service
-from src.modules.trip.trip_planning_service import TripPlanningService
-from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
@@ -207,7 +207,7 @@ def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
 
 class ItineraryRunDtoTests(unittest.TestCase):
     def test_run_status_and_step_dtos_enforce_strict_schema_and_bounds(self) -> None:
-        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+        from src.shared.itinerary_dto import ItineraryRunStatusResponse, ItineraryRunStepStatus
 
         now = datetime.now(UTC)
         step = ItineraryRunStepStatus(
@@ -543,7 +543,7 @@ class AsyncItineraryRunsHttpAndOpenApiTests(unittest.TestCase):
         self.service.start_itinerary_run.assert_not_called()
 
     def test_run_endpoints_pass_jwt_sub_and_map_status_responses(self) -> None:
-        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+        from src.shared.itinerary_dto import ItineraryRunStatusResponse, ItineraryRunStepStatus
 
         now = datetime.now(UTC)
         payload = ItineraryRunStatusResponse(
@@ -866,7 +866,7 @@ class AsyncReplanRunsHttpAndOpenApiTests(unittest.TestCase):
         self.run_id = uuid4()
 
     def test_replan_run_endpoint_requires_auth_rejects_extra_fields_and_returns_202(self) -> None:
-        from src.api.dtos.itinerary import ItineraryRunStatusResponse, ItineraryRunStepStatus
+        from src.shared.itinerary_dto import ItineraryRunStatusResponse, ItineraryRunStepStatus
 
         unauth = self.client.post(
             f"/api/trips/{self.trip_id}/itinerary/replan/runs",

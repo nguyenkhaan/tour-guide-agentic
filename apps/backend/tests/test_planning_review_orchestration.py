@@ -6,14 +6,14 @@ from src.agentic.workflows.planning.contract import PlanningFacts, PlanningResul
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
 from src.agentic.workflows.review.graph import ReviewWorkflowResult
-from src.api.dtos.itinerary import (
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     ItineraryDTO,
     SlotDTO,
     ValidationResult,
     ValidationSummary,
 )
-from src.api.dtos.review import ReviewReportResponse
+from src.shared.review_dto import ReviewReportResponse
 
 
 def _validation() -> ValidationResult:

@@ -4,7 +4,7 @@ from datetime import date
 from pydantic import ValidationError
 
 from src.agentic.workflows.intake.contract import TripProfileExtraction
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 
 
 class TripProfileTests(unittest.TestCase):

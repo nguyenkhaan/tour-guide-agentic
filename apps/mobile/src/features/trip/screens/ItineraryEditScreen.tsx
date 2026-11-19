@@ -1,0 +1,796 @@
+import { groupByRule } from "../models/violationCopy";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Bot, ChevronRight, Clock, FileText, MapPin, Sparkles, Trash2 } from "lucide-react-native";
+
+import { ApiClientError, asApiClientError } from "../../../api/client/errors";
+import type {
+  PatchItineraryRequest,
+  ReplanPreference,
+  TripResponse
+} from "../../../api/client/tourGuideApi";
+import { AppButton } from "../../../components/AppButton";
+import { AppScreen } from "../../../components/AppScreen";
+import { BackButton, ChoiceChip, TextField } from "../../../components/FormControls";
+import { ScreenLoader } from "../../../components/AsyncState";
+import type { RootStackParamList } from "../../../navigation/types";
+import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
+import { useTripDraft } from "../TripDraftContext";
+import { AreaPoiCatalogModal } from "../components/AreaPoiCatalogModal";
+import { lookupCatalogPoi } from "../data/poiCatalog";
+import {
+  getCategoryLabelVi,
+  isPoiImageVerified,
+  mergeDestinationPoiSummary,
+  toDestinationId,
+  tripResponseToItineraryResponse,
+  type PoiMetadata
+} from "../models/itineraryContracts";
+import { styles } from "./ItineraryEditScreen.styles";
+import { remoteImageSource } from "../../../components/remoteImageSource";
+
+type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
+type TopMode = "slot" | "add_slot" | "replan";
+type Status = "idle" | "loading" | "saving" | "error" | "conflict";
+type ReplanSection = "weather" | "setting" | "pace" | "travel";
+
+const REPLAN_SECTIONS: Array<{
+  id: ReplanSection;
+  label: string;
+  helper?: string;
+  options: Array<{ label: string; value: ReplanPreference }>;
+}> = [
+  {
+    id: "weather",
+    label: "Thời tiết",
+    helper: "Ưu tiên tham khảo; dự báo đã xác minh vẫn là dữ liệu quyết định.",
+    options: [
+      { label: "Mưa", value: "weather_rain" },
+      { label: "Gió", value: "weather_wind" },
+      { label: "Nắng", value: "weather_sunny" }
+    ]
+  },
+  {
+    id: "setting",
+    label: "Không gian",
+    options: [
+      { label: "Ưu tiên ngoài trời", value: "outdoor" },
+      { label: "Ưu tiên trong nhà", value: "indoor" }
+    ]
+  },
+  {
+    id: "pace",
+    label: "Nhịp độ",
+    options: [
+      { label: "Thong thả", value: "relaxed" },
+      { label: "Nhiều điểm", value: "packed" }
+    ]
+  },
+  {
+    id: "travel",
+    label: "Di chuyển",
+    options: [{ label: "Giảm di chuyển", value: "reduce_travel" }]
+  }
+];
+
+const REPLAN_QUICK_PROMPTS = [
+  "Nghỉ trưa lâu hơn",
+  "Bớt di chuyển buổi chiều",
+  "Thêm quán ăn địa phương"
+];
+
+function trimTime(value: string): string {
+  return value.trim().replace(/[^0-9:]/g, "");
+}
+
+function formatApiError(error: ApiClientError): string {
+  if (error.kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  if (error.kind === "unavailable") return "Dịch vụ chỉnh lịch đang tạm thời không khả dụng. Vui lòng thử lại.";
+  if (error.kind === "validation_error") return "Thay đổi chưa hợp lệ. Hãy kiểm tra giờ và địa điểm rồi thử lại.";
+  if (error.kind === "conflict") return "Lịch trình vừa được cập nhật ở nơi khác. Hãy tải lại rồi thử lại.";
+  return "Không thể cập nhật lịch trình. Hãy thử lại.";
+}
+
+function resolveInitialMode(
+  initialModeParam: RootStackParamList["ItineraryEdit"]["initialMode"],
+  initialSlotId?: string
+): TopMode {
+  if (initialModeParam === "replan") return "replan";
+  if (initialModeParam === "add_slot") return "add_slot";
+  if (initialSlotId || initialModeParam) return "slot";
+  return "replan";
+}
+
+export function ItineraryEditScreen({ route, navigation }: Props) {
+  const { draft, updateDraft } = useTripDraft();
+  const { tripApi } = useAuth();
+  const tripId = route.params.tripId;
+  const initialSlotId = route.params.slotId;
+  const initialDayNumber = route.params.dayNumber;
+  const initialModeParam = route.params.initialMode;
+  const openPoiPickerParam = Boolean(route.params.openPoiPicker);
+
+  const [status, setStatus] = useState<Status>("idle");
+  const [mode] = useState<TopMode>(() => resolveInitialMode(initialModeParam, initialSlotId));
+  const [selectedDayNumber, setSelectedDayNumber] = useState<number>(initialDayNumber ?? 1);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(initialSlotId || null);
+  const [note, setNote] = useState("");
+  const [poiId, setPoiId] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [instruction, setInstruction] = useState("");
+  const [selectedPreferences, setSelectedPreferences] = useState<
+    Partial<Record<ReplanSection, ReplanPreference>>
+  >({});
+  const [targetDays, setTargetDays] = useState<number[]>([]);
+  const [pois, setPois] = useState<PoiMetadata[]>([]);
+  const [poisLoading, setPoisLoading] = useState(false);
+  const [poisError, setPoisError] = useState<string | null>(null);
+  const [isPoiCatalogOpen, setIsPoiCatalogOpen] = useState(
+    () =>
+      Boolean(
+        openPoiPickerParam && (initialModeParam === "replace_poi" || initialModeParam === "add_slot")
+      )
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const [findings, setFindings] = useState<string[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
+    () => (draft.trip as (TripResponse & { completed_slot_ids?: string[] }) | null)?.completed_slot_ids ?? []
+  );
+
+  const itinerary = draft.itinerary?.trip_id === tripId ? draft.itinerary : null;
+  const destinationId = toDestinationId(itinerary?.destination_id ?? draft.trip?.destination_id);
+  const destinationName =
+    (draft.destination?.destination_id === destinationId ? draft.destination.name_vi : undefined) ||
+    (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
+
+  const days = useMemo(() => itinerary?.itinerary.days ?? [], [itinerary]);
+
+  useEffect(() => {
+    if (days.length === 0) return;
+    if (!days.some((day) => day.day_number === selectedDayNumber)) {
+      setSelectedDayNumber(days[0].day_number);
+    }
+  }, [days, selectedDayNumber]);
+
+  const activeDay = useMemo(
+    () => days.find((day) => day.day_number === selectedDayNumber) ?? days[0] ?? null,
+    [days, selectedDayNumber]
+  );
+
+  useEffect(() => {
+    if (initialSlotId) {
+      setSelectedSlotId(initialSlotId);
+      const ownerDay = days.find((day) => day.slots.some((s) => s.slot_id === initialSlotId));
+      if (ownerDay && ownerDay.day_number !== selectedDayNumber) {
+        setSelectedDayNumber(ownerDay.day_number);
+      }
+      return;
+    }
+    if (!selectedSlotId || !days.some((d) => d.slots.some((s) => s.slot_id === selectedSlotId))) {
+      const firstSlot = activeDay?.slots[0] ?? days.flatMap((d) => d.slots)[0] ?? null;
+      setSelectedSlotId(firstSlot?.slot_id ?? null);
+    }
+  }, [activeDay, days, initialSlotId, selectedDayNumber, selectedSlotId]);
+
+  const slot = useMemo(
+    () => days.flatMap((day) => day.slots).find((item) => item.slot_id === selectedSlotId) ?? null,
+    [days, selectedSlotId]
+  );
+
+  const slotPosition = useMemo(() => {
+    if (!slot) return null;
+    for (const day of days) {
+      const idx = day.slots.findIndex((s) => s.slot_id === slot.slot_id);
+      if (idx >= 0) return { dayNumber: day.day_number, index: idx + 1 };
+    }
+    return null;
+  }, [days, slot]);
+
+  const isCompleted = Boolean(
+    draft.trip?.status === "completed" ||
+      (mode === "slot" && slot && completedSlotIds.includes(slot.slot_id))
+  );
+
+  const replanPreferences = REPLAN_SECTIONS.flatMap((section) => {
+    const value = selectedPreferences[section.id];
+    return value ? [value] : [];
+  });
+
+  useEffect(() => {
+    if (mode === "slot" && slot) {
+      setPoiId(slot.poi_id);
+      setNote(slot.note ?? "");
+      setStartTime(slot.start_time.slice(0, 5));
+      setEndTime(slot.end_time.slice(0, 5));
+    }
+  }, [mode, slot]);
+
+  const loadDestinationPois = useCallback(async () => {
+    if (!tripApi.getDestinationPois || !destinationId) return;
+    setPoisLoading(true);
+    setPoisError(null);
+    try {
+      const response = await tripApi.getDestinationPois(destinationId);
+      const merged = (response.items ?? []).map((item) =>
+        mergeDestinationPoiSummary(destinationId, item, lookupCatalogPoi(destinationId, item.poi_id))
+      );
+      setPois(merged);
+    } catch (error) {
+      const clientError = asApiClientError(error);
+      setPois([]);
+      setPoisError(clientError.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn." : "Không thể tải danh sách địa điểm. Hãy thử lại.");
+    } finally {
+      setPoisLoading(false);
+    }
+  }, [destinationId, tripApi]);
+
+  useEffect(() => {
+    void loadDestinationPois();
+  }, [loadDestinationPois]);
+
+  useEffect(() => {
+    if (!itinerary || !tripApi.getTrip) return;
+    let cancelled = false;
+    void tripApi
+      .getTrip(tripId)
+      .then((current) => {
+        if (!cancelled) setCompletedSlotIds(current.completed_slot_ids ?? []);
+      })
+      .catch(() => {
+        // The edit form remains usable; the backend still enforces immutability.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [itinerary, tripApi, tripId]);
+
+  const refreshCurrent = useCallback(async (): Promise<boolean> => {
+    if (!tripApi.getTrip) return false;
+    setIsRefreshing(true);
+    try {
+      const current = await tripApi.getTrip(tripId);
+      setCompletedSlotIds(current.completed_slot_ids ?? []);
+      const currentItinerary = tripResponseToItineraryResponse(current);
+      if (currentItinerary) {
+        updateDraft({
+          itinerary: currentItinerary,
+          trip:
+            draft.trip?.trip_id === current.trip_id
+              ? {
+                  ...draft.trip,
+                  version: current.version,
+                  ...(current.completed_slot_ids ? { completed_slot_ids: current.completed_slot_ids } : {})
+                }
+              : draft.trip
+        });
+      }
+      setFindings([]);
+      setMessage(null);
+      setStatus("idle");
+      return Boolean(currentItinerary);
+    } catch (error) {
+      const clientError = asApiClientError(error);
+      setMessage(formatApiError(clientError));
+      setStatus(clientError.kind === "conflict" ? "conflict" : "error");
+      return false;
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [draft.trip, tripApi, tripId, updateDraft]);
+
+  useEffect(() => {
+    if (itinerary || !tripApi.getTrip) return;
+    setStatus("loading");
+    void refreshCurrent();
+  }, [itinerary, refreshCurrent, tripApi.getTrip]);
+
+  const executePatch = useCallback(
+    async (body: PatchItineraryRequest) => {
+      if (!tripApi.patchItinerary) return;
+      setStatus("saving");
+      setMessage(null);
+      setFindings([]);
+      try {
+        const response = await tripApi.patchItinerary(tripId, body);
+        if (!response.applied) {
+          setFindings(groupByRule(response.validation.violations).map((group) => `${group.copy.title} — ${group.copy.hint}`));
+          setMessage("Bản chỉnh sửa chưa được áp dụng. Hãy xử lý các lưu ý trước khi lưu.");
+          setStatus("error");
+          return;
+        }
+        const refreshed = await refreshCurrent();
+        if (refreshed) navigation.goBack();
+      } catch (error) {
+        const clientError = asApiClientError(error);
+        setMessage(formatApiError(clientError));
+        setStatus(clientError.kind === "conflict" ? "conflict" : "error");
+      }
+    },
+    [navigation, refreshCurrent, tripApi, tripId]
+  );
+
+  const effectivePoiId = poiId || slot?.poi_id || "";
+  const displayedPoi = useMemo(() => {
+    if (!effectivePoiId) return null;
+    return (
+      pois.find((p) => p.poi_id === effectivePoiId) ??
+      lookupCatalogPoi(destinationId, effectivePoiId)
+    );
+  }, [destinationId, effectivePoiId, pois]);
+
+  const isSlotDirty = useMemo(() => {
+    if (mode === "add_slot") {
+      return Boolean(poiId && trimTime(startTime) && trimTime(endTime));
+    }
+    if (mode !== "slot" || !slot) return false;
+    const basePoi = slot.poi_id;
+    const baseStart = slot.start_time.slice(0, 5);
+    const baseEnd = slot.end_time.slice(0, 5);
+    const baseNote = slot.note ?? "";
+    return (
+      (poiId || basePoi) !== basePoi ||
+      trimTime(startTime) !== baseStart ||
+      trimTime(endTime) !== baseEnd ||
+      note !== baseNote
+    );
+  }, [endTime, mode, note, poiId, slot, startTime]);
+
+  const submitPatch = useCallback(async () => {
+    if (!itinerary || isCompleted || !tripApi.patchItinerary) return;
+    const start = trimTime(startTime);
+    const end = trimTime(endTime);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
+      setMessage("Giờ bắt đầu và kết thúc phải có dạng HH:MM.");
+      setStatus("error");
+      return;
+    }
+    if (note.length > 300) {
+      setMessage("Ghi chú tối đa 300 ký tự.");
+      setStatus("error");
+      return;
+    }
+
+    if (mode === "add_slot") {
+      if (!poiId) {
+        setMessage("Hãy chọn một địa điểm cùng điểm đến.");
+        setStatus("error");
+        return;
+      }
+      await executePatch({
+        kind: "add_slot",
+        expected_version: itinerary.version,
+        day_number: selectedDayNumber,
+        poi_id: poiId,
+        start_time: start,
+        end_time: end,
+        note: note.trim() || null
+      });
+      return;
+    }
+
+    const activeSlotId = slot?.slot_id ?? initialSlotId;
+    if (!activeSlotId) {
+      setMessage("Hãy chọn điểm dừng cần chỉnh sửa.");
+      setStatus("error");
+      return;
+    }
+
+    await executePatch({
+      kind: "update_slot",
+      expected_version: itinerary.version,
+      slot_id: activeSlotId,
+      poi_id: poiId || slot?.poi_id || null,
+      start_time: start,
+      end_time: end,
+      note: note.trim() || null
+    });
+  }, [
+    endTime,
+    executePatch,
+    initialSlotId,
+    isCompleted,
+    itinerary,
+    mode,
+    note,
+    poiId,
+    selectedDayNumber,
+    slot,
+    startTime,
+    tripApi.patchItinerary
+  ]);
+
+  const removeSlot = useCallback(async () => {
+    if (!itinerary || isCompleted || !tripApi.patchItinerary) return;
+    const activeSlotId = slot?.slot_id ?? initialSlotId;
+    if (!activeSlotId) return;
+    await executePatch({
+      kind: "remove_slot",
+      expected_version: itinerary.version,
+      slot_id: activeSlotId
+    });
+  }, [executePatch, initialSlotId, isCompleted, itinerary, slot, tripApi.patchItinerary]);
+
+  const handleSelectPoiFromCatalog = useCallback((selectedPoi: PoiMetadata) => {
+    setPoiId(selectedPoi.poi_id);
+    setIsPoiCatalogOpen(false);
+  }, []);
+
+  const toggleTargetDay = (dayNumber: number) => {
+    setTargetDays((current) =>
+      current.includes(dayNumber)
+        ? current.filter((d) => d !== dayNumber)
+        : [...current, dayNumber].sort((a, b) => a - b)
+    );
+  };
+
+  const submitReplan = useCallback(() => {
+    if (!itinerary) return;
+    const trimmedInstruction = instruction.trim();
+    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0) {
+      setMessage("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú.");
+      setStatus("error");
+      return;
+    }
+    setMessage(null);
+    setFindings([]);
+    navigation.navigate("PlanGenerating", {
+      mode: "replan",
+      tripId,
+      replanRequest: {
+        expected_version: itinerary.version,
+        ...(replanPreferences.length ? { preferences: replanPreferences } : {}),
+        ...(targetDays.length ? { target_days: targetDays } : {}),
+        ...(trimmedInstruction ? { instruction: trimmedInstruction } : {})
+      }
+    });
+  }, [instruction, itinerary, navigation, replanPreferences, targetDays, tripId]);
+
+  if (status === "loading" || (!itinerary && !message)) {
+    return (
+      <AppScreen scroll={false}>
+        <ScreenLoader label="Đang tải lịch trình…" />
+      </AppScreen>
+    );
+  }
+
+  const canSave = status !== "saving" && !isRefreshing && !isCompleted;
+  const activeSlotAvailable = Boolean(slot);
+  const stopContextLabel =
+    mode === "add_slot"
+      ? `Ngày ${selectedDayNumber} · Thêm điểm dừng`
+      : slotPosition
+        ? `Ngày ${slotPosition.dayNumber} · #${slotPosition.index}`
+        : `Ngày ${selectedDayNumber}`;
+  const thumbUrl =
+    displayedPoi && isPoiImageVerified(displayedPoi) ? displayedPoi.imageUrl : null;
+
+  return (
+    <AppScreen>
+      <View style={styles.header}>
+        <BackButton onPress={() => navigation.goBack()} />
+        <Text style={styles.navTitle}>
+          {mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh điểm dừng"}
+        </Text>
+        {tripId ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} style={styles.assistantHeaderButton} testID="edit-trip-assistant-entry"><Bot color={tokens.color.primary} size={17} /></Pressable> : <View style={styles.headerSpacer} />}
+      </View>
+
+      <View style={styles.content}>
+        {mode !== "replan" ? (
+          <>
+            <View style={styles.contextPill}>
+              <Text style={styles.contextPillText}>{stopContextLabel}</Text>
+            </View>
+            <Text style={styles.title}>
+              {mode === "add_slot"
+                ? "Thêm điểm dừng mới"
+                : displayedPoi?.name_vi ?? slot?.poi_name ?? "Chỉnh sửa điểm dừng"}
+            </Text>
+            <Text style={styles.subtitle}>
+              Điều chỉnh địa điểm, khung giờ và ghi chú cho điểm dừng này trước khi lưu.
+            </Text>
+
+            {!initialSlotId && (mode === "slot" || mode === "add_slot") && days.length > 0 ? (
+              <View style={styles.preferenceSection}>
+                <Text style={styles.sectionLabel}>Chọn ngày</Text>
+                <View style={styles.modeRow}>
+                  {days.map((day) => (
+                    <ChoiceChip
+                      key={day.day_number}
+                      label={`Ngày ${day.day_number}`}
+                      onPress={() => {
+                        setSelectedDayNumber(day.day_number);
+                        const nextSlot = day.slots[0] ?? null;
+                        setSelectedSlotId(nextSlot?.slot_id ?? null);
+                      }}
+                      selected={selectedDayNumber === day.day_number}
+                      testID={`edit-day-chip-${day.day_number}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {!initialSlotId && mode === "slot" ? (
+              <View style={styles.preferenceSection}>
+                <Text style={styles.sectionLabel}>Chọn điểm dừng cần sửa</Text>
+                {activeDay && activeDay.slots.length > 0 ? (
+                  <View style={styles.slotPickerList}>
+                    {activeDay.slots.map((daySlot, idx) => {
+                      const isPicked = daySlot.slot_id === selectedSlotId;
+                      const slotDone = completedSlotIds.includes(daySlot.slot_id);
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isPicked }}
+                          key={daySlot.slot_id}
+                          onPress={() => setSelectedSlotId(daySlot.slot_id)}
+                          style={[styles.slotPickerItem, isPicked && styles.slotPickerItemSelected]}
+                          testID={`edit-slot-picker-${daySlot.slot_id}`}
+                        >
+                          <Text style={styles.slotPickerTitle}>
+                            #{idx + 1} · {daySlot.poi_name ?? daySlot.poi_id}
+                          </Text>
+                          <Text style={styles.slotPickerMeta}>
+                            {daySlot.start_time.slice(0, 5)} – {daySlot.end_time.slice(0, 5)}
+                            {slotDone ? " · Đã hoàn tất" : ""}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Text style={styles.emptyText}>Ngày này chưa có điểm dừng nào.</Text>
+                )}
+              </View>
+            ) : null}
+
+            {isCompleted ? (
+              <View style={styles.disabledNotice}>
+                <Text style={styles.disabledNoticeText}>
+                  Điểm dừng đã hoàn tất nên không thể chỉnh sửa. Bạn vẫn có thể xem lại lịch trình hiện tại.
+                </Text>
+              </View>
+            ) : null}
+
+            {!isCompleted && (mode === "add_slot" || activeSlotAvailable) ? (
+              <>
+                {/* Section 1: Tappable Stop Info Card */}
+                <View style={styles.sectionCard}>
+                  <Text style={styles.sectionHeaderLabel}>1. Địa điểm</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setIsPoiCatalogOpen(true)}
+                    style={styles.stopInfoCard}
+                    testID="edit-stop-info-card"
+                  >
+                    {thumbUrl ? (
+                      <Image source={remoteImageSource(thumbUrl)} style={styles.stopThumb} />
+                    ) : (
+                      <View style={styles.stopIconFallback}>
+                        <MapPin color={tokens.color.primary} size={22} />
+                      </View>
+                    )}
+                    <View style={styles.stopInfoBody}>
+                      <Text numberOfLines={2} style={styles.stopInfoName}>
+                        {displayedPoi?.name_vi ?? slot?.poi_name ?? "Chạm để chọn địa điểm"}
+                      </Text>
+                      <Text style={styles.stopInfoMeta}>
+                        {displayedPoi
+                          ? `${getCategoryLabelVi(displayedPoi.category)}${displayedPoi.tags?.length ? ` · ${displayedPoi.tags.slice(0, 2).join(", ")}` : ""}`
+                          : "Danh sách địa điểm tại " + destinationName}
+                      </Text>
+                      <Text style={styles.stopInfoChangeHint}>
+                        {mode === "add_slot" ? "Chạm để chọn địa điểm" : "Chạm để đổi địa điểm"}
+                      </Text>
+                    </View>
+                    <ChevronRight color={tokens.color.muted} size={18} />
+                  </Pressable>
+                </View>
+
+                {/* Section 2: Time Range */}
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Clock color={tokens.color.primary} size={16} />
+                    <Text style={styles.sectionHeaderLabel}>2. Khung giờ</Text>
+                  </View>
+                  <View style={styles.timeRow}>
+                    <View style={styles.timeCol}>
+                      <TextField
+                        keyboardType="numbers-and-punctuation"
+                        label="Giờ bắt đầu"
+                        maxLength={5}
+                        onChangeText={setStartTime}
+                        placeholder="09:00"
+                        testID="edit-start-time-input"
+                        value={startTime}
+                      />
+                    </View>
+                    <View style={styles.timeCol}>
+                      <TextField
+                        keyboardType="numbers-and-punctuation"
+                        label="Giờ kết thúc"
+                        maxLength={5}
+                        onChangeText={setEndTime}
+                        placeholder="10:30"
+                        testID="edit-end-time-input"
+                        value={endTime}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Section 3: Note */}
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionHeaderRow}>
+                    <FileText color={tokens.color.primary} size={16} />
+                    <Text style={styles.sectionHeaderLabel}>3. Ghi chú</Text>
+                  </View>
+                  <TextField
+                    label="Ghi chú"
+                    maxLength={300}
+                    multiline
+                    onChangeText={setNote}
+                    placeholder="Ví dụ: cần nghỉ chân, ghé sớm tránh đông…"
+                    testID="edit-note-input"
+                    value={note}
+                  />
+                </View>
+
+                <View style={styles.action}>
+                  <AppButton
+                    disabled={!canSave || !isSlotDirty}
+                    label="Lưu thay đổi"
+                    loading={status === "saving"}
+                    onPress={() => void submitPatch()}
+                    testID="apply-itinerary-edit"
+                  />
+                  {mode === "slot" && activeSlotAvailable ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={!canSave}
+                      onPress={() => void removeSlot()}
+                      style={styles.removeButton}
+                      testID="remove-slot-button"
+                    >
+                      <Trash2 color={tokens.color.danger} size={16} />
+                      <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <View style={styles.aiOptimizeBanner}>
+              <Sparkles color={tokens.color.primary} size={20} />
+              <View style={styles.aiOptimizeBannerTextCol}>
+                <Text style={styles.aiOptimizeTitle}>Tối ưu lịch trình với AI</Text>
+                <Text style={styles.aiOptimizeDesc}>
+                  Các điểm bạn đã hoàn tất sẽ luôn được giữ nguyên. Bản lịch hiện tại không bị mất cho đến khi bạn xác nhận bản mới.
+                </Text>
+              </View>
+            </View>
+
+            {days.length > 0 ? (
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionLabel}>Chọn ngày muốn tối ưu (tuỳ chọn)</Text>
+                <View style={styles.modeRow}>
+                  {days.map((day) => (
+                    <ChoiceChip
+                      key={day.day_number}
+                      label={`Ngày ${day.day_number}`}
+                      onPress={() => toggleTargetDay(day.day_number)}
+                      selected={targetDays.includes(day.day_number)}
+                      testID={`replan-target-day-${day.day_number}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {REPLAN_SECTIONS.map((section) => (
+              <View key={section.id} style={styles.sectionCard}>
+                <Text style={styles.sectionLabel}>{section.label}</Text>
+                {section.helper ? <Text style={styles.preferenceHelper}>{section.helper}</Text> : null}
+                <View style={styles.modeRow}>
+                  {section.options.map((option) => (
+                    <ChoiceChip
+                      key={option.value}
+                      label={option.label}
+                      onPress={() =>
+                        setSelectedPreferences((current) => ({
+                          ...current,
+                          [section.id]: current[section.id] === option.value ? undefined : option.value
+                        }))
+                      }
+                      selected={selectedPreferences[section.id] === option.value}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionLabel}>Gợi ý nhanh & Yêu cầu riêng</Text>
+              <View style={styles.modeRow}>
+                {REPLAN_QUICK_PROMPTS.map((prompt) => (
+                  <ChoiceChip
+                    key={prompt}
+                    label={prompt}
+                    onPress={() =>
+                      setInstruction((current) => (current.trim() === prompt ? "" : prompt))
+                    }
+                    selected={instruction.trim() === prompt}
+                  />
+                ))}
+              </View>
+              <TextField
+                hint="Tùy chọn: mô tả yêu cầu riêng của bạn"
+                label="Ghi chú thêm"
+                maxLength={1000}
+                multiline
+                onChangeText={setInstruction}
+                placeholder="Ví dụ: cần nghỉ giữa các điểm…"
+                value={instruction}
+              />
+            </View>
+
+            <AppButton
+              disabled={!canSave}
+              label="Thực hiện tối ưu"
+              loading={status === "saving"}
+              onPress={submitReplan}
+              testID="replan-itinerary-button"
+            />
+          </>
+        )}
+
+        {message ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {message}
+          </Text>
+        ) : null}
+        {findings.length > 0 ? (
+          <View style={styles.findingsCard} testID="itinerary-edit-findings">
+            <Text style={styles.findingsTitle}>Các lưu ý cần xử lý</Text>
+            {findings.map((finding, index) => (
+              <Text key={`${finding}-${index}`} style={styles.finding}>
+                • {finding}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {status === "conflict" ? (
+          <AppButton
+            disabled={isRefreshing}
+            label="Tải lại lịch mới nhất"
+            loading={isRefreshing}
+            onPress={() => void refreshCurrent()}
+            testID="reload-itinerary-after-conflict"
+            variant="outline"
+          />
+        ) : null}
+      </View>
+
+      <AreaPoiCatalogModal
+        actionLabel="Chọn địa điểm"
+        destinationId={destinationId}
+        destinationName={destinationName}
+        error={poisError}
+        excludedPoiId={mode === "slot" ? effectivePoiId || null : null}
+        loading={poisLoading}
+        onClose={() => setIsPoiCatalogOpen(false)}
+        onRetry={() => void loadDestinationPois()}
+        onSelectPoi={handleSelectPoiFromCatalog}
+        pois={pois}
+        saving={status === "saving"}
+        visible={isPoiCatalogOpen}
+      />
+    </AppScreen>
+  );
+}

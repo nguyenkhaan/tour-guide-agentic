@@ -7,25 +7,25 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from src.agentic.workflows.intake.contract import TripProfileExtraction
-from src.api.dtos.agent_session import (
-    AgentSessionResponse,
-    CreateAgentSessionRequest,
-    verify_agent_session_binding,
-)
-from src.api.dtos.auth import (
+from src.modules.auth.auth_dto import (
     AuthTokenResponse,
     LoginRequest,
     LogoutRequest,
     RefreshTokenRequest,
     RegisterRequest,
 )
-from src.api.dtos.message import CreateMessageRequest, MessageResponse
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.api.dtos.trip_profile_request import (
+from src.modules.conversation.agent_session_dto import (
+    AgentSessionResponse,
+    CreateAgentSessionRequest,
+    verify_agent_session_binding,
+)
+from src.modules.conversation.message_dto import CreateMessageRequest, MessageResponse
+from src.modules.trip_profile.trip_profile_request_dto import (
     CreateTripProfileRequest,
     UpdateTripProfileRequest,
 )
-from src.api.dtos.trip_profile_response import TripProfileResponse
+from src.modules.trip_profile.trip_profile_response_dto import TripProfileResponse
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 
 # Giá trị giả cho test DTO auth, không phải token thật.
 SYNTHETIC_REFRESH_VALUE = "refresh-token-value-123456"
@@ -490,7 +490,7 @@ class PlannerUxV2ClarificationAndRunDtoTests(unittest.TestCase):
     def test_clarification_question_supports_suggested_options_custom_flag_and_new_fields(
         self,
     ) -> None:
-        from src.api.dtos.trip_profile import ClarificationQuestion
+        from src.shared.trip_profile_dto import ClarificationQuestion
 
         default_q = ClarificationQuestion(
             question_id="q-budget",
@@ -516,8 +516,8 @@ class PlannerUxV2ClarificationAndRunDtoTests(unittest.TestCase):
                 self.assertFalse(question.allow_custom_input)
 
     def test_itinerary_run_status_supports_needs_clarification_and_questions(self) -> None:
-        from src.api.dtos.itinerary import ItineraryRunStatusResponse
-        from src.api.dtos.trip_profile import ClarificationQuestion
+        from src.shared.itinerary_dto import ItineraryRunStatusResponse
+        from src.shared.trip_profile_dto import ClarificationQuestion
 
         question = ClarificationQuestion(
             question_id="q-stay",

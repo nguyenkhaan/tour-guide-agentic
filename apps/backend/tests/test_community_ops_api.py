@@ -1511,7 +1511,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(method, allow_methods)
 
     async def test_destination_catalog_unavailable_maps_to_503(self) -> None:
-        from src.api.dtos.community import CreatePlaceReviewRequest
+        from src.modules.community.community_dto import CreatePlaceReviewRequest
         from src.modules.community.community_service import CommunityService
 
         service = CommunityService(db=InMemoryAsyncSession(self.db))  # type: ignore[arg-type]

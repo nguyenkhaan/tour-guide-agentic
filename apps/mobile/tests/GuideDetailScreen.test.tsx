@@ -2,7 +2,7 @@ import { within, cleanup, fireEvent, render, screen } from "@testing-library/rea
 
 import type { GuideEntryDetail, NarrationResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { GuideDetailScreen } from "../src/features/guide/GuideDetailScreen";
+import { GuideDetailScreen } from "../src/features/guide/screens/GuideDetailScreen";
 
 afterEach(cleanup);
 

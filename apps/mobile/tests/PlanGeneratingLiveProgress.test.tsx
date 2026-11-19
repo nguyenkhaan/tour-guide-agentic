@@ -12,7 +12,7 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import {
   PLAN_GENERATING_STEP_LABELS,
   PlanGeneratingScreen
-} from "../src/features/trip/PlanGeneratingScreen";
+} from "../src/features/trip/screens/PlanGeneratingScreen";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
 
 const trip = {

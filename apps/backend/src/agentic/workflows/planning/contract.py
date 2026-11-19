@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.search_poi.contract import PoiSummary
-from src.api.dtos.itinerary import (
+from src.shared.itinerary_dto import (
     DayWeatherDTO,
     ItineraryDTO,
     ItineraryProgressEvent,

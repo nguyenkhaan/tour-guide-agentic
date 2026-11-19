@@ -4,8 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
+from src.shared.destination_dto import DestinationId
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 ReplanPreference = Literal[

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { AuthScreen } from "../src/features/auth/AuthScreen";
+import { AuthScreen } from "../src/features/auth/screens/AuthScreen";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",

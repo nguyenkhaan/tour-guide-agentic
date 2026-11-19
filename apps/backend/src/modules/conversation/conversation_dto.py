@@ -1,13 +1,13 @@
-"""Public conversation DTOs re-exported from the shared API DTO package."""
+"""Public conversation DTOs."""
 
-from src.api.dtos.agent_session import (
+from src.modules.conversation.agent_session_dto import (
     AgentSessionPageResponse,
     AgentSessionResponse,
     AgentSessionStatus,
     CreateAgentSessionRequest,
     UpdateAgentSessionRequest,
 )
-from src.api.dtos.message import (
+from src.modules.conversation.message_dto import (
     CreateMessageRequest,
     MessagePageResponse,
     MessageResponse,

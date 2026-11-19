@@ -7,11 +7,6 @@ import yaml
 from fastapi import HTTPException
 from langchain_core.documents import Document
 
-from src.api.dtos.destination import (
-    DestinationPoiImage,
-    DestinationPoiImageSummary,
-    DestinationPoiSummary,
-)
 from src.modules.guide.guide_dto import (
     GuideEntryDetail,
     GuideEntrySummary,
@@ -23,6 +18,11 @@ from src.modules.guide.guide_dto import (
 )
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_corpus import document_sections, load_corpus
+from src.shared.destination_dto import (
+    DestinationPoiImage,
+    DestinationPoiImageSummary,
+    DestinationPoiSummary,
+)
 
 _LANGUAGE_SUFFIX = re.compile(r":(vi|en)$")
 

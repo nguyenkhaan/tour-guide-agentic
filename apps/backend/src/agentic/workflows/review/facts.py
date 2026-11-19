@@ -13,10 +13,10 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.review import ReviewerName
 from src.core.qdrant import get_qdrant_client
 from src.core.setting import get_settings
 from src.services.rag_embedding import GeminiEmbedder
+from src.shared.review_dto import ReviewerName
 
 ACTORS = {
     "local_expert": "local_reviewer",

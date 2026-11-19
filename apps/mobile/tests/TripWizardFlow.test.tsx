@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { TripBasicScreen } from "../src/features/trip/TripBasicScreen";
+import { TripBasicScreen } from "../src/features/trip/screens/TripBasicScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
-import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
-import { TripSuggestionsScreen } from "../src/features/trip/TripSuggestionsScreen";
+import { TripProfileSummaryScreen } from "../src/features/trip/screens/TripProfileSummaryScreen";
+import { TripSuggestionsScreen } from "../src/features/trip/screens/TripSuggestionsScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
 const baseProfile: TripProfileResponse["profile"] = {

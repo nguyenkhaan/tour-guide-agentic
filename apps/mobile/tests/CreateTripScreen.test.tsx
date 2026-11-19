@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import { CreateTripScreen } from "../src/features/trip/CreateTripScreen";
+import { CreateTripScreen } from "../src/features/trip/screens/CreateTripScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
 describe("CreateTripScreen", () => {
