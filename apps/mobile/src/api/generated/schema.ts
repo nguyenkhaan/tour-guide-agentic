@@ -2207,6 +2207,7 @@ export interface components {
              */
             has_high_findings: boolean;
             itinerary: components["schemas"]["ItineraryDTO"];
+            memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds: number;
             /**
@@ -2798,6 +2799,49 @@ export interface components {
             updated_at: string;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * PlannerMemoryContext
+         * @description Owner-visible application summary; contains no raw memory or health data.
+         */
+        PlannerMemoryContext: {
+            /**
+             * Applied Memory Count
+             * @default 0
+             */
+            applied_memory_count: number;
+            /**
+             * Deprioritized Candidate Count
+             * @default 0
+             */
+            deprioritized_candidate_count: number;
+            /** Effective Pace */
+            effective_pace?: ("relaxed" | "moderate" | "packed") | null;
+            /**
+             * Excluded Candidate Count
+             * @default 0
+             */
+            excluded_candidate_count: number;
+            /**
+             * Has Unverified Constraints
+             * @default false
+             */
+            has_unverified_constraints: boolean;
+            /** Max Activity Minutes Per Day */
+            max_activity_minutes_per_day?: number | null;
+            /** Max Walking Distance M Per Day */
+            max_walking_distance_m_per_day?: number | null;
+            /**
+             * Pace Source
+             * @default unset
+             * @enum {string}
+             */
+            pace_source: "trip" | "memory" | "unset";
+            /**
+             * Requires Preference Confirmation
+             * @default false
+             */
+            requires_preference_confirmation: boolean;
         };
         /** ReadinessResponse */
         ReadinessResponse: {

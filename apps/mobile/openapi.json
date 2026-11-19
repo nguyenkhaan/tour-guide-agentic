@@ -3397,6 +3397,16 @@
           "itinerary": {
             "$ref": "#/components/schemas/ItineraryDTO"
           },
+          "memory_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannerMemoryContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "planner_rounds": {
             "minimum": 1.0,
             "title": "Planner Rounds",
@@ -4839,6 +4849,92 @@
           "updated_at"
         ],
         "title": "PlaceReviewResponse",
+        "type": "object"
+      },
+      "PlannerMemoryContext": {
+        "additionalProperties": false,
+        "description": "Owner-visible application summary; contains no raw memory or health data.",
+        "properties": {
+          "applied_memory_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Applied Memory Count",
+            "type": "integer"
+          },
+          "deprioritized_candidate_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Deprioritized Candidate Count",
+            "type": "integer"
+          },
+          "effective_pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "moderate",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Pace"
+          },
+          "excluded_candidate_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Excluded Candidate Count",
+            "type": "integer"
+          },
+          "has_unverified_constraints": {
+            "default": false,
+            "title": "Has Unverified Constraints",
+            "type": "boolean"
+          },
+          "max_activity_minutes_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Activity Minutes Per Day"
+          },
+          "max_walking_distance_m_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Walking Distance M Per Day"
+          },
+          "pace_source": {
+            "default": "unset",
+            "enum": [
+              "trip",
+              "memory",
+              "unset"
+            ],
+            "title": "Pace Source",
+            "type": "string"
+          },
+          "requires_preference_confirmation": {
+            "default": false,
+            "title": "Requires Preference Confirmation",
+            "type": "boolean"
+          }
+        },
+        "title": "PlannerMemoryContext",
         "type": "object"
       },
       "ReadinessResponse": {
