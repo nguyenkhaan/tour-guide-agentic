@@ -3068,3 +3068,711 @@ sources:
   reviewer: cloudian
   extracted_fields:
   - name_vi
+- source_id: src:da-lat:poi:026:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-993590/ana-mandara-villas-dalat-resort-and-spa/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.397.020₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 7.190.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:027:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-993584/du-parc-hotel-dalat/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 927.258₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 2.320.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:028:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-713940/dalat-edensee-lake-resort-and-spa/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 1.188.891₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 3.570.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:029:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-993587/dalat-palace-heritage-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.589.398₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 7.770.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:030:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-2192486/binh-an-village-dalat-resort/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.854.878₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 8.560.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:031:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 319.346₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 640.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:032:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-91252447/dream-boutique-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 496.333₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 990.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:033:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-103029016/nature-hotel-le-dai-hanh/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 400.145₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 800.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:034:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-31596526/saigon-s-book-hotel-dalat/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 303.956₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 610.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:035:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-713942/the-western-hill-dalat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 784.899₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.960.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:036:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 850.307₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 2.130.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:037:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-131300600/sandals-mimosa/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 861.850₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 2.150.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:038:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-28486347/len-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 908.021₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 2.270.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:039:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-80834711/grand-mercure-dalat/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.550.922₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 7.650.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:poi:040:tripcom
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/dalat-hotel-detail-102349389/mo-stay-forest-resort/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 3.301.194₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 9.900.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:da-lat:tripcom:hotels-star5
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 5 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:da-lat:tripcom:hotels-star4
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 4 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:da-lat:tripcom:hotels-star3
+  destination_id: da-lat
+  url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 3 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:nha-trang:poi:026:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1952313/novotel-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 1.223.519₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 3.670.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:027:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993638/sheraton-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.739.452₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 8.220.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:028:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8415297/citadines-bayfront-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 1.312.013₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 3.940.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:029:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713622/nha-trang-lodge-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 723.338₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.810.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:030:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-840603/tran-vien-dong-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 688.711₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.720.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:031:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 346.279₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 690.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:032:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 557.894₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.120.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:033:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 496.333₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 990.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:034:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 342.431₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 680.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:035:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 696.406₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.740.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:036:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 669.473₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 1.670.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:037:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993643/vinpearl-resort-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 2.258.509₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 6.780.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:038:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 3.801.374₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 11.400.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:039:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 6.617.777₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 19.850.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:040:tripcom
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - name_vi
+  - lat
+  - lon
+  - check_in_time
+  - check_out_time
+  - price_tier
+  - images
+  notes: Giá hiển thị 'Từ 23.635.468₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
+    = giá này. price_range_vnd.max = 70.910.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
+    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:tripcom:hotels-star5
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 5 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:nha-trang:tripcom:hotels-star4
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 4 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:nha-trang:tripcom:hotels-star3
+  destination_id: nha-trang
+  url: https://vn.trip.com/hotels/star3/city/vn/nha-trang.html
+  publisher: Trip.com
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nguyenkhaan
+  reviewer: nguyenkhaan
+  status: needs_review
+  extracted_fields:
+  - star_rating
+  notes: Danh sách khách sạn 3 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
