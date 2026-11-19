@@ -8,15 +8,60 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from src.agentic.memory.planning import PlannerMemoryPolicy
+from src.agentic.memory.reader import MemoryReader
+from src.agentic.runtime.context import AuthenticatedRunContext
 from src.api.dtos.memory import CreateMemoryRequest
 from src.app import app
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
 from src.services.retention_service import purge_expired_records
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_memory_dtos import content
+from tests.test_planner_memory_context import _profile
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_api_updated_memory_changes_next_planner_context(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner = f"memory-planner-{uuid4().hex}"
+        await self.create_test_users(owner)
+        headers = {
+            "Authorization": f"Bearer {self.create_test_jwt(owner)}",
+            "Idempotency-Key": str(uuid4()),
+        }
+        context = AuthenticatedRunContext(user_id=owner, destination_id="da-lat", trip_id=None)
+        with TestClient(app) as client:
+            body = {**content(), "value": {"preferred_pace": "packed"}}
+            created = client.post("/api/memory", json=body, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            row = created.json()
+            async with self.test_sessionmaker() as session:
+                snapshot = await MemoryReader(session).read_user_preferences(context)
+            self.assertEqual(
+                PlannerMemoryPolicy(_profile(), snapshot).summary.max_activity_minutes_per_day, 600
+            )
+            changed = client.put(
+                f"/api/memory/{row['memory_id']}",
+                json={
+                    **body,
+                    "value": {"preferred_pace": "relaxed"},
+                    "expected_updated_at": row["updated_at"],
+                },
+                headers={**headers, "Idempotency-Key": str(uuid4())},
+            )
+            self.assertEqual(changed.status_code, 200, changed.text)
+            async with self.test_sessionmaker() as session:
+                snapshot = await MemoryReader(session).read_user_preferences(context)
+            policy = PlannerMemoryPolicy(_profile(), snapshot)
+            self.assertEqual(policy.summary.effective_pace, "relaxed")
+            self.assertEqual(policy.summary.max_activity_minutes_per_day, 360)
+            self.assertEqual(
+                client.delete(f"/api/memory/{row['memory_id']}", headers=headers).status_code, 204
+            )
+            async with self.test_sessionmaker() as session:
+                snapshot = await MemoryReader(session).read_user_preferences(context)
+            self.assertIsNone(PlannerMemoryPolicy(_profile(), snapshot).summary.effective_pace)
+
     async def test_pending_sensitive_proposal_does_not_persist_until_confirmed(self) -> None:
         assert self.test_sessionmaker is not None
         owner, foreign = f"proposal-a-{uuid4().hex}", f"proposal-b-{uuid4().hex}"

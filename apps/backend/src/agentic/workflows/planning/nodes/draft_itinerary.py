@@ -16,6 +16,7 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraft,
 )
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
+from src.services.itinerary_validator import PACE_MAX_ACTIVITY_MINUTES, PACE_MAX_WALKING_METERS
 
 NODE_NAME = "draft_itinerary"
 THUNDERSTORM_CODES = frozenset({95, 96, 99})
@@ -34,6 +35,9 @@ SYSTEM_PROMPT = (
     "or illuminated valleys). Never schedule a stop before opening time or after closing time. "
     "Follow the traveller pace, interests, preferred_poi_ids, and user_preferences, and keep long "
     "outdoor visits away from days with heavy rain or thunderstorms. "
+    "Candidates are ordered by server-side preference relevance. Prefer earlier candidates when "
+    "equally feasible. Respect max_activity_minutes_per_day and max_walking_distance_m_per_day; "
+    "unknown walking distances remain unverified. "
     "When accommodation candidates (`category: 'accommodation'`) are available in `candidates`, "
     "select one consistent primary accommodation for the trip: schedule Day 1 arrival check-in "
     "(respecting `check_in_time` / `reception_hours`, or luggage drop-off and brief rest before "
@@ -113,6 +117,9 @@ def build_planner_input(state: PlanningState) -> str:
         "hard_constraints": profile.hard_constraints,
         "language": profile.language,
     }
+    if profile.pace is not None:
+        trip_section["max_activity_minutes_per_day"] = PACE_MAX_ACTIVITY_MINUTES[profile.pace]
+        trip_section["max_walking_distance_m_per_day"] = PACE_MAX_WALKING_METERS[profile.pace]
     if profile.preferred_poi_ids:
         trip_section["preferred_poi_ids"] = list(profile.preferred_poi_ids)
 

@@ -5,6 +5,11 @@ from typing import Literal
 from uuid import UUID
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
+from src.agentic.memory.planning import (
+    PlannerMemoryPolicy,
+    planning_memory_policy,
+    public_preferences,
+)
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.state.planning import PlanningState
@@ -46,15 +51,21 @@ def create_gather_facts_node(
     destinations: DestinationRegistry | None = None,
 ):
     async def gather_facts(state: PlanningState) -> dict[str, object]:
+        policy = planning_memory_policy.get()
         if state.get("facts_reused"):
+            policy = policy or PlannerMemoryPolicy(state["profile"], state.get("user_preferences"))
             return {
-                "candidates": state.get("candidates") or (),
+                "profile": policy.effective_profile,
+                "candidates": policy.rank_candidates(
+                    state.get("candidates") or (),
+                    must_include=tuple(state.get("must_include_poi_ids") or ()),
+                ),
                 "opening_hours_by_poi": state.get("opening_hours_by_poi") or {},
                 "weather": state.get("weather") or {},
                 "weather_status": state.get("weather_status") or {},
                 "daily_weather": state.get("daily_weather") or {},
                 "skill_version": state.get("skill_version") or "reused",
-                "user_preferences": state.get("user_preferences"),
+                "user_preferences": public_preferences(policy.snapshot),
             }
         contract = await skills.require(SKILL_NAME, node=NODE_NAME)
         dates = trip_dates(state)
@@ -64,7 +75,9 @@ def create_gather_facts_node(
             if destinations is not None and profile.destination_id
             else "Asia/Ho_Chi_Minh"
         )
-        initial_prefs: UserPreferenceSnapshot | None = state.get("user_preferences")
+        initial_prefs: UserPreferenceSnapshot | None = (
+            policy.snapshot if policy is not None else state.get("user_preferences")
+        )
         preferred_poi_ids = tuple(profile.preferred_poi_ids or ())
         must_include = tuple(state.get("must_include_poi_ids") or ())
         must_exclude = set(state.get("must_exclude_poi_ids") or ())
@@ -240,24 +253,16 @@ def create_gather_facts_node(
                 opening_hours_by_poi[item.poi_id] = hours
                 updated_candidates.append(item)
 
-            visited_set = set(user_prefs.visited_poi_ids) if user_prefs is not None else set()
-            dietary_tokens = (
-                {tag.lower() for tag in user_prefs.dietary_tags}
-                if user_prefs is not None
-                else set()
+            # Mutate the per-run holder rather than returning private values in graph state.
+            candidate_policy = policy or PlannerMemoryPolicy(profile, user_prefs)
+            if policy is not None and policy.snapshot is None and user_prefs is not None:
+                policy.load_preferences(user_prefs)
+            updated_candidates = list(
+                candidate_policy.rank_candidates(
+                    tuple(updated_candidates),
+                    must_include=must_include,
+                )
             )
-            must_include_set = set(must_include)
-            preferred_set = set(preferred_poi_ids)
-
-            def _rank_key(poi: PoiSummary) -> tuple[int, int, int, int]:
-                in_must = 0 if poi.poi_id in must_include_set else 1
-                in_pref = 0 if poi.poi_id in preferred_set else 1
-                in_visited = 1 if poi.poi_id in visited_set else 0
-                poi_tags_lower = {tag.lower() for tag in poi.tags}
-                has_dietary = 0 if (dietary_tokens and (poi_tags_lower & dietary_tokens)) else 1
-                return (in_must, in_pref, in_visited, has_dietary)
-
-            updated_candidates.sort(key=_rank_key)
 
             async def fetch_weather(
                 day: date,
@@ -316,13 +321,16 @@ def create_gather_facts_node(
         ) = await skills.run(contract, operation, node=NODE_NAME)
         # Travel legs fetched later in enrich_slots are traced as children of this skill call.
         return {
+            "profile": policy.effective_profile
+            if policy is not None
+            else PlannerMemoryPolicy(profile, user_prefs).effective_profile,
             "skill_event_id": skill_event_id,
             "candidates": candidates,
             "opening_hours_by_poi": opening_hours_by_poi,
             "weather": weather,
             "weather_status": status,
             "daily_weather": daily_weather,
-            "user_preferences": user_prefs,
+            "user_preferences": public_preferences(user_prefs),
         }
 
     return gather_facts

@@ -24,19 +24,11 @@ def _sanitize_dict(raw: Any) -> dict[str, Any]:
 def _extract_dietary_tags(items: tuple[UserPreferenceMemoryItem, ...]) -> tuple[str, ...]:
     tags: list[str] = []
     for item in items:
-        if item.kind not in ("food_preference", "dietary_allergy"):
+        if item.kind != "food_preference" or item.value.get("preference") != "like":
             continue
-        for val in item.value.values():
-            if isinstance(val, str):
-                cleaned = val.strip()
-                if cleaned and cleaned not in tags:
-                    tags.append(cleaned)
-            elif isinstance(val, list):
-                for entry in val:
-                    if isinstance(entry, str):
-                        cleaned = entry.strip()
-                        if cleaned and cleaned not in tags:
-                            tags.append(cleaned)
+        val = item.value.get("cuisine_or_dish")
+        if isinstance(val, str) and val.strip() and val.strip() not in tags:
+            tags.append(val.strip())
     return tuple(tags)
 
 

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from src.agentic.memory.planning import planning_memory_policy
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput
@@ -128,6 +129,10 @@ def create_enrich_slots_node(
                     continue
                 poi = candidates.get(stop.poi_id)
                 if poi is None:
+                    policy = planning_memory_policy.get()
+                    if policy is not None and policy.snapshot and policy.snapshot.active_memories:
+                        feedback.append(f"poi_id {stop.poi_id} is not an eligible candidate")
+                        continue
                     try:
                         poi_result = await invoke_tool(
                             runtime,

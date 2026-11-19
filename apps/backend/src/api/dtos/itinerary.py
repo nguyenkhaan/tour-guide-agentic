@@ -99,6 +99,22 @@ class CreateItineraryRequest(BaseModel):
     expected_version: int = Field(ge=1, strict=True)
 
 
+class PlannerMemoryContext(BaseModel):
+    """Owner-visible application summary; contains no raw memory or health data."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    effective_pace: Literal["relaxed", "moderate", "packed"] | None = None
+    pace_source: Literal["trip", "memory", "unset"] = "unset"
+    max_activity_minutes_per_day: int | None = Field(default=None, ge=0)
+    max_walking_distance_m_per_day: int | None = Field(default=None, ge=0)
+    applied_memory_count: int = Field(default=0, ge=0)
+    excluded_candidate_count: int = Field(default=0, ge=0)
+    deprioritized_candidate_count: int = Field(default=0, ge=0)
+    requires_preference_confirmation: bool = False
+    has_unverified_constraints: bool = False
+
+
 class ItineraryResponse(BaseModel):
     """Planner output for mobile; never carries user_id or raw trip state."""
 
@@ -119,6 +135,7 @@ class ItineraryResponse(BaseModel):
     review_complete: bool = False
     requires_user_attention: bool = True
     has_high_findings: bool = False
+    memory_context: PlannerMemoryContext | None = None
 
 
 RunStepName = Literal["gather_facts", "draft_itinerary", "enrich_slots", "validate_draft"]
@@ -185,6 +202,7 @@ __all__ = [
     "ItineraryRunState",
     "ItineraryRunStatusResponse",
     "ItineraryRunStepStatus",
+    "PlannerMemoryContext",
     "ProgressStage",
     "ProgressStatus",
     "RuleSeverity",

@@ -10,6 +10,11 @@ from uuid import UUID
 from langgraph.graph import END, START, StateGraph
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
+from src.agentic.memory.planning import (
+    PlannerMemoryPolicy,
+    planning_memory_policy,
+    public_preferences,
+)
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
@@ -116,16 +121,18 @@ class PlannerAgent:
         ):
             raise ToolError("conflict", "planner")
         token = _progress_callback_var.set(progress_callback)
+        memory_policy = PlannerMemoryPolicy(profile, user_preferences)
+        memory_token = planning_memory_policy.set(memory_policy)
         try:
             initial_state: dict[str, object] = {
-                "profile": profile,
+                "profile": memory_policy.effective_profile,
                 "trip_id": trip_id,
                 "round": 0,
                 "feedback": feedback or [],
                 "draft": previous_draft,
             }
             if user_preferences is not None:
-                initial_state["user_preferences"] = user_preferences
+                initial_state["user_preferences"] = public_preferences(user_preferences)
             if target_days:
                 initial_state["target_days"] = tuple(target_days)
             if must_include_poi_ids:
@@ -150,6 +157,7 @@ class PlannerAgent:
                 )
             state = await self._graph.ainvoke(initial_state)
         finally:
+            planning_memory_policy.reset(memory_token)
             _progress_callback_var.reset(token)
         best = state.get("best")
         if best is None:
@@ -162,6 +170,7 @@ class PlannerAgent:
             weather_status=state["weather_status"],
             daily_weather=state.get("daily_weather") or {},
             skill_version=state["skill_version"],
+            memory_context=memory_policy.summary,
             facts=PlanningFacts(
                 candidates=state.get("candidates") or (),
                 opening_hours_by_poi=state.get("opening_hours_by_poi") or {},

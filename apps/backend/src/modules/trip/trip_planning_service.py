@@ -252,8 +252,16 @@ def _build_itinerary_response(
         review_complete=bool(
             review and review.review_results and not review.review_results[-1].missing_reviewers
         ),
-        requires_user_attention=review.requires_user_attention if review else True,
+        requires_user_attention=(review.requires_user_attention if review else True)
+        or bool(
+            planning.memory_context
+            and (
+                planning.memory_context.requires_preference_confirmation
+                or planning.memory_context.has_unverified_constraints
+            )
+        ),
         has_high_findings=review.unresolved_high_findings if review else False,
+        memory_context=planning.memory_context,
     )
 
 
@@ -339,7 +347,10 @@ class TripPlanningService:
     ) -> UserPreferenceSnapshot | None:
         if self._memory_reader is None:
             return None
-        return await self._memory_reader.read_user_preferences(context)
+        try:
+            return await self._memory_reader.read_user_preferences(context)
+        finally:
+            await self.db.rollback()  # End memory reads before awaiting model/tool calls.
 
     @staticmethod
     def _strip_day_notes(day: DayPlanDTO) -> DayPlanDTO:
