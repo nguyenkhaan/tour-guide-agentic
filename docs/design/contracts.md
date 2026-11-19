@@ -156,16 +156,16 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 ### UC-07 — Contract memory PS3.1.4
 
-**Trạng thái:** DTO đã định nghĩa ở `apps/backend/src/api/dtos/memory.py`; các endpoint dưới đây đã khóa contract nhưng **chưa đăng ký**, chưa có memory service và chưa xuất schema endpoint vào OpenAPI. Không coi DTO là bằng chứng API đã hoạt động. Chủ sở hữu duy nhất lấy từ JWT `sub`, không có `user_id` trong request, response hoặc tham số tool.
+**Trạng thái:** DTO và năm endpoint CRUD đã đăng ký qua `src/modules/memory/`; OpenAPI/generated types đã xuất cho CRUD. Proposal/confirm và tool-write chưa triển khai. Chủ sở hữu duy nhất lấy từ JWT `sub`, không có `user_id` trong request, response hoặc tham số tool. Kịch bản kiểm thử ở [memory CRUD](../quality/uc07-memory-api-test-scenarios.md).
 
-| Method và đường dẫn dự kiến | Request → response | Quy tắc |
+| Method và đường dẫn | Request → response | Quy tắc |
 | --- | --- | --- |
 | `GET /api/memory` | Query `destination_id?`, `cursor?`, `limit` (1–100, mặc định 20) → `MemoryPageResponse` | Chỉ mục còn hạn của owner; có destination thì lấy global và đúng destination; không có destination thì lấy mọi scope của owner để quản lý |
 | `GET /api/memory/{memory_id}` | → `MemoryItemResponse` | Mục khác owner, hết hạn hoặc đã xóa trả 404 |
 | `POST /api/memory` | `CreateMemoryRequest` → `MemoryItemResponse` (201) | Hành động lưu trực tiếp do người dùng thực hiện; service kiểm source, trùng và mâu thuẫn |
 | `PUT /api/memory/{memory_id}` | `UpdateMemoryRequest` → `MemoryItemResponse` | Thay thế toàn bộ nội dung, bắt buộc `expected_updated_at` từ response gần nhất; stale/mâu thuẫn chưa xác nhận trả 409 |
 | `DELETE /api/memory/{memory_id}` | → 204, không body | Không dùng lại mục đã xóa ở lần đọc/chuyến mới; khác owner trả 404 |
-| `POST /api/memory/proposals/{proposal_id}/confirm` | `ConfirmMemoryProposalRequest` → `MemoryItemResponse` (201) | Server xác thực proposal theo owner, nguồn và phạm vi; client không được thay nội dung proposal bằng payload confirm |
+| `POST /api/memory/proposals/{proposal_id}/confirm` (chưa đăng ký) | `ConfirmMemoryProposalRequest` → `MemoryItemResponse` (201) | Server xác thực proposal theo owner, nguồn và phạm vi; client không được thay nội dung proposal bằng payload confirm |
 
 `MemoryContent` gồm `kind`, `scope`, `destination_id?`, `sensitivity` và `value`, `source` (1–2000 ký tự sau trim). `scope=global` yêu cầu destination null; `scope=destination` yêu cầu destination slug hợp lệ. DTO kiểm cấu trúc; service phải kiểm destination đang bật qua `DestinationRegistry` và kiểm POI thực sự tồn tại. Sáu `kind` dùng cùng alias với snapshot nội bộ, nhưng snapshot cũ không thay thế public response DTO.
 
@@ -189,3 +189,5 @@ Create/update nhận `consent_to_sensitive_storage` là boolean strict, mặc đ
 Confirm chỉ nhận `consent_to_sensitive_storage` và tùy chọn cặp `replace_memory_id`/`expected_updated_at` để người dùng chủ động thay mục mâu thuẫn. Service phải kiểm mục thay thế cùng owner/scope/destination/kind và đúng conflict được trình bày, không tin ID hay boolean do model tự tạo. Với proposal sensitive, consent false thì không ghi. Đối với scope/nguồn/owner đã đổi hoặc proposal không còn hợp lệ, không áp dụng xác nhận cũ.
 
 Lỗi dùng envelope D-17: 401 JWT lỗi; 404 không tìm thấy tài nguyên của owner; 409 stale hoặc cần xác nhận mâu thuẫn; 422 dữ liệu/scope/consent sai; 503 dependency unavailable. POST/PUT/confirm phải tuân thủ quy tắc idempotency chung khi service được triển khai. Reviewer không có memory-write; `memory_read`/`memory_write` sẽ dùng cùng service với API và giữ tương thích tool `get_user_preferences` hiện tại.
+
+CRUD hiện yêu cầu header `Idempotency-Key` cho POST/PUT, 8–128 ký tự thuộc `[A-Za-z0-9._:-]`. Receipt chỉ lưu fingerprint/ID/timestamp trong cache bounded theo worker, không giữ nội dung riêng; replay còn receipt kiểm lại resource hiện tại, không trả dữ liệu đã xóa/hết hạn hoặc snapshot cũ. Create dùng ID xác định từ owner và key để chống trùng mục gốc sau restart; receipt của update chưa durable qua worker/restart, stale update khi đó trả 409. Chưa bảo đảm durable replay sau xóa, không dùng header làm bằng chứng hoàn thành toàn bộ PS3.1.4. API chỉ là hành động lưu/xác nhận trực tiếp của authenticated user; chưa có agent-write. Service chặn các mẫu PII/tọa độ và health normal thông dụng bằng code deterministic, không gọi model, không khẳng định nhận diện hết free text.

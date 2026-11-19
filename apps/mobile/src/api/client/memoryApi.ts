@@ -1,0 +1,42 @@
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "../generated/schema";
+import { createConfiguredFetch, throwForApiError, type HttpClientOptions } from "./http";
+
+export type MemoryItem = components["schemas"]["MemoryItemResponse"];
+export type MemoryPage = components["schemas"]["MemoryPageResponse"];
+export type CreateMemory = components["schemas"]["CreateMemoryRequest"];
+export type UpdateMemory = components["schemas"]["UpdateMemoryRequest"];
+export type MemoryQuery = NonNullable<paths["/api/memory"]["get"]["parameters"]["query"]>;
+
+export function createMemoryApi(options: HttpClientOptions = {}) {
+  const transport = createConfiguredFetch(options);
+  const client = createClient<paths>({ baseUrl: transport.baseUrl, fetch: transport.fetch });
+
+  return {
+    async listMemory(query: MemoryQuery = {}): Promise<MemoryPage> {
+      const result = await client.GET("/api/memory", { params: { query } });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async getMemory(memoryId: string): Promise<MemoryItem> {
+      const result = await client.GET("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } } });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async createMemory(body: CreateMemory, idempotencyKey: string): Promise<MemoryItem> {
+      const result = await client.POST("/api/memory", { body, params: { header: { "Idempotency-Key": idempotencyKey } } });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async updateMemory(memoryId: string, body: UpdateMemory, idempotencyKey: string): Promise<MemoryItem> {
+      const result = await client.PUT("/api/memory/{memory_id}", { body, params: { path: { memory_id: memoryId }, header: { "Idempotency-Key": idempotencyKey } } });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async deleteMemory(memoryId: string): Promise<void> {
+      const result = await client.DELETE("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } } });
+      if (!result.response.ok) await throwForApiError(result.response, result.error);
+    }
+  };
+}

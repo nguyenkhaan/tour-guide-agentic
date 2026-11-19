@@ -1,0 +1,47 @@
+import { createMemoryApi, type CreateMemory, type MemoryItem } from "../src/api/client/memoryApi";
+
+const body: CreateMemory = {
+  kind: "pace", scope: "global", sensitivity: "normal", consent_to_sensitive_storage: false,
+  value: { preferred_pace: "relaxed" }, source: "Synthetic explicit preference"
+};
+const item: MemoryItem = {
+  kind: body.kind, scope: body.scope, sensitivity: body.sensitivity, value: body.value,
+  source: body.source, memory_id: "00000000-0000-4000-8000-000000000001",
+  created_at: "2026-11-19T00:00:00Z", updated_at: "2026-11-19T00:00:00Z",
+  expires_at: "2027-02-17T00:00:00Z"
+};
+
+afterEach(() => jest.restoreAllMocks());
+
+it("sends generated DTOs, auth, write keys and optimistic timestamps without owner fields", async () => {
+  const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(JSON.stringify(item), { status: 200, headers: { "content-type": "application/json" } }));
+  const api = createMemoryApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "synthetic-access" });
+  await api.createMemory(body, "synthetic-create-key");
+  let request = fetchSpy.mock.calls[0][0] as Request;
+  expect(request.headers.get("Idempotency-Key")).toBe("synthetic-create-key");
+  expect(request.headers.get("Authorization")).toBe("Bearer synthetic-access");
+  await expect(request.json()).resolves.toEqual(body);
+  await api.updateMemory(item.memory_id, { ...body, expected_updated_at: item.updated_at }, "synthetic-update-key");
+  request = fetchSpy.mock.calls[1][0] as Request;
+  expect(request.method).toBe("PUT");
+  expect(request.headers.get("Idempotency-Key")).toBe("synthetic-update-key");
+  await expect(request.json()).resolves.toEqual({ ...body, expected_updated_at: item.updated_at });
+});
+
+it("passes destination and cursor filters through the generated list client", async () => {
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(JSON.stringify({ items: [item], has_more: false, next_cursor: null }), { status: 200, headers: { "content-type": "application/json" } }));
+  const api = createMemoryApi({ baseUrl: "http://127.0.0.1:4000" });
+  await api.listMemory({ destination_id: "da-lat", limit: 5, cursor: "synthetic-cursor" });
+  const url = new URL((fetchSpy.mock.calls[0][0] as Request).url);
+  expect(url.searchParams.get("destination_id")).toBe("da-lat");
+  expect(url.searchParams.get("cursor")).toBe("synthetic-cursor");
+  expect(url.searchParams.get("limit")).toBe("5");
+});
+
+it("accepts a 204 delete and maps conflict without retrying the write", async () => {
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(new Response(JSON.stringify({ path: "/api/memory", timestamp: item.updated_at, detail: "Memory has changed" }), { status: 409, headers: { "content-type": "application/json" } }));
+  const api = createMemoryApi({ baseUrl: "http://127.0.0.1:4000" });
+  await expect(api.deleteMemory(item.memory_id)).resolves.toBeUndefined();
+  await expect(api.createMemory(body, "synthetic-create-key")).rejects.toMatchObject({ kind: "conflict" });
+  expect(fetchSpy).toHaveBeenCalledTimes(2);
+});

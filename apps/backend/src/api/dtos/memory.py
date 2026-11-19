@@ -206,6 +206,12 @@ class MemoryPageResponse(_MemoryDto):
         return self
 
 
+class ListMemoriesQuery(_MemoryDto):
+    destination_id: DestinationId | None = None
+    cursor: Annotated[str, StringConstraints(min_length=1, max_length=512)] | None = None
+    limit: int = Field(default=20, ge=1, le=100)
+
+
 class MemoryProposalResponse(MemoryContent):
     """Pending, server-bound suggestion; never an active or persisted memory item."""
 

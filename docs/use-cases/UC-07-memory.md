@@ -32,7 +32,7 @@
 
 ## Trạng thái triển khai PS3.1.4
 
-Đã có DTO/contract public ở `src/api/dtos/memory.py`, gồm create, full update với `expected_updated_at`, item/page response và proposal/confirm. Contract route, schema theo `kind`, consent và timestamp do server quản lý nằm tại [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). Chưa có memory router/service; DTO chưa làm các endpoint hoạt động và chưa chứng minh luồng consent/lưu/xóa trên DB. Snapshot `UserPreferenceSnapshot` hiện có tiếp tục phục vụ reader/planner, không phải public item response.
+Đã có DTO public và `MemoryService`/router cho năm endpoint CRUD, gồm full update với `expected_updated_at`, consent và TTL do server quản lý, owner/destination filters, duplicate/conflict và phân trang. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314), kịch bản API ở [memory CRUD](../quality/uc07-memory-api-test-scenarios.md). Proposal/confirm mới có DTO, chưa có endpoint hoặc tool ghi; chưa hoàn thành toàn bộ UC-07/eval/UI. Snapshot `UserPreferenceSnapshot` hiện có tiếp tục phục vụ reader/planner, không phải public item response.
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 

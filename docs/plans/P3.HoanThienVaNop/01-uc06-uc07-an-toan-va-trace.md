@@ -68,24 +68,24 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 
-Tiến độ DTO/contract: đã định nghĩa create/update/item/page/proposal/confirm tại `src/api/dtos/memory.py` và khóa contract ở `docs/design/contracts.md`; thêm unit tests `tests.test_memory_dtos` vào CI. Chưa có router/service hay OpenAPI endpoint, vì vậy giữ các checkbox API/session/integration bên dưới chưa hoàn thành.
+Tiến độ CRUD: đã có memory service/router, năm endpoint CRUD, OpenAPI/generated client và tests DTO/API/DB. Unit tests kiểm owner/consent/scope/OCC/replay/privacy; hai PostgreSQL integration tests kiểm CRUD A/B, concurrent create và purge 90/30 ngày bằng clock cố định. Proposal/confirm, tool-write, tích hợp workflow đầy đủ và eval UC-07 vẫn còn; receipt idempotency hiện bounded theo worker, chưa là durable ledger. Kịch bản Swagger: `docs/quality/uc07-memory-api-test-scenarios.md`.
 
 - [ ] Tạo migration `memory_items` gồm owner, `scope`, `destination_id?`, source, sensitivity, consent và expiry.
-- [ ] Hoàn thiện `MemoryItemModel`; memory service nhận `AsyncSession` từ endpoint và truy vấn trực tiếp, không trả model ra response.
+- [x] Hoàn thiện `MemoryItemModel`; memory service nhận `AsyncSession` từ endpoint và truy vấn trực tiếp, không trả model ra response.
 - [ ] Chỉ ghi điều người dùng nói hoặc xác nhận; không ghi suy luận của model thành sự thật.
 - [ ] Với allergy/health, yêu cầu consent riêng; nếu từ chối chỉ dùng trong phiên.
-- [ ] Đặt retention 90 ngày cho memory thường và 30 ngày cho memory nhạy cảm có consent.
+- [x] Đặt retention 90 ngày cho memory thường và 30 ngày cho memory nhạy cảm có consent.
 - [ ] Không lưu tọa độ chính xác; nếu cần chỉ lưu tên thành phố khi người dùng đồng ý.
 - [ ] Cho đọc, sửa, xóa từng mục và xử lý sở thích mâu thuẫn bằng hỏi lại.
 - [ ] Chỉ dùng memory `global` hoặc memory có `destination_id` khớp chuyến hiện tại.
 - [ ] Tạo job expiry dùng cùng procedure có thể gọi trong test.
-- [ ] Viết test cross-user, sửa `user_id`, hết hạn, xóa rồi tạo phiên mới và consent bị từ chối.
+- [x] Viết test cross-user, sửa `user_id`, hết hạn, xóa rồi tạo phiên mới và consent bị từ chối.
 - [ ] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp.
-- [ ] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
+- [x] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
 - [ ] Đăng ký tool `memory_read` và `memory_write` dùng cùng memory service; bắt buộc owner từ JWT, kiểm expiry và yêu cầu consent trước khi ghi mục nhạy cảm.
 - [ ] Khi phát hiện sở thích người dùng vừa nói, trả đề xuất memory (câu gốc, `kind`, `scope`, `sensitivity`, thời hạn dự kiến) cho mobile xác nhận thay vì tự ghi; đề xuất chưa xác nhận không được dùng cho chuyến sau.
-- [ ] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
-- [ ] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
+- [x] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
+- [x] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
 - [ ] Hoàn thiện procedure/`pg_cron` xóa mục hết hạn và test cùng procedure bằng clock cố định.
 
 ## PS3.1.5 — Frontend: tích hợp memory/privacy UC-07 với API thật

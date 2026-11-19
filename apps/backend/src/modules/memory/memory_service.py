@@ -1,0 +1,435 @@
+"""Owner-scoped UC-07 CRUD. No model or agent can authorize these writes."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import hmac
+import json
+import re
+import threading
+import unicodedata
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy import and_, or_, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.api.dtos.memory import (
+    NORMAL_MEMORY_RETENTION_DAYS,
+    SENSITIVE_MEMORY_RETENTION_DAYS,
+    CreateMemoryRequest,
+    MemoryItemResponse,
+    MemoryPageResponse,
+    UpdateMemoryRequest,
+)
+from src.core.setting import get_settings
+from src.models.memory_items import MemoryItemModel
+from src.services.destination_registry import DestinationRegistry
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _normalized(value: Any) -> Any:
+    if isinstance(value, str):
+        folded = unicodedata.normalize("NFKC", value).casefold()
+        return " ".join(folded.split())
+    if isinstance(value, dict):
+        return {key: _normalized(item) for key, item in value.items() if item is not None}
+    if isinstance(value, list):
+        return [_normalized(item) for item in value]
+    return value
+
+
+def _plain(value: str) -> str:
+    return "".join(
+        char
+        for char in unicodedata.normalize("NFKD", value.casefold())
+        if not unicodedata.combining(char)
+    ).replace("đ", "d")
+
+
+_HEALTH = re.compile(
+    r"\b(?:di ung|allerg\w*|suc khoe|benh|disease|diagnos\w*|medical|health|"
+    r"asthma|diabetes|pregnan\w*|mang thai|hen suyen|tieu duong|wheelchair|xe lan|dau chan|chronic|pain|medication)\b"
+)
+_PRIVATE = re.compile(
+    r"(?:https?://(?:maps\.|maps\.app\.|goo\.gl/maps)|geo:|"
+    r"\b(?:latitude|longitude|toa do|coordinates)\b|"
+    r"\b(?:lat|lon|lng)\s*[:=]\s*[+-]?\d|"
+    r"(?<!\d)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}(?!\d)|"
+    r"\b(?:bearer|api[_-]?key|access[_-]?token|refresh[_-]?token|password|approval_id)\s*[:= ]|"
+    r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|"
+    r"(?<!\d)(?:\+84|0)(?:[ .-]?\d){9}(?!\d))",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class _Receipt:
+    digest: str
+    memory_id: UUID
+    updated_at: datetime
+
+
+class MemoryWriteReceipts:
+    """Bounded per-worker replay metadata; never retain raw source/value/response."""
+
+    def __init__(self) -> None:
+        self._items: OrderedDict[str, _Receipt] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: str) -> _Receipt | None:
+        with self._lock:
+            return self._items.get(key)
+
+    def put(self, key: str, receipt: _Receipt) -> None:
+        with self._lock:
+            self._items[key] = receipt
+            self._items.move_to_end(key)
+            while len(self._items) > 2_048:
+                self._items.popitem(last=False)
+
+
+_WRITE_RECEIPTS = MemoryWriteReceipts()
+
+
+class MemoryService:
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        destinations: DestinationRegistry | None = None,
+        clock: Callable[[], datetime] = _utc_now,
+        receipts: MemoryWriteReceipts | None = None,
+    ) -> None:
+        self.db = db
+        self._destinations = destinations or DestinationRegistry()
+        self._clock = clock
+        self._receipts = receipts if receipts is not None else _WRITE_RECEIPTS
+
+    def _destination(self, destination_id: str | None) -> None:
+        if destination_id is not None:
+            try:
+                self._destinations.get(destination_id)
+            except ValueError:
+                raise HTTPException(422, "Destination is not supported") from None
+
+    def _validate_input(self, body: CreateMemoryRequest) -> None:
+        self._destination(body.destination_id)
+        value = body.value.model_dump(mode="json", exclude_none=True)
+        texts = [body.source, *(str(v) for v in value.values())]
+        raw_text = " ".join(texts)
+        plain_text = _plain(raw_text)
+        if any(_PRIVATE.search(_plain(part)) for part in texts):
+            raise HTTPException(422, "Private identifiers or precise location must not be stored")
+        if _HEALTH.search(plain_text) and body.sensitivity != "sensitive":
+            raise HTTPException(
+                422, "Health-related memory requires sensitive classification and consent"
+            )
+        if body.kind == "visited_poi":
+            pois = self._destinations.list_pois(body.destination_id or "")
+            if not any(poi["poi_id"] == value["poi_id"] for poi in pois):
+                raise HTTPException(422, "POI does not belong to the memory destination")
+            if body.value.model_dump()["visited_date"] > self._clock().date():
+                raise HTTPException(422, "A future visit is not a visited POI")
+
+    @staticmethod
+    def _owned(user_id: str, now: datetime) -> tuple[Any, ...]:
+        return (MemoryItemModel.user_id == user_id, MemoryItemModel.expires_at > now)
+
+    async def _find(self, user_id: str, memory_id: UUID, *, lock: bool = False) -> MemoryItemModel:
+        stmt = (
+            select(MemoryItemModel)
+            .where(*self._owned(user_id, self._clock()), MemoryItemModel.memory_id == memory_id)
+            .execution_options(populate_existing=True)
+        )
+        if lock:
+            stmt = stmt.with_for_update()
+        row = (await self.db.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(404, "Memory not found")
+        return row
+
+    @staticmethod
+    def _response(row: MemoryItemModel) -> MemoryItemResponse:
+        try:
+            return MemoryItemResponse.model_validate(
+                {key: getattr(row, key) for key in MemoryItemResponse.model_fields}
+            )
+        except ValidationError:
+            # Historical malformed records must not be guessed, returned raw or leaked in errors.
+            raise HTTPException(503, "Stored memory is unavailable") from None
+
+    async def get(self, user_id: str, memory_id: UUID) -> MemoryItemResponse:
+        return self._response(await self._find(user_id, memory_id))
+
+    @staticmethod
+    def _cursor_signature(user_id: str, destination_id: str | None, encoded: str) -> str:
+        secret = get_settings().access_secret
+        if not secret:
+            raise HTTPException(503, "Pagination service is unavailable")
+        message = json.dumps(["memory", user_id, destination_id, encoded], separators=(",", ":"))
+        return hmac.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
+
+    def _encode_cursor(self, user_id: str, destination_id: str | None, row: MemoryItemModel) -> str:
+        raw = json.dumps([row.created_at.isoformat(), str(row.memory_id)]).encode()
+        encoded = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        return f"{encoded}.{self._cursor_signature(user_id, destination_id, encoded)}"
+
+    def _decode_cursor(
+        self, user_id: str, destination_id: str | None, cursor: str
+    ) -> tuple[datetime, UUID]:
+        try:
+            if not cursor.isascii() or len(cursor) > 512:
+                raise ValueError
+            encoded, signature = cursor.split(".")
+            expected = self._cursor_signature(user_id, destination_id, encoded)
+            if not hmac.compare_digest(signature, expected):
+                raise ValueError
+            stamp, memory_id = json.loads(
+                base64.b64decode(encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True)
+            )
+            timestamp = datetime.fromisoformat(stamp)
+            if timestamp.tzinfo is None:
+                raise ValueError
+            return timestamp, UUID(memory_id)
+        except (ValueError, TypeError, binascii.Error, UnicodeError):
+            raise HTTPException(422, "Invalid pagination cursor") from None
+
+    async def list_memories(
+        self,
+        user_id: str,
+        *,
+        destination_id: str | None = None,
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> MemoryPageResponse:
+        self._destination(destination_id)
+        stmt = select(MemoryItemModel).where(*self._owned(user_id, self._clock()))
+        if destination_id is not None:
+            stmt = stmt.where(
+                or_(
+                    MemoryItemModel.scope == "global",
+                    and_(
+                        MemoryItemModel.scope == "destination",
+                        MemoryItemModel.destination_id == destination_id,
+                    ),
+                )
+            )
+        if cursor is not None:
+            timestamp, memory_id = self._decode_cursor(user_id, destination_id, cursor)
+            stmt = stmt.where(
+                or_(
+                    MemoryItemModel.created_at < timestamp,
+                    and_(
+                        MemoryItemModel.created_at == timestamp,
+                        MemoryItemModel.memory_id > memory_id,
+                    ),
+                )
+            )
+        rows = list(
+            (
+                await self.db.scalars(
+                    stmt.order_by(
+                        MemoryItemModel.created_at.desc(), MemoryItemModel.memory_id.asc()
+                    ).limit(limit + 1)
+                )
+            ).all()
+        )
+        page = rows[:limit]
+        has_more = len(rows) > limit
+        return MemoryPageResponse(
+            items=tuple(self._response(row) for row in page),
+            has_more=has_more,
+            next_cursor=self._encode_cursor(user_id, destination_id, page[-1])
+            if has_more
+            else None,
+        )
+
+    async def _lock_owner(self, user_id: str) -> None:
+        digest = hashlib.sha256(f"memory:{user_id}".encode()).digest()
+        await self.db.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": int.from_bytes(digest[:8], "big", signed=True)},
+        )
+
+    async def _siblings(self, user_id: str, body: CreateMemoryRequest) -> list[MemoryItemModel]:
+        return list(
+            (
+                await self.db.scalars(
+                    select(MemoryItemModel).where(
+                        *self._owned(user_id, self._clock()),
+                        MemoryItemModel.scope == body.scope,
+                        MemoryItemModel.destination_id == body.destination_id,
+                        MemoryItemModel.kind == body.kind,
+                    )
+                )
+            ).all()
+        )
+
+    @staticmethod
+    def _conflicts(body: CreateMemoryRequest, row: MemoryItemModel) -> bool:
+        new = _normalized(body.value.model_dump(mode="json", exclude_none=True))
+        old = _normalized(row.value)
+        if new == old:
+            return False
+        if body.kind in ("pace", "mobility"):
+            return True
+        if body.kind == "food_preference":
+            return new.get("cuisine_or_dish") == old.get("cuisine_or_dish")
+        if body.kind == "dietary_allergy":
+            return new.get("item") == old.get("item")
+        if body.kind == "visited_poi":
+            return new.get("poi_id") == old.get("poi_id")
+        return False
+
+    @staticmethod
+    def _apply(row: MemoryItemModel, body: CreateMemoryRequest, now: datetime) -> None:
+        for name in ("kind", "scope", "destination_id", "sensitivity", "source"):
+            setattr(row, name, getattr(body, name))
+        row.value = body.value.model_dump(mode="json", exclude_none=True)
+        row.updated_at = max(now, row.updated_at + timedelta(microseconds=1))
+        sensitive = body.sensitivity == "sensitive"
+        row.consent_at = row.updated_at if sensitive else None
+        row.expires_at = row.updated_at + timedelta(
+            days=(SENSITIVE_MEMORY_RETENTION_DAYS if sensitive else NORMAL_MEMORY_RETENTION_DAYS)
+        )
+
+    @staticmethod
+    def _request_key(
+        user_id: str, operation: str, key: str, body: CreateMemoryRequest
+    ) -> tuple[str, str]:
+        fingerprint = hashlib.sha256(json.dumps([user_id, operation, key]).encode()).hexdigest()
+        digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
+        return fingerprint, digest
+
+    async def _replay(
+        self, user_id: str, fingerprint: str, digest: str
+    ) -> MemoryItemResponse | None:
+        receipt = self._receipts.get(fingerprint)
+        if receipt is None:
+            return None
+        if receipt.digest != digest:
+            raise HTTPException(409, "Idempotency key was used for another request")
+        row = await self._find(user_id, receipt.memory_id)
+        if row.updated_at != receipt.updated_at:
+            raise HTTPException(409, "Memory has changed; load the latest version")
+        return self._response(row)
+
+    async def create(
+        self, user_id: str, body: CreateMemoryRequest, idempotency_key: str
+    ) -> MemoryItemResponse:
+        self._validate_input(body)
+        fingerprint, digest = self._request_key(user_id, "create", idempotency_key, body)
+        try:
+            await self._lock_owner(user_id)
+            replay = await self._replay(user_id, fingerprint, digest)
+            if replay is not None:
+                await self.db.commit()
+                return replay
+            siblings = await self._siblings(user_id, body)
+            expected_value = _normalized(body.value.model_dump(mode="json", exclude_none=True))
+            duplicate = next(
+                (row for row in siblings if _normalized(row.value) == expected_value), None
+            )
+            if (
+                duplicate is not None
+                and duplicate.sensitivity == "sensitive"
+                and body.sensitivity != "sensitive"
+            ):
+                raise HTTPException(422, "Sensitive memory cannot be downgraded")
+            if any(self._conflicts(body, row) for row in siblings):
+                raise HTTPException(
+                    409, "Conflicting memory exists; review and explicitly update it"
+                )
+            now = self._clock()
+            row = duplicate or MemoryItemModel(
+                memory_id=uuid5(NAMESPACE_URL, f"memory:{fingerprint}"),
+                user_id=user_id,
+                created_at=now,
+                updated_at=now - timedelta(microseconds=1),
+            )
+            # A repeated create remains safe after worker restart while the item is unchanged.
+            same = (
+                duplicate is not None
+                and duplicate.memory_id == uuid5(NAMESPACE_URL, f"memory:{fingerprint}")
+                and duplicate.source == body.source
+                and duplicate.sensitivity == body.sensitivity
+            )
+            if not same:
+                self._apply(row, body, now)
+            if duplicate is None:
+                self.db.add(row)
+            await self.db.flush()
+            response = self._response(row)
+            await self.db.commit()
+            self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
+            return response
+        except IntegrityError:
+            await self.db.rollback()
+            raise HTTPException(409, "Memory write conflicts with current data") from None
+        except Exception:
+            await self.db.rollback()
+            raise
+
+    async def update(
+        self, user_id: str, memory_id: UUID, body: UpdateMemoryRequest, idempotency_key: str
+    ) -> MemoryItemResponse:
+        self._validate_input(body)
+        fingerprint, digest = self._request_key(
+            user_id, f"update:{memory_id}", idempotency_key, body
+        )
+        try:
+            await self._lock_owner(user_id)
+            replay = await self._replay(user_id, fingerprint, digest)
+            if replay is not None:
+                await self.db.commit()
+                return replay
+            row = await self._find(user_id, memory_id, lock=True)
+            if row.updated_at != body.expected_updated_at:
+                raise HTTPException(409, "Memory has changed; load the latest version")
+            if row.sensitivity == "sensitive" and body.sensitivity != "sensitive":
+                raise HTTPException(422, "Sensitive memory cannot be downgraded")
+            if any(
+                other.memory_id != memory_id
+                and (
+                    _normalized(other.value)
+                    == _normalized(body.value.model_dump(mode="json", exclude_none=True))
+                    or self._conflicts(body, other)
+                )
+                for other in await self._siblings(user_id, body)
+            ):
+                raise HTTPException(409, "Another matching or conflicting memory already exists")
+            self._apply(row, body, self._clock())
+            await self.db.flush()
+            response = self._response(row)
+            await self.db.commit()
+            self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
+            return response
+        except IntegrityError:
+            await self.db.rollback()
+            raise HTTPException(409, "Memory write conflicts with current data") from None
+        except Exception:
+            await self.db.rollback()
+            raise
+
+    async def delete(self, user_id: str, memory_id: UUID) -> None:
+        try:
+            await self._lock_owner(user_id)
+            row = await self._find(user_id, memory_id, lock=True)
+            await self.db.delete(row)
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise

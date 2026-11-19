@@ -366,6 +366,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Memories */
+        get: operations["list_memories_api_memory_get"];
+        put?: never;
+        /** Create Memory */
+        post: operations["create_memory_api_memory_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory */
+        get: operations["get_memory_api_memory__memory_id__get"];
+        /** Update Memory */
+        put: operations["update_memory_api_memory__memory_id__put"];
+        post?: never;
+        /** Delete Memory */
+        delete: operations["delete_memory_api_memory__memory_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moderation/reports": {
         parameters: {
             query?: never;
@@ -1412,6 +1449,39 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /**
+         * CreateMemoryRequest
+         * @description An explicit user save action; the server verifies provenance and sets timestamps.
+         */
+        CreateMemoryRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
         /** CreateMessageRequest */
         CreateMessageRequest: {
             /** Content */
@@ -1829,6 +1899,17 @@ export interface components {
             destination_id: string;
             weather: components["schemas"]["DayWeatherDTO"];
         };
+        /** DietaryAllergyMemoryValue */
+        DietaryAllergyMemoryValue: {
+            /** Item */
+            item: string;
+            /** Label Vi */
+            label_vi: string;
+            /** Note */
+            note?: string | null;
+            /** Severity */
+            severity?: ("low" | "medium" | "high") | null;
+        };
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Detail */
@@ -1840,6 +1921,23 @@ export interface components {
              * Format: date-time
              */
             timestamp: string;
+        };
+        /** FoodPreferenceMemoryValue */
+        FoodPreferenceMemoryValue: {
+            /** Cuisine Or Dish */
+            cuisine_or_dish: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Preference
+             * @enum {string}
+             */
+            preference: "like" | "dislike";
+        };
+        /** GeneralNoteMemoryValue */
+        GeneralNoteMemoryValue: {
+            /** Note */
+            note: string;
         };
         /** GuideEntryDetail */
         GuideEntryDetail: {
@@ -2199,6 +2297,68 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** MemoryItemResponse */
+        MemoryItemResponse: {
+            /** Consent At */
+            consent_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
+        /** MemoryPageResponse */
+        MemoryPageResponse: {
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["MemoryItemResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** MessagePageResponse */
         MessagePageResponse: {
             /**
@@ -2245,6 +2405,18 @@ export interface components {
             role: "user" | "assistant" | "system" | "tool";
             /** Run Id */
             run_id?: string | null;
+        };
+        /**
+         * MobilityMemoryValue
+         * @description Personal accessibility/health notes require sensitive-storage consent.
+         */
+        MobilityMemoryValue: {
+            /** Max Walking Km Per Day */
+            max_walking_km_per_day?: number | null;
+            /** Note */
+            note: string;
+            /** Requires Step Free Access */
+            requires_step_free_access?: boolean | null;
         };
         /** ModerateReviewRequest */
         ModerateReviewRequest: {
@@ -2400,6 +2572,16 @@ export interface components {
             status: "pending" | "approved" | "rejected" | "withdrawn";
             /** Submitted By User Id */
             submitted_by_user_id: string;
+        };
+        /** PaceMemoryValue */
+        PaceMemoryValue: {
+            /** Max Walking Km Per Day */
+            max_walking_km_per_day?: number | null;
+            /**
+             * Preferred Pace
+             * @enum {string}
+             */
+            preferred_pace: "relaxed" | "moderate" | "packed";
         };
         /** PatchItineraryResponse */
         PatchItineraryResponse: {
@@ -3104,6 +3286,44 @@ export interface components {
             /** Slot Id */
             slot_id: string;
         };
+        /**
+         * UpdateMemoryRequest
+         * @description Full replacement, guarded by the last server-issued updated_at timestamp.
+         */
+        UpdateMemoryRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Expected Updated At
+             * Format: date-time
+             */
+            expected_updated_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
         /** UpdatePlaceReviewRequest */
         UpdatePlaceReviewRequest: {
             /** Body */
@@ -3255,6 +3475,18 @@ export interface components {
             slot_ref?: string | null;
             /** Suggestion */
             suggestion?: string | null;
+        };
+        /** VisitedPoiMemoryValue */
+        VisitedPoiMemoryValue: {
+            /** City Name */
+            city_name?: string | null;
+            /** Poi Id */
+            poi_id: string;
+            /**
+             * Visited Date
+             * Format: date
+             */
+            visited_date: string;
         };
     };
     responses: never;
@@ -4813,6 +5045,351 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_memories_api_memory_get: {
+        parameters: {
+            query?: {
+                destination_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_memory_api_memory_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_memory_api_memory__memory_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_memory_api_memory__memory_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_memory_api_memory__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Service Unavailable */
