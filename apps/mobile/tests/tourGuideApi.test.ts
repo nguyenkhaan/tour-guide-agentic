@@ -1,6 +1,16 @@
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 
 describe("TourGuideApi auth requests", () => {
+  it("forwards trip-only constraint IDs for synchronous and background planning", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(JSON.stringify({ trip_id: "synthetic-trip" }), { status: 200, headers: { "content-type": "application/json" } }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const ids = ["00000000-0000-4000-8000-000000000002"];
+    await api.createItinerary("synthetic-trip", 2, undefined, ids);
+    await api.startItineraryRun("synthetic-trip", 2, ids);
+    for (const [request] of fetchSpy.mock.calls) {
+      await expect((request as Request).json()).resolves.toEqual({ expected_version: 2, session_constraint_ids: ids });
+    }
+  });
   it("only acknowledges high findings when the caller explicitly requests it", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(
       JSON.stringify({ trip_id: "synthetic-trip" }),

@@ -227,6 +227,21 @@
         "title": "AgentSessionResponse",
         "type": "object"
       },
+      "ApplyMemoryProposalToTripRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "ApplyMemoryProposalToTripRequest",
+        "type": "object"
+      },
       "ApprovalResponse": {
         "additionalProperties": false,
         "description": "The approval_id is the short-lived single-use token; it is only issued\nafter this explicit request from the authenticated owner.",
@@ -1036,6 +1051,15 @@
             "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
+          },
+          "session_constraint_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Session Constraint Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -3967,6 +3991,18 @@
         "additionalProperties": false,
         "description": "Pending, server-bound suggestion; never an active or persisted memory item.",
         "properties": {
+          "available_actions": {
+            "items": {
+              "enum": [
+                "save",
+                "trip_only",
+                "discard"
+              ],
+              "type": "string"
+            },
+            "title": "Available Actions",
+            "type": "array"
+          },
           "confirmation_expires_at": {
             "format": "date-time",
             "title": "Confirmation Expires At",
@@ -4923,6 +4959,7 @@
             "enum": [
               "trip",
               "memory",
+              "session",
               "unset"
             ],
             "title": "Pace Source",
@@ -4932,6 +4969,12 @@
             "default": false,
             "title": "Requires Preference Confirmation",
             "type": "boolean"
+          },
+          "session_constraint_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Session Constraint Count",
+            "type": "integer"
           }
         },
         "title": "PlannerMemoryContext",
@@ -5183,6 +5226,15 @@
             },
             "maxItems": 8,
             "title": "Preferences",
+            "type": "array"
+          },
+          "session_constraint_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Session Constraint Ids",
             "type": "array"
           },
           "target_days": {
@@ -6090,6 +6142,48 @@
           "items"
         ],
         "title": "TripListResponse",
+        "type": "object"
+      },
+      "TripOnlyMemoryResponse": {
+        "additionalProperties": false,
+        "description": "RAM-only decision receipt; never contains private content or a storage consent.",
+        "properties": {
+          "constraint_id": {
+            "format": "uuid",
+            "title": "Constraint Id",
+            "type": "string"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "storage": {
+            "const": "session_only",
+            "default": "session_only",
+            "title": "Storage",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "constraint_id",
+          "trip_id",
+          "destination_id",
+          "expires_at"
+        ],
+        "title": "TripOnlyMemoryResponse",
         "type": "object"
       },
       "TripProfile": {
@@ -10296,6 +10390,104 @@
           }
         ],
         "summary": "Get Memory Proposal",
+        "tags": [
+          "memory-proposals"
+        ]
+      }
+    },
+    "/api/memory/proposals/{proposal_id}/apply-to-trip": {
+      "post": {
+        "operationId": "apply_memory_to_trip_api_memory_proposals__proposal_id__apply_to_trip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyMemoryProposalToTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOnlyMemoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Memory To Trip",
         "tags": [
           "memory-proposals"
         ]

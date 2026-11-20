@@ -1,6 +1,7 @@
 """Authentication guard: validates the stateless Bearer access JWT."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -19,6 +20,7 @@ class AuthenticatedUser:
     user_id: str
     role: str
     jti: str
+    expires_at: datetime | None = None
 
 
 def auth_middleware(request: Request, credentials: BearerCredentials) -> AuthenticatedUser:
@@ -37,7 +39,9 @@ def auth_middleware(request: Request, credentials: BearerCredentials) -> Authent
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
         )
-    user = AuthenticatedUser(user_id=claims.user_id, role=claims.role, jti=claims.jti)
+    user = AuthenticatedUser(
+        user_id=claims.user_id, role=claims.role, jti=claims.jti, expires_at=claims.expires_at
+    )
     request.state.user_id = user.user_id
     return user
 

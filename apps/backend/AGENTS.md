@@ -38,7 +38,7 @@ apps/backend/
 │       ├── tools/               # read-only POI, hours, restrictions, weather and routing tools; shared HTTP client, registry
 │       ├── skills/              # skill registry (allowlist + checker) and runner
 │       ├── trace/               # trace events, payload allowlist, recorder, database sink
-│       └── memory/              # placeholder boundary for UC-07 read-only memory
+│       └── memory/              # UC-07 snapshots and private planning policy; trip-only data stays in RAM
 └── tests/                       # unit tests (offline); tests/integration/ needs TEST_DATABASE_URL
 ```
 

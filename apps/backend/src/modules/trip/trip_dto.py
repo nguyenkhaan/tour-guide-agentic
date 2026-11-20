@@ -152,6 +152,7 @@ class ReplanItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
     expected_version: int = Field(ge=1, strict=True)
+    session_constraint_ids: tuple[UUID, ...] = Field(default_factory=tuple, max_length=20)
     instruction: str | None = Field(default=None, max_length=1000)
     preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
     target_days: tuple[TargetDayInt, ...] = Field(default_factory=tuple, max_length=5)
@@ -185,6 +186,7 @@ class ReplanItineraryRequest(BaseModel):
             and not self.target_days
             and not self.must_include_poi_ids
             and not self.must_exclude_poi_ids
+            and not self.session_constraint_ids
         ):
             raise ValueError("At least one replan constraint or instruction is required")
         if set(self.must_include_poi_ids) & set(self.must_exclude_poi_ids):

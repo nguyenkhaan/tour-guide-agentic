@@ -7,11 +7,13 @@ from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.memory_proposal.memory_proposal_dependency import get_memory_proposal_service
 from src.modules.memory_proposal.memory_proposal_dto import (
+    ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
     CreateMemoryProposalRequest,
     MemoryItemResponse,
     MemoryProposalResponse,
     MemoryProposalResultResponse,
+    TripOnlyMemoryResponse,
 )
 from src.modules.memory_proposal.memory_proposal_service import MemoryProposalService
 
@@ -26,7 +28,9 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 async def propose_memory(
     body: CreateMemoryProposalRequest, current_user: CurrentUser, service: Service
 ) -> MemoryProposalResultResponse:
-    return await service.propose(current_user.user_id, current_user.jti, body)
+    return await service.propose(
+        current_user.user_id, current_user.jti, body, session_expires_at=current_user.expires_at
+    )
 
 
 @router.get("/{proposal_id}", response_model=MemoryProposalResponse, responses=ERROR_RESPONSES)
@@ -57,3 +61,21 @@ async def confirm_memory_proposal(
     service: Service,
 ) -> MemoryItemResponse:
     return await service.confirm(current_user.user_id, current_user.jti, proposal_id, body)
+
+
+@router.post(
+    "/{proposal_id}/apply-to-trip", response_model=TripOnlyMemoryResponse, responses=ERROR_RESPONSES
+)
+async def apply_memory_to_trip(
+    proposal_id: UUID,
+    body: ApplyMemoryProposalToTripRequest,
+    current_user: CurrentUser,
+    service: Service,
+) -> TripOnlyMemoryResponse:
+    return await service.apply_to_trip(
+        current_user.user_id,
+        current_user.jti,
+        proposal_id,
+        body,
+        session_expires_at=current_user.expires_at,
+    )

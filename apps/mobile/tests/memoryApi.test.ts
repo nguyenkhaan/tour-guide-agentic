@@ -13,6 +13,17 @@ const item: MemoryItem = {
 
 afterEach(() => jest.restoreAllMocks());
 
+it("applies a proposal only to the current trip without sending storage consent or private content", async () => {
+  const receipt = { constraint_id: "00000000-0000-4000-8000-000000000002", trip_id: "00000000-0000-4000-8000-000000000003", destination_id: "da-lat", expires_at: "2026-11-20T00:15:00Z", storage: "session_only" };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(JSON.stringify(receipt), { status: 200, headers: { "content-type": "application/json" } }));
+  const api = createMemoryApi({ baseUrl: "http://127.0.0.1:4000" });
+  await expect(api.applyMemoryToTrip(receipt.constraint_id, { expected_version: 2 })).resolves.toEqual(receipt);
+  const request = fetchSpy.mock.calls[0][0] as Request;
+  expect(request.url).toContain(`/api/memory/proposals/${receipt.constraint_id}/apply-to-trip`);
+  await expect(request.json()).resolves.toEqual({ expected_version: 2 });
+  expect(request.headers.get("Idempotency-Key")).toBeNull();
+});
+
 it("proposes, fetches, confirms and declines through generated contracts without manual write keys", async () => {
   const proposal: MemoryProposal = {
     kind: item.kind, scope: item.scope, sensitivity: item.sensitivity, value: item.value,

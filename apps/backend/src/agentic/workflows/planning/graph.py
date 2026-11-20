@@ -1,7 +1,9 @@
 # Biên dịch planner graph load_skill → gather_facts → draft → enrich → validate, sửa tối đa bốn vòng.
+import asyncio
 import inspect
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from time import perf_counter
 from typing import Any
@@ -155,7 +157,15 @@ class PlannerAgent:
                         "skill_version": facts.skill_version,
                     }
                 )
-            state = await self._graph.ainvoke(initial_state)
+            deadline = user_preferences.session_expires_at if user_preferences else None
+            remaining = (deadline - datetime.now(UTC)).total_seconds() if deadline else None
+            try:
+                async with asyncio.timeout(remaining):
+                    state = await self._graph.ainvoke(initial_state)
+            except TimeoutError:
+                if deadline is None:
+                    raise
+                raise ToolError("conflict", "session_constraints") from None
         finally:
             planning_memory_policy.reset(memory_token)
             _progress_callback_var.reset(token)
@@ -204,7 +214,12 @@ def build_planner_agent(
             if stage is not None:
                 await _emit_progress(stage, running_round, "running", dest_id)
             try:
+                policy = planning_memory_policy.get()
+                if policy is not None:
+                    policy.ensure_session_active()
                 result = await operation(state)
+                if policy is not None:
+                    policy.ensure_session_active()
             except ToolError as error:
                 if stage is not None:
                     await _emit_progress(stage, running_round, "failed", dest_id)

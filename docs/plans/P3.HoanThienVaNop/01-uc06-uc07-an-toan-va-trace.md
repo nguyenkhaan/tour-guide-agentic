@@ -71,7 +71,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Tạo migration `memory_items` gồm owner, `scope`, `destination_id?`, source, sensitivity, consent và expiry.
 - [x] Hoàn thiện `MemoryItemModel`; memory service nhận `AsyncSession` từ endpoint và truy vấn trực tiếp, không trả model ra response.
 - [x] Chỉ ghi điều người dùng nói hoặc xác nhận; không ghi suy luận của model thành sự thật.
-- [ ] Với allergy/health, yêu cầu consent riêng; nếu từ chối chỉ dùng trong phiên. Đã có cổng consent; chưa nối ràng buộc tạm trong phiên vào planner khi từ chối lưu.
+- [x] Với allergy/health, yêu cầu consent riêng; nếu từ chối chỉ dùng trong phiên. Có lựa chọn `apply-to-trip`, ID ràng buộc tạm cho planner, kiểm owner/JWT/trip/profile/expiry và không ghi memory/state/trace riêng tư.
 - [x] Đặt retention 90 ngày cho memory thường và 30 ngày cho memory nhạy cảm có consent.
 - [x] Không lưu tọa độ chính xác; nếu cần chỉ lưu tên thành phố khi người dùng đồng ý.
 - [x] Cho đọc, sửa, xóa từng mục và xử lý sở thích mâu thuẫn bằng hỏi lại.

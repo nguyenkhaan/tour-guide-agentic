@@ -12,6 +12,8 @@ export type CreateMemoryProposal = components["schemas"]["CreateMemoryProposalRe
 export type MemoryProposal = components["schemas"]["MemoryProposalResponse"];
 export type MemoryProposalResult = components["schemas"]["MemoryProposalResultResponse"];
 export type ConfirmMemoryProposal = components["schemas"]["ConfirmMemoryProposalRequest"];
+export type ApplyMemoryToTrip = components["schemas"]["ApplyMemoryProposalToTripRequest"];
+export type TripOnlyMemory = components["schemas"]["TripOnlyMemoryResponse"];
 
 export function createMemoryApi(options: HttpClientOptions = {}) {
   const transport = createConfiguredFetch(options);
@@ -30,6 +32,11 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
     },
     async confirmMemoryProposal(proposalId: string, body: ConfirmMemoryProposal = { consent_to_sensitive_storage: false }): Promise<MemoryItem> {
       const result = await client.POST("/api/memory/proposals/{proposal_id}/confirm", { params: { path: { proposal_id: proposalId } }, body });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async applyMemoryToTrip(proposalId: string, body: ApplyMemoryToTrip): Promise<TripOnlyMemory> {
+      const result = await client.POST("/api/memory/proposals/{proposal_id}/apply-to-trip", { params: { path: { proposal_id: proposalId } }, body });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },

@@ -4,11 +4,13 @@ import math
 import unicodedata
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Literal, cast
 from uuid import UUID
 
 from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
 from src.agentic.tools.search_poi.contract import PoiSummary
+from src.agentic.tools.shared.contract import ToolError
 from src.api.dtos.itinerary import ItineraryDTO, PlannerMemoryContext, ValidationResult, Violation
 from src.api.dtos.trip_profile import TripPace, TripProfile
 from src.services.itinerary_validator import PACE_MAX_ACTIVITY_MINUTES, PACE_MAX_WALKING_METERS
@@ -42,12 +44,14 @@ class PlannerMemoryPolicy:
     _walking_cap_m: float | None = None
     _unverified: bool = False
     _needs_confirmation: bool = False
+    _session_ids: set[UUID] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         self.load_preferences(self.snapshot)
 
     def load_preferences(self, snapshot: UserPreferenceSnapshot | None) -> None:
         self.snapshot = snapshot
+        self.ensure_session_active()
         self._applied.clear()
         self._excluded.clear()
         self._deprioritized.clear()
@@ -56,10 +60,17 @@ class PlannerMemoryPolicy:
         self.effective_profile = self.profile
         self._items = tuple(
             item
-            for item in (self.snapshot.active_memories if self.snapshot else ())
+            for item in (
+                (*self.snapshot.active_memories, *self.snapshot.trip_only_constraints)
+                if self.snapshot
+                else ()
+            )
             if (item.scope == "global" and item.destination_id is None)
             or (item.scope == "destination" and item.destination_id == self.profile.destination_id)
         )
+        self._session_ids = {
+            item.memory_id for item in (snapshot.trip_only_constraints if snapshot else ())
+        }
         pace_items = [
             item
             for item in self._items
@@ -68,10 +79,11 @@ class PlannerMemoryPolicy:
             and item.value.get("preferred_pace") in ("relaxed", "moderate", "packed")
         ]
         scoped = [item for item in pace_items if item.scope == "destination"]
-        selected = scoped or pace_items
+        session_pace = [item for item in pace_items if item.memory_id in self._session_ids]
+        selected = session_pace or scoped or pace_items
         values = {item.value["preferred_pace"] for item in selected}
         self._needs_confirmation = len(values) > 1
-        source: Literal["trip", "memory", "unset"] = (
+        source: Literal["trip", "memory", "session", "unset"] = (
             "trip" if self.profile.pace is not None else "unset"
         )
         if len(values) == 1:
@@ -79,7 +91,7 @@ class PlannerMemoryPolicy:
             if self.profile.pace is None:
                 self.effective_profile = self.profile.model_copy(update={"pace": remembered})
                 self._applied.update(item.memory_id for item in selected)
-                source = "memory"
+                source = "session" if session_pace else "memory"
             elif self.profile.pace != remembered:
                 self._needs_confirmation = True
             else:
@@ -121,13 +133,24 @@ class PlannerMemoryPolicy:
     def _refresh_summary(self) -> None:
         self.summary = self.summary.model_copy(
             update={
-                "applied_memory_count": len(self._applied),
+                "applied_memory_count": len(self._applied - self._session_ids),
+                "session_constraint_count": len(self._session_ids),
                 "excluded_candidate_count": len(self._excluded),
                 "deprioritized_candidate_count": len(self._deprioritized),
                 "requires_preference_confirmation": self._needs_confirmation,
                 "has_unverified_constraints": self._unverified,
             }
         )
+
+    def ensure_session_active(self) -> None:
+        snapshot = self.snapshot
+        if snapshot and snapshot.trip_only_constraints:
+            if (
+                not snapshot.session_is_active()
+                or snapshot.session_expires_at is None
+                or snapshot.session_expires_at <= datetime.now(UTC)
+            ):
+                raise ToolError("conflict", "session_constraints")
 
     def rank_candidates(
         self,

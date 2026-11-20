@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import threading
 from collections.abc import Callable
@@ -16,7 +17,9 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
 from src.api.dtos.memory import (
+    ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
     CreateMemoryProposalRequest,
     CreateMemoryRequest,
@@ -24,8 +27,10 @@ from src.api.dtos.memory import (
     MemoryItemResponse,
     MemoryProposalResponse,
     MemoryProposalResultResponse,
+    TripOnlyMemoryResponse,
     UpdateMemoryRequest,
 )
+from src.api.dtos.trip_profile import TripProfile
 from src.models.trip_states import TripStateModel
 from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
 
@@ -174,10 +179,18 @@ class _Pending:
     trip_id: UUID | None
     trip_version: int | None
     trip_destination: str | None
-    state: Literal["pending", "saving", "confirmed"] = "pending"
+    state: Literal["pending", "saving", "confirmed", "trip_only"] = "pending"
     confirm_digest: str | None = None
     memory_id: UUID | None = None
     updated_at: datetime | None = None
+    constraint: UserPreferenceMemoryItem | None = None
+    profile_digest: str | None = None
+
+
+def trip_profile_digest(profile: TripProfile) -> str:
+    return hashlib.sha256(
+        json.dumps(profile.model_dump(mode="json"), sort_keys=True).encode()
+    ).hexdigest()
 
 
 class MemoryProposalStore:
@@ -248,6 +261,10 @@ class MemoryProposalStore:
                 raise HTTPException(404, "Memory proposal not found")
             if entry.state == "saving":
                 raise HTTPException(409, "Memory proposal confirmation is already running")
+            if entry.state == "trip_only":
+                raise HTTPException(
+                    409, "Trip-only decision cannot be changed into storage consent"
+                )
             if entry.state == "confirmed":
                 if digest != entry.confirm_digest:
                     raise HTTPException(409, "Memory proposal was confirmed with another decision")
@@ -279,9 +296,121 @@ class MemoryProposalStore:
             entry = self._items.get(proposal_id)
             if entry is None or entry.owner != owner or entry.session != session:
                 raise HTTPException(404, "Memory proposal not found")
-            if entry.state != "pending":
+            if entry.state not in ("pending", "trip_only"):
                 raise HTTPException(409, "Memory proposal is already being confirmed or consumed")
             del self._items[proposal_id]
+
+    def apply_to_trip(
+        self,
+        proposal_id: UUID,
+        owner: str,
+        session: str,
+        profile: TripProfile,
+        now: datetime,
+        session_expires_at: datetime | None = None,
+    ) -> TripOnlyMemoryResponse:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            if entry is None or entry.owner != owner or entry.session != session:
+                raise HTTPException(404, "Memory proposal not found")
+            if entry.trip_id is None or entry.trip_destination is None:
+                raise HTTPException(422, "Trip-only use requires a trip-bound proposal")
+            if entry.state not in ("pending", "trip_only"):
+                raise HTTPException(409, "Memory proposal already has another decision")
+            digest = trip_profile_digest(profile)
+            if entry.state == "trip_only" and entry.profile_digest != digest:
+                raise HTTPException(409, "Trip profile changed; request a new proposal")
+            if entry.state == "pending":
+                assert entry.proposal is not None
+                content = entry.proposal
+                entry.constraint = UserPreferenceMemoryItem(
+                    memory_id=proposal_id,
+                    kind=content.kind,
+                    scope="destination",
+                    destination_id=entry.trip_destination,
+                    sensitivity=content.sensitivity,
+                    value=content.value.model_dump(mode="json"),
+                    source="Explicit trip-only confirmation",
+                )
+                entry.profile_digest = digest
+                entry.state = "trip_only"
+                entry.proposal, entry.dependencies = None, ()
+            if session_expires_at is not None:
+                entry.expires_at = min(entry.expires_at, session_expires_at)
+            if entry.expires_at <= now:
+                del self._items[proposal_id]
+                raise HTTPException(404, "Memory proposal context has expired")
+            self._wake.set()
+            return TripOnlyMemoryResponse(
+                constraint_id=proposal_id,
+                trip_id=entry.trip_id,
+                destination_id=entry.trip_destination,
+                expires_at=entry.expires_at,
+            )
+
+    def resolve_constraints(
+        self,
+        owner: str,
+        jti: str,
+        trip_id: UUID,
+        profile: TripProfile,
+        ids: tuple[UUID, ...],
+        snapshot: UserPreferenceSnapshot,
+    ) -> UserPreferenceSnapshot:
+        session = hashlib.sha256(jti.encode()).hexdigest()
+        digest = trip_profile_digest(profile)
+        ids = tuple(dict.fromkeys(ids))
+
+        def valid_entries(now: datetime) -> list[_Pending]:
+            self._prune(now)
+            entries: list[_Pending] = []
+            for key in ids:
+                entry = self._items.get(key)
+                if (
+                    entry is None
+                    or entry.owner != owner
+                    or entry.session != session
+                    or entry.state != "trip_only"
+                    or entry.trip_id != trip_id
+                    or entry.trip_destination != profile.destination_id
+                ):
+                    raise HTTPException(404, "Trip-only constraint not found or expired")
+                if entry.profile_digest != digest:
+                    raise HTTPException(409, "Trip profile changed; request a new proposal")
+                entries.append(entry)
+            return entries
+
+        with self._lock:
+            entries = valid_entries(datetime.now(UTC))
+            result = snapshot.model_copy(
+                update={
+                    "trip_only_constraints": tuple(
+                        entry.constraint for entry in entries if entry.constraint is not None
+                    ),
+                    "session_expires_at": min(entry.expires_at for entry in entries),
+                }
+            )
+
+        def is_active() -> bool:
+            with self._lock:
+                try:
+                    valid_entries(datetime.now(UTC))
+                    return True
+                except HTTPException:
+                    return False
+
+        result.bind_session_check(is_active)
+        return result
+
+    def session_deadline(
+        self, owner: str, jti: str, trip_id: UUID, ids: tuple[UUID, ...]
+    ) -> datetime:
+        session = hashlib.sha256(jti.encode()).hexdigest()
+        entries = [self.read(key, owner, session, datetime.now(UTC)) for key in ids]
+        if any(entry.state != "trip_only" or entry.trip_id != trip_id for entry in entries):
+            raise HTTPException(404, "Trip-only constraint not found or expired")
+        return min(entry.expires_at for entry in entries)
 
 
 PENDING_MEMORY_PROPOSALS = MemoryProposalStore(auto_cleanup=True)
@@ -323,7 +452,12 @@ class MemoryProposalService:
         return row
 
     async def propose(
-        self, owner: str, jti: str, body: CreateMemoryProposalRequest
+        self,
+        owner: str,
+        jti: str,
+        body: CreateMemoryProposalRequest,
+        *,
+        session_expires_at: datetime | None = None,
     ) -> MemoryProposalResultResponse:
         entries: list[_Pending] = []
         now = self.clock()
@@ -350,6 +484,8 @@ class MemoryProposalService:
                     [now + PROPOSAL_TTL, *(item.expires_at for item in related)]
                     + ([trip.expires_at] if trip is not None else [])
                 )
+                if session_expires_at is not None:
+                    deadline = min(deadline, session_expires_at)
                 proposal = MemoryProposalResponse(
                     **content.model_dump(),
                     proposal_id=uuid4(),
@@ -362,6 +498,9 @@ class MemoryProposalService:
                     conflicting_memories=conflicts,
                     trip_id=trip.trip_id if trip else None,
                     trip_version=trip.version if trip else None,
+                    available_actions=("save", "trip_only", "discard")
+                    if trip
+                    else ("save", "discard"),
                 )
                 entries.append(
                     _Pending(
@@ -389,7 +528,7 @@ class MemoryProposalService:
         return MemoryProposalResultResponse(
             status="proposed",
             proposals=tuple(entry.proposal for entry in entries if entry.proposal is not None),
-            message="Chỉ lưu các đề xuất bạn xác nhận; bạn có thể từ chối từng mục.",
+            message="Chọn lưu cho lần sau, chỉ áp dụng cho chuyến này (nếu có trip) hoặc bỏ thông tin.",
         )
 
     async def _check_bindings(
@@ -418,6 +557,37 @@ class MemoryProposalService:
 
     def decline(self, owner: str, jti: str, proposal_id: UUID) -> None:
         self.store.discard(proposal_id, owner, self._session(jti), self.clock())
+
+    async def apply_to_trip(
+        self,
+        owner: str,
+        jti: str,
+        proposal_id: UUID,
+        body: ApplyMemoryProposalToTripRequest,
+        *,
+        session_expires_at: datetime | None = None,
+    ) -> TripOnlyMemoryResponse:
+        entry = self.store.read(proposal_id, owner, self._session(jti), self.clock())
+        if entry.trip_id is None:
+            raise HTTPException(422, "Trip-only use requires a trip-bound proposal")
+        try:
+            trip = await self._trip(owner, entry.trip_id)
+            if (
+                trip.version != body.expected_version
+                or trip.destination_id != entry.trip_destination
+            ):
+                raise HTTPException(409, "Trip changed; load its latest version")
+            if entry.state == "pending":
+                await self._check_bindings(owner, entry)
+            try:
+                profile = TripProfile.model_validate((trip.state_json or {}).get("profile"))
+            except ValidationError:
+                raise HTTPException(409, "Trip profile is not ready") from None
+            return self.store.apply_to_trip(
+                proposal_id, owner, self._session(jti), profile, self.clock(), session_expires_at
+            )
+        finally:
+            await self.db.rollback()
 
     async def confirm(
         self, owner: str, jti: str, proposal_id: UUID, body: ConfirmMemoryProposalRequest

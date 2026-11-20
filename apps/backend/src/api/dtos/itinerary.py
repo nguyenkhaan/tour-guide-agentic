@@ -97,6 +97,7 @@ class CreateItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     expected_version: int = Field(ge=1, strict=True)
+    session_constraint_ids: tuple[UUID, ...] = Field(default_factory=tuple, max_length=20)
 
 
 class PlannerMemoryContext(BaseModel):
@@ -105,10 +106,11 @@ class PlannerMemoryContext(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     effective_pace: Literal["relaxed", "moderate", "packed"] | None = None
-    pace_source: Literal["trip", "memory", "unset"] = "unset"
+    pace_source: Literal["trip", "memory", "session", "unset"] = "unset"
     max_activity_minutes_per_day: int | None = Field(default=None, ge=0)
     max_walking_distance_m_per_day: int | None = Field(default=None, ge=0)
     applied_memory_count: int = Field(default=0, ge=0)
+    session_constraint_count: int = Field(default=0, ge=0)
     excluded_candidate_count: int = Field(default=0, ge=0)
     deprioritized_candidate_count: int = Field(default=0, ge=0)
     requires_preference_confirmation: bool = False

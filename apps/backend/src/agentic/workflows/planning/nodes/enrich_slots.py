@@ -130,7 +130,13 @@ def create_enrich_slots_node(
                 poi = candidates.get(stop.poi_id)
                 if poi is None:
                     policy = planning_memory_policy.get()
-                    if policy is not None and policy.snapshot and policy.snapshot.active_memories:
+                    if (
+                        policy is not None
+                        and policy.snapshot
+                        and (
+                            policy.snapshot.active_memories or policy.snapshot.trip_only_constraints
+                        )
+                    ):
                         feedback.append(f"poi_id {stop.poi_id} is not an eligible candidate")
                         continue
                     try:

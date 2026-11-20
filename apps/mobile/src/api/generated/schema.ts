@@ -419,6 +419,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memory/proposals/{proposal_id}/apply-to-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Memory To Trip */
+        post: operations["apply_memory_to_trip_api_memory_proposals__proposal_id__apply_to_trip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/memory/proposals/{proposal_id}/confirm": {
         parameters: {
             query?: never;
@@ -1208,6 +1225,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ApplyMemoryProposalToTripRequest */
+        ApplyMemoryProposalToTripRequest: {
+            /** Expected Version */
+            expected_version: number;
+        };
         /**
          * ApprovalResponse
          * @description The approval_id is the short-lived single-use token; it is only issued
@@ -1515,6 +1537,8 @@ export interface components {
         CreateItineraryRequest: {
             /** Expected Version */
             expected_version: number;
+            /** Session Constraint Ids */
+            session_constraint_ids?: string[];
         };
         /**
          * CreateMemoryProposalRequest
@@ -2450,6 +2474,8 @@ export interface components {
          * @description Pending, server-bound suggestion; never an active or persisted memory item.
          */
         MemoryProposalResponse: {
+            /** Available Actions */
+            available_actions?: ("save" | "trip_only" | "discard")[];
             /**
              * Confirmation Expires At
              * Format: date-time
@@ -2836,12 +2862,17 @@ export interface components {
              * @default unset
              * @enum {string}
              */
-            pace_source: "trip" | "memory" | "unset";
+            pace_source: "trip" | "memory" | "session" | "unset";
             /**
              * Requires Preference Confirmation
              * @default false
              */
             requires_preference_confirmation: boolean;
+            /**
+             * Session Constraint Count
+             * @default 0
+             */
+            session_constraint_count: number;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -2922,6 +2953,8 @@ export interface components {
             must_include_poi_ids?: string[];
             /** Preferences */
             preferences?: ("weather_rain" | "weather_wind" | "weather_sunny" | "indoor" | "outdoor" | "relaxed" | "packed" | "reduce_travel")[];
+            /** Session Constraint Ids */
+            session_constraint_ids?: string[];
             /** Target Days */
             target_days?: number[];
         };
@@ -3271,6 +3304,35 @@ export interface components {
             items: components["schemas"]["TripResponse"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * TripOnlyMemoryResponse
+         * @description RAM-only decision receipt; never contains private content or a storage consent.
+         */
+        TripOnlyMemoryResponse: {
+            /**
+             * Constraint Id
+             * Format: uuid
+             */
+            constraint_id: string;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Storage
+             * @default session_only
+             * @constant
+             */
+            storage: "session_only";
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /** TripProfile */
         TripProfile: {
@@ -5564,6 +5626,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    apply_memory_to_trip_api_memory_proposals__proposal_id__apply_to_trip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyMemoryProposalToTripRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripOnlyMemoryResponse"];
+                };
             };
             /** @description Unauthorized */
             401: {

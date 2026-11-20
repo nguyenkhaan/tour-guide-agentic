@@ -172,6 +172,20 @@ class ConfirmMemoryProposalRequest(_MemoryDto):
         return self
 
 
+class ApplyMemoryProposalToTripRequest(_MemoryDto):
+    expected_version: int = Field(ge=1, strict=True)
+
+
+class TripOnlyMemoryResponse(_MemoryDto):
+    """RAM-only decision receipt; never contains private content or a storage consent."""
+
+    constraint_id: UUID
+    trip_id: UUID
+    destination_id: DestinationId
+    expires_at: AwareDatetime
+    storage: Literal["session_only"] = "session_only"
+
+
 class CreateMemoryProposalRequest(_MemoryDto):
     """An authenticated user's statement, never an agent-authored memory payload."""
 
@@ -242,6 +256,9 @@ class MemoryProposalResponse(MemoryContent):
     conflicting_memories: tuple[MemoryItemResponse, ...] = ()
     trip_id: UUID | None = None
     trip_version: int | None = Field(default=None, ge=1)
+    available_actions: tuple[Literal["save", "trip_only", "discard"], ...] = Field(
+        default_factory=lambda: ("save", "discard")
+    )
 
     @model_validator(mode="after")
     def validate_retention_preview(self) -> Self:

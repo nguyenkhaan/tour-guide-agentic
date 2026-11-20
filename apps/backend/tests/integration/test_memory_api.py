@@ -1,7 +1,10 @@
 """Real PostgreSQL checks, confined to the existing integration_test schema."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -11,16 +14,176 @@ from sqlalchemy import text
 from src.agentic.memory.planning import PlannerMemoryPolicy
 from src.agentic.memory.reader import MemoryReader
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.workflows.planning.contract import PlanningResult
+from src.agentic.workflows.planning.graph import PlannerAgent
+from src.agentic.workflows.planning_review.contract import PlanningReviewResult
 from src.api.dtos.memory import CreateMemoryRequest
 from src.app import app
+from src.models.trip_states import TripStateModel
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
 from src.services.retention_service import purge_expired_records
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_memory_dtos import content
-from tests.test_planner_memory_context import _profile
+from tests.test_planner_memory_context import _itinerary, _PaceModel, _poi, _profile, _validation
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_trip_only_api_planning_never_persists_sensitive_content(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner = f"trip-only-{uuid4().hex}"
+        await self.create_test_users(owner)
+        trip_id = uuid4()
+        profile = _profile()
+        async with self.test_sessionmaker() as session:
+            session.add(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=owner,
+                    destination_id="da-lat",
+                    status="draft",
+                    version=1,
+                    state_json={"profile": profile.model_dump(mode="json")},
+                    expires_at=datetime.now(UTC) + timedelta(days=1),
+                )
+            )
+            await session.commit()
+        headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
+        statement = "Tôi cần lối đi không có bậc thang"
+
+        class MemoryAwarePlanner(PlannerAgent):
+            async def plan(self, profile, *, trip_id, user_preferences=None, **kwargs):
+                policy = PlannerMemoryPolicy(profile, user_preferences)
+                policy.rank_candidates((_poi(1, "stairs-required"), _poi(2)))
+                itinerary = _itinerary("da-lat:poi:002")
+                return PlanningResult(
+                    itinerary=itinerary,
+                    validation=policy.validate(itinerary, _validation()),
+                    planner_rounds=1,
+                    weather_status={},
+                    skill_version="1.2.0",
+                    memory_context=policy.summary,
+                )
+
+        def runtime_factory(*, context, trace_sink=None, **kwargs):
+            return AgentRuntime(
+                context=context,
+                model=_PaceModel(),
+                trace=TraceRecorder(context, trace_sink or AsyncMock()),
+                model_provider="fake",
+                model_name="synthetic",
+            )
+
+        def review_factory(runtime, adapter):
+            async def coordinate(draft):
+                return PlanningReviewResult(
+                    draft=draft.model_dump(),
+                    validation=_validation(),
+                    review_rounds_completed=0,
+                    review_complete=False,
+                    requires_user_attention=True,
+                    unresolved_high_findings=False,
+                )
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with TestClient(app) as client:
+            proposal_result = client.post(
+                "/api/memory/proposals",
+                json={"statement": statement, "trip_id": str(trip_id)},
+                headers=headers,
+            )
+            self.assertEqual(proposal_result.status_code, 200, proposal_result.text)
+            proposal_id = proposal_result.json()["proposals"][0]["proposal_id"]
+            decision_path = f"/api/memory/proposals/{proposal_id}"
+            decision = client.post(
+                decision_path + "/apply-to-trip", json={"expected_version": 1}, headers=headers
+            )
+            self.assertEqual(decision.status_code, 200, decision.text)
+            with (
+                patch(
+                    "src.modules.trip.trip_planning_service.create_agent_runtime",
+                    side_effect=runtime_factory,
+                ),
+                patch(
+                    "src.modules.trip.trip_planning_service.create_planner_agent",
+                    side_effect=lambda runtime, **kwargs: MemoryAwarePlanner(None, runtime),
+                ),
+                patch(
+                    "src.modules.trip.trip_planning_service.create_planning_review_agent",
+                    side_effect=review_factory,
+                ),
+                patch(
+                    "src.modules.trip.trip_planning_service.get_sessionmaker",
+                    return_value=self.test_sessionmaker,
+                ),
+            ):
+                result = client.post(
+                    f"/api/trips/{trip_id}/itinerary",
+                    json={"expected_version": 1, "session_constraint_ids": [proposal_id]},
+                    headers=headers,
+                )
+                self.assertEqual(result.status_code, 200, result.text)
+                started = client.post(
+                    f"/api/trips/{trip_id}/itinerary/runs",
+                    json={"expected_version": 2, "session_constraint_ids": [proposal_id]},
+                    headers=headers,
+                )
+                self.assertEqual(started.status_code, 202, started.text)
+                run_id = started.json()["run_id"]
+                polled = started.json()
+                for _ in range(200):
+                    polled = client.get(
+                        f"/api/trips/{trip_id}/itinerary/runs/{run_id}", headers=headers
+                    ).json()
+                    if polled["status"] != "running":
+                        break
+                    await asyncio.sleep(0.05)
+                self.assertEqual(polled["status"], "completed", polled.get("error_detail"))
+                self.assertEqual(polled["result"]["memory_context"]["session_constraint_count"], 1)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()["memory_context"]["session_constraint_count"], 1)
+            self.assertEqual(result.json()["memory_context"]["excluded_candidate_count"], 1)
+            self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
+            self.assertEqual(client.delete(decision_path, headers=headers).status_code, 204)
+            missing = client.post(
+                f"/api/trips/{trip_id}/itinerary",
+                json={"expected_version": 3, "session_constraint_ids": [proposal_id]},
+                headers=headers,
+            )
+            self.assertEqual(missing.status_code, 404, missing.text)
+
+        async with self.test_sessionmaker() as session:
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT state_json, version FROM trip_states WHERE trip_id=:tid AND user_id=:uid AND destination_id=:dest"
+                    ),
+                    {"tid": trip_id, "uid": owner, "dest": "da-lat"},
+                )
+            ).one()
+            self.assertEqual(row.version, 3)
+            stored = json.dumps(row.state_json, ensure_ascii=False)
+            self.assertNotIn(statement, stored)
+            self.assertNotIn("trip_only_constraints", stored)
+            self.assertNotIn(proposal_id, stored)
+            payloads = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT payload FROM trace_events WHERE trip_id=:tid AND user_id=:uid AND destination_id=:dest"
+                        ),
+                        {"tid": trip_id, "uid": owner, "dest": "da-lat"},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for payload in payloads:
+                self.assertNotIn(statement, json.dumps(payload, ensure_ascii=False))
+                self.assertNotIn(proposal_id, json.dumps(payload))
+
     async def test_api_updated_memory_changes_next_planner_context(self) -> None:
         assert self.test_sessionmaker is not None
         owner = f"memory-planner-{uuid4().hex}"

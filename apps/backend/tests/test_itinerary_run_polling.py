@@ -392,11 +392,12 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(final_snapshot.status, "completed")
         assert final_snapshot.result is not None
-        self.assertEqual(final_snapshot.result.status, "planned")
+        # Generating an itinerary does not replace explicit user confirmation.
+        self.assertEqual(final_snapshot.result.status, "draft")
         self.assertEqual(final_snapshot.result.version, 6)
         self.assertEqual(final_snapshot.result.planner_rounds, 2)
         self.assertEqual(len(trips.update_calls), 1)
-        self.assertEqual(trips.update_calls[0]["status"], "planned")
+        self.assertEqual(trips.update_calls[0]["status"], "draft")
 
     async def test_start_rejects_stale_version_and_non_plan_profile_with_409(self) -> None:
         service_stale, trips_stale, _ = self._service()
