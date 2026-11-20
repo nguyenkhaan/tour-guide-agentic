@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:chua-thien-vuong-co-sat:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:040"
+poi_id: "da-lat:poi:080"
 lang: "vi"
 title: "Chùa Thiên Vương Cổ Sát — Chùa Tàu"
 source_id: "src:da-lat:corpus:chua-thien-vuong-co-sat-1"

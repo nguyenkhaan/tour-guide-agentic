@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:i-resort:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:038"
+poi_id: "nha-trang:poi:078"
 lang: "vi"
 title: "I-Resort — Suối khoáng nóng"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

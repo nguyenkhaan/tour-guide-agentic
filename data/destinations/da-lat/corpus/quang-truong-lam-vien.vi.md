@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:quang-truong-lam-vien:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:034"
+poi_id: "da-lat:poi:074"
 lang: "vi"
 title: "Quảng trường Lâm Viên"
 source_id: "src:da-lat:wiki:quang-truong-lam-vien-1"

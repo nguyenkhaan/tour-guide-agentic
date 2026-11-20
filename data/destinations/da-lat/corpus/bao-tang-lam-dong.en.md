@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:bao-tang-lam-dong:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:033"
+poi_id: "da-lat:poi:073"
 lang: "en"
 title: "Lam Dong Museum"
 source_id: "src:da-lat:wiki:bao-tang-lam-dong-1"

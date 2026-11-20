@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:lang-hoa-ha-dong:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:038"
+poi_id: "da-lat:poi:078"
 lang: "vi"
 title: "Làng hoa Hà Đông"
 source_id: "src:da-lat:visitlamdong:lang-hoa-ha-dong"

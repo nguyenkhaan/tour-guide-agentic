@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:yang-bay:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:040"
+poi_id: "nha-trang:poi:080"
 lang: "vi"
 title: "Công viên du lịch Yang Bay"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

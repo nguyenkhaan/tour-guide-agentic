@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:lang-hoa-van-thanh:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:036"
+poi_id: "da-lat:poi:076"
 lang: "vi"
 title: "Làng hoa Vạn Thành"
 source_id: "src:da-lat:visitlamdong:lang-hoa-van-thanh"

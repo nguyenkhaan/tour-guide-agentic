@@ -119,6 +119,54 @@ class CrossDestinationAndSessionEdgeCaseTests(unittest.IsolatedAsyncioTestCase):
 
 
 class RichPoiCatalogAndRestrictionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_hotel_search_and_detail_preserve_ratings_tiers_and_unverified_status(
+        self,
+    ) -> None:
+        registry = DestinationRegistry()
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination_id=destination_id):
+                search = PoiSearchTool(registry)
+                result = await search(
+                    SearchPoiRequest(
+                        destination_id=destination_id,
+                        category="accommodation",
+                        limit=15,
+                    )
+                )
+                expected = {
+                    item["poi_id"]: item
+                    for item in registry.list_pois(destination_id)
+                    if item["category"] == "accommodation"
+                }
+                self.assertEqual({item.poi_id for item in result.items}, set(expected))
+                tools = AgentToolRegistry(registry, search, _FakeWeatherTool())
+                detail = await tools.require(
+                    "get_poi", _context(destination_id=destination_id)
+                ).ainvoke({"poi_id": f"{destination_id}:poi:040"})
+                for item in (*result.items, detail):
+                    source = expected[item.poi_id]
+                    self.assertEqual(item.star_rating, source["star_rating"])
+                    self.assertEqual(item.price_tier, source["price_tier"])
+                    self.assertEqual(item.check_in_time, source["check_in_time"])
+                    self.assertEqual(item.check_out_time, source["check_out_time"])
+                    self.assertEqual(item.reception_hours, source["reception_hours"])
+                    self.assertEqual(item.star_rating_status, "unverified")
+                    self.assertEqual(item.price_status, "unverified")
+                    self.assertEqual(item.opening_hours_status, "unverified")
+
+    async def test_hotel_rating_requires_approved_source_before_becoming_verified(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "data"
+            shutil.copytree(REPOSITORY_ROOT / "data", root)
+            path = root / "destinations/da-lat/hotel-pois.yaml"
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document["pois"][0]["star_rating_status"] = "verified"
+            path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
+            hotels = await PoiSearchTool(DestinationRegistry(root))(
+                SearchPoiRequest(destination_id="da-lat", category="accommodation", limit=15)
+            )
+        self.assertTrue(all(hotel.star_rating_status == "unverified" for hotel in hotels.items))
+
     async def test_search_poi_and_get_poi_expose_additional_2026_11_14_pricing_and_hours_fields(
         self,
     ) -> None:
@@ -382,6 +430,12 @@ class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTest
         self.service = TripService(FakeSession(self.log))
         self.service.get_trip = AsyncMock(return_value=self.row)
         self.service.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=6))
+        travel_patch = patch(
+            "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__",
+            new=_FakeTravelTool.__call__,
+        )
+        travel_patch.start()
+        self.addCleanup(travel_patch.stop)
 
     async def test_add_slot_before_existing_slot_recomputes_next_slot_travel_leg(self) -> None:
         # Insert da-lat:poi:001 at 07:30-08:30 before d1-s1 (da-lat:poi:003 at 09:00-10:30)
@@ -604,7 +658,10 @@ class CompletedSlotsLockingAndConfirmHttpTests(unittest.TestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -733,7 +790,10 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -803,7 +863,10 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )

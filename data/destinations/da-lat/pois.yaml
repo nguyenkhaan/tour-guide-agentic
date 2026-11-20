@@ -819,424 +819,6 @@ pois:
   - restaurant
   - indian_food
   verified_at: '2026-11-14'
-- poi_id: da-lat:poi:026
-  destination_id: da-lat
-  name_vi: Ana Mandara Villas
-  name_en: Ana Mandara Villas Dalat
-  category: accommodation
-  lat: 11.9467
-  lon: 108.4239
-  source_urls:
-  - source_id: src:da-lat:poi:026:official-policy
-    url: https://anamandara-resort.com/vi/resort-policy/
-    license: null
-  - source_id: src:da-lat:poi:026:image1
-    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    license: Public domain (author release)
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    is_primary: true
-    source_id: src:da-lat:poi:026:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - resort
-  - villa
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:027
-  destination_id: da-lat
-  name_vi: Dalat Du Parc Heritage Boutique Hotel
-  name_en: Dalat Du Parc Hotel
-  category: accommodation
-  lat: 11.9361
-  lon: 108.4367
-  source_urls:
-  - source_id: src:da-lat:poi:027:official-hotel-info
-    url: https://www.duparchoteldalat.com/en/gminfo/
-    license: null
-  - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
-    url: https://dalat.vn/en/dalatduparc
-    license: null
-  - source_id: src:da-lat:poi:027:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
-    license: Public domain (author release)
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
-    is_primary: true
-    source_id: src:da-lat:poi:027:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - heritage
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:028
-  destination_id: da-lat
-  name_vi: Dalat Edensee Lake Resort & Spa
-  name_en: Dalat Edensee Lake Resort
-  category: accommodation
-  lat: 11.8847
-  lon: 108.4172
-  source_urls:
-  - source_id: src:da-lat:poi:028:resort-guest-directory
-    url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - resort
-  - spa
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:029
-  destination_id: da-lat
-  name_vi: The Dalat Palace Heritage
-  name_en: Dalat Palace Heritage Hotel
-  category: accommodation
-  lat: 11.9381
-  lon: 108.4411
-  source_urls:
-  - source_id: src:da-lat:poi:029:official-hotel-info
-    url: https://www.dalatpalacehotel.com/thong-tin-chung/
-    license: null
-  - source_id: src:da-lat:poi:029:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
-    license: CC BY-SA 2.0
-  - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
-    url: https://dalat.vn/en/khachsandalat
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
-    is_primary: true
-    source_id: src:da-lat:poi:029:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - luxury
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:030
-  destination_id: da-lat
-  name_vi: Binh An Village
-  name_en: Binh An Village Resort Dalat
-  category: accommodation
-  lat: 11.8986
-  lon: 108.4231
-  source_urls:
-  - source_id: src:da-lat:poi:030:official-contact
-    url: https://binhanvillage.com/contact-us
-    license: null
-  - source_id: src:da-lat:poi:030:booking-info
-    url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
-    license: null
-  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
-    url: https://dalat.vn/en/binhanvillageresort
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - resort
-  - lake
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:031
-  destination_id: da-lat
-  name_vi: Thiền viện Trúc Lâm
-  name_en: Truc Lam Zen Monastery
-  category: sightseeing
-  lat: 11.903661
-  lon: 108.434469
-  source_urls:
-  - source_id: src:da-lat:wiki:thien-vien-truc-lam-context-1
-    url: https://en.wikipedia.org/wiki/Tr%C3%BAc_L%C3%A2m_Temple
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:visitlamdong:thien-vien-truc-lam
-    url: https://visitlamdong.vn/vi/thienvientruclam
-    license: null
-  - source_id: src:da-lat:poi:031:hours-prices
-    url: https://vinpearl.com/vi/thien-vien-truc-lam-da-lat
-    license: null
-  opening_hours: Mo-Su 05:00-21:00
-  opening_hours_status: verified
-  ticket_prices:
-  - label_vn: Vé tham quan thiền viện
-    price_vnd: 0
-    source_id: src:da-lat:poi:031:hours-prices
-    price_status: verified
-    traveler_group: all
-  images: null
-  avg_visit_minutes: 90
-  tags:
-  - culture
-  - religion
-  - architecture
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:032
-  destination_id: da-lat
-  name_vi: Nhà thờ Domaine de Marie
-  name_en: Domaine de Marie Church
-  category: sightseeing
-  lat: 11.949592
-  lon: 108.430231
-  source_urls:
-  - source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-1
-    url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Domaine_de_Marie
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-context-1
-    url: https://en.wikipedia.org/wiki/Domaine_de_Marie
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:wikivoyage:nha-tho-domaine-de-marie-2
-    url: https://en.wikivoyage.org/wiki/Da_Lat#See
-    license: CC BY-SA 4.0
-  opening_hours: 07:00-17:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 60
-  tags:
-  - history
-  - culture
-  - architecture
-  - religion
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:033
-  destination_id: da-lat
-  name_vi: Bảo tàng Lâm Đồng
-  name_en: Lam Dong Museum
-  category: sightseeing
-  lat: 11.94062
-  lon: 108.460008
-  source_urls:
-  - source_id: src:da-lat:wiki:bao-tang-lam-dong-1
-    url: https://vi.wikipedia.org/wiki/B%E1%BA%A3o_t%C3%A0ng_L%C3%A2m_%C4%90%E1%BB%93ng
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:corpus:bao-tang-lam-dong-2
-    url: https://baotanglamdong.com.vn/about/lam-dong-museum
-    license: null
-  - source_id: src:da-lat:corpus:bao-tang-lam-dong-3
-    url: https://baotanglamdong.com.vn/contact
-    license: null
-  - source_id: src:da-lat:visitlamdong:bao-tang-lam-dong
-    url: https://visitlamdong.vn/vi/baotangld
-    license: null
-  - source_id: src:da-lat:poi:033:hours-prices
-    url: https://hoadalattravel.vn/dia-diem-du-lich/bao-tang-lam-dong/
-    license: null
-  opening_hours: Mo-Su 07:30-17:30
-  opening_hours_status: verified
-  ticket_prices:
-  - label_vn: Vé tham quan khách lẻ thông thường
-    price_vnd: 22000
-    source_id: src:da-lat:poi:033:hours-prices
-    price_status: verified
-    traveler_group: null
-  images: null
-  avg_visit_minutes: 120
-  tags:
-  - history
-  - culture
-  - museum
-  - indoor
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:034
-  destination_id: da-lat
-  name_vi: Quảng trường Lâm Viên
-  name_en: Lam Vien Square
-  category: sightseeing
-  lat: 11.93937
-  lon: 108.445284
-  source_urls:
-  - source_id: src:da-lat:wiki:quang-truong-lam-vien-1
-    url: https://vi.wikipedia.org/wiki/Qu%E1%BA%A3ng_tr%C6%B0%E1%BB%9Dng_L%C3%A2m_Vi%C3%AAn
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:visitlamdong:quang-truong-lam-vien
-    url: https://visitlamdong.vn/vi/quangtruonglamvien
-    license: null
-  opening_hours: 07:00-22:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 90
-  tags:
-  - architecture
-  - photography
-  - outdoor
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:035
-  destination_id: da-lat
-  name_vi: Vườn hoa thành phố Đà Lạt
-  name_en: Da Lat City Flower Garden
-  category: sightseeing
-  lat: 11.950317
-  lon: 108.449749
-  source_urls:
-  - source_id: src:da-lat:visitlamdong:vuon-hoa-thanh-pho
-    url: https://visitlamdong.vn/vi/vuonhoathanhpho
-    license: null
-  - source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
-    url: https://dalatdiary.com/vn/vuon-hoa-thanh-pho-da-lat/
-    license: null
-  opening_hours: Mo-Su 06:30-18:00
-  opening_hours_status: verified
-  ticket_prices:
-  - label_vn: Người lớn
-    price_vnd: 100000
-    source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
-    price_status: verified
-    traveler_group: adult
-  - label_vn: Trẻ em
-    price_vnd: 50000
-    source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
-    price_status: verified
-    traveler_group: child
-  images: null
-  avg_visit_minutes: 90
-  tags:
-  - nature
-  - garden
-  - flowers
-  - photography
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:036
-  destination_id: da-lat
-  name_vi: Làng hoa Vạn Thành
-  name_en: Van Thanh Flower Village
-  category: sightseeing
-  lat: 11.945834
-  lon: 108.412399
-  source_urls:
-  - source_id: src:da-lat:visitlamdong:lang-hoa-van-thanh
-    url: https://visitlamdong.vn/vi/langhoavanthanh
-    license: null
-  - source_id: src:da-lat:poi:036:hours-prices
-    url: https://travel.com.vn/en/tin-tuc-du-lich/lang-hoa-van-thanh-da-lat-v18556.aspx
-    license: null
-  opening_hours: 07:00-17:00
-  opening_hours_status: verified
-  ticket_prices:
-  - label_vn: Đi dạo đường làng, ngắm nhà kính từ bên ngoài; không gồm các khu bán vé riêng
-    price_vnd: 0
-    source_id: src:da-lat:poi:036:hours-prices
-    price_status: verified
-    traveler_group: null
-  images: null
-  avg_visit_minutes: 120
-  tags:
-  - craft
-  - agriculture
-  - flowers
-  - culture
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:037
-  destination_id: da-lat
-  name_vi: Làng hoa Thái Phiên
-  name_en: Thai Phien Flower Village
-  category: sightseeing
-  lat: 11.97262
-  lon: 108.482727
-  source_urls:
-  - source_id: src:da-lat:visitlamdong:lang-hoa-thai-phien
-    url: https://visitlamdong.vn/vi/langhoathaiphien
-    license: null
-  - source_id: src:da-lat:corpus:lang-hoa-thai-phien-2
-    url: https://lamdongtours.com/dia-diem-du-lich-da-lat/du-lich-van-hoa/lang-hoa-thai-phien/
-    license: null
-  opening_hours: 07:00-20:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 60
-  tags:
-  - craft
-  - agriculture
-  - flowers
-  - culture
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:038
-  destination_id: da-lat
-  name_vi: Làng hoa Hà Đông
-  name_en: Ha Dong Flower Village
-  category: sightseeing
-  lat: 11.961599
-  lon: 108.435938
-  source_urls:
-  - source_id: src:da-lat:visitlamdong:lang-hoa-ha-dong
-    url: https://visitlamdong.vn/vi/langhoahadong
-    license: null
-  opening_hours: 07:00-18:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 60
-  tags:
-  - history
-  - craft
-  - agriculture
-  - flowers
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:039
-  destination_id: da-lat
-  name_vi: Trường Cao đẳng Sư phạm Đà Lạt
-  name_en: Da Lat Teachers Training College
-  category: sightseeing
-  lat: 11.945288
-  lon: 108.451656
-  source_urls:
-  - source_id: src:da-lat:wiki:truong-cao-dang-su-pham-da-lat-1
-    url: https://vi.wikipedia.org/wiki/Tr%C6%B0%E1%BB%9Dng_Cao_%C4%91%E1%BA%B3ng_S%C6%B0_ph%E1%BA%A1m_%C4%90%C3%A0_L%E1%BA%A1t
-    license: CC BY-SA 4.0
-  - source_id: src:da-lat:visitlamdong:truong-cao-dang-su-pham-da-lat
-    url: https://visitlamdong.vn/vi/truongcaodangsup
-    license: null
-  opening_hours: Mo-Su 07:00-20:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 60
-  tags:
-  - history
-  - architecture
-  - education
-  verified_at: '2026-11-20'
-- poi_id: da-lat:poi:040
-  destination_id: da-lat
-  name_vi: Chùa Thiên Vương Cổ Sát — Chùa Tàu
-  name_en: Thien Vuong Co Sat Pagoda
-  category: sightseeing
-  lat: 11.927863
-  lon: 108.460486
-  source_urls:
-  - source_id: src:da-lat:corpus:chua-thien-vuong-co-sat-1
-    url: https://hannom.vass.gov.vn/tong-muc-luc/19-la-han-va-nhung-bai-tho-vinh-chan-dung-la-han-tai-chua-thien-vuong-da-lat-506065
-    license: null
-  - source_id: src:da-lat:visitlamdong:chua-thien-vuong-co-sat
-    url: https://visitlamdong.vn/vi/chuatauthienvuon
-    license: null
-  opening_hours: 07:00-19:00
-  opening_hours_status: verified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: 60
-  tags:
-  - culture
-  - religion
-  - architecture
-  verified_at: '2026-11-20'
 - poi_id: da-lat:poi:041
   destination_id: da-lat
   name_vi: Chùa Linh Phong
@@ -2094,4 +1676,287 @@ pois:
   - hotpot
   - barbecue
   - garden
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:071
+  destination_id: da-lat
+  name_vi: Thiền viện Trúc Lâm
+  name_en: Truc Lam Zen Monastery
+  category: sightseeing
+  lat: 11.903661
+  lon: 108.434469
+  source_urls:
+  - source_id: src:da-lat:wiki:thien-vien-truc-lam-context-1
+    url: https://en.wikipedia.org/wiki/Tr%C3%BAc_L%C3%A2m_Temple
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:visitlamdong:thien-vien-truc-lam
+    url: https://visitlamdong.vn/vi/thienvientruclam
+    license: null
+  - source_id: src:da-lat:poi:031:hours-prices
+    url: https://vinpearl.com/vi/thien-vien-truc-lam-da-lat
+    license: null
+  opening_hours: Mo-Su 05:00-21:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan thiền viện
+    price_vnd: 0
+    source_id: src:da-lat:poi:031:hours-prices
+    price_status: verified
+    traveler_group: all
+  images: null
+  avg_visit_minutes: 90
+  tags:
+  - culture
+  - religion
+  - architecture
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:072
+  destination_id: da-lat
+  name_vi: Nhà thờ Domaine de Marie
+  name_en: Domaine de Marie Church
+  category: sightseeing
+  lat: 11.949592
+  lon: 108.430231
+  source_urls:
+  - source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-1
+    url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Domaine_de_Marie
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-context-1
+    url: https://en.wikipedia.org/wiki/Domaine_de_Marie
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:wikivoyage:nha-tho-domaine-de-marie-2
+    url: https://en.wikivoyage.org/wiki/Da_Lat#See
+    license: CC BY-SA 4.0
+  opening_hours: 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 60
+  tags:
+  - history
+  - culture
+  - architecture
+  - religion
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:073
+  destination_id: da-lat
+  name_vi: Bảo tàng Lâm Đồng
+  name_en: Lam Dong Museum
+  category: sightseeing
+  lat: 11.94062
+  lon: 108.460008
+  source_urls:
+  - source_id: src:da-lat:wiki:bao-tang-lam-dong-1
+    url: https://vi.wikipedia.org/wiki/B%E1%BA%A3o_t%C3%A0ng_L%C3%A2m_%C4%90%E1%BB%93ng
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:corpus:bao-tang-lam-dong-2
+    url: https://baotanglamdong.com.vn/about/lam-dong-museum
+    license: null
+  - source_id: src:da-lat:corpus:bao-tang-lam-dong-3
+    url: https://baotanglamdong.com.vn/contact
+    license: null
+  - source_id: src:da-lat:visitlamdong:bao-tang-lam-dong
+    url: https://visitlamdong.vn/vi/baotangld
+    license: null
+  - source_id: src:da-lat:poi:033:hours-prices
+    url: https://hoadalattravel.vn/dia-diem-du-lich/bao-tang-lam-dong/
+    license: null
+  opening_hours: Mo-Su 07:30-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé tham quan khách lẻ thông thường
+    price_vnd: 22000
+    source_id: src:da-lat:poi:033:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: 120
+  tags:
+  - history
+  - culture
+  - museum
+  - indoor
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:074
+  destination_id: da-lat
+  name_vi: Quảng trường Lâm Viên
+  name_en: Lam Vien Square
+  category: sightseeing
+  lat: 11.93937
+  lon: 108.445284
+  source_urls:
+  - source_id: src:da-lat:wiki:quang-truong-lam-vien-1
+    url: https://vi.wikipedia.org/wiki/Qu%E1%BA%A3ng_tr%C6%B0%E1%BB%9Dng_L%C3%A2m_Vi%C3%AAn
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:visitlamdong:quang-truong-lam-vien
+    url: https://visitlamdong.vn/vi/quangtruonglamvien
+    license: null
+  opening_hours: 07:00-22:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 90
+  tags:
+  - architecture
+  - photography
+  - outdoor
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:075
+  destination_id: da-lat
+  name_vi: Vườn hoa thành phố Đà Lạt
+  name_en: Da Lat City Flower Garden
+  category: sightseeing
+  lat: 11.950317
+  lon: 108.449749
+  source_urls:
+  - source_id: src:da-lat:visitlamdong:vuon-hoa-thanh-pho
+    url: https://visitlamdong.vn/vi/vuonhoathanhpho
+    license: null
+  - source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
+    url: https://dalatdiary.com/vn/vuon-hoa-thanh-pho-da-lat/
+    license: null
+  opening_hours: Mo-Su 06:30-18:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn
+    price_vnd: 100000
+    source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Trẻ em
+    price_vnd: 50000
+    source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
+    price_status: verified
+    traveler_group: child
+  images: null
+  avg_visit_minutes: 90
+  tags:
+  - nature
+  - garden
+  - flowers
+  - photography
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:076
+  destination_id: da-lat
+  name_vi: Làng hoa Vạn Thành
+  name_en: Van Thanh Flower Village
+  category: sightseeing
+  lat: 11.945834
+  lon: 108.412399
+  source_urls:
+  - source_id: src:da-lat:visitlamdong:lang-hoa-van-thanh
+    url: https://visitlamdong.vn/vi/langhoavanthanh
+    license: null
+  - source_id: src:da-lat:poi:036:hours-prices
+    url: https://travel.com.vn/en/tin-tuc-du-lich/lang-hoa-van-thanh-da-lat-v18556.aspx
+    license: null
+  opening_hours: 07:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Đi dạo đường làng, ngắm nhà kính từ bên ngoài; không gồm các khu bán vé riêng
+    price_vnd: 0
+    source_id: src:da-lat:poi:036:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: 120
+  tags:
+  - craft
+  - agriculture
+  - flowers
+  - culture
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:077
+  destination_id: da-lat
+  name_vi: Làng hoa Thái Phiên
+  name_en: Thai Phien Flower Village
+  category: sightseeing
+  lat: 11.97262
+  lon: 108.482727
+  source_urls:
+  - source_id: src:da-lat:visitlamdong:lang-hoa-thai-phien
+    url: https://visitlamdong.vn/vi/langhoathaiphien
+    license: null
+  - source_id: src:da-lat:corpus:lang-hoa-thai-phien-2
+    url: https://lamdongtours.com/dia-diem-du-lich-da-lat/du-lich-van-hoa/lang-hoa-thai-phien/
+    license: null
+  opening_hours: 07:00-20:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 60
+  tags:
+  - craft
+  - agriculture
+  - flowers
+  - culture
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:078
+  destination_id: da-lat
+  name_vi: Làng hoa Hà Đông
+  name_en: Ha Dong Flower Village
+  category: sightseeing
+  lat: 11.961599
+  lon: 108.435938
+  source_urls:
+  - source_id: src:da-lat:visitlamdong:lang-hoa-ha-dong
+    url: https://visitlamdong.vn/vi/langhoahadong
+    license: null
+  opening_hours: 07:00-18:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 60
+  tags:
+  - history
+  - craft
+  - agriculture
+  - flowers
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:079
+  destination_id: da-lat
+  name_vi: Trường Cao đẳng Sư phạm Đà Lạt
+  name_en: Da Lat Teachers Training College
+  category: sightseeing
+  lat: 11.945288
+  lon: 108.451656
+  source_urls:
+  - source_id: src:da-lat:wiki:truong-cao-dang-su-pham-da-lat-1
+    url: https://vi.wikipedia.org/wiki/Tr%C6%B0%E1%BB%9Dng_Cao_%C4%91%E1%BA%B3ng_S%C6%B0_ph%E1%BA%A1m_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:visitlamdong:truong-cao-dang-su-pham-da-lat
+    url: https://visitlamdong.vn/vi/truongcaodangsup
+    license: null
+  opening_hours: Mo-Su 07:00-20:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 60
+  tags:
+  - history
+  - architecture
+  - education
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:080
+  destination_id: da-lat
+  name_vi: Chùa Thiên Vương Cổ Sát — Chùa Tàu
+  name_en: Thien Vuong Co Sat Pagoda
+  category: sightseeing
+  lat: 11.927863
+  lon: 108.460486
+  source_urls:
+  - source_id: src:da-lat:corpus:chua-thien-vuong-co-sat-1
+    url: https://hannom.vass.gov.vn/tong-muc-luc/19-la-han-va-nhung-bai-tho-vinh-chan-dung-la-han-tai-chua-thien-vuong-da-lat-506065
+    license: null
+  - source_id: src:da-lat:visitlamdong:chua-thien-vuong-co-sat
+    url: https://visitlamdong.vn/vi/chuatauthienvuon
+    license: null
+  opening_hours: 07:00-19:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: 60
+  tags:
+  - culture
+  - religion
+  - architecture
   verified_at: '2026-11-20'

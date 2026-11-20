@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:vuon-hoa-thanh-pho:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:035"
+poi_id: "da-lat:poi:075"
 lang: "en"
 title: "Da Lat City Flower Garden"
 source_id: "src:da-lat:visitlamdong:vuon-hoa-thanh-pho"

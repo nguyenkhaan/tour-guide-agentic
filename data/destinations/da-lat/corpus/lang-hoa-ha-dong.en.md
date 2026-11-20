@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:lang-hoa-ha-dong:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:038"
+poi_id: "da-lat:poi:078"
 lang: "en"
 title: "Ha Dong Flower Village"
 source_id: "src:da-lat:visitlamdong:lang-hoa-ha-dong"

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:suoi-tien-dien-khanh:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:034"
+poi_id: "nha-trang:poi:074"
 lang: "vi"
 title: "Suối Tiên — Diên Khánh"
 source_id: "src:nha-trang:wikivoyage:further-afield"

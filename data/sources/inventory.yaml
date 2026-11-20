@@ -7087,7 +7087,7 @@ sources:
   - opening_hours
   - ticket_prices
   notes: 'Nguồn tham khảo cho Vườn hoa thành phố Đà Lạt. Phạm vi khai báo: name_vi, corpus_summary, opening_hours,
-    ticket_prices. Người lớn: 100,000 VND; Trẻ em: 50,000 VND; Giờ lưu trong POI da-lat:poi:035: Mo-Su
+    ticket_prices. Người lớn: 100,000 VND; Trẻ em: 50,000 VND; Giờ lưu trong POI da-lat:poi:075: Mo-Su
     06:30-18:00.'
 - source_id: src:da-lat:corpus:xq-su-quan-1
   destination_id: da-lat
@@ -7194,7 +7194,7 @@ sources:
   - ticket_prices
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
   notes: 'Nguồn tham khảo cho Bảo tàng Alexandre Yersin. Phạm vi khai báo: name_vi, corpus_summary, opening_hours,
-    ticket_prices. Người lớn theo Wikipedia: 26,000 VND; Giờ lưu trong POI nha-trang:poi:031: Mo-Fr 08:00-11:00,14:00-16:30;
+    ticket_prices. Người lớn theo Wikipedia: 26,000 VND; Giờ lưu trong POI nha-trang:poi:071: Mo-Fr 08:00-11:00,14:00-16:30;
     Sa-Su off.'
 - source_id: src:nha-trang:corpus:cccp-cafe-1
   destination_id: nha-trang
@@ -7691,7 +7691,7 @@ sources:
   - opening_hours
   - ticket_prices
   notes: 'Nguồn tham khảo cho Thiền viện Trúc Lâm. Phạm vi khai báo: opening_hours, ticket_prices. Vé
-    tham quan thiền viện: 0 VND; Giờ lưu trong POI da-lat:poi:031: Mo-Su 05:00-21:00.'
+    tham quan thiền viện: 0 VND; Giờ lưu trong POI da-lat:poi:071: Mo-Su 05:00-21:00.'
 - source_id: src:da-lat:poi:033:hours-prices
   destination_id: da-lat
   url: https://hoadalattravel.vn/dia-diem-du-lich/bao-tang-lam-dong/

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:tam-bun-tram-trung:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:037"
+poi_id: "nha-trang:poi:077"
 lang: "en"
 title: "100 Egg Mud Bath"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

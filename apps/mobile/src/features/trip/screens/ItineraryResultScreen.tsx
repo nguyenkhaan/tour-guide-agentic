@@ -1028,6 +1028,19 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     </>
   );
 
+  const assistantEntry = tripId && !selectedScenario ? (
+    <Pressable
+      accessibilityLabel="Mở trợ lý chuyến đi"
+      accessibilityRole="button"
+      onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })}
+      style={isTablet ? styles.headerEditButton : styles.assistantButton}
+      testID="trip-assistant-entry"
+    >
+      <Bot color={isTablet ? tokens.color.primary : tokens.color.white} size={18} />
+      <Text style={isTablet ? styles.headerEditButtonText : styles.assistantButtonText}>Hỏi AI</Text>
+    </Pressable>
+  ) : null;
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       {/* Top Header */}
@@ -1089,6 +1102,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ) : (
             <View style={styles.navSpacer} />
           )}
+          {isTablet ? assistantEntry : null}
         </View>
       </View>
 
@@ -1207,7 +1221,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         </Modal>
       ) : null}
 
-      {tripId && !selectedScenario ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} style={styles.assistantFab} testID="trip-assistant-entry"><Bot color={tokens.color.white} size={18} /><Text style={styles.assistantFabText}>Hỏi AI</Text></Pressable> : null}
+      {!isTablet ? assistantEntry : null}
 
       {/* Bottom Navigator */}
       <BottomNavigator

@@ -139,8 +139,7 @@ def load_corpus(
         sources = {row["source_id"]: row for row in source_rows}
         if len(sources) != len(source_rows):
             raise ValueError("Duplicate source IDs in inventory")
-        poi_rows = yaml.safe_load(registry.data_path(city, "poi_path").read_bytes())["pois"]
-        poi_ids = {row["poi_id"] for row in poi_rows if row["destination_id"] == city}
+        poi_ids = {row["poi_id"] for row in registry.list_pois(city)}
         for path in sorted(folder.rglob("*.md")):
             name = f"{city}/{path.relative_to(folder).as_posix()}"
             try:

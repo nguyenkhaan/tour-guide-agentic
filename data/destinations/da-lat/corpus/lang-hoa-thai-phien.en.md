@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:lang-hoa-thai-phien:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:037"
+poi_id: "da-lat:poi:077"
 lang: "en"
 title: "Thai Phien Flower Village"
 source_id: "src:da-lat:visitlamdong:lang-hoa-thai-phien"

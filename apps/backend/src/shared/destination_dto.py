@@ -51,6 +51,7 @@ class DestinationManifest(DestinationSummary):
     bounds: DestinationBounds
     schema_version: str = Field(pattern=r"^1\.0\.0$")
     poi_path: str = Field(min_length=1)
+    hotel_poi_path: str | None = Field(default=None, min_length=1)
     restrictions_path: str = Field(min_length=1)
     sources_path: str = Field(min_length=1)
     corpus_path: str = Field(min_length=1)
@@ -195,6 +196,11 @@ class DestinationPoiSummary(BaseModel):
     check_in_time: str | None = None
     check_out_time: str | None = None
     reception_hours: str | None = None
+    star_rating: int | None = Field(default=None, ge=1, le=5, strict=True)
+    star_rating_source_id: str | None = None
+    star_rating_status: PoiFieldStatus = "unverified"
+    price_tier: Literal["budget", "midrange", "upscale", "luxury"] | None = None
+    price_tier_source_id: str | None = None
     last_entry_time: str | None = None
     mass_schedule: DestinationMassSchedule | None = None
     primary_image: DestinationPoiImageSummary | None = None
@@ -234,7 +240,12 @@ class DestinationPoiSummary(BaseModel):
             *(item.source_id for item in (self.mass_schedule,) if item),
             *(
                 item
-                for item in (self.ticket_price_note_source_id, self.access_status_source_id)
+                for item in (
+                    self.ticket_price_note_source_id,
+                    self.access_status_source_id,
+                    self.star_rating_source_id,
+                    self.price_tier_source_id,
+                )
                 if item is not None
             ),
         ]

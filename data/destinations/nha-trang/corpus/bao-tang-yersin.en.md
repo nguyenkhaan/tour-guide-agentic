@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:bao-tang-yersin:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:031"
+poi_id: "nha-trang:poi:071"
 lang: "en"
 title: "Alexandre Yersin Museum"
 source_id: "src:nha-trang:wiki:bao-tang-yersin-1"

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:bao-tang-khanh-hoa:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:032"
+poi_id: "nha-trang:poi:072"
 lang: "en"
 title: "Khanh Hoa Museum"
 source_id: "src:nha-trang:wikivoyage:bao-tang-khanh-hoa-1"

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:suoi-khoang-thap-ba:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:039"
+poi_id: "nha-trang:poi:079"
 lang: "en"
 title: "Thap Ba Hot Springs"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

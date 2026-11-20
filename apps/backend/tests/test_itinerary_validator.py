@@ -1304,6 +1304,66 @@ class RestrictionValidationTests(unittest.TestCase):
             ],
         )
 
+    def test_ac7_1_hotel_poi_from_hotel_catalog_matches_geofence_coordinates(self) -> None:
+        cases = (
+            ("da-lat", "da-lat:poi:035", 11.94536, 108.434594, "da-lat:poi:040"),
+            ("nha-trang", "nha-trang:poi:035", 12.275732, 109.201719, "nha-trang:poi:040"),
+        )
+        for destination_id, danger_hotel, lat, lon, safe_hotel in cases:
+            with self.subTest(destination_id=destination_id):
+                validator = ItineraryValidator(
+                    restrictions=[
+                        {
+                            "area_id": f"{destination_id}:hazard:hotel-circle",
+                            "destination_id": destination_id,
+                            "name": "Active hotel geofence",
+                            "status": "active",
+                            "center": {"lat": lat, "lon": lon},
+                            "radius_meters": 150,
+                            "effective_from": "2026-11-01",
+                            "effective_until": "2026-11-30",
+                        }
+                    ]
+                )
+                itinerary = ItineraryDTO(
+                    destination_id=destination_id,
+                    days=(
+                        DayPlanDTO(
+                            day_number=1,
+                            date=date(2026, 11, 16),
+                            slots=(
+                                _make_slot(
+                                    "hotel-in-zone",
+                                    poi_id=danger_hotel,
+                                    destination_id=destination_id,
+                                    start_time=time(14, 0),
+                                    end_time=time(15, 0),
+                                    opening_hours="24/7",
+                                ),
+                                _make_slot(
+                                    "hotel-safe",
+                                    poi_id=safe_hotel,
+                                    destination_id=destination_id,
+                                    start_time=time(16, 0),
+                                    end_time=time(17, 0),
+                                    walking_distance_m_from_prev=500,
+                                    opening_hours="24/7",
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+                result = validator.validate(itinerary)
+                self.assertFalse(result.is_valid)
+                self.assertEqual(
+                    [
+                        (v.rule, v.slot_ref)
+                        for v in result.violations
+                        if v.rule == "restricted_area_active"
+                    ],
+                    [("restricted_area_active", "hotel-in-zone")],
+                )
+
     def test_ac7_2_inactive_restriction_is_allowed(self) -> None:
         validator = ItineraryValidator(
             restrictions=[

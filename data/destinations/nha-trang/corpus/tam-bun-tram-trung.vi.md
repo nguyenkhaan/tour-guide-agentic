@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:tam-bun-tram-trung:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:037"
+poi_id: "nha-trang:poi:077"
 lang: "vi"
 title: "Khu du lịch tắm bùn Trăm Trứng"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

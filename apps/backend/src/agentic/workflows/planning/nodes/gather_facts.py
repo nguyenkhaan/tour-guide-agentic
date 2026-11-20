@@ -153,7 +153,10 @@ def create_gather_facts_node(
                             runtime,
                             tools,
                             "search_poi",
-                            {"category": required_category, "limit": 10},
+                            {
+                                "category": required_category,
+                                "limit": 15 if required_category == "accommodation" else 10,
+                            },
                             node=NODE_NAME,
                             parent_event_id=skill_event_id,
                         )

@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:nha-tho-domaine-de-marie:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:032"
+poi_id: "da-lat:poi:072"
 lang: "vi"
 title: "Nhà thờ Domaine de Marie"
 source_id: "src:da-lat:wiki:nha-tho-domaine-de-marie-1"

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:suoi-tien-dien-khanh:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:034"
+poi_id: "nha-trang:poi:074"
 lang: "en"
 title: "Suoi Tien Stream in Dien Khanh"
 source_id: "src:nha-trang:wikivoyage:further-afield"

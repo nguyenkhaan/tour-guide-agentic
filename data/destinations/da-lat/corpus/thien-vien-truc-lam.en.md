@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:thien-vien-truc-lam:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:031"
+poi_id: "da-lat:poi:071"
 lang: "en"
 title: "Truc Lam Zen Monastery"
 source_id: "src:da-lat:wiki:thien-vien-truc-lam-context-1"

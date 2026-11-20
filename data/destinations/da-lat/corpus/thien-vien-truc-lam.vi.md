@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:thien-vien-truc-lam:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:031"
+poi_id: "da-lat:poi:071"
 lang: "vi"
 title: "Thiền viện Trúc Lâm"
 source_id: "src:da-lat:wiki:thien-vien-truc-lam-context-1"

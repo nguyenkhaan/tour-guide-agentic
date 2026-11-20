@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:hon-ba:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:036"
+poi_id: "nha-trang:poi:076"
 lang: "vi"
 title: "Khu bảo tồn thiên nhiên Hòn Bà"
 source_id: "src:nha-trang:wiki:hon-ba-1"

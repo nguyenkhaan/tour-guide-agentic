@@ -233,25 +233,24 @@ export const styles = StyleSheet.create({
   quickActionIcon: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.md, height: 40, justifyContent: "center", width: 40 },
   quickActionIconDanger: { backgroundColor: tokens.color.dangerSurface },
   quickActionText: { color: tokens.color.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
-  assistantFab: {
+  assistantButton: {
     alignItems: "center",
     alignSelf: "flex-end",
     backgroundColor: tokens.color.primary,
     borderRadius: tokens.radius.pill,
-    bottom: 82,
     elevation: 4,
     flexDirection: "row",
     gap: 6,
     minHeight: 48,
+    minWidth: 44,
+    marginHorizontal: 16,
+    marginVertical: 8,
     paddingHorizontal: 14,
-    position: "absolute",
-    right: 16,
     shadowColor: tokens.color.shadow,
     shadowOpacity: 0.16,
-    shadowRadius: 6,
-    zIndex: 20
+    shadowRadius: 6
   },
-  assistantFabText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
+  assistantButtonText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
   confirmModalOverlay: {
     flex: 1,
     width: "100%",

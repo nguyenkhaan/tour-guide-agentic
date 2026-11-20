@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:quang-truong-lam-vien:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:034"
+poi_id: "da-lat:poi:074"
 lang: "en"
 title: "Lam Vien Square"
 source_id: "src:da-lat:wiki:quang-truong-lam-vien-1"

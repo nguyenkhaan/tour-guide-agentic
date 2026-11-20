@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:i-resort:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:038"
+poi_id: "nha-trang:poi:078"
 lang: "en"
 title: "I-Resort Hot Springs"
 source_id: "src:nha-trang:wikivoyage:amusement-parks"

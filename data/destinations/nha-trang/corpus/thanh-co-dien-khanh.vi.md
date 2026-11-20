@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:thanh-co-dien-khanh:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:033"
+poi_id: "nha-trang:poi:073"
 lang: "vi"
 title: "Thành cổ Diên Khánh"
 source_id: "src:nha-trang:wiki:thanh-co-dien-khanh-1"

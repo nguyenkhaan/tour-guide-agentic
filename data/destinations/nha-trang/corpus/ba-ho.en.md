@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:ba-ho:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:035"
+poi_id: "nha-trang:poi:075"
 lang: "en"
 title: "Ba Ho Waterfalls"
 source_id: "src:nha-trang:wikivoyage:further-afield"

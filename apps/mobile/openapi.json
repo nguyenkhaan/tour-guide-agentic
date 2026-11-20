@@ -1994,6 +1994,34 @@
             "title": "Price Status",
             "type": "string"
           },
+          "price_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "midrange",
+                  "upscale",
+                  "luxury"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tier"
+          },
+          "price_tier_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tier Source Id"
+          },
           "primary_image": {
             "anyOf": [
               {
@@ -2033,6 +2061,39 @@
             "minItems": 1,
             "title": "Source Urls",
             "type": "array"
+          },
+          "star_rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Rating"
+          },
+          "star_rating_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Rating Source Id"
+          },
+          "star_rating_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Star Rating Status",
+            "type": "string"
           },
           "tags": {
             "items": {

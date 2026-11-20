@@ -455,16 +455,8 @@ class ItineraryValidator:
         if registry is None:
             return None
         try:
-            poi_path = registry.data_path(destination_id, "poi_path")
-        except ValueError:
-            return None
-        if not poi_path.is_file():
-            return None
-        payload = yaml.safe_load(poi_path.read_text(encoding="utf-8"))
-        if not isinstance(payload, Mapping):
-            return None
-        raw_pois = payload.get("pois")
-        if not isinstance(raw_pois, list):
+            raw_pois = registry.list_pois(destination_id)
+        except (OSError, ValueError, yaml.YAMLError):
             return None
         for entry in raw_pois:
             if not isinstance(entry, Mapping):

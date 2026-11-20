@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:hon-ba:en"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:036"
+poi_id: "nha-trang:poi:076"
 lang: "en"
 title: "Hon Ba Nature Reserve"
 source_id: "src:nha-trang:wiki:hon-ba-1"

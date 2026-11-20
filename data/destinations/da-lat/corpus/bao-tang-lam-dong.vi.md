@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:bao-tang-lam-dong:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:033"
+poi_id: "da-lat:poi:073"
 lang: "vi"
 title: "Bảo tàng Lâm Đồng"
 source_id: "src:da-lat:wiki:bao-tang-lam-dong-1"

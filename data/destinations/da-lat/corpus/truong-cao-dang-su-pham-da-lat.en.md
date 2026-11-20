@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:truong-cao-dang-su-pham-da-lat:en"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:039"
+poi_id: "da-lat:poi:079"
 lang: "en"
 title: "Da Lat Teachers Training College"
 source_id: "src:da-lat:wiki:truong-cao-dang-su-pham-da-lat-1"
