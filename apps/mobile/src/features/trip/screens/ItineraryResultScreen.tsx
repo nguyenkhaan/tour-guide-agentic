@@ -900,6 +900,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             rawOverride && !Array.isArray(rawOverride) ? rawOverride : null;
 
           const slotContract: SlotContract = {
+            slot_role: slot.slot_role ?? null,
             slot_id: slot.slot_id,
             poi_id: slot.poi_id,
             poi_name: slot.poi_name ?? null,

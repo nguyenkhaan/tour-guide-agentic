@@ -434,7 +434,6 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       setPoiId(selectedPoi.poi_id);
     }
     setIsPoiCatalogOpen(false);
-    setPickingAccommodation(false);
   }, [pickingAccommodation]);
 
   const toggleTargetDay = (dayNumber: number) => {
@@ -591,7 +590,10 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                   <Text style={styles.sectionHeaderLabel}>1. Địa điểm</Text>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setIsPoiCatalogOpen(true)}
+                    onPress={() => {
+                      setPickingAccommodation(false);
+                      setIsPoiCatalogOpen(true);
+                    }}
                     style={styles.stopInfoCard}
                     testID="edit-stop-info-card"
                   >
@@ -855,7 +857,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         error={poisError}
         excludedPoiId={mode === "slot" ? effectivePoiId || null : null}
         loading={poisLoading}
-        onClose={() => { setIsPoiCatalogOpen(false); setPickingAccommodation(false); }}
+        onClose={() => setIsPoiCatalogOpen(false)}
         onRetry={() => void loadDestinationPois()}
         onSelectPoi={handleSelectPoiFromCatalog}
         pois={pickingAccommodation ? pois.filter((poi) => poi.category === "accommodation") : pois}
