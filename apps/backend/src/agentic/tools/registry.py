@@ -1,4 +1,4 @@
-# Tạo LangChain StructuredTool chỉ đọc, tự inject destination từ authenticated context.
+# Bind tools to authenticated context; writes require a server-bound user decision.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -41,6 +41,13 @@ from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastRequest,
 )
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.memory.contract import (
+    MemoryReadArguments,
+    MemoryReadOutput,
+    MemoryWriteArguments,
+    MemoryWriteOutput,
+)
+from src.agentic.tools.memory.tools import MemoryToolSet
 from src.agentic.tools.search_poi.contract import (
     PoiSummary,
     SearchPoiArguments,
@@ -56,6 +63,7 @@ from src.agentic.tools.validate_itinerary_candidate.contract import (
 )
 from src.agentic.tools.validate_itinerary_candidate.tool import ValidateItineraryCandidateTool
 from src.agentic.trace.event_recorder import TraceRecorder
+from src.modules.memory.memory_service import MemoryService
 from src.services.destination_registry import DestinationRegistry
 
 if TYPE_CHECKING:
@@ -88,7 +96,14 @@ class AgentToolRegistry:
     def with_knowledge(self, knowledge: RetrieveKnowledgeTool) -> AgentToolRegistry:
         """Attach request-scoped retrieval without discarding shared public tool caches."""
         return AgentToolRegistry(
-            self._destinations, self._poi, self._weather, knowledge=knowledge, travel=self._travel
+            self._destinations,
+            self._poi,
+            self._weather,
+            knowledge=knowledge,
+            travel=self._travel,
+            session=self._session,
+            booking=self._booking,
+            memory=self._memory,
         )
 
     def __init__(
@@ -100,6 +115,7 @@ class AgentToolRegistry:
         travel: TravelTimeTool | None = None,
         session: AsyncSession | None = None,
         booking: BookingToolSet | None = None,
+        memory: MemoryToolSet | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
@@ -110,7 +126,15 @@ class AgentToolRegistry:
         self._restricted_area = CheckRestrictedAreaTool(destinations)
         self._travel = travel
         self._session = session
-        self._user_preferences = GetUserPreferencesTool(session) if session is not None else None
+        memory_service = (
+            MemoryService(session, destinations=destinations) if session is not None else None
+        )
+        self._memory = memory or (
+            MemoryToolSet(memory_service) if memory_service is not None else None
+        )
+        self._user_preferences = (
+            GetUserPreferencesTool(session, memory=memory_service) if session is not None else None
+        )
         self._trip_context = GetTripContextTool(session) if session is not None else None
         self._validate_candidate = (
             ValidateItineraryCandidateTool(
@@ -133,6 +157,20 @@ class AgentToolRegistry:
             travel=self._travel,
             session=self._session,
             booking=booking,
+            memory=self._memory,
+        )
+
+    def with_memory(self, memory: MemoryToolSet) -> AgentToolRegistry:
+        """Attach a request-bound capability; cloning cannot broaden its owner/run binding."""
+        return AgentToolRegistry(
+            self._destinations,
+            self._poi,
+            self._weather,
+            knowledge=self._knowledge,
+            travel=self._travel,
+            session=self._session,
+            booking=self._booking,
+            memory=memory,
         )
 
     def for_context(
@@ -334,6 +372,40 @@ class AgentToolRegistry:
                     tags=["read-only"],
                 ),
             )
+        memory_tools = self._memory
+        if memory_tools is not None and context.actor == "planner":
+
+            async def memory_read() -> MemoryReadOutput:
+                return await memory_tools.read(context)
+
+            async def memory_write() -> MemoryWriteOutput:
+                return await memory_tools.write(context)
+
+            tools = (
+                *tools,
+                _ZeroArgStrictTool.from_function(
+                    coroutine=memory_read,
+                    name="memory_read",
+                    description="Read bounded preference defaults for this authenticated destination; private memory stays on the backend.",
+                    args_schema=MemoryReadArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
+            if memory_tools.has_write_authorization:
+                tools = (
+                    *tools,
+                    _ZeroArgStrictTool.from_function(
+                        coroutine=memory_write,
+                        name="memory_write",
+                        description="Execute only the user's save decision already bound by the backend. No model arguments can authorize a write.",
+                        args_schema=MemoryWriteArguments,
+                        infer_schema=False,
+                        metadata={"permission": "write"},
+                        tags=["user-confirmed"],
+                    ),
+                )
         if self._knowledge is not None:
             tools = (*tools, self._knowledge.bind(destination_id))
         if self._booking is not None and context.actor not in REVIEWER_ACTORS:
@@ -388,6 +460,23 @@ class AgentToolRegistry:
             mapped_error = (
                 caught if isinstance(caught, ToolError) else ToolError("invalid_data", name)
             )
+            if name == "memory_write" and mapped_error.code in (
+                "permission_denied",
+                "approval_required",
+            ):
+                await trace.record(
+                    node=node,
+                    event_type="guardrail",
+                    started=started,
+                    status="error",
+                    parent_event_id=parent_event_id,
+                    metadata={
+                        "tool_name": name,
+                        "code": mapped_error.code,
+                        "decision": "denied",
+                        "rule": "memory_write_authorization",
+                    },
+                )
             await trace.record(
                 node=node,
                 event_type="tool_call",

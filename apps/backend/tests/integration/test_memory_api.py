@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -15,21 +16,125 @@ from src.agentic.memory.planning import PlannerMemoryPolicy
 from src.agentic.memory.reader import MemoryReader
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.memory.tools import MemoryToolSet
+from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.contract import PlanningReviewResult
-from src.api.dtos.memory import CreateMemoryRequest
+from src.api.dtos.memory import (
+    ConfirmMemoryProposalRequest,
+    CreateMemoryProposalRequest,
+    CreateMemoryRequest,
+)
 from src.app import app
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
+from src.modules.auth.auth_service import decode_access_token
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
+from src.modules.memory_proposal.memory_proposal_service import (
+    MemoryProposalService,
+    MemoryProposalStore,
+)
+from src.services.destination_registry import DestinationRegistry
 from src.services.retention_service import purge_expired_records
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_memory_dtos import content
+from tests.test_planner_graph import _Weather
 from tests.test_planner_memory_context import _itinerary, _PaceModel, _poi, _profile, _validation
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_memory_tools_use_confirmed_owner_scoped_writes_and_redacted_trace(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner, other = f"tool-owner-{uuid4().hex}", f"tool-other-{uuid4().hex}"
+        await self.create_test_users(owner, other)
+        trip_id = uuid4()
+        now = datetime.now(UTC)
+        claims = decode_access_token(self.create_test_jwt(owner))
+        user = AuthenticatedUser(
+            claims.user_id, claims.role or "user", claims.jti, claims.expires_at
+        )
+        async with self.test_sessionmaker() as session:
+            session.add(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=owner,
+                    destination_id="da-lat",
+                    version=1,
+                    status="draft",
+                    state_json={"profile": _profile().model_dump(mode="json")},
+                    expires_at=now + timedelta(days=1),
+                )
+            )
+            await session.commit()
+            memory = MemoryService(session, receipts=MemoryWriteReceipts())
+            proposals = MemoryProposalService(memory, store=MemoryProposalStore())
+            proposed = await proposals.propose(
+                user.user_id,
+                user.jti,
+                CreateMemoryProposalRequest(
+                    statement="Tôi bị dị ứng với đậu phộng", trip_id=trip_id
+                ),
+                session_expires_at=user.expires_at,
+            )
+            proposal = proposed.proposals[0]
+            bound = await MemoryToolSet.for_user_confirmation(
+                proposals,
+                user,
+                proposal.proposal_id,
+                ConfirmMemoryProposalRequest(consent_to_sensitive_storage=True),
+            )
+            context = bound.confirmation_context
+            destinations = DestinationRegistry()
+            registry = AgentToolRegistry(
+                destinations,
+                PoiSearchTool(destinations),
+                cast(WeatherForecastTool, _Weather()),
+                session=session,
+                memory=bound,
+            )
+            trace = TraceRecorder(context, DatabaseTraceSink(session, owner))
+            written = await registry.invoke(
+                "memory_write", {}, context=context, trace=trace, node="confirmed_memory_save"
+            )
+            self.assertEqual(written.status, "saved")
+            await session.commit()
+            read = await registry.invoke(
+                "memory_read", {}, context=context, trace=trace, node="memory_context"
+            )
+            self.assertTrue(read.has_private_constraints)
+            self.assertEqual(read.active_memory_count, 1)
+            self.assertNotIn(proposal.source, read.model_dump_json())
+            await session.commit()
+            foreign_claims = decode_access_token(self.create_test_jwt(other))
+            foreign_context = context.model_copy(
+                update={"user_id": foreign_claims.user_id, "run_id": uuid4()}
+            )
+            foreign = await registry.require("memory_read", foreign_context).ainvoke({})
+            self.assertEqual(foreign.active_memory_count, 0)
+            payloads = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT payload FROM trace_events WHERE trip_id=:tid AND user_id=:uid AND destination_id=:dest"
+                        ),
+                        {"tid": trip_id, "uid": owner, "dest": "da-lat"},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            self.assertEqual(len(payloads), 2)
+            for payload in payloads:
+                encoded = json.dumps(payload, ensure_ascii=False)
+                self.assertNotIn(proposal.source, encoded)
+                self.assertNotIn(str(proposal.proposal_id), encoded)
+                self.assertNotIn(user.jti, encoded)
+
     async def test_trip_only_api_planning_never_persists_sensitive_content(self) -> None:
         assert self.test_sessionmaker is not None
         owner = f"trip-only-{uuid4().hex}"

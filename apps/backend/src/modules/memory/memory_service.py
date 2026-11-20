@@ -23,6 +23,9 @@ from sqlalchemy import and_, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
+from src.agentic.memory.reader import MemoryReader
+from src.agentic.runtime.context import AuthenticatedRunContext
 from src.api.dtos.memory import (
     NORMAL_MEMORY_RETENTION_DAYS,
     SENSITIVE_MEMORY_RETENTION_DAYS,
@@ -120,6 +123,13 @@ class MemoryService:
         self._destinations = destinations or DestinationRegistry()
         self._clock = clock
         self._receipts = receipts if receipts is not None else _WRITE_RECEIPTS
+
+    async def read_user_preferences(
+        self, context: AuthenticatedRunContext
+    ) -> UserPreferenceSnapshot:
+        """Shared read boundary for API-owned services and memory tools."""
+        self._destination(context.destination_id)
+        return await MemoryReader(self.db).read_user_preferences(context)
 
     def _destination(self, destination_id: str | None) -> None:
         if destination_id is not None:

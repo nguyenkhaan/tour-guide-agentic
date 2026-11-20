@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
+from src.agentic.tools.memory.tools import MemoryToolSet
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.memory_proposal.memory_proposal_dependency import get_memory_proposal_service
@@ -60,7 +61,8 @@ async def confirm_memory_proposal(
     current_user: CurrentUser,
     service: Service,
 ) -> MemoryItemResponse:
-    return await service.confirm(current_user.user_id, current_user.jti, proposal_id, body)
+    bound = await MemoryToolSet.for_user_confirmation(service, current_user, proposal_id, body)
+    return await bound.save_for_user(bound.confirmation_context)
 
 
 @router.post(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -642,7 +643,9 @@ class MemoryProposalService:
                 )
             self.store.confirmed(proposal_id, result)
             return result
-        except Exception:
-            await self.db.rollback()
-            self.store.release(proposal_id)
+        except (Exception, asyncio.CancelledError):
+            try:
+                await self.db.rollback()
+            finally:
+                self.store.release(proposal_id)
             raise
