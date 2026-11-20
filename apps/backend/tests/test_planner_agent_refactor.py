@@ -1565,6 +1565,13 @@ class AccommodationAwarePlanningTests(unittest.IsolatedAsyncioTestCase):
                 categories = {poi.category for poi in result.facts.candidates}
                 self.assertIn("accommodation", categories)
                 self.assertIn("restaurant", categories)
+                accommodation_ids = {
+                    poi.poi_id for poi in result.facts.candidates if poi.category == "accommodation"
+                }
+                self.assertEqual(
+                    accommodation_ids,
+                    {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
+                )
                 self.assertTrue(
                     all(poi.destination_id == destination_id for poi in result.facts.candidates)
                 )

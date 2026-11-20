@@ -61,6 +61,9 @@ class PoiSummary(ToolPayload):
     check_in_time: str | None = None
     check_out_time: str | None = None
     reception_hours: str | None = None
+    star_rating: int | None = Field(default=None, ge=1, le=5, strict=True)
+    star_rating_status: Literal["verified", "unverified"] = "unverified"
+    price_tier: Literal["budget", "midrange", "upscale", "luxury"] | None = None
     last_entry_time: str | None = None
     mass_schedule: DestinationMassSchedule | None = None
 

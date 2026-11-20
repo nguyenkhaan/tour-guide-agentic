@@ -1319,3 +1319,66 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     );
   });
 });
+
+describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
+  it.each([
+    { label: "Mobile 390x844", width: 390, height: 844 },
+    { label: "Tablet 768x1024", width: 768, height: 1024 }
+  ])("renders clickable trip-assistant-entry with >= 44px touch target on $label", ({ width, height }) => {
+    const originalWindow = Dimensions.get("window");
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width, height }
+      });
+    });
+
+    try {
+      const mockNavigation = {
+        navigate: jest.fn(),
+        replace: jest.fn(),
+        goBack: jest.fn(),
+        setOptions: jest.fn(),
+        addListener: jest.fn()
+      };
+      render(
+        <AuthProvider tripApi={createMockTripApi()}>
+          <TripDraftProvider
+            initialDraft={{
+              ...emptyDraft,
+              destination: mockDestinationCatalog[0],
+              trip: {
+                trip_id: "trip-1",
+                version: 2,
+                destination_id: "da-lat",
+                status: "planned"
+              } as TripProfileResponse,
+              startDate: "2026-11-15",
+              endDate: "2026-11-17",
+              adults: 2,
+              itinerary: { ...validFixture, trip_id: "trip-1" }
+            }}
+          >
+            <ItineraryResultScreen
+              navigation={mockNavigation as never}
+              route={{ key: "itinerary-route", name: "ItineraryResult", params: { tripId: "trip-1" } } as never}
+            />
+          </TripDraftProvider>
+        </AuthProvider>
+      );
+
+      const entryBtn = screen.getByTestId("trip-assistant-entry");
+      expect(entryBtn.props.accessibilityLabel).toBe("Mở trợ lý chuyến đi");
+      assertInteractiveTouchTarget(entryBtn);
+
+      fireEvent.press(entryBtn);
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("TripAssistant", {
+        tripId: "trip-1",
+        destinationId: "da-lat"
+      });
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+});

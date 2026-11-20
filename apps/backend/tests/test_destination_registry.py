@@ -45,6 +45,7 @@ class DestinationRegistryTests(unittest.TestCase):
             {"timezone": "invalid/zone"},
             {"bounds": {"north": 0, "south": 1, "west": 0, "east": 1}},
             {"poi_path": "../../../outside.yaml"},
+            {"hotel_poi_path": "../../../outside.yaml"},
             {"enabled": "true"},
         ):
             with self.subTest(update=update):
@@ -54,6 +55,32 @@ class DestinationRegistryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     DestinationRegistry(self.root)
                 path.write_text(original, encoding="utf-8")
+
+    def test_hotel_poi_path_is_supported_and_optional_for_backward_compat(self) -> None:
+        registry = DestinationRegistry(self.root)
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination_id=destination_id):
+                hotel_path = registry.data_path(destination_id, "hotel_poi_path")
+                self.assertEqual(hotel_path.name, "hotel-pois.yaml")
+                self.assertTrue(hotel_path.is_file())
+
+        # Backward compatibility when a manifest omits hotel_poi_path
+        manifest_path = self.root / "destinations/da-lat/manifest.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest.pop("hotel_poi_path", None)
+        manifest_path.write_text(yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
+
+        pois_path = self.root / "destinations/da-lat/pois.yaml"
+        pois_doc = yaml.safe_load(pois_path.read_text(encoding="utf-8"))
+        pois_doc["pois"] = [
+            p
+            for p in pois_doc["pois"]
+            if not p["poi_id"].endswith((":026", ":027", ":028", ":029", ":030"))
+        ]
+        pois_path.write_text(yaml.safe_dump(pois_doc, allow_unicode=True), encoding="utf-8")
+
+        compat_registry = DestinationRegistry(self.root)
+        self.assertEqual(len(compat_registry.list_pois("da-lat")), 25)
 
     def test_missing_manifest_returns_safe_unavailable(self) -> None:
         with patch(

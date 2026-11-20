@@ -14,11 +14,13 @@ from pydantic import ValidationError
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException
 
+from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastRequest
 from src.agentic.tools.get_weather_forecast.tool import WEATHER_URL, WeatherForecastTool
+from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.retrieve_knowledge.contract import RetrieveKnowledgeRequest
 from src.agentic.tools.retrieve_knowledge.tool import COLLECTION_NAME, RetrieveKnowledgeTool
-from src.agentic.tools.search_poi.contract import SearchPoiRequest
+from src.agentic.tools.search_poi.contract import SearchPoiArguments, SearchPoiRequest
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
@@ -102,6 +104,69 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                     SearchPoiRequest(destination_id="da-lat")
                 )
         self.assertEqual(raised.exception.code, "invalid_data")
+
+    async def test_search_poi_and_get_poi_load_all_15_hotels_and_separate_checkin_checkout(
+        self,
+    ) -> None:
+        registry = DestinationRegistry()
+        search = PoiSearchTool(registry)
+        weather = WeatherForecastTool(
+            registry, ProviderHttpClient(httpx.MockTransport(lambda _: httpx.Response(200)))
+        )
+        tool_registry = AgentToolRegistry(registry, search, weather)
+
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination_id=destination_id):
+                hotels_result = await search(
+                    SearchPoiRequest(
+                        destination_id=destination_id,
+                        category="accommodation",
+                        limit=15,
+                    )
+                )
+                self.assertEqual(len(hotels_result.items), 15)
+                self.assertEqual(
+                    {item.poi_id for item in hotels_result.items},
+                    {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
+                )
+                for hotel in hotels_result.items:
+                    self.assertTrue(hotel.check_in_time)
+                    self.assertTrue(hotel.check_out_time)
+                    self.assertTrue(hotel.reception_hours)
+                    self.assertEqual(hotel.price_status, "unverified")
+                    self.assertEqual(hotel.opening_hours_status, "unverified")
+
+                context = AuthenticatedRunContext(
+                    user_id="user-1",
+                    trip_id=uuid4(),
+                    destination_id=destination_id,
+                )
+                get_poi_tool = tool_registry.require("get_poi", context)
+                hotel_detail = await get_poi_tool.ainvoke({"poi_id": f"{destination_id}:poi:035"})
+                self.assertEqual(hotel_detail.poi_id, f"{destination_id}:poi:035")
+                self.assertTrue(hotel_detail.check_in_time)
+                self.assertTrue(hotel_detail.check_out_time)
+                self.assertTrue(hotel_detail.reception_hours)
+                self.assertEqual(hotel_detail.price_status, "unverified")
+
+                non_hotel_detail = await get_poi_tool.ainvoke(
+                    {"poi_id": f"{destination_id}:poi:001"}
+                )
+                self.assertIsNone(non_hotel_detail.check_in_time)
+                self.assertIsNone(non_hotel_detail.check_out_time)
+
+        # Cross-destination get_poi fails closed
+        da_lat_get_poi = tool_registry.require(
+            "get_poi",
+            AuthenticatedRunContext(user_id="user-1", trip_id=uuid4(), destination_id="da-lat"),
+        )
+        with self.assertRaises(ToolError) as cross_err:
+            await da_lat_get_poi.ainvoke({"poi_id": "nha-trang:poi:035"})
+        self.assertEqual(cross_err.exception.code, "not_found")
+
+        # Isolated boundary check: SearchPoiArguments.limit > 30 rejected
+        with self.assertRaises(ValidationError):
+            SearchPoiArguments(limit=31)
 
 
 class AgenticHttpTests(unittest.IsolatedAsyncioTestCase):

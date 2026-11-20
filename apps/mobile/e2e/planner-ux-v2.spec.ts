@@ -665,10 +665,99 @@ async function loginThroughUi(page: Page) {
   await page.getByTestId("email-input").fill("traveler.e2e@example.com");
   await page.getByTestId("password-input").fill("safe-password-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByText("Bạn muốn đi đâu?")).toBeVisible();
+  await expect(page.getByTestId("bottom-tab-plan")).toBeVisible();
 }
 
 test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
+  test("keeps Hỏi AI clear of timeline cards and transit pills while scrolling", async ({
+    page
+  }, testInfo) => {
+    const isTablet = testInfo.project.name === "tablet";
+    await installMockApi(page, createInitialState(false));
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").click();
+    await page.getByTestId("plan-card-trip-confirmed-1").click();
+
+    const itinerary = page.getByTestId("itinerary-result-screen").last();
+    await expect(itinerary).toBeVisible();
+    const assistant = itinerary.getByTestId("trip-assistant-entry");
+    const cards = itinerary.getByTestId("timeline-slot-card");
+    await expect(assistant).toHaveAccessibleName("Mở trợ lý chuyến đi");
+    await expect(cards.first()).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+
+    let visibleCards = 0;
+    let visibleTransitPills = 0;
+    let largestScrollOffset = 0;
+    const timelineOffset = await cards.first().evaluate((card) => {
+      let pane = card.parentElement;
+      while (pane && !["auto", "scroll"].includes(getComputedStyle(pane).overflowY)) {
+        pane = pane.parentElement;
+      }
+      if (!pane) throw new Error("Timeline scroll pane is missing");
+      return Math.max(0, card.getBoundingClientRect().top - pane.getBoundingClientRect().top);
+    });
+    const offsets = [0, timelineOffset / 2, timelineOffset, timelineOffset + 160, 10000];
+    for (const [index, offset] of offsets.entries()) {
+      const actualOffset = await cards.first().evaluate((card, requestedOffset) => {
+        let pane = card.parentElement;
+        while (pane && !["auto", "scroll"].includes(getComputedStyle(pane).overflowY)) {
+          pane = pane.parentElement;
+        }
+        if (!pane) throw new Error("Timeline scroll pane is missing");
+        pane.scrollTop = requestedOffset;
+        return pane.scrollTop;
+      }, offset);
+      largestScrollOffset = Math.max(largestScrollOffset, actualOffset);
+      await expect(assistant).toBeVisible();
+      const assistantBox = await assistant.boundingBox();
+      if (!assistantBox) throw new Error("Assistant button has no bounds");
+      expect(assistantBox.width).toBeGreaterThanOrEqual(44);
+      expect(assistantBox.height).toBeGreaterThanOrEqual(44);
+
+      const visibleRects = await cards.evaluateAll((elements) => elements.flatMap((card) => {
+        let pane = card.parentElement;
+        while (pane && !["auto", "scroll"].includes(getComputedStyle(pane).overflowY)) {
+          pane = pane.parentElement;
+        }
+        if (!pane) throw new Error("Timeline scroll pane is missing");
+        const paneRect = pane.getBoundingClientRect();
+        const transit = card.parentElement?.parentElement?.previousElementSibling;
+        const targets = [{ element: card, kind: "card" }];
+        if (transit) targets.push({ element: transit, kind: "transit" });
+        return targets.flatMap(({ element, kind }) => {
+          const rect = element.getBoundingClientRect();
+          const left = Math.max(rect.left, paneRect.left, 0);
+          const top = Math.max(rect.top, paneRect.top, 0);
+          const right = Math.min(rect.right, paneRect.right, innerWidth);
+          const bottom = Math.min(rect.bottom, paneRect.bottom, innerHeight);
+          return right > left && bottom > top ? [{ kind, left, top, right, bottom }] : [];
+        });
+      }));
+      for (const rect of visibleRects) {
+        const overlaps = assistantBox.x < rect.right &&
+          assistantBox.x + assistantBox.width > rect.left &&
+          assistantBox.y < rect.bottom &&
+          assistantBox.y + assistantBox.height > rect.top;
+        expect(overlaps, `Assistant overlaps ${rect.kind} at scroll offset ${actualOffset}`).toBe(false);
+        if (rect.kind === "card") visibleCards += 1;
+        else visibleTransitPills += 1;
+      }
+      await assertDomGeometry(page);
+      if (index === 0 || index === 2) {
+        const screenshot = index === 0
+          ? isTablet ? "02-tablet-default-768x1024.png" : "01-mobile-default-390x844.png"
+          : isTablet ? "03-tablet-scrolled-no-overlap-768x1024.png" : "04-mobile-scrolled-390x844.png";
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, screenshot), fullPage: false });
+      }
+    }
+    expect(largestScrollOffset).toBeGreaterThan(0);
+    expect(visibleCards).toBeGreaterThan(0);
+    expect(visibleTransitPills).toBeGreaterThan(0);
+    await assistant.click();
+    await expect(page.getByText("Trợ lý chuyến đi", { exact: true })).toBeVisible();
+  });
+
   test("verifies unified setup, tablet calendar, clarification chips, friendly generating, plans multi-select, map hygiene, stop edit & replan", async ({
     page
   }, testInfo) => {

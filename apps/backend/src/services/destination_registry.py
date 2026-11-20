@@ -32,16 +32,20 @@ class DestinationRegistry:
                 raise ValueError("Duplicate destination_id")
             for field in (
                 "poi_path",
+                "hotel_poi_path",
                 "restrictions_path",
                 "sources_path",
                 "corpus_path",
                 "travel_matrix_path",
             ):
-                resource = self._resolve(path.parent, getattr(manifest, field))
+                value = getattr(manifest, field)
+                if value is None:
+                    continue
+                resource = self._resolve(path.parent, value)
                 if not manifest.enabled:
                     continue
                 if (
-                    field in {"poi_path", "restrictions_path", "sources_path"}
+                    field in {"poi_path", "hotel_poi_path", "restrictions_path", "sources_path"}
                     and not resource.is_file()
                 ):
                     raise ValueError(f"{field} must point to an existing file")
@@ -73,6 +77,7 @@ class DestinationRegistry:
     def data_path(self, destination_id: str, field: str) -> Path:
         if field not in {
             "poi_path",
+            "hotel_poi_path",
             "restrictions_path",
             "sources_path",
             "corpus_path",
@@ -80,7 +85,17 @@ class DestinationRegistry:
         }:
             raise ValueError("Unknown destination data path")
         manifest = self.get(destination_id)
-        return self._resolve(self._directories[destination_id], getattr(manifest, field))
+        value = getattr(manifest, field)
+        if value is None:
+            raise ValueError("Destination data path is not configured")
+        return self._resolve(self._directories[destination_id], value)
+
+    def poi_paths(self, destination_id: str) -> tuple[Path, ...]:
+        manifest = self.get(destination_id)
+        paths: tuple[Path, ...] = (self.data_path(destination_id, "poi_path"),)
+        if manifest.hotel_poi_path is not None:
+            paths += (self.data_path(destination_id, "hotel_poi_path"),)
+        return paths
 
     def catalog(self) -> list[DestinationSummary]:
         fields = DestinationSummary.model_fields
@@ -92,10 +107,12 @@ class DestinationRegistry:
 
     def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
         """Load and validate POI entries strictly belonging to ``destination_id``."""
-        path = self.data_path(destination_id, "poi_path")
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if not isinstance(document, dict) or not isinstance(document.get("pois"), list):
-            raise ValueError("Invalid POI dataset")
+        records: list[object] = []
+        for path in self.poi_paths(destination_id):
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if not isinstance(document, dict) or not isinstance(document.get("pois"), list):
+                raise ValueError("Invalid POI dataset")
+            records.extend(document["pois"])
         source_document = yaml.safe_load(
             self.data_path(destination_id, "sources_path").read_text(encoding="utf-8")
         )
@@ -110,14 +127,14 @@ class DestinationRegistry:
 
         seen_ids: set[str] = set()
         items: list[dict[str, Any]] = []
-        for raw in document["pois"]:
+        for raw in records:
             try:
                 summary = DestinationPoiSummary.model_validate(raw)
             except ValidationError:
                 raise ValueError("Invalid POI record") from None
             if summary.destination_id != destination_id:
                 raise ValueError("POI destination_id mismatch")
-            if not summary.poi_id.startswith(f"{destination_id}:"):
+            if not summary.poi_id.startswith(f"{destination_id}:poi:"):
                 raise ValueError("Invalid POI namespace")
             if summary.poi_id in seen_ids:
                 raise ValueError("Duplicate POI identifier")
@@ -169,6 +186,15 @@ class DestinationRegistry:
                 and resolved_sources[0].status == "approved"
                 else "unverified"
             )
+            star_rating_source = resolved_by_id.get(summary.star_rating_source_id or "")
+            star_rating_status = (
+                "verified"
+                if summary.star_rating is not None
+                and summary.star_rating_status == "verified"
+                and star_rating_source is not None
+                and star_rating_source.status == "approved"
+                else "unverified"
+            )
             display_source = next(
                 (source for source in resolved_sources if source.status == "approved"),
                 resolved_sources[0],
@@ -186,6 +212,7 @@ class DestinationRegistry:
                     "ticket_price_vnd": ticket_price_vnd,
                     "price_status": price_status,
                     "opening_hours_status": hours_status,
+                    "star_rating_status": star_rating_status,
                 }
             )
             items.append(normalized.model_dump(mode="json", exclude={"primary_image"}))

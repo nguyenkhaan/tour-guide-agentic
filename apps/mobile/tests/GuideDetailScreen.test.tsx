@@ -37,6 +37,7 @@ const entry: GuideEntryDetail = {
     poi_id: "datanla",
     price_range_vnd: null,
     price_status: "unverified",
+    star_rating_status: "unverified",
     primary_image: null,
     reception_hours: null,
     source_url: null,

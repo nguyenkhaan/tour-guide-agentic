@@ -1687,6 +1687,10 @@ export interface components {
              * @enum {string}
              */
             price_status: "verified" | "unverified";
+            /** Price Tier */
+            price_tier?: ("budget" | "midrange" | "upscale" | "luxury") | null;
+            /** Price Tier Source Id */
+            price_tier_source_id?: string | null;
             primary_image?: components["schemas"]["DestinationPoiImageSummary"] | null;
             /** Reception Hours */
             reception_hours?: string | null;
@@ -1694,6 +1698,16 @@ export interface components {
             source_url?: string | null;
             /** Source Urls */
             source_urls: components["schemas"]["DestinationPoiSource"][];
+            /** Star Rating */
+            star_rating?: number | null;
+            /** Star Rating Source Id */
+            star_rating_source_id?: string | null;
+            /**
+             * Star Rating Status
+             * @default unverified
+             * @enum {string}
+             */
+            star_rating_status: "verified" | "unverified";
             /** Tags */
             tags?: string[];
             /** Ticket Price Note */

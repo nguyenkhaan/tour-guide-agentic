@@ -38,9 +38,13 @@ Travel matrix gồm `destination_id`, cặp `from_poi_id`/`to_poi_id`, mode, `tr
 
 ## 3. Kiểm kê Danh mục Địa điểm (60 POIs — Đà Lạt & Nha Trang)
 
-Mỗi điểm đến có đúng **30 POI** trong `data/destinations/<destination_id>/pois.yaml` (gồm 20 điểm tham quan `sightseeing`, 5 nhà hàng/ẩm thực `restaurant`, 5 cơ sở lưu trú `accommodation`), tất cả đều được cấp phép `CC BY-SA 4.0` (Wikipedia, Wikivoyage, Mapcarta/OSM):
+Mỗi điểm đến có đúng **40 POI**: `data/destinations/<destination_id>/pois.yaml` chứa 25 POI tham quan/ẩm thực (`001..025`), còn `hotel-pois.yaml` chứa 15 cơ sở lưu trú `accommodation` (`026..040`).
+Manifest khai báo `poi_path` và `hotel_poi_path`; `DestinationRegistry` hợp nhất hai tệp, kiểm tra namespace, POI trùng lặp và nguồn trước khi API, tool, validator, corpus loader hoặc community sử dụng.
+`hotel_poi_path` là tùy chọn để giữ tương thích với manifest chỉ có một tệp POI; nếu đã khai báo thì tệp phải tồn tại trong data root.
+Khách sạn có `check_in_time`, `check_out_time`, `reception_hours`, `star_rating`, `star_rating_status` và `price_tier` (`budget`, `midrange`, `upscale`, `luxury`); POI không lưu trú giữ `check_in_time`/`check_out_time` là `null`.
+Giấy phép và trạng thái duyệt phụ thuộc từng nguồn trong inventory; giá phòng, giờ và hạng sao khách sạn chưa có nguồn được duyệt giữ trạng thái `unverified`.
 
-### 3.1. Đà Lạt (`data/destinations/da-lat/pois.yaml` — 30 POIs)
+### 3.1. Đà Lạt (`data/destinations/da-lat/pois.yaml` + `hotel-pois.yaml` - 40 POI)
 
 Với Markdown do nhóm tự viết, đặt `content_origin: team_authored`. Trong front matter, `license` mô tả nguồn tham khảo và phải khớp inventory. `document_license` ghi giấy phép áp dụng cho phần văn bản do nhóm biên soạn, để `null` trong lúc chưa xác nhận. Loader chỉ nhận bài khi tài liệu và nguồn đã được duyệt và giấy phép của văn bản thuộc danh sách được hỗ trợ. Metadata của chunk dùng `license` cho quyền sử dụng văn bản và `source_license` cho quyền của nguồn tham khảo.
 
@@ -51,15 +55,15 @@ Review du khách là tùy chọn. Nếu dùng để thử prompt injection, vi�
 | `da-lat:poi:001` .. `da-lat:poi:019` | Thác Datanla, Ga Đà Lạt, Dinh III Bảo Đại, Hồ Tuyền Lâm, Hồ Than Thở, Chùa Linh Phước, Biệt thự Hằng Nga (Crazy House), Chợ Đà Lạt, Hồ Xuân Hương, Chùa Linh Sơn, Núi Langbiang, Thung lũng Tình Yêu, Dinh I, Dinh II, Nhà thờ Con Gà, Thác Cam Ly, Thác Prenn, Thác Pongour, Làng Cù Lần | `sightseeing` | `CC BY-SA 4.0` | Wikipedia Tiếng Việt (`vi.wikipedia.org`) |
 | `da-lat:poi:020` | Samten Hills Dalat | `sightseeing` | `CC BY-SA 4.0` | <https://mapcarta.com/N13601118101> |
 | `da-lat:poi:021` .. `da-lat:poi:025` | Curry Chaaa, Bánh ướt lòng gà LONG, Cơm chay Thanh Đạm, Vcafe, IndiaGate | `restaurant` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Da_Lat#Eat> |
-| `da-lat:poi:026` .. `da-lat:poi:030` | Ana Mandara Villas, Dalat Du Parc Heritage Boutique Hotel, Dalat Edensee Lake Resort & Spa, The Dalat Palace Heritage, Binh An Village | `accommodation` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Da_Lat#Sleep> |
+| `da-lat:poi:026` .. `da-lat:poi:040` | 15 khách sạn trong `hotel-pois.yaml`, từ `budget` đến `luxury` | `accommodation` | Theo từng nguồn trong inventory; không mặc định giấy phép mở | Booking, Trip.com và website khách sạn theo `source_urls`; dữ kiện chưa duyệt giữ `unverified` |
 
-### 3.2. Nha Trang (`data/destinations/nha-trang/pois.yaml` — 30 POIs)
+### 3.2. Nha Trang (`data/destinations/nha-trang/pois.yaml` + `hotel-pois.yaml` - 40 POI)
 
 | `poi_id` | Tên địa điểm (`name_vi`) | Phân loại (`category`) | Giấy phép | Nguồn chính (`source_url`) |
 | :--- | :--- | :--- | :--- | :--- |
 | `nha-trang:poi:001` .. `nha-trang:poi:019` | Tháp Bà Ponagar, Viện Hải dương học, VinWonders Nha Trang, Hòn Tằm, Hòn Chồng, Đảo Khỉ (Hòn Lao), Hòn Miễu, Hòn Mun, Chùa Long Sơn, Tháp Trầm Hương, Bãi biển Trần Phú, Nhà thờ Núi, Ga Nha Trang, Bãi biển Dốc Lết, Vịnh Vân Phong, Vịnh Ninh Vân, Bãi Dài, Làng nghề Trường Sơn, KDL Con Sẻ Tre | `sightseeing` | `CC BY-SA 4.0` | Wikipedia (`vi`/`en`), Wikivoyage, Mapcarta (`N11929829169`) |
 | `nha-trang:poi:020` .. `nha-trang:poi:025` | Sailing Club Nha Trang, Lạc Cảnh, Ẩm thực chay Bồ Đề Sao, Huyền Hương — Bánh Căn 37, Mì Quảng 82, Alpaca Coffee | `restaurant` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Nha_Trang#Eat> & `#Coffee_shops` |
-| `nha-trang:poi:026` .. `nha-trang:poi:030` | Novotel Nha Trang, Sheraton Nha Trang Hotel & Spa, Citadines Bayfront Nha Trang, Nha Trang Lodge Hotel, Viễn Đông Hotel | `accommodation` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Nha_Trang#Sleep> |
+| `nha-trang:poi:026` .. `nha-trang:poi:040` | 15 khách sạn trong `hotel-pois.yaml`, từ `budget` đến `luxury` | `accommodation` | Theo từng nguồn trong inventory; không mặc định giấy phép mở | Booking, Trip.com và website khách sạn theo `source_urls`; dữ kiện chưa duyệt giữ `unverified` |
 
 ---
 
