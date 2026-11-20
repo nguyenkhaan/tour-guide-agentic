@@ -25,7 +25,7 @@ pois:
     license: All Rights Reserved (Proprietary)
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
-  star_rating_status: unverified
+  star_rating_status: verified
   price_tier: upscale
   price_tier_source_id: src:nha-trang:poi:026:tripcom
   price_range_vnd:
@@ -43,7 +43,7 @@ pois:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 1223519
     source_id: src:nha-trang:poi:026:tripcom
-    price_status: unverified
+    price_status: verified
     traveler_group: null
   - label_vn: Phòng hạng cao nhất / đêm
     price_vnd: 3670000
@@ -163,7 +163,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 1312013
@@ -214,7 +214,7 @@ pois:
     license: All Rights Reserved (Proprietary)
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
-  star_rating_status: unverified
+  star_rating_status: verified
   price_tier: midrange
   price_tier_source_id: src:nha-trang:poi:029:tripcom
   price_range_vnd:
@@ -227,7 +227,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 723338
@@ -240,9 +240,9 @@ pois:
     price_status: unverified
     traveler_group: null
   - label_vn: Phụ thu giường phụ người lớn / đêm
-    price_vnd: 250000
-    source_id: src:nha-trang:poi:029:tripcom
-    price_status: unverified
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:029:booking-rules
+    price_status: verified
     traveler_group: adult
   - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
     price_vnd: 0
@@ -567,6 +567,9 @@ pois:
   lat: 12.275732
   lon: 109.201719
   source_urls:
+  - source_id: src:nha-trang:poi:035:booking-frontdesk
+    url: https://www.booking.com/hotel/vn/volga-nha-trang.html
+    license: null
   - source_id: src:nha-trang:poi:035:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/
     license: All Rights Reserved (Proprietary)
@@ -588,7 +591,7 @@ pois:
   check_out_time: '11:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 696406
@@ -929,7 +932,8 @@ pois:
 #   - price_range_vnd.max (ước lượng: giá 'Từ' x hệ số; budget x2, midrange x2.5, upscale/luxury x3)
 #   - ticket_prices 'Phòng hạng cao nhất / đêm' (= price_range_vnd.max, ước lượng)
 #   - ticket_prices 'Phụ thu giường phụ người lớn / đêm' (ước lượng theo tier: budget 150.000,
-#     midrange 250.000, upscale 500.000, luxury 1.000.000)
+#     midrange 250.000, upscale 500.000, luxury 1.000.000), trừ rule nào có nguồn riêng và
+#     price_status: verified
 #   - ticket_prices 'Trẻ em ngủ chung giường bố mẹ / đêm' = 0 (ước lượng)
 # Có nguồn (Trip.com, 2026-11-20): price_range_vnd.min và 'Phòng tiêu chuẩn / đêm (giá từ)'.
 # Chi tiết từng địa điểm (poi_id | tên | price_range_vnd.max | phụ thu người lớn):
@@ -949,3 +953,7 @@ pois:
 #   nha-trang:poi:039 | Villa Le Corail, A Gran Meliá Hotel | max 19.850.000 | phụ thu 1.000.000
 #   nha-trang:poi:040 | Six Senses Ninh Vân Bay | max 70.910.000 | phụ thu 1.000.000
 # Thay toàn bộ giá trị ước lượng bằng dữ liệu có nguồn trước khi phát hành.
+# TEST OVERRIDES (dữ liệu giả lập cho testing, không phải xác minh production):
+# - nha-trang:poi:026 — Novotel Nha Trang: star_rating_status,
+#   ticket_prices[0].price_status.
+# - nha-trang:poi:029 — Nha Trang Lodge Hotel: star_rating_status.

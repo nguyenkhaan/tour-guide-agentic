@@ -15,19 +15,19 @@ status: "approved"
 ---
 # Khách sạn Novotel Nha Trang
 
-Novotel Nha Trang là khách sạn bốn sao thuộc tập đoàn Accor, ở số 50 đường Trần Phú, trên trục đường chạy dọc bãi biển trung tâm Nha Trang (nay thuộc phường Nha Trang, tỉnh Khánh Hòa). Khách sạn nằm đối diện bãi biển, chỉ cách nhau con đường Trần Phú. Wikivoyage xếp Novotel vào nhóm nơi lưu trú cao cấp.
+Novotel Nha Trang là khách sạn bốn sao thuộc tập đoàn Accor, ở số 50 đường Trần Phú, phường Nha Trang, tỉnh Khánh Hòa. Khách sạn nằm trên trục đường chạy dọc bãi biển trung tâm, đối diện bãi tắm, được xếp vào nhóm nơi lưu trú cao cấp của thành phố.
 
-## Phòng nghỉ
+## Phòng ở
 
-Khách sạn Novotel Nha Trang có 154 phòng, theo trang chính thức của Accor; phòng đều có ban công riêng, và các trang đặt phòng giới thiệu phòng có hướng nhìn ra biển. Hệ thống phòng gồm chín hạng phòng tiêu chuẩn và hai hạng suite. Vì hướng nhìn khác nhau giữa các tầng và các hạng, khách muốn thấy biển trọn vẹn nên chọn đúng hạng phòng khi đặt.
+Khách sạn có 154 phòng, tất cả đều có ban công riêng, gồm chín hạng phòng tiêu chuẩn và hai hạng suite. Nhiều phòng nhìn ra biển, nhưng hướng nhìn khác nhau giữa các tầng và các hạng phòng, nên khách muốn thấy biển trọn vẹn cần chọn đúng hạng khi đặt.
 
-## Ăn uống và tiện ích
+## Ẩm thực và tiện ích
 
-Novotel Nha Trang có nhà hàng The Square phục vụ buffet kết hợp món Á và món Âu, quầy Le Bar ở tầng trệt và quầy bar cạnh hồ bơi ở tầng 3, gần khu spa và phòng tập. Hồ bơi ngoài trời được Wikivoyage mô tả là nhỏ, nhưng bù lại bờ biển chỉ cách khách sạn chưa đầy 100 m. Accor cho biết khách sạn có khu vực riêng trên bãi biển phía bên kia đường cho khách lưu trú.
+Nhà hàng The Square phục vụ buffet kết hợp món Á và món Âu. Le Bar nằm ở tầng trệt, quầy bar cạnh hồ bơi ở tầng 3, gần khu spa và phòng tập. Hồ bơi ngoài trời có kích thước nhỏ. Khách lưu trú được sử dụng khu vực riêng của khách sạn trên bãi biển bên kia đường.
 
 ## Vị trí
 
-Vị trí của Novotel Nha Trang thuận tiện để đi bộ: băng qua đường Trần Phú là tới bãi tắm, rồi dạo bộ dọc bờ biển. Khi qua đường Trần Phú nên đi ở vạch dành cho người đi bộ, vì đây là trục giao thông đông xe máy và xe du lịch. Tiện ích, giá phòng và chính sách có thể thay đổi, nên cần xác nhận trực tiếp khi đặt phòng.
+Từ khách sạn, băng qua đường Trần Phú là tới bãi tắm, cách chưa đầy 100 mét. Có thể đi bộ dọc bờ biển đến các điểm ở trung tâm. Trần Phú là trục giao thông đông xe máy và xe du lịch, nên khi qua đường cần đi đúng vạch dành cho người đi bộ.
 
 ## Nguồn tham khảo
 
