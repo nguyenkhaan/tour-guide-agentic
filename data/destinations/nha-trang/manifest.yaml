@@ -9,7 +9,7 @@ bounds:
   east: 109.3500
   west: 109.1000
 schema_version: "1.0.0"
-data_version: "2026.11.14"
+data_version: "2026.11.20"
 poi_path: "pois.yaml"
 restrictions_path: "restrictions.yaml"
 sources_path: "../../sources/inventory.yaml"

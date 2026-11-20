@@ -6,7 +6,7 @@
 
 ## 1. Quy tắc Cốt lõi về Tính Trung thực Dữ liệu (Data Truthfulness)
 
-1. **Chỉ lưu dữ kiện có nguồn và giấy phép rõ ràng:** Mọi bản ghi POI, vùng hạn chế và tài liệu tri thức phải liên kết tới `source_url` có trong sổ cái [`data/sources/inventory.yaml`](../../data/sources/inventory.yaml) và được kiểm tra tự động bằng `scripts/validate_sources.py`.
+1. **Chỉ lưu dữ kiện có nguồn:** Mọi bản ghi POI, vùng hạn chế và tài liệu tri thức phải liên kết tới `source_url` có trong sổ cái [`data/sources/inventory.yaml`](../../data/sources/inventory.yaml) và được kiểm tra tự động bằng `scripts/validate_sources.py`.
 2. **Không bao giờ suy đoán dữ liệu thiếu:** Các trường dễ biến động như `ticket_price_vnd` hoặc `opening_hours` khi chưa xác minh được phải để `null` kèm trạng thái `price_status: "unverified"` hoặc `opening_hours_status: "unverified"`. Giá trị `0` chỉ dùng khi địa điểm được xác minh là miễn phí (`price_status: "verified"`).
 3. **Tách biệt tọa độ công khai và vị trí cá nhân:** Tọa độ `lat`/`lon` trong `pois.yaml` và `restrictions.yaml` là tọa độ địa danh công khai; tuyệt đối không trộn lẫn với tọa độ GPS cá nhân của du khách trong phiên.
 4. **Định danh gắn Namespace bắt buộc (D-14):** Mọi `poi_id`, `area_id`, `doc_id` và `chunk_id` phải mang tiền tố `<destination_id>:` (ví dụ `da-lat:poi:001`, `nha-trang:hazard:hon-mun`) để validator và bộ lọc RAG ngăn chặn triệt để rò rỉ dữ liệu chéo địa điểm.
@@ -36,59 +36,41 @@ Travel matrix gồm `destination_id`, cặp `from_poi_id`/`to_poi_id`, mode, `tr
 
 ---
 
-## 3. Kiểm kê Danh mục Địa điểm (60 POIs — Đà Lạt & Nha Trang)
+## 3. Kiểm kê Danh mục Địa điểm (140 POI)
 
-Mỗi điểm đến có đúng **30 POI** trong `data/destinations/<destination_id>/pois.yaml` (gồm 20 điểm tham quan `sightseeing`, 5 nhà hàng/ẩm thực `restaurant`, 5 cơ sở lưu trú `accommodation`), tất cả đều được cấp phép `CC BY-SA 4.0` (Wikipedia, Wikivoyage, Mapcarta/OSM):
+Bộ dữ liệu `2026.11.20` có đúng **70 POI mỗi điểm đến**. Đợt mở rộng chỉ nối thêm ID `031`–`070`, giữ nguyên 30 POI cũ mỗi nơi. Không thêm khách sạn và không sửa `hotel-pois.yaml`.
 
-### 3.1. Đà Lạt (`data/destinations/da-lat/pois.yaml` — 30 POIs)
+| Điểm đến | Tham quan `sightseeing` | Ăn uống/cà phê `restaurant` | Lưu trú cũ `accommodation` | Tổng |
+| --- | ---: | ---: | ---: | ---: |
+| Đà Lạt | 43 | 22 | 5 | 70 |
+| Nha Trang | 44 | 21 | 5 | 70 |
 
-Với Markdown do nhóm tự viết, đặt `content_origin: team_authored`. Trong front matter, `license` mô tả nguồn tham khảo và phải khớp inventory. `document_license` ghi giấy phép áp dụng cho phần văn bản do nhóm biên soạn, để `null` trong lúc chưa xác nhận. Loader chỉ nhận bài khi tài liệu và nguồn đã được duyệt và giấy phép của văn bản thuộc danh sách được hỗ trợ. Metadata của chunk dùng `license` cho quyền sử dụng văn bản và `source_license` cho quyền của nguồn tham khảo.
+`category` giữ hệ phân loại hiện hành; quán cà phê dùng `restaurant` và tag `coffee`. Di tích, bảo tàng, chùa/nhà thờ, làng nghề/làng cổ, vườn hoa, cảnh quan tự nhiên, công viên, nhà hát, chợ và trung tâm mua sắm được phân biệt bằng tên và `tags`. Tên tiếng Anh mới là bản dịch do nhóm biên soạn, không được trình bày như tên thương mại do nguồn công bố.
 
-Review du khách là tùy chọn. Nếu dùng để thử prompt injection, viết ít nhất 20 review hư cấu và đánh dấu rõ `synthetic: true`; không đưa chúng thành bằng chứng factual hay nguồn khẳng định di sản.
+POI mới dùng đúng 15 trường và thứ tự của bản mẫu: `poi_id`, `destination_id`, `name_vi`, `name_en`, `category`, `lat`, `lon`, `source_urls`, `opening_hours`, `opening_hours_status`, `ticket_prices`, `images`, `avg_visit_minutes`, `tags`, `verified_at`. Mỗi nguồn có đúng `source_id`, `url`, `license`; mỗi giá vé có đúng `label_vn`, `price_vnd`, `source_id`, `price_status`, `traveler_group`; mỗi ảnh có đúng `url`, `is_primary`, `source_id`. Không thêm trường ghi chú hoặc điều kiện ngoài bộ mẫu.
 
-| `poi_id` | Tên địa điểm (`name_vi`) | Phân loại (`category`) | Giấy phép | Nguồn chính (`source_url`) |
-| :--- | :--- | :--- | :--- | :--- |
-| `da-lat:poi:001` .. `da-lat:poi:019` | Thác Datanla, Ga Đà Lạt, Dinh III Bảo Đại, Hồ Tuyền Lâm, Hồ Than Thở, Chùa Linh Phước, Biệt thự Hằng Nga (Crazy House), Chợ Đà Lạt, Hồ Xuân Hương, Chùa Linh Sơn, Núi Langbiang, Thung lũng Tình Yêu, Dinh I, Dinh II, Nhà thờ Con Gà, Thác Cam Ly, Thác Prenn, Thác Pongour, Làng Cù Lần | `sightseeing` | `CC BY-SA 4.0` | Wikipedia Tiếng Việt (`vi.wikipedia.org`) |
-| `da-lat:poi:020` | Samten Hills Dalat | `sightseeing` | `CC BY-SA 4.0` | <https://mapcarta.com/N13601118101> |
-| `da-lat:poi:021` .. `da-lat:poi:025` | Curry Chaaa, Bánh ướt lòng gà LONG, Cơm chay Thanh Đạm, Vcafe, IndiaGate | `restaurant` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Da_Lat#Eat> |
-| `da-lat:poi:026` .. `da-lat:poi:030` | Ana Mandara Villas, Dalat Du Parc Heritage Boutique Hotel, Dalat Edensee Lake Resort & Spa, The Dalat Palace Heritage, Binh An Village | `accommodation` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Da_Lat#Sleep> |
+Thông tin thiếu dùng `null`, không dùng mảng rỗng hoặc số 0 để thay dữ liệu chưa biết. Giá miễn phí trong một ô mặc định không đủ chứng minh mọi dịch vụ đều miễn phí, đặc biệt khi bản hồ sơ mới ghi “Đang cập nhật” hoặc phần mô tả có giá khác. Khoảng giá và ghi chú điều kiện được giữ trong corpus và bằng chứng nguồn, không thêm trường vào POI. `ticket_prices` chỉ chứa giá cố định có phạm vi rõ; vé có điều kiện chưa biểu diễn được bằng bộ trường mẫu giữ `traveler_group: null`. `avg_visit_minutes` mới, khi có, là thời lượng gợi ý của hồ sơ nguồn, không phải phép đo thực địa.
 
-### 3.2. Nha Trang (`data/destinations/nha-trang/pois.yaml` — 30 POIs)
+Pin công khai được lưu nguyên số từ nguồn đã đối chiếu. Pin của làng, đảo hoặc công viên không đại diện ranh giới hoặc bảo đảm vị trí cửa vào. Không tạo cache tuyến hoặc thời gian di chuyển bằng ước lượng từ các pin.
 
-| `poi_id` | Tên địa điểm (`name_vi`) | Phân loại (`category`) | Giấy phép | Nguồn chính (`source_url`) |
-| :--- | :--- | :--- | :--- | :--- |
-| `nha-trang:poi:001` .. `nha-trang:poi:019` | Tháp Bà Ponagar, Viện Hải dương học, VinWonders Nha Trang, Hòn Tằm, Hòn Chồng, Đảo Khỉ (Hòn Lao), Hòn Miễu, Hòn Mun, Chùa Long Sơn, Tháp Trầm Hương, Bãi biển Trần Phú, Nhà thờ Núi, Ga Nha Trang, Bãi biển Dốc Lết, Vịnh Vân Phong, Vịnh Ninh Vân, Bãi Dài, Làng nghề Trường Sơn, KDL Con Sẻ Tre | `sightseeing` | `CC BY-SA 4.0` | Wikipedia (`vi`/`en`), Wikivoyage, Mapcarta (`N11929829169`) |
-| `nha-trang:poi:020` .. `nha-trang:poi:025` | Sailing Club Nha Trang, Lạc Cảnh, Ẩm thực chay Bồ Đề Sao, Huyền Hương — Bánh Căn 37, Mì Quảng 82, Alpaca Coffee | `restaurant` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Nha_Trang#Eat> & `#Coffee_shops` |
-| `nha-trang:poi:026` .. `nha-trang:poi:030` | Novotel Nha Trang, Sheraton Nha Trang Hotel & Spa, Citadines Bayfront Nha Trang, Nha Trang Lodge Hotel, Viễn Đông Hotel | `accommodation` | `CC BY-SA 4.0` | <https://en.wikivoyage.org/wiki/Nha_Trang#Sleep> |
+Nội dung thực tế trong YAML và inventory là dữ liệu gốc, không duy trì một bảng nguồn tĩnh cạnh tranh với chúng.
 
----
+## 4. Kho tri thức và Sổ cái Nguồn
 
-## 4. Kiểm kê Kho Tri thức (Corpus) và Sổ cái Nguồn (`data/sources/inventory.yaml`)
+| Điểm đến | Markdown trước đợt bổ sung | Bài mới tiếng Việt | Bài mới tiếng Anh | Tổng Markdown |
+| --- | ---: | ---: | ---: | ---: |
+| Đà Lạt | 60 | 40 | 40 | 140 |
+| Nha Trang | 61 | 40 | 40 | 141 |
 
-- **Kho tài liệu thuyết minh (`corpus/`):** Mỗi điểm đến chứa các tệp Markdown có cấu trúc trong `data/destinations/da-lat/corpus/` và `data/destinations/nha-trang/corpus/` (bao gồm bài viết về từng POI, phong tục trang phục `phong-tuc-trang-phuc.vi.md`, đổi tiền `doi-tien.vi.md`, đường dây hỗ trợ du lịch `hotline-du-lich.vi.md` và số khẩn cấp `so-khan-cap.vi.md`).
-- **Quy tắc Ingest lên Qdrant Cloud (D-05):** Chỉ các nguồn có trạng thái `status: "approved"` và giấy phép cho phép phái sinh/tóm tắt mới được nhúng vector qua `gemini-embedding-2` (768 chiều). Các nguồn có `status: "needs_review"` chỉ lưu URL đối chiếu trong sổ cái, tuyệt đối không sao chép nguyên văn hay nạp vào vector store.
+Toàn bộ 121 tài liệu Markdown cũ và hai tệp giữ thư mục corpus được bảo toàn theo SHA-256. Không chỉnh sửa các bài tổng hợp/hỗ trợ du lịch đã có. Mỗi POI mới có hai bài cùng slug, hậu tố `.vi.md`/`.en.md`, `doc_id` và `poi_id` gắn đúng namespace. Bài mới có mở đầu, đề mục riêng, thông tin tham quan và danh sách nguồn tham khảo.
 
-### Bảng Tổng hợp Toàn bộ 72 Nguồn trong `data/sources/inventory.yaml` & API Thời gian thực
+Inventory có **389 nguồn**, gồm 239 bản ghi cũ không sửa và 150 nguồn mới. Nguồn mới ghi `collector: nhanhoaitran`, `reviewer: cloudian`, `status: approved`, ngày đối chiếu `2026-11-20`. Những nguồn cũ được tái sử dụng giữ nguyên metadata. URL có mã bài trong query được phân biệt; không loại query rồi coi các bài khác nhau là một nguồn.
 
-| `source_id` / Dịch vụ | Phạm vi (`destination_id`) | Loại dữ liệu (`data_type`) | Đơn vị xuất bản (`publisher`) | Giấy phép / Điều khoản (`license`) | Trạng thái (`status`) | URL gốc |
-| :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `src:da-lat:wiki:*` (22 nguồn địa danh & hành chính Đà Lạt) | `da-lat` | `culture_history` / `poi_info` / `hazard_restriction` | Wikipedia contributors | `CC BY-SA 4.0` | `approved` | `https://vi.wikipedia.org/wiki/...` (Thác Datanla, Ga Đà Lạt, Dinh I/II/III, Hồ Tuyền Lâm, Hồ Than Thở, Hồ Xuân Hương, Chùa Linh Phước, Chùa Linh Sơn, Crazy House, Chợ Đà Lạt, Langbiang, Thung lũng Tình Yêu, Nhà thờ Con Gà, Thác Cam Ly, Thác Prenn, Thác Pongour, Làng Cù Lần, Đèo Prenn, Đèo Tà Nung) |
-| `src:da-lat:mapcarta:samten-hills` | `da-lat` | `poi_info` | Mapcarta contributors | `CC BY-SA 4.0` | `approved` | <https://mapcarta.com/N13601118101> |
-| `src:da-lat:wikivoyage:eat` & `sleep` | `da-lat` | `poi_info` | Wikivoyage contributors | `CC BY-SA 4.0` | `approved` | <https://en.wikivoyage.org/wiki/Da_Lat#Eat> · `#Sleep` |
-| `src:da-lat:traveloka:dia-diem-du-lich` | `da-lat` | `poi_info` | Traveloka Vietnam | `All Rights Reserved (Proprietary)` (chỉ đối chiếu giá/giờ công khai) | `approved` | <https://www.traveloka.com/vi-vn/explore/destination/dia-diem-du-lich-da-lat/107929> |
-| `src:da-lat:news:canh-bao-sat-lo` | `da-lat` | `hazard_restriction` | Báo Lâm Đồng điện tử | `Public Official News` | `approved` | <https://baolamdong.vn> |
-| `src:nha-trang:wiki:*` (17 nguồn địa danh Nha Trang) | `nha-trang` | `culture_history` / `poi_info` | Wikipedia contributors | `CC BY-SA 4.0` | `approved` | `https://vi.wikipedia.org/wiki/...` & `en.wikipedia.org` (Po Nagar, Viện Hải dương học, Hòn Tằm, Hòn Chồng, Hòn Miễu, Hòn Mun, Chùa Long Sơn, Tháp Trầm Hương, Nhà thờ Núi, Ga Nha Trang, Dốc Lết, Vịnh Vân Phong, Vịnh Ninh Vân, Con Sẻ Tre, Sông Cái, Vịnh Nha Trang, Đèo Rù Rì) |
-| `src:nha-trang:wikivoyage:*` (5 mục) | `nha-trang` | `poi_info` | Wikivoyage contributors | `CC BY-SA 4.0` | `approved` | <https://en.wikivoyage.org/wiki/Nha_Trang> (`#Amusement_and_mud_bath_parks`, `#Further_afield`, `#Beaches`, `#Eat`, `#Coffee_shops`, `#Sleep`) |
-| `src:nha-trang:mapcarta:lang-nghe-truong-son` | `nha-trang` | `poi_info` | Mapcarta contributors | `CC BY-SA 4.0` | `approved` | <https://mapcarta.com/N11929829169> |
-| `src:nha-trang:osm:mountain-landmarks` | `nha-trang` | `hazard_restriction` | OpenStreetMap contributors | `ODbL 1.0` | `approved` | <https://www.openstreetmap.org/search?query=Nui+Co+Tien+Nha+Trang> |
-| `src:nha-trang:vinpearl:dia-diem-du-lich` | `nha-trang` | `poi_info` | Vinpearl | `All Rights Reserved (Proprietary)` (chỉ đối chiếu dữ kiện công khai) | `approved` | <https://vinpearl.com/vi/dia-diem-du-lich-nha-trang-dep-noi-tieng> |
-| `src:nha-trang:letsflytravel:chua-long-son` | `nha-trang` | `poi_info` | Let's Fly Travel | Chỉ dùng đối chiếu dữ kiện công khai | `approved` | <https://letsflytravel.vn/chua-long-son> |
-| `src:nha-trang:news:canh-bao-sat-lo-vung-nui` | `nha-trang` | `hazard_restriction` | Báo Khánh Hòa điện tử | `Public Official News` | `approved` | <https://baokhanhhoa.vn> |
-| `src:general:gov:emergency-hotlines` | `general` | `emergency_hotline` | Cổng TTĐT Chính phủ | `Public Domain` | `approved` | <https://chinhphu.vn/cac-so-dien-thoai-khan-cap-tai-viet-nam> |
-| 10 nguồn báo chí cảnh báo ứng viên D-11 (`vtv`, `vnexpress`, `thanhnien`, `cand`, `baodautu`, `dantri`, `baokhanhhoa` x2, `htv`, `sggp`) | `da-lat` & `nha-trang` | `hazard_restriction` | Các cơ quan báo chí | Bản quyền nhà xuất bản; chỉ lưu URL tham khảo và diễn giải ngắn, không sao chép toàn văn/ảnh | `needs_review` | Xem cột URL tại Bảng Mục 2 |
-| 5 nguồn thông tin chung & hỗ trợ du khách (`vietnamtourism` x2, `congan-khanhhoa`, `dalat-info`, `khanhhoa`) | `general`, `da-lat`, `nha-trang` | `poi_info`, `culture_history`, `emergency_hotline` | Vietnam Tourism, Công an Khánh Hòa, TTXTDL Lâm Đồng & Khánh Hòa | Chưa xác nhận giấy phép mở; chỉ đối chiếu dữ kiện công khai | `needs_review` | <https://vietnam.travel/>, <https://dalat-info.gov.vn/>, <https://ttdhsdl.khanhhoa.gov.vn/> |
-| **Open-Meteo Forecast API** (Runtime Tool) | Mọi điểm đến | Dự báo thời tiết 24h | Open-Meteo | `CC BY 4.0` (Phi thương mại — Non-Commercial API Terms) | `approved` | <https://api.open-meteo.com/v1/forecast> |
-| **openrouteservice Standard API** (Runtime Tool) | Mọi điểm đến | Thời gian & quãng đường di chuyển | HeiGIT / OpenStreetMap contributors | `CC BY 4.0` & `ODbL 1.0` (ghi công openrouteservice & OpenStreetMap) | `approved` | <https://api.heigit.org/openrouteservice/v2/directions/> |
+Inventory ghi giấy phép thực tế hoặc `Unverified`; giấy phép chưa xác định trong `source_urls` của POI để `null`. Văn bản Mapcarta ghi riêng CC BY-SA 4.0 và nguồn tọa độ OpenStreetMap ODbL 1.0 trong ghi chú. Trang Lâm Đồng và Đà Lạt có nhiều hồ sơ đồng bộ, không tính chúng là hai kiểm chứng độc lập.
+
+Corpus mới đặt `content_origin: team_authored`, `document_license: CC BY-SA 4.0`. `license`/`source_id`/`source_url` ở front matter phải khớp nguồn chính trong inventory. Loader tiếp tục yêu cầu cả tài liệu và nguồn `approved`, reviewer có mặt, namespace đúng và giấy phép văn bản thuộc allowlist. `needs_review` không được ingest. Không sửa allowlist hoặc bỏ cổng duyệt để nhận nguồn công khai.
+
+Preview local đọc được toàn bộ 281 tài liệu, không có tài liệu bị bỏ qua. Bước này chưa tạo embedding hoặc upsert Qdrant; chưa phải bằng chứng đạt lại Recall@5 của corpus mới. Sau khi re-index cần chạy cổng UC-03 theo tài liệu RAG.
 
 ---
 

@@ -276,12 +276,12 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
         self.root = Path(self.temporary.name) / "data"
         shutil.copytree(REPOSITORY_ROOT / "data", self.root)
 
-    def test_list_pois_returns_30_validated_pois_per_enabled_destination(self) -> None:
+    def test_list_pois_returns_70_validated_pois_per_enabled_destination(self) -> None:
         registry = DestinationRegistry(self.root)
         for destination_id in ("da-lat", "nha-trang"):
             with self.subTest(destination_id=destination_id):
                 pois = registry.list_pois(destination_id)
-                self.assertEqual(len(pois), 30)
+                self.assertEqual(len(pois), 70)
                 for poi in pois:
                     self.assertEqual(poi["destination_id"], destination_id)
                     self.assertTrue(str(poi["poi_id"]).startswith(f"{destination_id}:"))
@@ -371,7 +371,7 @@ class DestinationPoisApiTests(unittest.TestCase):
         app.dependency_overrides[get_destination_registry] = lambda: self.registry
         app.dependency_overrides[get_db] = _get_fake_db
 
-    def test_catalog_endpoint_returns_30_pois_with_source_safe_images_when_no_db_images(
+    def test_catalog_endpoint_returns_70_pois_with_source_safe_images_when_no_db_images(
         self,
     ) -> None:
         session = _InMemoryPoiImageSession([])
@@ -383,7 +383,7 @@ class DestinationPoisApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 catalog = DestinationPoiCatalogResponse.model_validate(response.json())
                 self.assertEqual(catalog.destination_id, destination_id)
-                self.assertEqual(len(catalog.items), 30)
+                self.assertEqual(len(catalog.items), 70)
                 for item in catalog.items:
                     self.assertEqual(item.destination_id, destination_id)
                     if item.primary_image is not None:

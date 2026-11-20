@@ -3776,3 +3776,3795 @@ sources:
   extracted_fields:
   - star_rating
   notes: Danh sách khách sạn 3 sao theo phân loại của Trip.com; không phải xếp hạng chính thức của cơ quan du lịch.
+- source_id: src:da-lat:dalatvn:thien-vien-truc-lam
+  destination_id: da-lat
+  url: https://dalat.vn/vi/thienvientruclam
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:thien-vien-truc-lam
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/thienvientruclam
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:wiki:thien-vien-truc-lam-context-1
+  destination_id: da-lat
+  url: https://en.wikipedia.org/wiki/Tr%C3%BAc_L%C3%A2m_Temple
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ.
+- source_id: src:da-lat:dalatvn:nha-tho-domaine-de-marie
+  destination_id: da-lat
+  url: https://dalat.vn/vi/nhathodomainedem
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:nha-tho-domaine-de-marie
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/nhathodomainedem
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-context-1
+  destination_id: da-lat
+  url: https://en.wikipedia.org/wiki/Domaine_de_Marie
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ.
+- source_id: src:da-lat:dalatvn:bao-tang-lam-dong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/baotangld
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:bao-tang-lam-dong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/baotangld
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:quang-truong-lam-vien
+  destination_id: da-lat
+  url: https://dalat.vn/vi/quangtruonglamvien
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:quang-truong-lam-vien
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/quangtruonglamvien
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:vuon-hoa-thanh-pho
+  destination_id: da-lat
+  url: https://dalat.vn/vi/vuonhoathanhpho
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:vuon-hoa-thanh-pho
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/vuonhoathanhpho
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:lang-hoa-van-thanh
+  destination_id: da-lat
+  url: https://dalat.vn/vi/langhoavanthanh
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:lang-hoa-van-thanh
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/langhoavanthanh
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:lang-hoa-thai-phien
+  destination_id: da-lat
+  url: https://dalat.vn/vi/langhoathaiphien
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:lang-hoa-thai-phien
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/langhoathaiphien
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:lang-hoa-ha-dong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/langhoahadong
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:lang-hoa-ha-dong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/langhoahadong
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:truong-cao-dang-su-pham-da-lat
+  destination_id: da-lat
+  url: https://dalat.vn/vi/truongcaodangsup
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:truong-cao-dang-su-pham-da-lat
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/truongcaodangsup
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:chua-thien-vuong-co-sat
+  destination_id: da-lat
+  url: https://dalat.vn/vi/chuatauthienvuon
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:chua-thien-vuong-co-sat
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/chuatauthienvuon
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:chua-linh-phong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/chualinhphong
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:chua-linh-phong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/chualinhphong
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:thien-vien-van-hanh
+  destination_id: da-lat
+  url: https://dalat.vn/vi/thienvienvanhanh
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:thien-vien-van-hanh
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/thienvienvanhanh
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:nha-tho-cam-ly
+  destination_id: da-lat
+  url: https://dalat.vn/vi/nhathocamly
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:nha-tho-cam-ly
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/nhathocamly
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:chua-linh-quang
+  destination_id: da-lat
+  url: https://dalat.vn/vi/chualinhquang
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:chua-linh-quang
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/chualinhquang
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:langfarm-center
+  destination_id: da-lat
+  url: https://dalat.vn/vi/langfarmcenter
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:langfarm-center
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/langfarmcenter
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:web:langfarm-center-context-1
+  destination_id: da-lat
+  url: https://langfarmcenter.com/vi
+  publisher: Langfarm Center
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ. Chưa xác nhận giấy
+    phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện,
+    không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:dalatvn:que-garden-cam-ly
+  destination_id: da-lat
+  url: https://dalat.vn/vi/quegardencamly
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:que-garden-cam-ly
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/quegardencamly
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:dapa-hill
+  destination_id: da-lat
+  url: https://dalat.vn/vi/dapahilldalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:dapa-hill
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/dapahilldalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:euro-garden
+  destination_id: da-lat
+  url: https://dalat.vn/vi/eurogarden
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:euro-garden
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/eurogarden
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:euro-garden-context-1
+  destination_id: da-lat
+  url: https://dalat.vn/vi/detailevents/?id=event_112&t=euro-garden-vuon-chau-au-chinh-thuc-ra-mat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ. Chưa xác nhận giấy
+    phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện,
+    không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:dalatvn:thung-lung-vang
+  destination_id: da-lat
+  url: https://dalat.vn/vi/thunglungvang
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:thung-lung-vang
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/thunglungvang
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:duong-ham-dieu-khac
+  destination_id: da-lat
+  url: https://dalat.vn/vi/duonghamdieukhacdl
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:duong-ham-dieu-khac
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/duonghamdieukhacdl
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:mongo-land
+  destination_id: da-lat
+  url: https://dalat.vn/vi/mongoland
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:mongo-land
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/mongoland
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:mongo-land-context-1
+  destination_id: da-lat
+  url: https://dalat.vn/vi/detailnews/?id=news_1153&t=mongo-land-dia-diem-dang-hot-tai-da-lat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ. Chưa xác nhận giấy
+    phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện,
+    không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:dalatvn:xq-su-quan
+  destination_id: da-lat
+  url: https://dalat.vn/vi/xqsuquan
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:xq-su-quan
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/xqsuquan
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  - ticket_price_range_vnd
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:the-florest-hoa-trong-rung
+  destination_id: da-lat
+  url: https://dalat.vn/vi/hoatrongrungdalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - avg_visit_minutes
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:the-florest-hoa-trong-rung
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/hoatrongrungdalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:the-florest-hoa-trong-rung-context-1
+  destination_id: da-lat
+  url: https://dalat.vn/vi/detailnews/?id=news_1279&t=dalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung bối cảnh; không suy ra báo giá hoặc lịch sự kiện hiện hành từ bài cũ. Chưa xác nhận giấy
+    phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện,
+    không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:dalatvn:me-linh-coffee-garden
+  destination_id: da-lat
+  url: https://dalat.vn/vi/melinhcoffeegarden
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - price_range_vnd
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:me-linh-coffee-garden
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/melinhcoffeegarden
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:gio-cau-dat-coffee
+  destination_id: da-lat
+  url: https://dalat.vn/vi/giocaudatcoffee
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - price_range_vnd
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:gio-cau-dat-coffee
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/giocaudatcoffee
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:vuon-yen-tra-ca-phe
+  destination_id: da-lat
+  url: https://dalat.vn/vi/vuonyen
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - price_range_vnd
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:vuon-yen-tra-ca-phe
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/vuonyen
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:dang-dan-cafe-kids-house
+  destination_id: da-lat
+  url: https://dalat.vn/vi/dangdancoffee
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:dang-dan-cafe-kids-house
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/dangdancoffee
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:quan-an-chieng
+  destination_id: da-lat
+  url: https://dalat.vn/vi/chiengdalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:quan-an-chieng
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/chiengdalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:com-nieu-vi-que
+  destination_id: da-lat
+  url: https://dalat.vn/vi/viquedalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:com-nieu-vi-que
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/viquedalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:cheng-an-dimsum
+  destination_id: da-lat
+  url: https://dalat.vn/vi/chengandimsumdalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:cheng-an-dimsum
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/chengandimsumdalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:phui-steak
+  destination_id: da-lat
+  url: https://dalat.vn/vi/phuidalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:phui-steak
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/phuidalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:com-nieu-thuong-nho
+  destination_id: da-lat
+  url: https://dalat.vn/vi/comnieuthuongnho
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:com-nieu-thuong-nho
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/comnieuthuongnho
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:tui-mo-to-garden-restaurant
+  destination_id: da-lat
+  url: https://dalat.vn/vi/tuimotogarden
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:tui-mo-to-garden-restaurant
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/tuimotogarden
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:lau-ga-la-e-tao-ngo
+  destination_id: da-lat
+  url: https://dalat.vn/vi/taongo
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  - opening_hours
+  - price_range_vnd
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:lau-ga-la-e-tao-ngo
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/taongo
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:khoai-lang-nuong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/khoailangnuongdalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:khoai-lang-nuong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/khoailangnuongdalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:mai-tiem-lau-nuong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/maitiemlaunuong
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:mai-tiem-lau-nuong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/maitiemlaunuong
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:de-tuoi-tai-ky
+  destination_id: da-lat
+  url: https://dalat.vn/vi/taikydalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:de-tuoi-tai-ky
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/taikydalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:om-nuong
+  destination_id: da-lat
+  url: https://dalat.vn/vi/omnuong
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:om-nuong
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/omnuong
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:orin-lau-ga-ot-hiem
+  destination_id: da-lat
+  url: https://dalat.vn/vi/laugaothiemdalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:orin-lau-ga-ot-hiem
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/laugaothiemdalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:da-lat:dalatvn:vuon-mo-quan
+  destination_id: da-lat
+  url: https://dalat.vn/vi/vuonmoquandalat
+  publisher: Cổng thông tin du lịch Đà Lạt (dalat.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - lat
+  - lon
+  - corpus_summary
+  notes: Tọa độ lấy từ pin Google Maps nhúng trong hồ sơ; tên Anh là bản dịch của nhóm. Ngày verified_at là ngày
+    đối chiếu nguồn, không phải ngày khảo sát thực địa. Chưa xác nhận giấy phép tái sử dụng của trang; Unverified
+    không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:da-lat:visitlamdong:vuon-mo-quan
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/vuonmoquandalat
+  publisher: Cổng thông tin du lịch Lâm Đồng (visitlamdong.vn)
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  - source_price_wording
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
+    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
+    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
+    độc lập.
+- source_id: src:nha-trang:ward:bao-tang-yersin
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/bao-tang-alexandre-yersin-nha-trang-1625
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - opening_hours
+  - ticket_prices
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:wikivoyage:catalog-20261120
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - lat
+  - lon
+  notes: 'Đối chiếu danh mục và tọa độ trong liên kết Special:Map của từng listing. Nhiều listing cập nhật từ 2016–2023:
+    không dùng giá/giờ cũ làm báo giá hiện hành.'
+- source_id: src:nha-trang:mapcarta:bao-tang-yersin
+  destination_id: nha-trang
+  url: https://mapcarta.com/W1193057654
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:ward:bao-tang-khanh-hoa
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/bao-tang-khanh-hoa-1622
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - opening_hours
+  - ticket_prices
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:digitaltourism:thanh-co-dien-khanh
+  destination_id: nha-trang
+  url: https://dulichso.khanhhoa.gov.vn/en/article/dien-khanh-ancient-citadel-659
+  publisher: Du lịch số Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:suoi-tien-dien-khanh
+  destination_id: nha-trang
+  url: https://vietnamtourism.vn/index.php/tourism/items/1897/2
+  publisher: Cục Du lịch Quốc gia Việt Nam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:tourismcentre:ba-ho
+  destination_id: nha-trang
+  url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/Detail/ThienNhien-1056
+  publisher: Trung tâm điều hành thông tin, hỗ trợ khách du lịch Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:hon-ba-context-1
+  destination_id: nha-trang
+  url: https://snnmt.khanhhoa.gov.vn/noi-dung/id/11441/Thong-bao-so-496/TB-BQL-ngay-9/7/2025%C2%A0Ve-viec-cho-thue-moi-truong-rung-de-kinh-doanh-du-lich-sinh-thai%2C-nghi-duong%2C-giai-tri-tai-Khu-bao-ton-thien-nhien-Hon-Ba
+  publisher: Sở Nông nghiệp và Môi trường Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:ward:tam-bun-tram-trung
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/khu-du-lich-tam-khoang-bun-tram-trung-15
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:ward:i-resort
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/khu-du-lich-tam-bun-khoang-i-resort-43
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:ward:suoi-khoang-thap-ba
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/khu-du-lich-suoi-khoang-nong-thap-ba-13
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:yang-bay
+  destination_id: nha-trang
+  url: https://yangbay.vn/
+  publisher: Công viên Du lịch Yang Bay
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:wikivoyage:nha-hat-mua-roi-nuoc
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Do
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:wikivoyage:cho-xom-moi
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Shopping
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:web:nha-trang-center
+  destination_id: nha-trang
+  url: https://www.nhatrangcenter.com
+  publisher: Nha Trang Center
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:gold-coast-mall
+  destination_id: nha-trang
+  url: https://goldcoastmall.vn
+  publisher: Gold Coast Mall
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  - opening_hours
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:cong-vien-yen-phi
+  destination_id: nha-trang
+  url: https://mapcarta.com/W557175763
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: 'Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Văn bản Mapcarta: CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:web:cong-vien-yen-phi-context-1
+  destination_id: nha-trang
+  url: https://baokhanhhoa.vn/van-hoa/202602/diem-hen-vui-xuan-o-nha-trang-dc83b72/
+  publisher: Báo Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:digitaltourism:nha-hat-do
+  destination_id: nha-trang
+  url: https://dulichso.khanhhoa.gov.vn/article/nha-hat-do-62f
+  publisher: Du lịch số Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:nha-hat-do
+  destination_id: nha-trang
+  url: https://mapcarta.com/N13629949097
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:tourismcentre:chua-suoi-do
+  destination_id: nha-trang
+  url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/DetailEventAndFestival/LeHoi-1022
+  publisher: Trung tâm điều hành thông tin, hỗ trợ khách du lịch Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:chua-suoi-do
+  destination_id: nha-trang
+  url: https://mapcarta.com/N3355719306
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:web:chua-hai-duc
+  destination_id: nha-trang
+  url: https://www.anphat.org/tieng-viet/chua-viet/mien-trung/khanh-hoa/chua-hai-duc/
+  publisher: An Phật
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:chua-hai-duc-context-1
+  destination_id: nha-trang
+  url: https://www.vietnam-pagodas.com/vi/chua/chua-hai-duc
+  publisher: Chùa Việt Nam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  - lat
+  - lon
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:chua-da-bao
+  destination_id: nha-trang
+  url: https://vinpearl.com/vi/chua-da-bao-chon-an-yen-ngam-tron-vinh-nha-trang
+  publisher: Vinpearl
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:chua-da-bao
+  destination_id: nha-trang
+  url: https://mapcarta.com/N4538859095
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:mapcarta:hon-do
+  destination_id: nha-trang
+  url: https://mapcarta.com/16131298
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: 'Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Văn bản Mapcarta: CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:web:lang-co-phu-vinh
+  destination_id: nha-trang
+  url: https://baokhanhhoa.vn/ky-niem-370-nam-hinh-thanh-phat-trien-tinh-khanh-hoa/202303/lang-co-phu-vinh-8278281/
+  publisher: Báo Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:lang-co-phu-vinh
+  destination_id: nha-trang
+  url: https://mapcarta.com/15476380
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:web:lang-co-phu-vinh-context-1
+  destination_id: nha-trang
+  url: https://baokhanhhoa.vn/kinh-te/201102/lang-co-phu-vinh-xa-vinh-thanh-nha-trang-dua-du-khach-ve-voi-coi-nguon-1978012/
+  publisher: Báo Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:cong-vien-hon-xen
+  destination_id: nha-trang
+  url: https://mapcarta.com/W1530303092
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: 'Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Văn bản Mapcarta: CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:ward:cho-dam
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/an-gi-mua-gi-o-cho-dam-nha-trang-1620
+  publisher: Cổng thông tin điện tử phường Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:cho-dam-context-1
+  destination_id: nha-trang
+  url: https://vietnamspot.ru/en/blog/nha-trang-markets
+  publisher: VietnamSpot
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  - lat
+  - lon
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:tourismcentre:cho-dam-context-2
+  destination_id: nha-trang
+  url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/19
+  publisher: Trung tâm điều hành thông tin, hỗ trợ khách du lịch Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:nem-dang-van-quyen
+  destination_id: nha-trang
+  url: https://nemdangvanquyen.vn/contact/
+  publisher: Nem Đặng Văn Quyên
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:exotrails:nem-dang-van-quyen-context-1
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/nem-nuong-dang-van-quyen
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  - lat
+  - lon
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:exotrails:yen-banh-can-banh-xeo
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/yen-banh-can-banh-xeo-cho-dem-nha-trang
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  - opening_hours
+  - price_range_vnd
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:exotrails:banh-can-co-tam
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/banh-can-banh-xeo-co-tam
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:exotrails:com-ga-ha
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/com-ga-ha-ngo-gia-tu
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  - opening_hours
+  - price_range_vnd
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:exotrails:bun-ca-hai-ca
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/quan-banh-canh-bun-ca-hai-ca
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  - opening_hours
+  - price_range_vnd
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:wikivoyage:banh-hoi-me-linh-68
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Budget
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:web:vit-quay-69
+  destination_id: nha-trang
+  url: https://www.viet-biz.com/en/roasted-duck-shop-0258-3515-725
+  publisher: Việt-Biz / AllBiz
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - opening_hours
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:web:pho-bo-ha-noi-bach-dang
+  destination_id: nha-trang
+  url: https://www.viet-biz.com/ph%E1%BB%9F-b%C3%B2-h%C3%A0-n%E1%BB%99i-096-850-15-99
+  publisher: Việt-Biz / AllBiz
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - opening_hours
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:web:louisiane-brewhouse
+  destination_id: nha-trang
+  url: https://www.louisianebrewhouse.com.vn
+  publisher: Louisiane Brewhouse
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:cccp-cafe
+  destination_id: nha-trang
+  url: https://mapcarta.com/N6402570186
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  notes: 'Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Văn bản Mapcarta: CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:web:alley-cafe
+  destination_id: nha-trang
+  url: https://www.tripadvisor.com/Restaurant_Review-g293928-d10816121-Reviews-Alley_Cafe-Nha_Trang_Khanh_Hoa_Province.html
+  publisher: Tripadvisor
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:alley-cafe-context-1
+  destination_id: nha-trang
+  url: https://www.viet-biz.com/en-VN/alley-cafe_2D-0909-313-267
+  publisher: Việt-Biz / AllBiz
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - corpus_summary
+  notes: Nguồn bổ sung nhận diện, bối cảnh hoặc thông tin vận hành theo phạm vi bài; không suy đoán dữ kiện thiếu.
+- source_id: src:nha-trang:web:truc-linh-2
+  destination_id: nha-trang
+  url: https://www.foody.vn/khanh-hoa/truc-linh-2
+  publisher: Foody
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:nha-trang-seafoods
+  destination_id: nha-trang
+  url: https://nhatrangseafood.com.vn/
+  publisher: Nhà hàng Nha Trang Seafoods
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:skylight-nha-trang
+  destination_id: nha-trang
+  url: https://skylightnhatrang.com
+  publisher: Skylight Nha Trang
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+- source_id: src:nha-trang:exotrails:quan-min-bun-ca
+  destination_id: nha-trang
+  url: https://exotrails.com/routes/quan-min
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  - lat
+  - lon
+  - opening_hours
+  - price_range_vnd
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:web:nha-tho-ba-lang
+  destination_id: nha-trang
+  url: https://giaophannhatrang.org/vi/news/Gx-Ba-Lang/
+  publisher: Giáo phận Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - name_en_translation
+  - category
+  - corpus_summary
+  notes: Tên Anh là bản dịch của nhóm. Không thu thập review thật làm bằng chứng factual; không sao chép hình ảnh.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain.
+    Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh.
+- source_id: src:nha-trang:mapcarta:nha-tho-ba-lang
+  destination_id: nha-trang
+  url: https://mapcarta.com/W1245997779
+  publisher: Mapcarta / OpenStreetMap contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - category
+  - lat
+  - lon
+  notes: 'Pin địa danh công khai; không phải ranh giới khu đất hoặc kết quả khảo sát cửa vào. Văn bản Mapcarta:
+    CC BY-SA 4.0; dữ liệu vị trí OpenStreetMap: ODbL 1.0. Không thu thập ảnh hoặc lớp bản đồ.'
+- source_id: src:nha-trang:context:yen-banh-can-banh-xeo
+  destination_id: nha-trang
+  url: https://www.greensm.com/vn-vi/news/banh-can-nha-trang
+  publisher: Green SM
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:banh-can-co-tam
+  destination_id: nha-trang
+  url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220623222228753.htm
+  publisher: Soha
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:com-ga-ha
+  destination_id: nha-trang
+  url: https://goicamaicohang.com/du-lich/nha-trang/mon-an/com-ga/
+  publisher: Gỏi cá mai Cô Hằng – Cẩm nang Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:bun-ca-hai-ca
+  destination_id: nha-trang
+  url: https://www.foody.vn/khanh-hoa/banh-canh-hai-ca/binh-luan
+  publisher: Foody
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:quan-min-bun-ca
+  destination_id: nha-trang
+  url: https://www.tripadvisor.com.vn/Restaurant_Review-g293928-d14038182-Reviews-Quan_Min-Nha_Trang_Khanh_Hoa_Province.html
+  publisher: Tripadvisor
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:nha-hat-mua-roi-nuoc
+  destination_id: nha-trang
+  url: https://baokhanhhoa.vn/van-hoa/201411/khai-truong-nha-hat-mua-roi-nuoc-nha-trang-2351300/
+  publisher: Báo Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:context:bai-duong
+  destination_id: nha-trang
+  url: https://reviewnhatrang.com.vn/bai-bien-nha-trang/
+  publisher: Review Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Đối chiếu tên, địa chỉ và loại địa điểm trong nội dung hồ sơ. Không nhập bình luận, danh tính khách, điểm
+    đánh giá hoặc ảnh; chưa xác nhận giấy phép mở. Giá/giờ trong bài cũ không tự thay thế nguồn chính.
+- source_id: src:nha-trang:osm:cccp-cafe
+  destination_id: nha-trang
+  url: https://www.openstreetmap.org/node/6402570186
+  publisher: OpenStreetMap contributors
+  data_type: poi_info
+  license: ODbL 1.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Bản ghi OSM được liên kết trực tiếp trên hồ sơ Mapcarta đã đọc; đối chiếu gián tiếp qua Mapcarta, không
+    khẳng định API OSM truy cập được trong lần kiểm này.
+- source_id: src:nha-trang:osm:hon-do
+  destination_id: nha-trang
+  url: https://www.openstreetmap.org/way/265148348
+  publisher: OpenStreetMap contributors
+  data_type: poi_info
+  license: ODbL 1.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Bản ghi OSM được liên kết trực tiếp trên hồ sơ Mapcarta đã đọc; đối chiếu gián tiếp qua Mapcarta, không
+    khẳng định API OSM truy cập được trong lần kiểm này.
+- source_id: src:nha-trang:osm:cong-vien-hon-xen
+  destination_id: nha-trang
+  url: https://www.openstreetmap.org/way/1530303092
+  publisher: OpenStreetMap contributors
+  data_type: poi_info
+  license: ODbL 1.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - poi_identification
+  - source_provenance
+  notes: Bản ghi OSM được liên kết trực tiếp trên hồ sơ Mapcarta đã đọc; đối chiếu gián tiếp qua Mapcarta, không
+    khẳng định API OSM truy cập được trong lần kiểm này.
+- source_id: src:nha-trang:operator:yang-bay-booking
+  destination_id: nha-trang
+  url: https://yangbay.vn/dat-ve/
+  publisher: Công viên Du lịch Yang Bay
+  data_type: ticket_price
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - ticket_prices
+  - opening_hours
+  notes: 'Trang đặt vé công khai: người lớn 170.000 đồng/khách; trẻ từ 1m–1,4m 119.000 đồng/khách; trẻ dưới 1m miễn
+    phí. Không suy đoán biên trên bao gồm hay loại trừ 140 cm: rule 119.000 đồng giữ traveler_group null để không
+    tự tính vé trẻ em từ một khoảng mơ hồ. Không thực hiện đặt vé, thanh toán hoặc lưu thông tin ngân hàng. Chưa
+    xác nhận giấy phép mở; Unverified không phải giấy phép.'
+- source_id: src:da-lat:wiki:bao-tang-lam-dong-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/B%E1%BA%A3o_t%C3%A0ng_L%C3%A2m_%C4%90%E1%BB%93ng
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:corpus:bao-tang-lam-dong-2
+  destination_id: da-lat
+  url: https://baotanglamdong.com.vn/about/lam-dong-museum
+  publisher: Bảo tàng tỉnh Lâm Đồng
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:bao-tang-lam-dong-3
+  destination_id: da-lat
+  url: https://baotanglamdong.com.vn/contact
+  publisher: Bảo tàng tỉnh Lâm Đồng
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:cheng-an-dimsum-2
+  destination_id: da-lat
+  url: https://vnguide.vn/restaurant/cheng-an-dimsum-da-lat
+  publisher: VnGuide
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:wiki:chua-linh-phong-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Phong_(%C4%90%C3%A0_L%E1%BA%A1t)
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:wiki:chua-linh-quang-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Quang_(%C4%90%C3%A0_L%E1%BA%A1t)
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:corpus:chua-thien-vuong-co-sat-1
+  destination_id: da-lat
+  url: https://hannom.vass.gov.vn/tong-muc-luc/19-la-han-va-nhung-bai-tho-vinh-chan-dung-la-han-tai-chua-thien-vuong-da-lat-506065
+  publisher: Viện Nghiên cứu Hán Nôm
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:com-nieu-thuong-nho-1
+  destination_id: da-lat
+  url: https://travel.com.vn/tin-tuc-du-lich/quan-com-da-lat-v18560.aspx
+  publisher: Vietravel
+  data_type: poi_info
+  license: All rights reserved
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:com-nieu-thuong-nho-2
+  destination_id: da-lat
+  url: https://mia.vn/cam-nang-du-lich/ru-nhau-can-quet-het-nhung-quan-com-nieu-da-lat-ngon-nuc-tieng-tai-thanh-pho-ngan-hoa-1334
+  publisher: MIA.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:dapa-hill-2
+  destination_id: da-lat
+  url: https://hoadalattravel.vn/dia-diem-du-lich/dapa-hill-da-lat/
+  publisher: hoadalattravel.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:de-tuoi-tai-ky-1
+  destination_id: da-lat
+  url: https://lamdongreview.com/topAZ/quan-de-o-da-lat
+  publisher: Lâm Đồng Reviews
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:duong-ham-dieu-khac-1
+  destination_id: da-lat
+  url: https://dalatdiary.com/en/da-lat-clay-tunnel/
+  publisher: Dalat Diary
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:euro-garden-2
+  destination_id: da-lat
+  url: https://www.traveloka.com/vi-vn/activities/vietnam/product/euro-garden-da-lat-tickets-7189678890025
+  publisher: www.traveloka.com
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:lang-hoa-thai-phien-2
+  destination_id: da-lat
+  url: https://lamdongtours.com/dia-diem-du-lich-da-lat/du-lich-van-hoa/lang-hoa-thai-phien/
+  publisher: lamdongtours.com
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:lang-hoa-van-thanh-2
+  destination_id: da-lat
+  url: https://nongthon.vietnamtourism.gov.vn/kham-pha-lang-hoa-van-thanh-trai-nghiem-du-lich-nong-nghiep-giua-long-da-lat/
+  publisher: Cục Du lịch Quốc gia Việt Nam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:lau-ga-la-e-tao-ngo-1
+  destination_id: da-lat
+  url: https://govietnam.travel/food/lau-2/lau-ga-la-e/
+  publisher: govietnam.travel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:lau-ga-la-e-tao-ngo-2
+  destination_id: da-lat
+  url: https://laugalae.vn/lau-ga-la-e-tao-ngo-co-nguon-goc-tu-dau
+  publisher: laugalae.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:me-linh-coffee-garden-1
+  destination_id: da-lat
+  url: https://melinhcoffeegarden.com/
+  publisher: Mê Linh Coffee Garden
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:mongo-land-2
+  destination_id: da-lat
+  url: https://dalatdiary.com/vn/mongo-land-da-lat/
+  publisher: Dalat Diary
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:wiki:nha-tho-cam-ly-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Cam_Ly
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Domaine_de_Marie
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:wikivoyage:nha-tho-domaine-de-marie-2
+  destination_id: da-lat
+  url: https://en.wikivoyage.org/wiki/Da_Lat#See
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:corpus:om-nuong-2
+  destination_id: da-lat
+  url: https://nangtrip.com/activities/om-nuong-da-lat
+  publisher: nangtrip.com
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:orin-lau-ga-ot-hiem-1
+  destination_id: da-lat
+  url: https://laugaorin.com/
+  publisher: Lẩu Gà Ớt Hiểm Orin
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:orin-lau-ga-ot-hiem-2
+  destination_id: da-lat
+  url: https://www.foody.vn/lam-dong/lau-ga-ot-hiem-orin-41-nguyen-dinh-chieu
+  publisher: www.foody.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:phui-steak-1
+  destination_id: da-lat
+  url: https://dalat.vn/vi/phuidalat/bookingres
+  publisher: Cổng thông tin du lịch Đà Lạt
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:quan-an-chieng-2
+  destination_id: da-lat
+  url: https://vnguide.vn/restaurant/quan-an-chieng
+  publisher: VnGuide
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:wiki:quang-truong-lam-vien-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Qu%E1%BA%A3ng_tr%C6%B0%E1%BB%9Dng_L%C3%A2m_Vi%C3%AAn
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:corpus:que-garden-cam-ly-2
+  destination_id: da-lat
+  url: https://tgroup.vn/service/que-garden-da-lat
+  publisher: tgroup.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:the-florest-hoa-trong-rung-1
+  destination_id: da-lat
+  url: https://theflorest.com.vn/about
+  publisher: The Florest
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:the-florest-hoa-trong-rung-2
+  destination_id: da-lat
+  url: https://exotrails.com/routes/the-florest-hoa-trong-rung
+  publisher: ExoTrails
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:thien-vien-van-hanh-1
+  destination_id: da-lat
+  url: https://giacngo.vn/lam-dong-thien-vien-van-hanh-tpda-lat-chua-duoc-lam-khuon-dau-co-phai-tinh-ly-chua-thong-post10334.html
+  publisher: Báo Giác Ngộ
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:thung-lung-vang-1
+  destination_id: da-lat
+  url: https://travel.com.vn/en/tin-tuc-du-lich/thung-lung-vang-da-lat-v18554.aspx
+  publisher: Vietravel
+  data_type: poi_info
+  license: All rights reserved
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:wiki:truong-cao-dang-su-pham-da-lat-1
+  destination_id: da-lat
+  url: https://vi.wikipedia.org/wiki/Tr%C6%B0%E1%BB%9Dng_Cao_%C4%91%E1%BA%B3ng_S%C6%B0_ph%E1%BA%A1m_%C4%90%C3%A0_L%E1%BA%A1t
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:da-lat:corpus:tui-mo-to-garden-restaurant-2
+  destination_id: da-lat
+  url: https://vnguide.vn/restaurant/nha-hang-tui-mo-to-garden-restaurant
+  publisher: VnGuide
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
+  destination_id: da-lat
+  url: https://dalatdiary.com/vn/vuon-hoa-thanh-pho-da-lat/
+  publisher: Dalat Diary
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:xq-su-quan-1
+  destination_id: da-lat
+  url: https://csdl.vietnamtourism.gov.vn/shop/?item=415
+  publisher: Cục Du lịch Quốc gia Việt Nam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wikivoyage:alley-cafe-1
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Drink
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:alley-cafe-2
+  destination_id: nha-trang
+  url: https://www.tripadvisor.com.ph/Restaurant_Review-g293928-d10816121-Reviews-Alley_Cafe-Nha_Trang_Khanh_Hoa_Province.html
+  publisher: www.tripadvisor.com.ph
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:ba-ho-2
+  destination_id: nha-trang
+  url: https://vietnam.travel/things-to-do/secret-waterfalls-and-springs-around-nha-trang/
+  publisher: Vietnam Tourism
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wikivoyage:bao-tang-khanh-hoa-1
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Museums
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:bao-tang-khanh-hoa-2
+  destination_id: nha-trang
+  url: https://dulichso.khanhhoa.gov.vn/article/bao-tang-tinh-khanh-hoa-co-so-1-2c1
+  publisher: Cổng du lịch số Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wiki:bao-tang-yersin-1
+  destination_id: nha-trang
+  url: https://en.wikipedia.org/wiki/Yersin_Museum
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:cccp-cafe-1
+  destination_id: nha-trang
+  url: https://79khanhhoa.com/xem/ca-phe/cccp-coffee-22-to-hien-thanh/
+  publisher: 79khanhhoa.com
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wiki:cho-dam-1
+  destination_id: nha-trang
+  url: https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%E1%BA%A7m
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:cho-xom-moi-2
+  destination_id: nha-trang
+  url: https://dulichso.khanhhoa.gov.vn/article/cho-xom-moi-nha-trang-thien-duong-hai-san-cho-du-khach-a5e
+  publisher: Cổng du lịch số Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:chua-hai-duc-1
+  destination_id: nha-trang
+  url: https://visitnhatrang.vn/chua-hai-duc-nha-trang.html
+  publisher: visitnhatrang.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:chua-hai-duc-2
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/chua-hai-duc-nha-trang-15006
+  publisher: MIA.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:gold-coast-mall-2
+  destination_id: nha-trang
+  url: https://www.goldcoastmall.vn/en
+  publisher: Gold Coast Mall
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:gold-coast-mall-3
+  destination_id: nha-trang
+  url: https://www.goldcoastmall.vn/li%C3%AAn-h%E1%BB%87
+  publisher: Gold Coast Mall
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wiki:hon-ba-1
+  destination_id: nha-trang
+  url: https://vi.wikipedia.org/wiki/Khu_b%E1%BA%A3o_t%E1%BB%93n_thi%C3%AAn_nhi%C3%AAn_H%C3%B2n_B%C3%A0
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:wiki:hon-do-1
+  destination_id: nha-trang
+  url: https://vi.wikipedia.org/wiki/H%C3%B2n_%C4%90%E1%BB%8F_(Nha_Trang)
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:i-resort-2
+  destination_id: nha-trang
+  url: https://www.i-resort.vn/introduction
+  publisher: I-Resort Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:i-resort-3
+  destination_id: nha-trang
+  url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
+  publisher: Vietnam Tourism
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wiki:lang-co-phu-vinh-1
+  destination_id: nha-trang
+  url: https://vi.wikipedia.org/wiki/L%C3%A0ng_c%E1%BB%95_Ph%C3%BA_Vinh
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:wikivoyage:louisiane-brewhouse-1
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Splurge
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:louisiane-brewhouse-2
+  destination_id: nha-trang
+  url: https://csdl.vietnamtourism.gov.vn/rest/?item=567
+  publisher: Cục Du lịch Quốc gia Việt Nam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:nem-dang-van-quyen-2
+  destination_id: nha-trang
+  url: https://ccgvietnam.vn/dia-diem/nem-nuong-dang-van-quyen/
+  publisher: Khánh Hòa Culinary & Cultural Guide
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:nha-hat-do-1
+  destination_id: nha-trang
+  url: https://dotheatre.vn/vi/about-us
+  publisher: Nhà hát Đó
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:nha-hat-do-2
+  destination_id: nha-trang
+  url: https://dotheatre.vn/vi/thong-tin-lien-he
+  publisher: Nhà hát Đó
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:nha-trang-center-2
+  destination_id: nha-trang
+  url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/11
+  publisher: Trung tâm Hỗ trợ khách du lịch Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wikivoyage:nha-trang-seafoods-1
+  destination_id: nha-trang
+  url: https://en.wikivoyage.org/wiki/Nha_Trang#Mid-range
+  publisher: Wikivoyage contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:quan-min-bun-ca-1
+  destination_id: nha-trang
+  url: https://buncamin.com/lien-he/
+  publisher: Bún Cá Mịn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:quan-min-bun-ca-2
+  destination_id: nha-trang
+  url: https://ngoisao.vnexpress.net/quan-bun-ca-ban-gan-40-nam-tu-mot-loi-khen-cua-hang-xom-5144714.html
+  publisher: Ngôi Sao / VnExpress
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:skylight-nha-trang-2
+  destination_id: nha-trang
+  url: https://skylightnhatrangclub.com/en
+  publisher: Skylight Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:skylight-nha-trang-3
+  destination_id: nha-trang
+  url: https://skylightnhatrangclub.com/en/menu
+  publisher: Skylight Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:suoi-khoang-thap-ba-2
+  destination_id: nha-trang
+  url: https://tambunthapba.vn/pages/faqs
+  publisher: Suối khoáng nóng Tháp Bà
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:wiki:thanh-co-dien-khanh-1
+  destination_id: nha-trang
+  url: https://vi.wikipedia.org/wiki/Th%C3%A0nh_c%E1%BB%95_Di%C3%AAn_Kh%C3%A1nh
+  publisher: Wikipedia contributors
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+  license_url: https://creativecommons.org/licenses/by-sa/4.0/
+- source_id: src:nha-trang:corpus:yang-bay-2
+  destination_id: nha-trang
+  url: https://global.khatoco.com/project/yang-bay-tourist-park/
+  publisher: Tổng Công ty Khánh Việt
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:nha-trang:corpus:yang-bay-3
+  destination_id: nha-trang
+  url: https://dulichso.khanhhoa.gov.vn/en/article/yang-bay-discover-nature-and-entertainment
+  publisher: Cổng du lịch số Khánh Hòa
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - corpus_summary
+- source_id: src:da-lat:corpus:khoai-lang-nuong-operator
+  destination_id: da-lat
+  url: https://khoailangnuong.com/
+  publisher: Khoai Lang Nướng
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - address
+  - corpus_summary
+- source_id: src:da-lat:poi:061:accessible-source
+  destination_id: da-lat
+  url: https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%A7i+Steak+31+Th%C3%B4ng+Thi%C3%AAn+H%E1%BB%8Dc+%C4%90%C3%A0+L%E1%BA%A1t
+  publisher: Google Maps
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - source_urls
+  notes: Liên kết tìm kiếm Google Maps bằng tên và địa chỉ nhận diện đã có; không xác nhận cơ sở đang mở hoặc
+    thông tin vận hành.
+- source_id: src:nha-trang:poi:050:accessible-source
+  destination_id: nha-trang
+  url: https://iigo.vn/chua-da-bao
+  publisher: IIGO
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - source_urls
+- source_id: src:nha-trang:poi:053:accessible-source
+  destination_id: nha-trang
+  url: https://www.google.com/maps/search/?api=1&query=C%C3%B4ng+vi%C3%AAn+H%C3%B2n+X%E1%BB%87n+%C4%90%C6%B0%E1%BB%9Dng+%C4%90%E1%BB%87+Nha+Trang
+  publisher: Google Maps
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - source_urls
+  notes: Liên kết tìm kiếm Google Maps bằng tên và địa chỉ nhận diện đã có; không xác nhận cơ sở đang mở hoặc
+    thông tin vận hành.
+- source_id: src:nha-trang:poi:064:accessible-source
+  destination_id: nha-trang
+  url: https://www.sluurpy.com/en/nha-trang/restaurant/6189172/cccp-coffee
+  publisher: Sluurpy
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - source_urls
+- source_id: src:nha-trang:poi:032:accessible-source
+  destination_id: nha-trang
+  url: https://tourdao.vn/diem-tham-quan/bao-tang-tinh-khanh-hoa/
+  publisher: Tourdao.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - name_vi
+  - source_urls
+  - ticket_prices
