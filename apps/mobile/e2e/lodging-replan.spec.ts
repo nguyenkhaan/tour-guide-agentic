@@ -358,6 +358,7 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
     await expect(page.getByTestId("itinerary-result-screen")).toBeVisible();
     await expect(page.getByTestId("slot-role-badge-slot-d1-dropoff")).toBeVisible();
     await expect(page.getByTestId("slot-role-badge-slot-d1-return")).toBeVisible();
+    await page.getByTestId("slot-role-badge-slot-d1-dropoff").scrollIntoViewIfNeeded();
     await assertDomGeometry(page);
 
     await page.evaluate(() => document.fonts.ready);
@@ -375,6 +376,9 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
     await page.getByTestId("replan-select-accommodation-btn").click();
     await expect(page.getByTestId("area-poi-catalog-screen")).toBeVisible();
     await page.getByTestId("select-and-save-poi-da-lat:poi:026").click();
+    await expect(page.getByTestId("area-poi-catalog-screen")).toBeHidden();
+    await expect(page.getByTestId("replan-lodging-arrival-first-chip")).toBeVisible();
+    await page.getByTestId("replan-lodging-mode-selected").scrollIntoViewIfNeeded();
     await assertDomGeometry(page);
 
     await page.evaluate(() => document.fonts.ready);
