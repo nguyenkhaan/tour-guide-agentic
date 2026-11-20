@@ -48,6 +48,112 @@ from tests.test_planner_memory_context import _itinerary, _PaceModel, _poi, _pro
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_intake_and_chat_offer_proposals_without_persisting_private_input(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner, other = f"flow-owner-{uuid4().hex}", f"flow-other-{uuid4().hex}"
+        await self.create_test_users(owner, other)
+        headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
+        foreign = {"Authorization": f"Bearer {self.create_test_jwt(other)}"}
+        health = "Tôi bị dị ứng với đậu phộng"
+        service_path = "src.modules.trip_profile.trip_profile_service.TripProfileService"
+        intake = AsyncMock(return_value=(_profile(), (), []))
+        with TestClient(app) as client, patch(f"{service_path}._intake", intake):
+            created = client.post(
+                "/api/trips",
+                json={
+                    "destination_id": "da-lat",
+                    "request_text": f"Lập chuyến Đà Lạt cho tôi. {health}",
+                },
+                headers=headers,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            trip = created.json()
+            trip_id = trip["trip_id"]
+            self.assertNotIn(health, str(intake.call_args))
+            self.assertIn("Lập chuyến Đà Lạt", intake.call_args.args[1])
+            suggestion = trip["memory_suggestion"]
+            self.assertEqual(suggestion["status"], "proposed")
+            proposal = suggestion["proposals"][0]
+            self.assertEqual(set(proposal["available_actions"]), {"save", "trip_only", "discard"})
+            proposal_path = f"/api/memory/proposals/{proposal['proposal_id']}"
+            self.assertEqual(client.get(proposal_path, headers=foreign).status_code, 404)
+            self.assertEqual(client.delete(proposal_path, headers=headers).status_code, 204)
+
+            updated = client.patch(
+                f"/api/trips/{trip_id}/profile",
+                json={
+                    "destination_id": "da-lat",
+                    "expected_version": trip["version"],
+                    "request_text": "Tôi cần lối đi không có bậc thang",
+                },
+                headers=headers,
+            )
+            self.assertEqual(updated.status_code, 200, updated.text)
+            intake.assert_awaited_once()  # Pure private preference does not call the model.
+            self.assertEqual(updated.json()["memory_suggestion"]["status"], "proposed")
+            self.assertIsNone(updated.json()["profile"]["travelers"]["mobility_notes"])
+
+            session_result = client.post(
+                f"/api/trips/{trip_id}/assistant/sessions", json={}, headers=headers
+            )
+            self.assertEqual(session_result.status_code, 201, session_result.text)
+            session_id = session_result.json()["agent_session_id"]
+            path = f"/api/trips/{trip_id}/assistant/sessions/{session_id}/messages"
+            with patch(
+                "src.modules.conversation.conversation_service.create_agent_runtime",
+                side_effect=AssertionError("private input must not reach model"),
+            ):
+                reply = client.post(path, json={"content": health}, headers=headers)
+            self.assertEqual(reply.status_code, 201, reply.text)
+            self.assertEqual(reply.json()["memory_suggestion"]["status"], "proposed")
+            self.assertNotIn(health, reply.json()["user_message"]["content"])
+            self.assertEqual(
+                client.post(path, json={"content": health}, headers=foreign).status_code, 404
+            )
+            history = client.get(path, headers=headers)
+            self.assertEqual(history.status_code, 200, history.text)
+            self.assertNotIn(health, history.text)
+            self.assertTrue(
+                all(item["memory_suggestion"] is None for item in history.json()["items"])
+            )
+
+            generic = client.post(
+                f"/api/agent-sessions/{session_id}/messages",
+                json={"role": "user", "content": health},
+                headers=headers,
+            )
+            self.assertEqual(generic.status_code, 201, generic.text)
+            self.assertEqual(generic.json()["memory_suggestion"]["status"], "proposed")
+            self.assertNotIn(health, generic.json()["content"])
+            # Only the explicit save decision may create a durable memory.
+            pending = generic.json()["memory_suggestion"]["proposals"][0]
+            confirm_path = f"/api/memory/proposals/{pending['proposal_id']}/confirm"
+            self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
+            saved = client.post(
+                confirm_path, json={"consent_to_sensitive_storage": True}, headers=headers
+            )
+            self.assertEqual(saved.status_code, 201, saved.text)
+            self.assertEqual(len(client.get("/api/memory", headers=headers).json()["items"]), 1)
+
+        async with self.test_sessionmaker() as session:
+            for table, column in (
+                ("trip_states", "state_json"),
+                ("messages", "content"),
+                ("trace_events", "payload"),
+            ):
+                values = (
+                    (
+                        await session.execute(
+                            text(f"SELECT {column} FROM {table} WHERE user_id=:owner"),
+                            {"owner": owner},
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                self.assertNotIn(health, json.dumps(values, ensure_ascii=False))
+                self.assertNotIn("bậc thang", json.dumps(values, ensure_ascii=False))
+
     async def test_memory_tools_use_confirmed_owner_scoped_writes_and_redacted_trace(self) -> None:
         assert self.test_sessionmaker is not None
         owner, other = f"tool-owner-{uuid4().hex}", f"tool-other-{uuid4().hex}"

@@ -31,7 +31,8 @@ from src.api.dtos.memory import (
     TripOnlyMemoryResponse,
     UpdateMemoryRequest,
 )
-from src.api.dtos.trip_profile import TripProfile
+from src.api.dtos.trip_profile import TripPace, TripProfile
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
 from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
 
@@ -59,7 +60,7 @@ def extract_memory_contents(
     if _PRIVATE.search(_plain(body.statement)):
         raise HTTPException(422, "Private identifiers or precise location must not be stored")
     found: list[MemoryContent] = []
-    for source in re.split(r"[;\n]|(?<!\d)[.!?]+(?!\d)", body.statement):
+    for source in re.split(r"[;\n]|[.!?]+(?=\s|$)", body.statement):
         source = source.strip()
         if not source:
             continue
@@ -168,6 +169,118 @@ def extract_memory_contents(
         ):
             found.append(candidate)
     return tuple(found) if len(found) <= 5 else ()
+
+
+PRIVATE_INPUT_PLACEHOLDER = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]"
+
+
+@dataclass(frozen=True, repr=False)
+class PreparedMemoryInput:
+    safe_text: str
+    candidates: tuple[str, ...] = ()
+    needs_clarification: bool = False
+    redacted: bool = False
+    only_preferences: bool = False
+    pace_hint: TripPace | None = None
+
+
+def prepare_memory_input(
+    statement: str | None,
+    destination_id: str | None = None,
+    *,
+    redact: Callable[[str], str] | None = None,
+    private_field: bool = False,
+) -> PreparedMemoryInput:
+    """Local extraction only. Raw health text never goes into a provider or durable state."""
+    if not statement:
+        return PreparedMemoryInput("")
+    parts = [part.strip() for part in re.split(r"[;\n]|[.!?]+(?=\s|$)", statement) if part.strip()]
+    safe: list[str] = []
+    candidates: list[str] = []
+    clarification = False
+    redacted = False
+    health_redacted = False
+    forced_private_redaction = False
+    task_text = False
+    paces: set[TripPace] = set()
+    for part in parts:
+        private_identifier = bool(_PRIVATE.search(_plain(part)))
+        contents: tuple[MemoryContent, ...] = ()
+        if not private_identifier and len(part) <= 2000:
+            try:
+                contents = extract_memory_contents(
+                    CreateMemoryProposalRequest(statement=part), destination_id
+                )
+            except (HTTPException, ValidationError):
+                clarification = True
+        mobility = bool(
+            re.search(
+                r"^(?:toi|minh|gia dinh toi|gia dinh minh|i|we)\s+(?:can|khong the|han che|need|cannot|require)\b.*(?:cau thang|bac thang|step.free|walking|di bo)",
+                _plain(part),
+            )
+        )
+        health = (
+            private_field
+            or mobility
+            or bool(_HEALTH.search(_plain(part)))
+            or any(item.sensitivity == "sensitive" for item in contents)
+        )
+        if contents:
+            candidates.append(part)
+            paces.update(
+                item.value.preferred_pace
+                for item in contents
+                if item.kind == "pace"
+                and item.sensitivity == "normal"
+                and hasattr(item.value, "preferred_pace")
+            )
+            if not _REMEMBER.match(part) and re.search(
+                r"\d|\b(?:du lich|ngay|ngan sach|trieu|dong|nguoi|trip|budget|adults|children|days?|travel|o|tai|den)\b",
+                _plain(part),
+            ):
+                task_text = True
+        elif health:
+            clarification = True
+        else:
+            task_text = True
+        if health:
+            redacted = True
+            health_redacted = True
+        else:
+            filtered = redact(part) if redact else ("[REDACTED]" if private_identifier else part)
+            if private_identifier and filtered == part:
+                filtered = "[REDACTED]"
+                forced_private_redaction = True
+            safe.append(filtered)
+            redacted = redacted or filtered != part
+    # Preserve ordinary input verbatim (including punctuation) for existing intake/RAG.
+    if not redacted:
+        safe_text = redact(statement) if redact else statement
+    elif redact and not health_redacted and not forced_private_redaction:
+        safe_text = redact(statement)
+    else:
+        safe_text = "\n".join(safe)
+    return PreparedMemoryInput(
+        safe_text,
+        tuple(candidates[:5]),
+        clarification or len(candidates) > 5,
+        redacted,
+        not task_text,
+        next(iter(paces)) if len(paces) == 1 else None,
+    )
+
+
+def combine_memory_inputs(*inputs: PreparedMemoryInput) -> PreparedMemoryInput:
+    first = inputs[0]
+    candidates = tuple(dict.fromkeys(part for item in inputs for part in item.candidates))
+    return PreparedMemoryInput(
+        first.safe_text,
+        candidates[:5],
+        any(item.needs_clarification for item in inputs) or len(candidates) > 5,
+        any(item.redacted for item in inputs),
+        first.only_preferences,
+        first.pace_hint,
+    )
 
 
 @dataclass
@@ -430,6 +543,47 @@ class MemoryProposalService:
         self.store = store if store is not None else PENDING_MEMORY_PROPOSALS
         self.clock = clock or (lambda: datetime.now(UTC))
 
+    async def suggest_for_input(
+        self,
+        user: AuthenticatedUser,
+        prepared: PreparedMemoryInput,
+        *,
+        trip_id: UUID | None = None,
+    ) -> MemoryProposalResultResponse | None:
+        """Optional response-only proposal. Never roll back a successful caller write."""
+        if not prepared.candidates:
+            if prepared.needs_clarification:
+                return MemoryProposalResultResponse(
+                    status="needs_clarification",
+                    message="Hãy nêu rõ lưu ý để bạn chọn lưu hoặc chỉ dùng trong chuyến; thông tin riêng tư chưa được lưu.",
+                )
+            return None
+        statement = "; ".join(prepared.candidates)
+        if len(statement) > 2000:
+            return MemoryProposalResultResponse(
+                status="needs_clarification",
+                message="Hãy tách các sở thích thành những phát biểu ngắn để xác nhận từng mục.",
+            )
+        try:
+            result = await self.propose(
+                user.user_id,
+                user.jti,
+                CreateMemoryProposalRequest(statement=statement, trip_id=trip_id),
+                session_expires_at=user.expires_at,
+            )
+            if prepared.needs_clarification:
+                result = result.model_copy(
+                    update={
+                        "message": "Chỉ áp dụng các mục bạn chọn. Một số lưu ý chưa đủ rõ; hãy nêu lại trước khi dựa vào lịch trình."
+                    }
+                )
+            return result
+        except Exception:
+            return MemoryProposalResultResponse(
+                status="unavailable",
+                message="Chưa tạo được đề xuất. Hãy thử lại; thông tin riêng tư chưa được lưu.",
+            )
+
     @staticmethod
     def _session(jti: str) -> str:
         return hashlib.sha256(jti.encode()).hexdigest()
@@ -500,7 +654,7 @@ class MemoryProposalService:
                     trip_id=trip.trip_id if trip else None,
                     trip_version=trip.version if trip else None,
                     available_actions=("save", "trip_only", "discard")
-                    if trip
+                    if trip is not None and trip.destination_id is not None
                     else ("save", "discard"),
                 )
                 entries.append(

@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.api.dtos.destination import DestinationId
+from src.api.dtos.memory import MemoryProposalResultResponse
 from src.api.dtos.trip_profile import (
     ClarificationQuestion,
     TripProfile,
@@ -34,6 +35,7 @@ class TripProfileResponse(BaseModel):
     title: str | None = None
     status: TripProfileStatus
     version: int = Field(ge=1, strict=True)
+    memory_suggestion: MemoryProposalResultResponse | None = None
     profile: TripProfile
     clarification_questions: list[ClarificationQuestion] = Field(
         default_factory=list, max_length=MAX_CLARIFICATION_QUESTIONS

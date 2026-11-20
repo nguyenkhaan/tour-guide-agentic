@@ -282,7 +282,7 @@ class MemoryProposalResponse(MemoryContent):
 
 
 class MemoryProposalResultResponse(_MemoryDto):
-    status: Literal["proposed", "needs_clarification"]
+    status: Literal["proposed", "needs_clarification", "unavailable"]
     proposals: tuple[MemoryProposalResponse, ...] = Field(default=(), max_length=5)
     message: str = Field(min_length=1, max_length=256)
 

@@ -1,6 +1,20 @@
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 
 describe("TourGuideApi auth requests", () => {
+  it("preserves intake and chat memory suggestions without issuing a memory write", async () => {
+    const memorySuggestion = { status: "needs_clarification", proposals: [], message: "Chọn cách sử dụng" };
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(
+      JSON.stringify({ trip_id: "synthetic-trip", memory_suggestion: memorySuggestion }),
+      { status: 201, headers: { "content-type": "application/json" } }
+    ));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const intake = await api.createTripProfile({ destination_id: "da-lat", request_text: "Synthetic preference" });
+    const chat = await api.sendTripAssistantMessage!("synthetic-trip", "synthetic-session", { content: "Synthetic preference", language: "vi" });
+    expect(intake.memory_suggestion).toEqual(memorySuggestion);
+    expect(chat.memory_suggestion).toEqual(memorySuggestion);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls.every(([request]) => !(request as Request).url.includes("/api/memory"))).toBe(true);
+  });
   it("forwards trip-only constraint IDs for synchronous and background planning", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(JSON.stringify({ trip_id: "synthetic-trip" }), { status: 200, headers: { "content-type": "application/json" } }));
     const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });

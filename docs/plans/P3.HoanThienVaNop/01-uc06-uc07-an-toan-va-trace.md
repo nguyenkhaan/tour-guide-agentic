@@ -79,11 +79,11 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Nối memory vào planner: mặc định pace, xếp POI theo sở thích/đã ghé, kiểm ràng buộc riêng tại backend và trả `memory_context`; [happy path API](../../quality/uc07-memory-context-happy-path.md).
 - [x] Tạo job expiry dùng cùng procedure có thể gọi trong test.
 - [x] Viết test cross-user, sửa `user_id`, hết hạn, xóa rồi tạo phiên mới và consent bị từ chối.
-- [ ] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp.
+- [x] Áp dụng migration/policy `memory_items` trên shared dev; index theo owner/expiry và không cho client mobile truy cập database trực tiếp. Kiểm tra metadata chỉ đọc ngày 2026-11-20: schema/constraints/index, quyền backend/client và procedure/cron đều đạt; không cần thay đổi DB.
 - [x] Tạo endpoint list/create/update/delete memory, luôn lấy owner từ JWT.
 - [x] Đăng ký tool `memory_read` và `memory_write` dùng cùng memory service; bắt buộc owner từ JWT, kiểm expiry và yêu cầu consent trước khi ghi mục nhạy cảm. Tool zero-args; quyền ghi gắn server-side với confirm, reviewer bị chặn; unit/DB tests đã kiểm.
 - [x] Khi phát hiện sở thích người dùng vừa nói, trả đề xuất memory (câu gốc, `kind`, `scope`, `sensitivity`, thời hạn dự kiến) cho mobile xác nhận thay vì tự ghi; đề xuất chưa xác nhận không được dùng cho chuyến sau. Đã có API proposal/get/decline/confirm nhận statement riêng.
-- [ ] Nối đề xuất memory vào luồng hội thoại/intake.
+- [x] Nối đề xuất memory vào luồng hội thoại/intake. Response `memory_suggestion`, tách health trước model/lưu message, chỉ lưu sau xác nhận; unit và API/DB test cô lập đã kiểm.
 - [x] Định nghĩa create/update/response DTO cho memory, không nhận/trả `user_id`; endpoint dùng `Depends(get_db)` và test override bằng session cô lập.
 - [x] Phát OpenAPI memory và chạy contract test trước khi frontend tích hợp.
 - [x] Hoàn thiện procedure/`pg_cron` xóa mục hết hạn và test cùng procedure bằng clock cố định. Test DB đã kiểm mốc 30/90 ngày; trạng thái cron trên shared dev thuộc mục triển khai phía trên.

@@ -32,7 +32,7 @@
 
 ## Trạng thái triển khai PS3.1.4
 
-Đã có CRUD và API proposal/get/decline/confirm. Proposal nhận statement riêng, nhận diện cục bộ một tập phát biểu rõ ràng, giữ RAM tối đa 15 phút theo owner/access JWT; chưa consent không ghi database. Confirm dùng cùng memory service, kiểm version trip/memory và quyết định thay conflict trước khi commit. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314), kịch bản ở [memory API](../quality/uc07-memory-api-test-scenarios.md). Chưa tự gắn vào mọi response hội thoại/intake, chưa có tool-write và chưa hoàn thành toàn bộ memory context/eval/UI. Snapshot `UserPreferenceSnapshot` hiện có tiếp tục phục vụ reader/planner, không phải public item response.
+Đã có CRUD, proposal/get/decline/confirm/trip-only, memory context cho planner và tool đọc/ghi với quyền xác nhận server-side. Intake create/update và message thường/trip assistant trả `memory_suggestion` để người dùng chọn; không suy từ câu trả lời model và không tự lưu. Câu sức khỏe được tách cục bộ, không gửi provider hoặc lưu trong message/trip/trace trước consent; proposal giữ RAM tối đa 15 phút theo owner/access JWT. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). UI xác nhận và eval toàn UC còn thuộc các task sau.
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 

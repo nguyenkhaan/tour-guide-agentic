@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 from time import perf_counter
+from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -29,8 +30,16 @@ from src.api.dtos.trip_profile import (
 )
 from src.api.dtos.trip_profile_response import TripProfileStatus
 from src.api.dtos.trip_state import TripState
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.trip_states import TripStateModel
+from src.modules.memory.memory_service import MemoryService
+from src.modules.memory_proposal.memory_proposal_service import (
+    MemoryProposalService,
+    PreparedMemoryInput,
+    combine_memory_inputs,
+    prepare_memory_input,
+)
 from src.modules.trip_profile.trip_profile_dto import (
     CreateTripProfileRequest,
     TripProfileResponse,
@@ -39,13 +48,100 @@ from src.modules.trip_profile.trip_profile_dto import (
 from src.services.destination_registry import DestinationRegistry
 
 TRIP_TTL = timedelta(days=30)
+_ProfileRequest = TypeVar("_ProfileRequest", CreateTripProfileRequest, UpdateTripProfileRequest)
 
 
 class TripProfileService:
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        user: AuthenticatedUser | None = None,
+        memory_proposals: MemoryProposalService | None = None,
+    ) -> None:
         self.db = db
+        self._memory_user = user
+        self._memory_proposals = memory_proposals or (
+            MemoryProposalService(MemoryService(db)) if user else None
+        )
+
+    @staticmethod
+    def _prepare_input(
+        body: _ProfileRequest, destination_id: str | None
+    ) -> tuple[_ProfileRequest, PreparedMemoryInput]:
+        prepared = [prepare_memory_input(body.request_text, destination_id)]
+        updates: dict[str, Any] = {"request_text": prepared[0].safe_text or None}
+        field = "profile" if isinstance(body, UpdateTripProfileRequest) else "profile_input"
+        profile = getattr(body, field)
+        if profile is not None:
+            profile_updates: dict[str, Any] = {}
+            if profile.travelers and profile.travelers.mobility_notes:
+                prepared.append(
+                    prepare_memory_input(
+                        profile.travelers.mobility_notes, destination_id, private_field=True
+                    )
+                )
+                profile_updates["travelers"] = profile.travelers.model_copy(
+                    update={"mobility_notes": None}
+                )
+            if isinstance(profile, TripProfile):
+                constraints = []
+                for constraint in profile.hard_constraints:
+                    item = prepare_memory_input(
+                        constraint,
+                        destination_id,
+                        private_field=any(
+                            word in constraint.casefold()
+                            for word in ("cầu thang", "step-free", "mobility")
+                        ),
+                    )
+                    prepared.append(item)
+                    if not item.redacted:
+                        constraints.append(constraint)
+                profile_updates["hard_constraints"] = constraints
+            updates[field] = profile.model_copy(update=profile_updates)
+        if isinstance(body, UpdateTripProfileRequest):
+            answers = []
+            for answer in body.clarification_answers:
+                if isinstance(answer.value, str):
+                    item = prepare_memory_input(answer.value, destination_id)
+                    prepared.append(item)
+                    if item.redacted:
+                        answer = answer.model_copy(
+                            update={
+                                "value": item.safe_text
+                                or "Yêu cầu riêng cần xác nhận cách sử dụng."
+                            }
+                        )
+                answers.append(answer)
+            updates["clarification_answers"] = answers
+            if body.title:
+                title = prepare_memory_input(body.title, destination_id)
+                if title.redacted:
+                    updates["title"] = title.safe_text or None
+        if prepared[0].only_preferences:
+            updates["request_text"] = None
+        if isinstance(body, CreateTripProfileRequest) and updates["request_text"] is None:
+            structured = updates.get("profile_input") or TripProfileInput()
+            if structured.pace is None and prepared[0].pace_hint:
+                structured = structured.model_copy(update={"pace": prepared[0].pace_hint})
+            updates["profile_input"] = structured
+        return body.model_copy(update=updates), combine_memory_inputs(*prepared)
+
+    async def _attach_memory(
+        self, response: TripProfileResponse, prepared: PreparedMemoryInput
+    ) -> TripProfileResponse:
+        if self._memory_user is None or self._memory_proposals is None:
+            return response
+        suggestion = await self._memory_proposals.suggest_for_input(
+            self._memory_user, prepared, trip_id=response.trip_id
+        )
+        return response.model_copy(update={"memory_suggestion": suggestion})
 
     async def create(self, body: CreateTripProfileRequest, subject: str) -> TripProfileResponse:
+        if self._memory_user and self._memory_user.user_id != subject:
+            raise HTTPException(404, "Trip not found")
+        body, prepared = self._prepare_input(body, body.destination_id)
         await self._check_session(body.agent_session_id, subject, body.destination_id)
         await self.db.rollback()  # End the permission-check transaction before the model call.
         trip_id = uuid4()
@@ -124,17 +220,25 @@ class TripProfileService:
         except Exception:
             await self.db.rollback()
             raise
-        return self._response(context.run_id, trip_id, body.agent_session_id, profile, questions, 1)
+        response = self._response(
+            context.run_id, trip_id, body.agent_session_id, profile, questions, 1
+        )
+        return await self._attach_memory(response, prepared)
 
     async def update(
         self, trip_id: UUID, body: UpdateTripProfileRequest, subject: str
     ) -> TripProfileResponse:
+        if self._memory_user and self._memory_user.user_id != subject:
+            raise HTTPException(404, "Trip not found")
         row = await self._get_owned_trip(trip_id, subject, body.destination_id)
         if row.version != body.expected_version:
             await self.db.rollback()
             raise HTTPException(409, "Trip version conflict")
+        body, prepared = self._prepare_input(body, row.destination_id)
         await self._check_session(body.agent_session_id, subject, row.destination_id)
         previous = TripProfile.model_validate(row.state_json["profile"])
+        if body.profile is None and body.request_text is None and prepared.pace_hint:
+            previous = previous.model_copy(update={"pace": prepared.pace_hint})
         try:
             old_questions = tuple(TripState.model_validate(row.state_json).clarification_questions)
             answered_previous = apply_clarification_answers(
@@ -246,7 +350,7 @@ class TripProfileService:
             response = response.model_copy(update={"title": body.title})
         else:
             response = response.model_copy(update={"title": old_title})
-        return response
+        return await self._attach_memory(response, prepared)
 
     async def _get_owned_trip(
         self, trip_id: UUID, subject: str, destination_id: str | None

@@ -2553,7 +2553,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "proposed" | "needs_clarification";
+            status: "proposed" | "needs_clarification" | "unavailable";
         };
         /** MessagePageResponse */
         MessagePageResponse: {
@@ -2585,6 +2585,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /**
              * Message Id
              * Format: uuid
@@ -3284,6 +3285,7 @@ export interface components {
             citations?: {
                 [key: string]: unknown;
             }[];
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /** Progress */
             progress?: string[];
             /**
@@ -3397,6 +3399,7 @@ export interface components {
             clarification_questions?: components["schemas"]["ClarificationQuestion"][];
             /** Destination Id */
             destination_id?: string | null;
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             profile: components["schemas"]["TripProfile"];
             /**
              * Run Id

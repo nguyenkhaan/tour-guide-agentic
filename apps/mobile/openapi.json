@@ -4185,7 +4185,8 @@
           "status": {
             "enum": [
               "proposed",
-              "needs_clarification"
+              "needs_clarification",
+              "unavailable"
             ],
             "title": "Status",
             "type": "string"
@@ -4253,6 +4254,16 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "message_id": {
             "format": "uuid",
@@ -6084,6 +6095,16 @@
             "title": "Citations",
             "type": "array"
           },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "progress": {
             "items": {
               "type": "string"
@@ -6493,6 +6514,16 @@
               }
             ],
             "title": "Destination Id"
+          },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "profile": {
             "$ref": "#/components/schemas/TripProfile"

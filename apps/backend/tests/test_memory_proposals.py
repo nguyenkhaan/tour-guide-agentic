@@ -84,6 +84,15 @@ class MemoryProposalApiTests(unittest.TestCase):
         self.db.trips.append(row)
         return row
 
+    def test_intake_trip_without_destination_only_offers_available_choices(self) -> None:
+        trip = self.trip()
+        trip.destination_id = None
+        response = self.propose(trip_id=str(trip.trip_id))
+        self.assertEqual(response.status_code, 200, response.text)
+        proposal = response.json()["proposals"][0]
+        self.assertEqual(proposal["available_actions"], ["save", "discard"])
+        self.assertEqual(self.db.saved, [])
+
     def test_proposal_is_not_memory_until_confirm_and_source_is_preserved(self) -> None:
         result = self.propose()
         self.assertEqual(result.status_code, 200, result.text)
