@@ -30,7 +30,7 @@ Lệnh smoke narration UC-03 của D-12 nằm trong [thiết kế thuyết minh]
 
 Lệnh kiểm truy xuất UC-03 của D-12 nằm trong [thiết kế RAG](../design/rag.md#contract-một-đoạn-truy-xuất).
 
-Lệnh làm mới travel matrix đã kiểm chứng của D-12: từ `apps/backend`, chạy `uv run --locked python scripts/build_travel_matrix.py --destination <destination_id>`. Script lấy các POI demo trong `data/ps1.2.5-seed.yaml`, gọi Directions thật bằng `ORS_API_KEY`, chỉ ghi tuyến có kết quả và giới hạn tần suất. Chạy lại trước khi cache 7 ngày hết hạn.
+Lệnh làm mới travel matrix đã kiểm chứng của D-12: từ `apps/backend`, chạy `uv run --locked python scripts/build_travel_matrix.py --destination <destination_id>`. Script lấy toàn bộ POI hiện hành từ `DestinationRegistry` (bao gồm `hotel-pois.yaml`), gọi ORS Matrix API bằng `ORS_API_KEY`, chỉ ghi tuyến có kết quả và giới hạn tần suất. Chạy lại trước khi cache 7 ngày hết hạn.
 
 ## Quyết định đã xác nhận với người đặt bài
 

@@ -15,23 +15,23 @@ status: "approved"
 ---
 # Khách sạn Sheraton Nha Trang
 
-Sheraton Nha Trang Hotel & Spa là khách sạn cao 30 tầng ở số 26–28 đường Trần Phú, nhìn thẳng ra vịnh Nha Trang (nay thuộc phường Nha Trang, tỉnh Khánh Hòa). Khách sạn mang thương hiệu Sheraton, ban đầu thuộc hệ thống Starwood và nay thuộc Marriott International. Wikivoyage xếp Sheraton vào nhóm nơi lưu trú cao cấp ven biển.
+Sheraton Nha Trang Hotel & Spa là khách sạn cao 30 tầng ở số 26–28 đường Trần Phú, phường Nha Trang, tỉnh Khánh Hòa, nhìn thẳng ra vịnh Nha Trang. Khách sạn mang thương hiệu Sheraton, ban đầu thuộc hệ thống Starwood và nay thuộc Marriott International.
 
 ## Lịch sử
 
-Khách sạn Sheraton Nha Trang được giới thiệu với giới lữ hành từ đầu năm 2009 và tổ chức lễ khai trương chính thức năm 2010. Các tài liệu không thống nhất về mốc cụ thể: thông cáo báo chí của khách sạn tháng 4 năm 2010 nói lễ khai trương diễn ra vào tháng sau, trong khi một số trang đặt phòng ghi năm xây dựng là 2009. Số phòng cũng được ghi khác nhau, từ 280 đến 284 phòng; thông cáo năm 2010 nêu 284 phòng thuộc mười hạng, từ phòng deluxe đến phòng tổng thống rộng 182 m².
+Khách sạn được giới thiệu với giới lữ hành từ đầu năm 2009 và tổ chức lễ khai trương chính thức năm 2010. Năm hoàn thành vì vậy được ghi là 2009 hoặc 2010 tùy nguồn. Khi khai trương, khách sạn có 284 phòng thuộc mười hạng, từ phòng deluxe đến phòng tổng thống rộng 182 m²; một số nguồn hiện nay ghi khoảng 280 phòng.
 
 ## Tiện ích
 
-Theo thông cáo khai trương, khu hồ bơi của Sheraton Nha Trang đặt ở tầng 6, gồm hồ bơi tràn bờ, hồ phản chiếu và hồ trẻ em, đi kèm quầy bar cạnh hồ, phòng tập và khu vui chơi cho trẻ. Shine Spa chiếm tầng 7 và tầng 8. Nhà hàng chính Feast phục vụ món Ý, Ấn Độ và châu Á; Steam 'n Spice lấy cảm hứng từ ẩm thực đường phố châu Á. Tên và mô hình các nhà hàng có thể đã thay đổi theo thời gian.
+Khu hồ bơi đặt ở tầng 6, gồm hồ bơi tràn bờ, hồ phản chiếu và hồ trẻ em, đi kèm quầy bar cạnh hồ, phòng tập và khu vui chơi cho trẻ. Shine Spa chiếm tầng 7 và tầng 8. Khi khai trương, nhà hàng chính Feast phục vụ món Ý, Ấn Độ và châu Á, còn Steam 'n Spice lấy cảm hứng từ ẩm thực đường phố châu Á; tên và mô hình các nhà hàng có thể đã thay đổi.
 
-## Altitude ở tầng 28
+## Quầy bar Altitude
 
-Tầng 28 của Sheraton Nha Trang là không gian Altitude, vừa là quầy bar ngoài trời vừa là phòng sự kiện với tầm nhìn bao quát vịnh Nha Trang. Wikivoyage (cập nhật năm 2016) nhắc tới quầy bar trên cao này như một điểm nhấn của khách sạn; một số bài đánh giá coi đây là một trong những quầy bar cao nhất thành phố. Ba tầng bên dưới là Club Lounge dành cho khách ở các tầng 22 đến 26.
+Tầng 28 là không gian Altitude, vừa là quầy bar ngoài trời vừa là phòng sự kiện, có tầm nhìn bao quát vịnh Nha Trang. Đây được xem là một trong những quầy bar cao nhất thành phố. Ba tầng bên dưới là Club Lounge dành cho khách ở các tầng 22 đến 26.
 
-## Lưu ý khi đặt phòng
+## Vị trí
 
-Khách sạn Sheraton Nha Trang nằm ngay trục đường Trần Phú, chỉ cần băng qua đường là tới bãi biển. Tiện ích, giờ hoạt động của quầy bar tầng 28 và hạng phòng có thể đã thay đổi so với thời điểm khai trương, nên cần xác nhận với khách sạn khi đặt.
+Khách sạn nằm trên trục đường Trần Phú, băng qua đường là tới bãi biển. Tiện ích, giờ hoạt động của quầy bar tầng 28 và các hạng phòng có thể đã thay đổi so với thời điểm khai trương, nên cần xác nhận khi đặt phòng.
 
 ## Nguồn tham khảo
 

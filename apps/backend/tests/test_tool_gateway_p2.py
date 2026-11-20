@@ -10,14 +10,13 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import yaml
-from pydantic import HttpUrl
 
 from scripts import build_travel_matrix as matrix_builder
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
 from src.agentic.tools.get_opening_hours.tool import GetOpeningHoursTool
 from src.agentic.tools.get_poi.tool import GetPoiTool
-from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.get_travel_time.contract import TravelTimeRequest
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastRequest
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
@@ -55,7 +54,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     poi_ids = matrix_builder._matrix_poi_ids(destinations, destination_id)
                 except AttributeError as error:
                     self.fail(f"matrix builder has no current-catalog selector: {error}")
-                self.assertEqual(len(poi_ids), 70)
+                self.assertEqual(len(poi_ids), 80)
                 self.assertEqual({poi_id.split(":", 2)[0] for poi_id in poi_ids}, {destination_id})
 
     async def test_every_checked_in_matrix_route_is_readable_and_sourced(self):
@@ -155,6 +154,57 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     await tool(request)
                 self.assertEqual(missing.exception.code, "unavailable")
 
+    async def test_matrix_fallback_accepts_openrouteservice_matrix_source(self):
+        destinations = DestinationRegistry()
+        original_path = destinations.data_path
+        route = json.loads(
+            original_path("da-lat", "travel_matrix_path").read_text(encoding="utf-8")
+        )["routes"][0]
+        calculated = datetime.fromisoformat(route["calculated_at"])
+        route = dict(
+            route,
+            source_url="https://api.heigit.org/openrouteservice/v2/matrix/foot-walking",
+        )
+
+        with TemporaryDirectory() as directory:
+            matrix_path = Path(directory) / "matrix.json"
+            matrix_path.write_text(
+                json.dumps(
+                    {
+                        "destination_id": "da-lat",
+                        "data_version": destinations.get("da-lat").data_version,
+                        "routes": [route],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            def path_for(destination_id, field):
+                if field == "travel_matrix_path":
+                    return matrix_path
+                return original_path(destination_id, field)
+
+            with patch.object(destinations, "data_path", side_effect=path_for):
+                tool = TravelTimeTool(
+                    destinations,
+                    ProviderHttpClient(),
+                    key_provider=lambda: None,
+                    clock=lambda: calculated + timedelta(days=1),
+                )
+                result = await tool(
+                    TravelTimeRequest(
+                        destination_id="da-lat",
+                        from_poi_id=route["from_poi_id"],
+                        to_poi_id=route["to_poi_id"],
+                        mode=route["mode"],
+                    )
+                )
+
+        self.assertEqual(
+            str(result.source_url),
+            "https://api.heigit.org/openrouteservice/v2/matrix/foot-walking",
+        )
+
     async def test_matrix_ttl_is_exclusive_at_exactly_seven_days(self):
         destinations = checked_in_matrix_registry()
         route = json.loads(
@@ -202,21 +252,31 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         )
         successes = [True]
 
-        async def synthetic_provider(_self, request, *, refresh=False):
-            self.assertTrue(refresh)
-            if successes[0] and request.mode == "walking" and request.from_poi_id == from_id:
-                return TravelTimeOutput(
-                    destination_id="da-lat",
-                    from_poi_id=from_id,
-                    to_poi_id=to_id,
-                    mode="walking",
-                    minutes=18,
-                    distance_meters=2000.0,
-                    source="openrouteservice",
-                    source_url=HttpUrl(source_url),
-                    calculated_at=timestamp,
-                )
-            raise ToolError("unavailable", "openrouteservice")
+        async def synthetic_matrix_request(_self, method, url, *, source, **kwargs):
+            self.assertEqual(method, "POST")
+            self.assertEqual(source, "openrouteservice")
+            self.assertIn("/openrouteservice/v2/matrix/", url)
+            payload = kwargs["json"]
+            source_indexes = tuple(payload["sources"])
+            if not successes[0] or source_indexes != (0,):
+                raise ToolError("unavailable", "openrouteservice")
+            location_count = len(payload["locations"])
+            return {
+                "durations": [
+                    [
+                        0 if source_index == target_index else 18 * 60
+                        for target_index in range(location_count)
+                    ]
+                    for source_index in source_indexes
+                ],
+                "distances": [
+                    [
+                        0 if source_index == target_index else 2000.0
+                        for target_index in range(location_count)
+                    ]
+                    for source_index in source_indexes
+                ],
+            }
 
         with TemporaryDirectory() as directory:
             matrix_path = Path(directory) / "matrix.json"
@@ -240,14 +300,15 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(destinations, "data_path", side_effect=path_for),
                 patch.object(matrix_builder, "DestinationRegistry", return_value=destinations),
                 patch.object(matrix_builder, "_matrix_poi_ids", return_value=(from_id, to_id)),
+                patch.object(matrix_builder, "_matrix_source_batches", return_value=((0,), (1,))),
                 patch.object(matrix_builder, "ORS_API_KEY", "synthetic-test-key"),
                 patch.object(matrix_builder.asyncio, "sleep", new=unittest.mock.AsyncMock()),
-                patch.object(TravelTimeTool, "__call__", new=synthetic_provider),
+                patch.object(ProviderHttpClient, "request", new=synthetic_matrix_request),
             ):
                 saved, failed = await matrix_builder.build_matrix("da-lat")
-                self.assertEqual((saved, failed), (2, 3))
+                self.assertEqual((saved, failed), (3, 2))
                 document = json.loads(matrix_path.read_text(encoding="utf-8"))
-                self.assertEqual(len(document["routes"]), 2)
+                self.assertEqual(len(document["routes"]), 3)
                 self.assertIn(retained, document["routes"])
                 self.assertNotIn(expired, document["routes"])
 

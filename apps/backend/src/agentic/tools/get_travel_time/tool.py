@@ -24,6 +24,7 @@ def _default_ors_key() -> str | None:
 
 
 ORS_BASE = "https://api.heigit.org/openrouteservice/v2/directions/"
+ORS_MATRIX_BASE = "https://api.heigit.org/openrouteservice/v2/matrix/"
 GOOGLE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 GOOGLE_FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline"
 GOOGLE_TRAVEL_MODES = {"walking": "WALK", "driving": "DRIVE"}
@@ -185,10 +186,10 @@ class TravelTimeTool:
             selected = index.get((request.from_poi_id, request.to_poi_id, request.mode))
             if selected is None:
                 return None
-            if (
-                selected["source"] != "openrouteservice"
-                or selected.get("source_url") != ORS_BASE + PROFILES[request.mode]
-            ):
+            if selected["source"] != "openrouteservice" or selected.get("source_url") not in {
+                ORS_BASE + PROFILES[request.mode],
+                ORS_MATRIX_BASE + PROFILES[request.mode],
+            }:
                 raise ValueError("Unverified travel matrix source")
             calculated_at_raw = selected["calculated_at"]
             if not isinstance(calculated_at_raw, str):

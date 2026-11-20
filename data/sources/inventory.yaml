@@ -3632,6 +3632,20 @@ sources:
   notes: Giá hiển thị 'Từ 696.406₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.740.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
     Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
+- source_id: src:nha-trang:poi:035:booking-frontdesk
+  destination_id: nha-trang
+  url: https://www.booking.com/hotel/vn/volga-nha-trang.html
+  publisher: Booking.com
+  data_type: poi_info
+  license: "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai."
+  retrieved_at: '2026-11-20'
+  collector: codex
+  reviewer: codex
+  status: approved
+  extracted_fields:
+  - reception_hours
+  - opening_hours
+  notes: Trang cơ sở lưu trú hiển thị "24-hour front desk"; chỉ xác minh giờ lễ tân/hoạt động, không xác minh giá hoặc ảnh.
 - source_id: src:nha-trang:poi:036:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/
@@ -8013,3 +8027,343 @@ sources:
   - preparation
   - serving_method
   notes: Used for general Nha Trang bánh căn preparation and serving context; no shop-specific prices or hours were extracted.
+- source_id: src:da-lat:poi:031:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:hali-hotel:vi và da-lat:doc:hali-hotel:en.'
+- source_id: src:da-lat:poi:032:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-91252447/dream-boutique-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:dream-boutique-hotel:vi và da-lat:doc:dream-boutique-hotel:en.'
+- source_id: src:da-lat:poi:033:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-103029016/nature-hotel-le-dai-hanh/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:nature-hotel-le-dai-hanh:vi và da-lat:doc:nature-hotel-le-dai-hanh:en.'
+- source_id: src:da-lat:poi:034:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-31596526/saigon-s-book-hotel-dalat/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:saigons-book-hotel:vi và da-lat:doc:saigons-book-hotel:en.'
+- source_id: src:da-lat:poi:035:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-713942/the-western-hill-dalat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:the-western-hill:vi và da-lat:doc:the-western-hill:en.'
+- source_id: src:da-lat:poi:036:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:saphir-dalat:vi và da-lat:doc:saphir-dalat:en.'
+- source_id: src:da-lat:poi:037:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-131300600/sandals-mimosa/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:sandals-mimosa:vi và da-lat:doc:sandals-mimosa:en.'
+- source_id: src:da-lat:poi:038:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-28486347/len-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:len-hotel:vi và da-lat:doc:len-hotel:en.'
+- source_id: src:da-lat:poi:039:accor-official
+  destination_id: da-lat
+  url: https://all.accor.com/hotel/B8H0/index.vi.shtml
+  publisher: Accor
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:grand-mercure-dalat:vi và da-lat:doc:grand-mercure-dalat:en.'
+- source_id: src:da-lat:poi:040:tripcom-profile
+  destination_id: da-lat
+  url: https://uk.trip.com/hotels/dalat-hotel-detail-102349389/mo-stay-forest-resort/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-20'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - facilities
+  - room_types
+  - nearby_attractions
+  - guest_review_themes
+  notes: 'Trang giới thiệu khách sạn (địa chỉ, năm mở cửa, quy mô, tiện ích, loại phòng, điểm lân cận, nhận xét của khách). Nguồn chính cho da-lat:doc:mo-stay-forest-resort:vi và da-lat:doc:mo-stay-forest-resort:en.'
+- source_id: src:nha-trang:poi:031:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:florida-hotel:vi và nha-trang:doc:florida-hotel:en.'
+- source_id: src:nha-trang:poi:032:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:ibis-styles-nha-trang:vi và nha-trang:doc:ibis-styles-nha-trang:en.'
+- source_id: src:nha-trang:poi:033:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:the-sapphire-marina:vi và nha-trang:doc:the-sapphire-marina:en.'
+- source_id: src:nha-trang:poi:034:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:the-summer-hotel:vi và nha-trang:doc:the-summer-hotel:en.'
+- source_id: src:nha-trang:poi:035:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:hon-chong-retreat-hotel:vi và nha-trang:doc:hon-chong-retreat-hotel:en.'
+- source_id: src:nha-trang:poi:036:khanhhoa-tourism
+  destination_id: nha-trang
+  url: https://en.khanhhoa.gov.vn/vi/4-star-hotels/galina-hotel-and-spa-4060
+  publisher: Cổng thông tin du lịch Khánh Hòa
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:galina-hotel-spa:vi và nha-trang:doc:galina-hotel-spa:en.'
+- source_id: src:nha-trang:poi:037:vinpearl-story
+  destination_id: nha-trang
+  url: https://vietnamnews.vn/media-outreach/1661272/from-barren-island-to-glittering-oasis-the-vinpearl-story.html
+  publisher: Việt Nam News
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:vinpearl-resort-nha-trang:vi và nha-trang:doc:vinpearl-resort-nha-trang:en.'
+- source_id: src:nha-trang:poi:038:tripcom-profile
+  destination_id: nha-trang
+  url: https://uk.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:amiana-resort:vi và nha-trang:doc:amiana-resort:en.'
+- source_id: src:nha-trang:poi:039:melia-rename
+  destination_id: nha-trang
+  url: https://www.hospitalitynet.org/announcement/41011593/gran-melia-nha-trang-renamed-as-villa-le-corail-unveils-exclusive-gran-ocean-villa-collection
+  publisher: Hospitality Net
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:villa-le-corail:vi và nha-trang:doc:villa-le-corail:en.'
+- source_id: src:nha-trang:poi:040:vnexpress-20years
+  destination_id: nha-trang
+  url: https://e.vnexpress.net/news/travel/six-senses-ninh-van-bay-celebrates-20-years-of-transformation-4803351.html
+  publisher: VnExpress International
+  data_type: poi_info
+  license: Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.
+  retrieved_at: '2026-11-21'
+  collector: cloudian
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - address
+  - history
+  - facilities
+  - room_types
+  - guest_review_themes
+  notes: 'Nguồn chính cho nha-trang:doc:six-senses-ninh-van-bay:vi và nha-trang:doc:six-senses-ninh-van-bay:en.'
