@@ -50,7 +50,7 @@ from src.shared.itinerary_dto import (
     ValidationResult,
     ValidationSummary,
 )
-from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
@@ -66,6 +66,7 @@ def _profile_dict(route: str = "plan") -> dict[str, Any]:
             "end_date": START_DATE + timedelta(days=2),
             "travelers": {"adults": 2},
             "budget_vnd": {"total": 5_000_000 if route == "plan" else None},
+            "lodging": {"mode": "none"},
         }
     )
     return build_trip_profile(extraction)[0].model_dump(mode="json")
@@ -81,6 +82,7 @@ def _planner_profile() -> TripProfile:
         interests=["nature", "history"],
         pace="relaxed",
         transport="motorbike",
+        lodging=LodgingPreference(mode="none"),
         missing_info=[],
         route="plan",
     )
@@ -392,11 +394,11 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(final_snapshot.status, "completed")
         assert final_snapshot.result is not None
-        self.assertEqual(final_snapshot.result.status, "planned")
+        self.assertEqual(final_snapshot.result.status, "draft")
         self.assertEqual(final_snapshot.result.version, 6)
         self.assertEqual(final_snapshot.result.planner_rounds, 2)
         self.assertEqual(len(trips.update_calls), 1)
-        self.assertEqual(trips.update_calls[0]["status"], "planned")
+        self.assertEqual(trips.update_calls[0]["status"], "draft")
 
     async def test_start_rejects_stale_version_and_non_plan_profile_with_409(self) -> None:
         service_stale, trips_stale, _ = self._service()

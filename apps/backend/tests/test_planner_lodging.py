@@ -1133,11 +1133,11 @@ class LodgingManualEditAndCandidateParityTests(unittest.IsolatedAsyncioTestCase)
         self.service.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=6))
         self._weather_patch = patch(
             "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
-            AsyncMock(return_value=_FakeWeather()(_weather_req(START_DATE))),
+            AsyncMock(side_effect=_FakeWeather().__call__),
         )
         self._travel_patch = patch(
             "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__",
-            AsyncMock(side_effect=_FakeTravel()),
+            AsyncMock(side_effect=_FakeTravel().__call__),
         )
         self._weather_patch.start()
         self._travel_patch.start()
@@ -1278,7 +1278,7 @@ class LodgingManualEditAndCandidateParityTests(unittest.IsolatedAsyncioTestCase)
             await confirm_service.confirm_itinerary(
                 "user-a",
                 trip_id,
-                trip_dto.ConfirmItineraryRequest(expected_version=5),
+                expected_version=5,
             )
         self.assertEqual(confirm_err.exception.status_code, 422)
         confirm_service.update_trip_state.assert_not_called()
@@ -1288,9 +1288,14 @@ class LodgingIntakeClarificationAndAsyncReviewTests(unittest.IsolatedAsyncioTest
     async def test_ac6_start_itinerary_run_prompts_accommodation_without_llm_and_resolves_deterministically(
         self,
     ) -> None:
-        for lang, auto_label, none_label in (
-            ("vi", "Để AI gợi ý chỗ nghỉ phù hợp", "Không cần lưu trú"),
-            ("en", "Let AI suggest suitable accommodation", "No accommodation needed"),
+        for lang, hotel_name, auto_label, none_label in (
+            ("vi", "Ana Mandara Villas", "Để AI gợi ý chỗ nghỉ phù hợp", "Không cần lưu trú"),
+            (
+                "en",
+                "Ana Mandara Villas Dalat",
+                "Let AI suggest suitable accommodation",
+                "No accommodation needed",
+            ),
         ):
             with self.subTest(lang=lang):
                 log: list[str] = []
@@ -1311,17 +1316,16 @@ class LodgingIntakeClarificationAndAsyncReviewTests(unittest.IsolatedAsyncioTest
                 q = status.clarification_questions[0]
                 self.assertEqual(q.field, "accommodation")
                 self.assertFalse(q.allow_custom_input)
-                self.assertIn("Ana Mandara Villas", q.suggested_options)
+                self.assertIn(hotel_name, q.suggested_options)
                 self.assertIn(auto_label, q.suggested_options)
                 self.assertIn(none_label, q.suggested_options)
 
                 # Deterministic answer -> selected hotel
-                updated_profile, remaining = apply_clarification_answers(
+                updated_profile = apply_clarification_answers(
                     _profile(days=3, lodging=None, language=lang),
                     (q,),
-                    [ClarificationAnswer(question_id=q.question_id, value="Ana Mandara Villas")],
+                    [ClarificationAnswer(question_id=q.question_id, value=hotel_name)],
                 )
-                self.assertEqual(remaining, ())
                 self.assertEqual(updated_profile.route, "plan")
                 self.assertEqual(
                     updated_profile.model_dump()["lodging"],
@@ -1334,24 +1338,22 @@ class LodgingIntakeClarificationAndAsyncReviewTests(unittest.IsolatedAsyncioTest
 
                 # Deterministic answer -> auto & none modes
                 for option_label, expected_mode in ((auto_label, "auto"), (none_label, "none")):
-                    mode_profile, rem = apply_clarification_answers(
+                    mode_profile = apply_clarification_answers(
                         _profile(days=3, lodging=None, language=lang),
                         (q,),
                         [ClarificationAnswer(question_id=q.question_id, value=option_label)],
                     )
-                    self.assertEqual(rem, ())
                     self.assertEqual(mode_profile.route, "plan")
                     self.assertEqual(mode_profile.model_dump()["lodging"]["mode"], expected_mode)
                     self.assertIsNone(mode_profile.model_dump()["lodging"]["accommodation_poi_id"])
 
-                # Unrecognized answer -> HTTPException 409
-                with self.assertRaises(HTTPException) as bad_ans:
+                # Unrecognized answer -> ValueError (mapped to 409 by TripProfileService)
+                with self.assertRaises(ValueError):
                     apply_clarification_answers(
                         _profile(days=3, lodging=None, language=lang),
                         (q,),
                         [ClarificationAnswer(question_id=q.question_id, value="Random Motel")],
                     )
-                self.assertEqual(bad_ans.exception.status_code, 409)
 
     def test_ac6_preferred_accommodation_poi_auto_binds_lodging(self) -> None:
         profile, _ = profile_from_structured(
@@ -1369,6 +1371,9 @@ class LodgingIntakeClarificationAndAsyncReviewTests(unittest.IsolatedAsyncioTest
 
     async def test_ac6_async_replan_run_forwards_review_metadata(self) -> None:
         import asyncio
+
+        from src.agentic.workflows.review.graph import ReviewWorkflowResult
+        from src.shared.review_dto import ReviewReportResponse
 
         log: list[str] = []
         itinerary = _valid_3day_lodging_itinerary()
@@ -1394,10 +1399,38 @@ class LodgingIntakeClarificationAndAsyncReviewTests(unittest.IsolatedAsyncioTest
             skill_version="1.2.0",
         )
         planner = SimpleNamespace(plan=AsyncMock(return_value=planned))
+        review_round_result = ReviewWorkflowResult(
+            review_round=2,
+            reports=(
+                ReviewReportResponse.model_validate(
+                    {"reviewer": "local_expert", "verdict": "approve", "findings": ()}
+                ),
+                ReviewReportResponse.model_validate(
+                    {"reviewer": "budget_checker", "verdict": "approve", "findings": ()}
+                ),
+                ReviewReportResponse.model_validate(
+                    {
+                        "reviewer": "safety_reviewer",
+                        "verdict": "request_changes",
+                        "findings": [
+                            {
+                                "slot_ref": "d1-s1",
+                                "severity": "high",
+                                "rule": "safety",
+                                "message": "Needs safety adjustment.",
+                                "suggestion": "Adjust schedule.",
+                            }
+                        ],
+                    }
+                ),
+            ),
+            missing_reviewers=(),
+            errors={},
+        )
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(),
+                    review_results=(review_round_result,),
                     review_rounds_completed=2,
                     requires_user_attention=True,
                     unresolved_high_findings=True,

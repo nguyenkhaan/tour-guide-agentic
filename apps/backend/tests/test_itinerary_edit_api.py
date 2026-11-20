@@ -98,8 +98,10 @@ def saved_state():
             ),
         ),
     )
+    profile = _profile()
+    profile["lodging"] = {"mode": "none"}
     return {
-        "profile": _profile(),
+        "profile": profile,
         "itinerary_confirmation": "confirmed",
         "itinerary": {
             "itinerary": itinerary.model_dump(mode="json"),

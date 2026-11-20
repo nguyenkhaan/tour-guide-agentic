@@ -247,9 +247,13 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
     const capturedReplanPayloads: Array<Record<string, unknown>> = [];
     const trip = createLodgingTripPayload();
 
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
     await page.route("**/api/**", async (route: Route) => {
       const req = route.request();
-      const pathname = new URL(req.url()).pathname;
+      const url = new URL(req.url());
+      const pathname = url.pathname;
       const method = req.method();
       const json = (body: unknown, status = 200) =>
         route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -263,14 +267,54 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
           items: DA_LAT_POIS
         });
       }
+      if (method === "GET" && pathname === "/api/destinations/da-lat/weather") {
+        return json({
+          destination_id: "da-lat",
+          weather: {
+            date: url.searchParams.get("target_date") ?? "2026-12-20",
+            status: "available",
+            temp_min_c: 15,
+            temp_max_c: 23,
+            precipitation_mm: 0,
+            weather_code: 1,
+            condition_vi: "Nắng nhẹ, mát mẻ",
+            condition_en: "Mostly clear",
+            source: "open-meteo",
+            fetched_at: "2026-11-20T08:00:00Z"
+          }
+        });
+      }
       if (method === "POST" && pathname === "/api/destinations/da-lat/route-paths") return json({ items: [] });
       if (method === "GET" && pathname === "/api/profile") {
         return json({ display_name: "Minh Anh", default_budget_vnd: 4_500_000, locale: "vi", preferences_json: {} });
       }
+      if (method === "GET" && pathname === "/api/agent-sessions") {
+        return json({ items: [], next_cursor: null });
+      }
       if (method === "GET" && pathname === "/api/trips") return json({ items: [trip] });
       if (method === "GET" && pathname === `/api/trips/${trip.trip_id}`) return json(trip);
-      if (method === "POST" && pathname === `/api/trips/${trip.trip_id}/itinerary/replan/runs`) {
-        capturedReplanPayloads.push(req.postDataJSON() as Record<string, unknown>);
+      if (method === "GET" && pathname === `/api/trips/${trip.trip_id}/reviews`) {
+        return json({
+          trip_id: trip.trip_id,
+          destination_id: "da-lat",
+          version: trip.version,
+          review_round: 1,
+          completion_status: "complete",
+          has_high_findings: false,
+          missing_reviewers: [],
+          reports: []
+        });
+      }
+      if (method === "GET" && pathname === `/api/trips/${trip.trip_id}/alerts`) {
+        return json({ items: [] });
+      }
+      if (
+        (method === "POST" && pathname === `/api/trips/${trip.trip_id}/itinerary/replan/runs`) ||
+        (method === "GET" && pathname === `/api/trips/${trip.trip_id}/itinerary/runs/replan-run-1`)
+      ) {
+        if (method === "POST") {
+          capturedReplanPayloads.push(req.postDataJSON() as Record<string, unknown>);
+        }
         return json(
           {
             run_id: "replan-run-1",
@@ -298,16 +342,16 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
             },
             updated_at: "2026-11-20T08:11:00Z"
           },
-          202
+          method === "POST" ? 202 : 200
         );
       }
-      return json({});
+      return json({ detail: `Unhandled mock route: ${method} ${pathname}` }, 404);
     });
 
-    await page.goto("/");
-    await page.getByTestId("auth-email-input").fill("traveler.lodging@example.com");
-    await page.getByTestId("auth-password-input").fill("SyntheticPass123!");
-    await page.getByTestId("auth-submit-button").click();
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByTestId("email-input").fill("traveler.lodging@example.com");
+    await page.getByTestId("password-input").fill("SyntheticPass123!");
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 
     await page.getByTestId("bottom-tab-plan").last().click();
     await page.getByTestId(`plan-card-${trip.trip_id}`).click();
@@ -349,5 +393,6 @@ test.describe("Lodging timeline & replan E2E (Mobile 390x844 & Tablet 768x1024)"
       lodging_mode: "selected",
       accommodation_poi_id: "da-lat:poi:026"
     });
+    expect(pageErrors, "Unexpected uncaught page errors").toEqual([]);
   });
 });
