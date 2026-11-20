@@ -329,18 +329,18 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
         self.root = Path(self.temporary.name) / "data"
         shutil.copytree(REPOSITORY_ROOT / "data", self.root)
 
-    def test_list_pois_returns_40_validated_pois_per_enabled_destination(self) -> None:
+    def test_list_pois_returns_80_validated_pois_per_enabled_destination(self) -> None:
         registry = DestinationRegistry(self.root)
         for destination_id in ("da-lat", "nha-trang"):
             with self.subTest(destination_id=destination_id):
                 pois = registry.list_pois(destination_id)
-                self.assertEqual(len(pois), 40)
+                self.assertEqual(len(pois), 80)
                 poi_ids = [str(poi["poi_id"]) for poi in pois]
-                self.assertEqual(len(set(poi_ids)), 40)
+                self.assertEqual(len(set(poi_ids)), 80)
 
                 non_hotels = [p for p in pois if p["category"] != "accommodation"]
                 hotels = [p for p in pois if p["category"] == "accommodation"]
-                self.assertEqual(len(non_hotels), 25)
+                self.assertEqual(len(non_hotels), 65)
                 self.assertEqual(len(hotels), 15)
                 self.assertEqual(
                     {p["poi_id"] for p in hotels},
@@ -482,7 +482,7 @@ class DestinationPoisApiTests(unittest.TestCase):
         app.dependency_overrides[get_destination_registry] = lambda: self.registry
         app.dependency_overrides[get_db] = _get_fake_db
 
-    def test_catalog_endpoint_returns_40_pois_with_hotel_metadata_and_source_safe_images(
+    def test_catalog_endpoint_returns_80_pois_with_hotel_metadata_and_source_safe_images(
         self,
     ) -> None:
         session = _InMemoryPoiImageSession([])
@@ -494,13 +494,13 @@ class DestinationPoisApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 catalog = DestinationPoiCatalogResponse.model_validate(response.json())
                 self.assertEqual(catalog.destination_id, destination_id)
-                self.assertEqual(len(catalog.items), 40)
-                self.assertEqual(len({item.poi_id for item in catalog.items}), 40)
+                self.assertEqual(len(catalog.items), 80)
+                self.assertEqual(len({item.poi_id for item in catalog.items}), 80)
 
                 hotels = [item for item in catalog.items if item.category == "accommodation"]
                 non_hotels = [item for item in catalog.items if item.category != "accommodation"]
                 self.assertEqual(len(hotels), 15)
-                self.assertEqual(len(non_hotels), 25)
+                self.assertEqual(len(non_hotels), 65)
                 self.assertEqual(
                     {item.price_tier for item in hotels},
                     {"budget", "midrange", "upscale", "luxury"},

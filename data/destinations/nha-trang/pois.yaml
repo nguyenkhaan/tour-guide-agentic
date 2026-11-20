@@ -803,3 +803,1293 @@ pois:
   - cafe
   - western_food
   verified_at: '2026-11-14'
+- poi_id: nha-trang:poi:041
+  destination_id: nha-trang
+  name_vi: Bãi Dương
+  name_en: Bai Duong Beach
+  category: sightseeing
+  lat: 12.2751
+  lon: 109.2024
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:beaches
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Beaches
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:context:bai-duong
+    url: https://reviewnhatrang.com.vn/bai-bien-nha-trang/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - beach
+  - nature
+  - outdoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:042
+  destination_id: nha-trang
+  name_vi: Nhà hát múa rối nước Nha Trang
+  name_en: Nha Trang Water Puppet Theatre
+  category: sightseeing
+  lat: 12.2393
+  lon: 109.196
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:nha-hat-mua-roi-nuoc
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Do
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:context:nha-hat-mua-roi-nuoc
+    url: https://baokhanhhoa.vn/van-hoa/201411/khai-truong-nha-hat-mua-roi-nuoc-nha-trang-2351300/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - culture
+  - art
+  - performance
+  - indoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:043
+  destination_id: nha-trang
+  name_vi: Chợ Xóm Mới
+  name_en: Xom Moi Market
+  category: sightseeing
+  lat: 12.243
+  lon: 109.1903
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:cho-xom-moi
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Shopping
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:cho-xom-moi-2
+    url: https://dulichso.khanhhoa.gov.vn/article/cho-xom-moi-nha-trang-thien-duong-hai-san-cho-du-khach-a5e
+    license: null
+  - source_id: src:nha-trang:poi:043:hours-prices
+    url: https://nhatrang.intercontinental.com/vi/trai-nghiem/cho-nha-trang/
+    license: null
+  opening_hours: Mo-Su 06:00-17:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - market
+  - food
+  - culture
+  - shopping
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:044
+  destination_id: nha-trang
+  name_vi: Nha Trang Center
+  name_en: Nha Trang Center
+  category: sightseeing
+  lat: 12.248088
+  lon: 109.19599500000004
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:cho-xom-moi
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Shopping
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:nha-trang-center-2
+    url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/11
+    license: null
+  - source_id: src:nha-trang:web:nha-trang-center
+    url: https://www.nhatrangcenter.com
+    license: null
+  - source_id: src:nha-trang:poi:044:hours-prices
+    url: https://www.waze.com/live-map/directions?from=place.w.71565434.715654345.16822526
+    license: null
+  opening_hours: Mo-Su 09:00-22:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - shopping
+  - food
+  - indoor
+  - entertainment
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:045
+  destination_id: nha-trang
+  name_vi: Gold Coast Mall
+  name_en: Gold Coast Mall
+  category: sightseeing
+  lat: 12.2476773
+  lon: 109.1948877
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:cho-xom-moi
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Shopping
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:gold-coast-mall-2
+    url: https://www.goldcoastmall.vn/en
+    license: null
+  - source_id: src:nha-trang:corpus:gold-coast-mall-3
+    url: https://www.goldcoastmall.vn/li%C3%AAn-h%E1%BB%87
+    license: null
+  - source_id: src:nha-trang:web:gold-coast-mall
+    url: https://goldcoastmall.vn
+    license: null
+  opening_hours: Mo-Su 09:00-22:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - shopping
+  - food
+  - indoor
+  - entertainment
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:046
+  destination_id: nha-trang
+  name_vi: Công viên Yến Phi
+  name_en: Yen Phi Park
+  category: sightseeing
+  lat: 12.25418
+  lon: 109.19572
+  source_urls:
+  - source_id: src:nha-trang:web:cong-vien-yen-phi-context-1
+    url: https://baokhanhhoa.vn/van-hoa/202602/diem-hen-vui-xuan-o-nha-trang-dc83b72/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - park
+  - outdoor
+  - culture
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:047
+  destination_id: nha-trang
+  name_vi: Nhà hát Đó
+  name_en: Do Theatre
+  category: sightseeing
+  lat: 12.30059
+  lon: 109.23734
+  source_urls:
+  - source_id: src:nha-trang:corpus:nha-hat-do-1
+    url: https://dotheatre.vn/vi/about-us
+    license: null
+  - source_id: src:nha-trang:corpus:nha-hat-do-2
+    url: https://dotheatre.vn/vi/thong-tin-lien-he
+    license: null
+  - source_id: src:nha-trang:digitaltourism:nha-hat-do
+    url: https://dulichso.khanhhoa.gov.vn/article/nha-hat-do-62f
+    license: null
+  - source_id: src:nha-trang:poi:047:hours-prices
+    url: https://dotheatre.vn/vi/tin-tuc/chinh-thuc-cap-nhat-chinh-sach-gia-ve-moi-nhat-tai-nha-hat-do-2026
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Rối Mơ (Life Puppets) — hạng Dragon, người lớn
+    price_vnd: 600000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Dragon, trẻ em và người cao tuổi
+    price_vnd: 420000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Tiger, người lớn
+    price_vnd: 450000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Tiger, trẻ em và người cao tuổi
+    price_vnd: 315000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Zodiac, người lớn
+    price_vnd: 400000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Zodiac, trẻ em và người cao tuổi
+    price_vnd: 280000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Dragon, người lớn
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Dragon, trẻ em và người cao tuổi
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Tiger, người lớn
+    price_vnd: 400000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Tiger, trẻ em và người cao tuổi
+    price_vnd: 280000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Zodiac, người lớn
+    price_vnd: 300000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Zodiac, trẻ em và người cao tuổi
+    price_vnd: 210000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - architecture
+  - culture
+  - art
+  - performance
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:048
+  destination_id: nha-trang
+  name_vi: Chùa Suối Đổ
+  name_en: Suoi Do Temple
+  category: sightseeing
+  lat: 12.2215
+  lon: 109.10079
+  source_urls:
+  - source_id: src:nha-trang:tourismcentre:chua-suoi-do
+    url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/DetailEventAndFestival/LeHoi-1022
+    license: null
+  - source_id: src:nha-trang:poi:048:hours-prices
+    url: https://vinpearl.com/vi/den-tham-chua-suoi-do-linh-thieng-bac-nhat-o-nha-trang
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Tham quan chùa
+    price_vnd: 0
+    source_id: src:nha-trang:poi:048:hours-prices
+    price_status: verified
+    traveler_group: all
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - religion
+  - culture
+  - nature
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:049
+  destination_id: nha-trang
+  name_vi: Chùa Hải Đức
+  name_en: Hai Duc Pagoda
+  category: sightseeing
+  lat: 12.25183
+  lon: 109.18309
+  source_urls:
+  - source_id: src:nha-trang:corpus:chua-hai-duc-1
+    url: https://visitnhatrang.vn/chua-hai-duc-nha-trang.html
+    license: null
+  - source_id: src:nha-trang:corpus:chua-hai-duc-2
+    url: https://mia.vn/cam-nang-du-lich/chua-hai-duc-nha-trang-15006
+    license: null
+  - source_id: src:nha-trang:web:chua-hai-duc
+    url: https://www.anphat.org/tieng-viet/chua-viet/mien-trung/khanh-hoa/chua-hai-duc/
+    license: null
+  - source_id: src:nha-trang:web:chua-hai-duc-context-1
+    url: https://www.vietnam-pagodas.com/vi/chua/chua-hai-duc
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - culture
+  - religion
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:050
+  destination_id: nha-trang
+  name_vi: Chùa Đa Bảo
+  name_en: Da Bao Pagoda
+  category: sightseeing
+  lat: 12.30489
+  lon: 109.21787
+  source_urls:
+  - source_id: src:nha-trang:poi:050:accessible-source
+    url: https://iigo.vn/chua-da-bao
+    license: null
+  opening_hours: Mo-Su 07:30-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Tham quan chùa
+    price_vnd: 0
+    source_id: src:nha-trang:poi:050:accessible-source
+    price_status: verified
+    traveler_group: all
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - religion
+  - culture
+  - viewpoint
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:051
+  destination_id: nha-trang
+  name_vi: Hòn Đỏ
+  name_en: Hon Do Islet
+  category: sightseeing
+  lat: 12.26656
+  lon: 109.20844
+  source_urls:
+  - source_id: src:nha-trang:wiki:hon-do-1
+    url: https://vi.wikipedia.org/wiki/H%C3%B2n_%C4%90%E1%BB%8F_(Nha_Trang)
+    license: CC BY-SA 4.0
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - island
+  - nature
+  - culture
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:052
+  destination_id: nha-trang
+  name_vi: Làng cổ Phú Vinh
+  name_en: Phu Vinh Old Village
+  category: sightseeing
+  lat: 12.26667
+  lon: 109.15
+  source_urls:
+  - source_id: src:nha-trang:wiki:lang-co-phu-vinh-1
+    url: https://vi.wikipedia.org/wiki/L%C3%A0ng_c%E1%BB%95_Ph%C3%BA_Vinh
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:web:lang-co-phu-vinh
+    url: https://baokhanhhoa.vn/ky-niem-370-nam-hinh-thanh-phat-trien-tinh-khanh-hoa/202303/lang-co-phu-vinh-8278281/
+    license: null
+  - source_id: src:nha-trang:web:lang-co-phu-vinh-context-1
+    url: https://baokhanhhoa.vn/kinh-te/201102/lang-co-phu-vinh-xa-vinh-thanh-nha-trang-dua-du-khach-ve-voi-coi-nguon-1978012/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - culture
+  - architecture
+  - craft
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:053
+  destination_id: nha-trang
+  name_vi: Công viên Hòn Xện
+  name_en: Hon Xen Park
+  category: sightseeing
+  lat: 12.29881
+  lon: 109.21025
+  source_urls:
+  - source_id: src:nha-trang:poi:053:accessible-source
+    url: https://www.google.com/maps/search/?api=1&query=C%C3%B4ng+vi%C3%AAn+H%C3%B2n+X%E1%BB%87n+%C4%90%C6%B0%E1%BB%9Dng+%C4%90%E1%BB%87+Nha+Trang
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - park
+  - outdoor
+  - relaxing
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:054
+  destination_id: nha-trang
+  name_vi: Chợ Đầm
+  name_en: Dam Market
+  category: sightseeing
+  lat: 12.254736
+  lon: 109.191815
+  source_urls:
+  - source_id: src:nha-trang:wiki:cho-dam-1
+    url: https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%E1%BA%A7m
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:web:cho-dam-context-1
+    url: https://vietnamspot.ru/en/blog/nha-trang-markets
+    license: null
+  - source_id: src:nha-trang:tourismcentre:cho-dam-context-2
+    url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/19
+    license: null
+  - source_id: src:nha-trang:poi:043:hours-prices
+    url: https://nhatrang.intercontinental.com/vi/trai-nghiem/cho-nha-trang/
+    license: null
+  opening_hours: Mo-Su 05:00-18:30
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - market
+  - culture
+  - food
+  - shopping
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:055
+  destination_id: nha-trang
+  name_vi: Nem nướng Đặng Văn Quyên — 16A Lãn Ông
+  name_en: Dang Van Quyen Grilled Pork at 16A Lan Ong
+  category: restaurant
+  lat: 12.2535
+  lon: 109.19567
+  source_urls:
+  - source_id: src:nha-trang:exotrails:nem-dang-van-quyen-context-1
+    url: https://exotrails.com/routes/nem-nuong-dang-van-quyen
+    license: null
+  - source_id: src:nha-trang:corpus:nem-dang-van-quyen-2
+    url: https://ccgvietnam.vn/dia-diem/nem-nuong-dang-van-quyen/
+    license: null
+  - source_id: src:nha-trang:poi:055:hours-prices
+    url: https://nhatrang79.com/nem-nuong-nha-trang-atc.49
+    license: null
+  opening_hours: Mo-Su 07:00-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - local-cuisine
+  - grilled-pork
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:056
+  destination_id: nha-trang
+  name_vi: Yến — Bánh căn, bánh xèo
+  name_en: Yen Banh Can and Banh Xeo
+  category: restaurant
+  lat: 12.23874
+  lon: 109.1967
+  source_urls:
+  - source_id: src:nha-trang:exotrails:yen-banh-can-banh-xeo
+    url: https://exotrails.com/routes/yen-banh-can-banh-xeo-cho-dem-nha-trang
+    license: null
+  opening_hours: 11:00-23:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - local-cuisine
+  - street-food
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:057
+  destination_id: nha-trang
+  name_vi: Bánh căn — Bánh xèo Cô Tám
+  name_en: Co Tam Banh Can and Banh Xeo
+  category: restaurant
+  lat: 12.26764
+  lon: 109.19808
+  source_urls:
+  - source_id: src:nha-trang:exotrails:banh-can-co-tam
+    url: https://exotrails.com/routes/banh-can-banh-xeo-co-tam
+    license: null
+  - source_id: src:nha-trang:context:banh-can-co-tam
+    url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220623222228753.htm
+    license: null
+  - source_id: src:nha-trang:poi:057:hours-prices
+    url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220622140808983.htm
+    license: null
+  opening_hours: Mo-Su 06:30-21:30
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - local-cuisine
+  - street-food
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:058
+  destination_id: nha-trang
+  name_vi: Cơm gà Hà — Ngô Gia Tự
+  name_en: Ha Chicken Rice on Ngo Gia Tu
+  category: restaurant
+  lat: 12.24321
+  lon: 109.18664
+  source_urls:
+  - source_id: src:nha-trang:exotrails:com-ga-ha
+    url: https://exotrails.com/routes/com-ga-ha-ngo-gia-tu
+    license: null
+  - source_id: src:nha-trang:context:com-ga-ha
+    url: https://goicamaicohang.com/du-lich/nha-trang/mon-an/com-ga/
+    license: null
+  opening_hours: 09:00-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - chicken-rice
+  - local-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:059
+  destination_id: nha-trang
+  name_vi: Bánh canh — Bún cá Hai Cá
+  name_en: Hai Ca Fish Noodle Restaurant
+  category: restaurant
+  lat: 12.23556
+  lon: 109.18583
+  source_urls:
+  - source_id: src:nha-trang:exotrails:bun-ca-hai-ca
+    url: https://exotrails.com/routes/quan-banh-canh-bun-ca-hai-ca
+    license: null
+  - source_id: src:nha-trang:context:bun-ca-hai-ca
+    url: https://www.foody.vn/khanh-hoa/banh-canh-hai-ca/binh-luan
+    license: null
+  opening_hours: 06:00-22:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - fish-noodles
+  - local-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:060
+  destination_id: nha-trang
+  name_vi: Mê Linh 68 — Bánh hỏi
+  name_en: Me Linh 68 Banh Hoi
+  category: restaurant
+  lat: 12.23962
+  lon: 109.18802
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:banh-hoi-me-linh-68
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Budget
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - local-cuisine
+  - rice-noodles
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:061
+  destination_id: nha-trang
+  name_vi: Vịt quay 69 — Bạch Đằng
+  name_en: Roasted Duck Shop 69
+  category: restaurant
+  lat: 12.241017
+  lon: 109.190861
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:banh-hoi-me-linh-68
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Budget
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 08:00-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - roast-duck
+  - vietnamese-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:062
+  destination_id: nha-trang
+  name_vi: Phở bò Hà Nội — 81 Bạch Đằng
+  name_en: Ha Noi Beef Pho at 81 Bach Dang
+  category: restaurant
+  lat: 12.240521
+  lon: 109.191382
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:banh-hoi-me-linh-68
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Budget
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 05:30-13:30,16:30-21:30
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - pho
+  - vietnamese-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:063
+  destination_id: nha-trang
+  name_vi: Louisiane Brewhouse
+  name_en: Louisiane Brewhouse
+  category: restaurant
+  lat: 12.2314
+  lon: 109.1987
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:louisiane-brewhouse-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Splurge
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:louisiane-brewhouse-2
+    url: https://csdl.vietnamtourism.gov.vn/rest/?item=567
+    license: null
+  - source_id: src:nha-trang:wikivoyage:eat
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 08:00-23:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - brewery
+  - beach
+  - international-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:064
+  destination_id: nha-trang
+  name_vi: CCCP Café
+  name_en: CCCP Cafe
+  category: restaurant
+  lat: 12.23997
+  lon: 109.19221
+  source_urls:
+  - source_id: src:nha-trang:poi:064:accessible-source
+    url: https://www.sluurpy.com/en/nha-trang/restaurant/6189172/cccp-coffee
+    license: null
+  opening_hours: Mo-Su 06:30-23:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - coffee
+  - food
+  - urban
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:065
+  destination_id: nha-trang
+  name_vi: Alley Café
+  name_en: Alley Cafe
+  category: restaurant
+  lat: 12.2351
+  lon: 109.1963
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:alley-cafe-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Drink
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:065:hours-prices
+    url: https://restaurantguru.com/Alley-cafe-Nha-Trang
+    license: null
+  opening_hours: Mo-Su 07:00-23:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - coffee
+  - food
+  - international-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:066
+  destination_id: nha-trang
+  name_vi: Nhà hàng Trúc Linh 2
+  name_en: Truc Linh 2 Restaurant
+  category: restaurant
+  lat: 12.2357
+  lon: 109.1946
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:nha-trang-seafoods-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Mid-range
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:web:truc-linh-2
+    url: https://www.foody.vn/khanh-hoa/truc-linh-2
+    license: null
+  - source_id: src:nha-trang:wikivoyage:eat
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 07:00-23:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - seafood
+  - vietnamese-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:067
+  destination_id: nha-trang
+  name_vi: Nhà hàng Nha Trang Seafoods
+  name_en: Nha Trang Seafoods Restaurant
+  category: restaurant
+  lat: 12.2386
+  lon: 109.1933
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:nha-trang-seafoods-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Mid-range
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:web:nha-trang-seafoods
+    url: https://nhatrangseafood.com.vn/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - seafood
+  - local-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:068
+  destination_id: nha-trang
+  name_vi: Skylight Nha Trang
+  name_en: Skylight Nha Trang
+  category: restaurant
+  lat: 12.243
+  lon: 109.1959
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:alley-cafe-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Drink
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:skylight-nha-trang-2
+    url: https://skylightnhatrangclub.com/en
+    license: null
+  - source_id: src:nha-trang:corpus:skylight-nha-trang-3
+    url: https://skylightnhatrangclub.com/en/menu
+    license: null
+  - source_id: src:nha-trang:web:skylight-nha-trang
+    url: https://skylightnhatrang.com
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:poi:068:hours-prices
+    url: https://skylightnhatrangclub.com/faq
+    license: null
+  opening_hours: Tu-Su 17:00-23:30; Mo off
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Trẻ em dưới 130 cm — khu tham quan Skydeck, Skywalk, Pool Deck
+    price_vnd: 0
+    source_id: src:nha-trang:poi:068:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - nightlife
+  - viewpoint
+  - international-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:069
+  destination_id: nha-trang
+  name_vi: Quán Mịn — Bún cá
+  name_en: Min Fish Noodle Restaurant
+  category: restaurant
+  lat: 12.23985
+  lon: 109.19225
+  source_urls:
+  - source_id: src:nha-trang:corpus:quan-min-bun-ca-1
+    url: https://buncamin.com/lien-he/
+    license: null
+  - source_id: src:nha-trang:corpus:quan-min-bun-ca-2
+    url: https://ngoisao.vnexpress.net/quan-bun-ca-ban-gan-40-nam-tu-mot-loi-khen-cua-hang-xom-5144714.html
+    license: null
+  - source_id: src:nha-trang:exotrails:quan-min-bun-ca
+    url: https://exotrails.com/routes/quan-min
+    license: null
+  opening_hours: 05:30-21:00
+  opening_hours_status: verified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - food
+  - fish-noodles
+  - local-cuisine
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:070
+  destination_id: nha-trang
+  name_vi: Nhà thờ giáo xứ Ba Làng
+  name_en: Ba Lang Parish Church
+  category: sightseeing
+  lat: 12.28278
+  lon: 109.20176
+  source_urls:
+  - source_id: src:nha-trang:web:nha-tho-ba-lang
+    url: https://giaophannhatrang.org/vi/news/Gx-Ba-Lang/
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - culture
+  - religion
+  - architecture
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:071
+  destination_id: nha-trang
+  name_vi: Bảo tàng Alexandre Yersin
+  name_en: Alexandre Yersin Museum
+  category: sightseeing
+  lat: 12.25094
+  lon: 109.19613
+  source_urls:
+  - source_id: src:nha-trang:wiki:bao-tang-yersin-1
+    url: https://en.wikipedia.org/wiki/Yersin_Museum
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn theo Wikipedia
+    price_vnd: 26000
+    source_id: src:nha-trang:wiki:bao-tang-yersin-1
+    price_status: verified
+    traveler_group: adult
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - museum
+  - science
+  - indoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:072
+  destination_id: nha-trang
+  name_vi: Bảo tàng Khánh Hòa
+  name_en: Khanh Hoa Museum
+  category: sightseeing
+  lat: 12.2497
+  lon: 109.196
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:bao-tang-khanh-hoa-1
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Museums
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:bao-tang-khanh-hoa-2
+    url: https://dulichso.khanhhoa.gov.vn/article/bao-tang-tinh-khanh-hoa-co-so-1-2c1
+    license: null
+  - source_id: src:nha-trang:poi:032:accessible-source
+    url: https://tourdao.vn/diem-tham-quan/bao-tang-tinh-khanh-hoa/
+    license: null
+  opening_hours: Mo-Fr 08:00-11:00,14:00-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn
+    price_vnd: 20000
+    source_id: src:nha-trang:poi:032:accessible-source
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Học sinh/sinh viên
+    price_vnd: 10000
+    source_id: src:nha-trang:poi:032:accessible-source
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trẻ em cao dưới 1,2 m
+    price_vnd: 0
+    source_id: src:nha-trang:poi:032:accessible-source
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - culture
+  - museum
+  - indoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:073
+  destination_id: nha-trang
+  name_vi: Thành cổ Diên Khánh
+  name_en: Dien Khanh Citadel
+  category: sightseeing
+  lat: 12.254980449000072
+  lon: 109.09388335500006
+  source_urls:
+  - source_id: src:nha-trang:wiki:thanh-co-dien-khanh-1
+    url: https://vi.wikipedia.org/wiki/Th%C3%A0nh_c%E1%BB%95_Di%C3%AAn_Kh%C3%A1nh
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:digitaltourism:thanh-co-dien-khanh
+    url: https://dulichso.khanhhoa.gov.vn/en/article/dien-khanh-ancient-citadel-659
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - architecture
+  - heritage
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:074
+  destination_id: nha-trang
+  name_vi: Suối Tiên — Diên Khánh
+  name_en: Suoi Tien Stream in Dien Khanh
+  category: sightseeing
+  lat: 12.167
+  lon: 109.054
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:further-afield
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Further_afield
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - stream
+  - outdoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:075
+  destination_id: nha-trang
+  name_vi: Khu du lịch sinh thái Ba Hồ
+  name_en: Ba Ho Waterfalls
+  category: sightseeing
+  lat: 12.382483
+  lon: 109.1329
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:further-afield
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Further_afield
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:ba-ho-2
+    url: https://vietnam.travel/things-to-do/secret-waterfalls-and-springs-around-nha-trang/
+    license: null
+  - source_id: src:nha-trang:tourismcentre:ba-ho
+    url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/Detail/ThienNhien-1056
+    license: null
+  - source_id: src:nha-trang:poi:035:hours-prices
+    url: https://baho.vn/
+    license: null
+  opening_hours: Mo-Su 08:00-16:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé vào cổng kèm một nước suối, hồ bơi, trò chơi dưới nước và Skywalk theo trang đặt vé
+    price_vnd: 135000
+    source_id: src:nha-trang:poi:035:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - waterfall
+  - forest
+  - outdoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:076
+  destination_id: nha-trang
+  name_vi: Khu bảo tồn thiên nhiên Hòn Bà
+  name_en: Hon Ba Nature Reserve
+  category: sightseeing
+  lat: 12.109014
+  lon: 108.97399
+  source_urls:
+  - source_id: src:nha-trang:wiki:hon-ba-1
+    url: https://vi.wikipedia.org/wiki/Khu_b%E1%BA%A3o_t%E1%BB%93n_thi%C3%AAn_nhi%C3%AAn_H%C3%B2n_B%C3%A0
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:further-afield
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Further_afield
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:web:hon-ba-context-1
+    url: https://snnmt.khanhhoa.gov.vn/noi-dung/id/11441/Thong-bao-so-496/TB-BQL-ngay-9/7/2025%C2%A0Ve-viec-cho-thue-moi-truong-rung-de-kinh-doanh-du-lich-sinh-thai%2C-nghi-duong%2C-giai-tri-tai-Khu-bao-ton-thien-nhien-Hon-Ba
+    license: null
+  opening_hours: null
+  opening_hours_status: unverified
+  ticket_prices: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - forest
+  - conservation
+  - history
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:077
+  destination_id: nha-trang
+  name_vi: Khu du lịch tắm bùn Trăm Trứng
+  name_en: 100 Egg Mud Bath
+  category: sightseeing
+  lat: 12.2098
+  lon: 109.1879
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:amusement-parks
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Amusement_and_mud_bath_parks
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:037:hours-prices
+    url: https://tramtrung100egg.vn/
+    license: null
+  - source_id: src:nha-trang:poi:037:mia-opening-hours
+    url: https://mia.vn/cam-nang-du-lich/khu-du-lich-tram-trung-15402
+    license: null
+  opening_hours: Mo-Su 08:00-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Khám phá Trăm Trứng — người lớn
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Khám phá Trăm Trứng — trẻ em
+    price_vnd: 100000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 1 — người lớn
+    price_vnd: 300000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 1 — trẻ em
+    price_vnd: 210000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Thư giãn Trăm Trứng — người lớn
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Thư giãn Trăm Trứng — trẻ em
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 2 — người lớn
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 2 — trẻ em
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Tinh hoa Trăm Trứng — người lớn
+    price_vnd: 550000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Tinh hoa Trăm Trứng — trẻ em
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 3 — người lớn
+    price_vnd: 700000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 3 — trẻ em
+    price_vnd: 490000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - wellness
+  - garden
+  - family
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:078
+  destination_id: nha-trang
+  name_vi: I-Resort — Suối khoáng nóng
+  name_en: I-Resort Hot Springs
+  category: sightseeing
+  lat: 12.27282
+  lon: 109.1735
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:amusement-parks
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Amusement_and_mud_bath_parks
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:i-resort-2
+    url: https://www.i-resort.vn/introduction
+    license: null
+  - source_id: src:nha-trang:corpus:i-resort-3
+    url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
+    license: null
+  - source_id: src:nha-trang:poi:038:hours-prices
+    url: https://www.i-resort.vn/suoi-khoang-nong
+    license: null
+  opening_hours: Mo-Su 08:00-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Suối khoáng nóng — người lớn
+    price_vnd: 200000
+    source_id: src:nha-trang:poi:038:hours-prices
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Suối khoáng nóng — trẻ em
+    price_vnd: 100000
+    source_id: src:nha-trang:poi:038:hours-prices
+    price_status: verified
+    traveler_group: child
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - wellness
+  - garden
+  - family
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:079
+  destination_id: nha-trang
+  name_vi: Suối khoáng nóng Tháp Bà
+  name_en: Thap Ba Hot Springs
+  category: sightseeing
+  lat: 12.27011
+  lon: 109.17695
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:amusement-parks
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Amusement_and_mud_bath_parks
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:suoi-khoang-thap-ba-2
+    url: https://tambunthapba.vn/pages/faqs
+    license: null
+  - source_id: src:nha-trang:corpus:i-resort-3
+    url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
+    license: null
+  - source_id: src:nha-trang:poi:039:hours-prices
+    url: https://tambunthapba.vn/collections/tam-ho-boi
+    license: null
+  opening_hours: Mo-Su 07:30-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Tắm hồ bơi — 1 người lớn, khuyến mãi kép khi đặt vé online
+    price_vnd: 102600
+    source_id: src:nha-trang:poi:039:hours-prices
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - wellness
+  - family
+  - garden
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:080
+  destination_id: nha-trang
+  name_vi: Công viên du lịch Yang Bay
+  name_en: Yang Bay Tourist Park
+  category: sightseeing
+  lat: 12.191576
+  lon: 108.911741
+  source_urls:
+  - source_id: src:nha-trang:wikivoyage:amusement-parks
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Amusement_and_mud_bath_parks
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:corpus:yang-bay-2
+    url: https://global.khatoco.com/project/yang-bay-tourist-park/
+    license: null
+  - source_id: src:nha-trang:corpus:yang-bay-3
+    url: https://dulichso.khanhhoa.gov.vn/en/article/yang-bay-discover-nature-and-entertainment
+    license: null
+  - source_id: src:nha-trang:web:yang-bay
+    url: https://yangbay.vn/
+    license: null
+  - source_id: src:nha-trang:operator:yang-bay-booking
+    url: https://yangbay.vn/dat-ve/
+    license: null
+  opening_hours: 07:30-17:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn theo trang đặt vé
+    price_vnd: 170000
+    source_id: src:nha-trang:operator:yang-bay-booking
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Trẻ em từ 1 m–1,4 m theo nguồn; chưa rõ biên 1,4 m
+    price_vnd: 119000
+    source_id: src:nha-trang:operator:yang-bay-booking
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trẻ em dưới 1 m
+    price_vnd: 0
+    source_id: src:nha-trang:operator:yang-bay-booking
+    price_status: verified
+    traveler_group: null
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - nature
+  - waterfall
+  - culture
+  - outdoor
+  verified_at: '2026-11-20'

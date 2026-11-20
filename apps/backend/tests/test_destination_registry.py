@@ -80,7 +80,7 @@ class DestinationRegistryTests(unittest.TestCase):
         pois_path.write_text(yaml.safe_dump(pois_doc, allow_unicode=True), encoding="utf-8")
 
         compat_registry = DestinationRegistry(self.root)
-        self.assertEqual(len(compat_registry.list_pois("da-lat")), 25)
+        self.assertEqual(len(compat_registry.list_pois("da-lat")), 65)
 
     def test_missing_manifest_returns_safe_unavailable(self) -> None:
         with patch(

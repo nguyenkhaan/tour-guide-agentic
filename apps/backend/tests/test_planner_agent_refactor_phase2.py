@@ -430,6 +430,12 @@ class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTest
         self.service = TripService(FakeSession(self.log))
         self.service.get_trip = AsyncMock(return_value=self.row)
         self.service.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=6))
+        travel_patch = patch(
+            "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__",
+            new=_FakeTravelTool.__call__,
+        )
+        travel_patch.start()
+        self.addCleanup(travel_patch.stop)
 
     async def test_add_slot_before_existing_slot_recomputes_next_slot_travel_leg(self) -> None:
         # Insert da-lat:poi:001 at 07:30-08:30 before d1-s1 (da-lat:poi:003 at 09:00-10:30)
@@ -652,7 +658,10 @@ class CompletedSlotsLockingAndConfirmHttpTests(unittest.TestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -781,7 +790,10 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -851,7 +863,10 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )

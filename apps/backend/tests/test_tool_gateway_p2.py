@@ -30,6 +30,21 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.services.destination_registry import DestinationRegistry
 
 
+def checked_in_matrix_registry():
+    destinations = DestinationRegistry()
+    manifests = {}
+    for summary in destinations.catalog():
+        destination_id = summary.destination_id
+        matrix = json.loads(
+            destinations.data_path(destination_id, "travel_matrix_path").read_text(encoding="utf-8")
+        )
+        manifests[destination_id] = destinations.get(destination_id).model_copy(
+            update={"data_version": matrix["data_version"]}
+        )
+    destinations.get = unittest.mock.Mock(side_effect=manifests.__getitem__)
+    return destinations
+
+
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
     def test_matrix_builder_uses_all_current_destination_pois(self) -> None:
         destinations = DestinationRegistry()
@@ -40,11 +55,11 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     poi_ids = matrix_builder._matrix_poi_ids(destinations, destination_id)
                 except AttributeError as error:
                     self.fail(f"matrix builder has no current-catalog selector: {error}")
-                self.assertEqual(len(poi_ids), 30)
+                self.assertEqual(len(poi_ids), 70)
                 self.assertEqual({poi_id.split(":", 2)[0] for poi_id in poi_ids}, {destination_id})
 
     async def test_every_checked_in_matrix_route_is_readable_and_sourced(self):
-        destinations = DestinationRegistry()
+        destinations = checked_in_matrix_registry()
         for destination_id in ("da-lat", "nha-trang"):
             document = json.loads(
                 destinations.data_path(destination_id, "travel_matrix_path").read_text(
@@ -141,7 +156,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(missing.exception.code, "unavailable")
 
     async def test_matrix_ttl_is_exclusive_at_exactly_seven_days(self):
-        destinations = DestinationRegistry()
+        destinations = checked_in_matrix_registry()
         route = json.loads(
             destinations.data_path("da-lat", "travel_matrix_path").read_text(encoding="utf-8")
         )["routes"][0]
@@ -243,7 +258,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(matrix_path.read_bytes(), before_failure)
 
     async def test_checked_in_matrix_falls_back_after_restart_for_each_destination(self):
-        destinations = DestinationRegistry()
+        destinations = checked_in_matrix_registry()
         for destination_id in ("da-lat", "nha-trang"):
             matrix = json.loads(
                 destinations.data_path(destination_id, "travel_matrix_path").read_text(
@@ -269,6 +284,35 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(result.fallback_used)
             self.assertEqual(result.minutes, route["travel_minutes"])
             self.assertIsNotNone(result.cache_at)
+
+    async def test_expanded_catalog_does_not_use_previous_version_matrix(self):
+        destinations = DestinationRegistry()
+        for destination_id in ("da-lat", "nha-trang"):
+            matrix = json.loads(
+                destinations.data_path(destination_id, "travel_matrix_path").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertNotEqual(
+                matrix["data_version"], destinations.get(destination_id).data_version
+            )
+            route = matrix["routes"][0]
+            tool = TravelTimeTool(
+                destinations,
+                ProviderHttpClient(),
+                key_provider=lambda: None,
+                clock=lambda: datetime.fromisoformat(route["calculated_at"]) + timedelta(days=1),
+            )
+            with self.assertRaises(ToolError) as error:
+                await tool(
+                    TravelTimeRequest(
+                        destination_id=destination_id,
+                        from_poi_id=route["from_poi_id"],
+                        to_poi_id=route["to_poi_id"],
+                        mode=route["mode"],
+                    )
+                )
+            self.assertEqual(error.exception.code, "unavailable")
 
     async def test_registry_invocation_traces_routing_source_and_cache(self):
         destinations = DestinationRegistry()
@@ -554,7 +598,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 json.dumps(
                     {
                         "destination_id": "da-lat",
-                        "data_version": "2026.11.12",
+                        "data_version": destinations.get("da-lat").data_version,
                         "routes": [
                             {
                                 "destination_id": "da-lat",
