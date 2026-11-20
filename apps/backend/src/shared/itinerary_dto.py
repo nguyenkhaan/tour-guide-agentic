@@ -11,6 +11,24 @@ from src.shared.weather_dto import DayWeatherDTO, DayWeatherStatus
 RuleSeverity = Literal["error", "warning"]
 ValidationStatus = Literal["valid", "invalid", "warning"]
 TravelMode = Literal["foot-walking", "driving-car"]
+SlotRole = Literal[
+    "activity",
+    "meal",
+    "lodging_checkin",
+    "lodging_luggage_dropoff",
+    "lodging_departure",
+    "lodging_return",
+    "lodging_checkout",
+]
+LODGING_ROLES = frozenset(
+    {
+        "lodging_checkin",
+        "lodging_luggage_dropoff",
+        "lodging_departure",
+        "lodging_return",
+        "lodging_checkout",
+    }
+)
 
 
 class Violation(BaseModel):
@@ -30,6 +48,8 @@ class Violation(BaseModel):
 
 class SlotDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    slot_role: SlotRole | None = None
 
     slot_id: str
     poi_id: str
@@ -137,6 +157,8 @@ class ItineraryRunStepStatus(BaseModel):
 
 class ItineraryRunStatusResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_version: int | None = Field(default=None, ge=1)
 
     run_id: UUID
     trip_id: UUID

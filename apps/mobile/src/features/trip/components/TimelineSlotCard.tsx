@@ -126,6 +126,14 @@ function CategoryTileIcon({ category, color }: { category: string; color: string
   }
 }
 
+const LODGING_ROLE_LABELS: Partial<Record<NonNullable<SlotContract["slot_role"]>, string>> = {
+  lodging_checkin: "Nhận phòng",
+  lodging_luggage_dropoff: "Gửi hành lý",
+  lodging_departure: "Xuất phát",
+  lodging_return: "Về chỗ nghỉ",
+  lodging_checkout: "Trả phòng"
+};
+
 export function TimelineSlotCard({
   slot,
   orderNumber,
@@ -148,6 +156,7 @@ export function TimelineSlotCard({
   const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
   const category = poi?.category || "sightseeing";
   const categoryVi = getCategoryLabelVi(category);
+  const roleLabel = slot.slot_role ? LODGING_ROLE_LABELS[slot.slot_role] : undefined;
   const tileStyle = getCategoryTileStyle(category);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -235,9 +244,16 @@ export function TimelineSlotCard({
 
         <View style={styles.titleCol}>
           <Text style={styles.poiTitle}>{titleVi}</Text>
-          <View style={styles.categoryBadge}>
-            <Tag size={11} color={tokens.color.primary} />
-            <Text style={styles.categoryText}>{categoryVi}</Text>
+          <View style={styles.categoryBadges}>
+            <View style={styles.categoryBadge}>
+              <Tag size={11} color={tokens.color.primary} />
+              <Text style={styles.categoryText}>{categoryVi}</Text>
+            </View>
+            {roleLabel ? (
+              <View style={styles.categoryBadge}>
+                <Text style={styles.categoryText} testID={`slot-role-badge-${slot.slot_id}`}>{roleLabel}</Text>
+              </View>
+            ) : null}
           </View>
         </View>
       </View>
@@ -498,6 +514,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     color: tokens.color.textStrong
+  },
+  categoryBadges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 5
   },
   categoryBadge: {
     alignSelf: "flex-start",

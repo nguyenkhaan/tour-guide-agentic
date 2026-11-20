@@ -84,6 +84,26 @@
             ],
             "title": "Slot Id"
           },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
+          },
           "start_time": {
             "format": "time",
             "title": "Start Time",
@@ -3325,6 +3345,18 @@
             "title": "Trip Id",
             "type": "string"
           },
+          "trip_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Version"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -3403,6 +3435,40 @@
           "message"
         ],
         "title": "LivenessResponse",
+        "type": "object"
+      },
+      "LodgingPreference": {
+        "additionalProperties": false,
+        "properties": {
+          "accommodation_poi_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Poi Id"
+          },
+          "drop_off_or_checkin_before_sightseeing": {
+            "default": true,
+            "title": "Drop Off Or Checkin Before Sightseeing",
+            "type": "boolean"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "none",
+              "auto",
+              "selected"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "LodgingPreference",
         "type": "object"
       },
       "LoginRequest": {
@@ -4328,6 +4394,30 @@
       "ReplanItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "accommodation_poi_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Poi Id"
+          },
+          "drop_off_or_checkin_before_sightseeing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Off Or Checkin Before Sightseeing"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -4344,6 +4434,22 @@
               }
             ],
             "title": "Instruction"
+          },
+          "lodging_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "auto",
+                  "selected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lodging Mode"
           },
           "must_exclude_poi_ids": {
             "items": {
@@ -4872,6 +4978,26 @@
             "title": "Slot Id",
             "type": "string"
           },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
+          },
           "start_time": {
             "format": "time",
             "title": "Start Time",
@@ -5354,6 +5480,16 @@
             "title": "Language",
             "type": "string"
           },
+          "lodging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LodgingPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "missing_info": {
             "items": {
               "minLength": 1,
@@ -5488,6 +5624,16 @@
             },
             "title": "Interests",
             "type": "array"
+          },
+          "lodging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LodgingPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pace": {
             "anyOf": [
@@ -6190,6 +6336,26 @@
             "minLength": 1,
             "title": "Slot Id",
             "type": "string"
+          },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
           },
           "start_time": {
             "anyOf": [

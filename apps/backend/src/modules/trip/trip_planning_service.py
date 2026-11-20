@@ -23,6 +23,10 @@ from src.agentic.tools.shared.privacy import sanitize_replan_feedback
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.intake.nodes.validate_profile import (
+    build_accommodation_question,
+    profile_from_client,
+)
 from src.agentic.workflows.planning.contract import (
     PlannerDraft,
     PlannerDraftDay,
@@ -56,7 +60,7 @@ from src.shared.itinerary_dto import (
     RunStepState,
     SlotDTO,
 )
-from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_profile_dto import LodgingPreference, TripProfile
 from src.shared.trip_state_dto import TripState
 
 logger = logging.getLogger(__name__)
@@ -259,6 +263,7 @@ def _build_itinerary_response(
 
 @dataclass(frozen=True)
 class _PreparedReplanContext:
+    profile: TripProfile
     previous_draft: PlannerDraft
     full_preserved_days: dict[int, DayPlanDTO]
     sanitized_preserved_days: dict[int, DayPlanDTO]
@@ -331,6 +336,12 @@ class TripPlanningService:
         if trip_state.profile.destination_id != destination_id:
             await self.db.rollback()
             raise HTTPException(409, "Trip destination mismatch")
+        try:
+            profile, _ = profile_from_client(trip_state.profile)
+        except ValueError:
+            await self.db.rollback()
+            raise HTTPException(422, "Invalid accommodation or selected POI") from None
+        trip_state = trip_state.model_copy(update={"profile": profile})
         await self.db.rollback()  # No transaction stays open across model/tool calls.
         return destination_id, trip_state, version
 
@@ -446,6 +457,7 @@ class TripPlanningService:
                     stops=[
                         PlannerDraftStop(
                             poi_id=slot.poi_id,
+                            role=slot.slot_role,
                             start_time=slot.start_time,
                             end_time=slot.end_time,
                         )
@@ -455,7 +467,59 @@ class TripPlanningService:
                 for day in saved.days
             ]
         )
+        registry = DestinationRegistry()
+        catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
+        profile = trip_state.profile
+        old_lodging = profile.lodging
+        existing_hotels = {
+            slot.poi_id
+            for day in saved.days
+            for slot in day.slots
+            if catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+        }
+        existing_id = old_lodging.accommodation_poi_id if old_lodging else None
+        if existing_id is None and len(existing_hotels) == 1:
+            existing_id = next(iter(existing_hotels))
+        accommodation_id = body.accommodation_poi_id or existing_id
+        mode = body.lodging_mode or (
+            "selected" if accommodation_id else old_lodging.mode if old_lodging else "auto"
+        )
+        if body.accommodation_poi_id:
+            hotel = catalog.get(body.accommodation_poi_id)
+            if hotel is None or hotel.get("category") != "accommodation":
+                raise HTTPException(422, "Accommodation must belong to the destination catalog")
+            mode = "selected"
+        if mode == "none":
+            accommodation_id = None
+        elif accommodation_id:
+            mode = "selected"
+        anchored_hotels = {
+            slot.poi_id
+            for day in saved.days
+            for slot in day.slots
+            if (day.day_number in full_preserved_days or slot.slot_id in completed_set)
+            and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+        }
+        if anchored_hotels and (mode == "none" or anchored_hotels != {accommodation_id}):
+            raise HTTPException(
+                409, "Cannot change accommodation anchored by completed slots or preserved days"
+            )
+        if accommodation_id in body.must_exclude_poi_ids:
+            raise HTTPException(409, "Cannot exclude the locked accommodation")
+        lodging = LodgingPreference(
+            mode=mode,
+            accommodation_poi_id=accommodation_id,
+            drop_off_or_checkin_before_sightseeing=(
+                body.drop_off_or_checkin_before_sightseeing
+                if body.drop_off_or_checkin_before_sightseeing is not None
+                else old_lodging.drop_off_or_checkin_before_sightseeing
+                if old_lodging
+                else True
+            ),
+        )
+        profile = profile.model_copy(update={"lodging": lodging})
         return _PreparedReplanContext(
+            profile=profile,
             previous_draft=previous_draft,
             full_preserved_days=full_preserved_days,
             sanitized_preserved_days=sanitized_preserved_days,
@@ -492,6 +556,8 @@ class TripPlanningService:
             else None
         )
         previous_draft = replan_ctx.previous_draft if replan_ctx else None
+        if replan_ctx:
+            trip_state = trip_state.model_copy(update={"profile": replan_ctx.profile})
         full_preserved_days = replan_ctx.full_preserved_days if replan_ctx else {}
         sanitized_preserved_days = replan_ctx.sanitized_preserved_days if replan_ctx else {}
         full_locked_slots = replan_ctx.full_locked_slots if replan_ctx else {}
@@ -650,6 +716,34 @@ class TripPlanningService:
         profile = trip_state.profile
         assert profile is not None
 
+        if (
+            profile.lodging is None
+            and profile.start_date is not None
+            and profile.end_date is not None
+            and profile.end_date > profile.start_date
+        ):
+            question = build_accommodation_question(profile, DestinationRegistry())
+            updated = await self._trips.update_trip_state(
+                user_id,
+                trip_id,
+                expected_version=version,
+                state_json=trip_state.model_copy(
+                    update={"clarification_questions": [question]}
+                ).model_dump(mode="json"),
+                status="draft",
+                destination_id=destination_id,
+            )
+            return ItineraryRunStatusResponse(
+                run_id=uuid.uuid4(),
+                trip_id=trip_id,
+                destination_id=destination_id,
+                status="needs_clarification",
+                steps=(),
+                clarification_questions=(question,),
+                trip_version=updated.version,
+                updated_at=datetime.now(UTC),
+            )
+
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
@@ -700,7 +794,8 @@ class TripPlanningService:
             allow_completed_slots=allow_completed,
         )
         replan_ctx = await self._prepare_replan_context(destination_id, trip_state, body)
-        profile = trip_state.profile
+        profile = replan_ctx.profile
+        trip_state = trip_state.model_copy(update={"profile": profile})
         assert profile is not None
 
         context = AuthenticatedRunContext(
@@ -797,6 +892,7 @@ class TripPlanningService:
             planning = await planner.plan(profile, **plan_kwargs)
 
             review_round = 0
+            review = None
             review_reports: list[dict[str, Any]] = []
             if replan_ctx is not None and runtime is not None:
                 review_adapter = PlannerReviewAdapter(
@@ -900,6 +996,7 @@ class TripPlanningService:
             version=new_version,
             plan_status=plan_status,
             planning=planning,
+            review=review,
         )
         record.mark_completed(response)
 

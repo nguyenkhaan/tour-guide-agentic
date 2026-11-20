@@ -9,6 +9,20 @@ PII_PATTERNS = (
 )
 
 REPLAN_INTENT_PATTERNS = (
+    (
+        "arrival at accommodation before sightseeing",
+        re.compile(
+            r"(?:gửi\s+(?:đồ|hành\s+lý)|luggage\s+drop|check.?in|nhận\s+phòng)", re.IGNORECASE
+        ),
+    ),
+    (
+        "return to accommodation at end of day",
+        re.compile(
+            r"(?:quay\s+về\s+khách\s+sạn|về\s+chỗ\s+nghỉ|return\s+to\s+(?:hotel|accommodation))",
+            re.IGNORECASE,
+        ),
+    ),
+    ("final day checkout", re.compile(r"(?:check.?out|trả\s+phòng)", re.IGNORECASE)),
     ("indoor", re.compile(r"\b(?:indoor|inside|trong\s+nhà)\b", re.IGNORECASE)),
     ("outdoor", re.compile(r"\b(?:outdoor|outside|ngoài\s+trời)\b", re.IGNORECASE)),
     (

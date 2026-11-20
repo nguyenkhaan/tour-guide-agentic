@@ -10,6 +10,7 @@ import yaml
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import (
+    LODGING_ROLES,
     ItineraryDTO,
     SlotDTO,
     ValidationResult,
@@ -864,7 +865,8 @@ class ItineraryValidator:
                 elif slot.walking_distance_m_from_prev is not None:
                     day_walking_distance_m += slot.walking_distance_m_from_prev
 
-                day_activity_minutes += _slot_duration_minutes(slot)
+                if slot.slot_role not in LODGING_ROLES:
+                    day_activity_minutes += _slot_duration_minutes(slot)
 
                 if slot.cost_vnd is not None:
                     total_cost_vnd += slot.cost_vnd
@@ -956,6 +958,7 @@ class ItineraryValidator:
                 )
             )
 
+        violations.extend(self._validate_lodging(itinerary, trip_profile))
         has_errors = any(v.severity == "error" for v in violations)
         has_warnings = any(v.severity == "warning" for v in violations)
         status: ValidationStatus = (
@@ -974,3 +977,156 @@ class ItineraryValidator:
                 unverified_walking_legs=unverified_walking_legs,
             ),
         )
+
+    def _validate_lodging(
+        self, itinerary: ItineraryDTO, profile: TripProfile | None
+    ) -> list[Violation]:
+        registry = self._get_registry()
+        try:
+            catalog = (
+                {item["poi_id"]: item for item in registry.list_pois(itinerary.destination_id)}
+                if registry
+                else {}
+            )
+        except ValueError:
+            catalog = {}
+        violations: list[Violation] = []
+
+        def emit(
+            rule: str, message: str, slot: SlotDTO | None = None, *, warning: bool = False
+        ) -> None:
+            violations.append(
+                Violation(
+                    rule=rule,
+                    severity="warning" if warning else "error",
+                    slot_ref=slot.slot_id if slot else None,
+                    message=message,
+                    suggestion="Confirm lodging policies with the accommodation and adjust the itinerary.",
+                )
+            )
+
+        hotels: set[str] = set()
+        for day in itinerary.days:
+            for slot in day.slots:
+                metadata = catalog.get(slot.poi_id, {})
+                if metadata.get("category") == "accommodation":
+                    hotels.add(slot.poi_id)
+                if slot.slot_role not in LODGING_ROLES:
+                    continue
+                if metadata.get("category") != "accommodation":
+                    emit(
+                        "lodging_poi_category_invalid",
+                        "Lodging roles require a catalog accommodation POI.",
+                        slot,
+                    )
+                    continue
+                if slot.slot_role == "lodging_luggage_dropoff":
+                    emit(
+                        "lodging_luggage_dropoff_unverified",
+                        "Luggage storage is unverified; confirm availability before arrival.",
+                        slot,
+                        warning=True,
+                    )
+                if slot.slot_role in {"lodging_checkin", "lodging_checkout"}:
+                    field = (
+                        "check_in_time" if slot.slot_role == "lodging_checkin" else "check_out_time"
+                    )
+                    raw_time = metadata.get(field)
+                    try:
+                        verified_time = time.fromisoformat(str(raw_time)) if raw_time else None
+                    except ValueError:
+                        verified_time = None
+                    if verified_time is None:
+                        emit(
+                            "lodging_hours_unverified",
+                            "Accommodation check-in or check-out hours are unverified.",
+                            slot,
+                            warning=True,
+                        )
+                    elif slot.slot_role == "lodging_checkin" and slot.start_time < verified_time:
+                        emit(
+                            "lodging_checkin_before_verified_time",
+                            "Check-in starts before the verified check-in time.",
+                            slot,
+                        )
+                    elif slot.slot_role == "lodging_checkout" and slot.end_time > verified_time:
+                        emit(
+                            "lodging_checkout_after_verified_time",
+                            "Check-out ends after the verified check-out time.",
+                            slot,
+                        )
+
+        preference = profile.lodging if profile else None
+        duration = (
+            (profile.end_date - profile.start_date).days + 1
+            if profile and profile.start_date and profile.end_date
+            else len(itinerary.days)
+        )
+        active = preference.mode != "none" if preference else profile is not None and duration >= 2
+        if not active:
+            return violations
+        if not hotels:
+            emit("lodging_missing_accommodation", "This trip requires a catalog accommodation.")
+        if len(hotels) > 1:
+            emit("lodging_inconsistent_accommodation", "All days must use the same accommodation.")
+        selected = preference.accommodation_poi_id if preference else None
+        if selected and hotels != {selected}:
+            emit("lodging_selected_mismatch", "The itinerary must use the selected accommodation.")
+        days = {day.day_number: day for day in itinerary.days}
+        for day_number in range(1, duration + 1):
+            planned_day = days.get(day_number)
+            slots = (
+                sorted(planned_day.slots, key=lambda slot: slot.start_time) if planned_day else []
+            )
+            if day_number == 1:
+                arrivals = [
+                    index
+                    for index, slot in enumerate(slots)
+                    if slot.poi_id in hotels
+                    and slot.slot_role in {"lodging_checkin", "lodging_luggage_dropoff"}
+                ]
+                if not arrivals:
+                    emit(
+                        "lodging_missing_arrival", "Day one requires check-in or luggage drop-off."
+                    )
+                elif preference is None or preference.drop_off_or_checkin_before_sightseeing:
+                    activities = [
+                        index
+                        for index, slot in enumerate(slots)
+                        if slot.slot_role in {None, "activity"} and slot.poi_id not in hotels
+                    ]
+                    if activities and min(arrivals) > min(activities):
+                        emit(
+                            "lodging_arrival_order_invalid",
+                            "Visit the accommodation before sightseeing on day one.",
+                            slots[min(arrivals)],
+                        )
+            if day_number < duration and not (
+                slots
+                and slots[-1].poi_id in hotels
+                and slots[-1].slot_role in {"lodging_return", "lodging_checkin"}
+            ):
+                emit("lodging_missing_return", "Each overnight day must end at the accommodation.")
+            if day_number > 1 and not (
+                slots
+                and slots[0].poi_id in hotels
+                and slots[0].slot_role in {"lodging_departure", "lodging_checkout"}
+            ):
+                emit("lodging_missing_departure", "Each later day must start at the accommodation.")
+            if day_number == duration:
+                checkouts = [
+                    index
+                    for index, slot in enumerate(slots)
+                    if slot.poi_id in hotels and slot.slot_role == "lodging_checkout"
+                ]
+                if not checkouts:
+                    emit("lodging_missing_checkout", "The final day requires check-out.")
+                elif any(
+                    slot.slot_role in {"lodging_return", "lodging_departure"}
+                    for slot in slots[min(checkouts) + 1 :]
+                ):
+                    emit(
+                        "lodging_return_after_checkout",
+                        "Do not return to or depart from the accommodation after check-out.",
+                    )
+        return violations

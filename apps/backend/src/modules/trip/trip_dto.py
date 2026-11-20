@@ -5,7 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.shared.destination_dto import DestinationId
-from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
+from src.shared.itinerary_dto import ItineraryDTO, SlotRole, ValidationResult
+from src.shared.trip_profile_dto import LodgingMode
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 ReplanPreference = Literal[
@@ -73,6 +74,8 @@ class RescheduleItineraryRequest(ItineraryEditBase):
 class AddSlotItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    slot_role: SlotRole | None = None
+
     expected_version: int = Field(ge=1, strict=True)
     kind: Literal["add_slot"]
     day_number: int = Field(ge=1, le=5, strict=True)
@@ -96,6 +99,7 @@ class RemoveSlotItineraryRequest(ItineraryEditBase):
 
 class UpdateSlotItineraryRequest(ItineraryEditBase):
     kind: Literal["update_slot"]
+    slot_role: SlotRole | None = None
     poi_id: str | None = Field(default=None, min_length=1, max_length=100)
     start_time: time | None = None
     end_time: time | None = None
@@ -151,6 +155,10 @@ TargetDayInt = Annotated[int, Field(ge=1, le=5, strict=True)]
 class ReplanItineraryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
+    lodging_mode: LodgingMode | None = None
+    accommodation_poi_id: str | None = Field(default=None, min_length=1, max_length=100)
+    drop_off_or_checkin_before_sightseeing: bool | None = None
+
     expected_version: int = Field(ge=1, strict=True)
     instruction: str | None = Field(default=None, max_length=1000)
     preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
@@ -185,8 +193,15 @@ class ReplanItineraryRequest(BaseModel):
             and not self.target_days
             and not self.must_include_poi_ids
             and not self.must_exclude_poi_ids
+            and self.lodging_mode is None
+            and self.accommodation_poi_id is None
+            and self.drop_off_or_checkin_before_sightseeing is None
         ):
             raise ValueError("At least one replan constraint or instruction is required")
+        if self.lodging_mode == "selected" and not self.accommodation_poi_id:
+            raise ValueError("Selected lodging requires accommodation_poi_id")
+        if self.accommodation_poi_id and self.lodging_mode in {"none", "auto"}:
+            raise ValueError("accommodation_poi_id requires selected lodging mode")
         if set(self.must_include_poi_ids) & set(self.must_exclude_poi_ids):
             raise ValueError("must_include_poi_ids and must_exclude_poi_ids must be disjoint")
         if len(set(self.preferences)) != len(self.preferences):

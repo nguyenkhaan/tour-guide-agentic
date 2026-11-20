@@ -7,6 +7,7 @@ import { Bot, ChevronRight, Clock, FileText, MapPin, Sparkles, Trash2 } from "lu
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
   PatchItineraryRequest,
+  LodgingMode,
   ReplanPreference,
   TripResponse
 } from "../../../api/client/tourGuideApi";
@@ -35,6 +36,12 @@ type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
 type TopMode = "slot" | "add_slot" | "replan";
 type Status = "idle" | "loading" | "saving" | "error" | "conflict";
 type ReplanSection = "weather" | "setting" | "pace" | "travel";
+
+const LODGING_OPTIONS: Array<{ mode: LodgingMode; label: string }> = [
+  { mode: "auto", label: "Giữ / tự chọn" },
+  { mode: "selected", label: "Chọn từ danh mục" },
+  { mode: "none", label: "Không cần lưu trú" }
+];
 
 const REPLAN_SECTIONS: Array<{
   id: ReplanSection;
@@ -121,6 +128,11 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [instruction, setInstruction] = useState("");
+  const [lodgingMode, setLodgingMode] = useState<LodgingMode>(draft.trip?.profile?.lodging?.mode ?? "auto");
+  const [accommodationPoiId, setAccommodationPoiId] = useState(draft.trip?.profile?.lodging?.accommodation_poi_id ?? "");
+  const [arrivalFirst, setArrivalFirst] = useState(draft.trip?.profile?.lodging?.drop_off_or_checkin_before_sightseeing ?? true);
+  const [lodgingChanged, setLodgingChanged] = useState(false);
+  const [pickingAccommodation, setPickingAccommodation] = useState(false);
   const [selectedPreferences, setSelectedPreferences] = useState<
     Partial<Record<ReplanSection, ReplanPreference>>
   >({});
@@ -415,9 +427,15 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   }, [executePatch, initialSlotId, isCompleted, itinerary, slot, tripApi.patchItinerary]);
 
   const handleSelectPoiFromCatalog = useCallback((selectedPoi: PoiMetadata) => {
-    setPoiId(selectedPoi.poi_id);
+    if (pickingAccommodation) {
+      setAccommodationPoiId(selectedPoi.poi_id);
+      setLodgingChanged(true);
+    } else {
+      setPoiId(selectedPoi.poi_id);
+    }
     setIsPoiCatalogOpen(false);
-  }, []);
+    setPickingAccommodation(false);
+  }, [pickingAccommodation]);
 
   const toggleTargetDay = (dayNumber: number) => {
     setTargetDays((current) =>
@@ -430,7 +448,12 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const submitReplan = useCallback(() => {
     if (!itinerary) return;
     const trimmedInstruction = instruction.trim();
-    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0) {
+    if (lodgingChanged && lodgingMode === "selected" && !accommodationPoiId) {
+      setMessage("Hãy chọn chỗ nghỉ từ danh mục.");
+      setStatus("error");
+      return;
+    }
+    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0 && !lodgingChanged) {
       setMessage("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú.");
       setStatus("error");
       return;
@@ -442,12 +465,17 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       tripId,
       replanRequest: {
         expected_version: itinerary.version,
+        ...(lodgingChanged ? {
+          lodging_mode: lodgingMode,
+          ...(lodgingMode === "selected" ? { accommodation_poi_id: accommodationPoiId } : {}),
+          drop_off_or_checkin_before_sightseeing: arrivalFirst
+        } : {}),
         ...(replanPreferences.length ? { preferences: replanPreferences } : {}),
         ...(targetDays.length ? { target_days: targetDays } : {}),
         ...(trimmedInstruction ? { instruction: trimmedInstruction } : {})
       }
     });
-  }, [instruction, itinerary, navigation, replanPreferences, targetDays, tripId]);
+  }, [instruction, itinerary, navigation, replanPreferences, targetDays, tripId, lodgingChanged, lodgingMode, accommodationPoiId, arrivalFirst]);
 
   if (status === "loading" || (!itinerary && !message)) {
     return (
@@ -693,6 +721,49 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
               </View>
             ) : null}
 
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionLabel}>Chỗ nghỉ (tuỳ chọn)</Text>
+              <View style={styles.modeRow}>
+                {LODGING_OPTIONS.map((option) => (
+                  <ChoiceChip
+                    key={option.mode}
+                    label={option.label}
+                    selected={lodgingMode === option.mode}
+                    testID={`replan-lodging-mode-${option.mode}`}
+                    onPress={() => {
+                      setLodgingMode(option.mode);
+                      setLodgingChanged(true);
+                    }}
+                  />
+                ))}
+              </View>
+              {lodgingMode === "selected" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Chọn chỗ nghỉ từ danh mục"
+                  testID="replan-select-accommodation-btn"
+                  style={styles.sectionCard}
+                  onPress={() => {
+                    setPickingAccommodation(true);
+                    setIsPoiCatalogOpen(true);
+                  }}
+                >
+                  <Text style={styles.sectionLabel}>
+                    {pois.find((poi) => poi.poi_id === accommodationPoiId)?.name_vi ?? "Chọn chỗ nghỉ từ danh mục"}
+                  </Text>
+                </Pressable>
+              ) : null}
+              <ChoiceChip
+                label="Ghé chỗ nghỉ trước khi tham quan ngày đầu"
+                selected={arrivalFirst}
+                testID="replan-lodging-arrival-first-chip"
+                onPress={() => {
+                  setArrivalFirst((current) => !current);
+                  setLodgingChanged(true);
+                }}
+              />
+            </View>
+
             {REPLAN_SECTIONS.map((section) => (
               <View key={section.id} style={styles.sectionCard}>
                 <Text style={styles.sectionLabel}>{section.label}</Text>
@@ -784,10 +855,10 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         error={poisError}
         excludedPoiId={mode === "slot" ? effectivePoiId || null : null}
         loading={poisLoading}
-        onClose={() => setIsPoiCatalogOpen(false)}
+        onClose={() => { setIsPoiCatalogOpen(false); setPickingAccommodation(false); }}
         onRetry={() => void loadDestinationPois()}
         onSelectPoi={handleSelectPoiFromCatalog}
-        pois={pois}
+        pois={pickingAccommodation ? pois.filter((poi) => poi.category === "accommodation") : pois}
         saving={status === "saving"}
         visible={isPoiCatalogOpen}
       />

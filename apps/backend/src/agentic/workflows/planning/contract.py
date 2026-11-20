@@ -11,6 +11,7 @@ from src.shared.itinerary_dto import (
     DayWeatherDTO,
     ItineraryDTO,
     ItineraryProgressEvent,
+    SlotRole,
     ValidationResult,
 )
 
@@ -28,6 +29,7 @@ class PlannerDraftStop(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     poi_id: str = Field(min_length=1, max_length=100)
+    role: SlotRole | None = None
     start_time: time
     end_time: time
     note: str | None = Field(default=None, max_length=300)

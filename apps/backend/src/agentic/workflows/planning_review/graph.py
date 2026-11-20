@@ -17,12 +17,14 @@ from src.agentic.workflows.review.graph import (
 from src.services.itinerary_validator import ItineraryValidator
 from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
 from src.shared.review_dto import MAX_REVIEW_ROUNDS, ReviewReportResponse
+from src.shared.trip_profile_dto import TripProfile
 
 
 class PlanningDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     itinerary: ItineraryDTO
+    trip_profile: TripProfile | None = None
     verified_facts: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -90,7 +92,13 @@ class PlanningReviewAgent:
         ]
 
     def _validate(self, state: _State) -> dict[str, object]:
-        return {"validation": self._validator.validate(state["current"].itinerary)}
+        draft = state["current"]
+        validation = (
+            self._validator.validate(draft.itinerary, draft.trip_profile)
+            if draft.trip_profile is not None
+            else self._validator.validate(draft.itinerary)
+        )
+        return {"validation": validation}
 
     @staticmethod
     def _after_validate(state: _State) -> str:

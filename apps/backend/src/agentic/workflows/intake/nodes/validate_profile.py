@@ -10,6 +10,7 @@ from src.shared.trip_profile_dto import (
     ClarificationAnswer,
     ClarificationField,
     ClarificationQuestion,
+    LodgingPreference,
     Travelers,
     TripLanguage,
     TripProfile,
@@ -102,11 +103,29 @@ def build_trip_profile(
         language=extraction.language or "vi",
         hard_constraints=extraction.hard_constraints,
         preferred_poi_ids=extraction.preferred_poi_ids,
+        lodging=extraction.lodging,
         missing_info=missing_info,
         route="ask_user" if missing_info else "plan",
     )
+    registry = DestinationRegistry()
+    validate_selected_poi_ids(profile, registry)
+    if profile.destination_id is not None and profile.lodging is None and profile.preferred_poi_ids:
+        catalog = {item["poi_id"]: item for item in registry.list_pois(profile.destination_id)}
+        selected_hotels = [
+            poi_id
+            for poi_id in profile.preferred_poi_ids
+            if catalog[poi_id].get("category") == "accommodation"
+        ]
+        if len(selected_hotels) == 1:
+            profile = profile.model_copy(
+                update={
+                    "lodging": LodgingPreference(
+                        mode="selected", accommodation_poi_id=selected_hotels[0]
+                    )
+                }
+            )
     profile = apply_height_policy(profile)
-    return profile, build_clarification_questions(profile, DestinationRegistry())
+    return profile, build_clarification_questions(profile, registry)
 
 
 def profile_from_structured(
@@ -136,6 +155,7 @@ def profile_from_structured(
             transport=structured.transport,
             language=language,
             preferred_poi_ids=structured.selected_poi_ids,
+            lodging=structured.lodging,
         )
     )
     return profile, tuple(question.prompt for question in questions)
@@ -169,16 +189,20 @@ def profile_from_client(
             language=profile.language,
             hard_constraints=profile.hard_constraints,
             preferred_poi_ids=profile.preferred_poi_ids,
+            lodging=profile.lodging,
         )
     )
 
 
 def validate_selected_poi_ids(profile: TripProfile, registry: DestinationRegistry) -> None:
-    if not profile.preferred_poi_ids:
+    lodging_id = profile.lodging.accommodation_poi_id if profile.lodging else None
+    if not profile.preferred_poi_ids and not lodging_id:
         return
     if profile.destination_id is None:
         raise ValueError("Selected POIs require a destination")
-    items = {item["poi_id"] for item in registry.list_pois(profile.destination_id)}
+    items = {item["poi_id"]: item for item in registry.list_pois(profile.destination_id)}
+    if lodging_id and items.get(lodging_id, {}).get("category") != "accommodation":
+        raise ValueError("Accommodation must belong to the destination catalog")
     if len(profile.preferred_poi_ids) != len(set(profile.preferred_poi_ids)):
         raise ValueError("Selected POI identifiers must be unique")
     if any(poi_id not in items for poi_id in profile.preferred_poi_ids):
@@ -293,6 +317,30 @@ def build_clarification_questions(
     return tuple(result)
 
 
+def build_accommodation_question(
+    profile: TripProfile, registry: DestinationRegistry
+) -> ClarificationQuestion:
+    hotels = registry.list_pois(profile.destination_id) if profile.destination_id else []
+    english = profile.language == "en"
+    return ClarificationQuestion(
+        question_id="accommodation",
+        field="accommodation",
+        prompt="Where would you like to stay?" if english else "Bạn muốn chọn chỗ nghỉ nào?",
+        answer_type="text",
+        allow_custom_input=False,
+        suggested_options=[
+            str(item.get("name_en") or item["name_vi"]) if english else str(item["name_vi"])
+            for item in hotels
+            if item.get("category") == "accommodation"
+        ]
+        + (
+            ["Let AI suggest suitable accommodation", "No accommodation needed"]
+            if english
+            else ["Để AI gợi ý chỗ nghỉ phù hợp", "Không cần lưu trú"]
+        ),
+    )
+
+
 def apply_clarification_answers(
     profile: TripProfile,
     issued_questions: tuple[ClarificationQuestion, ...] | list[ClarificationQuestion],
@@ -312,6 +360,42 @@ def apply_clarification_answers(
         question = issued[answer.question_id]
         if question.field == "legacy":
             raise ValueError("Legacy clarification questions cannot be answered")
+        if question.field == "accommodation":
+            if not isinstance(answer.value, str):
+                raise ValueError("Accommodation answer must match an issued catalog option")
+            registry = DestinationRegistry()
+            expected = build_accommodation_question(profile, registry)
+            if (
+                answer.value == expected.suggested_options[-2]
+                and answer.value in question.suggested_options
+            ):
+                lodging = LodgingPreference(mode="auto")
+            elif (
+                answer.value == expected.suggested_options[-1]
+                and answer.value in question.suggested_options
+            ):
+                lodging = LodgingPreference(mode="none")
+            else:
+                hotels = (
+                    registry.list_pois(profile.destination_id) if profile.destination_id else []
+                )
+                matches = [
+                    item
+                    for item in hotels
+                    if item.get("category") == "accommodation"
+                    and answer.value in {item["poi_id"], item["name_vi"], item.get("name_en")}
+                    and any(
+                        name in question.suggested_options
+                        for name in (item["name_vi"], item.get("name_en"), item["poi_id"])
+                    )
+                ]
+                if len(matches) != 1:
+                    raise ValueError("Accommodation answer is ambiguous or unavailable")
+                lodging = LodgingPreference(
+                    mode="selected", accommodation_poi_id=matches[0]["poi_id"]
+                )
+            profile = profile.model_copy(update={"lodging": lodging})
+            continue
         if question.field != "child_height_cm":
             if question.answer_type == "integer" and not isinstance(answer.value, int):
                 raise ValueError("Clarification answer has the wrong type")
