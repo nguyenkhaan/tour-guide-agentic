@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Cam Ly Church
 
-Cam Ly Church, also called Son Cuoc Church, serves Catholic communities in western Da Lat. The source dates construction to 1960–1968.
+Cam Ly Church, also known as Son Cuoc Church, serves Catholic communities in western Da Lat. Its architecture is often noted for bringing the high, sweeping profile of a Central Highlands communal house into a church building, using a sturdy, earth-toned composition suited to the plateau.
 
-## Builders and materials
+## A church rooted in local community
 
-Wikipedia names Father Boutary and contractor Do Kieu in the church’s construction, dated to 1960–1968. Exposed concrete, stone walls and bands of coloured glass form a deliberate composition. The roof evokes a highland communal house while the structural materials belong to modern construction.
+Construction took place from 1960 to 1968 under the direction of Father Boutary, who had a long relationship with the local K’Ho community. The church remains a place of worship for nearby residents. Its story is therefore connected as much to community life as to its unusual design.
 
-## A highlands roof on a Catholic church
+## A highland roofline
 
-The steep roof is the most recognisable feature from outside. Up close, compare its communal-house silhouette with the concrete frame and stone finish, materials that give this church its own interpretation of the highlands form. Ask the parish before an interior visit.
+The steep roof recalls the silhouette of a traditional communal house, while stone, timber and coloured-glass details give the building a tactile character distinct from the European-style churches in central Da Lat. From outside, notice how the roof rises above the hillside. Inside, keep the visit quiet and avoid disrupting services.
 
-## Stone, concrete and coloured glass
+## Visiting with respect
 
-Exposed materials give the elevations a textured appearance, while coloured glass brings light inside. The communal-house-inspired roof links the church to highland architecture. Look first at the overall form, then at the smaller details of walls and columns.
+This is an active church. A tourism listing’s general visiting window is not the same as a mass schedule, so check notices before entering. Dress modestly, speak softly and ask before photographing worshippers or areas in use for a service.
 
 ## References
 

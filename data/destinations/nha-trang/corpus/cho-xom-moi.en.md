@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Xom Moi Market
 
-Xom Moi is a neighbourhood market in central Nha Trang. Stalls selling produce, meat and fish give a glimpse of everyday shopping in the area.
+Xom Moi Market is a neighbourhood market in central Nha Trang, serving residents’ everyday shopping needs. Its atmosphere differs from a souvenir-focused market: fresh food, dried goods, spices and household items give the morning trade its rhythm.
 
-## From Ngo Gia Tu into the market
+## Walking the aisles
 
-Khanh Hoa’s digital tourism portal places the market at 49 Ngo Gia Tu. Use that address to find the correct market. When buying food, ask vendors about packaging and storage, particularly for seafood you are taking on a longer journey.
+Visitors can observe how vendors display seafood, produce and local goods, but should ask the price before choosing. The market is an active workplace; aisles can be narrow and busy. Avoid blocking stalls, ask before photographing vendors and keep an eye on bags.
 
-## Exploring the market stalls
+## What to take home
 
-Xom Moi offers a look at a market serving everyday local needs. Walk through the food stalls and ask individual vendors about varieties, prices and units. Keep aisles clear, particularly at busy times.
+Dried products and spices are generally easier to carry than fresh food, but ask about packaging and transport requirements. The market suits visitors interested in daily local life more than a staged attraction.
 
-## Observing an everyday market
+## Visiting
 
-Produce, meat and fish link the market to neighbourhood meals. Walk through the sections to see how goods are sold by weight, bunch or portion. Ask vendors before photographing them and avoid blocking their customers.
+Trading is often busiest in the morning, though individual stall hours vary. Confirm the market’s current overall hours, carry small cash and follow food-hygiene practices when buying prepared items.
 
 ## References
 

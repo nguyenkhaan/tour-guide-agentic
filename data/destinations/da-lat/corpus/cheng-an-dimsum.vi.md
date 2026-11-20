@@ -13,19 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Cheng An Dimsum
 
-Cheng An Dimsum nằm ở số 104 Phan Đình Phùng theo hồ sơ du lịch. Bài giới thiệu nêu há cảo, xíu mại hấp trong xửng tre, mì kéo tay và vịt quay Hong Kong.
+Cheng An Dimsum trên đường Phan Đình Phùng được giới thiệu với há cảo, xíu mại, mì kéo tay, vịt quay và lẩu Tứ Xuyên. Thực đơn có thể đáp ứng cả bữa dimsum nhẹ lẫn bữa tối nhiều món.
 
-## Dimsum, mì kéo tay và món dùng chung
+## Gọi món theo lượt
 
-Nguồn cũng đề cập lẩu Tứ Xuyên.
+Há cảo và xíu mại thường gọi theo xửng để chia sẻ; mì kéo tay là lựa chọn nóng và no hơn. Đi nhóm nhỏ nên gọi từng lượt để món hấp được dùng khi còn nóng. Hỏi nhân bánh nếu có người dị ứng hải sản hoặc kiêng thành phần cụ thể.
 
-Há cảo và xíu mại được giới thiệu là món hấp trong xửng tre. Người muốn thử nhiều vị có thể gọi vài xửng để chia, rồi cân nhắc mì kéo tay, vịt quay hoặc lẩu Tứ Xuyên tùy số người. Hỏi nhân từng loại bánh nếu cần tránh tôm, thịt hoặc thành phần khác.
+## Chọn món cho bàn đông
 
-## Một bữa dimsum có nhiều nhịp món
-
-Các xửng há cảo và xíu mại phù hợp để thử từng loại nhân, còn mì hoặc lẩu có thể làm phần chính của bữa ăn. Việc gọi theo lượt giúp bánh hấp được dùng khi còn nóng. Những món dùng chung như vịt quay cần xem kích cỡ phần trước khi kết hợp với nhiều xửng bánh.
+Vịt quay hoặc lẩu phù hợp làm món chính dùng chung; cần hỏi khẩu phần và độ cay trước khi gọi. Giá và món có sẵn phụ thuộc menu hiện tại. Hồ sơ du lịch ghi địa chỉ 104 Phan Đình Phùng; xác nhận giờ và chỗ ngồi trước khi đi vào dịp đông khách.
 
 ## Nguồn tham khảo
 

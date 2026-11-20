@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Min Fish Noodle Restaurant
 
-Quan Min serves fish noodle soup at 170 Bach Dang Street in Nha Trang. The address appears on the shop’s contact page and in the article about Co Ba, who talked about starting the business.
+Min is a family-run fish-noodle shop in Nha Trang, covered in local reporting through the story of a business maintained over many years. Its main dish, bun ca, is rooted in the coastal cuisine of fish and fish cake served in broth.
 
-## Co Ba’s story
+## A bowl of fish noodles
 
-Ngoi Sao recounts how Co Ba took up selling fish noodle soup after a neighbour tried her cooking and encouraged her to open a shop. The article describes Nha Trang’s version with fine rice noodles, flaked fish, steamed or fried fish cakes and sometimes jellyfish. At the shop, ask how those components can be combined.
+Depending on the order, a bowl may combine flaked fish, fish cake and jellyfish. The broth draws flavour from fish and seasoning, while exact toppings depend on the current menu. Ask what is available and disclose any seafood allergy.
 
-## Flaked fish, fish cake and jellyfish
+## The shop’s story
 
-ExoTrails lists bowls with flaked fish, fish cake or jellyfish at Quan Min. Ask which toppings are included, or try the rice-flour banh canh for a different noodle. For a meetup, use 170 Bach Dang and look for the shop sign at the entrance.
+A feature about Min describes the owners’ connection to the dish and returning customers. This adds context to the visit, but details about the family’s history should remain attributed to that article and should not be used to infer present opening hours.
 
-## Fish noodle soup and the shop’s beginnings
+## Before visiting
 
-Co Ba’s story connects the noodle soup with neighbourhood life on Bach Dang. A neighbour’s encouragement is described as the starting point for the business. The meal offers a chance to recognise the flaked fish, fish cakes and jellyfish mentioned in the article.
+Check the address and hours through the restaurant’s own channel; noodle shops may serve during only part of the day. Arrive early for breakfast and ask whether a particular topping has sold out.
 
 ## References
 

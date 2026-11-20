@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Phui Steak
 
-Phui Steak at 31 Thong Thien Hoc presents Western-style food for Vietnamese diners. Its tourism profile identifies it as a dining venue.
+Phui Steak on Thong Thien Hoc Street is presented as a European-style restaurant centred on steak. It offers a different kind of meal from the hotpot and claypot-rice stops common in Da Lat itineraries.
 
-## A European-style meal on Thong Thien Hoc
+## Choosing a dish
 
-Phui Steak is presented as European-style dining for local tastes. Ask which cuts are available, how they can be cooked and what sides come with them. The tourism profile gives 31 Thong Thien Hoc as the address. Check the restaurant’s menu for individual prices.
+Ask about the cut, preferred doneness and side dishes, which all affect the portion. For a group with varied tastes, add sides to share. Check prices on the current menu rather than relying on an older introduction.
 
-## European-style food on Thong Thien Hoc
+## Dinner near the centre
 
-European-style food is the main identifying feature in Phui Steak’s profile. For steak, the cut, cooking level and accompaniments shape the meal. Use the current menu to compare these choices with rice meals or hot pots elsewhere on the trip.
+The Thong Thien Hoc address works well for an evening around central Da Lat. Book ahead on weekends; guests with allergies should confirm sauces and sides. The local tourism portal has a venue profile and separate booking page for checking current hours and seating.
 
 ## References
 

@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bai Duong Beach
 
-Bai Duong is north of the Cai River on Nha Trang's northern waterfront. This record distinguishes the beach from the Hon Chong rock formations.
+Bai Duong lies north of central Nha Trang along Pham Van Dong Street. Compared with the busier Tran Phu beachfront and its many services, this stretch is often used for swimming, walking and looking across the bay among local neighbourhoods.
 
-## Walking the coast north of the Cai River
+## A beach within the city
 
-Bai Duong can fit into the same outing as Hon Chong, with a stretch of beach and a separate rocky landmark. For a walk, choose a shore path suited to the weather. Before entering the water, check signs at the beach itself.
+The coast continues past residential areas, restaurants and northern attractions. Water conditions change with tide, waves and season, so a photograph is not a safety guide. Follow warning signs, stay out when the sea is rough and remember that lifeguard coverage may not be available everywhere.
 
-## A beach north of the Cai River
+## A walk by the bay
 
-Bai Duong extends a coastal outing northward. Spend time by the water’s edge or view the shore from the coastal path. Swimmers should use current conditions and local guidance, as a scenic description cannot establish that day’s water conditions.
+Bai Duong works for a short walk or rest on a northern-city route and can be paired with Hon Chong. Keep clear of traffic, watch valuables and take rubbish with you after using the beach.
+
+## Before swimming
+
+This is a public beach without a single general admission schedule or ticket. Cleanliness, tide and sea conditions vary day by day; check the shoreline before entering the water.
 
 ## References
 

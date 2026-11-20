@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thap Ba Hot Springs
 
-Thap Ba Hot Springs is located in the Ngoc Son–Ngoc Hiep area in the ward's profile. It offers mineral-mud and hot-mineral-water services.
+Thap Ba Hot Springs is a mud-bathing and mineral-water facility north of Nha Trang. Its name can be confused with Po Nagar Cham Towers; they are separate places, although both lie north of the city.
 
-## Mineral bathing in Ngoc Son
+## Mineral bathing and relaxation
 
-The Thap Ba name can cause confusion when arranging transport. Use the full hot-springs name and confirm the Ngoc Son destination. Ask whether a package covers both the mud bath and mineral pools and how much time it allows at each.
+Services may include mineral pools, mud baths and add-ons depending on the package. Check which areas are included, duration and ticket conditions before purchase. Hot-water bathing is not suitable for everyone; people with medical conditions or who are pregnant should seek appropriate advice first.
 
-## Distinguishing the springs from the Cham towers
+## Distinguishing it from the Cham towers
 
-Visitors searching for Thap Ba may encounter both the springs and Ponagar towers. Use the full bathing-centre name when arranging transport. A bathing visit also includes changing and rest time, unlike a visit to the towers.
+Po Nagar is a Cham heritage complex, while the hot springs are a separate service venue. If visiting both, allow for travel time and use the correct map address.
+
+## Current information
+
+The operator’s website has FAQs and service packages. Confirm hours, prices and open areas before travelling; extras may cost more than the basic package.
 
 ## References
 

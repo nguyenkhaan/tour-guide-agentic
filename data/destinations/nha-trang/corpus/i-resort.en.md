@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # I-Resort Hot Springs
 
-I-Resort is a mineral-bathing and mud-bathing venue in the Xuan Ngoc area. Its profile describes thatched roofs, gardens and ponds inspired by a Vietnamese rural setting.
+I-Resort is a mud-bathing and hot-mineral-spring complex north of Nha Trang. Its architecture combines forms associated with Vietnamese village life with pools, restaurants and wellness services.
 
-## Mineral water and pools
+## Mud, mineral water and pools
 
-Wikivoyage lists mud baths, mineral baths, pools and waterfalls at I-Resort. The operator’s site helps distinguish those experiences. Visitors who prefer not to take a mud bath can ask about pool-only or other separate options.
+Visitors can choose among bathing packages; the ticket determines which areas and facilities are included. Read the package details before buying, including towels, swimwear, lockers and duration where specified. Hot-water bathing and mud treatments are not suitable for everyone; ask staff or a health professional if you have a relevant condition.
 
-## Choosing a bathing package in Xuan Ngoc
+## A place to unwind
 
-Thatched roofs, gardens and pools set the scene between service areas. Before choosing a package, ask whether the bath is private or shared, which mineral facilities it includes and how accessible the route is. Compare packages by their actual inclusions.
+Trees and outdoor pools create a retreat from the city. Visitors may spend half a day bathing and dining; weekends can be busier. Follow pool rules and do not run on wet paving.
 
-## A break centred on mineral water
+## Planning ahead
 
-I-Resort offers several forms of mineral-water and mud bathing. Choose according to the group’s interests and leave time to rest between areas. For children or older visitors, check the conditions of the selected service before entering.
+The official website has introductions, services and booking information. Check current packages, hours and prices; do not infer an overall price from one service alone.
 
 ## References
 

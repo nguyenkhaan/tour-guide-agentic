@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # XQ Sử Quán
 
-XQ Sử Quán giới thiệu nghệ thuật tranh thêu tay. Nguồn giải thích tên XQ gắn với hai nghệ sĩ Võ Văn Quân và Hoàng Lê Xuân.
+XQ Sử Quán là không gian giới thiệu nghệ thuật thêu tay ở Đà Lạt. Thay vì chỉ trưng bày thành phẩm, nơi đây gợi lại quá trình làm nghề qua tác phẩm, cách sắp đặt và câu chuyện của những nghệ nhân đứng sau từng mũi thêu.
 
-## Nhìn tranh từ nét chỉ
+## Từ nghề thủ công đến tranh thêu
 
-Không gian phù hợp để tìm hiểu nghề thêu và cách kết hợp hội họa với sợi chỉ.
+Tên XQ ghép từ tên hai nghệ sĩ Hoàng Lệ Xuân và Võ Văn Quân, những người phát triển hướng kết hợp kỹ thuật thêu với tư duy tạo hình như hội họa. Các bức tranh có thể kể cảnh sinh hoạt, phong cảnh hoặc chân dung bằng lớp chỉ và sắc độ. Nhìn gần sẽ thấy công sức nằm trong độ chuyển màu, mật độ mũi kim và cách xử lý từng chi tiết nhỏ.
 
-Ở Sử Quán, có thể xem tranh từ xa để nhận bố cục rồi lại gần để nhìn hướng sợi chỉ và những chỗ chuyển màu. Cách quan sát này làm rõ điều khác biệt giữa tranh thêu và tranh vẽ. Nếu chuyến đi nhắm đến xem nghệ nhân làm việc, hãy hỏi trước lịch tại chỗ.
+## Một không gian văn hóa
 
-## Nghề thêu và cách nhìn một bức tranh
+Khu trưng bày tạo điều kiện để khách hiểu thêu tay như một thực hành nghệ thuật cần thời gian, tay nghề và sự tập trung. Khi có nghệ nhân làm việc hoặc biểu diễn, nên quan sát từ khoảng cách phù hợp và tránh làm gián đoạn. Nếu định mua sản phẩm, hãy hỏi về chất liệu và cách bảo quản thay vì chỉ chọn theo kích thước.
 
-Sợi chỉ tạo bề mặt và sắc độ bằng cách đi theo nhiều hướng khác nhau. Khi xem tranh thêu, khoảng cách quan sát làm thay đổi cảm nhận: từ xa thấy hình, từ gần thấy kỹ thuật. Chủ đề nghề thủ công khiến XQ Sử Quán có giá trị với cả người quan tâm mỹ thuật lẫn sản phẩm địa phương.
+## Thông tin ghé thăm
+
+Địa chỉ và giờ tham quan có thể được cập nhật theo hồ sơ du lịch địa phương; xác nhận trước chuyến đi nếu cần xem một hoạt động cụ thể. Dành khoảng một giờ để xem không gian và đọc thông tin về tác phẩm sẽ giúp chuyến ghé có chiều sâu hơn một lượt chụp ảnh.
 
 ## Nguồn tham khảo
 

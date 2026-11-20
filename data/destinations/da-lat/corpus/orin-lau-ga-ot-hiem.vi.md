@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # ORIN — Lẩu gà ớt hiểm
 
-ORIN — Lẩu gà ớt hiểm được cổng du lịch đặt ở số 41 Nguyễn Đình Chiểu. Hồ sơ giới thiệu lẩu gà ớt hiểm như món chính của quán.
+ORIN ở đường Nguyễn Đình Chiểu được biết đến với lẩu gà ớt hiểm. Tên món nêu rõ vị cay từ ớt hiểm cùng thịt gà, phù hợp với người muốn một nồi lẩu đậm vị.
 
-## Lẩu gà và vị cay
+## Hỏi mức cay trước khi gọi
 
-Ớt hiểm là dấu hiệu nhận diện món chính của ORIN. Nếu đi cùng người ăn cay khác nhau, có thể hỏi quán có điều chỉnh lượng ớt, để ớt riêng hoặc phục vụ lựa chọn khác được không. Hỏi phần gà và món đi kèm để chọn nồi phù hợp số người.
+Vì cả bàn dùng chung một nồi, nên hỏi quán có điều chỉnh lượng ớt hoặc để riêng được không; không nên mặc định có thể đổi công thức. Hỏi thêm phần gà, rau và món ăn kèm để chọn kích cỡ phù hợp. Người không ăn cay hoặc dị ứng cần báo rõ.
 
-## Ớt hiểm và khẩu vị của nhóm
+## Tìm đúng cơ sở
 
-Tên lẩu xác định vị cay là điều cần quan tâm khi chọn ORIN. Trong một nhóm, người thích cay và người ăn nhẹ có thể muốn cách phục vụ khác nhau. Thống nhất mức cay trước khi gọi một nồi dùng chung giúp bữa ăn phù hợp hơn với cả bàn.
+Cổng du lịch ghi địa chỉ 41 Nguyễn Đình Chiểu. Xác nhận giờ và giá hiện hành trực tiếp với quán. Khi đặt xe, nêu đầy đủ tên ORIN và số nhà để tránh nhầm địa điểm.
 
 ## Nguồn tham khảo
 

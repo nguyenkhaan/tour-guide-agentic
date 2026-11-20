@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Phu Vinh Old Village
 
-Phu Vinh is an old village in the Vinh Thanh area associated with Nha Trang's rural settlement history. Khanh Hoa Newspaper discusses its communal house, tutelary worship and memories of Trinh Phong.
+Phu Vinh is an old village in the Dien Khanh area, where homes, communal buildings and everyday residential life share the same landscape. Its interest lies less in one monument than in the way traditional architecture remains alongside present-day life.
 
-## The village communal house and old homes
+## Communal house and old homes
 
-Other reports describe old houses and crafts.
+Timber houses, older dwellings and the village communal house preserve traces of successive generations. Observe from outside and ask residents before entering a courtyard or taking photographs. Stories about a house’s age may differ, so use local interpretation or documented sources when stating historical dates.
 
-The communal house offers a view of shared village history through the guardian-deity tradition and memories of Trinh Phong. The old houses tell a more domestic story and may still be occupied. Arrange access with the household or a local organiser before visiting interiors or seeking craft demonstrations.
+## A lived-in village
 
-## Village history in an inhabited setting
+Phu Vinh is not an open-air museum. Its lanes serve residents and daily activity; walk quietly and do not treat private homes as exhibits. The village can be paired with historical sites in Dien Khanh on the same outing.
 
-Phu Vinh reveals a rural layer of Nha Trang’s history. The communal house tells a shared story, while old homes retain family associations. Visit places where access has been arranged rather than treating all houses as open attractions.
+## Before you go
+
+Confirm the location and public access to buildings with local sources. Some old houses are private property, so entry requires the owner’s permission.
 
 ## References
 

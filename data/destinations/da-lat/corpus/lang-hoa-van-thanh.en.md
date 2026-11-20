@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Van Thanh Flower Village
 
-Van Thanh is a flower-growing village associated especially with roses. The source describes grafting new rose varieties onto wild rootstocks and cultivation on sloping ground.
+Van Thanh is a flower-growing area west of Da Lat, where greenhouses and cultivated plots support local households. Visitors can see part of the work behind the city’s reputation as a flower destination.
 
-## Flowers on terraced slopes
+## Growing flowers on sloping land
 
-The tourism account traces the village to families from Ha Nam and describes cultivation on terraced slopes. Roses are prominent alongside chrysanthemums, lilies, statice, carnations and gerberas. The variety illustrates the range of the local flower trade.
+The hillside terrain shapes the gardens into tiers and narrow paths. Growers cultivate varieties including roses, chrysanthemums, lilies and carnations, while the season and orders determine what is currently in bloom. These plots are workplaces, so stay on permitted paths and ask before entering a greenhouse.
 
-## Roses and growers
+## Visiting a working village
 
-Rose grafting illustrates how growers combine rootstock suited to local conditions with a cultivar chosen for its flowers. Ask which grower welcomes visitors and which stages of cultivation can be seen on the day. The tourism listing identifies 43 Van Thanh as its reference address.
+Van Thanh is not a single park with a uniform flowering calendar; it is a residential and agricultural area. Respect privacy, avoid touching plants and do not interrupt work. If buying flowers, ask growers about seasonality and transport.
 
-## The trade behind the flowers
+## Planning a visit
 
-In Van Thanh, the floral landscape is tied to cultivation and plant selection. Beds being tended or harvested reveal the trade even when they are less colourful than a display garden. Their arrangement also shows how growers work with sloping land.
+The local tourism portal lists the attraction and visiting details. Confirm which areas are open and whether admission applies before travelling; garden conditions vary with the season and household activity.
 
 ## References
 

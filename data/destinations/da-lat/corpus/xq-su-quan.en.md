@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # XQ Embroidery Village
 
-XQ introduces hand-embroidered pictures. The source associates the initials with artists Vo Van Quan and Hoang Le Xuan.
+XQ Historical House introduces visitors to the art of hand embroidery in Da Lat. Rather than presenting finished works alone, the space offers a sense of the craft through its displays, arrangements and the stories of the artisans behind each piece.
 
-## Looking at embroidery stitch by stitch
+## From needlework to embroidered pictures
 
-The site introduces the relationship between painting and embroidery.
+The name XQ combines the initials of artists Hoang Le Xuan and Vo Van Quan, who developed an approach that brings embroidery technique into dialogue with pictorial composition. Works depict scenes, landscapes and portraits through layers of thread and carefully controlled colour. A close look reveals the time involved in tonal transitions, stitch density and small details.
 
-At Su Quan, view a work from a distance for its composition and then look closely at stitch direction and colour transitions. This makes the difference between embroidery and painting easier to appreciate. Ask about demonstrations before planning a visit around one.
+## A cultural space
 
-## Embroidery and looking at a picture
+The displays help visitors understand hand embroidery as an art that depends on patience, skill and concentration. If artisans are working or demonstrating, observe from a respectful distance and avoid interrupting. Before buying a piece, ask about its materials and care requirements rather than choosing by size alone.
 
-Thread builds surface and shading through changes in direction. Viewing distance changes the experience of embroidery: the image appears from afar, the technique up close. The craft focus gives XQ Su Quan interest for visitors drawn to art and local products.
+## Visiting
+
+Address and visiting details can change, so confirm the local tourism listing before travelling if you hope to see a particular activity. Allow about an hour to view the space and read about the works; the visit becomes more rewarding than a quick photo stop.
 
 ## References
 

@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Da Lat Teachers Training College
 
-Da Lat Teachers Training College at 29 Yersin is an educational site noted for its architecture. The tourism portal credits architect Moncet with its design and records national architectural-monument recognition in 2001.
+Da Lat Teachers Training College is a prominent educational building on Yersin Street. Its red-brick arcaded block and bell tower have become familiar features of the city’s architectural heritage.
 
-## Three stages in the school’s names
+## From Lycee Yersin to a teacher-training school
 
-The building is associated with the French-era school designed by Moncet and formerly called Lycée Yersin. A later phase was the teacher-training college established in 1976. Wikipedia records a 2022 merger with two other institutions to form Dalat College. The different names in visitor accounts reflect different periods of its history.
+Built during the colonial period as Lycee Yersin, the complex later passed through changes of name and function. Its history reflects the development of education in Da Lat, not only the façade commonly seen in travel photographs.
 
-## School architecture on Yersin Street
+## Curved brickwork
 
-The former teacher-training college name commonly appears in accounts of Moncet’s design. Its architectural history and the present-day operation of the campus are separate topics. Contact the school about entry and photography before planning an interior visit.
+The arcing classroom block frames a courtyard and combines red brick, pitched roofs and a bell tower at one end. From a distance, the building reads as a long curve; up close, the window rhythm and masonry become more apparent. It remains an educational institution, so public access may be restricted.
 
-## Historic architecture in an educational setting
+## Visiting responsibly
 
-Accounts of Lycée Yersin, the teacher-training college and today’s college describe different phases of use. Architecture can retain earlier features while the institution’s name and organisation change. The campus illustrates a heritage building that remains in use.
+Check the college’s notices for visiting times and areas open to the public. Do not enter classrooms or work areas, and avoid disrupting students with photography. If the grounds are closed, the building can still be viewed from public space outside.
 
 ## References
 

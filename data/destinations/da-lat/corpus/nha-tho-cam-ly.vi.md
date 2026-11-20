@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Nhà thờ Cam Ly
 
-Nhà thờ Cam Ly, còn gọi nhà thờ Sơn Cước, phục vụ cộng đồng giáo dân vùng phía tây Đà Lạt. Nguồn ghi công trình được xây dựng trong giai đoạn 1960–1968.
+Nhà thờ Cam Ly, còn được gọi là Nhà thờ Sơn Cước, nằm ở khu vực phía tây Đà Lạt. Công trình thường được nhắc đến vì cách kiến trúc Công giáo tiếp nhận hình ảnh nhà rông Tây Nguyên: mái cao, khối nhà chắc và vật liệu gợi liên tưởng đến cảnh quan cao nguyên.
 
-## Người xây dựng và cách dùng vật liệu
+## Một công trình gắn với cộng đồng K’Ho
 
-Wikipedia nhắc linh mục Boutary và nhà thầu Đỗ Kiều trong quá trình xây nhà thờ. Công trình được ghi thuộc giai đoạn 1960–1968. Khung bê tông để lộ, tường đá và dải kính màu tạo một tổng thể có chủ ý, trong đó đường mái gợi văn hóa nhà rông nhưng các vật liệu chịu lực thuộc kỹ thuật xây dựng hiện đại.
+Nhà thờ được xây dựng trong giai đoạn 1960–1968 dưới sự hướng dẫn của linh mục Boutary, người gắn bó lâu năm với cộng đồng K’Ho tại địa phương. Nơi đây phục vụ sinh hoạt Công giáo của cư dân vùng lân cận, vì thế giá trị của công trình không chỉ nằm ở hình thức kiến trúc mà còn ở vai trò trong đời sống cộng đồng.
 
-## Dáng nhà rông trong một nhà thờ Công giáo
+## Hình dáng nhà rông trong kiến trúc nhà thờ
 
-Mái cao dốc giúp nhận ra nhà thờ từ bên ngoài. Khi quan sát gần hơn, có thể so sánh dáng nhà rông với khung bê tông và các mảng tường đá, hai yếu tố tạo nên cách diễn giải riêng của công trình. Đây vẫn là nơi sinh hoạt giáo xứ, nên hỏi trước nếu muốn tham quan bên trong.
+Mái dốc cao tạo dáng gần với nhà rông, còn đá, gỗ và các mảng kính màu đem lại vẻ mộc mạc khác với những nhà thờ mang phong cách châu Âu ở trung tâm thành phố. Khi đứng bên ngoài, có thể quan sát tỷ lệ mái và cách công trình hòa vào sườn đồi; bên trong, cần giữ yên lặng và không làm ảnh hưởng đến giờ lễ.
 
-## Đá, bê tông và kính màu
+## Lưu ý khi tham quan
 
-Các vật liệu được để lộ giúp mặt đứng có vẻ mộc, trong khi kính màu đưa ánh sáng vào lòng nhà thờ. Dáng mái gợi nhà rông đặt công trình trong liên hệ với văn hóa Tây Nguyên. Khi quan sát, có thể đi từ hình khối lớn đến các chi tiết nhỏ ở tường và cột.
+Đây là nhà thờ đang hoạt động. Khung tham quan trên hồ sơ du lịch không thay thế lịch lễ, nên hãy kiểm tra thông báo tại chỗ trước khi vào. Ăn mặc kín đáo, tránh nói lớn và xin phép trước khi chụp ảnh giáo dân hoặc khu vực hành lễ.
 
 ## Nguồn tham khảo
 

@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # 100 Egg Mud Bath
 
-100 Egg Mud Bath is on the Nguyen Tat Thanh corridor and offers mineral-mud bathing. The ward's profile also describes picnic grounds, gardens and culture-themed buildings.
+100 Egg is a mud-bathing attraction south of Nha Trang, recognised by egg-shaped tubs and themed landscaping. Its main services include mud baths, mineral bathing and relaxation; the exact options depend on the ticket package.
 
-## Mud bathing and the landscaped grounds
+## Mud baths and facilities
 
-The designed Champa street uses brick and stone features.
+Visitors can choose communal bathing or private packages, subject to current operations. Read what a ticket includes for pools, tubs, towels and changing areas; not every facility is necessarily part of one package. Mud bathing may not suit certain health conditions, so ask staff if you have concerns.
 
-There are two distinct reasons to visit Tram Trung: mineral-mud packages and the landscaped outing areas. In the Cham-themed street, look at how brick and stone are used in the design. Check what the package includes and what to bring for bathing.
+## Themed grounds
 
-## Themed landscaping and bathing areas
+Egg-shaped tubs and decorative features give the site its identity. A walk can be combined with the bathing visit, but wet surfaces may be slippery. Children need adult supervision around pools and bathing areas.
 
-Tram Trung combines bathing services with landscaped walking areas. A group can therefore choose different levels of participation. Its Cham-themed structures are best understood as part of the attraction’s landscape design.
+## Confirming services
+
+The official site publishes ticket and facility details; prices, hours and packages can change. Check before travelling and ask about extra charges or usage limits.
 
 ## References
 

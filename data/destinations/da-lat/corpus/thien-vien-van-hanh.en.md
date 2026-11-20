@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Van Hanh Monastery
 
-Van Hanh Monastery at 39 Phu Dong Thien Vuong is a Buddhist site in Da Lat. Its tourism profile identifies an outdoor Shakyamuni Buddha statue as a prominent feature.
+Van Hanh Monastery stands on Phu Dong Thien Vuong Street, north of central Da Lat. Its most visible landmark is an outdoor statue of Shakyamuni Buddha, a large figure set within the grounds that can be seen from several nearby streets.
 
-## The Buddha statue and monastic life
+## The Buddha and the lotus gesture
 
-The outdoor statue of Shakyamuni is an easy landmark. Use visitor paths and keep voices down during religious activities. The address, 39 Phu Dong Thien Vuong, distinguishes Van Hanh from Truc Lam Monastery by Tuyen Lam Lake.
+The statue depicts the Buddha holding a lotus. In Zen Buddhist tradition, the gesture recalls the story of “picking up a flower and smiling,” a teaching conveyed without words. It is worth reading the work as a religious symbol within an active monastery, rather than simply as a backdrop for photographs.
 
-## The outdoor statue as a landmark
+## A place for practice
 
-The profile highlights the Shakyamuni statue as the monastery’s recognisable feature. From there, look at the arrangement of worship spaces and courtyards. For religious teachings and rituals, use the monastery’s own explanations and established Buddhist sources.
+The grounds also include a main hall and spaces used for Buddhist life. Courtyards, trees and worship buildings create a quieter atmosphere inside this urban neighbourhood. Visitors should remain on permitted paths, avoid interrupting services and ask before taking photographs during worship.
+
+## Visiting respectfully
+
+The local tourism profile lists visiting hours as 07:00–20:00 and suggests about an hour for a stop. Treat those details as a guide: religious schedules and public access can vary. Modest clothing, quiet voices and attention to posted instructions make the visit more comfortable for both visitors and worshippers.
 
 ## References
 

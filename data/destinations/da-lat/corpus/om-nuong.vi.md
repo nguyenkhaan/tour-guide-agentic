@@ -13,23 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # OM Nướng
 
-OM Nướng nằm ở số 28 Trần Hưng Đạo, trong dãy biệt thự cổ theo bài giới thiệu. Cơ sở phục vụ ăn uống và có không gian nướng ngoài trời.
+OM Nướng trên đường Trần Hưng Đạo được giới thiệu trong khu biệt thự cũ của Đà Lạt, với bữa nướng trong không gian sân vườn. Thời tiết và vị trí bàn có ảnh hưởng rõ đến trải nghiệm ngoài trời.
 
-## Một bàn nướng trong khu biệt thự
+## Bàn nướng trong khu biệt thự
 
-Phần mô tả ghi hai ca 11:00–13:00 và 16:30–23:30, khác ô giờ đầu trang.
+Các món nướng phù hợp gọi theo lượt và chia sẻ. Nếu muốn ngồi sân, hỏi trước về mái che và phương án khi mưa; nếu cần không gian yên tĩnh, hỏi khu vực nào phù hợp. Đừng mặc định mọi bàn có cùng tầm nhìn hoặc điều kiện.
 
-Bài giới thiệu đặt quán trong dãy biệt thự trên đường Trần Hưng Đạo và nêu chỗ nướng ngoài trời. Nếu muốn ngồi sân, cần hỏi phương án đổi bàn khi thời tiết xấu. Nên xác nhận ca phục vụ và giờ nhận khách cuối cùng khi hẹn ăn tối.
+## Giờ cần xác nhận
 
-## Hai ca theo phần giới thiệu của quán
-
-Phần mô tả trên cổng Lâm Đồng ghi hai ca 11:00–13:00 và 16:30–23:30. Ô giờ đầu trang ghi khung khác. Nếu hẹn vào đầu giờ chiều, nên xác nhận quán có nhận khách lúc đó và muốn ngồi sân hay trong nhà.
-
-## Bữa nướng trong cảnh quan biệt thự
-
-Vị trí trên đường Trần Hưng Đạo đặt OM trong tuyến có nhiều biệt thự của Đà Lạt. Không gian ăn ngoài trời khiến ánh sáng và thời tiết trở thành một phần của buổi ăn. Một bàn có mái che có thể phù hợp hơn khi trời mưa hoặc cả nhóm muốn ngồi lâu.
+Phần giới thiệu từng nêu hai ca 11:00–13:00 và 16:30–23:30, trong khi ô tóm tắt trên hồ sơ hiển thị khung khác. Gọi xác nhận giờ nhận khách và giờ bếp trước khi đi, nhất là khoảng giữa hai ca. Địa chỉ được ghi là 28 Trần Hưng Đạo.
 
 ## Nguồn tham khảo
 

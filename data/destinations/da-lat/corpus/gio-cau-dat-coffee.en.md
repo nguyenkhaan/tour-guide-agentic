@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Gio Cau Dat Coffee
 
-Gio Cau Dat Coffee is listed on National Route 20 near the entrance to the Cau Dat tea hills. The profile highlights local coffee and possible opportunities to observe roasting.
+Gio Cau Dat Coffee is a café stop in the Cau Dat area east of Da Lat. It offers a place to pause on a route through tea hills and the agricultural outskirts, making it better suited to a scenic outing than a quick coffee in the centre.
 
-## A café stop near the tea hills
+## Coffee on a Cau Dat outing
 
-The tourism listing places the café near the tea hill entrance, making it a possible stop for Cau Dat coffee before or after a visit. The listing also mentions bac xiu, a milky coffee, alongside soda and peach tea. Ask ahead if you want to see coffee roasting.
+The area is known for elevated landscapes and tea-growing slopes. A café stop can break up the drive, particularly for motorbike travellers. Menu items and views depend on the seating area; check what is currently served rather than assuming one fixed specialty.
 
-## Coffee during a Cau Dat outing
+## Getting there
 
-The location near the tea hills makes the café a possible stop in Cau Dat. Its tourism profile focuses on coffee associated with the growing area. The visit is an opportunity to compare milky drinks and black coffee from the available menu.
+Cau Dat is farther from central Da Lat than city attractions. Mist and rain can reduce visibility on the mountain road, so travel in daylight and allow time for the return. Use the local tourism profile to confirm the address and check current hours before setting out.
 
 ## References
 

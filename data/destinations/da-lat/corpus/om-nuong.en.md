@@ -13,23 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # OM Grill
 
-OM Grill is listed at 28 Tran Hung Dao within a row of old villas. The profile describes dining and an outdoor barbecue area.
+OM Grill on Tran Hung Dao Street is described among Da Lat’s older villas, serving grilled food in a garden setting. Weather and table location can shape an outdoor meal.
 
 ## Grilling in a villa setting
 
-Its description lists two service windows, 11:00–13:00 and 16:30–23:30, conflicting with the header.
+Grilled dishes work well when ordered in rounds and shared. Ask about covered seating and rain arrangements if you want the garden; for a quieter table, ask which area is suitable. Do not assume every seat has the same view or conditions.
 
-The listing places the restaurant among villas on Tran Hung Dao Street and describes outdoor grilling. Ask about an alternative table if rain affects outdoor seating. For dinner, confirm the evening hours and the last seating.
+## Confirm the schedule
 
-## Two service periods in the venue description
-
-The Lam Dong portal’s description gives two service periods, 11:00–13:00 and 16:30–23:30. Its hours field gives a different range. For an early afternoon visit, confirm whether the restaurant is serving and whether indoor or outdoor seating is available.
-
-## Grilling in a villa setting
-
-The Tran Hung Dao location places OM along one of Dalat’s villa streets. Outdoor dining makes light and weather part of the meal. Covered seating may suit rain or a group planning to stay longer.
+The venue description has listed two periods, 11:00–13:00 and 16:30–23:30, while the summary field differs. Call to confirm arrival and kitchen hours before visiting, especially between the stated periods. The address is listed as 28 Tran Hung Dao Street.
 
 ## References
 

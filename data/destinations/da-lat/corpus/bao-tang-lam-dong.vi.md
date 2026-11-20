@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bảo tàng Lâm Đồng
 
-Bảo tàng Lâm Đồng nằm trên đồi ở số 4 Hùng Vương, Đà Lạt. Các bộ sưu tập khảo cổ, trưng bày về cây cỏ và động vật, cùng những nhà sàn phục dựng kể nhiều câu chuyện về lịch sử và cư dân cao nguyên.
+Bảo tàng Lâm Đồng nằm trên đường Hùng Vương, trong khuôn viên có dinh thự lịch sử thường được gọi là Dinh Nguyễn Hữu Hào. Bảo tàng giúp kết nối lịch sử đô thị Đà Lạt với địa chất, khảo cổ và đời sống của các cộng đồng ở cao nguyên.
 
-## Cung Nam Phương và giờ tham quan
+## Từ cảnh quan tự nhiên đến lịch sử cư trú
 
-Bài Wikipedia ghi biệt thự trên đồi từng thuộc về Nguyễn Hữu Hào, thân phụ Hoàng hậu Nam Phương. Cung Nam Phương trong khuôn viên cho thấy một lát cắt về đời sống hoàng hậu. Trang liên hệ của bảo tàng ghi 07:30–17:30. Nếu muốn vào cung hoặc xem một bộ sưu tập cụ thể, hãy hỏi bảo tàng về giờ đón khách và vé của khu đó.
+Các chủ đề trưng bày gồm thiên nhiên Lâm Đồng, khảo cổ học, Đà Lạt xưa và nay, cùng văn hóa các cộng đồng Mạ, Cơ Ho và Chu Ru. Cách sắp xếp này cho phép khách đi từ môi trường tự nhiên đến dấu tích cư trú và biến đổi xã hội, thay vì chỉ xem bảo tàng như một bộ sưu tập hiện vật rời rạc.
 
-## Từ hiện vật khảo cổ đến nhà sàn
+## Dinh thự và khuôn viên
 
-Có thể bắt đầu ở phòng khảo cổ để xem hiện vật tìm thấy trên địa bàn tỉnh, rồi chuyển sang các bộ sưu tập về đời sống của cộng đồng Mạ, Cơho và Churu. Nhà sàn phục dựng cho thấy cách đồ dùng được đặt trong một không gian sinh hoạt, bổ sung góc nhìn cho những hiện vật được xem riêng trong tủ kính.
+Bản thân tòa nhà và khoảng sân cũng là một phần của trải nghiệm. Nên dành thời gian quan sát kiến trúc, rồi đọc chú giải hiện vật để hiểu bối cảnh. Không phải mọi trưng bày đều có cùng niên đại hoặc đại diện đầy đủ cho một cộng đồng; hãy đọc nhãn tại chỗ.
 
-## Thiên nhiên và cư dân Lâm Đồng
+## Thông tin tham quan
 
-Phần trưng bày thiên nhiên đặt lịch sử địa phương vào bối cảnh cao nguyên, trong khi hiện vật khảo cổ và đồ dùng sinh hoạt kể về con người. Có thể xem lần lượt hai phần để hiểu vì sao bảo tàng địa phương vừa giới thiệu môi trường sống, vừa lưu giữ ký ức của cư dân.
+Hồ sơ du lịch địa phương ghi giờ 07:30–16:30 và giá vé trong phạm vi của nguồn. Giờ ngày lễ hoặc thay đổi đột xuất có thể khác; xác nhận trước khi đi. Nếu đoàn cần thuyết minh, hỏi bảo tàng về lịch và dịch vụ hiện có.
 
 ## Nguồn tham khảo
 

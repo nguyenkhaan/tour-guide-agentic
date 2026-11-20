@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Vuon Yen Tea and Coffee
 
-Vuon Yen is a tea and coffee shop in a Mai Hac De alley near Domaine de Marie Church. The profile describes a hillside wooden-house setting with Japanese-inspired decoration.
+Vuon Yen is a tea and coffee venue presented through its garden setting, outdoor seating and relaxed décor. Its name signals a drinks stop; the visit is mainly about choosing a place to sit and spending time in the grounds.
 
-## A wooden house off Mai Hac De
+## A pause in the itinerary
 
-The hillside wooden house and Domaine de Marie church are distinct stops in the same area. Vuon Yen’s listing includes coffee and cocoa as well as peach tea and soda. When arranging a ride, give the café name and Mai Hac De Street to help locate the alley.
+Visitors can order tea or coffee and sit outdoors when the weather allows. Evening temperatures and rain can affect outdoor comfort, so a light layer is useful. Groups should ask which areas are available and what is being served that day.
 
-## A wooden house and hillside views
+## Before visiting
 
-The wooden house and Japanese-inspired decoration give Vuon Yen a recognisable theme. Its alley setting offers a different approach from cafés on main roads. Visitors interested in the view can allow a quiet break before continuing through the neighbourhood.
+The Lam Dong tourism portal has a venue profile and address. Menu, hours and operating conditions can change, so check the operator’s current channel close to your visit. Online photos do not guarantee that every area is open or arranged in the same way.
 
 ## References
 

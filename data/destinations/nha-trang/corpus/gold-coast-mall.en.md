@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Gold Coast Mall
 
-Gold Coast Mall is a shopping centre at 1 Tran Hung Dao. Its operator presents shopping, dining and entertainment services.
+Gold Coast Mall is a shopping complex in central Nha Trang, combining stores, dining and indoor services. It offers a convenient stop when you want to avoid the sun or shop near the city’s hotels and beach.
 
-## Shopping and meeting up
+## A modern retail space
 
-Gold Coast at 1 Tran Hung Dao gives visitors options for shopping, meals and entertainment. If a group splits up to shop, agree on a floor and a specific meeting point. Check the individual operator’s schedule for any ticketed activity.
+Tenants and services can change over time. If you are visiting for a particular shop, check the directory or operator’s website first. Shopping and dining can be combined, but individual restaurants or activity areas may keep separate hours.
 
-## Shopping across the floors
+## Visiting
 
-Wikivoyage describes Gold Coast as a shopping and entertainment complex with supermarket and leisure areas on different levels. This arrangement lets visitors combine errands and recreation. Use the on-site directory for the current tenant layout.
+The mall fits a flexible itinerary, especially when outdoor weather is uncomfortable. Keep receipts and check a shop’s return policy for purchases that may need to be exchanged. Traffic around the complex can be busy, so use marked crossings.
+
+## Current information
+
+The mall’s website is the best place to check its current directory and opening hours. There is no single admission ticket for all activities; costs depend on the shop, restaurant or service chosen.
 
 ## References
 

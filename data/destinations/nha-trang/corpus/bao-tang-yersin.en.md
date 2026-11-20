@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Alexandre Yersin Museum
 
-The Alexandre Yersin Museum is on Tran Phu Boulevard in the Pasteur Institute grounds. Letters, personal belongings and research equipment trace the life and work of the French-Swiss bacteriologist.
+The Alexandre Yersin Museum is within the grounds of Nha Trang’s Pasteur Institute. It preserves photographs, documents and research equipment connected with the scientist who lived and worked in Khanh Hoa for many years. Its compact scale keeps the visit focused on a person and his work rather than a large collection.
 
-## Research equipment and correspondence
+## Yersin and Nha Trang
 
-Wikipedia describes research equipment and letters with French captions accompanied by English and Vietnamese translations. Distinguish the tools of his work from documents about his personal life. The two groups help explain Yersin’s contributions to medicine and science while placing him in the context of Nha Trang.
+Alexandre Yersin (1863–1943) was a physician, bacteriologist and explorer. He spent decades in Nha Trang, pursuing medical and natural-science research. The displays help visitors picture scientific practice in the late nineteenth and early twentieth centuries.
 
-## Yersin and the history of science
+## Reading the objects in context
 
-In the Pasteur Institute grounds, research instruments and personal possessions tell two parts of the same story. Read the object labels to see what the tools were used for, then look through the material on Yersin’s life and work in Nha Trang. The museum is distinct from the institute’s working areas.
+The material is valuable for its direct link to the Pasteur Institute and local scientific history. Read labels to distinguish research instruments, archival photographs and personal items. Do not touch objects and follow the institution’s photography rules.
 
-## A life seen through objects
+## Visitor access
 
-Letters and research instruments make Yersin’s work more tangible than a short biography alone. Start with an object and read its label for context. The multilingual captions connect the collection to his scientific work.
+Because the museum is inside a research institute, opening hours and access may be limited. Confirm whether it is open, how to register and what security rules apply before arriving; do not enter research areas.
 
 ## References
 

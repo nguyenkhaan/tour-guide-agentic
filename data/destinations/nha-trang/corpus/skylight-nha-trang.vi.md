@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Skylight Nha Trang
 
-Skylight Nha Trang ở số 38 Trần Phú giới thiệu không gian ăn uống và giải trí trên cao. Website phân biệt Lá Kitchen với khu rooftop beach club.
+Skylight là tổ hợp ăn uống và giải trí trên cao, được biết đến với khu rooftop nhìn ra thành phố và vịnh Nha Trang. Nhà hàng, bar và các khu vực sự kiện có thể vận hành theo lịch riêng.
 
-## Ăn tối ở Lá Kitchen và ghé rooftop
+## Ăn tối và ngắm thành phố
 
-Website tách Lá Kitchen và rooftop beach club thành hai trải nghiệm. Chọn rõ nơi muốn đến khi đặt bàn hoặc tìm giờ mở cửa. Nếu muốn kết hợp cả hai, hỏi trước giá, điều kiện vào cửa và cách di chuyển giữa các khu.
+Lá Kitchen là một trong những lựa chọn ăn uống được giới thiệu trong tổ hợp; rooftop là trải nghiệm khác, phụ thuộc thời tiết và lịch hoạt động. Hãy xem menu, giờ nhận khách và điều kiện vào khu vực ngắm cảnh. Trang phục hoặc giới hạn độ tuổi có thể được áp dụng theo sự kiện.
 
-## Hai trải nghiệm trong cùng địa điểm
+## Kiểm tra vé và lịch
 
-Lá Kitchen và khu rooftop có chương trình, chỗ ngồi và cách đặt riêng. Người muốn ăn tối có thể tập trung vào phần nhà hàng, còn người muốn ghé club cần xem lịch của khu đó. Khi kết hợp cả hai, hãy xác nhận điều kiện vào và thời gian chuyển giữa các phần.
+Giá vào cửa, đồ uống và chương trình thay đổi theo ngày hoặc gói dịch vụ. Dùng website đặt chỗ hoặc trang chính thức để xác nhận giá, giờ diễn và tình trạng khu vực mở cửa. Không nên đến chỉ dựa vào bài viết cũ, nhất là nếu muốn xem một sự kiện cụ thể.
 
 ## Nguồn tham khảo
 

@@ -13,23 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Mai Tiệm Lẩu Nướng
 
-Mai Tiệm Lẩu Nướng ở số 79 An Sơn giới thiệu các món lẩu và nướng. Các tên lẩu được nguồn nêu gồm lẩu Mai, lẩu collagen, lẩu uyên ương và lẩu cá tầm.
+Mai Tiệm Lẩu Nướng ở khu An Sơn giới thiệu nhiều loại lẩu cùng món nướng, hướng đến bữa ăn nhóm. Các tên lẩu được nêu gồm lẩu Mai, collagen, uyên ương và cá tầm.
 
-## Chọn giữa các loại lẩu và món nướng
+## Chọn nồi và gọi món
 
-Tên món collagen là tên trên thực đơn, không phải một khẳng định về hiệu quả sức khỏe.
+Tên trên thực đơn giúp phân biệt lựa chọn, nhưng cần hỏi nhân viên về nước dùng và thành phần cụ thể. “Lẩu collagen” là tên món, không phải căn cứ khẳng định lợi ích sức khỏe. Có thể chọn một nồi làm món chính rồi thêm món nướng vừa đủ cho số người.
 
-Lẩu Mai, lẩu cá tầm và lẩu uyên ương là các tên quán dùng để giới thiệu lựa chọn của mình. Hỏi nước lẩu khác nhau thế nào, suất kèm những nguyên liệu gì và có thể gọi thêm món nướng hay không. Giờ phục vụ nên kiểm tra trực tiếp với cơ sở An Sơn.
+## Xác nhận giờ phục vụ
 
-## Trước khi đặt bàn ở An Sơn
-
-Lời giới thiệu của quán ghi mở từ 11:00 mỗi ngày, còn ô giờ trên hồ sơ ghi từ 08:00. Hỏi trực tiếp ca bếp nếu muốn dùng bữa sớm. Số 79 An Sơn là mốc để nhận diện địa chỉ của quán.
-
-## Nồi lẩu làm trung tâm bữa ăn
-
-Mai giới thiệu nhiều tên lẩu nên nhóm có thể chọn theo loại nước dùng và nguyên liệu mong muốn. Một nồi dùng chung thường đi cùng những phần nhúng bổ sung. Xem thành phần từng lựa chọn giúp tránh gọi những phần trùng nhau khi muốn thử thêm món nướng.
+Hồ sơ và phần mô tả của quán từng ghi khung giờ khác nhau. Gọi xác nhận giờ bếp, nhất là nếu dự định ăn trưa sớm; hỏi thêm khẩu phần, giá và thời gian chuẩn bị khi đặt bàn.
 
 ## Nguồn tham khảo
 

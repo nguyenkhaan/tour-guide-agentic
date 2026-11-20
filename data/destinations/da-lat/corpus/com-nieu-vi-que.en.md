@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Vi Que Claypot Rice Restaurant
 
-Vi Que Claypot Rice Restaurant at 35 Dinh Tien Hoang presents family-style Vietnamese meals. Its profile emphasises claypot rice and shared dining.
+Vi Que on Dinh Tien Hoang Street presents claypot rice in a family-style setting. Rice cooked in an earthen pot anchors the table, with diners adding savoury dishes, vegetables or soup to suit the group.
 
-## Ordering for the table
+## Building a shared meal
 
-Clay-pot rice is the centre of a meal presented in a family style. Groups can ask how many people one pot serves and order shared dishes around it. Check current prices before ordering, especially if the listing mentions a Tet promotion.
+Ask how many people a pot serves, then choose side dishes around the table’s preferences. Shared plates add variety while keeping claypot rice at the centre. A seasonal promotion should not be treated as the regular menu price; check the current menu when ordering.
 
-## Clay-pot rice and the family meal
+## Before visiting
 
-Vi Que’s presentation centres on the family table. Rice in a clay pot accompanies shared dishes, allowing the order to be adjusted to the group. This meal format is more useful for understanding the restaurant than a promotion tied to a particular holiday.
+The tourism profile lists 35 Dinh Tien Hoang Street. Confirm service hours, especially for lunch or dinner. Larger groups should reserve, and anyone with allergies or dietary needs should ask the restaurant directly about ingredients.
 
 ## References
 

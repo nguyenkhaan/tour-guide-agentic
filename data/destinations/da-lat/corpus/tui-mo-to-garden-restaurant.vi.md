@@ -13,23 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Túi Mơ To Garden Restaurant
 
-Túi Mơ To Garden Restaurant được nguồn mô tả là nhà hàng sân vườn phục vụ nướng và lẩu, có tầm nhìn về phố lên đèn. Phần giới thiệu nêu hẻm 31 Sào Nam.
+Túi Mơ To Garden Restaurant ở khu Sào Nam được giới thiệu với bữa ăn sân vườn, món nướng, lẩu và góc nhìn phố lên đèn. Tên quán gắn với một cụm điểm dịch vụ trên đồi, vì vậy cần tìm đúng nhà hàng khi tra bản đồ.
 
-## Bữa nướng và lẩu ở Sào Nam
+## Bữa ăn ngoài trời
 
-Giờ và cách ghi địa chỉ trong phần giới thiệu khác ô thông tin đầu trang.
+Nướng và lẩu phù hợp để chia sẻ trong nhóm. Thời tiết Đà Lạt có thể đổi nhanh; hỏi về bàn có mái che và phương án khi mưa. Nếu muốn ngắm thành phố, xác nhận bàn hướng nhìn còn trống thay vì cho rằng mọi vị trí đều giống nhau.
 
-Trong hồ sơ, sân vườn và tầm nhìn về phố lên đèn là hai nét nổi bật của nhà hàng. Nếu muốn ăn ngoài trời, hỏi chỗ có mái che hoặc phương án khi mưa. Dùng đầy đủ tên Garden Restaurant và xác nhận lối vào ở Sào Nam khi đặt bàn.
+## Địa chỉ và giờ cần đối chiếu
 
-## Tìm nhà hàng và xác nhận giờ bếp
-
-Phần giới thiệu của cổng du lịch ghi hẻm 31 Sào Nam và 10:00–21:30. Ô thông tin cùng trang lại ghi địa chỉ và khung giờ khác. Khi đặt bàn, nên xin vị trí để tìm đúng nhà hàng và hỏi bếp nhận món đến mấy giờ.
-
-## Không gian sân vườn khi phố lên đèn
-
-Tầm nhìn về phố lên đèn và bàn ăn sân vườn là phần được nhà hàng nhấn mạnh. Nướng và lẩu cho phép nhóm chia sẻ nhiều món trong một bữa. Khi chọn chỗ, nên cân nhắc cả hướng nhìn lẫn mái che để buổi ăn phù hợp thời tiết.
+Hồ sơ du lịch từng hiển thị địa chỉ và khung giờ khác nhau giữa phần mô tả và ô tóm tắt. Phần giới thiệu nêu hẻm 31 Sào Nam, 10:00–21:30; hãy gọi xác nhận lối vào và giờ nhận món cuối cùng trước khi đi. Nhóm đông nên đặt bàn và báo số người.
 
 ## Nguồn tham khảo
 

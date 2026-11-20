@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Vịt quay 69 — Bạch Đằng
 
-Vịt quay 69 được danh bạ đặt ở số 69 Bạch Đằng. Wikivoyage giới thiệu địa điểm với món vịt quay và mì.
+Vịt quay 69 trên đường Bạch Đằng là quán ăn nhỏ được các cẩm nang du lịch nhắc đến cùng nhóm món bình dân ở Nha Trang. Tên gọi gắn với địa chỉ số 69; thực đơn tập trung vào vịt quay và các món ăn kèm như mì hoặc cơm tùy ngày.
 
-## Vịt quay và các món mì
+## Vịt quay và món dùng kèm
 
-Địa chỉ 69 Bạch Đằng là mốc hữu ích vì tên trên biển có thể chỉ nêu món vịt quay. Wikivoyage còn nhắc đến mì ở quán. Hỏi giá theo tô, phần vịt hay lượng thịt khi gọi cho nhiều người.
+Vịt quay thường được gọi theo phần hoặc theo con, vì vậy hỏi trước khẩu phần, cách tính giá và món nào đang phục vụ. Nếu đi ít người, hỏi liệu có phần nhỏ để tránh gọi dư. Nước chấm, mì và món ăn kèm có thể thay đổi theo lựa chọn của quán.
 
-## Quán vịt theo địa chỉ phố
+## Một bữa ăn địa phương
 
-Tên Vịt quay 69 dùng số nhà như một dấu hiệu nhận diện. Vịt và mì có thể được gọi theo cách khác nhau tùy thực đơn hiện tại. Với nhóm, cần xem phần thịt riêng và tô mì có gì đi kèm trước khi chọn lượng dùng chung.
+Quán ăn bình dân phù hợp với bữa nhanh, nhưng giờ mở cửa và tình trạng hoạt động có thể thay đổi. Xác nhận đúng cơ sở trên Bạch Đằng và hỏi giá trước khi đặt món. Người dị ứng hoặc ăn kiêng cần báo rõ thành phần mong muốn.
 
 ## Nguồn tham khảo
 

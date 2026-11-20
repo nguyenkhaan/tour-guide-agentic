@@ -13,23 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Đường hầm Điêu khắc — Đường hầm Đất Sét
 
-Đường hầm Điêu khắc, còn gọi Làng đất sét hoặc Đường hầm Đất Sét, nằm trên đường Hoa Hồng trong khu hồ Tuyền Lâm. Nguồn giới thiệu các mô hình địa danh và quá trình hình thành Đà Lạt bằng điêu khắc.
+Đường hầm Điêu khắc nằm trong khu du lịch hồ Tuyền Lâm, phía nam Đà Lạt. Đây là một tuyến tham quan ngoài trời với các tác phẩm tạo hình bằng đất sét, dùng những hình ảnh quen thuộc để kể lại cảnh quan, kiến trúc và ký ức đô thị của thành phố.
 
-## Tìm những địa danh quen thuộc
+## Đi qua một câu chuyện bằng đất
 
-Dalat Diary gợi ý đi theo đường Hoa Hồng vào khu hồ Tuyền Lâm. Bài giới thiệu mô tả tuyến xem các cụm điêu khắc, với đoạn chuyển từ cảnh quan rừng sang các hình ảnh thành phố. Hồ Vô Cực trong khu là một điểm chụp ảnh riêng trên tuyến.
+Dọc lối đi là những mô hình từ thiên nhiên Tây Nguyên đến các công trình gắn với Đà Lạt. Thay vì xem từng tượng như một điểm chụp riêng, có thể lần theo trình tự để nhận ra chủ đề chuyển từ cảnh quan sang lịch sử đô thị. Nhiều chi tiết gợi lại công trình có thật; đây là cách diễn giải nghệ thuật của tác giả, không phải bản sao kiến trúc theo tỷ lệ khảo cổ.
 
-## Đọc lịch sử Đà Lạt qua mô hình
+## Hồ Vô Cực và không gian ngoài trời
 
-Vật liệu được nguồn mô tả là đất sét không nung.
+Hồ Vô Cực là một trong những điểm dừng được nhiều khách tìm đến để chụp ảnh. Vào giờ cao điểm có thể phải chờ, trong khi phần còn lại của tuyến đi bộ vẫn cần thời gian khám phá. Mặt đường ngoài trời có thể ướt hoặc trơn sau mưa; hãy đi theo lối quy định và không trèo lên tác phẩm.
 
-Các mô hình gợi lại những địa danh và giai đoạn hình thành thành phố. Có thể nhận diện công trình mình đã ghé trong chuyến đi rồi so sánh cách nghệ nhân giản lược đường nét của chúng trên đất sét. Hãy tra địa chỉ đường Hoa Hồng khi tìm đường đến khu này.
+## Kết hợp với hồ Tuyền Lâm
 
-## Mô hình đất sét kể chuyện thành phố
-
-Các hình tượng địa danh cho phép nhìn Đà Lạt ở một tỉ lệ khác. Công trình quen thuộc khi trở thành phù điêu hoặc mô hình sẽ nhấn vào những đường nét dễ nhận ra nhất. Có thể ghé sau khi đã xem một vài địa danh thật để tìm những chi tiết tương ứng.
+Vị trí này phù hợp với chuyến đi về phía hồ Tuyền Lâm, nhưng quãng đường giữa các điểm trong khu vực không nên xem là đi bộ liền mạch. Kiểm tra giờ và giá vé hiện hành từ đơn vị vận hành; dành thêm thời gian nếu muốn xem trọn tuyến thay vì chỉ ghé khu hồ chụp ảnh.
 
 ## Nguồn tham khảo
 

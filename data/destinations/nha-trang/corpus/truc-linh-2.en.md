@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Truc Linh 2 Restaurant
 
-Truc Linh 2 is a seafood restaurant in Nha Trang's Biet Thu area. The guide and venue page identify it as a dining establishment.
+Truc Linh 2 is a seafood restaurant on Biet Thu Street, an area with many eateries and accommodation services. Its profile lists seafood and Vietnamese dishes; what is available depends on supply and timing.
 
-## A seafood meal on Biet Thu
+## Choosing seafood and dishes
 
-Use the full Truc Linh 2 name and Biet Thu Street to find the correct venue. For a group seafood meal, ask which dishes are priced by portion or weight, and whether cooking charges are separate. That makes the choices easier to compare before ordering.
+If ordering seafood by weight, confirm the price, weight and cooking method before the kitchen prepares it. Options may include steaming, grilling or stir-frying, depending on the menu. A group can balance seafood with rice or vegetables.
 
-## Seafood in the Biet Thu area
+## Restaurant details
 
-The guide mentions Asian and European dishes at Truc Linh 2, with seafood prominent. A group can combine shared dishes with individual meals. For items priced by weight, confirm quantity and preparation before ordering.
+The listed address is 18 Biet Thu Street. Online menus, prices and hours may reflect different update dates, so confirm directly when booking. Ask about preparation charges or side dishes when ordering seafood by weight.
 
 ## References
 

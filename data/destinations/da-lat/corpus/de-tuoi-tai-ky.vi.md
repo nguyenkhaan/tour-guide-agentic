@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Dê tươi Tài Ký
 
-Tài Ký ở số 94A Hùng Vương giới thiệu thực đơn từ thịt dê. Nguồn nêu các cách chế biến như nướng, hấp tía tô, xào sa tế và lẩu dê.
+Tài Ký ở đường Hùng Vương giới thiệu các món từ thịt dê: hấp tía tô, nướng, xào sa tế và lẩu. Thực đơn xoay quanh một nguyên liệu nhưng tạo nhiều kiểu ăn, từ món đĩa đến nồi dùng chung.
 
-## Các cách chế biến thịt dê
+## Chọn cách chế biến
 
-Tài Ký giới thiệu thịt dê hấp tía tô, nướng, xào sa tế và lẩu. Hấp tía tô và xào sa tế là hai lựa chọn có gia vị khác nhau, còn lẩu thuận tiện khi gọi chung cho bàn. Hỏi giá theo đĩa hoặc nồi và độ cay trước khi gọi.
+Món hấp tía tô khác vị món xào sa tế; nướng và lẩu phù hợp với bữa ăn kéo dài hơn. Nhóm có thể chọn hai cách chế biến để chia sẻ, rồi hỏi món ăn kèm và độ cay. Khẩu phần và giá thay đổi theo món, nên xem menu hiện tại.
 
-## Thịt dê trong nhiều cách chế biến
+## Một bữa ăn nhóm
 
-Điểm chung của các món tại Tài Ký là nguyên liệu dê, còn hấp, nướng, xào và lẩu tạo những cảm nhận khác nhau. Khi đi nhóm, có thể chọn hai cách chế biến để chia sẻ thay vì nhiều phần cùng kiểu. Nước chấm và mức cay nên được tính cùng khi chọn món.
+Khách lần đầu thử thịt dê có thể hỏi nhân viên món nào phổ biến và phần ăn phù hợp bao nhiêu người. Bắt đầu với một món đĩa và một món dùng chung giúp dễ điều chỉnh. Cổng du lịch ghi địa chỉ 94A Hùng Vương; gọi trước nếu cần bàn cho nhóm đông.
 
 ## Nguồn tham khảo
 

@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Cơm niêu Vị Quê
 
-Cơm niêu Vị Quê ở số 35 Đinh Tiên Hoàng giới thiệu bữa cơm gia đình. Nội dung nguồn nhấn mạnh cơm niêu và không khí dùng bữa sum họp.
+Vị Quê trên đường Đinh Tiên Hoàng giới thiệu bữa cơm niêu theo không khí gia đình. Cơm nấu trong niêu đất làm phần nền để bàn ăn gọi thêm món mặn, rau hoặc canh theo số người.
 
-## Chọn món cho mâm cơm
+## Sắp xếp một mâm cơm
 
-Cơm niêu là phần trung tâm của bữa cơm gợi không khí gia đình. Nếu đi nhóm, có thể hỏi một niêu phù hợp bao nhiêu người và gọi món ăn kèm theo mâm. Hỏi giá hiện tại trước khi chọn phần, nhất là khi tham khảo một chương trình theo dịp Tết trong bài giới thiệu.
+Nếu đi nhóm, hỏi niêu cơm phù hợp bao nhiêu người rồi chọn các món ăn kèm theo khẩu vị chung. Gọi món dùng chung giúp bữa ăn đa dạng mà vẫn giữ cơm niêu làm trung tâm. Giá khuyến mãi theo dịp không nên xem là giá cố định; hãy kiểm tra menu tại thời điểm gọi.
 
-## Cơm niêu và bữa cơm gia đình
+## Trước khi đến
 
-Ý tưởng của Vị Quê gắn với mâm cơm sum họp. Cơm trong niêu được đặt cùng các món dùng chung, tạo cách ăn có thể điều chỉnh theo số người. Khi đọc giới thiệu về quán, nên chú ý mô hình bữa cơm này hơn những lời quảng bá theo một dịp lễ cụ thể.
+Hồ sơ du lịch ghi địa chỉ 35 Đinh Tiên Hoàng. Xác nhận giờ hoạt động trước chuyến đi, nhất là vào khung trưa hoặc tối. Nhóm đông nên đặt bàn; khách có dị ứng hoặc chế độ ăn riêng cần hỏi thành phần món trực tiếp với quán.
 
 ## Nguồn tham khảo
 

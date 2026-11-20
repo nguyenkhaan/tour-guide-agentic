@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thuong Nho Claypot Rice Restaurant
 
-Thuong Nho Claypot Rice Restaurant is listed at 6B Ho Tung Mau near Lam Vien Square. The profile describes a wooden-house setting, garden and koi pond.
+Thuong Nho is near Lam Vien Square, in a wooden house with a garden and koi pond described in its profile. The setting feels set back from the street despite the central location.
 
-## Clay-pot rice near the square
+## Claypot rice and shared dishes
 
-A wooden house, garden and koi pond distinguish the setting. The Ho Tung Mau location makes it possible to combine a rice meal with a visit to Lam Vien Square. For a larger group, ask about seating and portions for shared dishes.
+Rice cooked in an earthen pot is usually served with braised fish, vegetables and other savoury plates. Menus can change, so ask about portions and how shared dishes are served. The location makes it easy to pair a meal with a walk around the square or Xuan Huong Lake.
 
-## A wooden house, garden and rice meal
+## Before booking
 
-Thuong Nho’s profile describes a wooden house, greenery and a koi pond. These features give the meal a different setting from a street-front eatery. Near Lam Vien Square, it can be a meal stop before or after exploring the centre.
+The tourism profile lists 6B Ho Tung Mau Street. The wooden house, garden and koi pond are part of the dining setting, not a separate attraction. Confirm hours, the entrance and parking with the restaurant, especially for a group.
 
 ## References
 

@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Cơm niêu Thương Nhớ
 
-Cơm niêu Thương Nhớ nằm ở số 6B Hồ Tùng Mậu, gần quảng trường Lâm Viên. Nguồn mô tả không gian nhà gỗ, vườn cây và hồ cá koi.
+Cơm niêu Thương Nhớ gần quảng trường Lâm Viên, trong căn nhà gỗ có vườn cây và hồ cá koi theo phần giới thiệu. Không gian tạo cảm giác tách khỏi mặt phố dù quán ở khu trung tâm.
 
-## Cơm niêu bên khu quảng trường
+## Cơm niêu và món ăn kèm
 
-Nhà gỗ, vườn cây và hồ koi là những nét riêng của không gian quán. Vị trí ở Hồ Tùng Mậu thuận tiện cho người muốn kết hợp một bữa cơm với chuyến ghé quảng trường Lâm Viên. Nếu đi đông, hỏi bàn phù hợp và khẩu phần món dùng chung.
+Cơm nấu trong niêu đất thường dùng cùng cá kho, rau và món mặn theo mâm. Thực đơn có thể thay đổi; hỏi khẩu phần và cách tính món dùng chung trước khi gọi. Vị trí thuận tiện để kết hợp bữa ăn với chuyến dạo quảng trường hoặc hồ Xuân Hương.
 
-## Nhà gỗ, vườn cây và bữa cơm
+## Trước khi đặt bàn
 
-Hồ sơ giới thiệu Thương Nhớ qua không gian nhà gỗ, cây xanh và hồ koi. Các chi tiết này đặt bữa cơm trong một khung cảnh khác với quán ăn mặt phố. Gần quảng trường Lâm Viên, quán có thể là một điểm ăn riêng trước hoặc sau buổi dạo khu trung tâm.
+Hồ sơ du lịch ghi địa chỉ 6B Hồ Tùng Mậu. Nhà gỗ, vườn cây và hồ koi là nét của không gian ăn uống, không phải khu tham quan riêng. Xác nhận giờ mở cửa, lối vào và chỗ đỗ xe trực tiếp với nhà hàng, nhất là khi đi nhóm.
 
 ## Nguồn tham khảo
 

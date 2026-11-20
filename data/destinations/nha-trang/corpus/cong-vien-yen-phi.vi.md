@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Công viên Yến Phi
 
-Công viên Yến Phi là không gian công viên trong khu đô thị Nha Trang. Bản đồ công khai nhận diện địa điểm ở khu vực gần bảo tàng Yersin.
+Công viên Yến Phi là khoảng xanh trong khu đô thị Nha Trang, gần các điểm công cộng và cơ sở văn hóa ở phía bắc trung tâm. Công viên phù hợp để nghỉ chân hoặc đi bộ ngắn giữa lịch trình, hơn là một điểm tham quan cần dành nguyên buổi.
 
-## Một khoảng nghỉ gần Bảo tàng Yersin
+## Một khoảng nghỉ trong phố
 
-Bản đồ đặt công viên trong cùng khu vực với Bảo tàng Yersin. Có thể xem đây là một điểm dừng ngắn khi đi bộ qua khu phố, nhất là trước hoặc sau chuyến ghé bảo tàng. Chọn lối đi dựa trên biển chỉ dẫn và tình trạng tại chỗ.
+Không gian cây xanh và lối dạo mang lại chỗ ngồi nghỉ giữa khu phố đông. Có thể ghép chuyến đi với các điểm lân cận như khu bảo tàng, nhưng cần kiểm tra giờ hoạt động riêng của từng nơi. Công viên là không gian công cộng; hãy giữ vệ sinh, không gây ồn và nhường khu vực sinh hoạt cho cư dân.
 
-## Một điểm nghỉ trong khu phố
+## Ghé thăm
 
-Công viên Yến Phi được bản đồ nhận diện gần khu Bảo tàng Yersin. Có thể kết hợp một đoạn đi bộ qua công viên với chuyến xem bảo tàng, tùy lối vào thực tế. Đây cũng là cách nhìn khu phố ngoài những điểm tham quan có vé.
+Các dịch vụ và tình trạng tiện ích có thể thay đổi. Nếu đi cùng trẻ nhỏ, quan sát khu vui chơi và đường nội bộ; nếu đến buổi tối, chú ý ánh sáng và lối ra. Không có lịch tham quan hoặc vé vào cửa chung cần đặt trước.
 
 ## Nguồn tham khảo
 

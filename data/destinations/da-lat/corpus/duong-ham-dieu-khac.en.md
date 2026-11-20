@@ -13,23 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Clay Sculpture Tunnel
 
-The Clay Sculpture Tunnel, also called the Clay Village, is on Hoa Hong Road in the Tuyen Lam Lake area. Its sculptures depict landmarks and the development of Da Lat.
+The Clay Sculpture Tunnel is in the Tuyen Lam Lake tourist area south of Da Lat. Its outdoor route uses clay works to interpret familiar landscapes, architecture and memories of the city.
 
-## Looking for familiar landmarks
+## Following a story in clay
 
-Dalat Diary gives Hoa Hong Street in the Tuyen Lam Lake area as the approach. Its guide describes the sequence of sculptures, with a transition from woodland imagery to the city. Infinity Lake is a separate photography stop on the route.
+The sculptures move from Central Highlands scenery toward landmarks associated with Da Lat. Rather than treating every model as an isolated photo stop, follow the sequence to see how the theme shifts from landscape to urban history. Some works refer to real buildings, but they are artistic interpretations rather than archaeological scale replicas.
 
-## Reading Dalat’s history through models
+## Infinity Lake and the open-air route
 
-The source describes unfired clay as a construction material.
+Infinity Lake is one of the most photographed places on the site and can draw queues at busy times. The rest of the walking route also takes time to explore. Outdoor surfaces may be wet or slippery after rain, so stay on marked paths and do not climb on the sculptures.
 
-The models evoke landmarks and stages in Dalat’s development. Look for buildings you have visited and compare how their shapes are simplified in clay. Use Hoa Hong Street when locating the attraction.
+## Pairing it with Tuyen Lam Lake
 
-## Clay models telling the city’s story
-
-The landmark models show Dalat at another scale. In a relief or model, a familiar building is reduced to its most recognisable lines. Visiting after seeing some of the actual landmarks makes it easier to identify corresponding details.
+The attraction works well as part of a trip toward Tuyen Lam Lake, although the distances between stops in the area are not necessarily walkable. Check the operator’s current opening and ticket information, and allow enough time for the full route if you want more than a brief stop at the lake installation.
 
 ## References
 

@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Quán Mịn — Bún cá
 
-Quán Mịn ở số 170 Bạch Đằng, Nha Trang, phục vụ bún cá. Địa chỉ này xuất hiện trên trang liên hệ của quán và trong bài viết về cô Ba, người đứng bếp từ những ngày đầu.
+Quán Mịn là địa chỉ bún cá gia đình ở Nha Trang, được báo chí địa phương nhắc đến qua câu chuyện quán duy trì nhiều năm. Món chính là bún cá, một lựa chọn gắn với ẩm thực ven biển và các loại cá, chả cá trong nước dùng.
 
-## Câu chuyện của cô Ba
+## Tô bún cá
 
-Bài Ngôi Sao kể rằng cô Ba bắt đầu bán bún cá sau khi một người hàng xóm ăn thử và khuyến khích mở quán. Bài cũng mô tả bún cá kiểu Nha Trang với sợi bún nhỏ, cá dầm, chả cá hấp hoặc chiên và đôi khi có sứa. Khi gọi ở quán, có thể hỏi cách phối hợp các phần này theo khẩu vị.
+Tùy phần gọi, tô có thể kết hợp cá dầm, chả cá và sứa. Nước dùng trong, vị ngọt từ cá và gia vị tạo nên nền món ăn; thành phần cụ thể thay đổi theo menu. Hỏi quán loại topping đang có và báo trước nếu dị ứng hải sản.
 
-## Bún cá dầm, chả cá và sứa
+## Câu chuyện quán
 
-Quán Mịn có các lựa chọn bún cá dầm, chả cá hoặc sứa trong hồ sơ ExoTrails. Có thể hỏi từng tô có topping gì, hoặc thử bánh canh bột gạo để so sánh sợi. Khi hẹn nhau, dùng địa chỉ 170 Bạch Đằng và xem biển quán ở lối vào.
+Bài viết về Quán Mịn ghi nhận sự gắn bó của chủ quán với món ăn và khách quen. Đây là bối cảnh thú vị khi ghé, nhưng thông tin về thời gian hoạt động hoặc câu chuyện cá nhân cần gắn với bài báo đã dẫn, không dùng để suy ra giờ bán hiện tại.
 
-## Bún cá và câu chuyện mở quán
+## Trước khi ghé
 
-Câu chuyện của cô Ba đặt món bún trong đời sống khu phố Bạch Đằng. Một lời khen của người hàng xóm được kể như cơ duyên mở bán. Khi ăn, có thể nhận ra các thành phần cá dầm, chả cá và sứa mà bài báo mô tả rồi chọn cách phối hợp theo sở thích.
+Kiểm tra địa chỉ và giờ hoạt động qua kênh của quán; giờ bán món nước có thể tập trung vào một số buổi trong ngày. Đến sớm nếu muốn ăn sáng và hỏi trước món đã hết hay chưa.
 
 ## Nguồn tham khảo
 

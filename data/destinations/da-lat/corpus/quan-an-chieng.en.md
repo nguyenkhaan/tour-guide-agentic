@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chieng Restaurant
 
-Chieng is introduced by the tourism portal as a restaurant serving Central Highlands flavours in Da Lat. Its profile describes Central Highlands hotpot and grilled dishes and lists the address as 232 Phu Dong Thien Vuong.
+Chieng Restaurant on Phu Dong Thien Vuong Street presents hotpot and grilled food with a Central Highlands theme. Its name and décor create a regional identity, but it is a dining venue rather than a cultural performance space.
 
-## Hot pot and grilling at Chieng
+## Hotpot and grilling for the table
 
-The name and menu frame the meal around a Central Highlands theme. Groups interested in both hot pot and grilling can ask which dishes are meant for sharing and which are ordered separately. The listing identifies the restaurant at 232 Phu Dong Thien Vuong.
+Hotpot is shared, while grilled dishes can be ordered by portion. For a group, ask about the broth, included ingredients and serving size before adding more dishes. Vegetarian diners and anyone with allergies or spice restrictions should confirm ingredients directly with staff.
 
-## Address and service hours
+## Confirming hours and address
 
-The tourism listing places the restaurant at 232 Phu Dong Thien Vuong and mentions parking. Its description gives 10:00–22:30, while the hours field shows a different schedule. Confirm kitchen hours and parking when booking for a group.
-
-## A meal with a Central Highlands theme
-
-Chieng uses a Central Highlands theme to introduce hot pot and grilled food. Grilling and a shared pot give a meal different rhythms. A group can choose one as the centre of the meal and add dishes as needed.
+The tourism profile lists 232 Phu Dong Thien Vuong Street. Its hours differ between the description and summary fields, so call to confirm kitchen service before travelling. Ask about parking if arriving by car.
 
 ## References
 

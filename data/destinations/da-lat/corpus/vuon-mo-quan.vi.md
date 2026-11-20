@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Vườn Mơ Quán
 
-Vườn Mơ Quán ở số 13/6 Nhà Chung giới thiệu thực đơn gồm các món gà, bò, lẩu và nướng. Không gian đèn lồng và sân vườn là đặc điểm được bài nguồn nhắc đến.
+Vườn Mơ Quán ở Nhà Chung được giới thiệu với không gian sân vườn, đèn lồng và thực đơn gà, bò, lẩu, nướng. Cách bố trí hợp với nhóm muốn ngồi lâu và gọi món dùng chung.
 
-## Bữa ăn sân vườn ở Nhà Chung
+## Món được quán giới thiệu
 
-Đèn lồng là chi tiết dễ nhận ra trong không gian sân vườn của quán. Hồ sơ nêu món gà, bò, lẩu và nướng, thuận tiện để chọn món dùng chung theo nhóm. Khi hẹn nhau, ghi rõ số 13/6 Nhà Chung và hỏi giờ phục vụ hiện tại.
+Nguồn nêu gà xông hơi trong lu đất, bò tảng sốt trứng muối và lẩu ốc bắp bò. Đây là gợi ý của nhà hàng, không bảo đảm món nào cũng có mỗi ngày. Hỏi khẩu phần, thời gian chuẩn bị và thành phần sốt, nhất là khi có người dị ứng.
 
-## Gà xông hơi lu đất và các món dùng chung
+## Một buổi tối ở Nhà Chung
 
-Cổng du lịch giới thiệu gà xông hơi trong lu đất, bò tảng sốt trứng muối và các món lẩu như lẩu ốc bắp bò. Có thể bắt đầu bằng món gà nếu muốn thử cách chế biến được quán nhấn mạnh, rồi chọn lẩu hoặc món nướng tùy số người. Hỏi bếp thời gian chuẩn bị nếu ghé khi có lịch hẹn sát giờ.
-
-## Món dùng chung trong sân vườn đèn lồng
-
-Vườn Mơ kết hợp không gian đèn lồng với thực đơn nhiều nhóm món. Các lựa chọn gà, bò, lẩu và nướng cho phép tổ chức bữa ăn theo nhóm. Nên chọn một hoặc hai món trọng tâm trước, rồi cân nhắc thêm theo số người và thời gian bếp chuẩn bị.
+Đèn lồng tạo không khí riêng vào buổi tối; bàn ngoài trời phụ thuộc thời tiết. Hồ sơ du lịch ghi địa chỉ 13/6 Nhà Chung. Nhóm đông nên đặt bàn và hỏi lối vào chính xác; giờ và giá cần xác nhận theo thực đơn hiện tại.
 
 ## Nguồn tham khảo
 

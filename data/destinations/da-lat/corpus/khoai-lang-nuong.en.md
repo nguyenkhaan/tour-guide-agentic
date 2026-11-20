@@ -13,19 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Khoai Lang Nuong at 70 Pasteur
 
-Khoai Lang Nuong at 70 Pasteur presents dishes combining sweet potato with other ingredients. The profile mentions sturgeon, young beef and grilled dishes.
+Khoai Lang Nuong is a restaurant on Pasteur Street. Its name points to grilled sweet potato, while its profile also lists sturgeon, young beef and other grilled dishes. Sources give both number 70 and 70/2, so confirm the entrance before arriving.
 
-The restaurant gives 70/2 as the address of its Pasteur branch, while the tourism listing gives 70. Use the restaurant name and full address when arranging transport.
+## Grilled dishes for a group
 
-## Grilled dishes at 70 Pasteur
+If ordering sturgeon or young beef, ask how portions are priced and what comes with them; sweet potato may be a separate item depending on the menu. Do not infer prices from the restaurant’s name or an older article. Book ahead for a large party or a particular seating need.
 
-The name evokes roasted sweet potatoes, and the listing also mentions sturgeon, young beef and grilled dishes. Ask about dishes for sharing and any sweet-potato preparations available. Use the street number on Pasteur to identify the restaurant.
+## Finding the branch
 
-## A restaurant name associated with sweet potato
-
-Sweet potato is the memorable element of the name, while the profile also mentions sturgeon, beef and grilled food. A group can choose among several shared options. Check how main dishes, extras and sweet-potato accompaniments are portioned.
+Use the full venue name and verify the Pasteur location, kitchen hours and parking. Guests with allergies or dietary restrictions should ask about sauces and marinades.
 
 ## References
 

@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Dapa Hill
 
-Dapa Hill is a leisure attraction in the Ta Nung area. Its tourism profile highlights the Air Slide dry-tubing activity.
+Dapa Hill lies in the Ta Nung area, where a trip from central Da Lat gradually gives way to hills and garden scenery. Its signature attraction is the dry-tube Air Slide; the grounds also function as an outdoor leisure and photography stop.
 
-## Dry tubing in Ta Nung
+## The slide and open-air setting
 
-The profile identifies the attraction but its free-price field does not establish package coverage.
+Riders descend a prepared slope on an inflatable tube. Whether the activity is available depends on weather, operations and the safety rules in force that day. Visitors who are accompanying children or prefer not to ride can spend time in other parts of the grounds, but should confirm which activities are open before buying a ticket.
 
-Air Slide is a tubing attraction on a dry slope. If travelling with children, confirm any minimum age or height, adult supervision rules and which activities the ticket includes. Ask whether accompanying visitors who will not ride need a separate ticket.
+## An outing along the Ta Nung route
 
-## Choosing activities for the group
+Because it is outside the centre, Dapa Hill works best as part of a western Da Lat itinerary. The mountain road requires attention, especially in rain or mist when visibility can fall. Allow time for the drive as well as the visit itself.
 
-Dry tubing is the activity highlighted in Dapa Hill’s profile. Families may include both riders and companions who prefer sightseeing. Deciding in advance helps leave time for the main attraction and breaks between activities.
+## Before setting out
+
+The local tourism profile lists hours as 07:00–18:00, but operating schedules and ticket details can change. Check the venue’s current information before travelling, wear shoes with a good grip and follow staff instructions around the ride.
 
 ## References
 

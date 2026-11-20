@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Vườn Yên — Trà & Cà phê
 
-Vườn Yên được giới thiệu là quán trà, cà phê trong hẻm Mai Hắc Đế, gần nhà thờ Domaine de Marie. Không gian nhà gỗ trên sườn đồi có phong cách trang trí gợi Nhật Bản.
+Vườn Yên là quán trà và cà phê được giới thiệu qua không gian vườn, các góc ngồi ngoài trời và cách bài trí gợi cảm giác thư thả. Tên quán cho thấy đây là điểm dừng đồ uống; trải nghiệm chủ yếu nằm ở việc chọn chỗ ngồi và dành thời gian trong khuôn viên.
 
-## Nhà gỗ trong hẻm Mai Hắc Đế
+## Một khoảng nghỉ giữa lịch trình
 
-Nhà gỗ trên sườn đồi và nơi thờ tự Domaine de Marie là hai điểm có thể tìm hiểu trong cùng khu vực. Ở Vườn Yên, menu giới thiệu từ cà phê, ca cao đến trà đào và soda. Nên dùng tên quán kèm đường Mai Hắc Đế khi đặt xe để tìm đúng lối vào hẻm.
+Khách có thể chọn trà hoặc cà phê rồi ngồi ở khu vườn nếu thời tiết thuận lợi. Không gian ngoài trời phụ thuộc mưa và nhiệt độ, nên áo khoác nhẹ có ích vào buổi tối. Nếu đi nhóm, hỏi trước về khu vực còn chỗ và các món đang phục vụ.
 
-## Nhà gỗ và khoảng nhìn từ sườn đồi
+## Trước khi ghé
 
-Không gian nhà gỗ với cách bài trí gợi Nhật Bản tạo một chủ đề dễ nhận ra ở Vườn Yên. Quán nằm trong khu hẻm nên cảm giác tiếp cận khác với những quán sát mặt đường lớn. Người thích ngắm cảnh có thể dành một khoảng ngồi yên trước khi tiếp tục đi trong khu phố.
+Cổng du lịch Lâm Đồng có hồ sơ giới thiệu và địa chỉ của quán. Menu, giờ mở cửa và tình trạng hoạt động có thể cập nhật theo ngày; hãy kiểm tra kênh chính thức gần thời điểm đi. Không nên coi ảnh trang trí trên mạng là bảo đảm mọi khu vực đều mở hoặc còn nguyên cách bài trí.
 
 ## Nguồn tham khảo
 

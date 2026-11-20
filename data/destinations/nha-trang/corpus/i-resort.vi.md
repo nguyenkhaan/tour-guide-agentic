@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # I-Resort — Suối khoáng nóng
 
-I-Resort là cơ sở tắm khoáng, tắm bùn ở khu Xuân Ngọc. Hồ sơ giới thiệu không gian mái lá, vườn và hồ nước gợi cảnh quan nông thôn Việt Nam.
+I-Resort là khu nghỉ dưỡng tắm bùn và khoáng nóng ở phía bắc Nha Trang. Kiến trúc kết hợp vật liệu và hình thức gợi làng quê Việt Nam với các khu hồ, nhà hàng và dịch vụ chăm sóc sức khỏe.
 
-## Nguồn khoáng và khu hồ
+## Tắm bùn, khoáng và hồ bơi
 
-Wikivoyage liệt kê bồn bùn, bồn khoáng, hồ và thác trong phần giới thiệu I-Resort. Trang của cơ sở giúp phân biệt những trải nghiệm khác nhau trong khu. Người đi cùng nhưng không tắm bùn có thể hỏi lựa chọn chỉ dùng hồ hoặc phần dịch vụ riêng.
+Khách có thể lựa chọn nhiều gói tắm khác nhau; vé quyết định khu vực và tiện ích được sử dụng. Đọc rõ nội dung gói trước khi mua, bao gồm khăn, đồ bơi, tủ gửi đồ và thời lượng nếu được nêu. Nước nóng và tắm bùn không phù hợp với mọi người; hỏi nhân viên hoặc chuyên gia y tế nếu có tình trạng sức khỏe cần lưu ý.
 
-## Chọn gói tắm ở Xuân Ngọc
+## Không gian nghỉ dưỡng
 
-Mái lá, vườn và hồ nước tạo bối cảnh để di chuyển giữa các khu dịch vụ. Trước khi chọn gói, hỏi bồn phục vụ riêng hay chung, phần khoáng nào được sử dụng và có lối vào phù hợp với người đi cùng không. Các lựa chọn nên được so sánh theo quyền lợi cụ thể.
+Cây xanh và các hồ ngoài trời tạo không gian thư giãn tách khỏi nhịp phố. Có thể dành nửa ngày cho hoạt động tắm và ăn uống; cuối tuần có thể đông hơn. Tuân thủ hướng dẫn tại hồ và không chạy trên nền gạch ướt.
 
-## Một buổi nghỉ với khoáng và nước
+## Lên kế hoạch
 
-I-Resort được giới thiệu qua nhiều hình thức sử dụng nước và bùn khoáng. Chọn trải nghiệm theo nhu cầu của nhóm, rồi dành thời gian nghỉ giữa các khu. Người muốn tham gia cùng trẻ hoặc người lớn tuổi cần xem điều kiện của dịch vụ đã chọn trước khi vào.
+Website chính thức có thông tin giới thiệu, dịch vụ và đặt vé. Kiểm tra gói, giờ và giá hiện hành; không suy ra giá tổng thể từ một dịch vụ riêng lẻ.
 
 ## Nguồn tham khảo
 

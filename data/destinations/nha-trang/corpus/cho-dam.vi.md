@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chợ Đầm
 
-Chợ Đầm ở khu Bến Chợ là điểm mua bán hàng hóa, đặc sản và thực phẩm tại Nha Trang. Nguồn của phường giới thiệu hàng khô, hải sản, đồ lưu niệm và món ăn địa phương.
+Chợ Đầm là một trong những chợ lớn và dễ nhận diện của Nha Trang. Công trình mái vòm hiện nay gắn với quá trình quy hoạch chợ mới thay cho khu chợ cũ bên vùng đầm nước, tên gọi vẫn lưu lại dấu tích địa hình trong lịch sử đô thị.
 
-## Đầm nước trong lịch sử tên chợ
+## Kiến trúc chợ tròn
 
-Tên Chợ Đầm giữ ký ức về đầm nước từng thông ra cửa sông. Wikipedia ghi chợ cũ có từ khoảng năm 1908. Các phương án làm chợ tròn xuất hiện trong thập niên 1960, trước khi vụ cháy năm 1968 thúc đẩy việc xây dựng lại. Công việc san lấp bắt đầu năm 1969. Vì vậy, tìm hiểu kiến trúc chợ cũng là tìm hiểu cách mặt nước trở thành một phần đô thị.
+Mặt bằng và mái chợ tạo hình khối tròn nổi bật giữa khu phố. Bên trong là các dãy hàng thực phẩm, đồ khô, quà lưu niệm và hàng tiêu dùng; lựa chọn và cách bày bán thay đổi theo thời gian. Khách nên hỏi giá trước khi mua và phân biệt giá lẻ với giá theo số lượng.
 
-## Chợ đang hoạt động và công trình chợ tròn
+## Chợ sinh hoạt và chợ du lịch
 
-Có thể ghé Chợ Đầm để tìm hàng khô, đặc sản hoặc quà lưu niệm. Nếu quan tâm kiến trúc, hỏi riêng vị trí công trình chợ tròn được nhắc trong tư liệu. Dành thời gian so sánh giá theo cân, gói hoặc món giữa các quầy trước khi mua.
+Chợ Đầm vừa phục vụ cư dân vừa đón khách. Buổi sáng thường nhộn nhịp với hàng hóa tươi; khu quà lưu niệm có thể đông vào giờ khách đoàn. Giữ lối đi thông thoáng, cẩn thận tư trang và xin phép trước khi chụp người bán.
 
-## Chợ và ký ức đô thị
+## Ghé thăm
 
-Lịch sử san lấp đầm để xây chợ làm Chợ Đầm thành câu chuyện về sự thay đổi của Nha Trang. Chuyến ghé có thể gồm xem khu buôn bán và tìm hiểu công trình tròn trong tư liệu. Những việc ấy bổ sung cho nhau nhưng cần xác nhận phần kiến trúc nào được tiếp cận hiện nay.
+Giờ hoạt động của từng quầy không giống nhau, còn chợ tổng thể có thể đổi lịch dịp lễ. Kiểm tra thông tin hiện hành và mang tiền mặt mệnh giá nhỏ. Nếu mua hải sản hoặc đặc sản khô, hỏi cách đóng gói và vận chuyển.
 
 ## Nguồn tham khảo
 

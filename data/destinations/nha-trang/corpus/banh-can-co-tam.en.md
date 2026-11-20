@@ -13,23 +13,25 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Co Tam Banh Can and Banh Xeo
 
-Co Tam Banh Can and Banh Xeo is listed at 98 Cu Huan. The profile mentions egg, meat, shrimp and squid fillings with vegetables and shredded mango.
+Co Tam is a local Nha Trang eatery known for banh can and banh xeo. Both use rice batter, but banh can is cooked in small moulds while banh xeo is a larger filled pancake.
 
-## Fillings and serving sizes
+## Banh can fresh from the mould
 
-Co Tam’s listing mentions egg, meat, shrimp and squid fillings, with greens and shredded mango. Check how many pieces come in each order, as banh can and banh xeo have different serving units. If you need to avoid seafood, ask about shared pans, utensils and dipping sauces.
+Banh can is cooked in batches and may be topped with egg or seafood. The outside becomes lightly crisp while the inside stays soft; eating it soon after it leaves the mould preserves the texture. Banh xeo is wrapped with herbs and rice paper, adding a different rhythm to the meal.
 
-## Planning a visit
+## Sauces and portions
 
-ExoTrails lists VND 30,000–60,000 for four pairs of banh can and VND 60,000 for three banh xeo. These are distinct serving units.
+The restaurant may serve fish sauce, fermented fish sauce or a house dip with each dish. Ask about piece count, fillings and price before ordering, as toppings affect portion cost. Anyone allergic to shrimp or squid should confirm ingredients with staff.
 
-## Greens and shredded mango beside the pancakes
+## When to go
 
-Co Tam’s listed fillings come with greens and shredded mango. The accompaniments add flavour and texture to the hot pancakes. Sharing one order of each dish lets a group try both before deciding what to add.
+Local restaurants can be busy at meal times, and food made to order may take time. Check the address and hours close to your visit, especially when using older listings.
 
 ## References
 
 - <https://exotrails.com/routes/banh-can-banh-xeo-co-tam>
 - <https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220623222228753.htm>
+- <https://govietnam.travel/en/food/banh-can-nha-trang/>
