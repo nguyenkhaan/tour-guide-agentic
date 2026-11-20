@@ -14,8 +14,8 @@ from src.agentic.tools.get_travel_time.contract import TravelTimeRequest
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
-from src.api.routes.destinations import get_destination_registry
 from src.app import app
+from src.modules.guide.destination_router import get_destination_registry
 from src.services.destination_registry import DestinationRegistry
 
 

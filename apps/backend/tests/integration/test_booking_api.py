@@ -64,9 +64,9 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
     ) -> Any:
         from datetime import date
 
-        from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-        from src.api.dtos.trip_state import TripState
         from src.modules.trip.trip_service import TripService
+        from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+        from src.shared.trip_state_dto import TripState
 
         assert self.test_sessionmaker is not None
         async with self.test_sessionmaker() as session:
@@ -354,8 +354,8 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         )
 
     async def _stored_state(self, user_id: str, trip_id: uuid.UUID):
-        from src.api.dtos.trip_state import TripState
         from src.modules.trip.trip_service import TripService
+        from src.shared.trip_state_dto import TripState
 
         assert self.test_sessionmaker is not None
         async with self.test_sessionmaker() as session:

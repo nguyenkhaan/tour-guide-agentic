@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
-import { HomeScreen, selectPriorityTrip } from "../src/features/trip/HomeScreen";
+import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
 
 const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn() };
 jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, identity: null }) }));

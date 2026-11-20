@@ -6,8 +6,8 @@ from typing import Annotated, Generic, Protocol, TypeVar
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.trip_profile import (
+from src.shared.destination_dto import DestinationId
+from src.shared.trip_profile_dto import (
     BudgetVnd,
     ClarificationQuestion,
     InterestCategory,

@@ -44,25 +44,25 @@ from src.agentic.workflows.intake.graph import IntakeAgent
 from src.agentic.workflows.intake.nodes.extract_profile import MAX_SCHEMA_REPAIRS
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.agent_session import (
-    AgentSessionResponse,
-    CreateAgentSessionRequest,
-    UpdateAgentSessionRequest,
-)
-from src.api.dtos.auth import (
+from src.app import app
+from src.core.migrations import discover_migrations
+from src.models.agent_sessions import AgentSessionModel
+from src.models.user_profiles import UserProfileModel
+from src.modules.auth.auth_dto import (
     AuthTokenResponse,
     LoginRequest,
     LogoutRequest,
     RefreshTokenRequest,
     RegisterRequest,
 )
-from src.api.dtos.message import CreateMessageRequest, MessageResponse
-from src.app import app
-from src.core.migrations import discover_migrations
-from src.models.agent_sessions import AgentSessionModel
-from src.models.user_profiles import UserProfileModel
 from src.modules.auth.auth_service import _hash_password, _verify_password
+from src.modules.conversation.agent_session_dto import (
+    AgentSessionResponse,
+    CreateAgentSessionRequest,
+    UpdateAgentSessionRequest,
+)
 from src.modules.conversation.conversation_service import ConversationService
+from src.modules.conversation.message_dto import CreateMessageRequest, MessageResponse
 from src.modules.profile.profile_dto import UpdateUserProfileRequest, UserProfileResponse
 from src.modules.profile.profile_service import ProfileService
 from src.services.destination_registry import DestinationRegistry

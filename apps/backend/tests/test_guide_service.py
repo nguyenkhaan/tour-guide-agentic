@@ -4,13 +4,13 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from langchain_core.documents import Document
 
-from src.api.dtos.destination import (
+from src.modules.guide.guide_service import GuideService
+from src.services.rag_corpus import CorpusResult
+from src.shared.destination_dto import (
     DestinationPoiImageSummary,
     DestinationPoiSource,
     DestinationPoiSummary,
 )
-from src.modules.guide.guide_service import GuideService
-from src.services.rag_corpus import CorpusResult
 
 
 class _FakeRegistry:

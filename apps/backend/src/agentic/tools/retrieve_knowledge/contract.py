@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import Field, HttpUrl, StringConstraints
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import DestinationId
+from src.shared.destination_dto import DestinationId
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 PoiId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$")]

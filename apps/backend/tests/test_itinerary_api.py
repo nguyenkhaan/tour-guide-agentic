@@ -14,16 +14,16 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.agentic.workflows.intake.nodes.validate_profile import build_trip_profile
 from src.agentic.workflows.planning.contract import PlanningResult
-from src.api.dtos.itinerary import (
+from src.app import app
+from src.modules.trip.trip_dependency import get_trip_planning_service
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.shared.itinerary_dto import (
     CreateItineraryRequest,
     ItineraryDTO,
     ValidationResult,
     ValidationSummary,
 )
-from src.api.dtos.trip_profile import TripProfile
-from src.app import app
-from src.modules.trip.trip_dependency import get_trip_planning_service
-from src.modules.trip.trip_planning_service import TripPlanningService
+from src.shared.trip_profile_dto import TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
@@ -440,7 +440,7 @@ class ItineraryProgressEventAndDtoExportsTests(unittest.TestCase):
     def test_itinerary_progress_event_contract(self) -> None:
         from pydantic import ValidationError
 
-        from src.api.dtos.itinerary import (
+        from src.shared.itinerary_dto import (
             ItineraryProgressEvent,
             SlotDTO,
             SlotResponse,

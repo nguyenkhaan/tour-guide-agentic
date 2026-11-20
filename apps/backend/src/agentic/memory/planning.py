@@ -11,9 +11,9 @@ from uuid import UUID
 from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.itinerary import ItineraryDTO, PlannerMemoryContext, ValidationResult, Violation
-from src.api.dtos.trip_profile import TripPace, TripProfile
 from src.services.itinerary_validator import PACE_MAX_ACTIVITY_MINUTES, PACE_MAX_WALKING_METERS
+from src.shared.itinerary_dto import ItineraryDTO, PlannerMemoryContext, ValidationResult, Violation
+from src.shared.trip_profile_dto import TripPace, TripProfile
 
 
 def _token(value: object) -> str:

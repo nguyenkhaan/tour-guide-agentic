@@ -4,13 +4,13 @@ from typing import Literal
 
 from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.workflows.planning.nodes.enrich_slots import _cost
-from src.api.dtos.destination import (
+from src.services.poi_pricing import quote_ticket_price
+from src.shared.destination_dto import (
     DestinationPoiSource,
     DestinationPoiSummary,
     DestinationTicketPriceRule,
 )
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.services.poi_pricing import quote_ticket_price
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 
 
 def _poi(*prices: DestinationTicketPriceRule) -> DestinationPoiSummary:

@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from src.api.dtos.review import (
+from src.shared.review_dto import (
     MAX_REVIEW_ROUNDS,
     REVIEWER_NAMES,
     ReviewerName,

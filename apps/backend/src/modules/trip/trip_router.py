@@ -3,12 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from src.api.dtos.itinerary import (
-    CreateItineraryRequest,
-    ItineraryResponse,
-    ItineraryRunStatusResponse,
-)
-from src.api.dtos.review import ReviewStatusResponse
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
@@ -34,6 +28,12 @@ from src.modules.trip.trip_dto import (
     TripSummaryResponse,
     UpdateCompletedSlotsRequest,
 )
+from src.shared.itinerary_dto import (
+    CreateItineraryRequest,
+    ItineraryResponse,
+    ItineraryRunStatusResponse,
+)
+from src.shared.review_dto import ReviewStatusResponse
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 

@@ -1,4 +1,4 @@
-from src.api.dtos.memory import (
+from src.shared.memory_dto import (
     ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
     CreateMemoryProposalRequest,

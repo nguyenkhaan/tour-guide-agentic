@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, HttpUrl, StringConstraints
 
 from src.agentic.tools.retrieve_knowledge.contract import PoiId
-from src.api.dtos.destination import DestinationId
+from src.shared.destination_dto import DestinationId
 
 Language = Literal["vi", "en"]
 NarrationMode = Literal["short", "detailed"]

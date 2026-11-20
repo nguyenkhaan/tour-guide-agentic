@@ -8,8 +8,8 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_state import PendingDecision, TripState
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import PendingDecision, TripState
 
 
 def plan_profile() -> TripProfile:

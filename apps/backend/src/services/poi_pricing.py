@@ -2,8 +2,8 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.api.dtos.destination import DestinationPoiSource, DestinationTicketPriceRule
-from src.api.dtos.trip_profile import Travelers
+from src.shared.destination_dto import DestinationPoiSource, DestinationTicketPriceRule
+from src.shared.trip_profile_dto import Travelers
 
 PriceQuoteStatus = Literal["verified", "unverified", "needs_clarification"]
 

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 import type { GuideListResponse, TourGuideApi } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { GuideListScreen } from "../src/features/guide/GuideListScreen";
+import { GuideListScreen } from "../src/features/guide/screens/GuideListScreen";
 import { clearGuideCatalogCache } from "../src/features/guide/guideCatalog";
 import { ApiClientError } from "../src/api/client/errors";
 

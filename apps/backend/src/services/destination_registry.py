@@ -5,12 +5,12 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from src.api.dtos.destination import (
+from src.services.poi_pricing import adult_ticket_rule
+from src.shared.destination_dto import (
     DestinationManifest,
     DestinationPoiSummary,
     DestinationSummary,
 )
-from src.services.poi_pricing import adult_ticket_rule
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 

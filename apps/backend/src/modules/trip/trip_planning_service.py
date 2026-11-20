@@ -38,7 +38,16 @@ from src.agentic.workflows.planning_review.graph import (
 )
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.itinerary import (
+from src.db import get_sessionmaker
+from src.modules.booking.booking_service import BookingService
+from src.modules.memory_proposal.memory_proposal_service import (
+    PENDING_MEMORY_PROPOSALS,
+    MemoryProposalStore,
+)
+from src.modules.trip.trip_dto import ReplanItineraryRequest
+from src.modules.trip.trip_service import TripService
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import (
     CreateItineraryRequest,
     DayPlanDTO,
     DayWeatherDTO,
@@ -52,17 +61,8 @@ from src.api.dtos.itinerary import (
     RunStepState,
     SlotDTO,
 )
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_state import TripState
-from src.db import get_sessionmaker
-from src.modules.booking.booking_service import BookingService
-from src.modules.memory_proposal.memory_proposal_service import (
-    PENDING_MEMORY_PROPOSALS,
-    MemoryProposalStore,
-)
-from src.modules.trip.trip_dto import ReplanItineraryRequest
-from src.modules.trip.trip_service import TripService
-from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import TripState
 
 logger = logging.getLogger(__name__)
 

@@ -5,14 +5,14 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.dtos.review import (
+from src.models.trip_states import TripStateModel
+from src.modules.trip.trip_service import TripService
+from src.shared.review_dto import (
     MAX_REVIEW_ROUNDS,
     REVIEWER_NAMES,
     ReviewReportResponse,
     ReviewStatusResponse,
 )
-from src.models.trip_states import TripStateModel
-from src.modules.trip.trip_service import TripService
 
 
 class TripReviewService:

@@ -4,9 +4,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { TourGuideApi, TripApi, TripResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { AgentSessionsScreen } from "../src/features/conversation/AgentSessionsScreen";
-import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
-import { TripBasicScreen } from "../src/features/trip/TripBasicScreen";
+import { AgentSessionsScreen } from "../src/features/conversation/screens/AgentSessionsScreen";
+import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
+import { TripBasicScreen } from "../src/features/trip/screens/TripBasicScreen";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";

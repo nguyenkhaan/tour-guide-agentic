@@ -12,11 +12,11 @@ from src.agentic.memory.planning import PlannerMemoryPolicy
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.memory.contract import MemoryReadOutput, MemoryWriteOutput
 from src.agentic.tools.shared.contract import ToolError, ToolErrorCode
-from src.api.dtos.memory import ConfirmMemoryProposalRequest, MemoryItemResponse
-from src.api.dtos.trip_profile import TripProfile
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import MemoryProposalService
+from src.shared.memory_dto import ConfirmMemoryProposalRequest, MemoryItemResponse
+from src.shared.trip_profile_dto import TripProfile
 
 
 @dataclass(frozen=True, repr=False)

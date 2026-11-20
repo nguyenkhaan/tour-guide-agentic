@@ -34,17 +34,17 @@ from src.agentic.workflows.planning.contract import PlanningFacts
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning.nodes.draft_itinerary import build_planner_input
 from src.agentic.workflows.planning.nodes.enrich_slots import invoke_tool as enrich_tool
-from src.api.dtos.itinerary import (
+from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
+from src.services.destination_registry import DestinationRegistry
+from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     ItineraryDTO,
     SlotDTO,
     ValidationResult,
     ValidationSummary,
 )
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
-from src.services.destination_registry import DestinationRegistry
-from src.services.itinerary_validator import ItineraryValidator
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.test_planner_graph import _Travel, _Weather
 
 DAY = date(2026, 11, 20)

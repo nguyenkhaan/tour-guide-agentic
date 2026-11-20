@@ -11,7 +11,7 @@ from src.agentic.workflows.intake.contract import (
     TripProfileExtraction,
     TripProfilePromptInput,
 )
-from src.api.dtos.trip_profile import get_enabled_destination_ids
+from src.shared.trip_profile_dto import get_enabled_destination_ids
 
 REFERENCE_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 

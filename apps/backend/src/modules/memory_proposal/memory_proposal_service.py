@@ -19,7 +19,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
-from src.api.dtos.memory import (
+from src.middlewares.auth_middleware import AuthenticatedUser
+from src.models.trip_states import TripStateModel
+from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
+from src.shared.memory_dto import (
     ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
     CreateMemoryProposalRequest,
@@ -31,10 +34,7 @@ from src.api.dtos.memory import (
     TripOnlyMemoryResponse,
     UpdateMemoryRequest,
 )
-from src.api.dtos.trip_profile import TripPace, TripProfile
-from src.middlewares.auth_middleware import AuthenticatedUser
-from src.models.trip_states import TripStateModel
-from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
+from src.shared.trip_profile_dto import TripPace, TripProfile
 
 PROPOSAL_TTL = timedelta(minutes=15)
 _SUBJECT = r"(?:tôi|toi|mình|minh|gia đình tôi|gia đình mình|i|we)"

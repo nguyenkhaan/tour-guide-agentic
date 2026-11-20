@@ -11,7 +11,7 @@ import {
   type TripResponse
 } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
+import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 import { PoiDetailSheet } from "../src/features/trip/components/PoiDetailSheet";
 import { TimelineSlotCard } from "../src/features/trip/components/TimelineSlotCard";

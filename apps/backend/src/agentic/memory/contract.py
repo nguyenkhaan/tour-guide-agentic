@@ -5,10 +5,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.memory import MemoryKind as MemoryKind
-from src.api.dtos.memory import MemoryScope as MemoryScope
-from src.api.dtos.memory import MemorySensitivity as MemorySensitivity
+from src.shared.destination_dto import DestinationId
+from src.shared.memory_dto import MemoryKind as MemoryKind
+from src.shared.memory_dto import MemoryScope as MemoryScope
+from src.shared.memory_dto import MemorySensitivity as MemorySensitivity
 
 
 class UserPreferenceMemoryItem(BaseModel):

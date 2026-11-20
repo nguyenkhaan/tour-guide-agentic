@@ -7,10 +7,10 @@ from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from src.api.dtos.review import ReviewStatusResponse
 from src.app import app
 from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.modules.trip.trip_dependency import get_trip_review_service
+from src.shared.review_dto import ReviewStatusResponse
 
 
 class FakeTripReviewService:

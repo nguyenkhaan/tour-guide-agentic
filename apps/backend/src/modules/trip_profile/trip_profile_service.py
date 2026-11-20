@@ -23,13 +23,6 @@ from src.agentic.workflows.intake.nodes.validate_profile import (
 )
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
-from src.api.dtos.trip_profile import (
-    ClarificationQuestion,
-    TripProfile,
-    TripProfileInput,
-)
-from src.api.dtos.trip_profile_response import TripProfileStatus
-from src.api.dtos.trip_state import TripState
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.trip_states import TripStateModel
@@ -45,7 +38,14 @@ from src.modules.trip_profile.trip_profile_dto import (
     TripProfileResponse,
     UpdateTripProfileRequest,
 )
+from src.modules.trip_profile.trip_profile_response_dto import TripProfileStatus
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import (
+    ClarificationQuestion,
+    TripProfile,
+    TripProfileInput,
+)
+from src.shared.trip_state_dto import TripState
 
 TRIP_TTL = timedelta(days=30)
 _ProfileRequest = TypeVar("_ProfileRequest", CreateTripProfileRequest, UpdateTripProfileRequest)

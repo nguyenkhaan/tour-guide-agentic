@@ -38,12 +38,12 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.api.dtos.itinerary import SlotDTO
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.api.routes.destinations import get_destination_registry
 from src.app import app
 from src.core import setting
+from src.modules.guide.destination_router import get_destination_registry
 from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
+from src.shared.itinerary_dto import SlotDTO
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 
 SYNTHETIC_GOOGLE_CREDENTIAL = "synthetic-google-routes-credential"
 SYNTHETIC_ORS_CREDENTIAL = "synthetic-ors-routing-credential"

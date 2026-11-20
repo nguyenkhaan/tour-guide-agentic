@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
-import { AgentSessionDetailScreen } from "../src/features/conversation/AgentSessionDetailScreen";
+import { AgentSessionDetailScreen } from "../src/features/conversation/screens/AgentSessionDetailScreen";
 
 const mockApi = { listSessionMessages: jest.fn(), createSessionMessage: jest.fn() };
 jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, logout: jest.fn() }) }));

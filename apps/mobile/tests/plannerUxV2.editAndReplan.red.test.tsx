@@ -9,7 +9,7 @@ import {
   type TripResponse
 } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ItineraryEditScreen } from "../src/features/trip/ItineraryEditScreen";
+import { ItineraryEditScreen } from "../src/features/trip/screens/ItineraryEditScreen";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import type { RootStackParamList } from "../src/navigation/types";

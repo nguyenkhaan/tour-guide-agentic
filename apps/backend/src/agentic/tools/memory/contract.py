@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.trip_profile import TripPace
+from src.shared.trip_profile_dto import TripPace
 
 
 class MemoryReadArguments(ToolPayload):

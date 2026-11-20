@@ -14,7 +14,6 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.api.dtos.trip_state import TripState
 from src.models.trip_states import TripStateModel
 from src.modules.booking.booking_dto import (
     ApprovalResponse,
@@ -37,6 +36,7 @@ from src.modules.mocks.mock_booking import (
     mock_booking_gateway,
 )
 from src.modules.trip.trip_service import TripService
+from src.shared.trip_state_dto import TripState
 
 
 def _planned_cost(state: TripState) -> int:

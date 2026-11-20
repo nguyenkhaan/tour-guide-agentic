@@ -5,8 +5,8 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.agentic.workflows.review.contract import ReviewRequest, ReviewWorkflowResult
-from src.api.dtos.itinerary import ItineraryDTO, ValidationResult
-from src.api.dtos.review import MAX_REVIEW_ROUNDS, ReviewReportResponse
+from src.shared.itinerary_dto import ItineraryDTO, ValidationResult
+from src.shared.review_dto import MAX_REVIEW_ROUNDS, ReviewReportResponse
 
 
 class PlanningDraft(BaseModel):

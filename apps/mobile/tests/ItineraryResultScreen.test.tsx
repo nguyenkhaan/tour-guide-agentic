@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
+import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { emptyDraft, TripDraftProvider, useTripDraft, type TripDraft } from "../src/features/trip/TripDraftContext";
 import { CostSummaryCard } from "../src/features/trip/components/CostSummaryCard";
 import { PoiDetailSheet } from "../src/features/trip/components/PoiDetailSheet";

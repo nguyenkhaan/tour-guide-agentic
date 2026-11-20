@@ -25,11 +25,6 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.contract import PlanningReviewResult
-from src.api.dtos.memory import (
-    ConfirmMemoryProposalRequest,
-    CreateMemoryProposalRequest,
-    CreateMemoryRequest,
-)
 from src.app import app
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
@@ -41,6 +36,11 @@ from src.modules.memory_proposal.memory_proposal_service import (
 )
 from src.services.destination_registry import DestinationRegistry
 from src.services.retention_service import purge_expired_records
+from src.shared.memory_dto import (
+    ConfirmMemoryProposalRequest,
+    CreateMemoryProposalRequest,
+    CreateMemoryRequest,
+)
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_memory_dtos import content
 from tests.test_planner_graph import _Weather

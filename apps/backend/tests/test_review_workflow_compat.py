@@ -13,7 +13,7 @@ from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.review.contract import ReviewerPromptInput, ReviewRequest
 from src.agentic.workflows.review.generator import LangChainReviewerGenerator
 from src.agentic.workflows.review.graph import ReviewAgent
-from src.api.dtos.review import ReviewReportResponse
+from src.shared.review_dto import ReviewReportResponse
 
 
 class FakeReviewerGenerator:

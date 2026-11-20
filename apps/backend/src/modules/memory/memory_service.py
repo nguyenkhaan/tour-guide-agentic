@@ -26,7 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.memory.reader import MemoryReader
 from src.agentic.runtime.context import AuthenticatedRunContext
-from src.api.dtos.memory import (
+from src.core.setting import get_settings
+from src.models.memory_items import MemoryItemModel
+from src.services.destination_registry import DestinationRegistry
+from src.shared.memory_dto import (
     NORMAL_MEMORY_RETENTION_DAYS,
     SENSITIVE_MEMORY_RETENTION_DAYS,
     CreateMemoryRequest,
@@ -35,9 +38,6 @@ from src.api.dtos.memory import (
     MemoryPageResponse,
     UpdateMemoryRequest,
 )
-from src.core.setting import get_settings
-from src.models.memory_items import MemoryItemModel
-from src.services.destination_registry import DestinationRegistry
 
 
 def _utc_now() -> datetime:

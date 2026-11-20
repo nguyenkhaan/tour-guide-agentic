@@ -21,10 +21,10 @@ from src.agentic.tools.shared.poi_catalog import OUTDOOR_TAGS, TOOL_MODE, to_loc
 from src.agentic.workflows.planning.contract import DAY_END, DAY_START
 from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
-from src.api.dtos.itinerary import DayPlanDTO, DayWeatherDTO, ItineraryDTO, SlotDTO, TravelMode
-from src.api.dtos.trip_profile import TripProfile
 from src.services.destination_registry import DestinationRegistry
 from src.services.poi_pricing import quote_ticket_price
+from src.shared.itinerary_dto import DayPlanDTO, DayWeatherDTO, ItineraryDTO, SlotDTO, TravelMode
+from src.shared.trip_profile_dto import TripProfile
 
 NODE_NAME = "enrich_slots"
 POI_CATALOG_SOURCE = "poi_catalog"

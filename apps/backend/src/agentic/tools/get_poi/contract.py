@@ -1,7 +1,7 @@
 from pydantic import Field
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import DestinationId
+from src.shared.destination_dto import DestinationId
 
 
 class GetPoiArguments(ToolPayload):

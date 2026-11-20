@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
-from src.api.dtos.trip_profile import get_enabled_destination_ids
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
@@ -46,6 +45,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     prepare_memory_input,
 )
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import get_enabled_destination_ids
 
 _REDACTED = "[REDACTED]"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})

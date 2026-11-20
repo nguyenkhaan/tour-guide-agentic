@@ -18,10 +18,10 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import {
   PlansListScreen,
   type PlansListScreenProps
-} from "../src/features/trip/PlansListScreen";
-import { TripBasicScreen } from "../src/features/trip/TripBasicScreen";
+} from "../src/features/trip/screens/PlansListScreen";
+import { TripBasicScreen } from "../src/features/trip/screens/TripBasicScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
-import { TripSuggestionsScreen } from "../src/features/trip/TripSuggestionsScreen";
+import { TripSuggestionsScreen } from "../src/features/trip/screens/TripSuggestionsScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 import { startTripFlow } from "../src/navigation/footerNavigation";
 

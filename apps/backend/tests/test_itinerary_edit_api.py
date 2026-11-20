@@ -15,14 +15,15 @@ from src.agentic.tools.shared.privacy import (
     sanitize_replan_instruction,
     sanitize_replan_preferences,
 )
-from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.app import app
 from src.modules.trip import trip_dto
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
+from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_itinerary_api import _profile, _result
 from tests.test_itinerary_validator import _make_weather
+from tests.test_planner_graph import _Travel
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 PLANNING = "src.modules.trip.trip_planning_service"
@@ -369,7 +370,10 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -421,7 +425,10 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -481,7 +488,10 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -625,6 +635,12 @@ class UpdateSlotServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         self._weather_patch.start()
         self.addCleanup(self._weather_patch.stop)
+        self.travel_call = AsyncMock(side_effect=_Travel().__call__)
+        travel_patch = patch(
+            "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__", self.travel_call
+        )
+        travel_patch.start()
+        self.addCleanup(travel_patch.stop)
 
     async def test_update_slot_atomically_updates_poi_times_note_and_recomputes_legs(self):
         adapter = TypeAdapter(trip_dto.PatchItineraryRequest)
@@ -649,6 +665,11 @@ class UpdateSlotServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(updated_slot.end_time, time(10, 0))
         self.assertEqual(updated_slot.note, "Ghé sớm tránh đông")
         self.assertNotEqual(updated_slot.cost_vnd, 100000)
+        self.travel_call.assert_awaited_once()
+        leg = response.candidate.days[0].slots[1]
+        self.assertEqual(leg.travel_minutes_from_prev, 15)
+        self.assertEqual(leg.travel_distance_m_from_prev, 4000)
+        self.assertEqual(leg.travel_status, "verified")
         self.service.update_trip_state.assert_awaited_once()
         self.assertEqual(self.state, self.original)
 

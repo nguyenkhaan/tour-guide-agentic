@@ -20,12 +20,6 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.api.dtos.memory import (
-    ApplyMemoryProposalToTripRequest,
-    ConfirmMemoryProposalRequest,
-    CreateMemoryProposalRequest,
-    CreateMemoryRequest,
-)
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
@@ -34,6 +28,12 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalStore,
 )
 from src.services.destination_registry import DestinationRegistry
+from src.shared.memory_dto import (
+    ApplyMemoryProposalToTripRequest,
+    ConfirmMemoryProposalRequest,
+    CreateMemoryProposalRequest,
+    CreateMemoryRequest,
+)
 from tests.test_memory_api import MemorySession
 from tests.test_memory_dtos import content
 from tests.test_planner_graph import _Weather

@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from src.agentic.state.review import itinerary_slot_refs
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.review import (
+from src.shared.destination_dto import DestinationId
+from src.shared.review_dto import (
     MAX_REVIEW_ROUNDS,
     REVIEWER_NAMES,
     ReviewerName,

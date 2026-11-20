@@ -1,0 +1,7 @@
+import { StyleSheet } from "react-native";
+
+import { tokens } from "../../../theme/tokens";
+
+export const styles = StyleSheet.create({
+  action: { gap: tokens.spacing.sm, marginTop: "auto", paddingTop: tokens.spacing.lg }, aiHeader: { alignItems: "center", backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, flexDirection: "row", gap: tokens.spacing.md, padding: tokens.spacing.md }, aiName: { color: tokens.color.primary, fontSize: 19, fontWeight: "800" }, chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.xs }, content: { flex: 1, gap: tokens.spacing.md }, header: { alignItems: "center", flexDirection: "row", marginHorizontal: -tokens.spacing.sm, marginTop: -tokens.spacing.sm }, headerSpacer: { width: tokens.size.touchTarget }, message: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, gap: tokens.spacing.sm, padding: tokens.spacing.md }, messageBody: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 }, messageTitle: { color: tokens.color.text, fontSize: 16, fontWeight: "700" }, navTitle: { color: tokens.color.text, flex: 1, fontSize: 20, fontWeight: "600", textAlign: "center" }, notice: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 }, options: { gap: tokens.spacing.sm }, questionTitle: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, marginTop: tokens.spacing.sm }, sectionTitle: { color: tokens.color.text, fontSize: 20, fontWeight: "800" }, title: { color: tokens.color.text, fontSize: 29, fontWeight: "800", marginTop: tokens.spacing.md }
+});

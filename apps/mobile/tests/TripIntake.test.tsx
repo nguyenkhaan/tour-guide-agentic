@@ -3,9 +3,9 @@ import { Button, Text } from "react-native";
 import { ApiClientError } from "../src/api/client/errors";
 import type { TripProfileResponse } from "../src/api/client/tourGuideApi";
 import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
-import { TripSuggestionsScreen } from "../src/features/trip/TripSuggestionsScreen";
-import { TripProfileSummaryScreen } from "../src/features/trip/TripProfileSummaryScreen";
-import { TripCatalogScreen } from "../src/features/trip/TripCatalogScreen";
+import { TripSuggestionsScreen } from "../src/features/trip/screens/TripSuggestionsScreen";
+import { TripProfileSummaryScreen } from "../src/features/trip/screens/TripProfileSummaryScreen";
+import { TripCatalogScreen } from "../src/features/trip/screens/TripCatalogScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
 const mockApi = { createAgentSession: jest.fn(), createTrip: jest.fn(), updateTrip: jest.fn(), getDestinations: jest.fn(), createTripSuggestions: jest.fn() };

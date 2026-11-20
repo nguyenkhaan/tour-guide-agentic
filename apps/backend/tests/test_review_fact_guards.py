@@ -10,9 +10,9 @@ from pydantic import ValidationError
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.validation import required_fact_findings, validate_fact_verdict
-from src.api.dtos.review import ReviewReportResponse
 from src.modules.trip.trip_dto import ConfirmItineraryRequest
 from src.modules.trip.trip_service import TripService
+from src.shared.review_dto import ReviewReportResponse
 
 
 def itinerary():
@@ -59,8 +59,8 @@ class FactGuardTests(unittest.TestCase):
     def test_planning_response_exposes_high_and_attention_even_when_review_complete(self):
         from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewResult
         from src.agentic.workflows.review.graph import ReviewWorkflowResult
-        from src.api.dtos.itinerary import ItineraryDTO
         from src.modules.trip.trip_planning_service import _build_itinerary_response
+        from src.shared.itinerary_dto import ItineraryDTO
         from tests.test_itinerary_api import _result
 
         trip_id = uuid4()

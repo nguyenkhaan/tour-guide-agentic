@@ -19,17 +19,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import operators as sql_operators
 from sqlalchemy.sql.elements import BinaryExpression, BooleanClauseList, Grouping, UnaryExpression
 
-from src.api.dtos.destination import (
+from src.app import app
+from src.db import get_db
+from src.models import PoiImageModel, PoiImageStatus
+from src.modules.guide.destination_router import get_destination_registry
+from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
+from src.shared.destination_dto import (
     DestinationBounds,
     DestinationPoiCatalogResponse,
     DestinationPoiImageSummary,
     DestinationPoiSummary,
 )
-from src.api.routes.destinations import get_destination_registry
-from src.app import app
-from src.db import get_db
-from src.models import PoiImageModel, PoiImageStatus
-from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
 
 
 class _InMemoryScalarResult:
@@ -624,7 +624,7 @@ class DestinationPoisApiTests(unittest.TestCase):
 
         app.dependency_overrides.clear()
         with patch(
-            "src.api.routes.destinations.DestinationRegistry",
+            "src.modules.guide.destination_router.DestinationRegistry",
             side_effect=yaml.YAMLError("private-registry-secret"),
         ):
             reg_resp = self.client.get("/api/destinations/da-lat/pois")

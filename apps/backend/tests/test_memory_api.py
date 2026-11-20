@@ -18,11 +18,11 @@ from src.agentic.memory.reader import MemoryReader
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.state.planning import PlanningState
 from src.agentic.workflows.planning.nodes.draft_itinerary import build_planner_input
-from src.api.dtos.trip_profile import TripProfile
 from src.app import app
 from src.db import get_db
 from src.models.memory_items import MemoryItemModel
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
+from src.shared.trip_profile_dto import TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_memory_dtos import content
 from tests.test_planner_agent_refactor import (
@@ -436,7 +436,7 @@ class MemoryReaderCrudTests(unittest.IsolatedAsyncioTestCase):
     async def test_deleted_memory_is_not_loaded_for_a_new_run(self) -> None:
         db = MemorySession()
         service = MemoryService(cast(AsyncSession, db), receipts=MemoryWriteReceipts())
-        from src.api.dtos.memory import CreateMemoryRequest
+        from src.shared.memory_dto import CreateMemoryRequest
 
         created = await service.create(
             "synthetic-memory-a", CreateMemoryRequest.model_validate(content()), str(uuid4())

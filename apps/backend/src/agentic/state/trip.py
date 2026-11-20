@@ -9,7 +9,7 @@ from src.agentic.workflows.trip.contract import (
     TripCommand,
     TripRunStatus,
 )
-from src.api.dtos.trip_state import PendingDecision, TripState
+from src.shared.trip_state_dto import PendingDecision, TripState
 
 
 class TripWorkflowState(TypedDict):

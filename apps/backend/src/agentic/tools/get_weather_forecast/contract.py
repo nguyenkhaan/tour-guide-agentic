@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 from pydantic import Field
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import DestinationId
-from src.api.dtos.weather import DayWeatherDTO
+from src.shared.destination_dto import DestinationId
+from src.shared.weather_dto import DayWeatherDTO
 
 FORECAST_WINDOW_DAYS = 15
 

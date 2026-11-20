@@ -48,8 +48,6 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.api.dtos.itinerary import DayPlanDTO, ItineraryDTO, SlotDTO
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
 from src.app import app
 from src.db import get_db
 from src.models.memory_items import MemoryItemModel
@@ -59,6 +57,8 @@ from src.modules.trip import trip_dto
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
+from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_itinerary_api import _profile, _result
 from tests.test_trip_workflow_service import FakeSession, FakeTripService

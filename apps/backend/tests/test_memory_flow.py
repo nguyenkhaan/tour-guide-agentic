@@ -9,8 +9,6 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
-from src.api.dtos.memory import MemoryProposalResultResponse
-from src.api.dtos.trip_profile_request import CreateTripProfileRequest
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.modules.conversation.conversation_dto import TripAssistantMessageRequest
 from src.modules.conversation.conversation_service import ConversationService, redact_sensitive_text
@@ -18,7 +16,9 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
     prepare_memory_input,
 )
+from src.modules.trip_profile.trip_profile_request_dto import CreateTripProfileRequest
 from src.modules.trip_profile.trip_profile_service import TripProfileService
+from src.shared.memory_dto import MemoryProposalResultResponse
 from tests.test_trip_assistant import _async_return, _TripAssistantDb
 from tests.test_trip_profile_structured_input import RecordingSession, wizard_input
 

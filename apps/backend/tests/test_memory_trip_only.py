@@ -28,8 +28,6 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.contract import PlanningFacts
 from src.agentic.workflows.planning.graph import PlannerAgent, build_planner_agent
-from src.api.dtos.itinerary import CreateItineraryRequest
-from src.api.dtos.memory import CreateMemoryProposalRequest
 from src.app import app
 from src.db import get_db
 from src.models.trip_states import TripStateModel
@@ -44,6 +42,8 @@ from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_planning_service import TripPlanningService, _bound_trip_only_planning
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import CreateItineraryRequest
+from src.shared.memory_dto import CreateMemoryProposalRequest
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_memory_api import MemorySession
 from tests.test_planner_graph import _Travel, _Weather

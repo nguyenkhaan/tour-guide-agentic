@@ -3,8 +3,8 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-
 import { StatusBar } from "expo-status-bar";
 
 import { theme } from "../../theme/theme";
-import { LoginScreen } from "./LoginScreen";
-import { RegisterScreen } from "./RegisterScreen";
+import { LoginScreen } from "./screens/LoginScreen";
+import { RegisterScreen } from "./screens/RegisterScreen";
 
 export type AuthStackParamList = {
   Login: undefined;

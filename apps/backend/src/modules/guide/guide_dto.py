@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.api.dtos.destination import (
+from src.shared.destination_dto import (
     DestinationId,
     DestinationPoiImageSummary,
     DestinationPoiSummary,

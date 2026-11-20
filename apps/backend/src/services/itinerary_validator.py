@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import yaml
 
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
-from src.api.dtos.itinerary import (
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import (
     ItineraryDTO,
     SlotDTO,
     ValidationResult,
@@ -16,8 +17,7 @@ from src.api.dtos.itinerary import (
     ValidationSummary,
     Violation,
 )
-from src.api.dtos.trip_profile import TripPace, TripProfile
-from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import TripPace, TripProfile
 
 DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
 MINUTES_PER_DAY = 24 * 60

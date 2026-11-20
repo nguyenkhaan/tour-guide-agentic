@@ -275,10 +275,10 @@ class IntakeAgentTests(unittest.IsolatedAsyncioTestCase):
 
         from fastapi.testclient import TestClient
 
-        from src.api.dtos.trip_profile import ClarificationQuestion
-        from src.api.dtos.trip_profile_response import TripProfileResponse
         from src.app import app
         from src.modules.trip_profile.trip_profile_dependency import get_trip_profile_service
+        from src.modules.trip_profile.trip_profile_response_dto import TripProfileResponse
+        from src.shared.trip_profile_dto import ClarificationQuestion
         from tests.auth_helpers import bearer_headers, use_synthetic_auth
 
         use_synthetic_auth(self)

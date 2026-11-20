@@ -12,8 +12,8 @@ from src.agentic.workflows.planning.contract import (
 )
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.graph import PlanningDraft as ReviewDraft
-from src.api.dtos.itinerary import DayPlanDTO, SlotDTO
-from src.api.dtos.review import ReviewReportResponse
+from src.shared.itinerary_dto import DayPlanDTO, SlotDTO
+from src.shared.review_dto import ReviewReportResponse
 
 
 class PlannerReviewAdapter:

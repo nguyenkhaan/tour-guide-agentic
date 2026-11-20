@@ -10,7 +10,6 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.dtos.memory import CreateMemoryProposalRequest
 from src.app import app
 from src.db import get_db
 from src.models.trip_states import TripStateModel
@@ -21,6 +20,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalStore,
     extract_memory_contents,
 )
+from src.shared.memory_dto import CreateMemoryProposalRequest
 from tests.auth_helpers import bearer_headers, make_access_token, use_synthetic_auth
 from tests.test_memory_api import MemorySession
 from tests.test_memory_dtos import content

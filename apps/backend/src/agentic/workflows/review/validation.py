@@ -5,9 +5,9 @@ from typing import Any
 
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.shared.contract import ToolError
-from src.api.dtos.itinerary import SlotDTO
-from src.api.dtos.review import ReviewReportResponse
 from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import SlotDTO
+from src.shared.review_dto import ReviewReportResponse
 
 TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
 

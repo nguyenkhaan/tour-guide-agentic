@@ -14,8 +14,8 @@ import type {
   UserProfile
 } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { ItineraryResultScreen } from "../src/features/trip/ItineraryResultScreen";
-import { PlansListScreen, type PlansListScreenProps } from "../src/features/trip/PlansListScreen";
+import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
+import { PlansListScreen, type PlansListScreenProps } from "../src/features/trip/screens/PlansListScreen";
 import { emptyDraft, TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 import { PoiDetailSheet } from "../src/features/trip/components/PoiDetailSheet";
 import { TripMapView } from "../src/features/trip/components/TripMapView";

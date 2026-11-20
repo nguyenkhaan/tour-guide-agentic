@@ -28,7 +28,11 @@ from src.agentic.tools.validate_itinerary_candidate.contract import (
     CandidateValidationOutput,
     ValidateItineraryCandidateArguments,
 )
-from src.api.dtos.itinerary import (
+from src.models.trip_states import TripStateModel
+from src.services.destination_registry import DestinationRegistry
+from src.services.itinerary_validator import ItineraryValidator
+from src.services.poi_pricing import quote_ticket_price
+from src.shared.itinerary_dto import (
     DayPlanDTO,
     ItineraryDTO,
     SlotDTO,
@@ -36,12 +40,8 @@ from src.api.dtos.itinerary import (
     ValidationStatus,
     Violation,
 )
-from src.api.dtos.trip_profile import TripProfile
-from src.api.dtos.trip_state import TripState
-from src.models.trip_states import TripStateModel
-from src.services.destination_registry import DestinationRegistry
-from src.services.itinerary_validator import ItineraryValidator
-from src.services.poi_pricing import quote_ticket_price
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import TripState
 
 
 class _WeatherHandler(Protocol):

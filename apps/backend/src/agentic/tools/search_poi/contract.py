@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field, HttpUrl
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.api.dtos.destination import (
+from src.shared.destination_dto import (
     DestinationDurationRange,
     DestinationId,
     DestinationMassSchedule,

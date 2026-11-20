@@ -39,7 +39,11 @@ from src.agentic.workflows.planning.contract import (
     PlanningResult,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.api.dtos.itinerary import (
+from src.app import app
+from src.modules.trip.trip_dto import TripResponse
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import (
     CreateItineraryRequest,
     DayPlanDTO,
     ItineraryDTO,
@@ -47,11 +51,7 @@ from src.api.dtos.itinerary import (
     ValidationResult,
     ValidationSummary,
 )
-from src.api.dtos.trip_profile import BudgetVnd, Travelers, TripProfile
-from src.app import app
-from src.modules.trip.trip_dto import TripResponse
-from src.modules.trip.trip_planning_service import TripPlanningService
-from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 SERVICE = "src.modules.trip.trip_planning_service"
@@ -95,8 +95,8 @@ def _profile_dict(start: date) -> dict[str, Any]:
 
 class DayWeatherDtoContractTests(unittest.TestCase):
     def test_day_weather_and_destination_weather_dtos_validate_strictly(self) -> None:
-        from src.api.dtos.destination import DestinationWeatherResponse
-        from src.api.dtos.itinerary import DayWeatherDTO
+        from src.shared.destination_dto import DestinationWeatherResponse
+        from src.shared.itinerary_dto import DayWeatherDTO
 
         today = date(2026, 11, 15)
         weather = DayWeatherDTO(

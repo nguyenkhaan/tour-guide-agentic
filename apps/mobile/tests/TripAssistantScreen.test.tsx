@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import type { AgentSession, MessagePage, TripAssistantMessageResponse } from "../src/api/client/tourGuideApi";
-import { TripAssistantScreen } from "../src/features/conversation/TripAssistantScreen";
+import { TripAssistantScreen } from "../src/features/conversation/screens/TripAssistantScreen";
 
 const mockApi = {
   listTripAssistantSessions: jest.fn(),

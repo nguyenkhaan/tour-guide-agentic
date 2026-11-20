@@ -3,7 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 
-from src.api.dtos.memory import ListMemoriesQuery
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.memory.memory_dependency import get_memory_service
@@ -14,6 +13,7 @@ from src.modules.memory.memory_dto import (
     UpdateMemoryRequest,
 )
 from src.modules.memory.memory_service import MemoryService
+from src.shared.memory_dto import ListMemoriesQuery
 
 router = APIRouter(prefix="/api/memory", tags=["memory"])
 Service = Annotated[MemoryService, Depends(get_memory_service)]

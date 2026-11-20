@@ -8,7 +8,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from src.agentic.memory.contract import MemoryKind as InternalMemoryKind
-from src.api.dtos.memory import (
+from src.shared.memory_dto import (
     ConfirmMemoryProposalRequest,
     CreateMemoryRequest,
     MemoryItemResponse,

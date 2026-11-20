@@ -6,7 +6,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.contract import ReviewerPromptInput
-from src.api.dtos.review import ReviewerName, ReviewReportResponse
+from src.shared.review_dto import ReviewerName, ReviewReportResponse
 
 REVIEWER_INSTRUCTIONS: dict[ReviewerName, str] = {
     "local_expert": (

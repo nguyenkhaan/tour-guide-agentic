@@ -10,8 +10,8 @@ from src.agentic.tools.check_restricted_area.contract import (
 )
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.poi_catalog import require_poi
-from src.api.dtos.destination import DestinationId
 from src.services.destination_registry import DestinationRegistry
+from src.shared.destination_dto import DestinationId
 
 
 class _Restriction(BaseModel):
