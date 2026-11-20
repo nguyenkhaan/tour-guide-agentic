@@ -4940,10 +4940,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:quan-an-chieng
   destination_id: da-lat
   url: https://dalat.vn/vi/chiengdalat
@@ -4978,10 +4979,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:com-nieu-vi-que
   destination_id: da-lat
   url: https://dalat.vn/vi/viquedalat
@@ -5016,10 +5018,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:cheng-an-dimsum
   destination_id: da-lat
   url: https://dalat.vn/vi/chengandimsumdalat
@@ -5054,10 +5057,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:phui-steak
   destination_id: da-lat
   url: https://dalat.vn/vi/phuidalat
@@ -5168,10 +5172,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:lau-ga-la-e-tao-ngo
   destination_id: da-lat
   url: https://dalat.vn/vi/taongo
@@ -5246,10 +5251,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:mai-tiem-lau-nuong
   destination_id: da-lat
   url: https://dalat.vn/vi/maitiemlaunuong
@@ -5284,10 +5290,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:de-tuoi-tai-ky
   destination_id: da-lat
   url: https://dalat.vn/vi/taikydalat
@@ -5360,10 +5367,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:da-lat:dalatvn:orin-lau-ga-ot-hiem
   destination_id: da-lat
   url: https://dalat.vn/vi/laugaothiemdalat
@@ -5436,10 +5444,11 @@ sources:
   - name_vi
   - corpus_summary
   - source_price_wording
-  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn. Chưa xác
-    nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public domain. Chỉ tổng
-    hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn; không tính là nguồn kiểm chứng
-    độc lập.
+  - opening_hours
+  notes: Đối chiếu bản hồ sơ Lâm Đồng; giữ rõ trường Giá đang cập nhật khi khác ô Miễn phí ở dalat.vn.
+    Chưa xác nhận giấy phép tái sử dụng của trang; Unverified không có nghĩa là giấy phép mở hoặc public
+    domain. Chỉ tổng hợp dữ kiện, không sao chép toàn văn/ảnh. Hồ sơ có nội dung đồng bộ với dalat.vn;
+    không tính là nguồn kiểm chứng độc lập.
 - source_id: src:nha-trang:ward:bao-tang-yersin
   destination_id: nha-trang
   url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/bao-tang-alexandre-yersin-nha-trang-1625
@@ -6570,6 +6579,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Bảo tàng Lâm Đồng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:bao-tang-lam-dong-2
   destination_id: da-lat
   url: https://baotanglamdong.com.vn/about/lam-dong-museum
@@ -6583,6 +6593,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Bảo tàng Lâm Đồng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:bao-tang-lam-dong-3
   destination_id: da-lat
   url: https://baotanglamdong.com.vn/contact
@@ -6596,6 +6607,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Bảo tàng Lâm Đồng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:cheng-an-dimsum-2
   destination_id: da-lat
   url: https://vnguide.vn/restaurant/cheng-an-dimsum-da-lat
@@ -6609,6 +6621,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Cheng An Dimsum. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wiki:chua-linh-phong-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Phong_(%C4%90%C3%A0_L%E1%BA%A1t)
@@ -6623,6 +6636,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Chùa Linh Phong. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wiki:chua-linh-quang-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Quang_(%C4%90%C3%A0_L%E1%BA%A1t)
@@ -6637,6 +6651,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Chùa Linh Quang. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:chua-thien-vuong-co-sat-1
   destination_id: da-lat
   url: https://hannom.vass.gov.vn/tong-muc-luc/19-la-han-va-nhung-bai-tho-vinh-chan-dung-la-han-tai-chua-thien-vuong-da-lat-506065
@@ -6650,6 +6665,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Chùa Thiên Vương Cổ Sát — Chùa Tàu. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:com-nieu-thuong-nho-1
   destination_id: da-lat
   url: https://travel.com.vn/tin-tuc-du-lich/quan-com-da-lat-v18560.aspx
@@ -6663,6 +6679,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Cơm niêu Thương Nhớ. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:com-nieu-thuong-nho-2
   destination_id: da-lat
   url: https://mia.vn/cam-nang-du-lich/ru-nhau-can-quet-het-nhung-quan-com-nieu-da-lat-ngon-nuc-tieng-tai-thanh-pho-ngan-hoa-1334
@@ -6676,6 +6693,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Cơm niêu Thương Nhớ. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:dapa-hill-2
   destination_id: da-lat
   url: https://hoadalattravel.vn/dia-diem-du-lich/dapa-hill-da-lat/
@@ -6689,6 +6707,11 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Dapa Hill. Phạm vi khai báo: name_vi, corpus_summary, opening_hours, ticket_prices.
+    Người lớn — vé tham quan kèm nước suối: 100,000 VND; Người lớn — vé tham quan kèm nước pha chế: 120,000
+    VND; Giờ lưu trong POI da-lat:poi:047: Mo-Su 07:00-18:00.'
 - source_id: src:da-lat:corpus:de-tuoi-tai-ky-1
   destination_id: da-lat
   url: https://lamdongreview.com/topAZ/quan-de-o-da-lat
@@ -6702,6 +6725,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Dê tươi Tài Ký. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:duong-ham-dieu-khac-1
   destination_id: da-lat
   url: https://dalatdiary.com/en/da-lat-clay-tunnel/
@@ -6715,6 +6739,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Đường hầm Điêu khắc — Đường hầm Đất Sét. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:euro-garden-2
   destination_id: da-lat
   url: https://www.traveloka.com/vi-vn/activities/vietnam/product/euro-garden-da-lat-tickets-7189678890025
@@ -6728,6 +6753,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Euro Garden — Vườn Châu Âu. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:lang-hoa-thai-phien-2
   destination_id: da-lat
   url: https://lamdongtours.com/dia-diem-du-lich-da-lat/du-lich-van-hoa/lang-hoa-thai-phien/
@@ -6741,6 +6767,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Làng hoa Thái Phiên. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:lang-hoa-van-thanh-2
   destination_id: da-lat
   url: https://nongthon.vietnamtourism.gov.vn/kham-pha-lang-hoa-van-thanh-trai-nghiem-du-lich-nong-nghiep-giua-long-da-lat/
@@ -6754,6 +6781,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Làng hoa Vạn Thành. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:lau-ga-la-e-tao-ngo-1
   destination_id: da-lat
   url: https://govietnam.travel/food/lau-2/lau-ga-la-e/
@@ -6767,6 +6795,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Lẩu gà lá é Tao Ngộ — 5B Ba Tháng Tư. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:lau-ga-la-e-tao-ngo-2
   destination_id: da-lat
   url: https://laugalae.vn/lau-ga-la-e-tao-ngo-co-nguon-goc-tu-dau
@@ -6780,6 +6809,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Lẩu gà lá é Tao Ngộ — 5B Ba Tháng Tư. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:me-linh-coffee-garden-1
   destination_id: da-lat
   url: https://melinhcoffeegarden.com/
@@ -6793,6 +6823,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Mê Linh Coffee Garden. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:mongo-land-2
   destination_id: da-lat
   url: https://dalatdiary.com/vn/mongo-land-da-lat/
@@ -6806,6 +6837,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Mongo Land. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wiki:nha-tho-cam-ly-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Cam_Ly
@@ -6820,6 +6852,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Nhà thờ Cam Ly. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wiki:nha-tho-domaine-de-marie-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Domaine_de_Marie
@@ -6834,6 +6867,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Nhà thờ Domaine de Marie. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wikivoyage:nha-tho-domaine-de-marie-2
   destination_id: da-lat
   url: https://en.wikivoyage.org/wiki/Da_Lat#See
@@ -6848,6 +6882,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Nhà thờ Domaine de Marie. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:om-nuong-2
   destination_id: da-lat
   url: https://nangtrip.com/activities/om-nuong-da-lat
@@ -6861,6 +6896,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho OM Nướng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:orin-lau-ga-ot-hiem-1
   destination_id: da-lat
   url: https://laugaorin.com/
@@ -6874,6 +6910,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho ORIN — Lẩu gà ớt hiểm. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:orin-lau-ga-ot-hiem-2
   destination_id: da-lat
   url: https://www.foody.vn/lam-dong/lau-ga-ot-hiem-orin-41-nguyen-dinh-chieu
@@ -6887,6 +6924,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho ORIN — Lẩu gà ớt hiểm. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:phui-steak-1
   destination_id: da-lat
   url: https://dalat.vn/vi/phuidalat/bookingres
@@ -6900,6 +6938,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Phủi Steak. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:quan-an-chieng-2
   destination_id: da-lat
   url: https://vnguide.vn/restaurant/quan-an-chieng
@@ -6913,6 +6952,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Quán ăn Chiêng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:wiki:quang-truong-lam-vien-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Qu%E1%BA%A3ng_tr%C6%B0%E1%BB%9Dng_L%C3%A2m_Vi%C3%AAn
@@ -6927,6 +6967,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Quảng trường Lâm Viên. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:que-garden-cam-ly-2
   destination_id: da-lat
   url: https://tgroup.vn/service/que-garden-da-lat
@@ -6940,6 +6981,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Quê Garden — Cam Ly. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:the-florest-hoa-trong-rung-1
   destination_id: da-lat
   url: https://theflorest.com.vn/about
@@ -6953,6 +6995,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho The Florest — Hoa Trong Rừng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:the-florest-hoa-trong-rung-2
   destination_id: da-lat
   url: https://exotrails.com/routes/the-florest-hoa-trong-rung
@@ -6966,6 +7009,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho The Florest — Hoa Trong Rừng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:thien-vien-van-hanh-1
   destination_id: da-lat
   url: https://giacngo.vn/lam-dong-thien-vien-van-hanh-tpda-lat-chua-duoc-lam-khuon-dau-co-phai-tinh-ly-chua-thong-post10334.html
@@ -6979,6 +7023,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Thiền viện Vạn Hạnh. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:thung-lung-vang-1
   destination_id: da-lat
   url: https://travel.com.vn/en/tin-tuc-du-lich/thung-lung-vang-da-lat-v18554.aspx
@@ -6992,6 +7037,11 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Thung lũng Vàng. Phạm vi khai báo: name_vi, corpus_summary, opening_hours,
+    ticket_prices. Người lớn — tự đi bộ tham quan: 70,000 VND; Trẻ em cao 1–1,2 m — tự đi bộ tham quan:
+    30,000 VND; Trẻ em dưới 1 m: 0 VND; Giờ lưu trong POI da-lat:poi:049: Mo-Su 07:00-16:30.'
 - source_id: src:da-lat:wiki:truong-cao-dang-su-pham-da-lat-1
   destination_id: da-lat
   url: https://vi.wikipedia.org/wiki/Tr%C6%B0%E1%BB%9Dng_Cao_%C4%91%E1%BA%B3ng_S%C6%B0_ph%E1%BA%A1m_%C4%90%C3%A0_L%E1%BA%A1t
@@ -7006,6 +7056,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Trường Cao đẳng Sư phạm Đà Lạt. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:tui-mo-to-garden-restaurant-2
   destination_id: da-lat
   url: https://vnguide.vn/restaurant/nha-hang-tui-mo-to-garden-restaurant
@@ -7019,6 +7070,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Túi Mơ To Garden Restaurant. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:vuon-hoa-thanh-pho-2
   destination_id: da-lat
   url: https://dalatdiary.com/vn/vuon-hoa-thanh-pho-da-lat/
@@ -7032,6 +7084,11 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Vườn hoa thành phố Đà Lạt. Phạm vi khai báo: name_vi, corpus_summary, opening_hours,
+    ticket_prices. Người lớn: 100,000 VND; Trẻ em: 50,000 VND; Giờ lưu trong POI da-lat:poi:035: Mo-Su
+    06:30-18:00.'
 - source_id: src:da-lat:corpus:xq-su-quan-1
   destination_id: da-lat
   url: https://csdl.vietnamtourism.gov.vn/shop/?item=415
@@ -7045,6 +7102,9 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  - opening_hours
+  notes: 'Nguồn tham khảo cho XQ Sử Quán. Phạm vi khai báo: name_vi, corpus_summary, opening_hours. Giờ
+    lưu trong POI da-lat:poi:052: Mo-Su 08:00-17:30.'
 - source_id: src:nha-trang:wikivoyage:alley-cafe-1
   destination_id: nha-trang
   url: https://en.wikivoyage.org/wiki/Nha_Trang#Drink
@@ -7059,6 +7119,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Alley Café; Skylight Nha Trang. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:alley-cafe-2
   destination_id: nha-trang
   url: https://www.tripadvisor.com.ph/Restaurant_Review-g293928-d10816121-Reviews-Alley_Cafe-Nha_Trang_Khanh_Hoa_Province.html
@@ -7072,6 +7133,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Alley Café. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:ba-ho-2
   destination_id: nha-trang
   url: https://vietnam.travel/things-to-do/secret-waterfalls-and-springs-around-nha-trang/
@@ -7085,6 +7147,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Khu du lịch sinh thái Ba Hồ. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wikivoyage:bao-tang-khanh-hoa-1
   destination_id: nha-trang
   url: https://en.wikivoyage.org/wiki/Nha_Trang#Museums
@@ -7099,6 +7162,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Bảo tàng Khánh Hòa. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:bao-tang-khanh-hoa-2
   destination_id: nha-trang
   url: https://dulichso.khanhhoa.gov.vn/article/bao-tang-tinh-khanh-hoa-co-so-1-2c1
@@ -7112,6 +7176,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Bảo tàng Khánh Hòa. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:bao-tang-yersin-1
   destination_id: nha-trang
   url: https://en.wikipedia.org/wiki/Yersin_Museum
@@ -7125,7 +7190,12 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  - opening_hours
+  - ticket_prices
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Bảo tàng Alexandre Yersin. Phạm vi khai báo: name_vi, corpus_summary, opening_hours,
+    ticket_prices. Người lớn theo Wikipedia: 26,000 VND; Giờ lưu trong POI nha-trang:poi:031: Mo-Fr 08:00-11:00,14:00-16:30;
+    Sa-Su off.'
 - source_id: src:nha-trang:corpus:cccp-cafe-1
   destination_id: nha-trang
   url: https://79khanhhoa.com/xem/ca-phe/cccp-coffee-22-to-hien-thanh/
@@ -7139,6 +7209,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho CCCP Café. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:cho-dam-1
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%E1%BA%A7m
@@ -7153,6 +7224,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Chợ Đầm. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:cho-xom-moi-2
   destination_id: nha-trang
   url: https://dulichso.khanhhoa.gov.vn/article/cho-xom-moi-nha-trang-thien-duong-hai-san-cho-du-khach-a5e
@@ -7166,6 +7238,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Chợ Xóm Mới. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:chua-hai-duc-1
   destination_id: nha-trang
   url: https://visitnhatrang.vn/chua-hai-duc-nha-trang.html
@@ -7179,6 +7252,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Chùa Hải Đức. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:chua-hai-duc-2
   destination_id: nha-trang
   url: https://mia.vn/cam-nang-du-lich/chua-hai-duc-nha-trang-15006
@@ -7192,6 +7266,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Chùa Hải Đức. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:gold-coast-mall-2
   destination_id: nha-trang
   url: https://www.goldcoastmall.vn/en
@@ -7205,6 +7280,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Gold Coast Mall. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:gold-coast-mall-3
   destination_id: nha-trang
   url: https://www.goldcoastmall.vn/li%C3%AAn-h%E1%BB%87
@@ -7218,6 +7294,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Gold Coast Mall. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:hon-ba-1
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/Khu_b%E1%BA%A3o_t%E1%BB%93n_thi%C3%AAn_nhi%C3%AAn_H%C3%B2n_B%C3%A0
@@ -7232,6 +7309,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Khu bảo tồn thiên nhiên Hòn Bà. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:hon-do-1
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/H%C3%B2n_%C4%90%E1%BB%8F_(Nha_Trang)
@@ -7246,6 +7324,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Hòn Đỏ. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:i-resort-2
   destination_id: nha-trang
   url: https://www.i-resort.vn/introduction
@@ -7259,6 +7338,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho I-Resort — Suối khoáng nóng. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:i-resort-3
   destination_id: nha-trang
   url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
@@ -7272,6 +7352,8 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho I-Resort — Suối khoáng nóng; Suối khoáng nóng Tháp Bà. Phạm vi khai báo:
+    name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:lang-co-phu-vinh-1
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/L%C3%A0ng_c%E1%BB%95_Ph%C3%BA_Vinh
@@ -7286,6 +7368,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Làng cổ Phú Vinh. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wikivoyage:louisiane-brewhouse-1
   destination_id: nha-trang
   url: https://en.wikivoyage.org/wiki/Nha_Trang#Splurge
@@ -7300,6 +7383,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Louisiane Brewhouse. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:louisiane-brewhouse-2
   destination_id: nha-trang
   url: https://csdl.vietnamtourism.gov.vn/rest/?item=567
@@ -7313,6 +7397,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Louisiane Brewhouse. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:nem-dang-van-quyen-2
   destination_id: nha-trang
   url: https://ccgvietnam.vn/dia-diem/nem-nuong-dang-van-quyen/
@@ -7326,6 +7411,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Nem nướng Đặng Văn Quyên — 16A Lãn Ông. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:nha-hat-do-1
   destination_id: nha-trang
   url: https://dotheatre.vn/vi/about-us
@@ -7339,6 +7425,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Nhà hát Đó. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:nha-hat-do-2
   destination_id: nha-trang
   url: https://dotheatre.vn/vi/thong-tin-lien-he
@@ -7352,6 +7439,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Nhà hát Đó. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:nha-trang-center-2
   destination_id: nha-trang
   url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/11
@@ -7365,6 +7453,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Nha Trang Center. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wikivoyage:nha-trang-seafoods-1
   destination_id: nha-trang
   url: https://en.wikivoyage.org/wiki/Nha_Trang#Mid-range
@@ -7379,6 +7468,8 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Nhà hàng Nha Trang Seafoods; Nhà hàng Trúc Linh 2. Phạm vi khai báo: name_vi,
+    corpus_summary.'
 - source_id: src:nha-trang:corpus:quan-min-bun-ca-1
   destination_id: nha-trang
   url: https://buncamin.com/lien-he/
@@ -7392,6 +7483,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Quán Mịn — Bún cá. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:quan-min-bun-ca-2
   destination_id: nha-trang
   url: https://ngoisao.vnexpress.net/quan-bun-ca-ban-gan-40-nam-tu-mot-loi-khen-cua-hang-xom-5144714.html
@@ -7405,6 +7497,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Quán Mịn — Bún cá. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:skylight-nha-trang-2
   destination_id: nha-trang
   url: https://skylightnhatrangclub.com/en
@@ -7418,6 +7511,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Skylight Nha Trang. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:skylight-nha-trang-3
   destination_id: nha-trang
   url: https://skylightnhatrangclub.com/en/menu
@@ -7431,6 +7525,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Skylight Nha Trang. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:suoi-khoang-thap-ba-2
   destination_id: nha-trang
   url: https://tambunthapba.vn/pages/faqs
@@ -7444,6 +7539,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Suối khoáng nóng Tháp Bà. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:wiki:thanh-co-dien-khanh-1
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/Th%C3%A0nh_c%E1%BB%95_Di%C3%AAn_Kh%C3%A1nh
@@ -7458,6 +7554,7 @@ sources:
   - name_vi
   - corpus_summary
   license_url: https://creativecommons.org/licenses/by-sa/4.0/
+  notes: 'Nguồn tham khảo cho Thành cổ Diên Khánh. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:yang-bay-2
   destination_id: nha-trang
   url: https://global.khatoco.com/project/yang-bay-tourist-park/
@@ -7471,6 +7568,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Công viên du lịch Yang Bay. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:nha-trang:corpus:yang-bay-3
   destination_id: nha-trang
   url: https://dulichso.khanhhoa.gov.vn/en/article/yang-bay-discover-nature-and-entertainment
@@ -7484,6 +7582,7 @@ sources:
   extracted_fields:
   - name_vi
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Công viên du lịch Yang Bay. Phạm vi khai báo: name_vi, corpus_summary.'
 - source_id: src:da-lat:corpus:khoai-lang-nuong-operator
   destination_id: da-lat
   url: https://khoailangnuong.com/
@@ -7498,6 +7597,7 @@ sources:
   - name_vi
   - address
   - corpus_summary
+  notes: 'Nguồn tham khảo cho Khoai Lang Nướng — 70 Pasteur. Phạm vi khai báo: name_vi, address, corpus_summary.'
 - source_id: src:da-lat:poi:061:accessible-source
   destination_id: da-lat
   url: https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%A7i+Steak+31+Th%C3%B4ng+Thi%C3%AAn+H%E1%BB%8Dc+%C4%90%C3%A0+L%E1%BA%A1t
@@ -7526,6 +7626,10 @@ sources:
   extracted_fields:
   - name_vi
   - source_urls
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Chùa Đa Bảo. Phạm vi khai báo: name_vi, source_urls, opening_hours, ticket_prices.
+    Tham quan chùa: 0 VND; Giờ lưu trong POI nha-trang:poi:050: Mo-Su 07:30-19:00.'
 - source_id: src:nha-trang:poi:053:accessible-source
   destination_id: nha-trang
   url: https://www.google.com/maps/search/?api=1&query=C%C3%B4ng+vi%C3%AAn+H%C3%B2n+X%E1%BB%87n+%C4%90%C6%B0%E1%BB%9Dng+%C4%90%E1%BB%87+Nha+Trang
@@ -7554,6 +7658,9 @@ sources:
   extracted_fields:
   - name_vi
   - source_urls
+  - opening_hours
+  notes: 'Nguồn tham khảo cho CCCP Café. Phạm vi khai báo: name_vi, source_urls, opening_hours. Giờ lưu
+    trong POI nha-trang:poi:064: Mo-Su 06:30-23:00.'
 - source_id: src:nha-trang:poi:032:accessible-source
   destination_id: nha-trang
   url: https://tourdao.vn/diem-tham-quan/bao-tang-tinh-khanh-hoa/
@@ -7568,3 +7675,325 @@ sources:
   - name_vi
   - source_urls
   - ticket_prices
+  notes: 'Nguồn tham khảo cho Bảo tàng Khánh Hòa. Phạm vi khai báo: name_vi, source_urls, ticket_prices.
+    Người lớn: 20,000 VND; Học sinh/sinh viên: 10,000 VND; Trẻ em cao dưới 1,2 m: 0 VND.'
+- source_id: src:da-lat:poi:031:hours-prices
+  destination_id: da-lat
+  url: https://vinpearl.com/vi/thien-vien-truc-lam-da-lat
+  publisher: Vinpearl
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Thiền viện Trúc Lâm. Phạm vi khai báo: opening_hours, ticket_prices. Vé
+    tham quan thiền viện: 0 VND; Giờ lưu trong POI da-lat:poi:031: Mo-Su 05:00-21:00.'
+- source_id: src:da-lat:poi:033:hours-prices
+  destination_id: da-lat
+  url: https://hoadalattravel.vn/dia-diem-du-lich/bao-tang-lam-dong/
+  publisher: Hoa Dalat Travel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: Mức 22.000 đồng/khách theo bài; không suy diễn chính sách trẻ em, ưu đãi hoặc phạm vi các khu trưng bày.
+- source_id: src:da-lat:poi:036:hours-prices
+  destination_id: da-lat
+  url: https://travel.com.vn/en/tin-tuc-du-lich/lang-hoa-van-thanh-da-lat-v18556.aspx
+  publisher: Vietravel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - ticket_prices
+  notes: Miễn phí chỉ áp dụng đường làng; không gán giá vé của Vạn Hoa hay Fresh Garden cho toàn bộ làng hoa.
+- source_id: src:da-lat:poi:045:hours-prices
+  destination_id: da-lat
+  url: https://hoadalattravel.vn/dia-diem-du-lich/langfarm-center/
+  publisher: Hoa Dalat Travel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Langfarm Center — Nông Trại Cổ Tích. Phạm vi khai báo: opening_hours, ticket_prices.
+    Người lớn — giá tham khảo theo bài: 99,000 VND; Trẻ em cao 0,9–1,2 m — giá tham khảo theo bài: 49,000
+    VND; Trẻ dưới 0,9 m đi cùng người lớn: 0 VND; Giờ lưu trong POI da-lat:poi:045: Mo-Su 07:30-17:30.'
+- source_id: src:da-lat:poi:046:hours-prices
+  destination_id: da-lat
+  url: https://quegarden.com/chinh-sach-khach-doan/
+  publisher: Quê Garden Bonsai & Coffee
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: Chỉ trích giá vé lẻ; không áp dụng giá khách đoàn cho khách lẻ.
+- source_id: src:da-lat:poi:050:hours-prices
+  destination_id: da-lat
+  url: https://dalatdiary.com/vn/duong-ham-dat-set-da-lat/
+  publisher: Dalat Diary
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Đường hầm Điêu khắc — Đường hầm Đất Sét. Phạm vi khai báo: opening_hours,
+    ticket_prices. Người lớn: 120,000 VND; Trẻ em cao 1,1–1,3 m: 50,000 VND; Trẻ em dưới 1,1 m: 0 VND;
+    Vé cặp đôi — 2 người: 230,000 VND; Vé gia đình — 4 người; điều kiện áp dụng cần hỏi quầy: 450,000
+    VND; Giờ lưu trong POI da-lat:poi:050: Mo-Su 07:30-17:00.'
+- source_id: src:da-lat:poi:051:hours-prices
+  destination_id: da-lat
+  url: https://hoadalattravel.vn/dia-diem-du-lich/mongo-land-da-lat/
+  publisher: Hoa Dalat Travel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Mongo Land. Phạm vi khai báo: opening_hours, ticket_prices. Vé thường —
+    người lớn cao từ 1,3 m: 120,000 VND; Vé thường — trẻ cao 0,9 m đến dưới 1,3 m: 80,000 VND; Trẻ dưới
+    0,9 m — vé tham quan: 0 VND; Vé kèm nước — người lớn cao từ 1,3 m: 140,000 VND; Vé kèm nước — trẻ
+    cao 0,9 m đến dưới 1,3 m: 90,000 VND; Giờ lưu trong POI da-lat:poi:051: Mo-Su 07:00-18:00.'
+- source_id: src:da-lat:poi:053:hours-prices
+  destination_id: da-lat
+  url: https://www.traveloka.com/vi-vn/explore/destination/the-florest-hoa-trong-rung/488223
+  publisher: Traveloka Vietnam
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho The Florest — Hoa Trong Rừng. Phạm vi khai báo: opening_hours, ticket_prices.
+    Người lớn — vé kèm nước đóng chai: 130,000 VND; Trẻ em — vé kèm nước đóng chai: 65,000 VND; Người
+    lớn — vé kèm nước pha chế: 155,000 VND; Trẻ em — vé kèm nước pha chế: 80,000 VND; Giờ lưu trong POI
+    da-lat:poi:053: Mo-Su 05:30-18:30.'
+- source_id: src:nha-trang:poi:035:hours-prices
+  destination_id: nha-trang
+  url: https://baho.vn/
+  publisher: Khu du lịch Ba Hồ
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: Giờ 08:00–16:30 là khung sử dụng công bố trong phần vé vào cổng.
+- source_id: src:nha-trang:poi:037:hours-prices
+  destination_id: nha-trang
+  url: https://tramtrung100egg.vn/
+  publisher: Khu du lịch Trăm Trứng
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - ticket_prices
+  notes: 'Nguồn tham khảo cho Khu du lịch tắm bùn Trăm Trứng. Phạm vi khai báo: ticket_prices. Khám phá
+    Trăm Trứng — người lớn: 150,000 VND; Khám phá Trăm Trứng — trẻ em: 100,000 VND; Trăm Trứng VIP 1 —
+    người lớn: 300,000 VND; Trăm Trứng VIP 1 — trẻ em: 210,000 VND; Thư giãn Trăm Trứng — người lớn: 350,000
+    VND; Thư giãn Trăm Trứng — trẻ em: 250,000 VND; Trăm Trứng VIP 2 — người lớn: 500,000 VND; Trăm Trứng
+    VIP 2 — trẻ em: 350,000 VND; Tinh hoa Trăm Trứng — người lớn: 550,000 VND; Tinh hoa Trăm Trứng — trẻ
+    em: 350,000 VND; Trăm Trứng VIP 3 — người lớn: 700,000 VND; Trăm Trứng VIP 3 — trẻ em: 490,000 VND.'
+- source_id: src:nha-trang:poi:038:hours-prices
+  destination_id: nha-trang
+  url: https://www.i-resort.vn/suoi-khoang-nong
+  publisher: Suối khoáng nóng I-Resort Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: Ngưng bán vé sau 16:30; đây không phải giờ ngưng phục vụ 17:30.
+- source_id: src:nha-trang:poi:039:hours-prices
+  destination_id: nha-trang
+  url: https://tambunthapba.vn/collections/tam-ho-boi
+  publisher: Tắm bùn Tháp Bà
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: Bán vé 07:30–17:00; ngưng phục vụ hồ bơi 17:30. Giá online khuyến mãi không phải vé phổ thông hoặc vé tắm
+    bùn.
+- source_id: src:nha-trang:poi:043:hours-prices
+  destination_id: nha-trang
+  url: https://nhatrang.intercontinental.com/vi/trai-nghiem/cho-nha-trang/
+  publisher: InterContinental Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Chợ Xóm Mới; Chợ Đầm. Phạm vi khai báo: opening_hours. Giờ lưu trong POI
+    nha-trang:poi:043: Mo-Su 06:00-17:00; Giờ lưu trong POI nha-trang:poi:054: Mo-Su 05:00-18:30.'
+- source_id: src:nha-trang:poi:044:hours-prices
+  destination_id: nha-trang
+  url: https://www.waze.com/live-map/directions?from=place.w.71565434.715654345.16822526
+  publisher: Waze
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Nha Trang Center. Phạm vi khai báo: opening_hours. Giờ lưu trong POI nha-trang:poi:044:
+    Mo-Su 09:00-22:00.'
+- source_id: src:nha-trang:poi:047:hours-prices
+  destination_id: nha-trang
+  url: https://dotheatre.vn/vi/tin-tuc/chinh-thuc-cap-nhat-chinh-sach-gia-ve-moi-nhat-tai-nha-hat-do-2026
+  publisher: Nhà hát Đó — Vega Entertainment
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - ticket_prices
+  notes: Đọc trực tiếp bảng giá ảnh đính kèm trên trang chính thức, áp dụng 01/01/2026; chưa trừ ưu đãi đặt web
+    5%. Hạng ghế và show không tự chọn thay khách.
+- source_id: src:nha-trang:poi:048:hours-prices
+  destination_id: nha-trang
+  url: https://vinpearl.com/vi/den-tham-chua-suoi-do-linh-thieng-bac-nhat-o-nha-trang
+  publisher: Vinpearl
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - ticket_prices
+  notes: Nguồn ghi mở cả ngày nhưng không nêu mốc giờ; giữ opening_hours null, không tự diễn giải thành 24/7.
+- source_id: src:nha-trang:poi:068:hours-prices
+  destination_id: nha-trang
+  url: https://skylightnhatrangclub.com/faq
+  publisher: Skylight Nha Trang
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  - ticket_prices
+  notes: opening_hours chỉ khu tham quan Skydeck/Skywalk/Pool Deck; câu lạc bộ và Lá Kitchen có giờ riêng. Không
+    suy diễn giá người lớn vì FAQ yêu cầu liên hệ.
+- source_id: src:da-lat:poi:061:hours-prices
+  destination_id: da-lat
+  url: https://visitlamdong.vn/vi/phuidalat/bookingres
+  publisher: Cổng thông tin du lịch Lâm Đồng
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Phủi Steak. Phạm vi khai báo: opening_hours.'
+- source_id: src:nha-trang:poi:037:mia-opening-hours
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/khu-du-lich-tram-trung-15402
+  publisher: MIA.vn
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: Giờ khu du lịch 08:00–19:00 theo bài MIA; riêng khu tham quan đóng 18:00. Không sử dụng bảng giá MIA, giá
+    lấy riêng trang chính thức Trăm Trứng.
+- source_id: src:nha-trang:poi:055:hours-prices
+  destination_id: nha-trang
+  url: https://nhatrang79.com/nem-nuong-nha-trang-atc.49
+  publisher: Nha Trang 79 Travel
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Nem nướng Đặng Văn Quyên — 16A Lãn Ông. Phạm vi khai báo: opening_hours.'
+- source_id: src:nha-trang:poi:057:hours-prices
+  destination_id: nha-trang
+  url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220622140808983.htm
+  publisher: Soha
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Bánh căn — Bánh xèo Cô Tám. Phạm vi khai báo: opening_hours.'
+- source_id: src:nha-trang:poi:065:hours-prices
+  destination_id: nha-trang
+  url: https://restaurantguru.com/Alley-cafe-Nha-Trang
+  publisher: Restaurant Guru
+  data_type: poi_info
+  license: Unverified
+  retrieved_at: '2026-11-20'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - opening_hours
+  notes: 'Nguồn tham khảo cho Alley Café. Phạm vi khai báo: opening_hours.'

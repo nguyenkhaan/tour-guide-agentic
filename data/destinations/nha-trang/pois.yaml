@@ -920,7 +920,7 @@ pois:
   - source_id: src:nha-trang:wiki:bao-tang-yersin-1
     url: https://en.wikipedia.org/wiki/Yersin_Museum
     license: CC BY-SA 4.0
-  opening_hours: Mo-Fr 07:30-11:30,14:00-17:00; Sa 07:30-11:30; Su off; PH off
+  opening_hours: Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off
   opening_hours_status: verified
   ticket_prices:
   - label_vn: Người lớn theo Wikipedia
@@ -1053,9 +1053,17 @@ pois:
   - source_id: src:nha-trang:tourismcentre:ba-ho
     url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/Detail/ThienNhien-1056
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  - source_id: src:nha-trang:poi:035:hours-prices
+    url: https://baho.vn/
+    license: null
+  opening_hours: Mo-Su 08:00-16:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Vé vào cổng kèm một nước suối, hồ bơi, trò chơi dưới nước và Skywalk theo trang đặt vé
+    price_vnd: 135000
+    source_id: src:nha-trang:poi:035:hours-prices
+    price_status: verified
+    traveler_group: null
   images: null
   avg_visit_minutes: null
   tags:
@@ -1109,9 +1117,75 @@ pois:
   - source_id: src:nha-trang:wikivoyage:catalog-20261120
     url: https://en.wikivoyage.org/wiki/Nha_Trang
     license: CC BY-SA 4.0
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  - source_id: src:nha-trang:poi:037:hours-prices
+    url: https://tramtrung100egg.vn/
+    license: null
+  - source_id: src:nha-trang:poi:037:mia-opening-hours
+    url: https://mia.vn/cam-nang-du-lich/khu-du-lich-tram-trung-15402
+    license: null
+  opening_hours: Mo-Su 08:00-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Khám phá Trăm Trứng — người lớn
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Khám phá Trăm Trứng — trẻ em
+    price_vnd: 100000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 1 — người lớn
+    price_vnd: 300000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 1 — trẻ em
+    price_vnd: 210000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Thư giãn Trăm Trứng — người lớn
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Thư giãn Trăm Trứng — trẻ em
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 2 — người lớn
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 2 — trẻ em
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Tinh hoa Trăm Trứng — người lớn
+    price_vnd: 550000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Tinh hoa Trăm Trứng — trẻ em
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 3 — người lớn
+    price_vnd: 700000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Trăm Trứng VIP 3 — trẻ em
+    price_vnd: 490000
+    source_id: src:nha-trang:poi:037:hours-prices
+    price_status: verified
+    traveler_group: null
   images: null
   avg_visit_minutes: null
   tags:
@@ -1139,9 +1213,22 @@ pois:
   - source_id: src:nha-trang:corpus:i-resort-3
     url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  - source_id: src:nha-trang:poi:038:hours-prices
+    url: https://www.i-resort.vn/suoi-khoang-nong
+    license: null
+  opening_hours: Mo-Su 08:00-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Suối khoáng nóng — người lớn
+    price_vnd: 200000
+    source_id: src:nha-trang:poi:038:hours-prices
+    price_status: verified
+    traveler_group: adult
+  - label_vn: Suối khoáng nóng — trẻ em
+    price_vnd: 100000
+    source_id: src:nha-trang:poi:038:hours-prices
+    price_status: verified
+    traveler_group: child
   images: null
   avg_visit_minutes: null
   tags:
@@ -1169,9 +1256,17 @@ pois:
   - source_id: src:nha-trang:corpus:i-resort-3
     url: https://vietnam.travel/things-to-do/best-mud-bath-nha-trang/
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  - source_id: src:nha-trang:poi:039:hours-prices
+    url: https://tambunthapba.vn/collections/tam-ho-boi
+    license: null
+  opening_hours: Mo-Su 07:30-17:30
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Tắm hồ bơi — 1 người lớn, khuyến mãi kép khi đặt vé online
+    price_vnd: 102600
+    source_id: src:nha-trang:poi:039:hours-prices
+    price_status: verified
+    traveler_group: null
   images: null
   avg_visit_minutes: null
   tags:
@@ -1303,8 +1398,11 @@ pois:
   - source_id: src:nha-trang:corpus:cho-xom-moi-2
     url: https://dulichso.khanhhoa.gov.vn/article/cho-xom-moi-nha-trang-thien-duong-hai-san-cho-du-khach-a5e
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:043:hours-prices
+    url: https://nhatrang.intercontinental.com/vi/trai-nghiem/cho-nha-trang/
+    license: null
+  opening_hours: Mo-Su 06:00-17:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1334,8 +1432,11 @@ pois:
   - source_id: src:nha-trang:web:nha-trang-center
     url: https://www.nhatrangcenter.com
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:044:hours-prices
+    url: https://www.waze.com/live-map/directions?from=place.w.71565434.715654345.16822526
+    license: null
+  opening_hours: Mo-Su 09:00-22:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1417,9 +1518,72 @@ pois:
   - source_id: src:nha-trang:digitaltourism:nha-hat-do
     url: https://dulichso.khanhhoa.gov.vn/article/nha-hat-do-62f
     license: null
+  - source_id: src:nha-trang:poi:047:hours-prices
+    url: https://dotheatre.vn/vi/tin-tuc/chinh-thuc-cap-nhat-chinh-sach-gia-ve-moi-nhat-tai-nha-hat-do-2026
+    license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: null
+  ticket_prices:
+  - label_vn: Rối Mơ (Life Puppets) — hạng Dragon, người lớn
+    price_vnd: 600000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Dragon, trẻ em và người cao tuổi
+    price_vnd: 420000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Tiger, người lớn
+    price_vnd: 450000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Tiger, trẻ em và người cao tuổi
+    price_vnd: 315000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Zodiac, người lớn
+    price_vnd: 400000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Rối Mơ (Life Puppets) — hạng Zodiac, trẻ em và người cao tuổi
+    price_vnd: 280000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Dragon, người lớn
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Dragon, trẻ em và người cao tuổi
+    price_vnd: 350000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Tiger, người lớn
+    price_vnd: 400000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Tiger, trẻ em và người cao tuổi
+    price_vnd: 280000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Zodiac, người lớn
+    price_vnd: 300000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
+  - label_vn: Chum Show — hạng Zodiac, trẻ em và người cao tuổi
+    price_vnd: 210000
+    source_id: src:nha-trang:poi:047:hours-prices
+    price_status: verified
+    traveler_group: null
   images: null
   avg_visit_minutes: null
   tags:
@@ -1439,9 +1603,17 @@ pois:
   - source_id: src:nha-trang:tourismcentre:chua-suoi-do
     url: https://ttdhsdl.khanhhoa.gov.vn/TourismResources/DetailEventAndFestival/LeHoi-1022
     license: null
+  - source_id: src:nha-trang:poi:048:hours-prices
+    url: https://vinpearl.com/vi/den-tham-chua-suoi-do-linh-thieng-bac-nhat-o-nha-trang
+    license: null
   opening_hours: null
   opening_hours_status: unverified
-  ticket_prices: null
+  ticket_prices:
+  - label_vn: Tham quan chùa
+    price_vnd: 0
+    source_id: src:nha-trang:poi:048:hours-prices
+    price_status: verified
+    traveler_group: all
   images: null
   avg_visit_minutes: null
   tags:
@@ -1490,9 +1662,14 @@ pois:
   - source_id: src:nha-trang:poi:050:accessible-source
     url: https://iigo.vn/chua-da-bao
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  opening_hours: Mo-Su 07:30-19:00
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Tham quan chùa
+    price_vnd: 0
+    source_id: src:nha-trang:poi:050:accessible-source
+    price_status: verified
+    traveler_group: all
   images: null
   avg_visit_minutes: null
   tags:
@@ -1587,8 +1764,11 @@ pois:
   - source_id: src:nha-trang:tourismcentre:cho-dam-context-2
     url: https://ttdhsdl.khanhhoa.gov.vn/Shopping/Detail/19
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:043:hours-prices
+    url: https://nhatrang.intercontinental.com/vi/trai-nghiem/cho-nha-trang/
+    license: null
+  opening_hours: Mo-Su 05:00-18:30
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1612,8 +1792,11 @@ pois:
   - source_id: src:nha-trang:corpus:nem-dang-van-quyen-2
     url: https://ccgvietnam.vn/dia-diem/nem-nuong-dang-van-quyen/
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:055:hours-prices
+    url: https://nhatrang79.com/nem-nuong-nha-trang-atc.49
+    license: null
+  opening_hours: Mo-Su 07:00-21:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1657,8 +1840,11 @@ pois:
   - source_id: src:nha-trang:context:banh-can-co-tam
     url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220623222228753.htm
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:057:hours-prices
+    url: https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220622140808983.htm
+    license: null
+  opening_hours: Mo-Su 06:30-21:30
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1804,8 +1990,11 @@ pois:
   - source_id: src:nha-trang:corpus:louisiane-brewhouse-2
     url: https://csdl.vietnamtourism.gov.vn/rest/?item=567
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:wikivoyage:eat
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 08:00-23:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1826,8 +2015,8 @@ pois:
   - source_id: src:nha-trang:poi:064:accessible-source
     url: https://www.sluurpy.com/en/nha-trang/restaurant/6189172/cccp-coffee
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  opening_hours: Mo-Su 06:30-23:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1850,8 +2039,11 @@ pois:
   - source_id: src:nha-trang:wikivoyage:catalog-20261120
     url: https://en.wikivoyage.org/wiki/Nha_Trang
     license: CC BY-SA 4.0
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:poi:065:hours-prices
+    url: https://restaurantguru.com/Alley-cafe-Nha-Trang
+    license: null
+  opening_hours: Mo-Su 07:00-23:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1877,8 +2069,11 @@ pois:
   - source_id: src:nha-trang:web:truc-linh-2
     url: https://www.foody.vn/khanh-hoa/truc-linh-2
     license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  - source_id: src:nha-trang:wikivoyage:eat
+    url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Su 07:00-23:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
   avg_visit_minutes: null
@@ -1937,9 +2132,17 @@ pois:
   - source_id: src:nha-trang:web:skylight-nha-trang
     url: https://skylightnhatrang.com
     license: All Rights Reserved (Proprietary)
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
+  - source_id: src:nha-trang:poi:068:hours-prices
+    url: https://skylightnhatrangclub.com/faq
+    license: null
+  opening_hours: Tu-Su 17:00-23:30; Mo off
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Trẻ em dưới 130 cm — khu tham quan Skydeck, Skywalk, Pool Deck
+    price_vnd: 0
+    source_id: src:nha-trang:poi:068:hours-prices
+    price_status: verified
+    traveler_group: null
   images: null
   avg_visit_minutes: null
   tags:
