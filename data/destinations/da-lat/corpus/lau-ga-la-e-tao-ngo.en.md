@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Tao Ngo Chicken Hotpot at 5B Ba Thang Tu
 
-This Tao Ngo chicken-hotpot profile identifies the premises at 5B Ba Thang Tu Street. It refers to this published address rather than every venue using the Tao Ngo name.
+The 5B Ba Thang Tu address identifies one specific Tao Ngo branch, a name associated with chicken hotpot cooked with la e leaves in Da Lat. The dish is common along the south-central coast, particularly in Phu Yen, and has become a familiar choice on cool evenings in the highland city.
 
-## A dish from Phu Yen to Dalat
+## The aroma of la e
 
-Tao Ngo’s account traces its Dalat hot pot to a Phu Yen dish of chicken cooked with la e leaves. The fragrant leaves and chicken broth are the features to look for, while recipes and accompaniments can differ from shop to shop. Check the menu for add-ons and pot sizes.
+La e gives the broth a distinctive herbal fragrance. Chicken and greens are served in a shared pot; seasoning and accompaniments depend on the restaurant’s recipe. Ask about pot size, servings and price before adding noodles or vegetables.
 
-## La e leaves and ordering hot pot
+## Ordering for a group
 
-Aromatic la e leaves give the dish its name. Ask whether the leaves are served separately or added to the pot and which accompaniments are included. Groups should check pot prices and serving sizes at the 5B Ba Thang Tu branch.
-
-## La e leaves in chicken hot pot
-
-La e leaves give the chicken hot pot its identifying fragrance. Meat and broth shape the main portion, while noodles, greens and extras determine how much the group orders. Start with an appropriate pot and adjust to appetites and preferences.
+A hotpot suits a larger table, while a smaller party should ask how much food it contains to avoid over-ordering. Tell staff about allergies or anyone who avoids spicy food. Since Tao Ngo is associated with multiple locations, verify the 5B address when booking or arranging a ride.
 
 ## References
 

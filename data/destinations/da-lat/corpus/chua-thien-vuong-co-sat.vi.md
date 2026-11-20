@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chùa Thiên Vương Cổ Sát — Chùa Tàu
 
-Thiên Vương Cổ Sát, còn gọi Chùa Tàu, nằm trên tuyến Khe Sanh – Mimosa. Bài giới thiệu mô tả Quang Minh bảo điện là kiến trúc chính của chùa.
+Chùa Thiên Vương Cổ Sát, thường gọi là Chùa Tàu, nằm trên đường Khe Sanh ở phía đông Đà Lạt. Ngôi chùa gắn với cộng đồng người Hoa và có cách bài trí, màu sắc kiến trúc khác với nhiều ngôi chùa Việt trong thành phố.
 
-## Dấu ấn cộng đồng người Hoa
+## Dấu ấn Phật giáo người Hoa
 
-Cổng du lịch Lâm Đồng đặt chùa tại 385 Khe Sanh và ghi các sư thuộc tông Hoa Nghiêm cùng Phật tử người Hoa tham gia xây dựng từ năm 1958. Chùa được trùng tu năm 1989. Quang Minh bảo điện có hai tầng mái, với họa tiết trang trí ở các đầu mái.
+Tên “Chùa Tàu” phản ánh cách gọi quen thuộc của cư dân, còn Thiên Vương Cổ Sát là tên chính thức. Không gian thờ tự và các tượng Phật đặt trong những điện riêng tạo thành tuyến viếng có nhiều lớp. Nên đọc bảng giới thiệu tại chỗ để hiểu ý nghĩa từng điện thay vì gom toàn bộ thành một không gian trưng bày.
 
-## Quang Minh bảo điện
+## Chính điện và tượng thờ
 
-Quang Minh bảo điện là điểm bắt đầu để đọc bố cục chùa. Có thể nhìn cách các lớp mái được bố trí từ sân trước, rồi chú ý các khu vực dành cho sinh hoạt thờ tự. Khi tìm đường, dùng tên Thiên Vương Cổ Sát hoặc Chùa Tàu cùng tuyến Khe Sanh để nhận diện đúng nơi.
+Quang Minh bảo điện là điểm thường được nhắc đến, cùng các tượng Phật và tượng gỗ quý trong khuôn viên. Các chi tiết màu sắc, mái ngói và đồ thờ thể hiện thẩm mỹ riêng của chùa. Đây là nơi thờ tự đang hoạt động; không chạm vào tượng, giữ yên lặng và hỏi trước khi chụp ảnh bên trong.
 
-## Nhìn mái chùa và chính điện
+## Ghé thăm
 
-Hai tầng mái của Quang Minh bảo điện cùng những đầu mái trang trí là chi tiết có thể quan sát từ sân. Chùa Tàu còn gắn với cộng đồng Phật tử người Hoa ở Đà Lạt. Tên gọi quen thuộc của người dân và tên Thiên Vương Cổ Sát cùng nhận diện một nơi thờ tự.
+Vị trí trên đường Khe Sanh có thể kết hợp với các điểm phía đông thành phố. Xác nhận giờ mở cửa và khu vực được phép tham quan trước khi đi; trang phục kín đáo và thái độ tôn trọng là phù hợp.
 
 ## Nguồn tham khảo
 

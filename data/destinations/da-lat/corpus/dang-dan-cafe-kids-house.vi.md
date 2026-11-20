@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Dang Dan Cafe & Kids House
 
-Dang Dan Cafe & Kids House ở hẻm Mai Hắc Đế kết hợp cà phê và khu vui chơi trẻ em. Bài giới thiệu nêu nhà bóng, khu chơi cát, đồ chơi và các hoạt động thủ công.
+Dang Dan Cafe & Kids House kết hợp quán cà phê với khu vui chơi trẻ em tại hẻm Mai Hắc Đế. Mô hình phù hợp với gia đình muốn có chỗ nghỉ trong khi trẻ tham gia hoạt động gần đó, nhưng người lớn đi cùng vẫn cần trực tiếp trông trẻ.
 
-## Địa chỉ của khu cà phê và vui chơi
+## Cà phê và khu vui chơi
 
-Hồ sơ Lâm Đồng đặt cơ sở ở số 17/4 Mai Hắc Đế. Quán kết hợp chỗ ngồi uống nước với những hoạt động chơi và làm đồ thủ công cho trẻ. Nếu ghé vì một hoạt động cụ thể, hỏi trước nhân viên xem hoạt động đó có được tổ chức trong ngày không.
+Hồ sơ giới thiệu nhà bóng, khu chơi cát và một số hoạt động thủ công; thực đơn có những món như pizza và mì Ý. Hoạt động có thể thay đổi theo ngày, vì vậy hãy hỏi trước nếu gia đình đến vì một trò chơi cụ thể. Cũng nên xác nhận phí chơi, yêu cầu độ tuổi và giờ khu vui chơi hoạt động.
 
-## Đi cà phê cùng trẻ nhỏ
+## Trước khi ghé
 
-Nhà bóng và khu chơi cát giúp gia đình có thêm lựa chọn ngoài chỗ ngồi uống nước. Pizza và mì Ý cũng được quán nêu trong phần giới thiệu. Trước khi ghé, hỏi khung giờ khu trẻ em, yêu cầu giám sát và phí chơi nếu có, vì lịch phục vụ đồ ăn có thể khác.
-
-## Cà phê và hoạt động của trẻ
-
-Mô hình cà phê kết hợp khu vui chơi cho phép gia đình sắp xếp thời gian chung theo cách linh hoạt. Nhà bóng, cát và hoạt động thủ công là những lựa chọn được hồ sơ nêu. Cần xem hoạt động nào phù hợp lứa tuổi và mức giám sát của người lớn trong nhóm.
+Cổng du lịch địa phương ghi địa chỉ 17/4 Mai Hắc Đế. Giờ phục vụ đồ ăn và giờ mở khu vui chơi có thể khác nhau. Người lớn nên ở gần trẻ, tuân thủ quy định vệ sinh và hỏi về khu phù hợp với từng lứa tuổi.
 
 ## Nguồn tham khảo
 

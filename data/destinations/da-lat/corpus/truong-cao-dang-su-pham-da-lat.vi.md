@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Trường Cao đẳng Sư phạm Đà Lạt
 
-Trường Cao đẳng Sư phạm Đà Lạt ở số 29 Yersin là công trình giáo dục có giá trị kiến trúc. Cổng du lịch ghi kiến trúc sư Moncet thiết kế công trình và trường được công nhận Di tích Kiến trúc Quốc gia năm 2001.
+Trường Cao đẳng Sư phạm Đà Lạt là công trình giáo dục có kiến trúc nổi bật trên đường Yersin. Tòa nhà gạch đỏ với dãy lớp học cong và tháp chuông đã trở thành một hình ảnh quen thuộc của di sản kiến trúc Đà Lạt.
 
-## Ba giai đoạn tên trường
+## Từ trường Lycée Yersin đến cơ sở sư phạm
 
-Công trình gắn với trường học thời Pháp do Moncet thiết kế, từng mang tên Lycée Yersin. Sau đó là giai đoạn đào tạo giáo viên của Trường Cao đẳng Sư phạm Đà Lạt, thành lập năm 1976. Bài Wikipedia ghi từ năm 2022 trường sáp nhập với hai cơ sở khác thành Trường Cao đẳng Đà Lạt. Những tên này xuất hiện ở các tài liệu khác thời kỳ, nên cần đọc đúng bối cảnh khi tìm hiểu di sản.
+Công trình được xây dựng trong thời kỳ thuộc địa với tên Lycée Yersin, sau đó trải qua nhiều lần đổi chức năng và tên gọi. Lịch sử của trường gắn với quá trình hình thành hệ thống giáo dục ở Đà Lạt, chứ không chỉ với mặt tiền thường thấy trong ảnh du lịch.
 
-## Kiến trúc trường học trên đường Yersin
+## Đường cong và gạch nung
 
-Tên cũ Cao đẳng Sư phạm thường xuất hiện trong tài liệu về công trình do Moncet thiết kế. Khi tìm hiểu di tích, nên phân biệt lịch sử kiến trúc của khu trường với hoạt động đào tạo hiện nay. Nếu muốn xem từ bên trong, hãy hỏi nhà trường về quyền vào và chụp ảnh trước khi xếp điểm này vào lịch.
+Dãy nhà vòng cung ôm lấy sân, kết hợp gạch đỏ, mái dốc và tháp chuông ở đầu hồi. Khi nhìn từ xa, hình khối tạo một đường cong dài; khi đứng gần, có thể quan sát nhịp cửa sổ và chất liệu xây dựng. Đây vẫn là cơ sở giáo dục, nên khu vực được vào có thể bị giới hạn.
 
-## Công trình cũ trong đời sống giáo dục mới
+## Tham quan có trách nhiệm
 
-Khi đọc tài liệu về Lycée Yersin, trường sư phạm và trường cao đẳng hiện nay, cần theo từng giai đoạn sử dụng. Tòa nhà có thể giữ dấu ấn kiến trúc ban đầu trong khi tên và chức năng tổ chức thay đổi. Đó cũng là cách hiểu di sản đang tiếp tục được sử dụng.
+Hãy kiểm tra thông báo của trường về thời gian và phạm vi khách được vào. Không đi vào lớp học, khu làm việc hoặc chụp ảnh làm ảnh hưởng đến sinh viên. Nếu không được mở cửa, vẫn có thể quan sát công trình từ khu vực công cộng bên ngoài.
 
 ## Nguồn tham khảo
 

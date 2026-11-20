@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Suoi Tien Stream in Dien Khanh
 
-Suoi Tien lies south of Dien Khanh. The national tourism source introduces a stream with rock formations and natural scenery outside central Nha Trang.
+Suoi Tien is a natural stream in the Dien Khanh area, beyond Nha Trang’s central and coastal routes. It suits a day outing, but conditions depend on water levels, weather and access roads.
 
-## Along the rocky stream
+## Along the stream
 
-Rocks and flowing water define the scenery at Suoi Tien. Use permitted access paths, avoid slippery surfaces, and ask about conditions after rain before stopping near the water. Include Dien Khanh when looking up directions.
+Rocky sections, pools and shade create scenery that changes with the season. After rain, water may rise and rocks can become slippery. Stay out of strong currents, do not jump into water of unknown depth and supervise children closely. There is no single walking route that is safe in every condition.
 
-## A stream beyond the coastal route
+## A trip outside the city
 
-Suoi Tien offers a setting different from the central beach, with rocks, water and paths shaped by the terrain. A visit can focus on the stream and a break beside it. After rain, assess conditions locally before approaching the rocks.
+Allow for the drive from Nha Trang and bring drinking water, shoes with grip and a bag for rubbish. On-site services may be limited; do not rely on prices or hours from older articles without confirmation.
+
+## Before travelling
+
+Check road and weather conditions close to the visit. Postpone the trip during heavy rain or flood warnings. Keep the water clean and avoid damaging vegetation or natural rock formations.
 
 ## References
 

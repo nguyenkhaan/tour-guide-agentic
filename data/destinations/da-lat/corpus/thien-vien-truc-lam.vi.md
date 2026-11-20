@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thiền viện Trúc Lâm
 
-Thiền viện Trúc Lâm nằm trên đồi Phượng Hoàng, trong khu vực thắng cảnh hồ Tuyền Lâm. Cổng du lịch mô tả công trình kết hợp hình thức chùa Việt truyền thống với kết cấu xây dựng hiện đại.
+Thiền viện Trúc Lâm nằm trên đồi Phượng Hoàng, hướng xuống hồ Tuyền Lâm. Vị trí cao tạo nên một chuyến ghé có hai nhịp: khuôn viên tôn giáo yên tĩnh trên đồi và cảnh quan hồ rộng bên dưới.
 
-## Từ hồ lên thiền viện
+## Viếng thiền viện
 
-Nhìn từ khu hồ Tuyền Lâm, thiền viện thuộc một lớp cảnh quan khác với các điểm vui chơi ven hồ: đồi Phượng Hoàng là nơi đặt các công trình thờ tự. Có thể ghé thiền viện để xem chính điện và dành phần còn lại của chuyến đi cho hồ. Nếu đi cáp treo, hãy kiểm tra riêng giờ chuyến về.
+Các công trình mái ngói, sân và cây xanh tạo nên không gian tu học giữa rừng thông. Đây là thiền viện đang hoạt động, vì vậy khách tham quan cần giữ trật tự, ăn mặc kín đáo và tuân theo biển báo về khu vực được vào. Nếu có lễ hoặc khóa tu, ưu tiên hoạt động của tăng ni và Phật tử.
 
-## Lưu ý khi ghé
+## Đồi Phượng Hoàng và hồ Tuyền Lâm
 
-Cổng du lịch Lâm Đồng ghi 07:00–17:00. Hỏi riêng giờ đón khách của chính điện nếu muốn vào bên trong.
+Có thể kết hợp chuyến viếng với thời gian ở hồ Tuyền Lâm, nhưng hai phần không nên mặc định liền kề bằng lối đi bộ thuận tiện. Cáp treo là một lựa chọn di chuyển trong khu vực; cần kiểm tra riêng giờ hoạt động và chuyến cuối nếu dùng phương tiện này.
 
-## Kiến trúc trong cảnh quan đồi hồ
+## Lên kế hoạch
 
-Trúc Lâm gắn không gian thờ tự trên đồi Phượng Hoàng với cảnh quan hồ Tuyền Lâm phía dưới. Đường mái, sân và cây xanh tạo những lớp nhìn khác nhau khi đi qua khuôn viên. Đây là nơi hợp với một chuyến viếng yên tĩnh, dành thời gian quan sát thay vì chỉ dừng chụp ảnh.
+Hồ sơ du lịch ghi giờ tham quan 07:00–17:00. Đây là khung tham khảo, không thay thế lịch sinh hoạt của thiền viện. Nên tránh giờ đông, chuẩn bị giày dễ đi cho lối dốc và xác nhận đường đến nếu thời tiết xấu.
 
 ## Nguồn tham khảo
 

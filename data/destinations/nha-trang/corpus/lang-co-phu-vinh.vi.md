@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Làng cổ Phú Vinh
 
-Phú Vinh là làng cổ ở khu Vĩnh Thạnh, gắn với lịch sử cư dân nông thôn Nha Trang. Báo Khánh Hòa giới thiệu đình làng, tín ngưỡng Thành Hoàng và ký ức về Trịnh Phong.
+Phú Vinh là làng cổ ở khu vực Diên Khánh, nơi nhà ở, đình làng và sinh hoạt dân cư còn nằm trong cùng một không gian. Điểm đáng chú ý không phải một công trình đơn lẻ mà là cách dấu tích kiến trúc truyền thống tồn tại giữa đời sống hiện nay.
 
-## Đình làng và các ngôi nhà cổ
+## Đình làng và nếp nhà
 
-Các bài viết khác về làng đề cập nhà cổ và nghề thủ công.
+Một số ngôi nhà gỗ, nhà cổ và đình làng lưu lại dấu ấn của các thế hệ cư dân. Khi ghé, nên quan sát từ ngoài và xin phép chủ nhà trước khi vào sân hoặc chụp ảnh. Những câu chuyện truyền miệng về tuổi nhà có thể khác nhau, vì vậy cần dựa vào bảng giới thiệu hoặc tài liệu địa phương khi nêu mốc lịch sử.
 
-Đình giúp đọc lịch sử chung của làng qua tín ngưỡng Thành Hoàng và ký ức về Trịnh Phong. Nhà cổ lại là nơi gắn với đời sống gia đình, có thể đang có người ở. Khi muốn xem nội thất hoặc tìm hiểu nghề thủ công, hỏi trước chủ nhà hay đơn vị tổ chức tại địa phương.
+## Một làng còn người ở
 
-## Lịch sử làng trong không gian còn người ở
+Phú Vinh không phải bảo tàng ngoài trời. Đường làng phục vụ cư dân, xe cộ và hoạt động thường nhật; khách nên đi nhẹ nhàng, không gây ồn hoặc xem nhà riêng như điểm trưng bày. Có thể kết hợp với các điểm lịch sử ở Diên Khánh trong cùng chuyến đi.
 
-Phú Vinh cho thấy một lớp lịch sử nông thôn trong vùng Nha Trang. Đình và nhà cổ mang ý nghĩa khác nhau: một nơi kể chuyện cộng đồng, một nơi gắn với gia đình. Cách tham quan phù hợp là tìm hiểu từng điểm được đồng ý mở cửa thay vì đi vào mọi ngôi nhà.
+## Trước khi đến
+
+Xác nhận vị trí và khả năng tham quan các công trình với nguồn địa phương. Một số nhà cổ là tài sản tư nhân; việc tiếp cận cần sự đồng ý của chủ nhà.
 
 ## Nguồn tham khảo
 

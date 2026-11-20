@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Linh Quang Pagoda
 
-Linh Quang Pagoda at 133 Hai Ba Trung is described by the tourism portal as Da Lat's first Buddhist pagoda, founded by Thich Nhan Thu in 1931.
+Linh Quang Pagoda, also called Linh Quang Patriarch Temple, is on Hai Ba Trung Street and is regarded as one of Da Lat’s earliest Buddhist temples. Founded in the early twentieth century, it became an important address in the development of local Buddhist life.
 
-## From foundation to royal recognition
+## Foundation and royal recognition
 
-The Lam Dong tourism portal dates the foundation by Thich Nhan Thu to 1931. It records royal recognition under Bao Dai in 1938 and restorations in 1958, 1972 and 2000. These dates place Linh Quang within Dalat’s Buddhist history and show that the present appearance reflects successive building phases.
+The temple was established by Venerable Thich Nhan Thu in 1931 and received a royal “sac tu” title in 1938 during the reign of Bao Dai. Later restoration campaigns preserved and expanded the complex. These dates place Linh Quang in the same period when Da Lat was taking shape as a town and religious institutions were becoming part of its civic life.
 
-## An early landmark of Dalat Buddhism
+## The main hall and its details
 
-The date 1931 and the name of the monk Thich Nhan Thu place Linh Quang in the early history of Dalat’s Buddhist institutions. Records calling it Linh Quang Ancestral Temple refer to the same site on Hai Ba Trung Street. Leave space for people coming to worship.
+The main sanctuary follows a “cong”-shaped plan, with a three-bay front hall and layered rooflines. A Shakyamuni image stands inside; behind the sanctuary is an ancestral hall, and a pagoda garden sits to one side. The U Minh bell and multi-storey stupas reward a closer look, but visitors should leave space for people coming to worship.
 
-## An ancestral temple through successive periods
+## A quiet stop in town
 
-The ancestral-temple designation reflects Linh Quang’s place in local Buddhist history. Its foundation, royal recognition and restorations belong to different periods. Reading them in sequence shows how successive generations shaped the present temple.
+The temple offers a calm pause within an urban itinerary. The local tourism profile lists visiting hours as 07:00–19:00, though ceremonies and public access can vary. Linh Quang remains an active place of worship: dress modestly, keep your voice low and follow the temple’s instructions.
 
 ## References
 

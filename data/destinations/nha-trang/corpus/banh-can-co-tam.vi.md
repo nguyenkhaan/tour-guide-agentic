@@ -13,23 +13,25 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bánh căn — Bánh xèo Cô Tám
 
-Bánh căn — Bánh xèo Cô Tám được nguồn đặt ở số 98 Cù Huân. Hồ sơ liệt kê các lựa chọn nhân trứng, thịt, tôm, mực cùng rau và xoài bào.
+Cô Tám là quán ăn bình dân ở Nha Trang được biết đến với bánh căn và bánh xèo. Hai món có chung nền bột gạo nhưng bánh căn nướng trong khuôn nhỏ, còn bánh xèo được tráng thành chiếc lớn với nhân bên trong.
 
-## Nhân bánh và cách tính phần
+## Bánh căn nóng từ khuôn
 
-Hồ sơ Cô Tám nêu nhân trứng, thịt, tôm và mực, ăn cùng rau và xoài bào. Nên kiểm tra số bánh trong phần vì cách tính bánh căn và bánh xèo khác nhau. Nếu cần tránh hải sản, hỏi cả về chảo, dụng cụ dùng chung và nước chấm.
+Bánh căn thường được nướng theo mẻ, thêm trứng hoặc nhân hải sản tùy lựa chọn. Lớp ngoài hơi giòn, phần trong mềm; ăn ngay khi vừa ra khuôn giúp giữ kết cấu. Bánh xèo cuốn với rau và bánh tráng, tạo một nhịp ăn khác trong cùng bữa.
 
-## Lưu ý khi ghé
+## Nước chấm và phần gọi
 
-ExoTrails ghi bánh căn 30.000–60.000 đồng cho phần bốn cặp và bánh xèo 60.000 đồng cho ba cái. Hai mức giá áp dụng cho hai cách tính phần khác nhau.
+Quán có thể phục vụ nước mắm, mắm nêm hoặc nước chấm riêng theo món. Hỏi số lượng bánh, loại nhân và giá trước khi gọi; cách tính phần thay đổi theo loại topping. Người dị ứng tôm hoặc mực nên xác nhận thành phần với nhân viên.
 
-## Rau và xoài bào bên đĩa bánh
+## Thời điểm ghé
 
-Các loại nhân trong hồ sơ Cô Tám được ăn cùng rau và xoài bào. Phần ăn kèm tạo thêm vị và độ giòn cho bánh nóng. Với nhóm, việc chia một phần bánh căn và một phần bánh xèo giúp thử hai cách ăn trước khi chọn món gọi tiếp.
+Quán địa phương thường đông vào giờ ăn; món được làm theo lượt nên có thể cần chờ. Kiểm tra địa chỉ và giờ gần ngày đi, đặc biệt khi tra các danh sách cũ.
 
 ## Nguồn tham khảo
 
 - <https://exotrails.com/routes/banh-can-banh-xeo-co-tam>
 - <https://soha.vn/4-quan-banh-can-o-nha-trang-cu-an-la-dinh-nguoi-dan-dia-phuong-cung-khen-tam-tac-20220623222228753.htm>
+- <https://govietnam.travel/en/food/banh-can-nha-trang/>

@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Hai Ca Fish Noodle Restaurant
 
-Hai Ca is listed at 156 Nguyen Thi Minh Khai. The profile presents thick noodles and fish rice-noodle soup with options such as fish cakes, jellyfish and roe.
+Hai Ca serves fish-based noodle soups in Nha Trang, including bun ca and banh canh. Bun uses thinner noodles, while banh canh has thicker strands; the broth and fish cake give the meal its coastal character.
 
-## Fish noodle soup or banh canh
+## Choosing between the soups
 
-Hai Ca lists several combinations of noodles and toppings. Ask which bowl comes with fish cake, jellyfish or roe, as the choices vary. To sample both dishes, order different bowls and compare their noodles and broths.
+Depending on the dish, a bowl may include fish, fish cake and herbs. Ask which fish, toppings and add-ons are available. If you want to taste the broth first, begin with a basic bowl and add toppings later. Season with lime, chilli or fish sauce to taste.
 
-## Planning a visit
+## Breakfast or lunch
 
-ExoTrails lists 06:00–22:00 and VND 50,000–80,000 per dish. Check the price of your chosen bowl if adding jellyfish or roe.
-
-## Rice noodles, banh canh and fish toppings
-
-Rice vermicelli and banh canh give different textures within the soup menu. The profile mentions fish cake, jellyfish and roe among the choices. Ordering by the particular toppings makes the options easier to compare.
+Fish noodle soups often suit breakfast or lunch, though each restaurant keeps its own hours. Hai Ca is in the central area; confirm the address and opening time before going. Anyone with a seafood allergy should tell staff, as broth and fish cakes may contain several fish ingredients.
 
 ## References
 

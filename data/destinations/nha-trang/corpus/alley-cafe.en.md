@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Alley Cafe
 
-Alley Cafe is listed in the Hung Vuong–Quan Tran alley area. Its restaurant profile describes coffee, drinks and Asian and Western food.
+Alley Cafe is a drinks venue in central Nha Trang, listed by travel guides among places to visit in the evening. It can be a stop for coffee or another drink after a walk, though its menu and hours may change.
 
-## Finding the alley and ordering
+## A café in the neighbourhood
 
-For a meetup at Alley Café, include the Hung Vuong–Quan Tran area so everyone can identify the alley. The listing mentions drinks and Asian- and European-style dishes. If coming for a meal, ask for the current menu and kitchen hours.
+The name suggests a smaller street setting, so verify the exact entrance on a current map. Seating may differ across areas of the venue. If it is busy, ask about waiting time and outdoor tables.
 
-## A café in the alley area
+## Before you go
 
-The alley setting gives Alley Café a different approach from venues on the coastal road. The guide presents it as a café and drinking venue. Share the specific location for a meetup so everyone uses the same entrance.
+Online listings may not have been updated at the same time. Check current opening hours and operating status close to your visit; contact the café if your group has specific drink or seating needs. Keep noise down when entering or leaving the residential area at night.
 
 ## References
 

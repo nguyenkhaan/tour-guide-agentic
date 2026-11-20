@@ -13,23 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Mai Hotpot and Grill
 
-Mai Hotpot and Grill at 79 An Son presents hotpot and grilled dishes. Named options in the profile include Mai, collagen, split-pot and sturgeon hotpots.
+Mai Hotpot and Grill in the An Son area promotes several hotpots alongside grilled dishes, making it suited to a shared group meal. The listed names include Mai, collagen, uyuyen uong and sturgeon hotpot.
 
-## Choosing a hot pot or grilled dishes
+## Choosing and ordering
 
-Collagen is a menu name rather than a health-effect claim.
+Menu names distinguish the options, but ask staff about the broth and ingredients. “Collagen hotpot” is a dish name, not evidence of a health benefit. Choose one pot as the main dish, then add enough grilled items for the party.
 
-Mai hot pot, sturgeon hot pot and uyen uong hot pot are named options in the listing. Ask how the broths differ, what ingredients are included and whether grilled dishes can be added. Confirm serving hours with the An Son location.
+## Confirming service hours
 
-## Before booking in An Son
-
-The restaurant description says it opens at 11:00 daily, while the listing field starts at 08:00. Ask the kitchen about service if you plan to eat early. Number 79 An Son is the address to use.
-
-## Hot pot at the centre of the meal
-
-Mai lists several named hot pots, allowing a group to choose by broth and ingredients. A shared pot can be followed by extra items for cooking in it. Checking the components helps avoid duplicate orders when adding grilled dishes.
+The tourism profile and restaurant description have shown different service windows. Call to confirm kitchen hours, especially for an early lunch; ask about portions, prices and preparation time when booking.
 
 ## References
 

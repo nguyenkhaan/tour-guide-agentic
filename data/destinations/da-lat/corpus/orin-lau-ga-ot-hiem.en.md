@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # ORIN Chilli Chicken Hotpot
 
-ORIN Chilli Chicken Hotpot is listed at 41 Nguyen Dinh Chieu. The tourism profile presents chilli chicken hotpot as its main offering.
+ORIN on Nguyen Dinh Chieu Street is known for chicken hotpot with bird’s-eye chilli. The name signals a pronounced chilli flavour alongside the chicken, making it a bolder shared dish.
 
-## Chicken hot pot and heat level
+## Ask about the heat
 
-Bird’s eye chilli identifies ORIN’s signature chicken hot pot. If heat preferences vary in your group, ask whether the chilli can be adjusted or served separately and whether alternatives are available. Check what comes with the pot before choosing a size.
+Because the pot is shared, ask whether the restaurant can adjust or serve the chilli separately; do not assume the recipe can be changed. Ask what chicken, greens and accompaniments are included before choosing a size. Anyone avoiding chilli or with an allergy should tell staff clearly.
 
-## Bird’s eye chilli and the group’s preferences
+## Finding the branch
 
-The hot pot’s name makes heat an important consideration at ORIN. A group can include both chilli lovers and diners who prefer milder food. Agreeing on a heat level before ordering a shared pot helps the meal suit everyone.
+The tourism profile lists 41 Nguyen Dinh Chieu Street. Confirm current hours and prices directly with the restaurant. Give the full ORIN name and street number when arranging a ride.
 
 ## References
 

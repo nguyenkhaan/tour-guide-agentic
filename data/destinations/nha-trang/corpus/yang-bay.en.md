@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Yang Bay Tourist Park
 
-Yang Bay is a tourist park with waterfalls west of Nha Trang, presented as an excursion beyond the coastal urban area.
+Yang Bay is an ecotourism park in the mountains west of Nha Trang. Its grounds combine waterfalls, natural pools, flower gardens, animal areas and activities introducing Raglai culture; the day’s options depend on ticket packages and operations.
 
-## Water scenery and park activities
+## Waterfalls and forest scenery
 
-Khatoco presents Yang Bay as a visitor park built around its waterfall landscape. It is an outing beyond the central coast. Wikivoyage also identifies the waterfalls, but its price entry dates to 2016. Check the operator for prices on the intended date.
+Yang Bay, Yang Khang and Ho Cho are the waterfalls promoted within the park. Water levels, terrain and weather affect access; do not swim where signs prohibit it or currents are strong. Wear suitable shoes and allow time to travel between areas.
 
-## Waterfalls and ticket choices
+## Activities and culture
 
-Make the waterfall area the focus and choose any extra activities to suit your group. The booking page groups children by height, so measure beforehand and ask the ticket desk about boundary cases. Budget separately for tours or services outside admission.
+Beyond the scenery, the park offers leisure activities and cultural programmes. Shows, rides and services may not run throughout the day, so check the current schedule before buying a ticket. Follow guidance during cultural activities and treat local traditions respectfully.
 
-## Waterfalls and a park outside the city
+## A full-day outing
 
-Yang Bay is an excursion to a waterfall setting outside the coastal city. Make the falls the main focus and then consider other activities operating that day. Families can plan walking, breaks and meals before choosing a longer programme.
+Yang Bay is a substantial drive from central Nha Trang. The official site publishes hours and ticket types; confirm prices, package inclusions and transport. Bring water, prepare for outdoor weather and do not assume every area is open.
 
 ## References
 

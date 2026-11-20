@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Roasted Duck Shop 69
 
-The directory places Roasted Duck Shop 69 at 69 Bach Dang. Wikivoyage associates it with roast duck and noodles.
+Roasted Duck Shop 69 on Bach Dang Street is a small eatery mentioned in travel guides among Nha Trang’s casual dining options. Its name points to number 69; the menu centres on roast duck with possible noodle or rice accompaniments depending on the day.
 
-## Roast duck and noodles
+## Duck and side dishes
 
-The street number 69 Bach Dang is a useful marker because the sign may identify the shop by its roast duck. Wikivoyage also mentions noodles. For a shared meal, ask whether prices are per bowl, duck portion or weight.
+Roast duck may be ordered by portion or as a whole bird, so ask about serving size, pricing and what is available. Smaller parties should ask whether a smaller portion is offered to avoid over-ordering. Sauce, noodles and sides depend on the restaurant’s current choices.
 
-## A duck shop identified by its street number
+## A casual meal
 
-The name Roast Duck 69 uses the street number as a landmark. Duck and noodle orders can be portioned differently on the current menu. Groups should check what comes with a meat portion or noodle bowl before ordering to share.
+The eatery suits a quick local meal, but hours and operating status can change. Verify the Bach Dang branch and ask the price before ordering. Tell staff about allergies or dietary needs.
 
 ## References
 

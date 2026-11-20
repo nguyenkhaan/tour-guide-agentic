@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Skylight Nha Trang
 
-Skylight Nha Trang at 38 Tran Phu presents rooftop dining and entertainment. Its website distinguishes La Kitchen from the rooftop beach club.
+Skylight is a rooftop dining and entertainment venue known for views across the city and Nha Trang Bay. Its restaurant, bar and event areas may operate on separate schedules.
 
-## Dinner at La Kitchen and the rooftop
+## Dinner and the city view
 
-The website presents La Kitchen and the rooftop beach club as separate experiences. Specify which one you want when booking or checking hours. If planning both, ask about costs, admission conditions and how to get from one area to the other.
+La Kitchen is one of the dining options described at the complex; the rooftop is a separate experience affected by weather and event schedules. Check the menu, guest hours and access conditions for the viewing areas. Dress codes or age limits may apply for particular events.
 
-## Two experiences at one venue
+## Confirming tickets and schedule
 
-La Kitchen and the rooftop have their own programmes, seating and booking arrangements. Dinner visitors can focus on the restaurant, while club visitors should check its schedule. For both, confirm admission conditions and timing between areas.
+Entry, drinks and programmes can vary by day or package. Use the official booking site or venue channel to confirm prices, show times and which areas are open. Do not rely on an old article if you are travelling for a particular event.
 
 ## References
 

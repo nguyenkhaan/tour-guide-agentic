@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Yen Phi Park
 
-Yen Phi Park is an urban park in Nha Trang. Public map data identifies it near the Yersin Museum area.
+Yen Phi Park is an urban green space in Nha Trang, near public and cultural facilities north of the centre. It works as a place to rest or take a short walk between stops rather than an attraction that needs a full day.
 
-## A break near the Yersin Museum
+## A pause in the city
 
-The map places the park in the same area as the Yersin Museum. It makes a possible short stop on a walk through the neighbourhood before or after seeing the museum. Use local signs and conditions to pick an entrance or path.
+Greenery and walking paths provide a break from busy streets. The park can be paired with nearby places such as the museum district, though each venue has its own schedule. This is public space: keep it clean, avoid loud behaviour and leave room for residents’ activities.
 
-## A pause in the neighbourhood
+## Visiting
 
-Maps identify Yen Phi Park near the Yersin Museum area. Depending on available entrances, a walk through the park can accompany a museum visit. It offers a way to see the neighbourhood beyond ticketed attractions.
+Facilities and amenities may change. Families should supervise children around play areas and paths; evening visitors should pay attention to lighting and exits. There is no general visit schedule or admission ticket to book.
 
 ## References
 

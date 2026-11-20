@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Hai Duc Pagoda
 
-Hai Duc Pagoda stands on Trai Thuy hill at 51 Hai Duc Street in the temple profile. The article dates its origin to 1883 under the name Duyen Sanh Tu.
+Hai Duc Pagoda sits on a hillside in Nha Trang and is associated with Buddhist history and monastic education in Khanh Hoa. Its elevated setting makes for a quieter visit but also calls for attention to sloping paths and areas used for study.
 
 ## From Duyen Sanh Tu to a place of study
 
-The name Duyen Sanh Tu and date 1883 in the account point to several stages in the temple’s history. Trai Thuy Hill has several Buddhist sites, so use Hai Duc Street to find this one. Keep voices down near areas in use for religious study.
+Sources identify the temple’s earlier name as Duyen Sanh Tu and connect it with the development of local Buddhism. Hai Duc has been associated with Buddhist learning, so it is best understood as an active religious institution rather than only a viewpoint.
 
-## A place associated with Buddhist study
+## Walking the grounds
 
-Hai Duc’s history is linked with Buddhist learning. That role gives the buildings a context beyond hillside sightseeing. Use visitor paths and respect areas used by the monastic community.
+Stay on permitted paths, speak softly and respect signs restricting photography. The route can be steep; visitors with limited mobility should consider this before setting out. Modest clothing is appropriate in the worship spaces.
+
+## Before visiting
+
+Confirm opening hours and public access with the temple or a current tourism source. Retreats or ceremonies may limit visitor access.
 
 ## References
 

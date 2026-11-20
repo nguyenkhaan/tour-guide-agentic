@@ -13,23 +13,25 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Yen Banh Can and Banh Xeo
 
-ExoTrails lists Yen Banh Can and Banh Xeo at 46/27 Hung Vuong. The profile describes the two pancake dishes with fillings, vegetables and dipping sauce.
+Yen serves two popular central-coast dishes: banh can, cooked in small clay moulds, and banh xeo, pan-cooked until crisp at the edges. Both use rice batter, but their shape, cooking method and way of eating differ.
 
-## Trying banh can and banh xeo
+## Two pancakes in one meal
 
-Yen serves both dishes, so a small order is an option for trying fillings and dipping sauces. The listing quotes prices by item. Ask which fillings are available and what comes with the greens before choosing portions.
+Banh can are small cakes baked in moulds and may be topped with egg or seafood; banh xeo is larger, filled and wrapped with herbs. Dipping sauces and greens change the flavour of each dish. Order in rounds so the cakes are eaten while hot and crisp.
 
-## Planning a visit
+## Choosing a portion and sauce
 
-ExoTrails lists 11:00–23:00 and a range of VND 15,000–35,000 per item. Check prices and fillings before ordering.
+Ask which fillings are available, how many pieces come in a portion and how prices are calculated. First-time diners can try one portion of each before ordering more. Anyone with a seafood allergy should confirm both fillings and sauces.
 
-## Two pancake styles in one meal
+## Before visiting
 
-Banh can and banh xeo differ in shape and serving size, making a mixed order varied. Fillings and dipping sauces strongly shape the flavours. Discuss ingredients to avoid before the kitchen prepares the pancakes.
+Local eateries may change their hours; check ahead if travelling across town or arriving outside peak periods. If the restaurant is busy, allow time for food prepared to order.
 
 ## References
 
 - <https://exotrails.com/routes/yen-banh-can-banh-xeo-cho-dem-nha-trang>
 - <https://www.greensm.com/vn-vi/news/banh-can-nha-trang>
+- <https://govietnam.travel/en/food/banh-can-nha-trang/>

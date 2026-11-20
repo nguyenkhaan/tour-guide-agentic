@@ -13,23 +13,25 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Yến — Bánh căn, bánh xèo
 
-Yến — Bánh căn, bánh xèo được ExoTrails đặt ở số 46/27 Hùng Vương. Hồ sơ giới thiệu bánh căn và bánh xèo với các loại nhân, rau và nước chấm.
+Quán Yến phục vụ hai món bánh phổ biến ở miền Trung: bánh căn nướng trong khuôn đất và bánh xèo áp chảo đến khi mép giòn. Cùng dùng bột gạo, nhưng cách nấu, kích thước và cách ăn khác nhau rõ rệt.
 
-## So sánh bánh căn và bánh xèo
+## Hai món bánh trong một bữa
 
-Quán Yến có cả hai món nên có thể gọi phần nhỏ để thử các loại nhân và nước chấm. Bánh căn và bánh xèo được ghi giá theo món trong nguồn. Khi gọi, hỏi nhân đang có và phần nào dọn kèm rau để chọn lượng vừa đủ.
+Bánh căn thường là những chiếc nhỏ, nướng trên khuôn và có thể thêm trứng hoặc hải sản; bánh xèo lớn hơn, có nhân và được cuốn với rau. Nước chấm, mắm nêm và rau ăn kèm làm thay đổi cảm nhận của mỗi món. Nên gọi từng đợt để ăn khi bánh còn nóng và giòn.
+
+## Chọn phần và nước chấm
+
+Hỏi loại nhân đang có, số chiếc trong một phần và cách tính giá. Nếu ăn lần đầu, thử một phần bánh căn cùng bánh xèo để so sánh rồi gọi thêm. Người dị ứng hải sản cần xác nhận nhân và nước chấm.
 
 ## Lưu ý khi ghé
 
-ExoTrails ghi 11:00–23:00 và khoảng 15.000–35.000 đồng theo món. Hỏi lại giá và nhân bánh trước khi gọi.
-
-## Hai món bánh trong cùng bữa
-
-Bánh căn và bánh xèo khác nhau về hình dáng và cách chia phần, nên gọi cả hai giúp có trải nghiệm đa dạng. Nhân bánh và nước chấm ảnh hưởng rõ đến hương vị. Người cần tránh một nguyên liệu nên trao đổi trước khi bếp làm bánh.
+Quán ăn địa phương có thể thay đổi giờ phục vụ; xác nhận trước nếu đi xa hoặc vào giờ thấp điểm. Nếu quán đông, kiên nhẫn chờ món vì bánh thường làm theo lượt.
 
 ## Nguồn tham khảo
 
 - <https://exotrails.com/routes/yen-banh-can-banh-xeo-cho-dem-nha-trang>
 - <https://www.greensm.com/vn-vi/news/banh-can-nha-trang>
+- <https://govietnam.travel/en/food/banh-can-nha-trang/>

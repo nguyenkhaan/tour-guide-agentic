@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Linh Phong Pagoda
 
-Linh Phong is a Buddhist nunnery on a hill on Hoang Hoa Tham Street in the Trai Ham area. The profile describes rebuilding under the nun Thich Nu Tu Huong.
+Set on a wooded rise in the Trai Ham area, Linh Phong Pagoda is a working nunnery as well as a place visitors come to see. A stone gateway opens onto a quieter compound, where the main hall and courtyards are framed by the hillside and pine trees.
 
-## From the stone gate to the main hall
+## From a modest prayer hall
 
-Its stone gateway and five-bay main hall are architectural features mentioned in the source.
+The site began in the early 1940s as a simple prayer hall with a sheet-metal roof and plank walls. It was gradually rebuilt into the larger temple seen today. The gateway is a natural point to pause: beyond it, the pace changes from the street outside to the temple grounds and their sequence of open court and sanctuary.
 
-The stone gate marks the transition from Hoang Hoa Tham Street into the grounds. From the gate to the hall, look for the five bays beneath the roof. The rebuilding associated with the nun Thich Nu Tu Huong provides a starting point for the history of this nunnery.
+## A nunnery with a regional architectural character
 
-## A nunnery in Trai Ham
+The main hall is arranged in five bays, with a form reminiscent of central Vietnamese communal architecture. Stonework and layered roofs give the complex a solid profile against the slope. Visitors can look at the architecture and grounds, but the pagoda remains a place of worship and study. Dress modestly, keep voices low and ask before photographing people or interior worship spaces.
 
-The hillside position and stone gate mark the transition from the neighbourhood into the religious grounds. The five-bay hall provides a focal point for understanding the layout. Rebuilding under the nun Tu Huong connects the architecture with the community caring for it.
+## Planning a visit
+
+The local tourism profile places the pagoda on Hoang Hoa Tham Street and lists visiting hours as 07:00–17:00. Temple activities may follow a different schedule, so follow notices and staff directions on arrival. It fits naturally into an outing around eastern Da Lat, where the quieter hillside setting contrasts with the busy central streets.
 
 ## References
 

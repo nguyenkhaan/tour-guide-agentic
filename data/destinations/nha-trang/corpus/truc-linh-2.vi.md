@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Nhà hàng Trúc Linh 2
 
-Trúc Linh 2 là nhà hàng hải sản ở khu phố Biệt Thự, Nha Trang. Danh mục nguồn và trang địa điểm cùng nhận diện cơ sở phục vụ ăn uống này.
+Trúc Linh 2 là nhà hàng hải sản trên đường Biệt Thự, khu vực có nhiều quán ăn và dịch vụ lưu trú. Hồ sơ nhà hàng ghi thực đơn hải sản cùng nhiều món Việt; lựa chọn thực tế phụ thuộc nguồn hàng và thời điểm.
 
-## Một bữa hải sản ở phố Biệt Thự
+## Chọn hải sản và món ăn
 
-Khi tìm quán, dùng đúng tên Trúc Linh 2 và đường Biệt Thự. Nếu chọn ăn hải sản theo nhóm, hỏi món nào bán theo phần, món nào theo trọng lượng và giá chế biến có tính riêng hay không. Cách hỏi này giúp so sánh trước khi gọi món.
+Nếu gọi hải sản theo trọng lượng, cần xác nhận giá, cân nặng và cách chế biến trước khi bếp làm món. Các cách chế biến có thể gồm hấp, nướng hoặc xào tùy thực đơn. Nhóm có thể kết hợp hải sản với món cơm hoặc rau để bữa ăn cân bằng hơn.
 
-## Hải sản trong khu phố Biệt Thự
+## Thông tin quán
 
-Trúc Linh 2 được cẩm nang nhắc cùng các lựa chọn món Á và Âu, trong đó hải sản là phần nổi bật. Một bữa nhóm có thể kết hợp món dùng chung với món riêng. Khi giá thay theo trọng lượng, nên xác nhận lượng và cách nấu trước khi đặt.
+Địa chỉ được ghi là 18 Biệt Thự. Hồ sơ trực tuyến có thể hiển thị menu, giá và giờ ở những mốc khác nhau; xác nhận trực tiếp khi đặt bàn. Nên hỏi rõ phí chế biến hoặc món ăn kèm nếu lựa chọn hải sản theo ký.
 
 ## Nguồn tham khảo
 

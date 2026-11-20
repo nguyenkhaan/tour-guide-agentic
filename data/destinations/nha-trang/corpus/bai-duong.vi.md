@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bãi Dương
 
-Bãi Dương nằm phía bắc sông Cái, trong khu vực ven biển phía bắc Nha Trang. Bản ghi này tách bãi biển khỏi thắng cảnh đá Hòn Chồng.
+Bãi Dương nằm ở phía bắc khu trung tâm Nha Trang, dọc cung đường Phạm Văn Đồng. So với đoạn bãi biển Trần Phú đông đúc và nhiều hoạt động dịch vụ, khu vực này thường được chọn để tắm biển, đi bộ và ngắm vịnh trong không gian dân cư địa phương.
 
-## Dạo bờ biển phía bắc sông Cái
+## Bãi biển trong nhịp sống thành phố
 
-Bãi Dương có thể ghé trong cùng buổi với Hòn Chồng, nhưng hai điểm có trải nghiệm khác nhau: một bên là bờ biển, một bên là thắng cảnh đá. Nếu chỉ muốn đi dạo, chọn lối ven bờ phù hợp với thời tiết. Khi muốn xuống nước, xem biển báo ngay tại bãi.
+Đường bờ ở đây nối tiếp các khu dân cư ven biển, nhà hàng và điểm tham quan phía bắc. Tùy thủy triều, sóng và mùa gió, mặt biển có thể thay đổi; không nên suy ra điều kiện tắm an toàn từ ảnh chụp. Quan sát biển báo, tránh xuống nước khi sóng mạnh và lưu ý khu vực không có nhân viên cứu hộ.
 
-## Một bãi biển phía bắc sông Cái
+## Đi dạo ven vịnh
 
-Bãi Dương giúp mở rộng chuyến khám phá bờ biển về phía bắc. Có thể dành thời gian đi dọc mép nước hoặc xem cảnh bờ từ lối ven biển. Người muốn bơi cần theo điều kiện thực tế của biển và khu có hướng dẫn, vì cảnh đẹp trong bài du lịch không cho biết tình trạng dòng nước hôm đó.
+Bãi Dương phù hợp cho một chặng đi bộ hoặc nghỉ ngắn trên tuyến phía bắc, có thể kết hợp với Hòn Chồng. Hãy giữ khoảng cách với mép đường, không để đồ giá trị không có người trông và thu gom rác sau khi dùng bãi biển.
+
+## Trước khi tắm
+
+Đây là bãi biển công cộng, không có một lịch hoạt động hay giá vé chung. Tình trạng vệ sinh, thủy triều và biển động thay đổi theo ngày; kiểm tra tại chỗ trước khi xuống nước.
 
 ## Nguồn tham khảo
 

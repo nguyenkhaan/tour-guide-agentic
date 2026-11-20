@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chùa Suối Đổ
 
-Khu Suối Đổ ở Diên Toàn gắn với không gian thờ tự trên núi Hoàng Ngưu. Bài của trung tâm du lịch đề cập tín ngưỡng thờ Thiên Y A Na và các dịp lễ vía trong tháng Ba âm lịch.
+Chùa Suối Đổ nằm trên sườn núi ở khu vực Diên Khánh, cạnh dòng suối tạo nên tên gọi. Chuyến đi kết hợp đường bộ, bậc thang và không gian thờ tự, phù hợp với người muốn rời tuyến ven biển để tìm một điểm viếng trong cảnh quan núi.
 
-## Đường lên núi và lễ vía
+## Đường lên chùa
 
-Suối và khu thờ tự cùng tạo nên cảnh quan trên núi Hoàng Ngưu. Có thể tìm hiểu tín ngưỡng Thiên Y A Na qua không gian thờ và câu chuyện về các dịp lễ vía. Khi đi ngày lễ, hỏi trước về thời gian tổ chức, lối tiếp cận và khu vực dành cho người hành lễ.
+Từ chân núi, khách đi bộ lên các bậc đá; độ dốc và thời tiết ảnh hưởng đến thời gian di chuyển. Mang giày bám tốt, nước uống và tránh leo khi mưa lớn làm bậc trơn. Đây là nơi người dân đến lễ, nên giữ yên lặng và không chắn lối.
 
-## Không gian tín ngưỡng trên núi
+## Lễ vía và sinh hoạt tín ngưỡng
 
-Cảnh quan Suối Đổ gắn với lối lên núi và những nơi thờ tự. Câu chuyện Thiên Y A Na trong bài lễ hội thuộc đời sống tín ngưỡng địa phương. Khi ghé vào dịp đông người, nên dành thời gian cho việc đi bộ và nhường lối tại các khu đang hành lễ.
+Nguồn du lịch địa phương ghi các ngày lễ theo lịch âm; đây có thể là thời điểm đông khách. Nếu muốn dự lễ, hãy kiểm tra lịch trong năm hiện tại và hỏi người quản lý về khu vực được vào. Tránh coi truyền thuyết địa phương là dữ kiện lịch sử đã được xác minh.
+
+## Lên kế hoạch
+
+Chùa nằm ngoài trung tâm Nha Trang; tính cả thời gian đi đường và leo bậc. Giờ và khả năng tiếp cận có thể thay đổi theo điều kiện thời tiết hoặc hoạt động tôn giáo.
 
 ## Nguồn tham khảo
 

@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Hòn Đỏ
 
-Hòn Đỏ là một đảo nhỏ ở vùng ven bờ Nha Trang. Nguồn bản đồ nhận diện chùa Từ Tôn trên đảo.
-
-## Chùa Từ Tôn trên đảo
-
-Trên bản đồ, chùa Từ Tôn giúp nhận diện đúng Hòn Đỏ của Nha Trang. Có thể chọn nhìn đảo từ bờ nếu chưa xác nhận cách qua. Muốn đến chùa, nên hỏi đơn vị quản lý hoặc người địa phương về lối đi phù hợp trong ngày, thay vì suy ra đường sang đảo từ ảnh.
+Hòn Đỏ là mỏm đảo nhỏ ngoài bờ phía bắc Nha Trang, gần khu Vĩnh Hải. Nơi đây được biết đến cùng chùa Từ Tôn và cảnh biển; chuyến ghé phụ thuộc vào điều kiện sóng, thủy triều và lối tiếp cận tại thời điểm đó.
 
 ## Đảo nhỏ và nơi thờ tự
 
-Chùa Từ Tôn giúp nhận diện Hòn Đỏ trên bản đồ và trong cảnh quan ven bờ. Nhìn từ đất liền và ghé đảo là hai lựa chọn có nhu cầu di chuyển khác nhau. Khi chưa xác nhận được cách qua phù hợp, có thể chọn quan sát đảo từ bờ.
+Chùa Từ Tôn nằm trên đảo và là điểm viếng của Phật tử địa phương. Không gian tự nhiên và sinh hoạt tôn giáo cùng tồn tại, vì vậy khách nên giữ trật tự, không bước lên khu vực thờ tự khi không được phép và tránh làm ảnh hưởng người hành lễ.
+
+## Cảnh quan ven bờ
+
+Hòn Đỏ phù hợp để quan sát bờ biển và ghé chùa trong một chặng ngắn. Đá ven biển có thể trơn, đặc biệt khi có sóng hoặc mưa. Không tự ý lội qua đoạn nước nếu không có lối an toàn; kiểm tra thủy triều và hướng dẫn địa phương trước khi đi.
+
+## Lưu ý
+
+Đây không phải bãi tắm có dịch vụ cứu hộ thường trực. Giờ có thể tiếp cận đảo và hoạt động của chùa cần xác nhận tại chỗ. Hãy mang giày phù hợp, giữ rác bên mình và tôn trọng không gian tín ngưỡng.
 
 ## Nguồn tham khảo
 

@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bảo tàng Khánh Hòa
 
-Bảo tàng Khánh Hòa ở đường Trần Phú giới thiệu hiện vật về lịch sử và văn hóa địa phương. Trang của phường mô tả công trình được tu sửa để phục vụ trưng bày.
+Bảo tàng Khánh Hòa giới thiệu lịch sử, văn hóa và đời sống của vùng đất ven biển Nam Trung Bộ. Các phòng trưng bày kết hợp hiện vật khảo cổ, tư liệu địa phương và nội dung về cộng đồng cư dân, giúp đặt Nha Trang trong bối cảnh rộng hơn của tỉnh.
 
-## Tượng Chăm và văn hóa cư dân
+## Tượng Chăm và lịch sử vùng đất
 
-Danh mục bảo tàng trên Wikivoyage nhắc đến tượng Chăm và hiện vật của các cộng đồng trong khu vực. Đây là hai hướng tìm hiểu có thể theo trong cùng chuyến ghé: xem hình dáng và chất liệu của tượng, rồi đọc nhãn hiện vật về đời sống. Cổng du lịch số ghi cơ sở 1 của bảo tàng tại Nha Trang.
+Một nhóm hiện vật đáng chú ý là điêu khắc Chăm, phản ánh lịch sử lâu dài của khu vực và giao lưu văn hóa trên dải duyên hải. Những hiện vật này nên được đọc cùng chú giải về niên đại, nguồn gốc và chức năng; không gán ý nghĩa biểu tượng nếu nhãn trưng bày không nêu.
 
-## Đọc hiện vật theo chủ đề
+## Theo chủ đề thay vì lướt qua
 
-Có thể bắt đầu từ các hiện vật kể lịch sử vùng đất rồi chuyển sang phần giới thiệu đời sống của các cộng đồng địa phương. Đây là bảo tàng cấp tỉnh trên đường Trần Phú, khác Bảo tàng Yersin dù cả hai cùng nằm trên tuyến ven biển. Nếu đi theo diện học sinh, sinh viên, hỏi quầy vé về giấy tờ cần mang.
+Bảo tàng có thể được xem như một tuyến từ khảo cổ và lịch sử đến văn hóa địa phương. Dành thời gian đọc thuyết minh sẽ giúp các hiện vật rời rạc trở thành câu chuyện về cư dân, nghề nghiệp và biến đổi của Khánh Hòa. Phòng trưng bày có thể được sắp xếp lại theo đợt.
 
-## Từ tượng Chăm đến đời sống địa phương
+## Thông tin tham quan
 
-Những bộ sưu tập ở bảo tàng cho phép đặt Nha Trang trong lịch sử dài hơn của Khánh Hòa. Tượng Chăm gợi câu chuyện nghệ thuật và tín ngưỡng, còn đồ dùng của các cộng đồng kể về sinh hoạt. Xem nhãn hiện vật giúp phân biệt thời kỳ, nơi sưu tầm và công dụng.
+Kiểm tra địa chỉ, giờ mở cửa và tình trạng trưng bày qua cổng du lịch tỉnh trước chuyến đi. Nếu một khu vực đóng cửa hoặc đang chỉnh lý, hãy xem các phòng còn mở thay vì giả định toàn bộ bộ sưu tập luôn được trưng bày.
 
 ## Nguồn tham khảo
 

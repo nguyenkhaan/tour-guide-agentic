@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Hon Do Islet
 
-Hon Do is a small islet off Nha Trang's waterfront. The map source identifies Tu Ton Pagoda on the island.
+Hon Do is a small rocky islet off northern Nha Trang, near the Vinh Hai area. It is associated with Tu Ton Pagoda and coastal views; access depends on waves, tide and the route available at the time.
 
-## Tu Ton Pagoda on the island
+## A small islet and place of worship
 
-Tu Ton Pagoda is the map landmark for Nha Trang’s Hon Do. View the island from shore if transport has not been confirmed. Ask the local operator or residents about a suitable way across on the day instead of assuming a route from photographs.
+Tu Ton Pagoda stands on the islet and is visited by local Buddhists. Natural scenery and religious activity share the space, so keep quiet, do not enter worship areas without permission and avoid disturbing ceremonies.
 
-## A small island and its pagoda
+## Coastal scenery
 
-Tu Ton Pagoda identifies Hon Do on maps and within the coastal landscape. Viewing it from shore and visiting the island require different transport arrangements. Shore-based viewing is an option when access across has not been confirmed.
+Hon Do works for a short visit to observe the coast and see the pagoda. Rocks can be slippery, especially with waves or rain. Do not attempt to wade across unless a safe route is clear; check the tide and local guidance first.
+
+## Practical notes
+
+This is not a staffed swimming beach. Access conditions and temple activities should be confirmed locally. Wear suitable shoes, take rubbish with you and respect the religious setting.
 
 ## References
 

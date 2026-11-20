@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Công viên du lịch Yang Bay
 
-Yang Bay là công viên du lịch có thác nước ở phía tây Nha Trang. Danh mục tham quan giới thiệu đây là chuyến đi ngoài khu đô thị ven biển.
+Yang Bay là công viên du lịch sinh thái ở vùng núi phía tây Nha Trang. Khuôn viên kết hợp thác nước, hồ tự nhiên, vườn hoa, khu động vật và hoạt động giới thiệu văn hóa Raglai; lịch trải nghiệm phụ thuộc gói vé và ngày vận hành.
 
-## Cảnh quan nước và điểm vui chơi
+## Thác và cảnh quan rừng
 
-Khatoco giới thiệu Yang Bay như một công viên tham quan gắn với cảnh quan thác. Đây là một chuyến đi ngoài tuyến bờ biển trung tâm. Wikivoyage cũng nhận diện khu thác nhưng mục giá ở đó mang mốc cập nhật năm 2016, nên dùng trang vận hành để kiểm tra giá cho ngày đi.
+Yang Bay, Yang Khang và Ho Cho là các dòng thác được giới thiệu trong khu du lịch. Nước, địa hình và thời tiết ảnh hưởng đến khu vực có thể tiếp cận; không bơi ở nơi có biển cấm hoặc dòng chảy mạnh. Đi giày phù hợp và dành thời gian di chuyển giữa các khu.
 
-## Thác nước và cách chọn vé
+## Hoạt động và văn hóa
 
-Có thể dành thời gian chính cho khu thác rồi chọn thêm hoạt động phù hợp với nhóm. Trang đặt vé phân theo chiều cao của trẻ, nên đo trước và hỏi quầy về cách xử lý đúng tại các mốc. Dự trù riêng nếu muốn mua tour hoặc dịch vụ ngoài vé vào cửa.
+Ngoài cảnh quan, công viên tổ chức một số hoạt động giải trí và chương trình văn hóa. Lịch biểu diễn, trò chơi và dịch vụ không nhất thiết diễn ra cả ngày; kiểm tra chương trình hiện tại trước khi mua vé. Khi xem hoạt động văn hóa, tuân theo hướng dẫn và tôn trọng cộng đồng địa phương.
 
-## Thác và công viên ngoài thành phố
+## Một chuyến đi trọn ngày
 
-Yang Bay là một chuyến đi theo cảnh quan thác ngoài khu đô thị ven biển. Có thể chọn khu thác làm phần chính, rồi xem các hoạt động khác đang phục vụ. Khi đi gia đình, nên xác định nhu cầu đi bộ, nghỉ và ăn trước khi chọn chương trình trọn buổi.
+Yang Bay cách trung tâm thành phố một quãng đường đáng kể. Website chính thức công bố giờ và các loại vé; xác nhận giá, nội dung gói và phương tiện đưa đón. Mang nước uống, chuẩn bị cho thời tiết ngoài trời và không mặc định mọi khu vực đều mở.
 
 ## Nguồn tham khảo
 

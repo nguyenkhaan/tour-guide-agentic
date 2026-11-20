@@ -13,19 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Nha Trang Water Puppet Theatre
 
-Wikivoyage lists a water-puppet theatre in Nha Trang. Khanh Hoa Newspaper reports its opening on 12 November 2014 at the 46 Tran Phu convention centre, with water puppetry and displays of instruments and crafts.
+Nha Trang’s water-puppet theatre has been presented as a venue for traditional performing arts for visitors to the city. Water puppetry uses a pool as its stage, with figures moved by concealed mechanisms beneath the water and accompanied by live music.
 
-## A milestone for water puppetry
+## A traditional stage form
 
-The listing dates from 2016 and does not verify a current programme.
+Performances often draw on village life, legends and folk scenes. The experience comes from the coordination of puppets, puppeteers, music and water effects. Programmes and operators can change over time, so do not assume that the theatre has a daily show.
 
-The opening report for 46 Tran Phu shows a venue that combined water-puppet performances with displays of musical instruments and handicrafts. It is a useful point of reference for the city’s presentation of water puppetry to visitors. Confirm the venue and a currently bookable performance before going to see a show.
+## Check the programme first
 
-## Performance and tourism history
-
-The local newspaper records the theatre’s opening in 2014. It marks a stage in presenting water puppetry to Nha Trang visitors. Anyone seeking a performance today should confirm a specific show with the current ticket seller.
+Local reporting covered the theatre’s opening, but current performances need separate confirmation. Before travelling, check the venue or organiser for operating status, show times, language and ticket arrangements. If there is no programme, consider another live-performance option in the city.
 
 ## References
 

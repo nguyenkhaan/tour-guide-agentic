@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Dang Dan Cafe and Kids House
 
-Dang Dan Cafe and Kids House in a Mai Hac De alley combines a café with children's play areas. The profile mentions a ball pit, sand play, toys and craft activities.
+Dang Dan Cafe and Kids House combines a café with a children’s play area in the Mai Hac De lane. It suits families looking for a place to sit while children play nearby, although supervision remains the responsibility of accompanying adults.
 
-## Finding the café and play area
+## Café and play space
 
-Lam Dong’s listing places the café at 17/4 Mai Hac De. It combines café seating with play and craft activities for children. Ask staff whether a particular activity is available on the day before planning around it.
+The local profile mentions a ball pit, sand play and craft activities, alongside foods such as pizza and pasta. Activities can vary by day, so ask ahead if a particular game is important to your visit. Confirm any play fee, age requirements and the play area’s hours.
 
-## A café visit with children
+## Before you go
 
-The ball pit and sand area give families options beyond the café seating. The listing also mentions pizza and pasta. Before going, ask about the play area’s hours, supervision and any separate fee, as food service may follow a different schedule.
-
-## Coffee and children’s activities
-
-The café and play-area combination lets families organise shared time flexibly. Its profile mentions a ball pit, sand play and crafts. Choose activities suited to the children’s ages and the adults available to supervise.
+The tourism profile lists the address as 17/4 Mai Hac De Street. Food service and play-area hours may differ. Stay close to children, follow hygiene rules and ask which areas suit their ages.
 
 ## References
 

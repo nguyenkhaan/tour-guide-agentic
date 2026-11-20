@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Suối Tiên — Diên Khánh
 
-Suối Tiên nằm phía nam khu vực Diên Khánh. Cục Du lịch Quốc gia giới thiệu dòng suối với đá và cảnh quan tự nhiên, là điểm tham quan ngoài khu trung tâm Nha Trang.
+Suối Tiên là dòng suối tự nhiên ở khu vực Diên Khánh, nằm ngoài tuyến biển và trung tâm Nha Trang. Địa điểm phù hợp với người muốn đi dã ngoại trong ngày, nhưng trải nghiệm phụ thuộc lượng nước, thời tiết và tình trạng đường tiếp cận.
 
-## Dọc theo lòng suối đá
+## Dọc theo dòng suối
 
-Đá và dòng nước là hai đặc điểm chính để tìm hiểu cảnh quan Suối Tiên. Nếu muốn dừng bên suối, hãy chọn vị trí có lối đi được phép, tránh bề mặt đá trơn và hỏi người quản lý về tình trạng nước sau mưa. Tra tên kèm Diên Khánh để tránh đến nhầm địa điểm.
+Các đoạn đá, vũng nước và bóng cây tạo nên cảnh quan thay đổi theo mùa. Sau mưa, nước có thể dâng hoặc đá trơn; không bơi ở nơi dòng chảy mạnh, không nhảy xuống vùng nước chưa biết độ sâu và quan sát trẻ nhỏ liên tục. Không có một tuyến đi bộ an toàn chung cho mọi điều kiện.
 
-## Một dòng suối ngoài tuyến ven biển
+## Một chuyến đi ngoại ô
 
-Suối Tiên đem lại cảnh quan khác với bãi biển trung tâm: đá, nước và lối đi gắn với địa hình tự nhiên. Chuyến ghé có thể dành cho quan sát dòng suối và nghỉ bên bờ. Sau mưa, nên xem điều kiện tại chỗ trước khi bước xuống khu đá.
+Tính thời gian di chuyển từ Nha Trang và chuẩn bị nước uống, giày bám tốt cùng túi đựng rác. Dịch vụ tại chỗ có thể hạn chế; không nên dựa vào các mức giá hoặc giờ từ bài viết cũ nếu chưa xác nhận.
+
+## Trước khi đến
+
+Kiểm tra điều kiện đường và thời tiết gần ngày đi. Nếu mưa lớn hoặc có cảnh báo lũ, hãy hoãn chuyến. Giữ sạch nguồn nước và tránh làm hư hại cây cối, đá tự nhiên.
 
 ## Nguồn tham khảo
 

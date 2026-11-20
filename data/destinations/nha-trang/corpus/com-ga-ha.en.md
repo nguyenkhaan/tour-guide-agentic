@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Ha Chicken Rice on Ngo Gia Tu
 
-Ha Chicken Rice is listed at 75 Ngo Gia Tu. The profile describes chicken rice with shredded chicken or a leg portion, accompanied by broth.
+Ha Chicken Rice on Ngo Gia Tu Street is a casual restaurant serving rice with chicken and broth. Depending on the menu, diners may choose shredded chicken or a leg portion, alongside rice and dipping sauce.
 
-## Shredded chicken or a leg portion
+## Rice, chicken and broth
 
-The profile presents shredded chicken and a leg portion as options, served with broth. Ask which is available that day and whether extra chicken can be ordered separately. The 75 Ngo Gia Tu address distinguishes the restaurant from other chicken-rice shops.
+Chicken rice balances the rice, meat and a hot broth. Ask whether different chicken portions are available, what comes with a serving and what the current price is. Dipping sauce may contain fish sauce or chilli; guests with allergies should check first.
 
-## Planning a visit
+## A quick meal
 
-ExoTrails lists 09:00–21:00 and a reference range of VND 30,000–100,000. The listing does not break prices down by shredded chicken or leg portion.
-
-## Chicken rice with broth
-
-Shredded chicken and a leg portion offer different versions of the rice meal. Broth is an accompaniment in the listing. Check the menu’s sides and serving sizes rather than assuming every choice costs the same.
+The restaurant suits a simple lunch or dinner between sightseeing stops. Service may come in waves during busy periods. Confirm the Ngo Gia Tu branch and current hours close to the visit, as local restaurants can adjust their schedule.
 
 ## References
 

@@ -13,23 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Quê Garden — Cam Ly
 
-Quê Garden trong hồ sơ Cam Ly – Vạn Thành là không gian vườn có bonsai và thiết kế gợi phong cách Nhật Bản. Bản ghi này dùng địa điểm đường Cam Ly của nguồn, không lấy vị trí của cơ sở cùng tên ở Mimosa.
-
-## Bonsai ở cơ sở Cam Ly
-
-Nguồn có hai khung giờ khác nhau giữa phần thông tin chung và phần giới thiệu; vì vậy chưa xác minh giờ mở cửa thống nhất.
-
-Bonsai là chi tiết đáng xem nếu muốn tìm hiểu cách cây được tạo dáng để hợp với bố cục vườn. Khi đặt xe hoặc hỏi đường, nói rõ cơ sở Cam Ly – Vạn Thành, vì tên Quê Garden còn được dùng cho một điểm khác ở Mimosa. Hỏi cơ sở về giờ đón khách trước khi đi.
-
-## Lưu ý khi ghé
-
-Hồ sơ Lâm Đồng đưa hai khung giờ khác nhau. Hỏi trực tiếp cơ sở Cam Ly về lịch đón khách.
+Quê Garden nằm ở khu Cam Ly, phía tây Đà Lạt. Nơi đây được biết đến qua cách sắp đặt vườn cảnh, hồ nước, tiểu cảnh và bonsai, tạo một không gian để đi dạo và quan sát hơn là một điểm tham quan lịch sử.
 
 ## Bonsai và cách tạo cảnh
 
-Một cây bonsai được xem cả ở dáng thân, cành và tương quan với chậu. Trong không gian vườn, những cây như vậy trở thành điểm nhấn giữa lối đi và các khu trồng hoa. Khách thích cây cảnh có thể dành thời gian cho từng bố cục thay vì chỉ xem toàn cảnh.
+Các dáng cây được tạo hình đặt cạnh hồ, cầu nhỏ và những góc vườn có chủ ý. Nhìn tổng thể, cảnh quan gợi cảm hứng vườn Nhật nhưng vẫn là một khu tham quan được thiết kế theo sở thích của đơn vị vận hành; không nên nhầm các tiểu cảnh với một khu vườn di sản hay không gian tu viện. Những chi tiết nhỏ như cách cắt tỉa, đá và mặt nước thường đáng chú ý hơn việc chỉ tìm góc chụp nổi bật.
+
+## Đi dạo theo nhịp riêng
+
+Khuôn viên có nhiều điểm dừng ảnh và khoảng xanh, phù hợp với chuyến ghé thư thả. Lối đi và mặt sàn có thể ẩm sau mưa, nên mang giày dễ đi và để ý bậc thấp quanh hồ. Nếu muốn chụp ảnh có trang phục hoặc phụ kiện riêng, cần tuân thủ quy định tại điểm tham quan.
+
+## Thông tin trước chuyến đi
+
+Cổng du lịch địa phương ghi cơ sở ở khu Cam Ly, mở cửa 07:00–18:00 và gợi ý khoảng hai giờ tham quan. Giá và dịch vụ có thể được điều chỉnh; hãy kiểm tra kênh của đơn vị trước khi đi. Không gian có hồ và tiểu cảnh nên cần trông trẻ nhỏ, tránh bước lên bồn cây hoặc chạm vào bonsai.
 
 ## Nguồn tham khảo
 

@@ -13,21 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bánh canh — Bún cá Hai Cá
 
-Hai Cá được nguồn đặt ở số 156 Nguyễn Thị Minh Khai. Hồ sơ giới thiệu bánh canh, bún cá và các thành phần như chả cá, sứa hoặc trứng cá.
+Hai Cá là quán ăn ở Nha Trang phục vụ các món nước từ cá, trong đó có bún cá và bánh canh. Bún thường dùng sợi nhỏ hơn, còn bánh canh có sợi dày; nước dùng và chả cá tạo vị biển đặc trưng của bữa ăn.
 
-## Một tô bún cá hay bánh canh
+## Chọn bún cá hay bánh canh
 
-Hai Cá giới thiệu nhiều cách phối hợp sợi và đồ ăn kèm. Hãy hỏi tô nào có chả cá, sứa hoặc trứng cá, vì các lựa chọn có thể khác nhau. Người muốn thử cả bún và bánh canh có thể gọi hai tô khác loại để so sánh sợi và nước dùng.
+Tùy món, tô có thể gồm cá, chả cá và rau thơm. Hỏi loại cá, phần chả và các món thêm đang có. Nếu muốn thử nước dùng trước, có thể gọi tô cơ bản rồi thêm topping sau. Nêm chanh, ớt hoặc nước mắm theo khẩu vị.
 
-## Lưu ý khi ghé
+## Bữa sáng hoặc bữa trưa
 
-ExoTrails ghi 06:00–22:00 và khoảng 50.000–80.000 đồng theo món. Hỏi giá tô đã chọn nếu muốn thêm sứa hoặc trứng cá.
-
-## Sợi bún, bánh canh và các loại cá
-
-Sợi bún và bánh canh tạo cảm giác ăn khác nhau trong cùng nhóm món nước. Chả cá, sứa và trứng cá là các lựa chọn được hồ sơ nhắc đến. Một tô được gọi theo phần nhân cụ thể sẽ dễ so sánh hơn với việc chọn chỉ theo tên quán.
+Các món bún cá thường phù hợp bữa sáng và trưa, nhưng giờ của từng quán có thể khác. Quán Hai Cá nằm ở khu trung tâm; kiểm tra địa chỉ và giờ mở cửa trước khi ghé. Người dị ứng hải sản cần báo nhân viên vì nước dùng và chả có thể chứa nhiều loại cá.
 
 ## Nguồn tham khảo
 

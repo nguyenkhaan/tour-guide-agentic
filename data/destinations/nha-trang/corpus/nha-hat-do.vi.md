@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Nhà hát Đó
 
-Nhà hát Đó là công trình văn hóa nghệ thuật ở khu vực Bãi Tiên, phía bắc Nha Trang. Hình thức kiến trúc lấy cảm hứng từ dụng cụ đánh bắt truyền thống.
+Nhà hát Đó nằm ở khu Bãi Tiên, phía bắc Nha Trang. Hình dáng công trình lấy cảm hứng từ chiếc đó, dụng cụ đan dùng trong nghề đánh bắt, tạo một mặt đứng dễ nhận ra bên bờ vịnh.
 
-## Các hình thức rối trong Rối Mơ
+## Rối nước được cách tân
 
-Trang nhà hát giới thiệu Rối Mơ như sự kết hợp rối nước, rối dây, rối bóng và múa đương đại. Con rối bằng tre cùng các hình tượng con giáp tạo một ngôn ngữ thị giác riêng cho chương trình. Khi xem, có thể chú ý cách nghệ sĩ xuất hiện cùng con rối và cách nhạc dẫn từng cảnh, thay vì chỉ tìm cốt truyện theo lối kịch nói.
+Chương trình Life Puppets kết hợp rối nước với rối dây, rối bóng, rối hoạt hình, múa đương đại và nhạc cụ dân tộc. Sân khấu được tổ chức thành nhiều không gian biểu diễn, vì vậy trải nghiệm phụ thuộc chương trình cụ thể trong ngày. Đây là cách diễn giải mới dựa trên di sản rối nước, không phải buổi diễn rối nước cổ truyền nguyên dạng.
 
-## Từ chiếc đó đến sân khấu
+## Đặt vé và chọn suất
 
-Chiếc đó là dụng cụ đánh bắt truyền thống và là hình ảnh để đọc tạo hình của nhà hát. Nếu chỉ xem kiến trúc, dành thời gian quan sát công trình từ phía ngoài. Nếu đi xem diễn, tra đúng tên chương trình, ngày, suất và hạng ghế trên trang nhà hát.
+Lịch diễn, thời lượng, ngôn ngữ và giá vé thay đổi theo chương trình. Dùng hệ thống đặt vé chính thức để kiểm tra trước, đến sớm theo hướng dẫn và xác nhận chính sách trẻ em hoặc chỗ ngồi. Đừng đi xa đến Bãi Tiên nếu chưa xác nhận có suất.
 
-## Ngôn ngữ tạo hình từ nghề đánh bắt
+## Đến khu Bãi Tiên
 
-Hình ảnh chiếc đó gợi nghề đánh bắt truyền thống, trong khi chương trình trong nhà hát khai thác nhiều hình thức biểu diễn rối. Hai phần này cho phép tìm hiểu công trình từ cả kiến trúc lẫn sân khấu. Người muốn xem diễn nên dành riêng thời gian đến trước suất.
+Vị trí phía bắc thành phố phù hợp kết hợp với lịch trình ven biển phía bắc. Tính thời gian di chuyển và phương tiện về sau buổi diễn, nhất là nếu kết thúc muộn.
 
 ## Nguồn tham khảo
 

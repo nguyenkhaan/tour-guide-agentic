@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chùa Linh Quang
 
-Chùa Linh Quang ở số 133 Hai Bà Trưng được cổng du lịch giới thiệu là ngôi chùa đầu tiên của Đà Lạt. Nguồn ghi Hòa thượng Thích Nhân Thứ tạo lập chùa năm 1931.
+Chùa Linh Quang, còn gọi là Linh Quang Tổ đình, nằm trên đường Hai Bà Trưng và được xem là một trong những ngôi chùa hình thành sớm ở Đà Lạt. Từ một cơ sở Phật giáo đầu thế kỷ XX, chùa trở thành địa chỉ quan trọng trong lịch sử Phật giáo địa phương.
 
 ## Từ khai sơn đến sắc tứ
 
-Theo cổng du lịch Lâm Đồng, Hòa thượng Thích Nhân Thứ lập chùa năm 1931. Chùa được sắc tứ năm 1938 dưới thời Bảo Đại, rồi trải qua các đợt trùng tu năm 1958, 1972 và 2000. Các mốc đó giúp đặt Linh Quang vào lịch sử Phật giáo của Đà Lạt và giải thích vì sao diện mạo hiện nay có nhiều lớp xây dựng.
+Hòa thượng Thích Nhân Thứ tạo lập chùa năm 1931. Năm 1938, chùa được ban sắc tứ dưới triều Bảo Đại; các đợt trùng tu về sau giúp gìn giữ và mở rộng quần thể. Mốc thời gian ấy đặt Linh Quang vào giai đoạn Đà Lạt đang hình thành đô thị, khi các thiết chế tôn giáo cũng dần định hình trong đời sống cư dân.
 
-## Dấu mốc Phật giáo đầu thế kỷ XX
+## Bố cục chính điện
 
-Mốc năm 1931 và tên Hòa thượng Thích Nhân Thứ giúp đặt Linh Quang vào lịch sử hình thành các cơ sở Phật giáo ở Đà Lạt. Tên tổ đình Linh Quang trên tư liệu chỉ cùng địa điểm ở đường Hai Bà Trưng. Khi đến, hãy dành lối đi cho người đến lễ.
+Chính điện có mặt bằng chữ “công”, tiền đình ba gian hai chái và mái chồng diềm. Bên trong là tượng Phật Thích Ca; phía sau có hậu tổ đường, còn khu vườn tháp nằm cạnh chính điện. Quả chuông U Minh và các tháp nhiều tầng là những chi tiết đáng quan sát, nhưng nên dành thời gian vừa đủ và nhường lối cho người đến lễ Phật.
 
-## Một tổ đình qua nhiều giai đoạn
+## Một điểm viếng trong phố
 
-Tên tổ đình cho thấy vai trò của Linh Quang trong lịch sử Phật giáo địa phương. Mốc lập chùa, sắc tứ và những lần trùng tu thuộc các thời kỳ khác nhau. Đọc các mốc ấy theo trình tự giúp thấy diện mạo hiện nay được bồi đắp qua nhiều thế hệ.
+Không gian chùa phù hợp với một chặng dừng tĩnh lặng giữa lịch trình đô thị. Hồ sơ du lịch địa phương ghi giờ tham quan 07:00–19:00; lịch lễ và khu vực mở cửa có thể thay đổi. Đây là nơi thờ tự đang hoạt động, vì vậy cần ăn mặc kín đáo, nói nhỏ và tuân theo hướng dẫn của nhà chùa.
 
 ## Nguồn tham khảo
 

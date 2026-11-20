@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Khu du lịch tắm bùn Trăm Trứng
 
-Trăm Trứng nằm trên trục Nguyễn Tất Thành và giới thiệu các dịch vụ tắm khoáng bùn. Nguồn của phường mô tả thêm khu dã ngoại, sân vườn và các công trình giới thiệu văn hóa.
+Trăm Trứng là khu du lịch tắm bùn ở phía nam Nha Trang, được nhận diện bằng các bồn tắm tạo hình quả trứng và khuôn viên cảnh quan theo chủ đề. Dịch vụ chính là tắm bùn, tắm khoáng và nghỉ ngơi; các lựa chọn cụ thể phụ thuộc gói vé.
 
-## Tắm bùn và dạo khu sân vườn
+## Tắm bùn và khuôn viên
 
-Phố Champa với vật liệu gạch, đá là một phần không gian thiết kế của khu du lịch.
+Khách có thể chọn khu tắm chung hoặc gói riêng tùy dịch vụ đang vận hành. Trước khi mua vé, đọc rõ quyền sử dụng hồ, bồn, khăn và khu thay đồ; không phải mọi tiện ích đều nằm trong một gói. Tắm bùn có thể không phù hợp với một số tình trạng sức khỏe, nên hỏi nhân viên nếu có băn khoăn.
 
-Khách có thể quan tâm đến hai phần khác nhau của khu Trăm Trứng: các gói tắm bùn khoáng và khu cảnh quan, dã ngoại. Khi xem phố Champa, chú ý cách gạch và đá được dùng trong thiết kế. Hỏi quầy vé phần nào nằm trong gói đã chọn và cần mang gì cho khu tắm.
+## Cảnh quan theo chủ đề
 
-## Cảnh quan theo chủ đề và khu tắm
+Các bồn hình trứng và tiểu cảnh tạo điểm nhận diện cho khu du lịch. Có thể kết hợp thời gian thư giãn với đi dạo, nhưng lưu ý mặt sàn ướt và trơn. Trẻ em cần người lớn giám sát ở hồ và khu tắm.
 
-Trăm Trứng có cả dịch vụ tắm lẫn không gian dạo. Điều này cho phép một nhóm chọn mức trải nghiệm khác nhau trong cùng chuyến đi. Các công trình theo chủ đề Champa nên được xem như cách thiết kế của khu du lịch khi tìm hiểu cảnh quan tại đây.
+## Xác nhận dịch vụ
+
+Trang chính thức có thông tin vé và tiện ích; giá, giờ và gói dịch vụ có thể thay đổi. Kiểm tra trước chuyến đi và hỏi rõ phụ phí hoặc giới hạn sử dụng.
 
 ## Nguồn tham khảo
 

@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Nhà thờ giáo xứ Ba Làng
 
-Nhà thờ giáo xứ Ba Làng là cơ sở sinh hoạt Công giáo ở phía bắc Nha Trang. Trang Giáo phận Nha Trang có chuyên mục về các sinh hoạt và thánh lễ của giáo xứ.
+Nhà thờ giáo xứ Ba Làng nằm ở khu vực phía bắc Nha Trang, gắn với cộng đồng Công giáo địa phương. Đây trước hết là nơi thờ tự và sinh hoạt giáo xứ, không phải điểm tham quan mở cửa theo lịch du lịch thông thường.
 
-## Sinh hoạt giáo xứ ở Ba Làng
+## Đời sống giáo xứ
 
-Các bài tin của giáo phận giúp tìm hiểu sinh hoạt cộng đồng và các thánh lễ ở Ba Làng. Nếu muốn dự lễ, tra thông báo gần ngày đi hoặc hỏi giáo xứ. Khách tham quan nên chọn thời điểm không làm gián đoạn buổi lễ và hỏi trước khi chụp ảnh trong nhà thờ.
+Nhà thờ phục vụ các hoạt động phụng vụ và cộng đồng. Lịch lễ có thể thay đổi theo ngày trong tuần, mùa phụng vụ và dịp đặc biệt; khách muốn dự lễ nên xem thông báo của giáo phận hoặc giáo xứ. Kiến trúc và khuôn viên nên được quan sát với sự tôn trọng, tránh đi vào khu vực riêng.
 
-## Nhà thờ trong sinh hoạt cộng đồng
+## Khi ghé thăm
 
-Các bản tin giáo xứ ghi những dịp lễ và sinh hoạt theo ngày, giúp thấy Ba Làng như một cộng đồng đang hoạt động. Khi muốn tham quan, nên chọn lúc thuận tiện cho việc thờ phượng. Nếu mục đích là dự lễ, tra thông báo gần ngày đi để biết lịch phù hợp.
+Ăn mặc kín đáo, giữ yên lặng và không chụp ảnh làm gián đoạn thánh lễ. Nếu không có thông tin tham quan công khai, nên xem nhà thờ từ khu vực được phép hoặc liên hệ giáo xứ trước khi đến. Tránh coi lịch lễ cũ là lịch hiện hành.
 
 ## Nguồn tham khảo
 

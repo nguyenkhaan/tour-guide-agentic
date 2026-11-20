@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Domaine de Marie Church
 
-Domaine de Marie, also called Mai Anh Church, is on Ngo Quyen Street. Its cross-shaped plan includes two flights of steps leading to the entrance hall.
+Domaine de Marie is a church and convent complex on Mai Anh Hill in Da Lat. Its red-tiled roofs, pink walls and hillside arrangement give it a different profile from the central Cathedral of Da Lat.
 
-## Names and the complex
+## More than a façade
 
-The church is also called Mai Anh and Vinh Son. Wikipedia connects Mai Anh with flowering cherry trees formerly in the area, and Vinh Son with the Daughters of Charity of Saint Vincent de Paul. The complex includes a chapel and two convent wings. Look at how the buildings face the courtyard as well as the chapel façade.
+The name Domaine de Marie is associated with a chapel and convent run by religious sisters. Visitors can view the exterior, courtyard and landscape from permitted areas; some parts remain private religious quarters. Do not enter residential or working areas without permission.
 
-## The roof and the approach
+## Architecture on Mai Anh Hill
 
-The twin stairways make the symmetry of the entrance easy to see. From below them, the sloping roof stands out, a contrast with the tall bell tower of Dalat Cathedral. Ask separately about Mass times and visitor access.
+The complex combines European architectural elements with local decorative details. Sloping roofs, a bell tower and distinctive colours make it recognisable from a distance. During a visit, notice how the buildings sit on the hill rather than stopping only for a frontal photograph.
 
-## A chapel and convent complex
+## Visiting respectfully
 
-Domaine de Marie includes worship space and residential buildings for its religious community. From the courtyard, the steep roof and paired stairways give it a different silhouette from churches with tall bell towers. The names Mai Anh and Vinh Son connect the architecture with its local history and community.
+The church remains in religious use. Dress modestly, speak quietly and avoid interrupting ceremonies with photography. Visiting access can change with convent activities, so follow notices on site.
 
 ## References
 

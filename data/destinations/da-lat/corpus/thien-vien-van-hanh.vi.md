@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thiền viện Vạn Hạnh
 
-Thiền viện Vạn Hạnh ở số 39 Phù Đổng Thiên Vương là điểm sinh hoạt Phật giáo tại Đà Lạt. Nguồn hồ sơ nhận diện tượng Thích Ca Mâu Ni ngoài trời là đặc điểm nổi bật.
+Thiền viện Vạn Hạnh nằm trên đường Phù Đổng Thiên Vương, trong khu dân cư phía bắc trung tâm Đà Lạt. Dấu hiệu dễ nhận ra nhất là tượng Phật Thích Ca ngoài trời: công trình lớn đặt trong khuôn viên khiến ngôi thiền viện trở thành một mốc nhìn thấy từ nhiều tuyến đường quanh đó.
 
-## Tượng Phật và không gian tu học
+## Tượng Phật và câu chuyện biểu tượng
 
-Tượng Thích Ca ngoài trời là mốc dễ nhận diện để bắt đầu tìm hiểu thiền viện. Nếu ghé với mục đích tham quan, nên đi theo lối dành cho khách và giữ yên lặng khi có sinh hoạt tu học. Dùng địa chỉ 39 Phù Đổng Thiên Vương để phân biệt với Thiền viện Trúc Lâm bên hồ Tuyền Lâm.
+Tượng Thích Ca Mâu Ni trong tư thế cầm hoa sen là điểm dừng nổi bật của chuyến viếng. Cử chỉ ấy gợi tích “niêm hoa vi tiếu” trong Phật giáo Thiền tông: một sự truyền đạt không qua lời nói. Nên quan sát tác phẩm như một biểu tượng tôn giáo trong không gian tu học, thay vì chỉ xem đây là phông nền chụp ảnh.
 
-## Tượng ngoài trời như một mốc nhận diện
+## Khuôn viên tu học
 
-Tượng Thích Ca là đặc điểm nổi bật được hồ sơ địa điểm nhấn mạnh. Từ tượng, có thể tiếp tục nhìn cách nơi thờ tự và khoảng sân được bố trí trong thiền viện. Nếu muốn tìm hiểu giáo lý hoặc nghi thức, nên theo lời giới thiệu của nhà chùa và tài liệu Phật học có nguồn.
+Bên cạnh tượng, thiền viện có chính điện và các khu sinh hoạt Phật giáo. Những khoảng sân mở, cây xanh và các công trình thờ tự tạo nên nhịp điệu yên tĩnh giữa khu phố. Khách tham quan nên đi theo lối được phép, tránh làm gián đoạn thời khóa và không chụp ảnh khi có người đang hành lễ nếu chưa được đồng ý.
+
+## Ghé thăm có chừng mực
+
+Cổng thông tin du lịch địa phương ghi khung tham quan 07:00–20:00 và thời lượng gợi ý khoảng một giờ. Đây là thông tin tham khảo; lịch sinh hoạt tôn giáo hoặc khu vực mở cửa có thể thay đổi. Trang phục kín đáo, giọng nói nhỏ và thái độ tôn trọng giúp chuyến thăm phù hợp với tính chất của thiền viện.
 
 ## Nguồn tham khảo
 

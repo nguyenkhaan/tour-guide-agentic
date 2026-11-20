@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thien Vuong Co Sat Pagoda
 
-Thien Vuong Co Sat, also known as the Chinese Pagoda, is on the Khe Sanh–Mimosa route. The profile identifies Quang Minh hall as its principal building.
+Thien Vuong Co Sat, commonly called the Chinese Pagoda, is on Khe Sanh Street east of central Da Lat. It is associated with the city’s Chinese Buddhist community and has a visual character distinct from many Vietnamese temples in the area.
 
-## The Chinese Buddhist community
+## A Chinese Buddhist presence
 
-The Lam Dong tourism portal places the temple at 385 Khe Sanh and dates its construction by Huayan monks and Chinese Buddhist followers to 1958. It records a restoration in 1989. Quang Minh Hall has two roof tiers with ornament at the corners.
+“Chinese Pagoda” is a familiar local name; Thien Vuong Co Sat is the formal name. Worship spaces and Buddha images in separate halls create a layered route through the compound. Read the on-site labels to understand each hall rather than treating the site as a single display space.
 
-## Quang Minh Hall
+## The main hall and images
 
-Quang Minh Hall is the best starting point for understanding the temple layout. From the forecourt, look at the arrangement of the roof tiers and respect areas reserved for worship. Search using either Thien Vuong Co Sat or Chua Tau together with Khe Sanh to identify the site.
+Quang Minh Hall is often highlighted, along with Buddhist images and carved wooden figures in the grounds. Colour, tiled roofs and ritual objects express the temple’s particular aesthetic. This is an active place of worship: do not touch the images, keep quiet and ask before taking interior photographs.
 
-## Rooflines and the main sanctuary
+## Visiting
 
-The two roof tiers and decorated corners of Quang Minh Hall can be observed from the courtyard. The temple is also associated with Dalat’s Chinese Buddhist community. Its familiar local name Chua Tau and formal name Thien Vuong Co Sat identify the same place of worship.
+Its Khe Sanh location can be paired with stops east of the city. Confirm current hours and public access before travelling. Modest clothing and a respectful manner are appropriate.
 
 ## References
 

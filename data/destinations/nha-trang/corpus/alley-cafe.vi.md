@@ -13,17 +13,18 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Alley Café
 
-Alley Café được trang giới thiệu nhà hàng đặt trong khu hẻm Hùng Vương – Quân Trấn. Nguồn mô tả cơ sở kết hợp cà phê, đồ uống và món ăn Á, Âu.
+Alley Café là quán đồ uống ở khu trung tâm Nha Trang, được các cẩm nang xếp trong nhóm địa điểm đi buổi tối. Đây là một điểm dừng phù hợp khi muốn uống cà phê hoặc thức uống khác sau khi đi dạo, nhưng menu và giờ có thể thay đổi.
 
-## Tìm hẻm và chọn món
+## Một quán trong khu phố
 
-Khi hẹn ở Alley Café, ghi cả khu Hùng Vương – Quân Trấn để người đi cùng nhận ra hẻm. Nguồn giới thiệu đồ uống và các món lấy cảm hứng Á, Âu. Nếu ghé để ăn, xem thực đơn hiện tại và kiểm tra ca bếp trước khi đi.
+Tên “Alley” gợi vị trí trong không gian phố nhỏ; khách nên xác nhận lối vào chính xác trên bản đồ hiện hành. Không gian quán và chỗ ngồi có thể khác giữa các khu vực. Khi đông, hỏi thời gian chờ và khả năng ngồi ngoài trời.
 
-## Một quán trong khu hẻm
+## Thông tin trước khi ghé
 
-Vị trí trong hẻm làm Alley Café có cách tiếp cận khác với hàng quán trên trục ven biển. Cẩm nang giới thiệu cơ sở như quán cà phê và đồ uống. Khi chọn làm điểm hẹn, gửi vị trí cụ thể để cả nhóm tìm cùng một lối vào.
+Một số danh sách trực tuyến không cùng ngày cập nhật. Kiểm tra giờ hoạt động và tình trạng quán gần ngày đi; nếu nhóm có yêu cầu về đồ uống hoặc chỗ ngồi, liên hệ trước. Giữ trật tự khi ra vào khu dân cư vào buổi tối.
 
 ## Nguồn tham khảo
 

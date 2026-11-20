@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Thành cổ Diên Khánh
 
-Thành cổ Diên Khánh là công trình hành chính và phòng thủ thời Nguyễn. Nguồn du lịch số Khánh Hòa mô tả kết cấu thành theo kiểu Vauban, kết hợp cổng và công trình bên trong mang đặc điểm kiến trúc phương Đông.
+Thành cổ Diên Khánh là dấu tích phòng thủ và hành chính thời Nguyễn ở phía tây Nha Trang. Phần tường thành còn lại nằm giữa khu dân cư hiện đại, khiến việc tham quan vừa là quan sát di tích vừa là đọc mối liên hệ giữa công trình cũ và đô thị đang sống.
 
 ## Thành của Nguyễn Ánh
 
-Bài Wikipedia ghi Nguyễn Ánh cho xây thành năm 1793 sau khi chiếm Diên Khánh trong cuộc chiến với Tây Sơn. Hệ thống lũy đất và hào được bố trí để kiểm soát nhiều hướng tiếp cận. Trong những cổng còn lại có Đông, Tây, Tiền và Hậu. Từ các cổng, có thể hình dung công trình từng là một hệ phòng thủ rộng hơn phần kiến trúc đang thấy trên đường.
+Thành được xây cuối thế kỷ XVIII, gắn với các cuộc xung đột và việc củng cố quyền lực ở vùng Khánh Hòa. Thành có mặt bằng gần hình lục giác với hào và các cửa, nhưng nhiều phần đã biến đổi theo thời gian. Khi mô tả cấu trúc, nên phân biệt phần còn nhìn thấy với sơ đồ lịch sử.
 
-## Đọc dấu tích thành phòng thủ
+## Cổng thành và phố hiện nay
 
-Kiểu Vauban có thể hiểu qua cách bố trí các mặt thành và những góc phòng thủ. Cổng thành cho thấy một lớp kiến trúc khác với hệ thống lũy. Có thể chọn ghé một cổng và khu phố bên ngoài để xem di tích trong đời sống hiện nay, rồi dành thời gian riêng tìm hiểu phong trào Cần Vương.
+Các cổng thành là điểm nhận diện rõ nhất. Đường giao thông, nhà ở và hoạt động thường ngày đã phát triển quanh di tích; không gian không tách biệt như một bảo tàng. Quan sát từ lối công cộng, chú ý xe cộ và không trèo lên tường thành.
 
-## Cổng thành và lớp đô thị hiện nay
+## Ghé thăm
 
-Cổng thành là điểm dễ nhận diện giữa khu dân cư. Có thể quan sát cách một công trình phòng thủ trở thành mốc trong đời sống đô thị hiện nay. Khi ghé, dành lối cho xe và người dân, rồi chọn nơi được phép dừng để nhìn kỹ kiến trúc.
+Cổng du lịch Khánh Hòa có hướng dẫn tiếp cận và thông tin di tích. Thời gian mở cửa được công bố có thể không tương ứng với việc từng khu vực có nhân viên hướng dẫn. Nếu đi từ Nha Trang, tính thời gian di chuyển và kết hợp với các điểm ở Diên Khánh.
 
 ## Nguồn tham khảo
 

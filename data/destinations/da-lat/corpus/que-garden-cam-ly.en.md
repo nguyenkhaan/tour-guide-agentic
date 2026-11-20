@@ -13,23 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Que Garden Cam Ly
 
-This Que Garden record follows the Cam Ly–Van Thanh profile, describing bonsai and Japanese-inspired garden design. It does not substitute the location of a similarly named site on Mimosa Pass.
-
-## Bonsai at the Cam Ly location
-
-The profile contains conflicting opening windows, so a single verified schedule is unavailable.
-
-The bonsai are worth a closer look for the way individual plants are shaped to suit the garden. Say Cam Ly–Van Thanh when arranging transport, as the same name is used at Mimosa. Ask the site directly about visitor hours before setting out.
-
-## Planning a visit
-
-The Lam Dong profile gives conflicting hours. Confirm the schedule directly with the Cam Ly site.
+Que Garden is in the Cam Ly area on the western side of Da Lat. It is known for a composed garden landscape of bonsai, water features and small scenic settings, designed for a leisurely walk rather than presented as a historic site.
 
 ## Bonsai and garden composition
 
-Bonsai can be appreciated through the trunk, branches and their relationship with the container. In a garden, the trees become focal points among paths and planted areas. Plant enthusiasts can spend time with individual compositions as well as the overall setting.
+Shaped trees sit alongside ponds, small bridges and deliberately framed corners. The overall mood draws on Japanese garden imagery, but this is a visitor attraction created by its operator, not a heritage garden or monastery. Look for the details—pruning, stone placement and reflections on the water—instead of moving quickly from one photo spot to another.
+
+## A slower walk
+
+The grounds offer several places to pause and take photographs. Paths and paving can be damp after rain, so wear comfortable shoes and take care around low steps and ponds. Visitors planning a costume or accessory shoot should follow the venue’s rules.
+
+## Before you go
+
+The local tourism profile places the garden in Cam Ly, lists hours as 07:00–18:00 and suggests roughly two hours for a visit. Prices and services may change, so check the operator’s current information. The ponds and planted areas also call for extra care with children; stay on paths and avoid touching the bonsai.
 
 ## References
 

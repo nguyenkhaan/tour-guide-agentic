@@ -13,19 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Chùa Linh Phong
 
-Chùa sư nữ Linh Phong ở đường Hoàng Hoa Thám nằm trên một ngọn đồi trong khu Trại Hầm. Nguồn giới thiệu nhắc đến giai đoạn xây dựng lại dưới sự trụ trì của Sư bà Thích Nữ Từ Hương.
+Trên triền đồi Trại Hầm, Chùa Linh Phong hiện ra sau cổng đá xanh và hàng cây thông. Đây là một ngôi chùa ni, không gian vừa có nét trang nghiêm của cơ sở Phật giáo, vừa mang dấu ấn kiến trúc địa phương qua cách tổ chức sân, tam quan và chính điện.
 
-## Qua tam quan đến chính điện
+## Từ niệm Phật đường trên đồi
 
-Chùa có cổng tam quan bằng đá và chính điện chia thành năm gian.
+Linh Phong khởi đầu giản dị vào đầu thập niên 1940, khi nơi đây còn là một niệm Phật đường mái tôn, vách ván. Qua nhiều năm tu bổ, ngôi chùa trở thành một quần thể bề thế hơn. Cổng tam quan bằng đá là điểm chuyển tiếp dễ nhận thấy: từ đường phố, người viếng bước qua cổng để vào một khoảng sân yên tĩnh, rồi mới đến chính điện.
 
-Tam quan bằng đá đánh dấu lối chuyển từ đường Hoàng Hoa Thám vào khuôn viên. Từ cổng đến chính điện có thể nhìn cách năm gian được bố trí dưới mái. Câu chuyện xây dựng lại dưới thời Sư bà Thích Nữ Từ Hương là một mốc để tìm hiểu lịch sử của ngôi chùa sư nữ này.
+## Một ngôi chùa ni giữa rừng thông
 
-## Ngôi chùa sư nữ ở Trại Hầm
+Chính điện có bố cục năm gian, gợi dáng đình miền Trung; các lớp mái và chất liệu đá tạo cảm giác vững chãi trên nền đồi. Nơi này phù hợp với một chặng dừng chậm: quan sát kiến trúc, tìm hiểu đời sống tu học và giữ yên lặng khi có người hành lễ. Vì đây là cơ sở tôn giáo đang hoạt động, du khách nên ăn mặc kín đáo, hỏi trước khi chụp ảnh trong khu vực thờ tự và không chắn lối đi.
 
-Vị trí trên đồi và cổng đá tạo một lối vào có tính chuyển tiếp rõ giữa khu phố và nơi thờ tự. Chính điện năm gian là mốc để quan sát bố cục. Lịch sử xây dựng lại dưới thời Sư bà Từ Hương giúp đọc công trình qua quá trình chăm sóc của cộng đoàn.
+## Trước khi ghé
+
+Hồ sơ du lịch địa phương ghi địa chỉ ở đường Hoàng Hoa Thám và khung tham quan 07:00–17:00. Giờ sinh hoạt của chùa có thể khác giờ tham quan, vì vậy hãy theo biển báo và hướng dẫn tại chỗ. Nên kết hợp chuyến viếng với các điểm ở phía đông nam Đà Lạt thay vì xem đây như một điểm chụp ảnh nhanh.
 
 ## Nguồn tham khảo
 

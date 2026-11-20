@@ -7997,3 +7997,19 @@ sources:
   extracted_fields:
   - opening_hours
   notes: 'Nguồn tham khảo cho Alley Café. Phạm vi khai báo: opening_hours.'
+- source_id: src:nha-trang:travel:banh-can-govietnam
+  destination_id: nha-trang
+  url: https://govietnam.travel/en/food/banh-can-nha-trang/
+  publisher: GoVietnam Travel
+  data_type: poi_info
+  license: All Rights Reserved (Proprietary)
+  retrieved_at: '2026-11-21'
+  collector: nhanhoaitran
+  reviewer: cloudian
+  status: approved
+  extracted_fields:
+  - dish_description
+  - ingredients
+  - preparation
+  - serving_method
+  notes: Used for general Nha Trang bánh căn preparation and serving context; no shop-specific prices or hours were extracted.

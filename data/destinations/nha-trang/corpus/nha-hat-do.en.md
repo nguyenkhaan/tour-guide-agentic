@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Do Theatre
 
-Do Theatre is an arts venue in the Bai Tien area north of Nha Trang. Its architecture takes inspiration from a traditional fishing tool.
+Do Theatre is in the Bai Tien area north of Nha Trang. Its shape draws on the traditional “do,” a woven fishing trap, giving the building a recognisable silhouette by the bay.
 
-## Puppetry forms in Life Puppets
+## A contemporary take on water puppetry
 
-The theatre presents Life Puppets as a combination of water puppets, marionettes, shadow puppets and contemporary dance. Bamboo figures and zodiac imagery create a particular visual language. Watch how performers share the stage with puppets and how music guides the scenes, rather than expecting the structure of a spoken play.
+The Life Puppets programme combines water puppetry with string, shadow and animated puppets, contemporary dance and Vietnamese traditional instruments. The stage uses several performance spaces, so the experience depends on the programme scheduled that day. It is a contemporary interpretation of water-puppet heritage, not an unchanged traditional show.
 
-## From fish trap to theatre
+## Booking and choosing a performance
 
-The traditional fish trap gives visitors a way to read the theatre’s shape. For an architectural visit, set aside time to look at the exterior. For a performance, check the show name, date, time and seating category with the theatre.
+Show times, length, language and ticket prices vary by programme. Use the official booking system to check details, arrive as instructed and confirm policies for children or seating. Avoid travelling to Bai Tien without confirming that a performance is scheduled.
 
-## A design language drawn from fishing
+## Reaching Bai Tien
 
-The fish-trap imagery evokes traditional fishing, while the programme inside draws on several forms of puppetry. Architecture and performance provide two ways to understand the venue. Arrive with enough time before a booked show.
+The theatre’s northern location can be paired with coastal stops in that area. Allow time for transport and the return trip, especially if a show ends late.
 
 ## References
 

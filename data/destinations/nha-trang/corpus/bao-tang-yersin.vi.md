@@ -13,21 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Bảo tàng Alexandre Yersin
 
-Bảo tàng Alexandre Yersin nằm trong khuôn viên Viện Pasteur trên đường Trần Phú. Nơi đây kể về cuộc đời và công việc của nhà vi khuẩn học Pháp–Thụy Sĩ qua thư từ, đồ dùng và dụng cụ nghiên cứu.
+Bảo tàng Alexandre Yersin nằm trong khuôn viên Viện Pasteur Nha Trang, lưu giữ hình ảnh, tư liệu và một số dụng cụ gắn với nhà khoa học đã sống và làm việc lâu năm tại Khánh Hòa. Không gian nhỏ giúp chuyến tham quan tập trung vào con người và công việc nghiên cứu hơn là một bộ sưu tập quy mô lớn.
 
-## Thiết bị nghiên cứu và thư từ
+## Yersin và Nha Trang
 
-Bộ sưu tập được Wikipedia giới thiệu có thiết bị nghiên cứu và thư từ, với chú thích tiếng Pháp kèm bản dịch Anh và Việt. Khi xem, hãy để ý sự khác nhau giữa hiện vật dùng trong công việc và tư liệu kể về đời sống cá nhân. Hai nhóm bổ sung cho nhau để làm rõ đóng góp của Yersin trong y học và khoa học, đồng thời đưa ông trở lại bối cảnh Nha Trang.
+Alexandre Yersin (1863–1943) là bác sĩ, nhà vi khuẩn học và nhà thám hiểm. Ông gắn bó với Nha Trang trong nhiều thập kỷ, tham gia nghiên cứu y học và tự nhiên học. Những hiện vật và thư từ được trưng bày giúp hình dung phương pháp làm việc trong bối cảnh khoa học cuối thế kỷ XIX, đầu thế kỷ XX.
 
-## Yersin trong lịch sử khoa học
+## Đọc hiện vật trong bối cảnh
 
-Trong khuôn viên Viện Pasteur, các dụng cụ nghiên cứu và vật dụng cá nhân kể hai phần của cùng một câu chuyện. Hãy dành thời gian xem nhãn hiện vật để hiểu dụng cụ được dùng vào việc gì rồi đọc tư liệu về những năm Yersin sống và làm việc ở Nha Trang. Bảo tàng là điểm riêng với khu làm việc của viện.
+Tư liệu trong bảo tàng có giá trị vì liên hệ trực tiếp với Viện Pasteur và lịch sử khoa học địa phương. Hãy đọc chú giải để phân biệt thiết bị nghiên cứu, ảnh tư liệu và đồ dùng cá nhân. Không chạm vào hiện vật; tuân thủ quy định chụp ảnh của đơn vị quản lý.
 
-## Đọc một cuộc đời qua vật dụng
+## Lưu ý tham quan
 
-Thư từ và thiết bị nghiên cứu đưa người xem đến gần công việc của Yersin hơn một bản tiểu sử ngắn. Khi xem, có thể bắt đầu từ vật dụng rồi đọc nhãn để hiểu bối cảnh. Chú thích có nhiều ngôn ngữ giúp nối các đồ vật với hoạt động khoa học của ông.
+Bảo tàng nằm trong khuôn viên cơ sở nghiên cứu, nên giờ và quyền tiếp cận có thể hạn chế. Xác nhận việc mở cửa, cách đăng ký và quy định an ninh trước khi đến; không đi vào các khu làm việc của viện.
 
 ## Nguồn tham khảo
 

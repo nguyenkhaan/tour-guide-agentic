@@ -13,17 +13,22 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-20"
 status: "approved"
 ---
+
 # Suối khoáng nóng Tháp Bà
 
-Suối khoáng nóng Tháp Bà được nguồn của phường đặt ở khu Ngọc Sơn, Ngọc Hiệp. Cơ sở giới thiệu các dịch vụ bùn khoáng và nước khoáng nóng.
+Suối khoáng nóng Tháp Bà là khu dịch vụ tắm bùn và khoáng ở phía bắc Nha Trang. Tên gọi dễ khiến khách nhầm với khu di tích Tháp Bà Ponagar; đây là hai địa điểm khác nhau, dù cùng nằm về phía bắc thành phố.
 
-## Suối khoáng ở Ngọc Sơn
+## Tắm khoáng và thư giãn
 
-Tên Tháp Bà dễ gây nhầm khi tìm đường. Hãy dùng tên đầy đủ Suối khoáng nóng Tháp Bà và kiểm tra điểm đón ở Ngọc Sơn. Nếu muốn dùng cả bùn khoáng lẫn hồ khoáng, hỏi trước hai phần có nằm trong cùng gói và thời gian sử dụng mỗi phần.
+Dịch vụ có thể gồm hồ khoáng, bùn khoáng và các tiện ích đi kèm theo từng gói. Kiểm tra khu vực được sử dụng, thời lượng và điều kiện vé trước khi mua. Nước nóng không phù hợp với mọi người; người có bệnh nền hoặc đang mang thai nên hỏi ý kiến chuyên môn trước khi tắm.
 
-## Phân biệt khu khoáng với tháp Chăm
+## Phân biệt với tháp Chăm
 
-Tên Tháp Bà được dùng cho cả khu dịch vụ khoáng và di tích Ponagar trong cách tìm kiếm của du khách. Khi lên lịch, ghi tên đầy đủ của khu tắm để đặt đúng điểm đến. Một buổi tắm khoáng cũng cần thời gian thay đồ và nghỉ, khác với thời gian đi xem tháp.
+Tháp Bà Ponagar là quần thể di tích Chăm, còn suối khoáng là một cơ sở dịch vụ riêng. Nếu kết hợp hai điểm, tính thời gian di chuyển và dùng đúng địa chỉ trên bản đồ.
+
+## Thông tin hiện hành
+
+Trang của đơn vị vận hành có mục hỏi đáp và các gói dịch vụ. Xác nhận giờ, giá và khu vực đang mở trước ngày đi; phụ phí có thể phát sinh ngoài gói cơ bản.
 
 ## Nguồn tham khảo
 
