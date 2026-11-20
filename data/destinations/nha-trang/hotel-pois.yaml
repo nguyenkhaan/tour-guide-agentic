@@ -1,0 +1,951 @@
+# Khách sạn (POI category: accommodation) cho nha-trang: 026-030 chuyển từ pois.yaml, 031-040 mới.
+# price_tier theo giá phòng/đêm (VND): budget < 600.000; midrange 600.000 - <1.000.000;
+#   upscale 1.000.000 - <3.000.000; luxury >= 3.000.000. Xếp theo giá 'Từ ...' trên Trip.com ngày 2026-11-20
+#   (ghi trong notes của data/sources/inventory.yaml).
+# price_range_vnd: min = giá 'Từ' Trip.com; max là ƯỚC LƯỢNG chỉ để test (budget x2, midrange x2.5,
+#   upscale/luxury x3), không có nguồn, price_status: unverified. Thay bằng giá có nguồn trước khi phát hành.
+# star_rating lấy từ danh sách phân loại của Trip.com, chưa đối chiếu cơ quan du lịch (unverified).
+pois:
+- poi_id: nha-trang:poi:026
+  destination_id: nha-trang
+  name_vi: Novotel Nha Trang
+  name_en: Novotel Nha Trang
+  category: accommodation
+  lat: 12.2406
+  lon: 109.1964
+  source_urls:
+  - source_id: src:nha-trang:poi:026:booking-rules
+    url: https://www.booking.com/hotel/vn/novotel-nhatrang.html
+    license: null
+  - source_id: src:nha-trang:poi:026:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1952313/novotel-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star4
+    url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 4
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star4
+  star_rating_status: unverified
+  price_tier: upscale
+  price_tier_source_id: src:nha-trang:poi:026:tripcom
+  price_range_vnd:
+    min: 1223519
+    max: 3670000
+    unit: per_night
+    source_id: src:nha-trang:poi:026:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 1223519
+    source_id: src:nha-trang:poi:026:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 3670000
+    source_id: src:nha-trang:poi:026:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:026:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:026:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/22021b000001aywr4B19E_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:026:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - beachfront
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:027
+  destination_id: nha-trang
+  name_vi: Sheraton Nha Trang Hotel & Spa
+  name_en: Sheraton Nha Trang
+  category: accommodation
+  lat: 12.2458
+  lon: 109.1961
+  source_urls:
+  - source_id: src:nha-trang:poi:027:official-hotel-info
+    url: https://www.marriott.com/vi/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/overview/
+    license: null
+  - source_id: src:nha-trang:poi:027:booking-frontdesk
+    url: https://www.booking.com/hotel/vn/sheraton-nha-trang.en-gb.html
+    license: null
+  - source_id: src:nha-trang:poi:027:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993638/sheraton-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: upscale
+  price_tier_source_id: src:nha-trang:poi:027:tripcom
+  price_range_vnd:
+    min: 2739452
+    max: 8220000
+    unit: per_night
+    source_id: src:nha-trang:poi:027:tripcom
+    price_status: unverified
+  check_in_time: '15:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 2739452
+    source_id: src:nha-trang:poi:027:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 8220000
+    source_id: src:nha-trang:poi:027:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:027:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:027:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/22041800000147jp6D839_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:027:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - luxury
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:028
+  destination_id: nha-trang
+  name_vi: Citadines Bayfront Nha Trang
+  name_en: Citadines Bayfront Nha Trang
+  category: accommodation
+  lat: 12.2372
+  lon: 109.1969
+  source_urls:
+  - source_id: src:nha-trang:poi:028:booking-rules-frontdesk
+    url: https://www.booking.com/hotel/vn/citadines-bayfront-nha-trang-nha-trang.html
+    license: null
+  - source_id: src:nha-trang:poi:028:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8415297/citadines-bayfront-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: upscale
+  price_tier_source_id: src:nha-trang:poi:028:tripcom
+  price_range_vnd:
+    min: 1312013
+    max: 3940000
+    unit: per_night
+    source_id: src:nha-trang:poi:028:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 1312013
+    source_id: src:nha-trang:poi:028:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 3940000
+    source_id: src:nha-trang:poi:028:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:028:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:028:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc3u12000cjqp5om8211_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:028:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - apartment
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:029
+  destination_id: nha-trang
+  name_vi: Nha Trang Lodge Hotel
+  name_en: Nha Trang Lodge Hotel
+  category: accommodation
+  lat: 12.2417
+  lon: 109.1961
+  source_urls:
+  - source_id: src:nha-trang:poi:029:booking-rules
+    url: https://www.booking.com/hotel/vn/nha-trang-lodge.html
+    license: null
+  - source_id: src:nha-trang:poi:029:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713622/nha-trang-lodge-hotel/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star4
+    url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 4
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star4
+  star_rating_status: unverified
+  price_tier: midrange
+  price_tier_source_id: src:nha-trang:poi:029:tripcom
+  price_range_vnd:
+    min: 723338
+    max: 1810000
+    unit: per_night
+    source_id: src:nha-trang:poi:029:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 723338
+    source_id: src:nha-trang:poi:029:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 1810000
+    source_id: src:nha-trang:poi:029:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:029:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:029:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc3h12000k18b4ct139B_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:029:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:030
+  destination_id: nha-trang
+  name_vi: Viễn Đông Hotel
+  name_en: Vien Dong Hotel Nha Trang
+  category: accommodation
+  lat: 12.2433
+  lon: 109.1947
+  source_urls:
+  - source_id: src:nha-trang:poi:030:booking-rules
+    url: https://www.booking.com/hotel/vn/vien-dong-nha-trang.vi.html
+    license: null
+  - source_id: src:nha-trang:poi:030:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-840603/tran-vien-dong-hotel/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star3
+    url: https://vn.trip.com/hotels/star3/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 3
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star3
+  star_rating_status: unverified
+  price_tier: midrange
+  price_tier_source_id: src:nha-trang:poi:030:tripcom
+  price_range_vnd:
+    min: 688711
+    max: 1720000
+    unit: per_night
+    source_id: src:nha-trang:poi:030:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 688711
+    source_id: src:nha-trang:poi:030:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 1720000
+    source_id: src:nha-trang:poi:030:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:030:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:030:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc0s12000g9qtp462AAD_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:030:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:031
+  destination_id: nha-trang
+  name_vi: Khách sạn Florida Nha Trang
+  name_en: Florida Hotel Nha Trang
+  category: accommodation
+  lat: 12.249654
+  lon: 109.190281
+  source_urls:
+  - source_id: src:nha-trang:poi:031:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star5
+    url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 5
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star5
+  star_rating_status: unverified
+  price_tier: budget
+  price_tier_source_id: src:nha-trang:poi:031:tripcom
+  price_range_vnd:
+    min: 346279
+    max: 690000
+    unit: per_night
+    source_id: src:nha-trang:poi:031:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 346279
+    source_id: src:nha-trang:poi:031:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 690000
+    source_id: src:nha-trang:poi:031:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:031:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:031:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/2002170000011lgbo15C3_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:031:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - city-center
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:032
+  destination_id: nha-trang
+  name_vi: Ibis Styles Nha Trang
+  name_en: Ibis Styles Nha Trang
+  category: accommodation
+  lat: 12.237861
+  lon: 109.195085
+  source_urls:
+  - source_id: src:nha-trang:poi:032:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star4
+    url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 4
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star4
+  star_rating_status: unverified
+  price_tier: budget
+  price_tier_source_id: src:nha-trang:poi:032:tripcom
+  price_range_vnd:
+    min: 557894
+    max: 1120000
+    unit: per_night
+    source_id: src:nha-trang:poi:032:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 557894
+    source_id: src:nha-trang:poi:032:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 1120000
+    source_id: src:nha-trang:poi:032:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:032:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:032:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/220p0w000000kabpk7983_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:032:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - city-center
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:033
+  destination_id: nha-trang
+  name_vi: The Sapphire Marina Nha Trang
+  name_en: The Sapphire Marina Nha Trang
+  category: accommodation
+  lat: 12.23884
+  lon: 109.196153
+  source_urls:
+  - source_id: src:nha-trang:poi:033:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: budget
+  price_tier_source_id: src:nha-trang:poi:033:tripcom
+  price_range_vnd:
+    min: 496333
+    max: 990000
+    unit: per_night
+    source_id: src:nha-trang:poi:033:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 496333
+    source_id: src:nha-trang:poi:033:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 990000
+    source_id: src:nha-trang:poi:033:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:033:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:033:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/0223k12000lpcckxwA017_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:033:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - beachfront
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:034
+  destination_id: nha-trang
+  name_vi: Khách sạn The Summer Nha Trang
+  name_en: The Summer Hotel Nha Trang
+  category: accommodation
+  lat: 12.236513
+  lon: 109.194013
+  source_urls:
+  - source_id: src:nha-trang:poi:034:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: budget
+  price_tier_source_id: src:nha-trang:poi:034:tripcom
+  price_range_vnd:
+    min: 342431
+    max: 680000
+    unit: per_night
+    source_id: src:nha-trang:poi:034:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 342431
+    source_id: src:nha-trang:poi:034:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 680000
+    source_id: src:nha-trang:poi:034:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 150000
+    source_id: src:nha-trang:poi:034:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:034:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc1012000favn7mz628C_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:034:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - city-center
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:035
+  destination_id: nha-trang
+  name_vi: Hon Chong Retreat Hotel
+  name_en: Hon Chong Retreat Hotel
+  category: accommodation
+  lat: 12.275732
+  lon: 109.201719
+  source_urls:
+  - source_id: src:nha-trang:poi:035:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star4
+    url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 4
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star4
+  star_rating_status: unverified
+  price_tier: midrange
+  price_tier_source_id: src:nha-trang:poi:035:tripcom
+  price_range_vnd:
+    min: 696406
+    max: 1740000
+    unit: per_night
+    source_id: src:nha-trang:poi:035:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '11:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 696406
+    source_id: src:nha-trang:poi:035:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 1740000
+    source_id: src:nha-trang:poi:035:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:035:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:035:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc0g12000s2wskbvD18D_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:035:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - hon-chong
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:036
+  destination_id: nha-trang
+  name_vi: Galina Hotel & Spa Nha Trang
+  name_en: Galina Hotel & Spa Nha Trang
+  category: accommodation
+  lat: 12.237544
+  lon: 109.19531
+  source_urls:
+  - source_id: src:nha-trang:poi:036:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: midrange
+  price_tier_source_id: src:nha-trang:poi:036:tripcom
+  price_range_vnd:
+    min: 669473
+    max: 1670000
+    unit: per_night
+    source_id: src:nha-trang:poi:036:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 669473
+    source_id: src:nha-trang:poi:036:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 1670000
+    source_id: src:nha-trang:poi:036:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 250000
+    source_id: src:nha-trang:poi:036:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:036:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/0224d12000asau1p58E32_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:036:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - hotel
+  - spa
+  - city-center
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:037
+  destination_id: nha-trang
+  name_vi: Vinpearl Resort Nha Trang
+  name_en: Vinpearl Resort Nha Trang
+  category: accommodation
+  lat: 12.221438
+  lon: 109.246136
+  source_urls:
+  - source_id: src:nha-trang:poi:037:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993643/vinpearl-resort-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star5
+    url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 5
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star5
+  star_rating_status: unverified
+  price_tier: upscale
+  price_tier_source_id: src:nha-trang:poi:037:tripcom
+  price_range_vnd:
+    min: 2258509
+    max: 6780000
+    unit: per_night
+    source_id: src:nha-trang:poi:037:tripcom
+    price_status: unverified
+  check_in_time: '15:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 2258509
+    source_id: src:nha-trang:poi:037:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 6780000
+    source_id: src:nha-trang:poi:037:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 500000
+    source_id: src:nha-trang:poi:037:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:037:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/0580712000cttmlys2C64_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:037:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - island
+  - hon-tre
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:038
+  destination_id: nha-trang
+  name_vi: Amiana Resort and Villas Nha Trang
+  name_en: Amiana Resort and Villas Nha Trang
+  category: accommodation
+  lat: 12.295209
+  lon: 109.233872
+  source_urls:
+  - source_id: src:nha-trang:poi:038:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/
+    license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom:hotels-star5
+    url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
+    license: All Rights Reserved (Proprietary)
+  star_rating: 5
+  star_rating_source_id: src:nha-trang:tripcom:hotels-star5
+  star_rating_status: unverified
+  price_tier: luxury
+  price_tier_source_id: src:nha-trang:poi:038:tripcom
+  price_range_vnd:
+    min: 3801374
+    max: 11400000
+    unit: per_night
+    source_id: src:nha-trang:poi:038:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 3801374
+    source_id: src:nha-trang:poi:038:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 11400000
+    source_id: src:nha-trang:poi:038:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 1000000
+    source_id: src:nha-trang:poi:038:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:038:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/0226k120008nfnt0t630B_Z_1280_853_R50_Q90.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:038:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - villa
+  - beachfront
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:039
+  destination_id: nha-trang
+  name_vi: Villa Le Corail, A Gran Meliá Hotel
+  name_en: Villa Le Corail, A Gran Melia Hotel
+  category: accommodation
+  lat: 12.302674
+  lon: 109.239288
+  source_urls:
+  - source_id: src:nha-trang:poi:039:tripcom
+    url: https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: luxury
+  price_tier_source_id: src:nha-trang:poi:039:tripcom
+  price_range_vnd:
+    min: 6617777
+    max: 19850000
+    unit: per_night
+    source_id: src:nha-trang:poi:039:tripcom
+    price_status: unverified
+  check_in_time: '15:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 6617777
+    source_id: src:nha-trang:poi:039:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 19850000
+    source_id: src:nha-trang:poi:039:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 1000000
+    source_id: src:nha-trang:poi:039:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:039:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/1mc6h12000in38znv7F8A_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:039:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - villa
+  - beachfront
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:040
+  destination_id: nha-trang
+  name_vi: Six Senses Ninh Vân Bay
+  name_en: Six Senses Ninh Van Bay
+  category: accommodation
+  lat: 12.35894
+  lon: 109.277685
+  source_urls:
+  - source_id: src:nha-trang:poi:040:tripcom
+    url: https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/
+    license: All Rights Reserved (Proprietary)
+  star_rating: null
+  star_rating_source_id: null
+  star_rating_status: unverified
+  price_tier: luxury
+  price_tier_source_id: src:nha-trang:poi:040:tripcom
+  price_range_vnd:
+    min: 23635468
+    max: 70910000
+    unit: per_night
+    source_id: src:nha-trang:poi:040:tripcom
+    price_status: unverified
+  check_in_time: '14:00'
+  check_out_time: '12:00'
+  reception_hours: 24/7
+  opening_hours: 24/7
+  opening_hours_status: unverified
+  ticket_prices:
+  - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
+    price_vnd: 23635468
+    source_id: src:nha-trang:poi:040:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phòng hạng cao nhất / đêm
+    price_vnd: 70910000
+    source_id: src:nha-trang:poi:040:tripcom
+    price_status: unverified
+    traveler_group: null
+  - label_vn: Phụ thu giường phụ người lớn / đêm
+    price_vnd: 1000000
+    source_id: src:nha-trang:poi:040:tripcom
+    price_status: unverified
+    traveler_group: adult
+  - label_vn: Trẻ em ngủ chung giường bố mẹ / đêm
+    price_vnd: 0
+    source_id: src:nha-trang:poi:040:tripcom
+    price_status: unverified
+    traveler_group: child
+  images:
+  - url: https://ak-d.tripcdn.com/images/0200u120008vobddl1A18_R_960_660_R5_D.jpg
+    is_primary: true
+    source_id: src:nha-trang:poi:040:tripcom
+  avg_visit_minutes: null
+  tags:
+  - accommodation
+  - resort
+  - villa
+  - bay
+  verified_at: '2026-11-20'
+
+# ===== GIÁ TRỊ ƯỚC LƯỢNG (tự điền để test, KHÔNG có nguồn; mọi trường *_status = unverified) =====
+# Áp dụng cho TẤT CẢ 15 POI dưới đây:
+#   - reception_hours: '24/7' (ước lượng)
+#   - opening_hours: '24/7' (ước lượng)
+#   - price_range_vnd.max (ước lượng: giá 'Từ' x hệ số; budget x2, midrange x2.5, upscale/luxury x3)
+#   - ticket_prices 'Phòng hạng cao nhất / đêm' (= price_range_vnd.max, ước lượng)
+#   - ticket_prices 'Phụ thu giường phụ người lớn / đêm' (ước lượng theo tier: budget 150.000,
+#     midrange 250.000, upscale 500.000, luxury 1.000.000)
+#   - ticket_prices 'Trẻ em ngủ chung giường bố mẹ / đêm' = 0 (ước lượng)
+# Có nguồn (Trip.com, 2026-11-20): price_range_vnd.min và 'Phòng tiêu chuẩn / đêm (giá từ)'.
+# Chi tiết từng địa điểm (poi_id | tên | price_range_vnd.max | phụ thu người lớn):
+#   nha-trang:poi:026 | Novotel Nha Trang | max 3.670.000 | phụ thu 500.000
+#   nha-trang:poi:027 | Sheraton Nha Trang Hotel & Spa | max 8.220.000 | phụ thu 500.000
+#   nha-trang:poi:028 | Citadines Bayfront Nha Trang | max 3.940.000 | phụ thu 500.000
+#   nha-trang:poi:029 | Nha Trang Lodge Hotel | max 1.810.000 | phụ thu 250.000
+#   nha-trang:poi:030 | Viễn Đông Hotel | max 1.720.000 | phụ thu 250.000
+#   nha-trang:poi:031 | Khách sạn Florida Nha Trang | max 690.000 | phụ thu 150.000
+#   nha-trang:poi:032 | Ibis Styles Nha Trang | max 1.120.000 | phụ thu 150.000
+#   nha-trang:poi:033 | The Sapphire Marina Nha Trang | max 990.000 | phụ thu 150.000
+#   nha-trang:poi:034 | Khách sạn The Summer Nha Trang | max 680.000 | phụ thu 150.000
+#   nha-trang:poi:035 | Hon Chong Retreat Hotel | max 1.740.000 | phụ thu 250.000
+#   nha-trang:poi:036 | Galina Hotel & Spa Nha Trang | max 1.670.000 | phụ thu 250.000
+#   nha-trang:poi:037 | Vinpearl Resort Nha Trang | max 6.780.000 | phụ thu 500.000
+#   nha-trang:poi:038 | Amiana Resort and Villas Nha Trang | max 11.400.000 | phụ thu 1.000.000
+#   nha-trang:poi:039 | Villa Le Corail, A Gran Meliá Hotel | max 19.850.000 | phụ thu 1.000.000
+#   nha-trang:poi:040 | Six Senses Ninh Vân Bay | max 70.910.000 | phụ thu 1.000.000
+# Thay toàn bộ giá trị ước lượng bằng dữ liệu có nguồn trước khi phát hành.
