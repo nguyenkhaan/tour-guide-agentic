@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:nha-tho-cam-ly:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:043"
+poi_id: "da-lat:poi:041"
 lang: "vi"
 title: "Nhà thờ Cam Ly"
 source_id: "src:da-lat:wiki:nha-tho-cam-ly-1"

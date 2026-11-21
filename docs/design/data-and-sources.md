@@ -36,16 +36,16 @@ Travel matrix gồm `destination_id`, cặp `from_poi_id`/`to_poi_id`, mode, `tr
 
 ---
 
-## 3. Kiểm kê Danh mục Địa điểm (160 POI)
+## 3. Kiểm kê Danh mục Địa điểm (84 POI)
 
-Bộ dữ liệu `2026.11.20` có đúng **80 POI mỗi điểm đến**: `pois.yaml` chứa 65 POI tham quan/ẩm thực (`001`–`025`, `041`–`080`), còn `hotel-pois.yaml` chứa 15 cơ sở lưu trú (`026`–`040`). Đợt mở rộng giữ 40 POI mới mỗi nơi; các POI mới từng mang ID `031`–`040` được chuyển sang `071`–`080` để không trùng ID khách sạn. Nội dung, nguồn, giờ và giá của các POI mới được giữ nguyên.
+Mỗi điểm đến có **42 POI**: `pois.yaml` chứa 27 POI tham quan/ẩm thực, còn `hotel-pois.yaml` chứa 15 cơ sở lưu trú (`026`–`040`). Tổng danh mục hai điểm đến có 84 POI, gồm 54 POI tham quan/ẩm thực và 30 cơ sở lưu trú.
 
 Manifest khai báo `poi_path` và `hotel_poi_path`; `DestinationRegistry` hợp nhất hai tệp, kiểm tra namespace, ID trùng lặp và nguồn trước khi API, tool, validator, corpus loader hoặc community sử dụng. `hotel_poi_path` là tùy chọn; nếu đã khai báo thì tệp phải tồn tại trong data root. Khách sạn giữ các trường giờ nhận/trả phòng, giờ lễ tân, hạng sao và phân khúc giá của bộ dữ liệu lưu trú; dữ kiện chưa được xác minh giữ trạng thái `unverified`.
 
 | Điểm đến | Tham quan `sightseeing` | Ăn uống/cà phê `restaurant` | Lưu trú `accommodation` | Tổng |
 | --- | ---: | ---: | ---: | ---: |
-| Đà Lạt | 43 | 22 | 15 | 80 |
-| Nha Trang | 44 | 21 | 15 | 80 |
+| Đà Lạt | 22 | 5 | 15 | 42 |
+| Nha Trang | 21 | 6 | 15 | 42 |
 
 `category` giữ hệ phân loại hiện hành; quán cà phê dùng `restaurant` và tag `coffee`. Di tích, bảo tàng, chùa/nhà thờ, làng nghề/làng cổ, vườn hoa, cảnh quan tự nhiên, công viên, nhà hát, chợ và trung tâm mua sắm được phân biệt bằng tên và `tags`. Tên tiếng Anh mới là bản dịch do nhóm biên soạn, không được trình bày như tên thương mại do nguồn công bố.
 
@@ -59,14 +59,15 @@ Nội dung thực tế trong YAML và inventory là dữ liệu gốc, không du
 
 ## 4. Kho tri thức và Sổ cái Nguồn
 
-| Điểm đến | Markdown trước đợt bổ sung | Bài mới tiếng Việt | Bài mới tiếng Anh | Tổng Markdown |
+| Điểm đến | Tài liệu tiếng Việt | Tài liệu tiếng Anh | Tổng Markdown | Tài liệu về lưu trú |
 | --- | ---: | ---: | ---: | ---: |
-| Đà Lạt | 60 | 40 | 40 | 140 |
-| Nha Trang | 61 | 40 | 40 | 141 |
+| Đà Lạt | 52 | 37 | 89 | 30 |
+| Nha Trang | 54 | 36 | 90 | 30 |
+| Tổng | 106 | 73 | 179 | 60 |
 
-Toàn bộ 121 tài liệu Markdown cũ và hai tệp giữ thư mục corpus được giữ nguyên. Với 40 bài Việt–Anh của 20 POI đổi ID, chỉ cập nhật `poi_id` trong front matter; giữ nguyên `doc_id`, nội dung và nguồn. Không chỉnh sửa các bài tổng hợp/hỗ trợ du lịch đã có. Mỗi POI mới có hai bài cùng slug, hậu tố `.vi.md`/`.en.md`, `doc_id` và `poi_id` gắn đúng namespace. Bài mới có mở đầu, đề mục riêng, thông tin tham quan và danh sách nguồn tham khảo.
+Kho tri thức có **179 tài liệu Markdown**, trong đó 60 tài liệu về cơ sở lưu trú. Tài liệu tiếng Việt dùng hậu tố `.vi.md`, tài liệu tiếng Anh dùng `.en.md`; `doc_id` và `poi_id` gắn đúng namespace của điểm đến.
 
-Inventory có **487 nguồn**; metadata nguồn được giữ theo từng bản ghi, không đổi ID nguồn khi đổi ID POI. Nguồn mới ghi `collector: nhanhoaitran`, `reviewer: cloudian`, `status: approved`, ngày đối chiếu `2026-11-20`. Những nguồn cũ được tái sử dụng giữ nguyên metadata. URL có mã bài trong query được phân biệt; không loại query rồi coi các bài khác nhau là một nguồn.
+Inventory có **268 nguồn**, với thông tin URL, giấy phép, người thu thập, người kiểm duyệt, trạng thái và các trường dữ liệu được trích xuất. URL có mã bài trong query được phân biệt; không loại query rồi coi các bài khác nhau là một nguồn.
 
 Inventory ghi giấy phép thực tế hoặc `Unverified`; giấy phép chưa xác định trong `source_urls` của POI để `null`. Văn bản Mapcarta ghi riêng CC BY-SA 4.0 và nguồn tọa độ OpenStreetMap ODbL 1.0 trong ghi chú. Trang Lâm Đồng và Đà Lạt có nhiều hồ sơ đồng bộ, không tính chúng là hai kiểm chứng độc lập.
 

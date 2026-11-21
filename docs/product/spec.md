@@ -18,7 +18,7 @@ Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng
 | API công khai cho thời tiết và routing; mock chỉ dùng cho test/fault injection | Dùng mock response thay cho API thật trong luồng ứng dụng |
 | Dữ liệu vị trí chỉ khi cho phép trong phiên | Lưu tọa độ chính xác vào bộ nhớ dài hạn hoặc trace thô |
 
-Bộ dữ liệu ngày 20/11/2026 có 80 POI/địa điểm: 65 POI tham quan/ăn uống trong `pois.yaml` và 15 khách sạn trong `hotel-pois.yaml`. ID `026`–`040` dành cho khách sạn; 40 POI tham quan/ăn uống bổ sung dùng ID `041`–`080`. Corpus có 140 tài liệu Markdown Đà Lạt và 141 tài liệu Nha Trang; mỗi POI mới có một bài Việt và một bài Anh. Số lượng này không thay ngưỡng tối thiểu của đề bài và không chứng minh đã cập nhật index cloud.
+Danh mục dữ liệu có 84 POI thuộc hai điểm đến. Mỗi điểm đến có 27 POI tham quan/ăn uống trong `pois.yaml` và 15 khách sạn trong `hotel-pois.yaml`, tổng cộng 42 POI. Kho tri thức có 179 tài liệu Markdown: 89 tài liệu Đà Lạt và 90 tài liệu Nha Trang, gồm 106 bài tiếng Việt và 73 bài tiếng Anh. Trong đó, 60 tài liệu giới thiệu các cơ sở lưu trú. Sổ cái nguồn có 268 bản ghi.
 
 ### 2.1. Phạm vi application và phạm vi chấm điểm
 
