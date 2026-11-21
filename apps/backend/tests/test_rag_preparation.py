@@ -12,7 +12,6 @@ from langchain_core.documents import Document
 
 from scripts.prepare_corpus import _write_embeddings
 from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
-from src.services.poi_pricing import quote_ticket_price
 from src.services.rag_corpus import MAX_CHUNK_CHARS, _read_document, load_corpus, split_document
 from src.services.rag_embedding import (
     BATCH_INTERVAL_SECONDS,
@@ -22,8 +21,6 @@ from src.services.rag_embedding import (
     EmbeddingError,
     GeminiEmbedder,
 )
-from src.shared.destination_dto import DestinationPoiSummary
-from src.shared.trip_profile_dto import Travelers
 
 SYNTHETIC_CREDENTIAL = "unit-test"
 APPROVED_DOCUMENTS = frozenset({"da-lat:doc:ga-da-lat:vi", "nha-trang:doc:chua-long-son:vi"})
@@ -38,26 +35,6 @@ def example_document() -> Document:
 
 
 class CorpusTests(unittest.TestCase):
-    def test_expansion_ticket_tables_keep_conditional_fares_out_of_default_quotes(self):
-        rows = {
-            row["poi_id"]: DestinationPoiSummary.model_validate(row)
-            for row in DestinationRegistry().list_pois("nha-trang")
-        }
-        museum = rows["nha-trang:poi:072"]
-        park = rows["nha-trang:poi:080"]
-        for poi, expected in ((museum, 20000), (park, 170000)):
-            quote = quote_ticket_price(poi, Travelers(adults=1, children=[]))
-            self.assertEqual(quote.status, "verified")
-            self.assertEqual(quote.total_vnd, expected)
-            for rule in poi.ticket_prices:
-                if rule.price_vnd == 0:
-                    self.assertIsNone(rule.traveler_group)
-        for poi, height in ((museum, 119), (museum, 120), (park, 99), (park, 100), (park, 140)):
-            travelers = Travelers(adults=1, children=[8], child_heights_cm=[height])
-            quote = quote_ticket_price(poi, travelers)
-            self.assertEqual(quote.status, "unverified")
-            self.assertIsNone(quote.total_vnd)
-
     def test_source_inventory_distinguishes_article_query_identifiers(self):
         root = Path(__file__).resolve().parents[3]
         validator = runpy.run_path(str(root / "scripts/validate_sources.py"))["validate_inventory"]

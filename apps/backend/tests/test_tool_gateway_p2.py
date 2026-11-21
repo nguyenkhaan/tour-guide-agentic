@@ -54,7 +54,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     poi_ids = matrix_builder._matrix_poi_ids(destinations, destination_id)
                 except AttributeError as error:
                     self.fail(f"matrix builder has no current-catalog selector: {error}")
-                self.assertEqual(len(poi_ids), 80)
+                self.assertEqual(len(poi_ids), 42)
                 self.assertEqual({poi_id.split(":", 2)[0] for poi_id in poi_ids}, {destination_id})
 
     async def test_every_checked_in_matrix_route_is_readable_and_sourced(self):

@@ -1,7 +1,7 @@
 ---
 doc_id: "nha-trang:doc:bao-tang-yersin:vi"
 destination_id: "nha-trang"
-poi_id: "nha-trang:poi:071"
+poi_id: "nha-trang:poi:041"
 lang: "vi"
 title: "Bảo tàng Alexandre Yersin"
 source_id: "src:nha-trang:wiki:bao-tang-yersin-1"

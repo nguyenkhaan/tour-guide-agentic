@@ -1,7 +1,7 @@
 ---
 doc_id: "da-lat:doc:chua-linh-quang:vi"
 destination_id: "da-lat"
-poi_id: "da-lat:poi:044"
+poi_id: "da-lat:poi:042"
 lang: "vi"
 title: "Chùa Linh Quang"
 source_id: "src:da-lat:wiki:chua-linh-quang-1"
