@@ -39,6 +39,7 @@ interface PoiDetailSheetProps {
   onLocateOnMap?: (poi: PoiDisplayInfo) => void;
   /** Opens this place in the Cẩm nang tab. */
   onOpenGuide?: (poi: PoiDisplayInfo) => void;
+  onAsk?: (poi: PoiDisplayInfo) => void;
 }
 
 function HeroCategoryBanner({ category }: { category: string }) {
@@ -80,7 +81,8 @@ export function PoiDetailSheet({
   visible,
   onClose,
   onLocateOnMap,
-  onOpenGuide
+  onOpenGuide,
+  onAsk
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
@@ -452,6 +454,7 @@ export function PoiDetailSheet({
             </Pressable>
           ) : null}
 
+          {onAsk ? <Pressable accessibilityRole="button" accessibilityLabel="Hỏi về địa điểm này" onPress={() => onAsk(poi)} style={styles.googleMapsActionBtn} testID="poi-ask-btn"><Sparkles size={16} color={tokens.color.primary} /><Text style={styles.googleMapsActionBtnText}>Hỏi về địa điểm này</Text></Pressable> : null}
           {onOpenGuide ? (
             <Pressable
               accessibilityLabel="Xem trong Cẩm nang"

@@ -40,9 +40,11 @@ uv run --locked python -B -m scripts.retrieve_knowledge --destination da-lat --p
 
 ## Câu trả lời
 
-`POST /api/narration` nhận JWT và các trường `destination_id`, `question`, `language` (`vi` hoặc `en`), `mode` (`short` hoặc `detailed`), `poi_id?` và `agent_session_id?`. Khi gửi session, backend kiểm owner, trạng thái và điểm đến trước khi gọi provider và kiểm lại trong transaction lưu hai message cùng citation. Client dùng `status` (`completed`, `insufficient_evidence`, `provider_unavailable`), `retryable` và `progress` để hiển thị kết quả. `progress` là danh sách các bước đã đi qua trong response cuối.
+`POST /api/narration` nhận JWT, `destination_id`, `question`, `language` (`auto`, `vi`, `en`), `preferred_language`, `mode` (`short`, `detailed`), `poi_id?` hoặc `poi_ids` (tối đa ba), `intent` (`auto`, `knowledge`, `trip`) và `agent_session_id?`. Backend kiểm owner, trạng thái và điểm đến trước provider, rồi kiểm lại khi lưu hai message cùng citation. Các trạng thái kết quả là `completed`, `insufficient_evidence`, `provider_unavailable`, `generation_failed` và `needs_clarification`.
 
-LangGraph gửi câu hỏi, hướng dẫn hệ thống và các hit retrieval vào model. Bản nháp chứa từng khẳng định với một hoặc nhiều `chunk_ids` hỗ trợ. Backend đối chiếu ID với hit của lượt hiện tại rồi gọi model một lượt để kiểm từng khẳng định dựa trên các đoạn mà khẳng định đó trích dẫn. Backend ghép các ý đạt và lấy `doc_id`, `section`, URL cùng văn bản chunk trực tiếp từ hit. Nếu không còn ý nào đạt hoặc checker lỗi, backend báo thiếu thông tin. Câu hỏi khẩn cấp dùng các hit hotline chính thức đã duyệt và kèm lời nhắc liên hệ cơ quan địa phương phù hợp. Trace ghi retrieval, các lượt gọi model và kết quả kiểm. Backend lưu câu hỏi đã lọc, câu trả lời và các nguồn trong hội thoại.
+Mobile dùng `POST /api/narration/runs` và poll `GET /api/narration/runs/{run_id}?destination_id=...`; POST đồng bộ vẫn giữ cho caller cũ. Stage được cập nhật tại node thực sự chạy: resolving → retrieving → generating → checking_citation → responding; nhánh làm rõ có thể kết thúc sớm. Không phát bản nháp chưa kiểm chứng. `client_turn_id` giữ cùng lượt khi POST mất response; body khác với cùng ID bị 409. Mỗi session chỉ có một lượt đang chạy, tối đa hai lượt/user, 32 toàn process và 256 bản ghi; deadline 180 giây, kết quả hết hạn sau 15 phút. Jobs nằm trong process nên triển khai một worker hoặc sticky routing; restart mất job, UI báo lỗi và kiểm lịch sử trước khi gửi lại. Đây không phải hàng đợi bền vững.
+
+LangGraph gửi câu hỏi, hướng dẫn hệ thống và các hit retrieval vào model. Bản nháp chứa từng khẳng định với một hoặc nhiều `chunk_ids` hỗ trợ. Backend đối chiếu ID với hit của lượt hiện tại rồi gọi model một lượt để kiểm từng khẳng định dựa trên các đoạn được trích dẫn. Backend ghép các ý đạt và lấy `doc_id`, `section`, URL, văn bản chunk trực tiếp từ hit. Không còn ý được hỗ trợ là thiếu bằng chứng; generation/checker không trả cấu trúc hợp lệ là `generation_failed`, có thể thử lại, không kết luận corpus thiếu dữ kiện. Câu hỏi khẩn cấp chỉ dùng nguồn hotline chính thức đã duyệt và kèm lời nhắc liên hệ cơ quan địa phương. Trace ghi các bước và mã lỗi đã che dữ liệu.
 
 Từ `apps/backend`, kiểm luồng bằng câu hỏi công khai sau. Lệnh dùng cấu hình provider của backend, giữ trace trong bộ nhớ và chỉ đọc Qdrant.
 
@@ -51,6 +53,24 @@ uv run --locked python -B -m scripts.smoke_narration --destination da-lat --poi 
 ```
 
 Prompt yêu cầu model trả lời trực tiếp từ ngữ cảnh, giữ dấu tên riêng tiếng Việt và dùng ngôn ngữ cùng chế độ ngắn/chi tiết được yêu cầu. Mỗi ý được giữ có citation dạng `[doc_id §section]` liên kết tới `source_url` của đoạn hỗ trợ.
+
+## Giao diện hỏi đáp địa điểm
+
+Theo D-26, tab **Trợ lý** mở thẳng composer; **Hội thoại** là nút mở lịch sử, không phải bước bắt buộc trước khi hỏi. Cẩm nang, chi tiết POI, popup POI trên lịch trình/bản đồ và trợ lý chuyến đi mở cùng `NarrationConversation`, truyền ngữ cảnh POI/trip khi có. Composer cố định dưới màn hình, hội thoại cuộn riêng; phạm vi đang hỏi hiện trong một thẻ gọn với nút Đổi. Tùy chọn ngôn ngữ/độ dài nằm trong sheet, mặc định theo câu hỏi và ngắn. Không phải tạo trip để hỏi kiến thức địa điểm.
+
+Session chỉ được tạo khi gửi câu đầu tiên. Backend lưu cặp user/assistant với citation và metadata ngữ cảnh; mobile không gửi thêm message để lưu trùng. Mở lại phiên tải lịch sử có phân trang; phiên lưu trữ chỉ đọc. Đổi destination yêu cầu mở hội thoại mới. Nếu lịch sử tải lại lỗi sau khi có kết quả, chỉ tải lại lịch sử, không chạy generation lần nữa.
+
+Resolver xác định tên POI từ catalog và tham chiếu như “nó”, “Chi tiết hơn”, “English please” từ metadata/câu hỏi user gần nhất trong đúng owner/session/destination. Đây là phân giải chủ đề có giới hạn, không phải bộ nhớ suy luận toàn bộ hội thoại. Không dùng câu trả lời model trước làm bằng chứng. Tên POI mới ghi đè phạm vi cũ; so sánh tối đa ba POI thực hiện retrieval top 5 cho từng POI rồi hợp nhất. Thiếu nguồn cho một nơi phải báo câu trả lời chưa đầy đủ. Tham chiếu mơ hồ trả lựa chọn xác nhận, không đoán. `auto` dựa dấu hiệu Việt/Anh sau khi loại tên riêng, có override và ngôn ngữ ưu tiên; không bảo đảm nhận diện mọi câu pha ngôn ngữ hoặc ngôn ngữ ngoài Việt/Anh.
+
+Hỏi về chuyến đi chỉ lấy snapshot lịch trình có cấu trúc qua tool kiểm owner/destination; loại note, nguồn chi phí tự do, profile và định danh nội bộ trước model. Nguồn loại `trip_context` ghi rõ **Lịch trình đã lưu**, URL là null; không tạo link giả hoặc xem lịch lưu là giá/giờ mở cửa trực tiếp. Câu hỏi chỉ về lịch không gọi embedding. Yêu cầu sửa lịch/booking đưa người dùng sang thao tác riêng, chat không ghi lịch/booking/memory. Nguồn kiến thức vẫn từ Qdrant với URL công khai đã kiểm.
+
+UI hiển thị stage từ job server; lỗi mạng tiếp tục kiểm job cũ, không tự tạo lượt mới. Phân biệt thiếu bằng chứng, lỗi provider và lỗi generation/checker. Nguồn thu gọn sau nút **Xem nguồn**, mở đoạn trích và URL HTTP(S) từ response/history server; không mở scheme lạ. Không làm TTS.
+
+Gợi ý POI gần người dùng là tùy chọn. Sau giải thích và đồng ý, Expo Location xin quyền foreground, xếp hạng POI trên thiết bị rồi chỉ giữ POI ID trong phiên. Tọa độ không gửi API narration, provider, log hay lưu bền vững. Người dùng xác nhận POI gợi ý; từ chối hoặc vị trí lỗi vẫn chọn thủ công được.
+
+## Bằng chứng kiểm thử giao diện
+
+Component tests: `apps/mobile/tests/NarrationChatScreen.test.tsx`, `narrationLocation.test.ts` và các ca điều hướng trong `ConversationScreens.test.tsx`. Playwright: `apps/mobile/e2e/narration-chat.spec.ts` chạy mobile/tablet qua generated HTTP client với API fixture kiểm soát cho câu trả lời/citation, cross-lingual, no-answer và provider unavailable/thử lại. Backend `tests/test_narration.py` kiểm citation checker, chặn nguồn không thuộc evidence và lỗi checker/quota bằng model/tool fixture. Kiểm tra với provider, Qdrant và database dùng chung thật thuộc cổng integration PS2.2.6, không được suy ra từ fixture.
 
 ## Kiểm chứng
 

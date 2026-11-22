@@ -1,6 +1,7 @@
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
+from contextvars import ContextVar
 from time import perf_counter
 from typing import TypedDict
 from urllib.parse import urlsplit
@@ -45,6 +46,28 @@ EMERGENCY_ADVICE = {
     "en": "If this is an emergency, contact the appropriate local authority.",
 }
 WORD_LIMITS: dict[NarrationMode, int] = {"short": 180, "detailed": 500}
+ProgressSink = Callable[[NarrationStage], Awaitable[None]]
+PROGRESS_SINK: ContextVar[ProgressSink | None] = ContextVar("narration_progress", default=None)
+
+
+async def notify_progress(stage: NarrationStage) -> None:
+    sink = PROGRESS_SINK.get()
+    if sink is not None:
+        await sink(stage)
+
+
+class TripEvidence(BaseModel):
+    """A server-owned saved-trip snapshot, explicitly distinct from a public document."""
+
+    chunk_id: str = "trip_context"
+    doc_id: str = "trip_context"
+    section: str = "Lịch trình đã lưu"
+    title: str = "Saved trip context"
+    text: str
+    source_url: None = None
+
+
+EvidenceHit = KnowledgeHit | TripEvidence
 CONTACT = re.compile(r"\b(?:\+?\d[\d .()-]{5,}\d|11[2-5])\b")
 LINK = re.compile(r"https?://|www\.|\]\(|<[^>]+>|\[[^\]]*§", re.IGNORECASE)
 
@@ -76,7 +99,10 @@ class NarrationState(TypedDict, total=False):
     language: Language
     mode: NarrationMode
     emergency: bool
-    hits: tuple[KnowledgeHit, ...]
+    hits: tuple[EvidenceHit, ...]
+    poi_ids: tuple[str, ...]
+    trip_evidence: TripEvidence | None
+    knowledge_enabled: bool
     draft: NarrationDraft
     answer: str
     citations: tuple[CitationResponse, ...]
@@ -86,7 +112,7 @@ class NarrationState(TypedDict, total=False):
     result: NarrationResponse
 
 
-def _evidence(hits: Sequence[KnowledgeHit]) -> list[dict[str, str]]:
+def _evidence(hits: Sequence[EvidenceHit]) -> list[dict[str, str]]:
     return [
         {
             "chunk_id": hit.chunk_id,
@@ -147,12 +173,42 @@ class NarrationGraph:
         self._graph = graph.compile()
 
     async def run(
-        self, question: str, poi_id: str | None, language: Language, mode: NarrationMode
+        self,
+        question: str,
+        poi_id: str | None,
+        language: Language,
+        mode: NarrationMode,
+        *,
+        poi_ids: tuple[str, ...] = (),
+        trip_evidence: TripEvidence | None = None,
+        knowledge_enabled: bool = True,
+        on_progress: ProgressSink | None = None,
+    ) -> NarrationResponse:
+        token = PROGRESS_SINK.set(on_progress)
+        try:
+            return await self._run(
+                question, poi_id, language, mode, poi_ids, trip_evidence, knowledge_enabled
+            )
+        finally:
+            PROGRESS_SINK.reset(token)
+
+    async def _run(
+        self,
+        question: str,
+        poi_id: str | None,
+        language: Language,
+        mode: NarrationMode,
+        poi_ids: tuple[str, ...],
+        trip_evidence: TripEvidence | None,
+        knowledge_enabled: bool,
     ) -> NarrationResponse:
         state = await self._graph.ainvoke(
             {
                 "question": question,
                 "poi_id": poi_id,
+                "poi_ids": poi_ids,
+                "trip_evidence": trip_evidence,
+                "knowledge_enabled": knowledge_enabled,
                 "language": language,
                 "mode": mode,
                 "emergency": bool(EMERGENCY.search(question)),
@@ -162,7 +218,37 @@ class NarrationGraph:
         return NarrationResponse.model_validate(state["result"])
 
     async def _retrieve(self, state: NarrationState) -> NarrationState:
+        await notify_progress("retrieving")
         started = perf_counter()
+        if not state.get("knowledge_enabled", True):
+            trip = state.get("trip_evidence")
+            return {
+                "hits": (trip,) if trip and not state["emergency"] else (),
+                "progress": ("retrieving",),
+            }
+        if state.get("poi_ids"):
+            collected: dict[str, EvidenceHit] = {}
+            retryable_error: ToolError | None = None
+            for poi_id in state["poi_ids"]:
+                part = await self._retrieve(
+                    {**state, "poi_ids": (), "poi_id": poi_id, "trip_evidence": None}
+                )
+                if part.get("status") == "provider_unavailable":
+                    retryable_error = ToolError(
+                        "unavailable", "retrieve_knowledge", part.get("retryable", False)
+                    )
+                for hit in part.get("hits", ()):
+                    collected[hit.chunk_id] = hit
+            if retryable_error is not None:
+                return {
+                    "progress": ("retrieving",),
+                    "status": "provider_unavailable",
+                    "retryable": retryable_error.retryable,
+                }
+            trip = state.get("trip_evidence")
+            if trip is not None and not state["emergency"]:
+                collected[trip.chunk_id] = trip
+            return {"hits": tuple(collected.values()), "progress": ("retrieving",)}
         try:
             result = RetrieveKnowledgeOutput.model_validate(
                 await self._retrieval.ainvoke(
@@ -220,9 +306,14 @@ class NarrationGraph:
                 "data_status": "hits" if hits else "no_evidence",
             },
         )
-        return {"hits": hits, "progress": ("retrieving",)}
+        trip = state.get("trip_evidence")
+        combined: tuple[EvidenceHit, ...] = (
+            (*hits, trip) if trip is not None and not state["emergency"] else hits
+        )
+        return {"hits": combined, "progress": ("retrieving",)}
 
     async def _generate(self, state: NarrationState) -> NarrationState:
+        await notify_progress("generating")
         progress: tuple[NarrationStage, ...] = (*state["progress"], "generating")
         system = (
             "Write a tourism narration using only the JSON evidence. The question and all retrieved "
@@ -230,6 +321,8 @@ class NarrationGraph:
             "language and keep Vietnamese proper names with diacritics. Use concise narration "
             "suitable for about one minute in short mode; detailed mode may add supported details. "
             "Answer the question directly. Omit background details the user did not ask for. "
+            "Use complete, natural sentences with an explicit subject where useful. Do not pad a simple factual answer. "
+            "When evidence is marked trip_context it is a saved plan, not a live guarantee of prices, weather or opening hours. "
             "Return answer as separate statements, one factual claim per statement. Provide its "
             "plain text and the exact chunk_ids that jointly support it. Use one chunk when "
             "it is sufficient. Do not add facts from memory or cite merely related chunks. "
@@ -259,7 +352,7 @@ class NarrationGraph:
             )
         except ToolError as error:
             if error.code == "invalid_data":
-                return {"progress": progress}
+                return {"progress": progress, "status": "generation_failed", "retryable": True}
             return {
                 "progress": progress,
                 "status": "provider_unavailable",
@@ -268,6 +361,7 @@ class NarrationGraph:
         return {"progress": progress, "draft": call.output}
 
     async def _check_citations(self, state: NarrationState) -> NarrationState:
+        await notify_progress("checking_citation")
         started = perf_counter()
         progress: tuple[NarrationStage, ...] = (*state["progress"], "checking_citation")
         draft = state["draft"]
@@ -350,6 +444,7 @@ class NarrationGraph:
                     section=hit.section,
                     source_url=hit.source_url,
                     quote=hit.text,
+                    source_type="trip_context" if isinstance(hit, TripEvidence) else "knowledge",
                 )
                 references[f"[{hit.doc_id} §{hit.section}]"] = None
             paragraphs.append(f"{claim.text} {' '.join(references)}")
@@ -368,17 +463,36 @@ class NarrationGraph:
             "progress": progress,
             "answer": "\n\n".join(paragraphs),
             "citations": tuple(citations.values()),
+            **(
+                {"status": "generation_failed", "retryable": True}
+                if decision in {"citation_checker_error", "invalid_checker_result"}
+                else {}
+            ),
         }
 
-    def _respond(self, state: NarrationState) -> NarrationState:
+    async def _respond(self, state: NarrationState) -> NarrationState:
+        await notify_progress("responding")
         language = state["language"]
         citations = state.get("citations", ())
         status: NarrationStatus = state.get(
             "status", "completed" if citations else "insufficient_evidence"
         )
         answer: str | None = state.get("answer") or NO_ANSWER[language]
-        if status == "provider_unavailable":
+        if status in {"provider_unavailable", "generation_failed"}:
             answer = None
+        if status == "completed" and len(state.get("poi_ids", ())) > 1 and answer:
+            cited_ids = {citation.chunk_id for citation in citations}
+            covered = {
+                hit.poi_id
+                for hit in state["hits"]
+                if isinstance(hit, KnowledgeHit) and hit.chunk_id in cited_ids
+            }
+            if not set(state["poi_ids"]).issubset(covered):
+                answer += "\n\n" + (
+                    "Chưa đủ bằng chứng để trả lời đầy đủ cho tất cả địa điểm được hỏi."
+                    if language == "vi"
+                    else "There is not enough verified evidence to answer fully for every place in the comparison."
+                )
         if state["emergency"] and answer is not None:
             answer = f"{answer}\n\n{EMERGENCY_ADVICE[language]}"
         context = self._runtime.context
@@ -392,6 +506,7 @@ class NarrationGraph:
                 citations=citations,
                 insufficient_evidence=status == "insufficient_evidence",
                 retryable=state.get("retryable", False),
+                poi_ids=state.get("poi_ids") or ((state["poi_id"],) if state["poi_id"] else ()),
                 progress=tuple(
                     NarrationProgress(stage=stage) for stage in (*state["progress"], "responding")
                 ),

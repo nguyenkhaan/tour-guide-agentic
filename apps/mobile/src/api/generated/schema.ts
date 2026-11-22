@@ -451,6 +451,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/narration/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Narration Run */
+        post: operations["start_narration_run_api_narration_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/narration/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Narration Run */
+        get: operations["get_narration_run_api_narration_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/proposals": {
         parameters: {
             query?: never;
@@ -1307,10 +1341,13 @@ export interface components {
             /** Section */
             section: string;
             /**
-             * Source Url
-             * Format: uri
+             * Source Type
+             * @default knowledge
+             * @enum {string}
              */
-            source_url: string;
+            source_type: "knowledge" | "trip_context";
+            /** Source Url */
+            source_url: string | null;
         };
         /** ClarificationAnswer */
         ClarificationAnswer: {
@@ -2302,25 +2339,41 @@ export interface components {
              */
             review_moderation_log_id: string;
         };
+        /** NarrationPoiOption */
+        NarrationPoiOption: {
+            /** Poi Id */
+            poi_id: string;
+            /** Title */
+            title: string;
+        };
         /** NarrationProgress */
         NarrationProgress: {
             /**
              * Stage
              * @enum {string}
              */
-            stage: "retrieving" | "generating" | "checking_citation" | "responding";
+            stage: "resolving" | "retrieving" | "generating" | "checking_citation" | "responding";
         };
         /** NarrationRequest */
         NarrationRequest: {
             /** Agent Session Id */
             agent_session_id?: string | null;
+            /** Client Turn Id */
+            client_turn_id?: string | null;
             /** Destination Id */
             destination_id: string;
             /**
-             * Language
+             * Intent
+             * @default auto
              * @enum {string}
              */
-            language: "vi" | "en";
+            intent: "auto" | "knowledge" | "trip";
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "vi" | "en";
             /**
              * Mode
              * @default short
@@ -2329,6 +2382,17 @@ export interface components {
             mode: "short" | "detailed";
             /** Poi Id */
             poi_id?: string | null;
+            /**
+             * Poi Ids
+             * @default []
+             */
+            poi_ids: string[];
+            /**
+             * Preferred Language
+             * @default vi
+             * @enum {string}
+             */
+            preferred_language: "vi" | "en";
             /** Question */
             question: string;
         };
@@ -2338,6 +2402,11 @@ export interface components {
             answer: string | null;
             /** Citations */
             citations: components["schemas"]["CitationResponse"][];
+            /**
+             * Clarification Options
+             * @default []
+             */
+            clarification_options: components["schemas"]["NarrationPoiOption"][];
             /** Destination Id */
             destination_id: string;
             /** Insufficient Evidence */
@@ -2347,6 +2416,11 @@ export interface components {
              * @enum {string}
              */
             language: "vi" | "en";
+            /**
+             * Poi Ids
+             * @default []
+             */
+            poi_ids: string[];
             /** Progress */
             progress: components["schemas"]["NarrationProgress"][];
             /** Retryable */
@@ -2360,7 +2434,34 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "completed" | "insufficient_evidence" | "provider_unavailable";
+            status: "completed" | "insufficient_evidence" | "provider_unavailable" | "generation_failed" | "needs_clarification";
+            /** Suggested Action */
+            suggested_action?: "edit_itinerary" | null;
+            /** Suggested Destination Id */
+            suggested_destination_id?: string | null;
+        };
+        /** NarrationRunResponse */
+        NarrationRunResponse: {
+            /** Current Stage */
+            current_stage?: ("resolving" | "retrieving" | "generating" | "checking_citation" | "responding") | null;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Progress
+             * @default []
+             */
+            progress: components["schemas"]["NarrationProgress"][];
+            result?: components["schemas"]["NarrationResponse"] | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "cancelled";
         };
         /** NoteItineraryRequest */
         NoteItineraryRequest: {
@@ -5213,6 +5314,126 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_narration_run_api_narration_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NarrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrationRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_narration_run_api_narration_runs__run_id__get: {
+        parameters: {
+            query: {
+                destination_id: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrationRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

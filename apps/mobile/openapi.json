@@ -696,12 +696,28 @@
             "title": "Section",
             "type": "string"
           },
-          "source_url": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
-            "title": "Source Url",
+          "source_type": {
+            "default": "knowledge",
+            "enum": [
+              "knowledge",
+              "trip_context"
+            ],
+            "title": "Source Type",
             "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "required": [
@@ -3774,10 +3790,30 @@
         "title": "ModerationLogResponse",
         "type": "object"
       },
+      "NarrationPoiOption": {
+        "properties": {
+          "poi_id": {
+            "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "poi_id",
+          "title"
+        ],
+        "title": "NarrationPoiOption",
+        "type": "object"
+      },
       "NarrationProgress": {
         "properties": {
           "stage": {
             "enum": [
+              "resolving",
               "retrieving",
               "generating",
               "checking_citation",
@@ -3808,6 +3844,18 @@
             ],
             "title": "Agent Session Id"
           },
+          "client_turn_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Turn Id"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -3815,8 +3863,20 @@
             "title": "Destination Id",
             "type": "string"
           },
-          "language": {
+          "intent": {
+            "default": "auto",
             "enum": [
+              "auto",
+              "knowledge",
+              "trip"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "enum": [
+              "auto",
               "vi",
               "en"
             ],
@@ -3844,6 +3904,25 @@
             ],
             "title": "Poi Id"
           },
+          "poi_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Poi Ids",
+            "type": "array"
+          },
+          "preferred_language": {
+            "default": "vi",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          },
           "question": {
             "maxLength": 500,
             "minLength": 1,
@@ -3853,8 +3932,7 @@
         },
         "required": [
           "destination_id",
-          "question",
-          "language"
+          "question"
         ],
         "title": "NarrationRequest",
         "type": "object"
@@ -3879,6 +3957,14 @@
             "title": "Citations",
             "type": "array"
           },
+          "clarification_options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NarrationPoiOption"
+            },
+            "title": "Clarification Options",
+            "type": "array"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -3897,6 +3983,15 @@
             ],
             "title": "Language",
             "type": "string"
+          },
+          "poi_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+              "type": "string"
+            },
+            "title": "Poi Ids",
+            "type": "array"
           },
           "progress": {
             "items": {
@@ -3918,10 +4013,38 @@
             "enum": [
               "completed",
               "insufficient_evidence",
-              "provider_unavailable"
+              "provider_unavailable",
+              "generation_failed",
+              "needs_clarification"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "suggested_action": {
+            "anyOf": [
+              {
+                "const": "edit_itinerary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Action"
+          },
+          "suggested_destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Destination Id"
           }
         },
         "required": [
@@ -3936,6 +4059,75 @@
           "progress"
         ],
         "title": "NarrationResponse",
+        "type": "object"
+      },
+      "NarrationRunResponse": {
+        "properties": {
+          "current_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resolving",
+                  "retrieving",
+                  "generating",
+                  "checking_citation",
+                  "responding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Stage"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NarrationProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "destination_id",
+          "status"
+        ],
+        "title": "NarrationRunResponse",
         "type": "object"
       },
       "NoteItineraryRequest": {
@@ -9469,6 +9661,172 @@
           }
         ],
         "summary": "Narrate",
+        "tags": [
+          "narration"
+        ]
+      }
+    },
+    "/api/narration/runs": {
+      "post": {
+        "operationId": "start_narration_run_api_narration_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Narration Run",
+        "tags": [
+          "narration"
+        ]
+      }
+    },
+    "/api/narration/runs/{run_id}": {
+      "get": {
+        "operationId": "get_narration_run_api_narration_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Narration Run",
         "tags": [
           "narration"
         ]

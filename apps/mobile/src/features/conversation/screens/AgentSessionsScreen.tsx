@@ -36,7 +36,6 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [filter, setFilter] = useState<Filter>("active");
   const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [state, setState] = useState<ScreenState>("loading");
-  const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<AgentSession | null>(null);
 
@@ -57,23 +56,15 @@ export function AgentSessionsScreen({ navigation }: Props) {
   }, [api, filter]);
   useEffect(() => { void load(); }, [load]);
 
-  const openSession = (session: AgentSession) => navigation.navigate("AgentSessionDetail", { agentSessionId: session.agent_session_id, title: session.title ?? "Cuộc trò chuyện" });
-
-  const create = async () => {
-    if (creating) return;
-    if (state === "demo") { const first = demoSessions("active")[0]; if (first) openSession(first); return; }
-    setCreating(true);
-    setActionError(null);
-    try {
-      const item = await api.createAgentSession({});
-      setSessions((current) => [item, ...current]);
-      openSession(item);
-    } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), "create"));
-    } finally {
-      setCreating(false);
+  const openSession = (session: AgentSession) => {
+    if (session.trip_id && session.destination_id && session.status === "active") {
+      navigation.navigate("TripAssistant", { tripId: session.trip_id, destinationId: session.destination_id, agentSessionId: session.agent_session_id });
+      return;
     }
+    navigation.navigate("NarrationChat", { agentSessionId: session.agent_session_id, title: session.title ?? "Hỏi đáp địa điểm", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
   };
+
+  const create = () => navigation.push("NarrationChat", {});
 
   const setStatus = async (session: AgentSession, status: Filter) => {
     setActionError(null);
@@ -109,7 +100,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const showList = state === "ready" || state === "demo";
 
   return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
-    <ScreenHeader subtitle="Trao đổi với trợ lý về chuyến đi của bạn" title="Hội thoại" />
+    <ScreenHeader subtitle="Mở lại các cuộc trò chuyện với trợ lý" title="Lịch sử trò chuyện" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
     <View style={styles.content}>
       <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
         {filters.map((item) => {
@@ -129,10 +120,10 @@ export function AgentSessionsScreen({ navigation }: Props) {
       {state === "unauthorized" ? <RetryState actionLabel="Đăng xuất" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" /> : null}
       {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này."} onRetry={() => void load()} title="Chưa tải được hội thoại" /> : null}
 
-      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu một cuộc trò chuyện để hỏi về lịch trình, thời tiết hay chi phí." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
+      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
       {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => void setStatus(item, item.status === "active" ? "archived" : "active")} session={item} />)}</View> : null}
 
-      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" loading={creating} onPress={() => void create()} testID="sessions-create" /> : null}
+      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" onPress={create} testID="sessions-create" /> : null}
     </View>
   </AppScreen>;
 }

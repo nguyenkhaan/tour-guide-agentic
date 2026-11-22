@@ -1147,6 +1147,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       <PoiDetailSheet
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={handleLocateOnMapFromSheet}
+        onAsk={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
+        }}
         onOpenGuide={selectedScenario ? undefined : (poi) => {
           setSelectedDetailContext(null);
           openGuideFromAnyTab(navigation, destinationId, poi.poi_id);

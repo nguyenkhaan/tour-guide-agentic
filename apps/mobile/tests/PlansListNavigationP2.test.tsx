@@ -70,6 +70,8 @@ function createFullApiMock(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): 
     getItineraryRunStatus: jest.fn(),
     cancelItineraryRun: jest.fn(),
     narrate: jest.fn(),
+    startNarrationRun: jest.fn(),
+    getNarrationRun: jest.fn(),
     getProfile: jest.fn(),
     updateProfile: jest.fn(),
     listAgentSessions: jest.fn().mockResolvedValue({ items: [] }),

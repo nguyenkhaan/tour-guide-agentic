@@ -97,8 +97,10 @@ export type TripAlerts = components["schemas"]["TripAlertListResponse"];
 export type TripAlert = components["schemas"]["TripAlertResponse"];
 export type ResolveTripAlertRequest = components["schemas"]["ResolveTripAlertRequest"];
 export type TripSummary = components["schemas"]["TripSummaryResponse"];
-export type NarrationRequest = components["schemas"]["NarrationRequest"];
+type NarrationDefaults = "intent" | "poi_ids" | "preferred_language" | "language";
+export type NarrationRequest = Omit<components["schemas"]["NarrationRequest"], NarrationDefaults> & Partial<Pick<components["schemas"]["NarrationRequest"], NarrationDefaults>>;
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
+export type NarrationRunResponse = components["schemas"]["NarrationRunResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
@@ -138,6 +140,8 @@ export type TourGuideApi = {
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
+  startNarrationRun(body: NarrationRequest): Promise<NarrationRunResponse>;
+  getNarrationRun(runId: string, destinationId: string): Promise<NarrationRunResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
   listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
@@ -426,9 +430,19 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     },
     async narrate(body: NarrationRequest): Promise<NarrationResponse> {
       // Retrieval + model generation can take longer than the 10 s default: use the agent client.
-      const response = await agentClient.POST("/api/narration", { body });
+      const response = await agentClient.POST("/api/narration", { body: { language: "auto", preferred_language: "vi", poi_ids: [], intent: "auto", ...body } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as NarrationResponse;
+    },
+    async startNarrationRun(body: NarrationRequest): Promise<NarrationRunResponse> {
+      const response = await client.POST("/api/narration/runs", { body: { language: "auto", preferred_language: "vi", poi_ids: [], intent: "auto", ...body } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationRunResponse;
+    },
+    async getNarrationRun(runId: string, destinationId: string): Promise<NarrationRunResponse> {
+      const response = await client.GET("/api/narration/runs/{run_id}", { params: { path: { run_id: runId }, query: { destination_id: destinationId } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationRunResponse;
     },
     async getProfile(): Promise<UserProfile> {
       const response = await client.GET("/api/profile");

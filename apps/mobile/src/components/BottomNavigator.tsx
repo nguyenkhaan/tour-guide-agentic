@@ -11,7 +11,7 @@ type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) 
 
 const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string }> = [
   { id: "explore", Icon: featureIcons.explore, label: "Khám phá" },
-  { id: "sessions", Icon: featureIcons.conversations, label: "Hội thoại" },
+  { id: "sessions", Icon: featureIcons.conversations, label: "Trợ lý" },
   { id: "guide", Icon: featureIcons.guide, label: "Cẩm nang" },
   { id: "plan", Icon: featureIcons.itinerary, label: "Kế hoạch" },
   { id: "profile", Icon: UserRound, label: "Hồ sơ" }

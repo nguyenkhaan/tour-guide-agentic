@@ -257,6 +257,14 @@ Hold, booking, kết quả idempotency và tổng chi đã duyệt được lưu
 
 Hệ quả: mọi backend contract mới phải có DTO, route/service, migration nếu cần, test isolation, OpenAPI và generated mobile client trước khi UI tiêu thụ.
 
+## D-26 — Trợ lý theo ngữ cảnh dùng chung cho UC-03
+
+Ngày 22/11/2026, theo phương án 3 được người dùng yêu cầu triển khai: dùng một màn hình Trợ lý mở từ POI, bản đồ, lịch trình và tab Trợ lý; lịch sử là lối vào phụ, tạo phiên khi gửi câu đầu tiên. Giữ `NarrationGraph` với kiểm chứng từng claim làm đường trả lời kiến thức địa điểm. Phiên gắn trip có thể bổ sung ngữ cảnh chuyến đi đọc-only, được lấy theo owner/destination trên server; không cho chat tự ghi itinerary/booking/memory.
+
+Backend giải quyết tên POI và tham chiếu nối tiếp từ catalog cùng metadata của các lượt đã lưu trong đúng phiên/owner/destination. Không dùng câu trả lời trước của model làm bằng chứng. So sánh tối đa ba POI, truy xuất có filter cho từng POI; câu mơ hồ yêu cầu chọn lại. Ngôn ngữ `auto` dựa vào dấu hiệu câu hỏi sau khi loại tên riêng, với lựa chọn Việt/Anh và ngôn ngữ ưu tiên khi mơ hồ. Mỗi thông tin mới vẫn được retrieval và citation checker kiểm lại.
+
+Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm TTS/nhập giọng nói/nhận diện ảnh.
+
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
 - [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).

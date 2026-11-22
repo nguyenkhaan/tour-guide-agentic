@@ -1,6 +1,6 @@
 import { within, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
-import type { GuideEntryDetail, NarrationResponse } from "../src/api/client/tourGuideApi";
+import type { GuideEntryDetail } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { GuideDetailScreen } from "../src/features/guide/screens/GuideDetailScreen";
 
@@ -52,24 +52,13 @@ const entry: GuideEntryDetail = {
   title: "Thác Datanla"
 };
 
-const narration: NarrationResponse = {
-  answer: "Datanla là một điểm đến thiên nhiên nổi bật của Đà Lạt.",
-  citations: [{ chunk_id: "chunk-1", doc_id: "datanla-guide", quote: "Datanla", section: "Điểm nổi bật", source_url: "https://example.com" }],
-  destination_id: "da-lat",
-  insufficient_evidence: false,
-  language: "vi",
-  progress: [{ stage: "retrieving" }, { stage: "checking_citation" }],
-  retryable: false,
-  run_id: "run-1",
-  status: "completed"
-};
-
-it("renders verified content states and sends narration with backend context", async () => {
+it("opens the shared assistant with POI and a quick introduction draft", async () => {
   const getGuideEntry = jest.fn().mockResolvedValue(entry);
-  const narrate = jest.fn().mockResolvedValue(narration);
+  const narrate = jest.fn();
+  const navigate = jest.fn();
   render(
     <AuthProvider api={{ getGuideEntry, narrate } as never}>
-      <GuideDetailScreen navigation={{ navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn() } as never} route={{ key: "detail", name: "GuideDetail", params: { destinationId: "da-lat", docId: "datanla-guide", language: "vi" } } as never} />
+      <GuideDetailScreen navigation={{ navigate, goBack: jest.fn(), getParent: jest.fn() } as never} route={{ key: "detail", name: "GuideDetail", params: { destinationId: "da-lat", docId: "datanla-guide", language: "vi" } } as never} />
     </AuthProvider>
   );
 
@@ -77,14 +66,8 @@ it("renders verified content states and sends narration with backend context", a
   expect(within(screen.getByTestId("poi-fact-hours")).getByText("Chưa xác minh")).toBeTruthy();
   expect(screen.queryByText("Nội dung chi tiết chưa khả dụng.")).toBeNull();
   fireEvent.press(screen.getByTestId("guide-narrate-button"));
-  expect(await screen.findByText(narration.answer!)).toBeTruthy();
-  expect(narrate).toHaveBeenCalledWith({
-    destination_id: "da-lat",
-    poi_id: "datanla",
-    question: "Hãy giới thiệu Thác Datanla",
-    language: "vi",
-    mode: "short"
-  });
+  expect(navigate).toHaveBeenCalledWith("NarrationChat", expect.objectContaining({ destinationId: "da-lat", poiId: "datanla", initialQuestion: "Giới thiệu Thác Datanla" }));
+  expect(narrate).not.toHaveBeenCalled();
 });
 
 it("resolves a POI id route (opened from an itinerary slot) to its guide document", async () => {
