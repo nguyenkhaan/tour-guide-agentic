@@ -1,0 +1,140 @@
+{
+  "date": "2026-11-23",
+  "issue": "PS2.2.6 (#49)",
+  "runs": [
+    {
+      "mode": "live",
+      "database": "isolated_postgresql",
+      "results": [
+        {
+          "language": "en",
+          "status": "completed",
+          "citations": 1
+        },
+        {
+          "language": "vi",
+          "status": "completed",
+          "citations": 1
+        }
+      ],
+      "trace": [
+        {
+          "run_id": "3af3866c-eb38-493e-b79d-c05622e79bab",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success"
+        },
+        {
+          "run_id": "66306ca0-a4c7-4240-be99-7d9dfffe4aa3",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success"
+        },
+        {
+          "run_id": "66306ca0-a4c7-4240-be99-7d9dfffe4aa3",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success"
+        },
+        {
+          "run_id": "66306ca0-a4c7-4240-be99-7d9dfffe4aa3",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "66306ca0-a4c7-4240-be99-7d9dfffe4aa3",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "3af3866c-eb38-493e-b79d-c05622e79bab",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success"
+        },
+        {
+          "run_id": "3af3866c-eb38-493e-b79d-c05622e79bab",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "3af3866c-eb38-493e-b79d-c05622e79bab",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        }
+      ],
+      "viewport": "mobile"
+    },
+    {
+      "mode": "live",
+      "database": "isolated_postgresql",
+      "results": [
+        {
+          "language": "en",
+          "status": "completed",
+          "citations": 1
+        },
+        {
+          "language": "vi",
+          "status": "completed",
+          "citations": 1
+        }
+      ],
+      "trace": [
+        {
+          "run_id": "3d5c9b12-f3b2-44d0-8056-0644c6bb0b25",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "3d5c9b12-f3b2-44d0-8056-0644c6bb0b25",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "3d5c9b12-f3b2-44d0-8056-0644c6bb0b25",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success"
+        },
+        {
+          "run_id": "3d5c9b12-f3b2-44d0-8056-0644c6bb0b25",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success"
+        },
+        {
+          "run_id": "f693943a-6871-4a73-ae7a-c456ef27130f",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "f693943a-6871-4a73-ae7a-c456ef27130f",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success"
+        },
+        {
+          "run_id": "f693943a-6871-4a73-ae7a-c456ef27130f",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success"
+        },
+        {
+          "run_id": "f693943a-6871-4a73-ae7a-c456ef27130f",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success"
+        }
+      ],
+      "viewport": "tablet"
+    }
+  ]
+}

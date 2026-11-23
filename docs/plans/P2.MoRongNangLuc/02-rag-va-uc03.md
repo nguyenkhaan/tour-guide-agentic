@@ -93,12 +93,14 @@
 ## PS2.2.6 — API Integration: nối narration thật với mobile
 
 - [x] Sinh lại TypeScript client từ OpenAPI narration đã khóa.
-- [ ] Chạy câu hỏi bằng generated HTTP client và kiểm trạng thái UI theo response thật của narration endpoint.
-- [ ] Kiểm citation mở đúng URL/section và no-answer không hiển thị nội dung khẳng định cũ.
-- [ ] Kiểm vị trí chính xác không xuất hiện trong request log, trace hoặc query gửi provider.
-- [ ] Chạy E2E chọn POI → hỏi Việt/Anh → retrieval → citation checker → hiển thị nguồn.
-- [ ] Chạy E2E cố ý dùng POI/chunk của địa điểm khác và xác nhận API không lộ payload.
-- [ ] Chạy fault E2E cho Qdrant timeout, model provider `429` và citation checker failure.
+- [x] Chạy câu hỏi bằng generated HTTP client và kiểm trạng thái UI theo response thật của narration endpoint.
+- [x] Kiểm citation mở đúng URL/section và no-answer không hiển thị nội dung khẳng định cũ.
+- [x] Kiểm vị trí chính xác không xuất hiện trong request log, trace hoặc query gửi provider.
+- [x] Chạy E2E chọn POI → hỏi Việt/Anh → retrieval → citation checker → hiển thị nguồn.
+- [x] Chạy E2E cố ý dùng POI/chunk của địa điểm khác và xác nhận API không lộ payload.
+- [x] Chạy fault E2E cho Qdrant timeout, model provider `429` và citation checker failure.
+
+Bằng chứng PS2.2.6: [báo cáo kiểm thử HTTP, PostgreSQL và provider live ngày 23/11/2026](../../reports/2026-11-23-ps2.2.6-api-integration.md). E2E chạy trên Chromium với viewport mobile/tablet; không thay thế kiểm thử thiết bị native hoặc release gate PS2.2.7.
 
 ## PS2.2.7 — QA: eval và release gate UC-03
 

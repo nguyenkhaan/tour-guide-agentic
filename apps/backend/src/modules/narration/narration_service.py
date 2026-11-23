@@ -60,6 +60,9 @@ class NarrationService:
             public_query(body.question)
         except (ValueError, ToolError):
             raise HTTPException(422, "Invalid narration input") from None
+        scope = body.poi_ids or ((body.poi_id,) if body.poi_id else ())
+        if any(not poi.startswith(f"{body.destination_id}:poi:") for poi in scope):
+            raise HTTPException(422, "POI does not belong to the destination")
         await self._session(body.agent_session_id, subject, body.destination_id)
         await self._db.rollback()
         now = monotonic()

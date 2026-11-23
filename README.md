@@ -157,6 +157,7 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | | Kiểm tra lệch contract OpenAPI | `cd apps/mobile && bun run api:check-generated` |
 | | Component test (Jest) | `cd apps/mobile && bun run test` |
 | | Integration test (Mobile–FastAPI local) | `cd apps/mobile && bun run test:integration` |
+| | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | | Khởi động Expo bundler | `cd apps/mobile && bun run start` |
 | **Eval & Nguồn** | Chạy một eval case đơn lẻ | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
 | | Kiểm tra tính hợp lệ của inventory nguồn | `apps/backend/.venv/bin/python scripts/validate_sources.py` |

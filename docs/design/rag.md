@@ -40,6 +40,8 @@ uv run --locked python -B -m scripts.retrieve_knowledge --destination da-lat --p
 
 ## Câu trả lời
 
+Kiểm chứng tích hợp mobile–HTTP–PostgreSQL và provider live: [PS2.2.6, 23/11/2026](../reports/2026-11-23-ps2.2.6-api-integration.md). Chạy từ `apps/mobile` bằng `bun run test:e2e:narration` với `TEST_DATABASE_URL` của schema/role test. Mặc định điều khiển dịch vụ ngoài để kiểm lỗi; đặt `NARRATION_E2E_LIVE=1` trong tiến trình test để dùng Gemini/Qdrant/model thật. Test host độc lập không bổ sung endpoint điều khiển vào API production.
+
 `POST /api/narration` nhận JWT, `destination_id`, `question`, `language` (`auto`, `vi`, `en`), `preferred_language`, `mode` (`short`, `detailed`), `poi_id?` hoặc `poi_ids` (tối đa ba), `intent` (`auto`, `knowledge`, `trip`) và `agent_session_id?`. Backend kiểm owner, trạng thái và điểm đến trước provider, rồi kiểm lại khi lưu hai message cùng citation. Các trạng thái kết quả là `completed`, `insufficient_evidence`, `provider_unavailable`, `generation_failed` và `needs_clarification`.
 
 Mobile dùng `POST /api/narration/runs` và poll `GET /api/narration/runs/{run_id}?destination_id=...`; POST đồng bộ vẫn giữ cho caller cũ. Stage được cập nhật tại node thực sự chạy: resolving → retrieving → generating → checking_citation → responding; nhánh làm rõ có thể kết thúc sớm. Không phát bản nháp chưa kiểm chứng. `client_turn_id` giữ cùng lượt khi POST mất response; body khác với cùng ID bị 409. Mỗi session chỉ có một lượt đang chạy, tối đa hai lượt/user, 32 toàn process và 256 bản ghi; deadline 180 giây, kết quả hết hạn sau 15 phút. Jobs nằm trong process nên triển khai một worker hoặc sticky routing; restart mất job, UI báo lỗi và kiểm lịch sử trước khi gửi lại. Đây không phải hàng đợi bền vững.

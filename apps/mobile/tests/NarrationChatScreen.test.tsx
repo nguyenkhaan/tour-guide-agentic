@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -188,6 +188,19 @@ it("keeps history refresh separate from re-generation after a saved answer", asy
   expect(await screen.findByText(/Không cần gửi lại câu hỏi đã trả lời/)).toBeTruthy();
   fireEvent.press(screen.getByText("Tải lại lịch sử"));
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
+});
+
+it("publishes one stable source component after history synchronization", async () => {
+  const api = apiFixture();
+  let finishHistory!: (value: { items: Message[]; has_more: boolean }) => void;
+  api.listSessionMessages.mockReturnValueOnce(new Promise((resolve) => { finishHistory = resolve; }));
+  show(api); await ask();
+  await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
+  expect(screen.queryByText("Xem nguồn (1)")).toBeNull();
+  await act(async () => { finishHistory({ items: [message], has_more: false }); });
+  fireEvent.press(await screen.findByText("Xem nguồn (1)"));
+  expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
 });
 

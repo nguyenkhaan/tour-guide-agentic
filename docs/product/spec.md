@@ -79,6 +79,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Kiểm contract sinh mã | `cd apps/mobile && bun run api:check-generated` |
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
+| Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | Khởi động mobile app | `cd apps/mobile && bun run start` |
 | Quét secret | `./scripts/check-secrets.sh` |
 | Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration) |

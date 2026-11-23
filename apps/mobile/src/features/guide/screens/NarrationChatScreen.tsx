@@ -145,14 +145,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 
   const finish = async (response: NarrationResponse, text: string, current: AgentSession) => {
     preferredLanguage.current = response.language;
-    setLastTurn({ question: text, result: response });
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
     if (response.status === "generation_failed") { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable") { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
-    if (response.status === "needs_clarification") return;
+    if (response.status === "needs_clarification") { setLastTurn({ question: text, result: response }); return; }
     setQuestion(""); setPoiIds(response.poi_ids ?? []); setSession({ ...current, destination_id: destination });
     try { await history(current.agent_session_id); if (alive.current) setLastTurn(null); }
-    catch { if (alive.current) setHistoryError(true); }
+    catch { if (alive.current) { setLastTurn({ question: text, result: response }); setHistoryError(true); } }
   };
 
   const send = async (text = question.trim(), scope = poiIds, nextMode = mode) => {

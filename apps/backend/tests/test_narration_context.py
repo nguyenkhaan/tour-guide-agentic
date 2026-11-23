@@ -213,6 +213,15 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
                 (await self.service.start_run(self.body, "owner-a")).run_id, initial.run_id
             )
 
+    async def test_foreign_poi_is_rejected_before_job_or_database_work(self):
+        with self.assertRaises(HTTPException) as caught:
+            await self.service.start_run(
+                self.body.model_copy(update={"poi_ids": ("nha-trang:poi:005",)}), "owner-a"
+            )
+        self.assertEqual(caught.exception.status_code, 422)
+        self.assertFalse(NARRATION_RUNS)
+        self.db.execute.assert_not_called()
+
     async def test_history_query_has_owner_destination_and_session_filters(self):
         result = Mock()
         result.scalars.return_value.all.return_value = []

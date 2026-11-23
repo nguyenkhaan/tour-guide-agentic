@@ -9,12 +9,24 @@ function resolveCachedChromiumPath(): string | undefined {
   if (process.env.PW_CHROMIUM_EXECUTABLE) {
     return process.env.PW_CHROMIUM_EXECUTABLE;
   }
-  const cacheDir = path.join(os.homedir(), ".cache", "ms-playwright");
-  if (!fs.existsSync(cacheDir)) return undefined;
-  const dirs = fs.readdirSync(cacheDir).filter((d) => d.startsWith("chromium_headless_shell-"));
-  for (const dir of dirs) {
-    const candidate = path.join(cacheDir, dir, "chrome-headless-shell-linux64", "chrome-headless-shell");
-    if (fs.existsSync(candidate)) return candidate;
+  const cacheDir = process.platform === "win32"
+    ? path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "ms-playwright")
+    : path.join(os.homedir(), ".cache", "ms-playwright");
+  if (fs.existsSync(cacheDir)) {
+    const dirs = fs.readdirSync(cacheDir).filter((d) => d.startsWith("chromium_headless_shell-"));
+    for (const dir of dirs) {
+      const candidate = process.platform === "win32"
+        ? path.join(cacheDir, dir, "chrome-headless-shell-win64", "chrome-headless-shell.exe")
+        : path.join(cacheDir, dir, "chrome-headless-shell-linux64", "chrome-headless-shell");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  if (process.platform === "win32") {
+    for (const root of [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]) {
+      if (!root) continue;
+      const chrome = path.join(root, "Google/Chrome/Application/chrome.exe");
+      if (fs.existsSync(chrome)) return chrome;
+    }
   }
   return undefined;
 }

@@ -19,7 +19,8 @@
     "api:check-generated": "bun scripts/check-generated.ts",
     "test": "jest --runInBand",
     "test:integration": "bun test tests/api.integration.bun.test.ts",
-    "test:e2e": "bash scripts/run-e2e.sh"
+    "test:e2e": "bun scripts/run-e2e.ts",
+    "test:e2e:narration": "bun scripts/run-narration-integration.ts"
   },
   "dependencies": {
     "@react-navigation/native": "^7.1.17",
