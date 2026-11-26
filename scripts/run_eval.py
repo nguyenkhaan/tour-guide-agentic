@@ -27,7 +27,7 @@ from src.agentic.workflows.intake.contract import (  # noqa: E402
 from src.agentic.workflows.intake.graph import IntakeAgent  # noqa: E402
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps  # noqa: E402
 from src.agentic.workflows.trip.graph import create_trip_workflow  # noqa: E402
-from src.api.dtos.trip_profile import BudgetVnd  # noqa: E402
+from src.shared.trip_profile_dto import BudgetVnd  # noqa: E402
 from src.app import app  # noqa: E402
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
 from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry  # noqa: E402

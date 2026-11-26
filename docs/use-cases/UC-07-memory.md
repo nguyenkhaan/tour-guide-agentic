@@ -14,7 +14,7 @@
    - Tuyệt đối không lưu suy đoán ngầm của LLM thành bộ nhớ dài hạn.
 2. **Phân loại Độ Nhạy cảm & Cổng Đồng thuận (`sensitivity` & `consent_at`):**
    - **`sensitivity = "normal"`** (`food_preference`, `pace`, `visited_poi`, `general_note`): hạn lưu trữ **90 ngày** (`NOW() + INTERVAL '90 days'`).
-   - **`sensitivity = "sensitive"`** (`dietary_allergy`, `mobility` liên quan sức khỏe): **bắt buộc phải xin đồng thuận riêng của người dùng (`consent_at IS NOT NULL`)**, hạn lưu trữ **30 ngày** kể từ `consent_at` (cưỡng chế bởi `CONSTRAINT ck_memory_sensitivity` trong PostgreSQL).
+   - **`sensitivity = "sensitive"`** (`dietary_allergy`, `mobility` liên quan sức khỏe): **bắt buộc phải xin đồng thuận riêng của người dùng (`consent_at IS NOT NULL`)**, hạn lưu trữ **30 ngày** kể từ `consent_at`. `CONSTRAINT ck_memory_sensitivity` chỉ kiểm consent không null; memory service phải tính expiry và public response DTO kiểm không vượt TTL, không được coi constraint này là kiểm tra 30 ngày.
    - Nếu người dùng từ chối cho lưu lâu dài, thông tin nhạy cảm chỉ được giữ tạm trong bộ nhớ RAM của phiên hiện tại để lọc lịch trình chuyến đó và không bao giờ được `INSERT` xuống bảng `memory_items`.
 3. **Phân tách Phạm vi Địa điểm (`scope`):**
    - **`scope = "global"` (`destination_id = NULL`):** Sở thích chung áp dụng cho mọi chuyến đi (ví dụ: nhịp độ `relaxed`, dị ứng hải sản/đậu phộng).
@@ -29,6 +29,10 @@
    - Hàm `purge_expired_records()` chạy hằng ngày qua `pg_cron` tự động xóa cứng mọi bản ghi có `expires_at < NOW()`.
 
 ---
+
+## Trạng thái triển khai PS3.1.4
+
+Đã có CRUD, proposal/get/decline/confirm/trip-only, memory context cho planner và tool đọc/ghi với quyền xác nhận server-side. Intake create/update và message thường/trip assistant trả `memory_suggestion` để người dùng chọn; không suy từ câu trả lời model và không tự lưu. Câu sức khỏe được tách cục bộ, không gửi provider hoặc lưu trong message/trip/trace trước consent; proposal giữ RAM tối đa 15 phút theo owner/access JWT. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). UI xác nhận và eval toàn UC còn thuộc các task sau.
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 

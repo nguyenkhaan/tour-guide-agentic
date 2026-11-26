@@ -366,6 +366,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Memories */
+        get: operations["list_memories_api_memory_get"];
+        put?: never;
+        /** Create Memory */
+        post: operations["create_memory_api_memory_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose Memory */
+        post: operations["propose_memory_api_memory_proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory Proposal */
+        get: operations["get_memory_proposal_api_memory_proposals__proposal_id__get"];
+        put?: never;
+        post?: never;
+        /** Decline Memory Proposal */
+        delete: operations["decline_memory_proposal_api_memory_proposals__proposal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/proposals/{proposal_id}/apply-to-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Memory To Trip */
+        post: operations["apply_memory_to_trip_api_memory_proposals__proposal_id__apply_to_trip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/proposals/{proposal_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Memory Proposal */
+        post: operations["confirm_memory_proposal_api_memory_proposals__proposal_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory */
+        get: operations["get_memory_api_memory__memory_id__get"];
+        /** Update Memory */
+        put: operations["update_memory_api_memory__memory_id__put"];
+        post?: never;
+        /** Delete Memory */
+        delete: operations["delete_memory_api_memory__memory_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moderation/reports": {
         parameters: {
             query?: never;
@@ -1153,6 +1259,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ApplyMemoryProposalToTripRequest */
+        ApplyMemoryProposalToTripRequest: {
+            /** Expected Version */
+            expected_version: number;
+        };
         /**
          * ApprovalResponse
          * @description The approval_id is the short-lived single-use token; it is only issued
@@ -1437,6 +1548,21 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /**
+         * ConfirmMemoryProposalRequest
+         * @description The proposal ID is in the path; its content and owner are resolved by the server.
+         */
+        ConfirmMemoryProposalRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
+            /** Replace Memory Id */
+            replace_memory_id?: string | null;
+        };
         /** CreateAgentSessionRequest */
         CreateAgentSessionRequest: {
             /** Destination Id */
@@ -1448,6 +1574,59 @@ export interface components {
         CreateItineraryRequest: {
             /** Expected Version */
             expected_version: number;
+            /** Session Constraint Ids */
+            session_constraint_ids?: string[];
+        };
+        /**
+         * CreateMemoryProposalRequest
+         * @description An authenticated user's statement, never an agent-authored memory payload.
+         */
+        CreateMemoryProposalRequest: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Scope
+             * @default global
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /** Statement */
+            statement: string;
+            /** Trip Id */
+            trip_id?: string | null;
+        };
+        /**
+         * CreateMemoryRequest
+         * @description An explicit user save action; the server verifies provenance and sets timestamps.
+         */
+        CreateMemoryRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
         };
         /** CreateMessageRequest */
         CreateMessageRequest: {
@@ -1880,6 +2059,17 @@ export interface components {
             destination_id: string;
             weather: components["schemas"]["DayWeatherDTO"];
         };
+        /** DietaryAllergyMemoryValue */
+        DietaryAllergyMemoryValue: {
+            /** Item */
+            item: string;
+            /** Label Vi */
+            label_vi: string;
+            /** Note */
+            note?: string | null;
+            /** Severity */
+            severity?: ("low" | "medium" | "high") | null;
+        };
         /** ErrorEnvelope */
         ErrorEnvelope: {
             /** Detail */
@@ -1891,6 +2081,23 @@ export interface components {
              * Format: date-time
              */
             timestamp: string;
+        };
+        /** FoodPreferenceMemoryValue */
+        FoodPreferenceMemoryValue: {
+            /** Cuisine Or Dish */
+            cuisine_or_dish: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Preference
+             * @enum {string}
+             */
+            preference: "like" | "dislike";
+        };
+        /** GeneralNoteMemoryValue */
+        GeneralNoteMemoryValue: {
+            /** Note */
+            note: string;
         };
         /** GuideEntryDetail */
         GuideEntryDetail: {
@@ -2075,6 +2282,7 @@ export interface components {
              */
             has_high_findings: boolean;
             itinerary: components["schemas"]["ItineraryDTO"];
+            memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds: number;
             /**
@@ -2250,6 +2458,154 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** MemoryItemResponse */
+        MemoryItemResponse: {
+            /** Consent At */
+            consent_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
+        /** MemoryPageResponse */
+        MemoryPageResponse: {
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["MemoryItemResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * MemoryProposalResponse
+         * @description Pending, server-bound suggestion; never an active or persisted memory item.
+         */
+        MemoryProposalResponse: {
+            /** Available Actions */
+            available_actions?: ("save" | "trip_only" | "discard")[];
+            /**
+             * Confirmation Expires At
+             * Format: date-time
+             */
+            confirmation_expires_at: string;
+            /**
+             * Conflicting Memories
+             * @default []
+             */
+            conflicting_memories: components["schemas"]["MemoryItemResponse"][];
+            /**
+             * Conflicting Memory Ids
+             * @default []
+             */
+            conflicting_memory_ids: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Proposed Expires At
+             * Format: date-time
+             */
+            proposed_expires_at: string;
+            /** Requires Sensitive Consent */
+            requires_sensitive_consent: boolean;
+            /**
+             * Retention Days
+             * @enum {integer}
+             */
+            retention_days: 30 | 90;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /** Trip Id */
+            trip_id?: string | null;
+            /** Trip Version */
+            trip_version?: number | null;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
+        /** MemoryProposalResultResponse */
+        MemoryProposalResultResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Proposals
+             * @default []
+             */
+            proposals: components["schemas"]["MemoryProposalResponse"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "needs_clarification" | "unavailable";
+        };
         /** MessagePageResponse */
         MessagePageResponse: {
             /**
@@ -2280,6 +2636,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /**
              * Message Id
              * Format: uuid
@@ -2296,6 +2653,18 @@ export interface components {
             role: "user" | "assistant" | "system" | "tool";
             /** Run Id */
             run_id?: string | null;
+        };
+        /**
+         * MobilityMemoryValue
+         * @description Personal accessibility/health notes require sensitive-storage consent.
+         */
+        MobilityMemoryValue: {
+            /** Max Walking Km Per Day */
+            max_walking_km_per_day?: number | null;
+            /** Note */
+            note: string;
+            /** Requires Step Free Access */
+            requires_step_free_access?: boolean | null;
         };
         /** ModerateReviewRequest */
         ModerateReviewRequest: {
@@ -2516,6 +2885,16 @@ export interface components {
             /** Submitted By User Id */
             submitted_by_user_id: string;
         };
+        /** PaceMemoryValue */
+        PaceMemoryValue: {
+            /** Max Walking Km Per Day */
+            max_walking_km_per_day?: number | null;
+            /**
+             * Preferred Pace
+             * @enum {string}
+             */
+            preferred_pace: "relaxed" | "moderate" | "packed";
+        };
         /** PatchItineraryResponse */
         PatchItineraryResponse: {
             /** Applied */
@@ -2562,6 +2941,54 @@ export interface components {
             updated_at: string;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * PlannerMemoryContext
+         * @description Owner-visible application summary; contains no raw memory or health data.
+         */
+        PlannerMemoryContext: {
+            /**
+             * Applied Memory Count
+             * @default 0
+             */
+            applied_memory_count: number;
+            /**
+             * Deprioritized Candidate Count
+             * @default 0
+             */
+            deprioritized_candidate_count: number;
+            /** Effective Pace */
+            effective_pace?: ("relaxed" | "moderate" | "packed") | null;
+            /**
+             * Excluded Candidate Count
+             * @default 0
+             */
+            excluded_candidate_count: number;
+            /**
+             * Has Unverified Constraints
+             * @default false
+             */
+            has_unverified_constraints: boolean;
+            /** Max Activity Minutes Per Day */
+            max_activity_minutes_per_day?: number | null;
+            /** Max Walking Distance M Per Day */
+            max_walking_distance_m_per_day?: number | null;
+            /**
+             * Pace Source
+             * @default unset
+             * @enum {string}
+             */
+            pace_source: "trip" | "memory" | "session" | "unset";
+            /**
+             * Requires Preference Confirmation
+             * @default false
+             */
+            requires_preference_confirmation: boolean;
+            /**
+             * Session Constraint Count
+             * @default 0
+             */
+            session_constraint_count: number;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -2642,6 +3069,8 @@ export interface components {
             must_include_poi_ids?: string[];
             /** Preferences */
             preferences?: ("weather_rain" | "weather_wind" | "weather_sunny" | "indoor" | "outdoor" | "relaxed" | "packed" | "reduce_travel")[];
+            /** Session Constraint Ids */
+            session_constraint_ids?: string[];
             /** Target Days */
             target_days?: number[];
         };
@@ -2971,6 +3400,7 @@ export interface components {
             citations?: {
                 [key: string]: unknown;
             }[];
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /** Progress */
             progress?: string[];
             /**
@@ -2991,6 +3421,35 @@ export interface components {
             items: components["schemas"]["TripResponse"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * TripOnlyMemoryResponse
+         * @description RAM-only decision receipt; never contains private content or a storage consent.
+         */
+        TripOnlyMemoryResponse: {
+            /**
+             * Constraint Id
+             * Format: uuid
+             */
+            constraint_id: string;
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Storage
+             * @default session_only
+             * @constant
+             */
+            storage: "session_only";
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /** TripProfile */
         TripProfile: {
@@ -3055,6 +3514,7 @@ export interface components {
             clarification_questions?: components["schemas"]["ClarificationQuestion"][];
             /** Destination Id */
             destination_id?: string | null;
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             profile: components["schemas"]["TripProfile"];
             /**
              * Run Id
@@ -3219,6 +3679,44 @@ export interface components {
             /** Slot Id */
             slot_id: string;
         };
+        /**
+         * UpdateMemoryRequest
+         * @description Full replacement, guarded by the last server-issued updated_at timestamp.
+         */
+        UpdateMemoryRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Expected Updated At
+             * Format: date-time
+             */
+            expected_updated_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @default normal
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /** Source */
+            source: string;
+            /** Value */
+            value: components["schemas"]["DietaryAllergyMemoryValue"] | components["schemas"]["FoodPreferenceMemoryValue"] | components["schemas"]["PaceMemoryValue"] | components["schemas"]["MobilityMemoryValue"] | components["schemas"]["VisitedPoiMemoryValue"] | components["schemas"]["GeneralNoteMemoryValue"];
+        };
         /** UpdatePlaceReviewRequest */
         UpdatePlaceReviewRequest: {
             /** Body */
@@ -3370,6 +3868,18 @@ export interface components {
             slot_ref?: string | null;
             /** Suggestion */
             suggestion?: string | null;
+        };
+        /** VisitedPoiMemoryValue */
+        VisitedPoiMemoryValue: {
+            /** City Name */
+            city_name?: string | null;
+            /** Poi Id */
+            poi_id: string;
+            /**
+             * Visited Date
+             * Format: date
+             */
+            visited_date: string;
         };
     };
     responses: never;
@@ -4928,6 +5438,694 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_memories_api_memory_get: {
+        parameters: {
+            query?: {
+                destination_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_memory_api_memory_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    propose_memory_api_memory_proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMemoryProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryProposalResultResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_memory_proposal_api_memory_proposals__proposal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryProposalResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    decline_memory_proposal_api_memory_proposals__proposal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    apply_memory_to_trip_api_memory_proposals__proposal_id__apply_to_trip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyMemoryProposalToTripRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripOnlyMemoryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_memory_proposal_api_memory_proposals__proposal_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMemoryProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_memory_api_memory__memory_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_memory_api_memory__memory_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_memory_api_memory__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Service Unavailable */

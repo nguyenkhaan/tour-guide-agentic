@@ -11,6 +11,7 @@ from src.shared.itinerary_dto import (
     DayWeatherDTO,
     ItineraryDTO,
     ItineraryProgressEvent,
+    PlannerMemoryContext,
     ValidationResult,
 )
 
@@ -69,6 +70,7 @@ class PlanningResult(BaseModel):
     daily_weather: dict[date, DayWeatherDTO] = Field(default_factory=dict)
     skill_version: str
     facts: PlanningFacts | None = None
+    memory_context: PlannerMemoryContext | None = None
 
 
 ## Kết quả: draft của model không có trường dữ kiện; PlanningResult là output duy nhất ra khỏi graph.

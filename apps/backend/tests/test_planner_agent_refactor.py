@@ -361,7 +361,7 @@ class MemoryReaderAndUserPreferencesTests(unittest.IsolatedAsyncioTestCase):
             destination_id=None,
             kind="food_preference",
             sensitivity="normal",
-            value={"diet": "vegetarian"},
+            value={"preference": "like", "cuisine_or_dish": "vegetarian"},
             source="User confirmed vegetarian",
             consent_at=None,
             created_at=now,

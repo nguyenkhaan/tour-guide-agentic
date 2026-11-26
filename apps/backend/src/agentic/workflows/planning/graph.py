@@ -1,7 +1,9 @@
 # Biên dịch planner graph load_skill → gather_facts → draft → enrich → validate, sửa tối đa bốn vòng.
+import asyncio
 import inspect
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from time import perf_counter
 from typing import Any
@@ -10,6 +12,11 @@ from uuid import UUID
 from langgraph.graph import END, START, StateGraph
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
+from src.agentic.memory.planning import (
+    PlannerMemoryPolicy,
+    planning_memory_policy,
+    public_preferences,
+)
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.skills.runner import SkillRunner
@@ -116,16 +123,18 @@ class PlannerAgent:
         ):
             raise ToolError("conflict", "planner")
         token = _progress_callback_var.set(progress_callback)
+        memory_policy = PlannerMemoryPolicy(profile, user_preferences)
+        memory_token = planning_memory_policy.set(memory_policy)
         try:
             initial_state: dict[str, object] = {
-                "profile": profile,
+                "profile": memory_policy.effective_profile,
                 "trip_id": trip_id,
                 "round": 0,
                 "feedback": feedback or [],
                 "draft": previous_draft,
             }
             if user_preferences is not None:
-                initial_state["user_preferences"] = user_preferences
+                initial_state["user_preferences"] = public_preferences(user_preferences)
             if target_days:
                 initial_state["target_days"] = tuple(target_days)
             if must_include_poi_ids:
@@ -148,8 +157,17 @@ class PlannerAgent:
                         "skill_version": facts.skill_version,
                     }
                 )
-            state = await self._graph.ainvoke(initial_state)
+            deadline = user_preferences.session_expires_at if user_preferences else None
+            remaining = (deadline - datetime.now(UTC)).total_seconds() if deadline else None
+            try:
+                async with asyncio.timeout(remaining):
+                    state = await self._graph.ainvoke(initial_state)
+            except TimeoutError:
+                if deadline is None:
+                    raise
+                raise ToolError("conflict", "session_constraints") from None
         finally:
+            planning_memory_policy.reset(memory_token)
             _progress_callback_var.reset(token)
         best = state.get("best")
         if best is None:
@@ -162,6 +180,7 @@ class PlannerAgent:
             weather_status=state["weather_status"],
             daily_weather=state.get("daily_weather") or {},
             skill_version=state["skill_version"],
+            memory_context=memory_policy.summary,
             facts=PlanningFacts(
                 candidates=state.get("candidates") or (),
                 opening_hours_by_poi=state.get("opening_hours_by_poi") or {},
@@ -195,7 +214,12 @@ def build_planner_agent(
             if stage is not None:
                 await _emit_progress(stage, running_round, "running", dest_id)
             try:
+                policy = planning_memory_policy.get()
+                if policy is not None:
+                    policy.ensure_session_active()
                 result = await operation(state)
+                if policy is not None:
+                    policy.ensure_session_active()
             except ToolError as error:
                 if stage is not None:
                     await _emit_progress(stage, running_round, "failed", dest_id)

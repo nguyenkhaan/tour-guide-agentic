@@ -122,6 +122,8 @@ Chạy cùng một corpus có version cố định và bộ ≥30 câu của UC-
 
 Mọi bảng có `user_id`, index theo `user_id` và điều kiện truy vấn bắt buộc theo owner. Bật RLS cho bất kỳ API database nào có thể bị gọi trực tiếp; với connection server, FastAPI vẫn phải kiểm JWT và gắn `user_id` vào mọi `SELECT`/`UPDATE`/`DELETE`. Job `pg_cron` chạy mỗi ngày để hard-delete row hết hạn/đã xóa; test phải gọi được cùng stored procedure. Nếu Supabase Free bị pause do không hoạt động, API trả `unavailable` và chủ project resume trên dashboard; không thay bằng database local.
 
+UC-07: planner có `memory_read` dạng tóm tắt đã lọc; `get_user_preferences` giữ tương thích cho snapshot private ở backend. `memory_write` chỉ được gắn vào registry khi FastAPI đã nhận quyết định confirm của user và buộc vào owner/JWT/proposal/trip/destination/run/expiry; schema model không nhận tham số hay consent. Reviewer không được cấp hai tool này; không mở thêm quyền cho skill lập lịch. Ghi vẫn dùng service/API deterministic, không gọi model hoặc thêm graph để xử lý CRUD.
+
 ## D-06 — weather, routing và fallback
 
 | Nhu cầu                   | API đã chốt                                                                                         | Cách gọi và fallback                                                                                                                                                                                                             |

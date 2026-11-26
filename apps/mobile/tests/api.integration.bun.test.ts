@@ -5,11 +5,23 @@ import { createServer } from "node:net";
 import { resolve } from "node:path";
 
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
+import { createMemoryApi } from "../src/api/client/memoryApi";
 
 let port: number;
 let baseUrl: string;
 let backend: ChildProcess | undefined;
 let backendOutput = "";
+
+test("memory generated client requires authentication on real FastAPI routes", async () => {
+  const api = createMemoryApi({ baseUrl });
+  await expect(api.listMemory()).rejects.toMatchObject({ kind: "unauthorized" });
+  await expect(api.proposeMemory({ statement: "Tôi thích lịch trình nhẹ nhàng", scope: "global" })).rejects.toMatchObject({ kind: "unauthorized" });
+  await expect(api.createMemory({
+    kind: "pace", scope: "global", sensitivity: "normal",
+    consent_to_sensitive_storage: false, value: { preferred_pace: "relaxed" },
+    source: "Synthetic integration preference"
+  }, "synthetic-integration-key")).rejects.toMatchObject({ kind: "unauthorized" });
+});
 
 async function reserveAvailablePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {

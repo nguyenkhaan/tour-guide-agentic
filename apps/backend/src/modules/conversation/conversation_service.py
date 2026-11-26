@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_alerts import TripAlertModel
@@ -36,6 +37,12 @@ from src.modules.conversation.conversation_dto import (
 from src.modules.conversation.trip_assistant_dependency import (
     TripAssistantConfigurationError,
     trip_assistant_graph,
+)
+from src.modules.memory.memory_service import MemoryService
+from src.modules.memory_proposal.memory_proposal_service import (
+    PRIVATE_INPUT_PLACEHOLDER,
+    MemoryProposalService,
+    prepare_memory_input,
 )
 from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import get_enabled_destination_ids
@@ -170,8 +177,22 @@ def _decode_cursor(token: str, expected_kind: CursorKind) -> tuple[datetime, UUI
 
 
 class ConversationService:
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        user: AuthenticatedUser | None = None,
+        memory_proposals: MemoryProposalService | None = None,
+    ) -> None:
         self.db = db
+        self._memory_user = user
+        self._memory_proposals = memory_proposals or (
+            MemoryProposalService(MemoryService(db)) if user else None
+        )
+
+    def _check_memory_subject(self, subject: str) -> None:
+        if self._memory_user and self._memory_user.user_id != subject:
+            raise HTTPException(404, "Agent session not found")
 
     async def create_session(
         self, body: CreateAgentSessionRequest, subject: str
@@ -354,6 +375,7 @@ class ConversationService:
         body: CreateMessageRequest,
         subject: str,
     ) -> MessageResponse:
+        self._check_memory_subject(subject)
         session = await self._get_owned_session(agent_session_id, subject)
         if session.status != "active":
             raise HTTPException(
@@ -362,7 +384,11 @@ class ConversationService:
             )
 
         now = datetime.now(UTC)
-        redacted_content = redact_sensitive_text(body.content)
+        prepared = prepare_memory_input(
+            body.content, session.destination_id, redact=redact_sensitive_text
+        )
+        trip_id = session.trip_id
+        redacted_content = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
         metadata_json = sanitize_metadata(
             {"redacted": True} if redacted_content != body.content else {}
         )
@@ -386,7 +412,13 @@ class ConversationService:
         except Exception:
             await self.db.rollback()
             raise
-        return self._to_message_response(row)
+        response = self._to_message_response(row)
+        if self._memory_user and self._memory_proposals:
+            suggestion = await self._memory_proposals.suggest_for_input(
+                self._memory_user, prepared, trip_id=trip_id
+            )
+            response = response.model_copy(update={"memory_suggestion": suggestion})
+        return response
 
     async def send_trip_message(
         self,
@@ -396,6 +428,7 @@ class ConversationService:
         subject: str,
         assistant: Any | None = None,
     ) -> TripAssistantMessageResponse:
+        self._check_memory_subject(subject)
         trip = await self._get_owned_trip(trip_id, subject)
         destination_id = trip.destination_id
         if destination_id is None:
@@ -410,7 +443,8 @@ class ConversationService:
             )
 
         now = datetime.now(UTC)
-        redacted_content = redact_sensitive_text(body.content)
+        prepared = prepare_memory_input(body.content, destination_id, redact=redact_sensitive_text)
+        redacted_content = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
         user_row = MessageModel(
             message_id=uuid4(),
             agent_session_id=agent_session_id,
@@ -423,8 +457,26 @@ class ConversationService:
             created_at=now,
         )
         alerts = await self._get_trip_alerts(trip_id, subject, destination_id)
+        suggestion = None
+        if self._memory_user and self._memory_proposals:
+            suggestion = await self._memory_proposals.suggest_for_input(
+                self._memory_user, prepared, trip_id=trip_id
+            )
 
-        if assistant is not None:
+        if prepared.only_preferences:
+            result = TripAssistantOutput(
+                run_id=uuid4(),
+                answer=(
+                    suggestion.message
+                    if suggestion
+                    else "Lưu ý riêng chưa được lưu. Hãy chọn cách sử dụng hoặc nêu rõ thông tin cần hỗ trợ."
+                ),
+                status="completed",
+                citations=(),
+                retryable=False,
+                progress=(),
+            )
+        elif assistant is not None:
             result = await assistant.run(redacted_content, language=body.language)
         else:
             context = AuthenticatedRunContext(
@@ -462,6 +514,7 @@ class ConversationService:
                 citations=[citation.model_dump(mode="json") for citation in result.citations],
                 retryable=result.retryable,
                 progress=[item.stage for item in result.progress],
+                memory_suggestion=suggestion,
             )
 
         self.db.add(user_row)
@@ -498,6 +551,7 @@ class ConversationService:
             citations=[citation.model_dump(mode="json") for citation in result.citations],
             retryable=result.retryable,
             progress=[item.stage for item in result.progress],
+            memory_suggestion=suggestion,
         )
 
     async def list_trip_messages(

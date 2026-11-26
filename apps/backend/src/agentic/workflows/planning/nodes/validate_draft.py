@@ -1,6 +1,7 @@
 # Chạy ItineraryValidator deterministic, giữ bản tốt nhất và tạo feedback cho vòng sửa kế tiếp.
 from time import perf_counter
 
+from src.agentic.memory.planning import planning_memory_policy
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.planning import PlanningState
 from src.agentic.tools.shared.poi_catalog import read_restrictions as _restrictions
@@ -110,6 +111,9 @@ def create_validate_draft_node(
             itinerary, validator.validate(itinerary, profile), len(trip_dates(state))
         )
         result = _with_scoped_constraints(itinerary, result, state)
+        memory_policy = planning_memory_policy.get()
+        if memory_policy is not None:
+            result = memory_policy.validate(itinerary, result)
         if runtime is not None:
             await runtime.trace.record(
                 node=NODE_NAME,

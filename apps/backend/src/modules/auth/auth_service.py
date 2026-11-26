@@ -57,6 +57,7 @@ class TokenClaims:
     user_id: str
     jti: str
     role: str | None
+    expires_at: datetime | None = None
 
 
 def get_jwt_secrets() -> JwtSecrets:
@@ -134,10 +135,15 @@ def _decode_token(token: str, *, token_type: TokenType) -> TokenClaims:
         raise _unauthorized()
     if token_type == "access" and role not in VALID_USER_ROLES:
         raise _unauthorized()
+    try:
+        expires_at = datetime.fromtimestamp(float(payload["exp"]), tz=UTC)
+    except (TypeError, ValueError, OverflowError):
+        raise _unauthorized() from None
     return TokenClaims(
         user_id=subject,
         jti=jti,
         role=role if token_type == "access" else None,
+        expires_at=expires_at,
     )
 
 

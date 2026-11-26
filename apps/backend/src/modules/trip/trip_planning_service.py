@@ -5,6 +5,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from functools import wraps
 from time import perf_counter
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -39,6 +40,10 @@ from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.db import get_sessionmaker
 from src.modules.booking.booking_service import BookingService
+from src.modules.memory_proposal.memory_proposal_service import (
+    PENDING_MEMORY_PROPOSALS,
+    MemoryProposalStore,
+)
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
@@ -252,8 +257,16 @@ def _build_itinerary_response(
         review_complete=bool(
             review and review.review_results and not review.review_results[-1].missing_reviewers
         ),
-        requires_user_attention=review.requires_user_attention if review else True,
+        requires_user_attention=(review.requires_user_attention if review else True)
+        or bool(
+            planning.memory_context
+            and (
+                planning.memory_context.requires_preference_confirmation
+                or planning.memory_context.has_unverified_constraints
+            )
+        ),
         has_high_findings=review.unresolved_high_findings if review else False,
+        memory_context=planning.memory_context,
     )
 
 
@@ -276,6 +289,47 @@ class _PreferenceSession(Protocol):
     async def scalars(self, statement: Any, *args: Any, **kwargs: Any) -> Any: ...
 
 
+def _bound_trip_only_planning(operation):
+    """Bound the complete sync workflow, including reviewer calls, by the RAM deadline."""
+
+    @wraps(operation)
+    async def invoke(self, user_id, trip_id, body):
+        if not body.session_constraint_ids:
+            return await operation(self, user_id, trip_id, body)
+        if self._session_jti is None:
+            raise HTTPException(401, "Authenticated session is required")
+        deadline = self._constraint_store.session_deadline(
+            user_id, self._session_jti, trip_id, body.session_constraint_ids
+        )
+        try:
+            async with asyncio.timeout((deadline - datetime.now(UTC)).total_seconds()):
+                return await operation(self, user_id, trip_id, body)
+        except TimeoutError:
+            raise HTTPException(409, "Trip-only constraints expired; apply them again") from None
+
+    return invoke
+
+
+def _bound_trip_only_background(operation):
+    @wraps(operation)
+    async def invoke(self, **kwargs):
+        snapshot = kwargs.get("user_preferences")
+        deadline = snapshot.session_expires_at if snapshot else None
+        if deadline is None:
+            return await operation(self, **kwargs)
+        try:
+            async with asyncio.timeout((deadline - datetime.now(UTC)).total_seconds()):
+                await operation(self, **kwargs)
+            if kwargs["record"].status != "completed":
+                self._check_session_constraints(snapshot)
+        except (TimeoutError, HTTPException):
+            kwargs["record"].mark_failed(
+                "Trip-only constraints expired or were removed; apply them again"
+            )
+
+    return invoke
+
+
 class TripPlanningService:
     def __init__(
         self,
@@ -283,11 +337,15 @@ class TripPlanningService:
         trip_service: TripService | None = None,
         run_store: ItineraryRunStore | None = None,
         memory_reader: MemoryReader | None = None,
+        session_jti: str | None = None,
+        constraint_store: MemoryProposalStore | None = None,
     ) -> None:
         self.db = db
         self._has_custom_trip_service = trip_service is not None
         self._trips = trip_service or TripService(db)
         self._run_store = run_store or _DEFAULT_RUN_STORE
+        self._session_jti = session_jti
+        self._constraint_store = constraint_store or PENDING_MEMORY_PROPOSALS
         self._memory_reader = memory_reader or (
             MemoryReader(db) if isinstance(db, _PreferenceSession) else None
         )
@@ -335,11 +393,48 @@ class TripPlanningService:
         return destination_id, trip_state, version
 
     async def _read_user_preferences(
-        self, context: AuthenticatedRunContext
+        self,
+        context: AuthenticatedRunContext,
+        *,
+        session_constraint_ids: tuple[uuid.UUID, ...] = (),
+        profile: TripProfile | None = None,
     ) -> UserPreferenceSnapshot | None:
-        if self._memory_reader is None:
-            return None
-        return await self._memory_reader.read_user_preferences(context)
+        snapshot: UserPreferenceSnapshot | None = None
+        try:
+            if self._memory_reader is not None:
+                snapshot = await self._memory_reader.read_user_preferences(context)
+        finally:
+            if self._memory_reader is not None:
+                await self.db.rollback()  # End memory reads before awaiting model/tool calls.
+        if session_constraint_ids:
+            if self._session_jti is None:
+                raise HTTPException(401, "Authenticated session is required")
+            if context.trip_id is None or profile is None:
+                raise HTTPException(409, "Trip profile is not ready")
+            snapshot = self._constraint_store.resolve_constraints(
+                context.user_id,
+                self._session_jti,
+                context.trip_id,
+                profile,
+                session_constraint_ids,
+                snapshot or UserPreferenceSnapshot(),
+            )
+        return snapshot
+
+    @staticmethod
+    def _check_session_constraints(snapshot: UserPreferenceSnapshot | None) -> None:
+        if (
+            snapshot
+            and snapshot.trip_only_constraints
+            and (
+                not snapshot.session_is_active()
+                or snapshot.session_expires_at is None
+                or snapshot.session_expires_at <= datetime.now(UTC)
+            )
+        ):
+            raise HTTPException(
+                409, "Trip-only constraints expired or were removed; apply them again"
+            )
 
     @staticmethod
     def _strip_day_notes(day: DayPlanDTO) -> DayPlanDTO:
@@ -472,6 +567,7 @@ class TripPlanningService:
     ) -> ItineraryResponse:
         return await self.create_itinerary(user_id, trip_id, body)
 
+    @_bound_trip_only_planning
     async def create_itinerary(
         self,
         user_id: str,
@@ -502,7 +598,9 @@ class TripPlanningService:
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
-        user_preferences = await self._read_user_preferences(context)
+        user_preferences = await self._read_user_preferences(
+            context, session_constraint_ids=body.session_constraint_ids, profile=trip_state.profile
+        )
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
@@ -592,6 +690,7 @@ class TripPlanningService:
         except (asyncio.CancelledError, Exception):
             await self._persist_trace_after_failure(events, user_id)
             raise
+        self._check_session_constraints(user_preferences)
         latest_reports = review.review_results[-1].reports if review.review_results else ()
         stored = _build_stored_state(trip_state, planning, context.run_id).model_copy(
             update={
@@ -618,6 +717,8 @@ class TripPlanningService:
             },
         )
         plan_status: Literal["draft", "planned"] = "draft"
+        session_only = bool(user_preferences and user_preferences.trip_only_constraints)
+        persistence_options: dict[str, Any] = {"commit": False} if session_only else {}
         try:
             updated = await self._trips.update_trip_state(
                 user_id,
@@ -626,12 +727,24 @@ class TripPlanningService:
                 state_json=stored.model_dump(mode="json"),
                 status=plan_status,
                 destination_id=destination_id,
+                **persistence_options,
             )
             new_version = updated.version
+            self._check_session_constraints(user_preferences)
+            if session_only:
+                await self._write_trace_to_session(
+                    self.db,
+                    events,
+                    user_id,
+                    suppress_errors=False,
+                    preserve_transaction=True,
+                    session_preferences=user_preferences,
+                )
         except Exception:
             await self._persist_trace_after_failure(events, user_id)
             raise
-        await self._persist_trace(events, user_id)
+        if not session_only:
+            await self._persist_trace(events, user_id)
         return _build_itinerary_response(
             trip_id=trip_id,
             run_id=context.run_id,
@@ -653,7 +766,9 @@ class TripPlanningService:
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
-        user_preferences = await self._read_user_preferences(context)
+        user_preferences = await self._read_user_preferences(
+            context, session_constraint_ids=body.session_constraint_ids, profile=profile
+        )
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
@@ -706,7 +821,9 @@ class TripPlanningService:
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
-        user_preferences = await self._read_user_preferences(context)
+        user_preferences = await self._read_user_preferences(
+            context, session_constraint_ids=body.session_constraint_ids, profile=profile
+        )
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
@@ -759,6 +876,7 @@ class TripPlanningService:
                 record.task.cancel()
         return record.to_response()
 
+    @_bound_trip_only_background
     async def _execute_run(
         self,
         *,
@@ -795,6 +913,7 @@ class TripPlanningService:
                     plan_kwargs["preserved_days"] = replan_ctx.sanitized_preserved_days or None
                     plan_kwargs["locked_slots"] = replan_ctx.sanitized_locked_slots or None
             planning = await planner.plan(profile, **plan_kwargs)
+            self._check_session_constraints(user_preferences)
 
             review_round = 0
             review_reports: list[dict[str, Any]] = []
@@ -874,6 +993,7 @@ class TripPlanningService:
         plan_status: Literal["draft", "planned"] = "draft"
 
         try:
+            self._check_session_constraints(user_preferences)
             new_version = await self._persist_completed_run(
                 user_id=record.user_id,
                 trip_id=record.trip_id,
@@ -882,6 +1002,7 @@ class TripPlanningService:
                 stored=stored,
                 plan_status=plan_status,
                 events=events,
+                session_preferences=user_preferences,
             )
         except HTTPException as error:
             record.mark_failed(str(error.detail))
@@ -913,7 +1034,10 @@ class TripPlanningService:
         stored: TripState,
         plan_status: Literal["draft", "planned"],
         events: list[TraceEvent],
+        session_preferences: UserPreferenceSnapshot | None = None,
     ) -> int:
+        session_only = bool(session_preferences and session_preferences.trip_only_constraints)
+        persistence_options: dict[str, Any] = {"commit": False} if session_only else {}
         if self._has_custom_trip_service:
             updated = await self._trips.update_trip_state(
                 user_id,
@@ -922,8 +1046,19 @@ class TripPlanningService:
                 state_json=stored.model_dump(mode="json"),
                 status=plan_status,
                 destination_id=destination_id,
+                **persistence_options,
             )
-            await self._persist_trace(events, user_id)
+            if session_only:
+                await self._write_trace_to_session(
+                    self.db,
+                    events,
+                    user_id,
+                    suppress_errors=False,
+                    preserve_transaction=True,
+                    session_preferences=session_preferences,
+                )
+            else:
+                await self._persist_trace(events, user_id)
             return updated.version
 
         async with get_sessionmaker()() as bg_session:
@@ -936,13 +1071,21 @@ class TripPlanningService:
                     state_json=stored.model_dump(mode="json"),
                     status=plan_status,
                     destination_id=destination_id,
+                    **persistence_options,
                 )
             except Exception:
                 await self._write_trace_to_session(
                     bg_session, events, user_id, suppress_errors=True
                 )
                 raise
-            await self._write_trace_to_session(bg_session, events, user_id, suppress_errors=False)
+            await self._write_trace_to_session(
+                bg_session,
+                events,
+                user_id,
+                suppress_errors=False,
+                preserve_transaction=session_only,
+                session_preferences=session_preferences,
+            )
             return updated.version
 
     async def _persist_trace_for_run(
@@ -982,12 +1125,16 @@ class TripPlanningService:
         user_id: str,
         *,
         suppress_errors: bool,
+        preserve_transaction: bool = False,
+        session_preferences: UserPreferenceSnapshot | None = None,
     ) -> None:
         try:
-            await session.rollback()
+            if not preserve_transaction:
+                await session.rollback()
             sink = DatabaseTraceSink(session=session, authenticated_subject=user_id)
             for event in events:
                 await sink(event)
+            self._check_session_constraints(session_preferences)
             await session.commit()
         except Exception:
             await session.rollback()

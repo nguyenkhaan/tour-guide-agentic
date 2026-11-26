@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.shared.memory_dto import MemoryProposalResultResponse
 from src.shared.trip_profile_dto import NonEmptyStr, validate_non_blank
 
 MessageRole = Literal["user", "assistant", "system", "tool"]
@@ -49,6 +50,7 @@ class MessageResponse(BaseModel):
     metadata_json: dict[str, Any] = Field(default_factory=dict)
     run_id: str | None = Field(default=None, max_length=128)
     created_at: datetime
+    memory_suggestion: MemoryProposalResultResponse | None = None
 
     @field_validator("content")
     @classmethod
@@ -88,3 +90,4 @@ class TripAssistantMessageResponse(BaseModel):
     citations: list[dict[str, Any]] = Field(default_factory=list)
     retryable: bool = False
     progress: list[str] = Field(default_factory=list)
+    memory_suggestion: MemoryProposalResultResponse | None = None

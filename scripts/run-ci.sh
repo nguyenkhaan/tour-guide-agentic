@@ -23,6 +23,13 @@ uv run --locked mypy --explicit-package-bases src
 echo "-> Backend Unit Tests (offline)..."
 uv run --locked python -m unittest tests.test_review_workflow
 uv run --locked python -m unittest tests.test_review_fact_guards
+uv run --locked python -m unittest tests.test_memory_dtos
+uv run --locked python -m unittest tests.test_memory_api
+uv run --locked python -m unittest tests.test_memory_proposals
+uv run --locked python -m unittest tests.test_planner_memory_context
+uv run --locked python -m unittest tests.test_memory_trip_only
+uv run --locked python -m unittest tests.test_memory_tools
+uv run --locked python -m unittest tests.test_memory_flow
 uv run --locked python -m unittest tests.test_review_workflow_compat tests.test_trip_review_api tests.test_agentic_review_state tests.test_ps1_3_7_qa_gate
 uv run --locked python -m unittest tests.test_auth_jwt_flow tests.test_app tests.test_db tests.test_models tests.test_retention tests.test_qdrant tests.test_mock_services_and_eval tests.test_setup_test_db tests.test_health_endpoint tests.test_migrations tests.test_application_schema_migration tests.test_auth_conversation_hardening_migration tests.test_poi_images_migration tests.test_destination_registry tests.test_destination_pois_api tests.test_destination_route_paths tests.test_trip_profile tests.test_trip_profile_dtos tests.test_trip_profile_api_contract tests.test_trip_suggestions_api tests.test_intake_agent tests.test_agentic_model tests.test_agentic_trace tests.test_agentic_tools tests.test_agentic_tool_registry tests.test_agentic_skills tests.test_agentic_harness_graph tests.test_itinerary_validator tests.test_profile_api tests.test_conversation_api tests.test_media_api tests.test_community_ops_api tests.test_community_ops_contract tests.test_trip_state_dto tests.test_trip_workflow_limits tests.test_trip_workflow_graph tests.test_trip_workflow_service tests.test_trip_profile_workflow tests.test_trip_profile_structured_input tests.test_rag_preparation tests.test_context_compaction tests.test_agentic_travel_time tests.test_planner_graph tests.test_itinerary_api tests.test_itinerary_edit_api tests.test_strict_json_schema tests.test_cancel_on_disconnect tests.test_tool_gateway_p2 tests.test_ps1_3_7_foundation_gate tests.test_narration tests.test_narration_context tests.test_itinerary_run_polling tests.test_google_routes_travel_tool tests.test_weather_day_dto tests.test_planning_review_orchestration tests.test_planner_agent_refactor tests.test_planner_agent_refactor_phase2 tests.test_trip_list_cursor tests.test_guide_service tests.test_guide_router tests.test_booking_tools tests.test_booking_state
 

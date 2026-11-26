@@ -18,6 +18,8 @@ from src.modules.guide.destination_router import router as destinations_router
 from src.modules.guide.guide_router import router as guide_router
 from src.modules.health.health_router import router as health_router
 from src.modules.media.media_router import router as media_router
+from src.modules.memory.memory_router import router as memory_router
+from src.modules.memory_proposal.memory_proposal_router import router as memory_proposal_router
 from src.modules.mocks.mock_router import router as mock_router
 from src.modules.narration.narration_router import router as narration_router
 from src.modules.operations.operations_router import router as operations_router
@@ -99,6 +101,8 @@ app.include_router(health_router, prefix="/api")
 app.include_router(destinations_router, prefix="/api")
 app.include_router(auth_router)
 app.include_router(profile_router)
+app.include_router(memory_proposal_router)
+app.include_router(memory_router)
 app.include_router(conversation_router)
 app.include_router(trip_assistant_router)
 app.include_router(media_router)
