@@ -189,3 +189,17 @@ it("resume continues polling an existing run without posting", async () => {
   expect(api.startCompanionRun).not.toHaveBeenCalled();
   expect(onSettled).toHaveBeenCalledWith(expect.objectContaining({ status: "completed" }));
 });
+
+it("ignores a second start while the first POST is in flight", async () => {
+  let resolveStart: (value: CompanionRun) => void = () => undefined;
+  const startCompanionRun = jest.fn(() => new Promise<CompanionRun>((resolve) => { resolveStart = resolve; }));
+  const { hook } = setup({ startCompanionRun, getCompanionRun: jest.fn().mockResolvedValue(run()) });
+
+  let first: Promise<void> = Promise.resolve();
+  act(() => { first = hook.result.current.start("x", "vi"); });
+  await act(async () => { await hook.result.current.start("x", "vi"); });
+  await act(async () => { resolveStart(run()); await first; });
+
+  expect(startCompanionRun).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.phase).toBe("running");
+});

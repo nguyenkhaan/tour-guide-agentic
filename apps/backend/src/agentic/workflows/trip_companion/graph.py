@@ -8,6 +8,7 @@ validates evidence and navigation actions, and never trusts model-supplied URLs.
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Any, Literal, TypedDict
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -39,6 +40,8 @@ from src.agentic.workflows.trip_companion.contract import (
 
 MAX_TOOL_ROUNDS = 4
 _QUOTE_LIMIT = 2000
+# When the full prompt would exceed the D-13 budget, each tool result shrinks to this.
+_COMPACT_RESULT_CHARS = 300
 _ACTION_ADAPTER: TypeAdapter[CompanionAction] = TypeAdapter(CompanionAction)
 _SOURCE_TYPE: dict[str, Literal["weather", "route", "poi", "knowledge"]] = {
     "get_weather_forecast": "weather",
@@ -108,6 +111,7 @@ class _State(TypedDict, total=False):
     tool_results: list[dict[str, Any]]
     evidence: dict[str, _Evidence]
     failure: Literal["provider_unavailable", "generation_failed"]
+    forced: bool
     output: CompanionOutput
 
 
@@ -163,6 +167,15 @@ class TripCompanionGraph:
 
         async def agent_step(state: _State) -> _State:
             messages = self._messages(data, state)
+            forced = state.get("forced", False)
+            # D-13: the whole prompt (context + tool results), not only history, must fit.
+            if not self._budget.fits_after_compaction((await self._counter.count(messages)).tokens):
+                forced = True
+                messages = self._messages(data, state, compact_results=True, force=True)
+                if not self._budget.fits_after_compaction(
+                    (await self._counter.count(messages)).tokens
+                ):
+                    return {"failure": "generation_failed"}
             for attempt in range(2):
                 try:
                     call = await invoke_structured_model(
@@ -178,9 +191,11 @@ class TripCompanionGraph:
                     )
                     return {"failure": failure}
                 decision = call.output
-                if decision.action == "call_tool" and state.get("rounds", 0) >= MAX_TOOL_ROUNDS:
+                if decision.action == "call_tool" and (
+                    forced or state.get("rounds", 0) >= MAX_TOOL_ROUNDS
+                ):
                     return {"failure": "generation_failed"}
-                return {"decision": decision}
+                return {"decision": decision, "forced": forced}
             return {"failure": "generation_failed"}
 
         async def tool_exec(state: _State) -> _State:
@@ -197,19 +212,38 @@ class TripCompanionGraph:
                     raise ValueError("args must be an object")
             except ValueError:
                 args = None
+            started = perf_counter()
             if name is None or tool is None or args is None:
                 result = {"status": "unavailable", "reason": "invalid_call"}
+                await self._runtime.trace.record(
+                    node="trip_companion_tool",
+                    event_type="guardrail",
+                    started=started,
+                    status="error",
+                    metadata={"tool": name, "decision": "denied", "rule": "tool_allowlist"},
+                )
             else:
                 poi_id = args.get("poi_id")
                 label = data.context.poi_names.get(poi_id) if isinstance(poi_id, str) else None
                 await on_stage(TOOL_STAGE[name], label)
+                status: Literal["success", "error", "unavailable"] = "success"
+                code: str | None = None
                 try:
                     result = _jsonable(await tool.ainvoke(args))
-                except (ToolError, ValidationError, ValueError, TypeError):
-                    result = {"status": "unavailable"}
+                except ToolError as error:
+                    result, status, code = {"status": "unavailable"}, "unavailable", error.code
+                except (ValidationError, ValueError, TypeError):
+                    result, status, code = {"status": "unavailable"}, "error", "invalid_data"
                 else:
                     evidence_id = f"{name}:{rounds}"
                     evidence.update(self._tool_evidence(name, evidence_id, result))
+                await self._runtime.trace.record(
+                    node="trip_companion_tool",
+                    event_type="tool_call",
+                    started=started,
+                    status=status,
+                    metadata={"tool": name, "round": rounds, "code": code},
+                )
             tool_result = {"evidence_id": evidence_id, "tool": name, "result": result}
             return {
                 "rounds": rounds,
@@ -273,15 +307,30 @@ class TripCompanionGraph:
         state = await graph.compile().ainvoke(initial)
         return state["output"]
 
-    def _messages(self, data: CompanionInput, state: _State) -> list[BaseMessage]:
+    def _messages(
+        self,
+        data: CompanionInput,
+        state: _State,
+        *,
+        compact_results: bool = False,
+        force: bool = False,
+    ) -> list[BaseMessage]:
         summary = state.get("summary")
+        results = state.get("tool_results", [])
+        if compact_results:
+            results = [
+                {**item, "result": _quote(item["result"])[:_COMPACT_RESULT_CHARS]}
+                for item in results
+            ]
         payload = {
             "language": data.language,
             "trip_context": data.context.payload,
             "question": data.question,
-            "tool_results": state.get("tool_results", []),
+            "tool_results": results,
             "available_tools": sorted(self._tools),
-            "force_answer": state.get("rounds", 0) >= MAX_TOOL_ROUNDS,
+            "force_answer": force
+            or state.get("forced", False)
+            or state.get("rounds", 0) >= MAX_TOOL_ROUNDS,
         }
         return [
             SystemMessage(content=_SYSTEM_PROMPT),
@@ -335,8 +384,10 @@ class TripCompanionGraph:
                 actions.append(action)
             elif action.type == "open_slot" and action.slot_id in context.slot_ids:
                 actions.append(action)
-            elif action.type == "open_place_qa" and action.poi_id.startswith(
-                f"{context.destination_id}:poi:"
+            elif (
+                action.type == "open_place_qa"
+                and action.poi_id.startswith(f"{context.destination_id}:poi:")
+                and action.poi_id in context.poi_names
             ):
                 actions.append(action)
         return tuple(actions)

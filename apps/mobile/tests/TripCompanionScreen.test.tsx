@@ -220,3 +220,17 @@ it("action chips navigate with existing route params", async () => {
   expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", { tripId: "t1", dayNumber: 2, initialMode: "note" });
   expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { destinationId: "da-lat", poiId: "da-lat:poi:002" });
 });
+
+it("an unanswered newest turn without an active run offers resend", async () => {
+  const { api } = show(makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({
+      ...empty,
+      messages: { items: [msg("u9", "user", "Câu bị gián đoạn"), msg("a8", "assistant", "Câu trả lời cũ")], has_more: false, next_cursor: null }
+    })
+  }));
+
+  expect(await screen.findByText("Chưa trả lời được")).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Gửi lại" })); });
+
+  expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Câu bị gián đoạn" }));
+});

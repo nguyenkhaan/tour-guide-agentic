@@ -88,17 +88,19 @@ function Sources({ citations }: { citations: Citation[] }) {
   </>;
 }
 
-export function CompanionMessage({ message, language, onAction, onResend, pending = false }: {
+export function CompanionMessage({ message, language, onAction, onResend, pending = false, interrupted = false }: {
   message: Message;
   language: "vi" | "en";
   onAction: (action: CompanionAction) => void;
   onResend: (message: Message) => void;
   pending?: boolean;
+  /** Newest user turn with no reply and no live run (worker restart, crash). */
+  interrupted?: boolean;
 }) {
   const metadata = isRecord(message.metadata_json) ? message.metadata_json : {};
   if (message.role === "user") {
     const runStatus = metadata.run_status;
-    const note = runStatus === "cancelled" ? "Đã dừng" : runStatus === "failed" ? "Chưa trả lời được" : null;
+    const note = runStatus === "cancelled" ? "Đã dừng" : runStatus === "failed" || interrupted ? "Chưa trả lời được" : null;
     return <View style={styles.userWrap}>
       <View style={[styles.user, pending && styles.pending]}>
         <Text selectable style={styles.userText}>{message.content}</Text>

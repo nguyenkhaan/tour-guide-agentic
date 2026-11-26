@@ -28,9 +28,14 @@ class CompanionRun:
     response: CompanionRunResponse
     touched: float
     task: asyncio.Task[None] | None = None
+    # Set once the answer is being written: Stop then waits instead of cancelling mid-commit.
+    persisting: bool = False
 
 
 COMPANION_RUNS: dict[UUID, CompanionRun] = {}
+# (owner, trip_id) -> client_turn_id while a POST is between its checks and registration.
+# Reserved synchronously (no await in between), so a concurrent POST for the same trip sees it.
+RESERVED: dict[tuple[str, UUID], str] = {}
 
 
 def prune(now: float) -> None:
@@ -56,7 +61,12 @@ def active_for(owner: str) -> list[CompanionRun]:
 
 
 def active_total() -> int:
-    return sum(record.response.status == "running" for record in COMPANION_RUNS.values())
+    running = sum(record.response.status == "running" for record in COMPANION_RUNS.values())
+    return running + len(RESERVED)
+
+
+def reserved_for(owner: str) -> int:
+    return sum(key[0] == owner for key in RESERVED)
 
 
 def find_turn(owner: str, trip_id: UUID, client_turn_id: str) -> CompanionRun | None:

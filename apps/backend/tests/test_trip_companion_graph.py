@@ -18,7 +18,15 @@ from src.agentic.workflows.trip_companion.graph import (
     CompanionInput,
     TripCompanionGraph,
 )
-from tests.companion_fakes import FakeRuntime, FixedCounter, ScriptedModel, StageLog, budget
+from tests.companion_fakes import (
+    FakeRuntime,
+    FixedCounter,
+    LengthCounter,
+    ScriptedModel,
+    SequenceCounter,
+    StageLog,
+    budget,
+)
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -78,11 +86,13 @@ class _ToolBox:
         return {name: self.tool(name) for name in names}
 
 
-def _graph(model: ScriptedModel, tools: _ToolBox, *, tokens: int = 10) -> TripCompanionGraph:
+def _graph(
+    model: ScriptedModel, tools: _ToolBox, *, tokens: int = 10, counter: Any = None
+) -> TripCompanionGraph:
     return TripCompanionGraph(
         FakeRuntime(model),  # type: ignore[arg-type]
         tools.mapping(),  # type: ignore[arg-type]
-        FixedCounter(tokens),
+        counter or FixedCounter(tokens),
         budget(1000),
     )
 
@@ -235,10 +245,58 @@ class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
         model = ScriptedModel([{"parsed": {"text": "tóm tắt"}, "parsing_error": None}, _answer()])
         stages = StageLog()
 
-        output = await _graph(model, _ToolBox(), tokens=5000).run(_input(history), stages)
+        counter = SequenceCounter(5000, 10)
+        output = await _graph(model, _ToolBox(), counter=counter).run(_input(history), stages)
 
         self.assertEqual(stages.stages[0], "compacting")
         self.assertIsNotNone(output.new_summary)
+
+
+class TripCompanionGraphReviewFixTests(unittest.IsolatedAsyncioTestCase):
+    async def test_over_budget_prompt_truncates_tool_results_and_forces_answer(self) -> None:
+        huge = {"source_url": WEATHER_URL, "blob": "x" * 20000}
+        tools = _ToolBox({"get_weather_forecast": huge})
+        model = ScriptedModel([_call("get_weather_forecast", {"date": "2026-12-02"}), _answer()])
+
+        output = await _graph(model, tools, counter=LengthCounter()).run(_input(), StageLog())
+
+        self.assertEqual(output.status, "completed")
+        last = model.calls[-1]
+        self.assertLessEqual(sum(len(str(m.content)) for m in last), 2000)
+        self.assertTrue(json.loads(last[-1].content)["force_answer"])
+
+    async def test_tool_calls_are_traced(self) -> None:
+        model = ScriptedModel([_call("get_poi", {"poi_id": "da-lat:poi:002"}), _answer()])
+        runtime = FakeRuntime(model)
+        graph = TripCompanionGraph(
+            runtime,  # type: ignore[arg-type]
+            _ToolBox().mapping(),  # type: ignore[arg-type]
+            FixedCounter(10),
+            budget(1000),
+        )
+
+        await graph.run(_input(), StageLog())
+
+        tool_events = [e for e in runtime.trace.events if e["event_type"] == "tool_call"]
+        self.assertEqual(len(tool_events), 1)
+        self.assertEqual(tool_events[0]["metadata"]["tool"], "get_poi")
+        self.assertEqual(tool_events[0]["status"], "success")
+
+    async def test_drops_place_action_for_unknown_poi(self) -> None:
+        model = ScriptedModel(
+            [
+                _answer(
+                    actions=[
+                        {"type": "open_place_qa", "poi_id": "da-lat:poi:made-up"},
+                        {"type": "open_place_qa", "poi_id": "da-lat:poi:002"},
+                    ]
+                )
+            ]
+        )
+
+        output = await _graph(model, _ToolBox()).run(_input(), StageLog())
+
+        self.assertEqual([a.poi_id for a in output.actions], ["da-lat:poi:002"])  # type: ignore[union-attr]
 
 
 if __name__ == "__main__":

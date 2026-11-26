@@ -87,6 +87,7 @@ GraphFactory = Callable[
 ]
 RuntimeFactory = Callable[..., AgentRuntime]
 ContextLoader = Callable[[AsyncSession, AuthenticatedRunContext], Awaitable[TripContextOutput]]
+TraceSinkFactory = Callable[[AsyncSession, str], Callable[[TraceEvent], Awaitable[None]]]
 
 
 def detect_language(text: str) -> Literal["vi", "en"]:
@@ -120,6 +121,7 @@ class TripCompanionService:
         graph_factory: GraphFactory | None = None,
         runtime_factory: RuntimeFactory | None = None,
         context_loader: ContextLoader | None = None,
+        trace_sink_factory: TraceSinkFactory | None = None,
     ) -> None:
         self.db = db
         self._user = user
@@ -129,6 +131,7 @@ class TripCompanionService:
         self._graph_factory: GraphFactory = graph_factory or companion_graph  # type: ignore[assignment]
         self._runtime_factory = runtime_factory or create_agent_runtime
         self._context_loader = context_loader or _load_trip_context
+        self._trace_sink_factory: TraceSinkFactory = trace_sink_factory or DatabaseTraceSink
 
     # ---- reads -------------------------------------------------------------------------
 
@@ -180,13 +183,29 @@ class TripCompanionService:
                 raise HTTPException(409, "Turn identifier already used for another message")
             return previous.response
         active = runs.active_for(owner)
-        if any(record.trip_id == trip_id for record in active):
+        key = (owner, trip_id)
+        if key in runs.RESERVED or any(record.trip_id == trip_id for record in active):
             raise HTTPException(409, "A reply is already running in this conversation")
         if (
-            len(active) >= runs.MAX_ACTIVE_RUNS_PER_USER
+            len(active) + runs.reserved_for(owner) >= runs.MAX_ACTIVE_RUNS_PER_USER
             or runs.active_total() >= runs.MAX_ACTIVE_RUNS_TOTAL
         ):
             raise HTTPException(503, "Trip companion capacity is temporarily unavailable")
+        # No await between the checks above and this line: the reservation is atomic.
+        runs.RESERVED[key] = body.client_turn_id
+        try:
+            return await self._start_reserved(trip_id, destination_id, body, fingerprint)
+        finally:
+            runs.RESERVED.pop(key, None)
+
+    async def _start_reserved(
+        self,
+        trip_id: UUID,
+        destination_id: str,
+        body: CompanionRunRequest,
+        fingerprint: str,
+    ) -> CompanionRunResponse:
+        owner = self._user.user_id
 
         prepared = prepare_memory_input(body.content, destination_id, redact=redact_sensitive_text)
         safe_text = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
@@ -267,6 +286,10 @@ class TripCompanionService:
         record = self._owned_run(trip_id, run_id)
         if record.response.status != "running":
             return record.response
+        if record.persisting and record.task is not None and not record.task.done():
+            # The answer is being committed; cancelling now could store it next to "stopped".
+            await asyncio.wait({record.task}, timeout=5)
+            return record.response
         if record.task is not None and not record.task.done():
             record.task.cancel()
             await asyncio.wait({record.task}, timeout=3)
@@ -296,17 +319,40 @@ class TripCompanionService:
             record.response = record.response.model_copy(update={"steps": steps})
             record.touched = monotonic()
 
+        events: list[TraceEvent] = []
         try:
             async with self._session_factory() as db:
-                await self._run_turn(db, record, text, language, on_stage, started)
+                await self._run_turn(db, record, text, language, on_stage, started, events)
         except asyncio.CancelledError:
+            await self._flush_trace(record, events)
             raise
         except Exception:
             logger.exception(
                 "trip companion run failed", extra={"run_id": str(record.response.run_id)}
             )
+            await self._flush_trace(record, events)
             if record.response.status == "running":
+                try:
+                    async with self._session_factory() as db:
+                        await self._mark_user_message(db, record, "failed")
+                except Exception:
+                    logger.warning("could not mark failed companion turn", exc_info=True)
                 self._settle(record, status="failed", error=("provider_unavailable", True))
+
+    async def _flush_trace(self, record: runs.CompanionRun, events: list[TraceEvent]) -> None:
+        """Persist buffered trace events even when the run was cancelled or crashed."""
+        if not events:
+            return
+        pending = list(events)
+        events.clear()
+        try:
+            async with self._session_factory() as db:
+                sink = self._trace_sink_factory(db, record.owner)
+                for event in pending:
+                    await sink(event)
+                await db.commit()
+        except Exception:
+            logger.warning("could not persist companion trace events", exc_info=True)
 
     async def _run_turn(
         self,
@@ -316,6 +362,7 @@ class TripCompanionService:
         language: Literal["vi", "en"],
         on_stage: Callable[[CompanionStage, str | None], Awaitable[None]],
         started: float,
+        events: list[TraceEvent],
     ) -> None:
         context = AuthenticatedRunContext(
             user_id=record.owner,
@@ -350,8 +397,6 @@ class TripCompanionService:
         history = await self._history(db, record, summary.through_message_id if summary else None)
         await db.rollback()
 
-        events: list[TraceEvent] = []
-
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
 
@@ -376,6 +421,7 @@ class TripCompanionService:
         duration_ms = int((monotonic() - started) * 1000)
         steps = [step.model_dump(mode="json") for step in record.response.steps]
         assistant_row: MessageModel | None = None
+        record.persisting = True
         try:
             session = await self._find_session(db, record.trip_id, record.destination_id, lock=True)
             if output.status == "completed" and output.answer:
@@ -403,11 +449,12 @@ class TripCompanionService:
                 if output.new_summary is not None:
                     session.summary = dump_summary(output.new_summary)
                 session.updated_at = datetime.now(UTC)
-            sink = DatabaseTraceSink(db, record.owner)
+            sink = self._trace_sink_factory(db, record.owner)
             for event in events:
                 await sink(event)
             await db.flush()
             await db.commit()
+            events.clear()
         except Exception:
             await db.rollback()
             raise

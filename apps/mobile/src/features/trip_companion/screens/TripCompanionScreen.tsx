@@ -206,6 +206,12 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     return pending ? [pending, ...messages] : messages;
   }, [messages, pending, run, running]);
 
+  const newest = data[0];
+  const interruptedId = !running && !pending && newest?.role === "user" &&
+    !(newest.metadata_json as Record<string, unknown> | undefined)?.run_status
+    ? newest.message_id
+    : null;
+
   const thinking = running ? <View style={styles.thinking}>
     <ThinkingSteps language={LANGUAGE} reconnecting={phase === "reconnecting"} running steps={run?.steps ?? []} />
   </View> : undefined;
@@ -247,6 +253,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         message={item}
         onAction={onAction}
         onResend={(message) => void send(message.content)}
+        interrupted={item.message_id === interruptedId}
         pending={item === pending}
       />}
       scrollEventThrottle={100}

@@ -83,6 +83,7 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.db = CompanionFakeDb()
         self.trip = _trip_row()
         self.db.add(self.trip)
+        self.traced: list[Any] = []
 
     def tearDown(self) -> None:
         for record in runs.COMPANION_RUNS.values():
@@ -97,6 +98,7 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         user: str = OWNER,
         memory: _Memory | None = None,
         loader: Any = None,
+        runtime_factory: Any = None,
     ) -> TripCompanionService:
         self.graph = graph or _Graph(_answer())
 
@@ -113,9 +115,13 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
             memory_proposals=memory or _Memory(),  # type: ignore[arg-type]
             session_factory=session_factory(self.db),
             graph_factory=graph_factory,
-            runtime_factory=lambda **_: object(),
+            runtime_factory=runtime_factory or (lambda **_: object()),
             context_loader=loader or default_loader,
+            trace_sink_factory=lambda _db, _owner: self._capture_trace,
         )
+
+    async def _capture_trace(self, event: Any) -> None:
+        self.traced.append(event)
 
     async def _settle(self, run_id: UUID) -> None:
         task = runs.COMPANION_RUNS[run_id].task
@@ -309,6 +315,85 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([turn.role for turn in history], ["user", "assistant"])
         self.assertNotIn(second.user_message.message_id, [t.message_id for t in history])
+
+    async def test_concurrent_same_turn_starts_one_run(self) -> None:
+        service = self._service(_Graph(_answer(), gate=asyncio.Event()))
+        # Hold the first POST at its commit so the retry arrives while it is in flight.
+        self.db.commit_gate = asyncio.Event()
+        first = asyncio.create_task(service.start_run(self.trip.trip_id, _request()))
+        await asyncio.sleep(0)
+        second = asyncio.create_task(service.start_run(self.trip.trip_id, _request()))
+        await asyncio.sleep(0)
+        self.db.commit_gate.set()
+        results = await asyncio.gather(first, second, return_exceptions=True)
+
+        runs_started = [r for r in results if not isinstance(r, BaseException)]
+        conflicts = [r for r in results if isinstance(r, HTTPException)]
+        self.assertEqual(len(runs_started), 1)
+        self.assertEqual([c.status_code for c in conflicts], [409])
+        self.assertEqual(len([m for m in self.db.rows("messages") if m.role == "user"]), 1)
+
+    async def test_unexpected_failure_marks_user_message_failed(self) -> None:
+        class _Boom(_Graph):
+            async def run(self, data: CompanionInput, on_stage: Any) -> CompanionOutput:
+                raise RuntimeError("provider exploded")
+
+        service = self._service(_Boom(_answer()))
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+
+        final = await service.get_run(self.trip.trip_id, run.run_id)
+        self.assertEqual(final.status, "failed")
+        self.assertEqual(self.db.rows("messages")[0].metadata_json["run_status"], "failed")
+
+    async def test_trace_events_flushed_when_cancelled(self) -> None:
+        from src.agentic.trace.events import TraceEvent
+
+        class _Tracing(_Graph):
+            def __init__(self, sink_holder: dict[str, Any]) -> None:
+                super().__init__(_answer(), gate=asyncio.Event())
+                self.sink_holder = sink_holder
+
+            async def run(self, data: CompanionInput, on_stage: Any) -> CompanionOutput:
+                await self.sink_holder["sink"](sentinel)
+                return await super().run(data, on_stage)
+
+        sentinel = object.__new__(TraceEvent)
+        holder: dict[str, Any] = {}
+
+        def runtime_factory(**kwargs: Any) -> object:
+            holder["sink"] = kwargs["trace_sink"]
+            return object()
+
+        service = self._service(_Tracing(holder), runtime_factory=runtime_factory)
+        run = await service.start_run(self.trip.trip_id, _request())
+        for _ in range(50):
+            await asyncio.sleep(0)
+            if self.graph.inputs:
+                break
+
+        await service.cancel_run(self.trip.trip_id, run.run_id)
+
+        self.assertEqual(self.traced, [sentinel])
+
+    async def test_cancel_during_persist_returns_completed(self) -> None:
+        service = self._service()
+        run = await service.start_run(self.trip.trip_id, _request())
+        self.db.commit_gate = asyncio.Event()
+        record = runs.COMPANION_RUNS[run.run_id]
+        for _ in range(200):
+            await asyncio.sleep(0)
+            if record.persisting:
+                break
+        self.assertTrue(record.persisting)
+
+        cancelling = asyncio.create_task(service.cancel_run(self.trip.trip_id, run.run_id))
+        await asyncio.sleep(0)
+        self.db.commit_gate.set()
+        result = await cancelling
+
+        self.assertEqual(result.status, "completed")
+        self.assertNotIn("run_status", self.db.rows("messages")[0].metadata_json)
 
     def test_detect_language(self) -> None:
         self.assertEqual(detect_language("Tiếp theo đi đâu?"), "vi")

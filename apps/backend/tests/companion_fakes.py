@@ -38,8 +38,11 @@ class ScriptedModel:
 
 
 class _NullTrace:
-    async def record(self, **_: Any) -> None:
-        return None
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+
+    async def record(self, **event: Any) -> None:
+        self.events.append(event)
 
 
 @dataclass
@@ -53,6 +56,24 @@ class FakeRuntime:
     trace: _NullTrace = field(default_factory=_NullTrace)
     model_provider: str = "fake"
     model_name: str = "fake-model"
+
+
+class LengthCounter:
+    """One token per character of message content."""
+
+    async def count(self, messages: Sequence[BaseMessage]) -> TokenCount:
+        return TokenCount(
+            tokens=sum(len(str(message.content)) for message in messages), source="estimated"
+        )
+
+
+class SequenceCounter:
+    def __init__(self, *tokens: int) -> None:
+        self.tokens = list(tokens)
+
+    async def count(self, messages: Sequence[BaseMessage]) -> TokenCount:
+        value = self.tokens.pop(0) if len(self.tokens) > 1 else self.tokens[0]
+        return TokenCount(tokens=value, source="estimated")
 
 
 class FixedCounter:
@@ -155,6 +176,7 @@ class CompanionFakeDb:
         }
         self.commits = 0
         self.rollbacks = 0
+        self.commit_gate: Any = None
 
     async def execute(self, statement: Any) -> _Rows:
         table = statement.get_final_froms()[0].name
@@ -175,6 +197,8 @@ class CompanionFakeDb:
         return None
 
     async def commit(self) -> None:
+        if self.commit_gate is not None:
+            await self.commit_gate.wait()
         self.commits += 1
 
     async def rollback(self) -> None:

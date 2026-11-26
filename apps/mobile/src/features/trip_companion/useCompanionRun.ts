@@ -42,6 +42,7 @@ export function useCompanionRun(options: {
   const focusedRef = useRef(focused);
   const mounted = useRef(true);
   const pendingTurn = useRef<{ content: string; language: CompanionRunRequest["language"]; id: string } | null>(null);
+  const starting = useRef(false);
   const tickRef = useRef<() => Promise<void>>(async () => undefined);
   const callbacks = useRef(options);
   callbacks.current = options;
@@ -127,7 +128,9 @@ export function useCompanionRun(options: {
   }, [finish, schedule]);
 
   const start = useCallback(async (content: string, language: CompanionRunRequest["language"]) => {
-    if (!api.startCompanionRun || active.current) return;
+    // One POST at a time: a double tap must not create a second turn.
+    if (!api.startCompanionRun || active.current || starting.current) return;
+    starting.current = true;
     const reuse = pendingTurn.current;
     const turn = reuse && reuse.content === content && reuse.language === language
       ? reuse
@@ -142,6 +145,8 @@ export function useCompanionRun(options: {
       // Only a transient failure may be retried with the same turn id.
       if (!TRANSIENT.has(kind)) pendingTurn.current = null;
       if (mounted.current) callbacks.current.onError(kind);
+    } finally {
+      starting.current = false;
     }
   }, [api, resume, tripId]);
 
