@@ -252,7 +252,43 @@ export const styles = StyleSheet.create({
     color: tokens.color.text,
     flex: 1,
     fontSize: 16,
-    fontWeight: "700"
+    fontWeight: "700",
+    minWidth: 0
+  },
+  cardTitleRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.xs,
+    minWidth: 0
+  },
+  titleIconBtn: {
+    alignItems: "center",
+    borderRadius: tokens.radius.md,
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget,
+    minWidth: tokens.size.touchTarget
+  },
+  titleIconBtnPressed: {
+    backgroundColor: tokens.color.primarySoft
+  },
+  titleInput: {
+    backgroundColor: tokens.color.subtle,
+    borderColor: tokens.color.primary,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    color: tokens.color.text,
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "600",
+    minHeight: tokens.size.touchTarget,
+    minWidth: 0,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: 6
+  },
+  titleEditError: {
+    color: tokens.color.danger,
+    fontSize: 12,
+    fontWeight: "600"
   },
   statusBadge: {
     alignItems: "center",

@@ -458,4 +458,112 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
     expect(screen.getByTestId("trip-map-view")).toBeTruthy();
     expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
   });
+
+  it("resolves mode-aware route keys without walking/driving collision while keeping base-key fallback", () => {
+    const bundle = getScenarioBundle("da-lat", "valid");
+    const walkingBundle = {
+      ...bundle,
+      days: [
+        {
+          ...bundle.days[0],
+          slots: [
+            bundle.days[0].slots[0],
+            {
+              ...bundle.days[0].slots[1],
+              travel_mode: "walking" as const
+            }
+          ]
+        }
+      ]
+    };
+    const drivingBundle = {
+      ...bundle,
+      days: [
+        {
+          ...bundle.days[0],
+          slots: [
+            bundle.days[0].slots[0],
+            {
+              ...bundle.days[0].slots[1],
+              travel_mode: "car" as const
+            }
+          ]
+        }
+      ]
+    };
+
+    const walkingWaypoints = SAMPLE_DALAT_ROAD_WAYPOINTS;
+    const drivingWaypoints = [
+      { lat: 11.9101, lon: 108.4501 },
+      { lat: 11.9202, lon: 108.4602 }
+    ];
+    const override = {
+      "da-lat:poi:001->da-lat:poi:002:walking": {
+        waypoints: walkingWaypoints,
+        distanceMeters: 600,
+        durationMinutes: 8,
+        source: "ors",
+        calculatedAt: null
+      },
+      "da-lat:poi:001->da-lat:poi:002:driving": {
+        waypoints: drivingWaypoints,
+        distanceMeters: 1200,
+        durationMinutes: 4,
+        source: "google_routes",
+        calculatedAt: null
+      }
+    };
+
+    const walkModel = buildMapViewModel(walkingBundle, mockPoiCatalog, 1, "standard", undefined, override);
+    const driveModel = buildMapViewModel(drivingBundle, mockPoiCatalog, 1, "standard", undefined, override);
+    expect(walkModel.segments[0].waypoints).toEqual(walkingWaypoints);
+    expect(driveModel.segments[0].waypoints).toEqual(drivingWaypoints);
+  });
+
+  it("deduplicates identical (from_poi_id, to_poi_id, mode) legs across days", async () => {
+    const baseDay1 = validFixture.itinerary.days[0];
+    const duplicatedFixture: ItineraryResponse = {
+      ...validFixture,
+      itinerary: {
+        ...validFixture.itinerary,
+        days: [
+          {
+            ...baseDay1,
+            day_number: 1,
+            slots: [baseDay1.slots[0], baseDay1.slots[1]]
+          },
+          {
+            ...baseDay1,
+            day_number: 2,
+            date: "2026-11-16",
+            slots: [
+              { ...baseDay1.slots[0], slot_id: "d2-s1" },
+              { ...baseDay1.slots[1], slot_id: "d2-s2" }
+            ]
+          }
+        ]
+      }
+    };
+
+    const getDestinationRoutePaths = jest.fn().mockResolvedValue({
+      destination_id: "da-lat",
+      items: []
+    });
+    const tripApi: TripApi = {
+      getDestinations: jest.fn(),
+      createTripProfile: jest.fn(),
+      updateTripProfile: jest.fn(),
+      createItinerary: jest.fn(),
+      getTrip: jest.fn().mockResolvedValue(createMockTripResponse(duplicatedFixture)),
+      listTrips: jest.fn().mockResolvedValue({ items: [] }),
+      getDestinationRoutePaths
+    };
+
+    render(<ScreenWithRouteHydration tripApi={tripApi} itineraryResp={duplicatedFixture} />);
+
+    await waitFor(() => {
+      expect(getDestinationRoutePaths).toHaveBeenCalledTimes(1);
+    });
+    expect(getDestinationRoutePaths.mock.calls[0][1]).toHaveLength(1);
+  });
 });

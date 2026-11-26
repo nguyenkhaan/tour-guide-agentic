@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from src.shared.destination_dto import DestinationId
 from src.shared.itinerary_dto import ItineraryDTO, SlotRole, ValidationResult
-from src.shared.trip_profile_dto import LodgingMode
+from src.shared.trip_profile_dto import LodgingMode, validate_non_blank
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 ReplanPreference = Literal[
@@ -39,6 +39,18 @@ class ConfirmItineraryRequest(BaseModel):
 
     expected_version: int = Field(ge=1, strict=True)
     acknowledge_high_findings: bool = Field(default=False, strict=True)
+
+
+class UpdateTripRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    expected_version: int = Field(ge=1, strict=True)
+    title: str = Field(min_length=1, max_length=255)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return validate_non_blank(value, "title").strip()
 
 
 class ItineraryEditBase(BaseModel):

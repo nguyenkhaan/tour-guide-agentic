@@ -38,6 +38,7 @@ export type TripProfileResponse = Omit<GeneratedTripProfileResponse, "clarificat
   clarification_questions?: Array<ClarificationQuestion | string>;
 };
 export type TripResponse = components["schemas"]["TripResponse"];
+export type UpdateTripRequest = components["schemas"]["UpdateTripRequest"];
 export type ConfirmItineraryRequest = components["schemas"]["ConfirmItineraryRequest"];
 export type TripListResponse = components["schemas"]["TripListResponse"];
 export type ListTripsQuery = NonNullable<paths["/api/trips"]["get"]["parameters"]["query"]>;
@@ -124,6 +125,7 @@ export type TourGuideApi = {
   listGuideEntries?: (destinationId: string, query?: ListGuideQuery) => Promise<GuideListResponse>;
   getGuideEntry?: (destinationId: string, docId: string, language?: GuideLanguage) => Promise<GuideEntryDetail>;
   getTrip(tripId: string): Promise<TripResponse>;
+  updateTripTitle?: (tripId: string, body: UpdateTripRequest) => Promise<TripResponse>;
   listTrips(query?: ListTripsQuery): Promise<TripListResponse>;
   deleteTrip(tripId: string): Promise<void>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -170,6 +172,7 @@ export type TripApi = Pick<
     Pick<
       TourGuideApi,
       | "getTrip"
+      | "updateTripTitle"
       | "listTrips"
       | "deleteTrip"
       | "createTripSuggestions"
@@ -296,6 +299,14 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     async getTrip(tripId: string): Promise<TripResponse> {
       const response = await client.GET("/api/trips/{trip_id}", {
         params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripResponse;
+    },
+    async updateTripTitle(tripId: string, body: UpdateTripRequest): Promise<TripResponse> {
+      const response = await client.PATCH("/api/trips/{trip_id}", {
+        params: { path: { trip_id: tripId } },
+        body
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripResponse;
