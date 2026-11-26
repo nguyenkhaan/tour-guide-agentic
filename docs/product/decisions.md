@@ -267,6 +267,10 @@ Backend giải quyết tên POI và tham chiếu nối tiếp từ catalog cùng
 
 Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm TTS/nhập giọng nói/nhận diện ảnh.
 
+## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
+
+Ngày 27/11/2026, theo yêu cầu người dùng (chờ nhóm xác nhận khi review PR): Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only, gọi tool trong allowlist (`get_trip_context`, thời tiết, đường đi, POI, `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ. Thiết kế chi tiết: [`docs/superpowers/specs/2026-11-27-trip-companion-design.md`](../superpowers/specs/2026-11-27-trip-companion-design.md).
+
 ## Nguồn kiểm chứng cho các quyết định còn lại (truy cập 2026-10-15)
 
 - [Supabase Free Plan và quota](https://supabase.com/docs/guides/platform/billing-on-supabase), [cơ chế pause/recover Free project](https://supabase.com/docs/guides/platform/free-project-pausing), [xóa theo lịch bằng pg_cron](https://supabase.com/docs/guides/database/postgres/data-deletion) và [FastAPI JWT/password hashing](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/).
