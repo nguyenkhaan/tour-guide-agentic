@@ -379,6 +379,7 @@ class NarrationService:
             AgentSessionModel.agent_session_id == session_id,
             AgentSessionModel.user_id == subject,
             AgentSessionModel.status == "active",
+            AgentSessionModel.kind == "place_qa",
         )
         if for_update:
             query = query.with_for_update()
