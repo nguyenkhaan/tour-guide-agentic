@@ -1,129 +1,255 @@
-import { Bot, CalendarClock, Footprints, Globe, HeartPulse, Leaf, MapPin, MessageSquareQuote, Pencil, Plus, ShieldAlert, Sparkles, Trash2, UserRound, Wallet, type LucideIcon } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { CalendarClock, Footprints, Globe, HeartPulse, Leaf, MapPin, Pencil, ShieldAlert, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react-native";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 
+import { asApiClientError } from "../../../api/client/errors";
+import type { createMemoryApi, MemoryItem, UpdateMemory } from "../../../api/client/memoryApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { DemoBanner } from "../../../components/DemoBanner";
-import { EmptyState } from "../../../components/AsyncState";
+import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { IconBadge } from "../../../components/IconBadge";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SectionHeader } from "../../../components/SectionHeader";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
+import { destinationLabel } from "../../guide/guideCatalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { demoMemoryItems, demoMemorySuggestion, MEMORY_RETENTION_DAYS, type DemoMemoryItem, type DemoMemoryKind } from "../memory.demo";
+import { formatMemoryDate, memoryTitle, MemoryValueEditor, normalizeMemoryValue } from "../components/MemoryValueEditor";
 import { styles } from "./MemoryListScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MemoryList">;
+type MemoryApi = ReturnType<typeof createMemoryApi>;
+type Edit = { item: MemoryItem; value: MemoryItem["value"]; key: string };
+type Notice = { message: string; error?: boolean };
+const kindIcons: Record<MemoryItem["kind"], LucideIcon> = {
+  dietary_allergy: HeartPulse, food_preference: Leaf, pace: Footprints,
+  mobility: HeartPulse, visited_poi: MapPin, general_note: Sparkles
+};
 
-const kindIcons: Record<DemoMemoryKind, LucideIcon> = { diet: Leaf, pace: Footprints, health: HeartPulse, place: MapPin, budget: Wallet, other: Sparkles };
-
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return d && m && y ? `${d}/${m}/${y}` : iso;
+function writeKey(): string {
+  return "memory-edit-" + (globalThis.crypto?.randomUUID?.() ??
+    Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
 }
 
-function addDays(days: number): string {
-  const date = new Date(Date.now() + days * 86_400_000);
-  return date.toISOString().slice(0, 10);
+function memoryError(error: unknown): string {
+  const apiError = asApiClientError(error);
+  if (apiError.kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.";
+  if (apiError.status === 403) return "Bạn không có quyền truy cập dữ liệu này.";
+  if (apiError.kind === "validation_error") return "Nội dung không hợp lệ. Hãy kiểm tra lại thông tin đã nhập.";
+  if (apiError.kind === "unavailable") return "Không thể kết nối máy chủ. Hãy thử lại.";
+  return "Không thể hoàn tất thao tác. Hãy thử lại.";
 }
 
 export function MemoryListScreen({ navigation }: Props) {
-  const [items, setItems] = useState<DemoMemoryItem[]>(demoMemoryItems);
+  const { identity, memoryApi } = useAuth();
+  const focused = useIsFocused();
+  return <AppScreen>
+    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Trợ lý dùng để cá nhân hoá chuyến sau" title="Sở thích đã ghi nhớ" />
+    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} /> : null}
+  </AppScreen>;
+}
+
+function MemoryList({ api }: { api: MemoryApi }) {
+  const [items, setItems] = useState<MemoryItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editText, setEditText] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<DemoMemoryItem | null>(null);
-  const [undo, setUndo] = useState<DemoMemoryItem | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [newText, setNewText] = useState("");
-  const [newSensitive, setNewSensitive] = useState(false);
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<MemoryItem | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [suggestion, setSuggestion] = useState<typeof demoMemorySuggestion | null>(demoMemorySuggestion);
+  const session = useRef<AbortController | null>(null);
+  const pending = useRef(false);
 
-  const global = items.filter((item) => item.scope.kind === "all");
-  const byDestination = items.filter((item) => item.scope.kind === "destination");
-
-  const saveNew = (sensitive: boolean) => {
-    const text = newText.trim();
-    if (!text) return;
-    setItems((current) => [{ id: `mem-${Date.now()}`, kind: sensitive ? "health" : "other", text, scope: { kind: "all" }, source: "user", sensitive, expiresOn: addDays(sensitive ? MEMORY_RETENTION_DAYS.sensitive : MEMORY_RETENTION_DAYS.normal) }, ...current]);
-    setNewText(""); setNewSensitive(false); setAdding(false);
-  };
-
-  const confirmDelete = () => {
-    if (!pendingDelete) return;
-    setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
-    setUndo(pendingDelete);
+  const clearList = useCallback(() => {
+    setLoaded(false);
+    setItems([]);
+    setNextCursor(null);
+    setOpenId(null);
+    setEdit(null);
+    setConsentOpen(false);
     setPendingDelete(null);
+  }, []);
+
+  const readPage = useCallback(async (cursor: string | null, signal: AbortSignal) => {
+    setListError(null);
+    try {
+      const page = await api.listMemory(cursor ? { cursor } : {}, signal);
+      if (signal.aborted) return;
+      setItems((current) => cursor
+        ? [...current, ...page.items.filter((item) => !current.some((saved) => saved.memory_id === item.memory_id))]
+        : page.items);
+      setNextCursor(page.has_more ? page.next_cursor ?? null : null);
+      setLoaded(true);
+    } catch (error) {
+      if (signal.aborted) return;
+      const status = asApiClientError(error).status;
+      if (!cursor || status === 401 || status === 403) clearList();
+      setListError(memoryError(error));
+    }
+  }, [api, clearList]);
+
+  const run = useCallback(async (action: (signal: AbortSignal) => Promise<void>) => {
+    const signal = session.current?.signal;
+    if (!signal || signal.aborted || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await action(signal);
+    } finally {
+      if (!signal.aborted) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    session.current = controller;
+    pending.current = false;
+    void run((signal) => readPage(null, signal));
+    return () => controller.abort();
+  }, [readPage, run]);
+
+  const mutate = async (action: (signal: AbortSignal) => Promise<void>) => {
+    await run(async (signal) => {
+      setNotice(null);
+      try {
+        await action(signal);
+      } catch (error) {
+        if (signal.aborted) return;
+        const apiError = asApiClientError(error);
+        if (apiError.status === 401 || apiError.status === 403) {
+          clearList();
+          setListError(memoryError(error));
+        } else if (apiError.kind === "conflict" || apiError.status === 404) {
+          clearList();
+          setNotice({ error: true, message: apiError.kind === "conflict"
+            ? "Không thể lưu do xung đột. Hãy kiểm tra danh sách mới nhất rồi sửa lại nếu cần."
+            : "Sở thích đã hết hạn hoặc không còn khả dụng." });
+          await readPage(null, signal);
+        } else {
+          setNotice({ error: true, message: memoryError(error) });
+        }
+      }
+    });
   };
 
-  const renderItem = (item: DemoMemoryItem) => {
-    const Icon = kindIcons[item.kind];
-    const open = openId === item.id;
-    const editing = editingId === item.id;
-    return <View key={item.id} style={styles.card} testID={`memory-${item.id}`}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenId(open ? null : item.id)} style={styles.cardMain}>
-        <IconBadge Icon={Icon} size="sm" tone={item.sensitive ? "warning" : "accent"} />
+  const save = (consent: boolean) => {
+    if (!edit || (edit.item.sensitivity === "sensitive" && !consent)) return;
+    const value = normalizeMemoryValue(edit.value);
+    if (!value) {
+      setNotice({ error: true, message: "Hãy kiểm tra nội dung và ngày đã nhập." });
+      return;
+    }
+    const { memory_id, kind, scope, destination_id, sensitivity, updated_at } = edit.item;
+    const body: UpdateMemory = {
+      kind, scope, destination_id, sensitivity, value, expected_updated_at: updated_at,
+      source: "Người dùng chỉnh sửa trong Hồ sơ.",
+      consent_to_sensitive_storage: consent
+    };
+    void mutate(async (signal) => {
+      const updated = await api.updateMemory(memory_id, body, edit.key, signal);
+      if (signal.aborted) return;
+      setItems((current) => current.map((item) => item.memory_id === memory_id ? updated : item));
+      setEdit(null);
+      setNotice({ message: "Đã lưu thay đổi." });
+    });
+  };
+
+  const deleteItem = () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete.memory_id;
+    setPendingDelete(null);
+    void mutate(async (signal) => {
+      await api.deleteMemory(id, signal);
+      if (signal.aborted) return;
+      setItems((current) => current.filter((item) => item.memory_id !== id));
+      setOpenId(null);
+      setNotice({ message: "Đã xóa sở thích." });
+    });
+  };
+
+  const renderItem = (item: MemoryItem) => {
+    const open = openId === item.memory_id;
+    const editing = edit?.item.memory_id === item.memory_id ? edit : null;
+    const sensitive = item.sensitivity === "sensitive";
+    const expiry = formatMemoryDate(item.expires_at);
+    const scope = item.scope === "global" ? "Mọi chuyến đi" : destinationLabel(item.destination_id ?? "");
+    return <View key={item.memory_id} style={styles.card} testID={"memory-" + item.memory_id}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy }}
+        disabled={busy} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }} style={styles.cardMain}>
+        <IconBadge Icon={kindIcons[item.kind]} size="sm" tone={sensitive ? "warning" : "accent"} />
         <View style={styles.cardCopy}>
-          <Text style={styles.cardTitle}>{item.text}</Text>
+          <Text style={styles.cardTitle}>{memoryTitle(item.value)}</Text>
           <View style={styles.metaRow}>
-            {item.sensitive ? <View style={styles.sensitive}><ShieldAlert color={tokens.color.warningText} size={12} /><Text style={styles.sensitiveText}>Nhạy cảm</Text></View> : null}
-            {item.source === "conversation" ? <Bot color={tokens.color.muted} size={13} /> : <UserRound color={tokens.color.muted} size={13} />}
-            <Text style={styles.meta}>{item.source === "conversation" ? "Từ hội thoại" : "Bạn thêm"}</Text>
+            {sensitive ? <View style={styles.sensitive}>
+              <ShieldAlert color={tokens.color.warningText} size={12} />
+              <Text style={styles.sensitiveText}>Nhạy cảm</Text>
+            </View> : <Text style={styles.meta}>Thông thường</Text>}
+            <Text style={styles.meta}>{scope} · Hết hạn {expiry}</Text>
           </View>
         </View>
       </Pressable>
       {open ? <View style={styles.detail}>
-        <DetailRow Icon={item.scope.kind === "all" ? Globe : MapPin} label="Phạm vi" value={item.scope.kind === "all" ? "Mọi chuyến đi" : `Chỉ ${item.scope.destinationName}`} />
-        <DetailRow Icon={item.source === "conversation" ? MessageSquareQuote : UserRound} label="Nguồn" value={item.source === "conversation" ? "Bạn đã nói trong hội thoại và xác nhận lưu" : "Bạn tự thêm"} />
-        <DetailRow Icon={ShieldAlert} label="Độ nhạy cảm" value={item.sensitive ? "Nhạy cảm · đã đồng ý lưu" : "Thông thường"} />
-        <DetailRow Icon={CalendarClock} label="Hết hạn" value={formatDate(item.expiresOn)} />
-        {editing ? <View style={styles.editRow}>
-          <TextInput accessibilityLabel="Nội dung sở thích" onChangeText={setEditText} style={styles.input} value={editText} />
-          <AppButton fullWidth={false} label="Lưu" onPress={() => { setItems((current) => current.map((x) => x.id === item.id ? { ...x, text: editText.trim() || x.text } : x)); setEditingId(null); }} />
-        </View> : <View style={styles.actions}>
-          <AppButton fullWidth={false} icon={Pencil} label="Sửa" onPress={() => { setEditingId(item.id); setEditText(item.text); }} variant="soft" />
-          <AppButton fullWidth={false} icon={Trash2} label="Xóa" onPress={() => setPendingDelete(item)} variant="outline" />
+        <DetailRow Icon={item.destination_id ? MapPin : Globe} label="Phạm vi" value={scope} />
+        <DetailRow Icon={UserRound} label="Nguồn" value={item.source} />
+        <DetailRow Icon={ShieldAlert} label="Độ nhạy cảm" value={sensitive ? "Nhạy cảm · đã đồng ý lưu" : "Thông thường"} />
+        <DetailRow Icon={CalendarClock} label="Hết hạn" value={expiry} />
+        {editing ? <>
+          <MemoryValueEditor kind={item.kind} value={editing.value} disabled={busy}
+            onChange={(value) => setEdit({ ...editing, value, key: writeKey() })} />
+          <View style={styles.actions}>
+            <AppButton fullWidth={false} variant="outline" label="Hủy sửa" disabled={busy} onPress={() => setEdit(null)} />
+            <AppButton fullWidth={false} label="Lưu thay đổi" loading={busy}
+              disabled={!normalizeMemoryValue(editing.value) || JSON.stringify(editing.value) === JSON.stringify(item.value)}
+              onPress={() => sensitive ? setConsentOpen(true) : save(false)} />
+          </View>
+        </> : <View style={styles.actions}>
+          <AppButton fullWidth={false} icon={Pencil} label="Sửa" disabled={busy} variant="soft"
+            onPress={() => { setNotice(null); setEdit({ item, value: item.value, key: writeKey() }); }} />
+          <AppButton fullWidth={false} icon={Trash2} label="Xóa" disabled={busy} variant="outline"
+            onPress={() => setPendingDelete(item)} />
         </View>}
       </View> : null}
     </View>;
   };
 
-  return <AppScreen>
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Trợ lý dùng để cá nhân hoá chuyến sau" title="Sở thích đã ghi nhớ" />
-    <View style={styles.container} testID="memory-list-screen">
-      <DemoBanner />
-      {suggestion ? <View style={styles.suggestion} testID="memory-suggestion">
-        <View style={styles.cardHead}><MessageSquareQuote color={tokens.color.primary} size={18} /><Text style={styles.suggestionTitle}>Lưu sở thích từ hội thoại?</Text></View>
-        <Text style={styles.quote}>“{suggestion.quote}”</Text>
-        <Text style={styles.suggestionText}>{suggestion.text}</Text>
-        <View style={styles.actions}>
-          <AppButton fullWidth={false} label="Lưu" onPress={() => { setItems((current) => [{ id: suggestion.id, kind: suggestion.kind, text: suggestion.text, scope: { kind: "all" }, source: "conversation", sensitive: false, expiresOn: addDays(MEMORY_RETENTION_DAYS.normal) }, ...current]); setSuggestion(null); }} />
-          <AppButton fullWidth={false} label="Không lưu" onPress={() => setSuggestion(null)} variant="outline" />
-        </View>
-      </View> : null}
+  const global = items.filter((item) => item.scope === "global");
+  const byDestination = items.filter((item) => item.scope === "destination");
 
-      {undo ? <View style={styles.undo}><Text style={styles.undoText}>Đã xóa “{undo.text}”</Text><Pressable accessibilityRole="button" hitSlop={10} onPress={() => { setItems((current) => [undo, ...current]); setUndo(null); }}><Text style={styles.undoAction}>Hoàn tác</Text></Pressable></View> : null}
+  return <View style={styles.container} testID="memory-list-screen">
+    {notice ? <Text accessibilityRole={notice.error ? "alert" : undefined}
+      style={notice.error ? styles.errorText : styles.meta}>{notice.message}</Text> : null}
+    {!loaded && busy ? <ScreenLoader label="Đang tải sở thích…" /> : null}
+    {listError ? <RetryState title="Không tải được sở thích" message={listError}
+      onRetry={busy ? undefined : () => void run((signal) => readPage(loaded ? nextCursor : null, signal))} /> : null}
+    {loaded && !items.length ? <EmptyState message="Khi bạn đồng ý lưu một sở thích, mục đó sẽ xuất hiện ở đây."
+      title="Chưa ghi nhớ sở thích nào" /> : null}
+    {global.length ? <><SectionHeader Icon={Globe} title="Áp dụng mọi chuyến đi" />{global.map(renderItem)}</> : null}
+    {byDestination.length ? <><SectionHeader Icon={MapPin} title="Theo điểm đến" />{byDestination.map(renderItem)}</> : null}
+    {nextCursor && !listError ? <AppButton label="Xem thêm" variant="outline" disabled={busy}
+      onPress={() => void run((signal) => readPage(nextCursor, signal))} /> : null}
 
-      {!items.length ? <EmptyState message="Khi bạn đồng ý lưu một sở thích, nó sẽ xuất hiện ở đây." title="Chưa ghi nhớ sở thích nào" /> : null}
-      {global.length ? <><SectionHeader Icon={Globe} title="Áp dụng mọi chuyến đi" />{global.map(renderItem)}</> : null}
-      {byDestination.length ? <><SectionHeader Icon={MapPin} title="Theo điểm đến" />{byDestination.map(renderItem)}</> : null}
-
-      {adding ? <View style={styles.card}>
-        <TextInput accessibilityLabel="Sở thích mới" onChangeText={setNewText} placeholder="Ví dụ: thích quán cà phê yên tĩnh" placeholderTextColor={tokens.color.muted} style={styles.input} value={newText} />
-        <View style={styles.switchRow}><HeartPulse color={tokens.color.warningText} size={16} /><Text style={styles.switchLabel}>Thông tin sức khoẻ / nhạy cảm</Text><Switch accessibilityLabel="Đánh dấu nhạy cảm" onValueChange={setNewSensitive} value={newSensitive} /></View>
-        <AppButton disabled={!newText.trim()} label="Lưu sở thích" onPress={() => newSensitive ? setConsentOpen(true) : saveNew(false)} />
-      </View> : <AppButton icon={Plus} label="Thêm sở thích" onPress={() => setAdding(true)} variant="soft" />}
-    </View>
-
-    <ConfirmDialog Icon={Trash2} cancelLabel="Hủy" confirmLabel="Xóa" confirmVariant="danger" message="Sở thích này sẽ không còn được dùng cho chuyến đi mới." onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} title="Xóa sở thích?" tone="danger" visible={Boolean(pendingDelete)} />
-    <ConfirmDialog Icon={ShieldAlert} cancelLabel="Chỉ dùng cho chuyến này" confirmLabel="Đồng ý lưu" message={`Thông tin nhạy cảm chỉ được lưu khi bạn đồng ý và tự xóa sau ${MEMORY_RETENTION_DAYS.sensitive} ngày.`} onCancel={() => { setConsentOpen(false); setAdding(false); setNewText(""); setNewSensitive(false); }} onConfirm={() => { setConsentOpen(false); saveNew(true); }} testID="memory-consent" title="Lưu thông tin nhạy cảm?" tone="warning" visible={consentOpen} />
-  </AppScreen>;
+    <ConfirmDialog Icon={Trash2} cancelLabel="Hủy" confirmLabel="Xóa" confirmVariant="danger"
+      message="Sở thích này sẽ không còn được dùng cho chuyến đi mới." onCancel={() => setPendingDelete(null)}
+      onConfirm={deleteItem} testID="memory-delete-confirm" title="Xóa sở thích?" tone="danger" visible={Boolean(pendingDelete)} />
+    <ConfirmDialog Icon={ShieldAlert} cancelLabel="Không lưu" confirmLabel="Đồng ý lưu"
+      message="Nếu bạn đồng ý, nội dung đã sửa được lưu trong 30 ngày kể từ lần xác nhận này."
+      onCancel={() => setConsentOpen(false)} onConfirm={() => { setConsentOpen(false); save(true); }}
+      testID="memory-consent" title="Lưu thay đổi cho thông tin nhạy cảm?" tone="warning" visible={consentOpen} />
+  </View>;
 }
-
 function DetailRow({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
-  return <View style={styles.detailRow}><Icon color={tokens.color.muted} size={15} /><Text style={styles.detailLabel}>{label}</Text><Text style={styles.detailValue}>{value}</Text></View>;
+  return <View style={styles.detailRow}>
+    <Icon color={tokens.color.muted} size={15} />
+    <Text style={styles.detailLabel}>{label}</Text>
+    <Text style={styles.detailValue}>{value}</Text>
+  </View>;
 }

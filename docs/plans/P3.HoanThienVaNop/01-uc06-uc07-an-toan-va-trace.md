@@ -90,12 +90,12 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 ## PS3.1.5 — Frontend: tích hợp memory/privacy UC-07 với API thật
 
-- [ ] Tạo màn hình xem/sửa/xóa memory và trạng thái sensitivity/expiry.
+- [x] Nối màn hình xem/sửa/xóa memory với API xác thực, hiển thị phạm vi, độ nhạy cảm và hạn lưu từ backend.
 - [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
 - [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
 - [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
 - [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
-- [ ] Thêm component test xem/sửa/xóa, từ chối consent và empty state.
+- [x] Thêm component test xem/sửa/xóa, từ chối consent khi sửa mục nhạy cảm và empty state.
 - [ ] Chuẩn bị case chuyến hai, sở thích global Đà Lạt→Nha Trang, memory chỉ thuộc một địa điểm, xóa memory, A/B, hết hạn, từ chối consent và vị trí.
 - [ ] Đo tỷ lệ dùng đúng sở thích và xác nhận đạt ít nhất 80%.
 - [ ] Xác nhận số lần đọc/ghi dữ liệu khác owner thành công bằng 0.

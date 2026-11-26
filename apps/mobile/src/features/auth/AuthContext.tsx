@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { createMemoryApi } from "../../api/client/memoryApi";
 import {
   createTourGuideApi,
   type AuthApi,
@@ -23,6 +24,7 @@ type AuthContextValue = {
   api: TourGuideApi;
   /** Trip/agent endpoints, sharing this session's access token and refresh. */
   tripApi: TripApi;
+  memoryApi: ReturnType<typeof createMemoryApi>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -89,6 +91,10 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
   }
   if (tripApi && tripApiRef.current !== tripApi) tripApiRef.current = tripApi;
 
+  const [memoryApi] = useState(() => createMemoryApi({
+    getAccessToken: () => accessTokenRef.current,
+    refreshAccessToken
+  }));
   const value = useMemo<AuthContextValue>(
     () => ({
       authStatus: identity ? "authenticated" : "anonymous",
@@ -98,6 +104,7 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
       login: async (body) => setTokens(await apiRef.current!.login(body)),
       refreshAccessToken,
       tripApi: tripApiRef.current!,
+      memoryApi,
       logout: async () => {
         const refreshToken = refreshTokenRef.current;
         try {
@@ -107,7 +114,7 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
         }
       }
     }),
-    [identity]
+    [identity, memoryApi]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

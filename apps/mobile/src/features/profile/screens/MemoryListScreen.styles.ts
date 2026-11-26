@@ -7,7 +7,6 @@ export const styles = StyleSheet.create({
   card: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, gap: tokens.spacing.sm, padding: tokens.spacing.md },
   cardMain: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
   cardCopy: { flex: 1, gap: 4, minWidth: 0 },
-  cardHead: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
   cardTitle: { color: tokens.color.text, fontSize: 15, fontWeight: "700" },
   metaRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 4 },
   meta: { color: tokens.color.muted, fontSize: 12 },
@@ -18,15 +17,6 @@ export const styles = StyleSheet.create({
   detailLabel: { color: tokens.color.muted, fontSize: 13, width: 84 },
   detailValue: { color: tokens.color.text, flex: 1, fontSize: 13 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  editRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  input: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.md, color: tokens.color.text, flex: 1, fontSize: 14, minHeight: 44, paddingHorizontal: tokens.spacing.md },
-  switchRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  switchLabel: { color: tokens.color.text, flex: 1, fontSize: 13 },
-  suggestion: { backgroundColor: tokens.color.primaryGhost, borderRadius: tokens.radius.lg, gap: tokens.spacing.sm, padding: tokens.spacing.md },
-  suggestionTitle: { color: tokens.color.text, flex: 1, fontSize: 15, fontWeight: "800" },
-  quote: { color: tokens.color.textSecondary, fontSize: 13, fontStyle: "italic" },
-  suggestionText: { color: tokens.color.text, fontSize: 14, fontWeight: "700" },
-  undo: { alignItems: "center", backgroundColor: tokens.color.textStrong, borderRadius: tokens.radius.md, flexDirection: "row", gap: tokens.spacing.sm, padding: tokens.spacing.sm },
-  undoText: { color: tokens.color.white, flex: 1, fontSize: 13 },
-  undoAction: { color: tokens.color.infoSurfaceBright, fontSize: 13, fontWeight: "800" }
+  input: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.md, color: tokens.color.text, fontSize: 14, minHeight: 44, paddingHorizontal: tokens.spacing.md },
+  errorText: { color: tokens.color.danger, fontSize: 13 }
 });

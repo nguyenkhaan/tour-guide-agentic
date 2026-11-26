@@ -44,8 +44,8 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       const result = await client.DELETE("/api/memory/proposals/{proposal_id}", { params: { path: { proposal_id: proposalId } } });
       if (!result.response.ok) await throwForApiError(result.response, result.error);
     },
-    async listMemory(query: MemoryQuery = {}): Promise<MemoryPage> {
-      const result = await client.GET("/api/memory", { params: { query } });
+    async listMemory(query: MemoryQuery = {}, signal?: AbortSignal): Promise<MemoryPage> {
+      const result = await client.GET("/api/memory", { params: { query }, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
@@ -59,13 +59,13 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async updateMemory(memoryId: string, body: UpdateMemory, idempotencyKey: string): Promise<MemoryItem> {
-      const result = await client.PUT("/api/memory/{memory_id}", { body, params: { path: { memory_id: memoryId }, header: { "Idempotency-Key": idempotencyKey } } });
+    async updateMemory(memoryId: string, body: UpdateMemory, idempotencyKey: string, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.PUT("/api/memory/{memory_id}", { body, signal, params: { path: { memory_id: memoryId }, header: { "Idempotency-Key": idempotencyKey } } });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async deleteMemory(memoryId: string): Promise<void> {
-      const result = await client.DELETE("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } } });
+    async deleteMemory(memoryId: string, signal?: AbortSignal): Promise<void> {
+      const result = await client.DELETE("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } }, signal });
       if (!result.response.ok) await throwForApiError(result.response, result.error);
     }
   };
