@@ -182,7 +182,8 @@ describe("AC 1: Multi-Day Timeline, Day Tabs, Slot Cards & POI Metadata", () => 
     expect(screen.getByText("Thác Datanla")).toBeTruthy();
     expect(screen.getAllByText("Tham quan").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Ngoài trời").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("08:30 - 10:30")).toBeTruthy();
+    // Time window renders as a start/end rail on the left of the card.
+    expect(screen.getByLabelText("Từ 08:30 đến 10:30")).toBeTruthy();
 
     expect(screen.getAllByText(/Kiểm tra:/).length).toBeGreaterThanOrEqual(1);
   });
@@ -227,7 +228,7 @@ describe("AC 3: Transit Pills & Unverified Opening Hours", () => {
   it("renders 'Giờ mở cửa: Chưa xác minh' when opening hours are unverified", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
 
-    expect(screen.getAllByText("Chưa xác minh").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Chưa xác minh/).length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -662,7 +663,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
 
     expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
     expect(screen.queryByText("Miễn phí (0 VNĐ)")).toBeNull();
-    expect(screen.getAllByText("Chưa xác minh").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Chưa xác minh/).length).toBeGreaterThanOrEqual(1);
 
     rerender(
       <TimelineSlotCard
@@ -1053,8 +1054,8 @@ describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () =
         violations={[]}
       />
     );
-    const cardImages = cardView.UNSAFE_queryAllByType(Image);
-    expect(cardImages.some((img) => img.props.source?.uri === verifiedUrl)).toBe(true);
+    // The timeline card never renders a photo; the verified image is shown in the sheet.
+    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
 
     const sheetView = render(
       <PoiDetailSheet onClose={jest.fn()} poi={verifiedPoi} visible />

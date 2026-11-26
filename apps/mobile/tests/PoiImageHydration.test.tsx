@@ -200,15 +200,16 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
       expect(getDestinationPois).toHaveBeenCalledWith("da-lat");
     });
 
+    // Slot cards are image-free; hydrated images surface in the POI detail sheet.
+    const verifiedUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Datanla.jpg";
+    const hasVerifiedImage = () =>
+      screen.UNSAFE_queryAllByType(Image).some((img) => img.props.source?.uri === verifiedUrl);
     await waitFor(() => {
-      const images = screen.UNSAFE_queryAllByType(Image);
-      expect(
-        images.some(
-          (img) =>
-            img.props.source?.uri ===
-            "https://commons.wikimedia.org/wiki/Special:FilePath/Datanla.jpg"
-        )
-      ).toBe(true);
+      for (const detailButton of screen.getAllByRole("button", { name: /^Xem chi tiết / })) {
+        fireEvent.press(detailButton);
+        if (hasVerifiedImage()) break;
+      }
+      expect(hasVerifiedImage()).toBe(true);
     });
 
     const allImages = screen.UNSAFE_queryAllByType(Image);
@@ -242,7 +243,7 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
     expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
   });
 
-  it("falls back cleanly to category icon/tile when verified <Image> triggers onError in TimelineSlotCard and PoiDetailSheet", () => {
+  it("keeps TimelineSlotCard image-free and falls back cleanly when the PoiDetailSheet <Image> errors", () => {
     const slot: SlotContract = {
       slot_id: "slot-err-1",
       poi_id: "da-lat:poi:001",
@@ -283,6 +284,7 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
       imageLicense: "CC BY-SA 4.0"
     };
 
+    // The timeline card is image-free; the verified image lives in the detail sheet only.
     const cardView = render(
       <TimelineSlotCard
         onOpenDetail={jest.fn()}
@@ -292,8 +294,6 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
         violations={[]}
       />
     );
-    const cardImage = cardView.UNSAFE_getByType(Image);
-    fireEvent(cardImage, "error", { nativeEvent: { error: "404" } });
     expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
 
     const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
