@@ -59,11 +59,13 @@ Run from `apps/mobile/`. The backend must be running for integration tests and f
 | Component tests (Jest) | `bun run test` |
 | Integration tests (starts FastAPI locally) | `bun run test:integration` |
 | Web E2E tests (Playwright, starts Expo web) | `bun run test:e2e` |
+| Narration HTTP/PostgreSQL E2E (requires isolated test database) | `bun run test:e2e:narration` |
 | Start Expo / Android / iOS / web | `bun run start` · `bun run android` · `bun run ios` · `bun run web` |
 
 Before claiming completion run lint, typecheck, `api:check-generated` and `test`; run `test:integration` when an API call changes.
 
 **Web E2E & Worktree Notes**
+- On Windows the Bun E2E launcher selects Git Bash directly; it must not use the WSL `bash.exe` launcher. Shell scripts use LF through `.gitattributes`. Playwright detects the Windows headless cache or installed Chrome; `PW_CHROMIUM_EXECUTABLE` overrides detection.
 - Do not symlink `apps/mobile/node_modules` from another worktree: Metro resolves `expo/AppEntry.js` via symlink realpath and will bundle the wrong branch's code. Run `bun install --frozen-lockfile` inside the worktree instead.
 - Run Playwright E2E via `bun run test:e2e` (or `bun run test:e2e -- e2e/<spec>.spec.ts`), using `EXPO_WEB_PORT` (default `8092`) and `PIPELINE_SCREENSHOT_DIR` as needed; `e2e/playwright.config.ts` targets Mobile (`390x844`) and Tablet (`768x1024`) only and auto-detects cached Chromium (`PW_CHROMIUM_EXECUTABLE` overrides).
 - Check `src/api/client/errors.ts` for exact `ApiErrorKind` mappings when authoring negative UI tests, and match current screen `testID`s when mocking login/navigation in `e2e/*.spec.ts`.

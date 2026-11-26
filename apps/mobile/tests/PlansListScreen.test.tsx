@@ -120,6 +120,8 @@ function createFullApiMock(plansApi: jest.Mocked<PlansApi>): jest.Mocked<TourGui
     getItineraryRunStatus: jest.fn(),
     cancelItineraryRun: jest.fn(),
     narrate: jest.fn(),
+    startNarrationRun: jest.fn(),
+    getNarrationRun: jest.fn(),
     getProfile: plansApi.getProfile,
     updateProfile: plansApi.updateProfile,
     listAgentSessions: jest.fn(),

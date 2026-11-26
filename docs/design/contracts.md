@@ -152,5 +152,7 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 ## API thuyết minh UC-03
 
-`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mảng citation theo thứ tự các đoạn trong câu trả lời, mỗi mục giữ `chunk_id`, `doc_id`, `section`, `source_url` và `quote` đã kiểm. Xem [luồng trả lời và trạng thái](rag.md#câu-trả-lời).
+`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mobile bắt đầu lượt qua `POST /api/narration/runs` (202), đọc `NarrationRunResponse` qua `GET /api/narration/runs/{run_id}?destination_id=...`, bắt buộc JWT và owner/destination/session hợp lệ. Request hỗ trợ `language=auto|vi|en`, `preferred_language`, `poi_ids` tối đa ba, `intent=auto|knowledge|trip` và `client_turn_id` để đọc lại cùng lượt khi response POST bị mất. Đồng bộ vẫn giữ cho caller cũ.
+
+Job `running|completed|failed|cancelled` chứa stage thực tế và kết quả khi có; không chứa bản nháp model. Kết quả `needs_clarification` có lựa chọn POI/điểm đến/hành động; `generation_failed` là lỗi kỹ thuật tách khỏi thiếu bằng chứng. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Nguồn `knowledge` có URL công khai đã kiểm; `trip_context` là lịch trình đã lưu của chính user, URL null và nhãn riêng. Không cấp khả năng ghi trip/booking/memory. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).
 

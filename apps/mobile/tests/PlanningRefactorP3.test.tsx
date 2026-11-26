@@ -745,6 +745,8 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       getItineraryRunStatus: jest.fn(),
       cancelItineraryRun: jest.fn(),
       narrate: jest.fn(),
+    startNarrationRun: jest.fn(),
+    getNarrationRun: jest.fn(),
       getProfile: plansApi.getProfile,
       updateProfile: plansApi.updateProfile,
       listAgentSessions: jest.fn(),

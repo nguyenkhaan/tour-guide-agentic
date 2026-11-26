@@ -10,6 +10,13 @@ export EXPO_WEB_PORT="$PORT"
 
 cleanup() {
   if [[ -n "${SERVER_PID:-}" ]]; then
+    if [[ "${OS:-}" == "Windows_NT" ]] && command -v taskkill.exe >/dev/null 2>&1; then
+      # Git Bash PID differs from the native PID; stop only our Expo process tree.
+      native_pid="$(ps -p "$SERVER_PID" | awk 'NR == 2 {print $4}')"
+      if [[ "$native_pid" =~ ^[0-9]+$ ]]; then
+        MSYS2_ARG_CONV_EXCL='*' taskkill.exe /PID "$native_pid" /T /F >/dev/null 2>&1 || true
+      fi
+    fi
     pkill -9 -P "$SERVER_PID" 2>/dev/null || true
     kill -9 "$SERVER_PID" 2>/dev/null || true
   fi

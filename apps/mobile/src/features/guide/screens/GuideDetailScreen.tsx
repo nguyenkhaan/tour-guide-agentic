@@ -1,11 +1,11 @@
-import { BookOpenText, ExternalLink, FileText, ListTree, ScrollText, Sparkles, Volume2 } from "lucide-react-native";
+import { BookOpenText, ExternalLink, ScrollText } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { ApiErrorKind } from "../../../api/client/errors";
 import { asApiClientError } from "../../../api/client/errors";
-import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage, NarrationResponse } from "../../../api/client/tourGuideApi";
+import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
@@ -26,13 +26,6 @@ import { styles } from "./GuideDetailScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "GuideDetail">;
 type DetailState = "loading" | "ready" | "basic" | "demo" | ApiErrorKind;
-type NarrationState = "idle" | "loading" | "ready" | "unavailable" | "insufficient";
-
-const narrationSteps = [
-  { Icon: BookOpenText, label: "Tra cứu nguồn đã duyệt" },
-  { Icon: Sparkles, label: "Soạn lời thuyết minh" },
-  { Icon: ListTree, label: "Kiểm tra trích dẫn" }
-];
 
 export function GuideDetailScreen({ navigation, route }: Props) {
   const { api } = useAuth();
@@ -44,9 +37,6 @@ export function GuideDetailScreen({ navigation, route }: Props) {
   const [noDoc, setNoDoc] = useState(false);
   const [state, setState] = useState<DetailState>("loading");
   const [attempt, setAttempt] = useState(0);
-  const [mode, setMode] = useState<"short" | "detailed">("short");
-  const [narrationState, setNarrationState] = useState<NarrationState>("idle");
-  const [narration, setNarration] = useState<NarrationResponse | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -75,26 +65,8 @@ export function GuideDetailScreen({ navigation, route }: Props) {
     return () => { active = false; };
   }, [api, attempt, destinationId, docId, language]);
 
-  const changeLanguage = (next: GuideLanguage) => { setLanguage(next); setNarrationState("idle"); setNarration(null); };
+  const changeLanguage = (next: GuideLanguage) => setLanguage(next);
   const poiId = entry?.poi_id ?? catalogPoi?.poi_id ?? null;
-
-  const narrate = () => {
-    if (!entry || !poiId) { setNarrationState("insufficient"); return; }
-    setNarrationState("loading");
-    setNarration(null);
-    void api.narrate({
-      destination_id: destinationId,
-      poi_id: poiId,
-      question: language === "vi" ? `Hãy giới thiệu ${entry.title}` : `Introduce ${entry.title}`,
-      language,
-      mode
-    }).then((value) => {
-      setNarration(value);
-      setNarrationState(value.status === "provider_unavailable" ? "unavailable" : value.status === "insufficient_evidence" ? "insufficient" : "ready");
-    }).catch((error) => {
-      setNarrationState(asApiClientError(error).kind === "validation_error" ? "insufficient" : "unavailable");
-    });
-  };
 
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "guide");
   const showContent = (state === "ready" || state === "basic" || state === "demo") && entry;
@@ -113,27 +85,8 @@ export function GuideDetailScreen({ navigation, route }: Props) {
         {showContent ? <>
           <PoiDetailContent catalogPoi={catalogPoi} category={demoCategory} entry={entry} language={language} showCorpus={state !== "basic"} />
 
-          {state !== "demo" ? <View style={styles.panel}>
-            <SectionHeader Icon={Volume2} title="Thuyết minh địa điểm" />
-            <Text style={styles.hint}>Trợ lý chỉ dùng nguồn đã kiểm duyệt và sẽ báo rõ khi chưa đủ thông tin.</Text>
-            <View style={styles.modeRow}>
-              <ModeChip Icon={FileText} active={mode === "short"} label="Ngắn gọn" onPress={() => setMode("short")} />
-              <ModeChip Icon={ScrollText} active={mode === "detailed"} label="Chi tiết" onPress={() => setMode("detailed")} />
-            </View>
-            <AppButton icon={Volume2} label={narrationState === "loading" ? "Đang chuẩn bị…" : "Nghe thuyết minh"} loading={narrationState === "loading"} onPress={narrate} testID="guide-narrate-button" variant="soft" />
-            {narrationState === "loading" ? <View style={styles.steps}>{narrationSteps.map((step) => <View key={step.label} style={styles.step}><step.Icon color={tokens.color.primary} size={15} /><Text style={styles.stepText}>{step.label}</Text></View>)}</View> : null}
-            {narrationState === "unavailable" ? <StatusRow consequence="Bạn có thể thử lại sau" label="Thuyết minh tạm thời chưa khả dụng" /> : null}
-            {narrationState === "insufficient" ? <StatusRow consequence={language === "en" ? "Thử chuyển sang tiếng Việt" : "Bạn vẫn có thể đọc thông tin phía trên"} label="Chưa có nội dung đã xác minh cho ngôn ngữ này" variant="info" /> : null}
-            {narrationState === "ready" && narration ? <View style={styles.answer}>
-              <Text style={styles.answerText}>{narration.answer ?? "Câu trả lời chưa khả dụng."}</Text>
-              {narration.citations.map((citation, index) => <Pressable accessibilityRole="link" disabled={!citation.source_url} key={`${citation.chunk_id}-${index}`} onPress={() => citation.source_url && void Linking.openURL(citation.source_url)} style={styles.citation}>
-                <Text style={styles.citationIndex}>[{index + 1}]</Text>
-                <Text numberOfLines={2} style={styles.citationText}>{citation.section || "Nguồn đã trích dẫn"}</Text>
-                {citation.source_url ? <ExternalLink color={tokens.color.primary} size={14} /> : null}
-              </Pressable>)}
-            </View> : null}
-          </View> : null}
-
+          {state !== "demo" ? <AppButton label="Đặt câu hỏi về địa điểm này" variant="outline" onPress={() => navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, title: `Hỏi đáp · ${entry.title}` })} /> : null}
+          {state !== "demo" ? <AppButton icon={BookOpenText} label="Giới thiệu nhanh với trợ lý" testID="guide-narrate-button" variant="soft" onPress={() => navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, initialQuestion: language === "vi" ? `Giới thiệu ${entry.title}` : `Introduce ${entry.title}` })} /> : null}
           {sources.length ? <View style={styles.panel}>
             <SectionHeader Icon={ScrollText} title="Nguồn tham khảo" />
             {sources.map((source) => <Pressable accessibilityRole="link" key={source.source_id} onPress={() => void Linking.openURL(source.url)} style={styles.source}>
@@ -148,13 +101,6 @@ export function GuideDetailScreen({ navigation, route }: Props) {
       </View>
     </AppScreen>
   );
-}
-
-function ModeChip({ Icon, active, label, onPress }: { Icon: typeof FileText; active: boolean; label: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.mode, active && styles.modeActive]}>
-    <Icon color={active ? tokens.color.white : tokens.color.primary} size={15} />
-    <Text style={[styles.modeText, active && styles.modeTextActive]}>{label}</Text>
-  </Pressable>;
 }
 
 function hostOf(url: string): string {

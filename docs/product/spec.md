@@ -8,6 +8,8 @@ Người dùng là du khách Việt hoặc Anh đi một địa điểm được
 
 Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng dụng, có contract rõ, trace theo lần chạy, eval có đáp án và báo cáo so sánh hai lần chạy. Booking giả lập là năng lực dùng chung, không là UC-05 độc lập.
 
+UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, POI, bản đồ hoặc lịch trình. Người dùng gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh; có chọn thủ công, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Câu trả lời có nguồn đã kiểm; làm rõ khi mơ hồ; phân biệt thiếu bằng chứng với lỗi provider/generation. Ngữ cảnh lịch trình chỉ đọc, không tự sửa lịch/đặt chỗ. Hợp đồng và giới hạn tại [thiết kế RAG](../design/rag.md).
+
 ## 2. Phạm vi và ranh giới
 
 | Có trong phạm vi | Ngoài phạm vi |
@@ -77,6 +79,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Kiểm contract sinh mã | `cd apps/mobile && bun run api:check-generated` |
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
+| Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | Khởi động mobile app | `cd apps/mobile && bun run start` |
 | Quét secret | `./scripts/check-secrets.sh` |
 | Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration) |

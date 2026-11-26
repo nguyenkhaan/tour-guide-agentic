@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { DestinationPoiSummary, GuideEntrySummary, GuideLanguage, GuideListResponse } from "../../../api/client/tourGuideApi";
 import type { ApiErrorKind } from "../../../api/client/errors";
 import { AppScreen } from "../../../components/AppScreen";
+import { AppButton } from "../../../components/AppButton";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
@@ -108,6 +109,7 @@ export function GuideListScreen({ navigation }: Props) {
     <>
       <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle="Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang" title="Cẩm nang" />
       <View style={styles.container} testID="guide-list-screen">
+        <AppButton label="Hỏi đáp địa điểm" variant="soft" onPress={() => navigation.navigate("NarrationChat", { language, ...(destination === "all" ? {} : { destinationId: destination }) })} />
         <View style={styles.search}>
           <Search color={tokens.color.muted} size={20} />
           <TextInput accessibilityLabel="Tìm địa điểm" onChangeText={setQuery} placeholder="Tìm địa điểm, món ăn, trải nghiệm…" placeholderTextColor={tokens.color.muted} style={styles.searchInput} value={query} />
