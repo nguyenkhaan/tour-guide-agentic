@@ -43,36 +43,58 @@ export const styles = StyleSheet.create({
   titleEditRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: tokens.spacing.sm,
     maxWidth: "100%",
     minWidth: 0
   },
   titleEditRowMobile: {
     width: "100%"
   },
-  titleIconButton: {
-    minWidth: 44,
-    minHeight: 44,
+  // Full-size touch target (web ignores hitSlop); negative margins keep it from
+  // pushing the title row taller than the 28px visual circle inside it.
+  titleIconHit: {
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10
+    height: 44,
+    width: 44,
+    marginVertical: -8,
+    marginHorizontal: -8
+  },
+  titleIconButton: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.subtle
   },
   titleIconButtonPressed: {
     backgroundColor: tokens.color.primarySoft
   },
+  titleSaveButton: {
+    backgroundColor: tokens.color.primary
+  },
+  titleSaveButtonPressed: {
+    backgroundColor: tokens.color.primaryPressed
+  },
+  titleEditActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.spacing.xs
+  },
   titleInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    minHeight: 36,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs,
+    borderRadius: tokens.radius.sm,
     borderWidth: 1,
     borderColor: tokens.color.primary,
-    backgroundColor: tokens.color.subtle,
+    backgroundColor: tokens.color.surface,
     color: tokens.color.textStrong,
-    fontSize: 16,
-    fontWeight: "600"
+    fontSize: 18,
+    fontWeight: "800"
   },
   titleEditError: {
     color: tokens.color.danger,

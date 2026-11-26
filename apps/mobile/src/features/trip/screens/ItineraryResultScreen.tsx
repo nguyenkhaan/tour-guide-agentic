@@ -11,7 +11,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Bot, FilePen, Pencil, Plus, Save, UserPen, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Bot, Check, FilePen, Pencil, Plus, UserPen, X, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
@@ -718,6 +718,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       `Chuyến đi ${destinationNameVi}`
     : destinationNameVi;
 
+  const cancelTitleEdit = () => {
+    setIsEditingTitle(false);
+    setTitleEditError(null);
+  };
+
   const handleSaveTitle = useCallback(async () => {
     if (!tripId || isSavingTitle) return;
     const trimmed = editingTitle.trim();
@@ -1180,24 +1185,40 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               testID="itinerary-title-input"
               value={editingTitle}
             />
-            <Pressable
-              accessibilityLabel="Lưu tên kế hoạch"
-              accessibilityRole="button"
-              disabled={isSavingTitle}
-              hitSlop={6}
-              onPress={() => void handleSaveTitle()}
-              style={({ pressed }) => [
-                styles.titleIconButton,
-                pressed && styles.titleIconButtonPressed
-              ]}
-              testID="itinerary-title-save-btn"
-            >
-              {isSavingTitle ? (
-                <ActivityIndicator color={tokens.color.primary} size="small" />
-              ) : (
-                <Save color={tokens.color.primary} size={16} />
+            <View style={styles.titleEditActions}>
+              <Pressable
+                accessibilityLabel="Hủy đổi tên"
+                accessibilityRole="button"
+                disabled={isSavingTitle}
+                onPress={cancelTitleEdit}
+                style={styles.titleIconHit}
+                testID="itinerary-title-cancel-btn"
+              >
+                {({ pressed }) => (
+                  <View style={[styles.titleIconButton, pressed && styles.titleIconButtonPressed]}>
+                    <X color={tokens.color.muted} size={14} strokeWidth={2.5} />
+                  </View>
+                )}
+              </Pressable>
+              <Pressable
+                accessibilityLabel="Lưu tên kế hoạch"
+                accessibilityRole="button"
+                disabled={isSavingTitle}
+                onPress={() => void handleSaveTitle()}
+                style={styles.titleIconHit}
+                testID="itinerary-title-save-btn"
+              >
+                {({ pressed }) => (
+                  <View style={[styles.titleIconButton, styles.titleSaveButton, pressed && styles.titleSaveButtonPressed]}>
+                    {isSavingTitle ? (
+                      <ActivityIndicator color={tokens.color.white} size="small" />
+                    ) : (
+                  <Check color={tokens.color.white} size={14} strokeWidth={2.5} />
+                )}
+                </View>
               )}
-            </Pressable>
+              </Pressable>
+            </View>
           </>
         ) : (
           <>
@@ -1207,19 +1228,19 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             <Pressable
               accessibilityLabel="Đổi tên kế hoạch"
               accessibilityRole="button"
-              hitSlop={6}
               onPress={() => {
                 setIsEditingTitle(true);
                 setEditingTitle(planTitle);
                 setTitleEditError(null);
               }}
-              style={({ pressed }) => [
-                styles.titleIconButton,
-                pressed && styles.titleIconButtonPressed
-              ]}
+              style={styles.titleIconHit}
               testID="itinerary-title-edit-btn"
             >
-              <Pencil color={tokens.color.primary} size={16} />
+              {({ pressed }) => (
+                <View style={[styles.titleIconButton, pressed && styles.titleIconButtonPressed]}>
+                  <Pencil color={tokens.color.muted} size={14} />
+                </View>
+              )}
             </Pressable>
           </>
         )}

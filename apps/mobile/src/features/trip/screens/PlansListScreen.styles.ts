@@ -116,6 +116,22 @@ export const styles = StyleSheet.create({
     color: tokens.color.muted,
     fontSize: 12
   },
+  searchBar: {
+    alignItems: "center",
+    backgroundColor: tokens.color.subtle,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: tokens.spacing.sm,
+    minHeight: tokens.size.touchTarget,
+    paddingHorizontal: tokens.spacing.md
+  },
+  searchInput: {
+    color: tokens.color.text,
+    flex: 1,
+    fontSize: 15,
+    minWidth: 0,
+    paddingVertical: tokens.spacing.sm
+  },
   compactBar: {
     alignItems: "center",
     flexDirection: "row",
@@ -253,37 +269,63 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: "700",
+    lineHeight: 22,
+    // Centres the first title line on the 28px rename button.
+    marginTop: 3,
     minWidth: 0
   },
   cardTitleRow: {
-    alignItems: "center",
+    alignItems: "flex-start",
     flexDirection: "row",
-    gap: tokens.spacing.xs,
+    gap: tokens.spacing.sm,
     minWidth: 0
+  },
+  // Full-size touch target (web ignores hitSlop); negative margins keep it from
+  // pushing the title row taller than the 28px visual circle inside it.
+  titleIconHit: {
+    alignItems: "center",
+    justifyContent: "center",
+    height: tokens.size.touchTarget,
+    width: tokens.size.touchTarget,
+    marginVertical: -10,
+    marginHorizontal: -10
   },
   titleIconBtn: {
     alignItems: "center",
-    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.color.subtle,
+    borderRadius: tokens.radius.pill,
+    height: 28,
     justifyContent: "center",
-    minHeight: tokens.size.touchTarget,
-    minWidth: tokens.size.touchTarget
+    width: 28
   },
   titleIconBtnPressed: {
     backgroundColor: tokens.color.primarySoft
   },
+  titleSaveBtn: {
+    backgroundColor: tokens.color.primary
+  },
+  titleSaveBtnPressed: {
+    backgroundColor: tokens.color.primaryPressed
+  },
+  titleEditActions: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.xs,
+    minHeight: 36
+  },
   titleInput: {
-    backgroundColor: tokens.color.subtle,
+    backgroundColor: tokens.color.surface,
     borderColor: tokens.color.primary,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.sm,
     borderWidth: 1,
     color: tokens.color.text,
     flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
-    minHeight: tokens.size.touchTarget,
+    fontSize: 16,
+    fontWeight: "700",
+    minHeight: 36,
     minWidth: 0,
     paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 6
+    paddingVertical: tokens.spacing.xs
   },
   titleEditError: {
     color: tokens.color.danger,

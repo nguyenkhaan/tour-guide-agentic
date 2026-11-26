@@ -19,10 +19,11 @@ import {
   List,
   MapPin,
   Pencil,
-  Save,
+  Search,
   Sparkles,
   Trash2,
-  Wallet
+  Wallet,
+  X
 } from "lucide-react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
@@ -38,6 +39,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { toneColor } from "../../../components/IconBadge";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
+import { normalizeSearch } from "../../guide/guideCatalog";
 import { tripStatusChip } from "../models/tripStatusCopy";
 import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlansListScreen.styles";
@@ -84,6 +86,10 @@ function destinationLabel(trip: TripResponse): string {
   if (trip.destination_id === "da-lat") return "Đà Lạt";
   if (trip.destination_id === "nha-trang") return "Nha Trang";
   return trip.destination_id || "Chưa chọn điểm đến";
+}
+
+function tripDisplayTitle(trip: TripResponse): string {
+  return trip.title || `Chuyến đi ${destinationLabel(trip)}`;
 }
 
 function isDraftPlan(trip: TripResponse): boolean {
@@ -133,6 +139,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   const tripsLoadedRef = useRef(0);
   const lastLoadAtRef = useRef(0);
   const [destinationFilter, setDestinationFilter] = useState<DestinationFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
 
   const [selectionMode, setSelectionMode] = useState(false);
@@ -225,11 +232,13 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     navigation.navigate("CreateTrip");
   };
 
+  const normalizedQuery = normalizeSearch(searchQuery.trim());
   const filteredTrips = useMemo(() => {
-    const matched =
-      destinationFilter === "all"
-        ? trips
-        : trips.filter((trip) => trip.destination_id === destinationFilter);
+    const matched = trips.filter(
+      (trip) =>
+        (destinationFilter === "all" || trip.destination_id === destinationFilter) &&
+        (!normalizedQuery || normalizeSearch(tripDisplayTitle(trip)).includes(normalizedQuery))
+    );
     return [...matched].sort((a, b) => {
       const timeA = Date.parse(a.created_at);
       const timeB = Date.parse(b.created_at);
@@ -237,11 +246,14 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       const safeB = Number.isFinite(timeB) ? timeB : 0;
       return sortOrder === "newest" ? safeB - safeA : safeA - safeB;
     });
-  }, [destinationFilter, sortOrder, trips]);
+  }, [destinationFilter, normalizedQuery, sortOrder, trips]);
 
-  // Sorting oldest-first or filtering a destination over a partial list would hide trips that
-  // are not loaded yet, so keep fetching pages until the view is complete.
-  const needsMorePages = Boolean(nextCursor) && (sortOrder === "oldest" || (destinationFilter !== "all" && filteredTrips.length < PAGE_SIZE));
+  // Sorting oldest-first, filtering a destination or searching by name over a partial list
+  // would hide trips that are not loaded yet, so keep fetching pages until the view is complete.
+  const isNarrowed = destinationFilter !== "all" || Boolean(normalizedQuery);
+  const needsMorePages =
+    Boolean(nextCursor) &&
+    (sortOrder === "oldest" || (isNarrowed && filteredTrips.length < PAGE_SIZE));
   useEffect(() => {
     if (needsMorePages && !loadingMore && !loadMoreError) void loadMore();
   }, [loadMore, loadMoreError, loadingMore, needsMorePages]);
@@ -325,6 +337,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     setSelectedIds([]);
   };
 
+  const cancelTitleEdit = () => {
+    setEditingTripId(null);
+    setEditingTitle("");
+    setTitleEditError(null);
+  };
+
   const handleSaveTripTitle = useCallback(async (trip: TripResponse) => {
     if (savingTitleTripId === trip.trip_id) return;
     const trimmed = editingTitle.trim();
@@ -380,7 +398,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   const renderTripCard = ({ item: trip }: { item: TripResponse }) => {
     const draftBadge = isDraftPlan(trip);
     const budgetVnd = readTripBudgetVnd(trip.profile);
-    const displayTitle = trip.title || `Chuyến đi ${destinationLabel(trip)}`;
+    const displayTitle = tripDisplayTitle(trip);
     const isSelected = selectedIds.includes(trip.trip_id);
     const isEditingTitle = !selectionMode && editingTripId === trip.trip_id;
     const isSavingTitle = savingTitleTripId === trip.trip_id;
@@ -456,39 +474,64 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 )}
                 {!selectionMode ? (
                   isEditingTitle ? (
-                    <Pressable
-                      accessibilityLabel="Lưu tên kế hoạch"
-                      accessibilityRole="button"
-                      disabled={isSavingTitle}
-                      hitSlop={6}
-                      onPress={(event) => {
-                        event?.stopPropagation?.();
-                        void handleSaveTripTitle(trip);
-                      }}
-                      style={({ pressed }) => [styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}
-                      testID={`plan-title-save-btn-${trip.trip_id}`}
-                    >
-                      {isSavingTitle ? (
-                        <ActivityIndicator color={tokens.color.primary} size="small" />
-                      ) : (
-                        <Save color={tokens.color.primary} size={16} />
+                    <View style={styles.titleEditActions}>
+                      <Pressable
+                        accessibilityLabel="Hủy đổi tên"
+                        accessibilityRole="button"
+                        disabled={isSavingTitle}
+                        onPress={(event) => {
+                          event?.stopPropagation?.();
+                          cancelTitleEdit();
+                        }}
+                        style={styles.titleIconHit}
+                        testID={`plan-title-cancel-btn-${trip.trip_id}`}
+                      >
+                        {({ pressed }) => (
+                          <View style={[styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}>
+                            <X color={tokens.color.muted} size={14} strokeWidth={2.5} />
+                          </View>
+                        )}
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Lưu tên kế hoạch"
+                        accessibilityRole="button"
+                        disabled={isSavingTitle}
+                        onPress={(event) => {
+                          event?.stopPropagation?.();
+                          void handleSaveTripTitle(trip);
+                        }}
+                        style={styles.titleIconHit}
+                        testID={`plan-title-save-btn-${trip.trip_id}`}
+                      >
+                        {({ pressed }) => (
+                          <View style={[styles.titleIconBtn, styles.titleSaveBtn, pressed && styles.titleSaveBtnPressed]}>
+                            {isSavingTitle ? (
+                              <ActivityIndicator color={tokens.color.white} size="small" />
+                            ) : (
+                          <Check color={tokens.color.white} size={14} strokeWidth={2.5} />
+                        )}
+                        </View>
                       )}
-                    </Pressable>
+                      </Pressable>
+                    </View>
                   ) : (
                     <Pressable
                       accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`}
                       accessibilityRole="button"
-                      hitSlop={6}
                       onPress={(event) => {
                         event?.stopPropagation?.();
                         setEditingTripId(trip.trip_id);
                         setEditingTitle(displayTitle);
                         setTitleEditError(null);
                       }}
-                      style={({ pressed }) => [styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}
+                      style={styles.titleIconHit}
                       testID={`plan-title-edit-btn-${trip.trip_id}`}
                     >
-                      <Pencil color={tokens.color.primary} size={16} />
+                      {({ pressed }) => (
+                        <View style={[styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}>
+                          <Pencil color={tokens.color.muted} size={14} />
+                        </View>
+                      )}
                     </Pressable>
                   )
                 ) : null}
@@ -586,6 +629,35 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
     return (
       <>
+        <View style={styles.searchBar} testID="plans-search-bar">
+          <Search color={tokens.color.muted} size={18} />
+          <TextInput
+            accessibilityLabel="Tìm kế hoạch theo tên"
+            autoCapitalize="none"
+            autoCorrect={false}
+            clearButtonMode="never"
+            maxLength={255}
+            onChangeText={setSearchQuery}
+            placeholder="Tìm kế hoạch theo tên…"
+            placeholderTextColor={tokens.color.muted}
+            returnKeyType="search"
+            style={styles.searchInput}
+            testID="plans-search-input"
+            value={searchQuery}
+          />
+          {searchQuery ? (
+            <Pressable
+              accessibilityLabel="Xoá từ khoá"
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => setSearchQuery("")}
+              testID="plans-search-clear-btn"
+            >
+              <X color={tokens.color.muted} size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+
         <View style={styles.compactBar} testID="plans-filter-sort-bar">
           <View style={styles.filterPillGroup}>
             {DESTINATION_FILTER_OPTIONS.map((opt) => {
@@ -621,16 +693,21 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           </Pressable>
         </View>
 
-        {filteredTrips.length === 0 ? (
+        {filteredTrips.length === 0 && !needsMorePages && !loadingMore ? (
           <View style={styles.emptyCard} testID="plans-filtered-empty-state">
             <Text style={styles.emptyTitle}>Không có kế hoạch phù hợp</Text>
             <Text style={styles.emptyMessage}>
-              Chưa có kế hoạch nào cho điểm đến đang chọn.
+              {normalizedQuery
+                ? `Không tìm thấy kế hoạch nào có tên chứa “${searchQuery.trim()}”.`
+                : "Chưa có kế hoạch nào cho điểm đến đang chọn."}
             </Text>
             <AppButton
               fullWidth={false}
               label="Xem tất cả"
-              onPress={() => setDestinationFilter("all")}
+              onPress={() => {
+                setDestinationFilter("all");
+                setSearchQuery("");
+              }}
               testID="plans-filter-reset-btn"
               variant="outline"
             />
