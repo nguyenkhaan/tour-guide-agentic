@@ -815,3 +815,44 @@ describe("TourGuideApi cancellation", () => {
     expect(fetchSignal?.aborted).toBe(true);
   });
 });
+
+describe("TourGuideApi trip companion (D-27)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const ok = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { headers: { "content-type": "application/json" }, status });
+
+  it("calls the five companion routes with the right method and path", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => ok({ status: "running" }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.getTripCompanion?.("t1");
+    await api.listCompanionMessages?.("t1", { cursor: "c1", limit: 5 });
+    await api.startCompanionRun?.("t1", { content: "Tiếp theo đi đâu?", language: "auto", client_turn_id: "ct-abcdefgh" });
+    await api.getCompanionRun?.("t1", "r1");
+    await api.cancelCompanionRun?.("t1", "r1");
+
+    const requests = fetchSpy.mock.calls.map(([input]) => input as Request);
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET http://127.0.0.1:4000/api/trips/t1/companion",
+      "GET http://127.0.0.1:4000/api/trips/t1/companion/messages?cursor=c1&limit=5",
+      "POST http://127.0.0.1:4000/api/trips/t1/companion/runs",
+      "GET http://127.0.0.1:4000/api/trips/t1/companion/runs/r1",
+      "POST http://127.0.0.1:4000/api/trips/t1/companion/runs/r1/cancel"
+    ]);
+    await expect(requests[2].json()).resolves.toEqual({
+      content: "Tiếp theo đi đâu?",
+      language: "auto",
+      client_turn_id: "ct-abcdefgh"
+    });
+  });
+
+  it("maps 409 from startCompanionRun to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValueOnce(ok({ detail: "running" }, 409));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.startCompanionRun?.("t1", { content: "x", language: "vi", client_turn_id: "ct-abcdefgh" })
+    ).rejects.toMatchObject({ kind: "conflict", status: 409 });
+  });
+});

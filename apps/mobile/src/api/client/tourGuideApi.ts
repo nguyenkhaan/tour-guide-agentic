@@ -108,6 +108,13 @@ export type NarrationRunResponse = components["schemas"]["NarrationRunResponse"]
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
+export type TripCompanion = components["schemas"]["TripCompanionResponse"];
+export type CompanionRun = components["schemas"]["CompanionRunResponse"];
+export type CompanionRunRequest = components["schemas"]["CompanionRunRequest"];
+export type CompanionStep = components["schemas"]["CompanionStepResponse"];
+export type CompanionStage = CompanionStep["stage"];
+export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
+export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -160,6 +167,11 @@ export type TourGuideApi = {
   listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
   listTripAssistantMessages?: (tripId: string, agentSessionId: string, query?: ListTripAssistantMessagesQuery) => Promise<MessagePage>;
   sendTripAssistantMessage?: (tripId: string, agentSessionId: string, body: TripAssistantMessageRequest) => Promise<TripAssistantMessageResponse>;
+  getTripCompanion?: (tripId: string) => Promise<TripCompanion>;
+  listCompanionMessages?: (tripId: string, query?: ListCompanionMessagesQuery) => Promise<MessagePage>;
+  startCompanionRun?: (tripId: string, body: CompanionRunRequest) => Promise<CompanionRun>;
+  getCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
+  cancelCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -540,6 +552,42 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripAssistantMessageResponse;
+    },
+    async getTripCompanion(tripId: string): Promise<TripCompanion> {
+      const response = await client.GET("/api/trips/{trip_id}/companion", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripCompanion;
+    },
+    async listCompanionMessages(tripId: string, query?: ListCompanionMessagesQuery): Promise<MessagePage> {
+      const response = await client.GET("/api/trips/{trip_id}/companion/messages", {
+        params: { path: { trip_id: tripId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as MessagePage;
+    },
+    async startCompanionRun(tripId: string, body: CompanionRunRequest): Promise<CompanionRun> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/companion/runs", {
+        params: { path: { trip_id: tripId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
+    },
+    async getCompanionRun(tripId: string, runId: string): Promise<CompanionRun> {
+      const response = await client.GET("/api/trips/{trip_id}/companion/runs/{run_id}", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
+    },
+    async cancelCompanionRun(tripId: string, runId: string): Promise<CompanionRun> {
+      const response = await client.POST("/api/trips/{trip_id}/companion/runs/{run_id}/cancel", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
     }
   };
 }
