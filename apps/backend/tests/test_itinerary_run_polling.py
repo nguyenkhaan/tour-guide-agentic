@@ -50,7 +50,7 @@ from src.shared.itinerary_dto import (
     ValidationResult,
     ValidationSummary,
 )
-from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
@@ -66,6 +66,7 @@ def _profile_dict(route: str = "plan") -> dict[str, Any]:
             "end_date": START_DATE + timedelta(days=2),
             "travelers": {"adults": 2},
             "budget_vnd": {"total": 5_000_000 if route == "plan" else None},
+            "lodging": {"mode": "none"},
         }
     )
     return build_trip_profile(extraction)[0].model_dump(mode="json")
@@ -81,6 +82,7 @@ def _planner_profile() -> TripProfile:
         interests=["nature", "history"],
         pace="relaxed",
         transport="motorbike",
+        lodging=LodgingPreference(mode="none"),
         missing_info=[],
         route="plan",
     )
@@ -750,7 +752,10 @@ class AsyncReplanRunServiceTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )

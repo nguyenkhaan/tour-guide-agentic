@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     UI["Ứng dụng Mobile (Expo + React Native + Generated OpenAPI Client)"] --> API["FastAPI Routers (/api/*) & JWT Auth Guard"]
-    API --> DTO["Pydantic Request/Response DTOs (src/api/dtos & src/modules/*/dto)"]
+    API --> DTO["Pydantic Request/Response DTOs (src/shared & src/modules/*/*_dto.py)"]
     DTO --> SVC["Application Services (AuthService, TripService, TripProfileService, RetentionService)"]
     SVC --> WF["LangGraph Agentic Orchestration (src/agentic/workflows/)"]
     SVC --> DR["DestinationRegistry (src/services/destination_registry.py)"]
@@ -47,8 +47,8 @@ flowchart TD
 | Lớp kiến trúc | Vị trí trong mã nguồn | Trách nhiệm chính | Điều tuyệt đối không được làm |
 | --- | --- | --- | --- |
 | **Mobile UI & Generated Client** | `apps/mobile/src/` | Xin quyền vị trí theo phiên, hiển thị dữ kiện kèm nguồn/trạng thái, trình bày phương án sự cố, nhận xác nhận người dùng qua generated OpenAPI client | Tự suy diễn giá/giờ mở cửa, tự gọi bước booking cuối, hoặc kết nối trực tiếp tới Supabase, Qdrant, LLM hay API bên thứ ba |
-| **API Routers & Identity** | `apps/backend/src/api/routes/`, `src/modules/*/*_router.py` | Ánh xạ HTTP route (`/api/*`), xác thực Bearer JWT (`auth_middleware`, dependency `CurrentUser`), chuẩn hóa lỗi theo `ErrorEnvelope` (`{path, timestamp, detail}`) | Tin cậy `user_id` do client gửi trong request body/query hoặc trả trực tiếp SQLAlchemy ORM model ra HTTP |
-| **Pydantic DTOs** | `apps/backend/src/api/dtos/`, `src/modules/*/*_dto.py` | Kiểm tra kiểu và miền giá trị đầu vào/đầu ra, sinh đặc tả OpenAPI và ẩn các trường nội bộ (`user_id`, `password_hash`, `refresh_token_hash`) | Kiêm nhiệm vai trò ORM model hoặc cho phép các trường không khai báo lọt qua (`extra="forbid"` cho contract nghiêm ngặt) |
+| **API Routers & Identity** | `apps/backend/src/modules/*/*_router.py` | Ánh xạ HTTP route (`/api/*`), xác thực Bearer JWT (`auth_middleware`, dependency `CurrentUser`), chuẩn hóa lỗi theo `ErrorEnvelope` (`{path, timestamp, detail}`) | Tin cậy `user_id` do client gửi trong request body/query hoặc trả trực tiếp SQLAlchemy ORM model ra HTTP |
+| **Pydantic DTOs** | `apps/backend/src/shared/`, `src/modules/*/*_dto.py` | Kiểm tra kiểu và miền giá trị đầu vào/đầu ra, sinh đặc tả OpenAPI và ẩn các trường nội bộ (`user_id`, `password_hash`, `refresh_token_hash`) | Kiêm nhiệm vai trò ORM model hoặc cho phép các trường không khai báo lọt qua (`extra="forbid"` cho contract nghiêm ngặt) |
 | **FastAPI Application Services** | `apps/backend/src/services/`, `src/modules/*/*_service.py` | Xử lý nghiệp vụ tất định (auth/session, CRUD chuyến đi, cảnh báo, tóm tắt, kiểm tra quyền sở hữu, OCC version check, retention purge) trực tiếp qua `AsyncSession` | Đẩy các thao tác CRUD/auth thuần túy qua LLM hoặc tạo thêm lớp Repository / Domain trừu tượng dư thừa (theo D-15) |
 | **LangGraph Orchestration** | `apps/backend/src/agentic/workflows/`, `src/agentic/state/` | Điều phối đồ thị trạng thái (`StateGraph`) cho các luồng tác tử: harness (`load_skill → prepare_facts → generate_result`), intake (UC-01), điều phối `trip` (lệnh intake/plan/resume, checkpoint), planning (UC-02), narration (UC-03). Incident (UC-04) và review (UC-06) chưa triển khai: lệnh tương ứng trả `unavailable` | Thay thế kiểm tra quyền của FastAPI, bỏ qua validator bằng mã, hoặc giữ mở database transaction trong lúc chờ người dùng (human-in-the-loop) |
 | **Model Layer** | `apps/backend/src/agentic/model/` | Khởi tạo model qua `init_chat_model` theo biến môi trường (`AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, hỗ trợ `openrouter`, `openai`, `anthropic`; Gemini chỉ dùng cho embedding theo D-05) và ép kiểu đầu ra có cấu trúc (`structured_output.py`) | Hard-code tên model hoặc API key trong logic của node/workflow |

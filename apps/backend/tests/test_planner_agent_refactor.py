@@ -276,6 +276,7 @@ def _two_day_state(*, completed_slot_ids: list[str] | None = None) -> dict[str, 
     profile = _profile()
     profile["start_date"] = "2026-12-01"
     profile["end_date"] = "2026-12-02"
+    profile["lodging"] = {"mode": "none"}
     return {
         "profile": profile,
         "itinerary_confirmation": "confirmed",
@@ -1462,7 +1463,10 @@ class ScopedReplanTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )

@@ -79,6 +79,8 @@ export type ReplanItineraryRequest = Omit<
   components["schemas"]["ReplanItineraryRequest"],
   "preferences"
 > & { preferences?: ReplanPreference[] };
+export type LodgingMode = NonNullable<components["schemas"]["ReplanItineraryRequest"]["lodging_mode"]>;
+export type SlotRole = NonNullable<components["schemas"]["SlotDTO"]["slot_role"]>;
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
 export type ValidationSummary = components["schemas"]["ValidationSummary"];

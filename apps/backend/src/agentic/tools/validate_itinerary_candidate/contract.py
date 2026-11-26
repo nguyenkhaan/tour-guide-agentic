@@ -3,10 +3,17 @@ from datetime import time
 from pydantic import Field
 
 from src.agentic.tools.shared.contract import ToolPayload
-from src.shared.itinerary_dto import TravelMode, ValidationStatus, ValidationSummary, Violation
+from src.shared.itinerary_dto import (
+    SlotRole,
+    TravelMode,
+    ValidationStatus,
+    ValidationSummary,
+    Violation,
+)
 
 
 class CandidateStopInput(ToolPayload):
+    slot_role: SlotRole | None = None
     slot_id: str | None = Field(default=None, min_length=1, max_length=100)
     poi_id: str = Field(min_length=1, max_length=120)
     start_time: time

@@ -24,6 +24,7 @@ from src.agentic.tools.get_weather_forecast.contract import (
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.contract import PoiSummary, SearchPoiOutput
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.workflows.intake.nodes.validate_profile import validate_selected_poi_ids
 from src.agentic.workflows.planning.contract import WeatherStatus
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
 from src.services.destination_registry import DestinationRegistry
@@ -51,14 +52,23 @@ def create_gather_facts_node(
     destinations: DestinationRegistry | None = None,
 ):
     async def gather_facts(state: PlanningState) -> dict[str, object]:
+        try:
+            validate_selected_poi_ids(state["profile"], destinations or DestinationRegistry())
+        except ValueError:
+            raise ToolError("invalid_data", "planner") from None
         policy = planning_memory_policy.get()
         if state.get("facts_reused"):
             policy = policy or PlannerMemoryPolicy(state["profile"], state.get("user_preferences"))
+            reused_lodging = state["profile"].lodging
+            reused_accommodation = reused_lodging.accommodation_poi_id if reused_lodging else None
             return {
                 "profile": policy.effective_profile,
                 "candidates": policy.rank_candidates(
                     state.get("candidates") or (),
-                    must_include=tuple(state.get("must_include_poi_ids") or ()),
+                    must_include=(
+                        *(state.get("must_include_poi_ids") or ()),
+                        *((reused_accommodation,) if reused_accommodation else ()),
+                    ),
                 ),
                 "opening_hours_by_poi": state.get("opening_hours_by_poi") or {},
                 "weather": state.get("weather") or {},
@@ -78,7 +88,10 @@ def create_gather_facts_node(
         initial_prefs: UserPreferenceSnapshot | None = (
             policy.snapshot if policy is not None else state.get("user_preferences")
         )
+        accommodation_id = profile.lodging.accommodation_poi_id if profile.lodging else None
         preferred_poi_ids = tuple(profile.preferred_poi_ids or ())
+        if accommodation_id:
+            preferred_poi_ids = (accommodation_id, *preferred_poi_ids)
         must_include = tuple(state.get("must_include_poi_ids") or ())
         must_exclude = set(state.get("must_exclude_poi_ids") or ())
 
@@ -263,7 +276,12 @@ def create_gather_facts_node(
             updated_candidates = list(
                 candidate_policy.rank_candidates(
                     tuple(updated_candidates),
-                    must_include=must_include,
+                    # The selected accommodation keeps top priority and is never
+                    # deprioritised by visited/disliked memory.
+                    must_include=(
+                        *must_include,
+                        *((accommodation_id,) if accommodation_id else ()),
+                    ),
                 )
             )
 

@@ -12,6 +12,7 @@ import { tokens } from "../../../theme/tokens";
 import { useTripDraft } from "../TripDraftContext";
 import { TRANSPORT_OPTIONS } from "../tripRequest";
 import { styles } from "./TripProfileSummaryScreen.styles";
+import { lookupCatalogPoi } from "../data/poiCatalog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
@@ -28,6 +29,10 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error } = useTripDraft();
   const trip = draft.trip;
   const profile = trip?.profile;
+  const accommodationId = profile?.lodging?.accommodation_poi_id;
+  const accommodationLabel = accommodationId
+    ? lookupCatalogPoi(profile?.destination_id ?? "", accommodationId)?.name_vi ?? accommodationId
+    : "Chỗ nghỉ đã chọn từ danh mục";
   const ready = trip?.status === "ready_for_plan" && !dirty && !error && !draft.additionalAnswer.trim() && draft.selectedSuggestionIds.length === 0;
   const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
   const unsupported = trip?.status === "unsupported";
@@ -58,6 +63,7 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           <ProfileRow Icon={Wallet} label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
           <ProfileRow Icon={Gauge} label="Nhịp độ" value={profile?.pace ? paceLabels[profile.pace] : UNVERIFIED} />
           <ProfileRow Icon={CarFront} label="Phương tiện" value={transport} />
+          {profile?.lodging ? <ProfileRow Icon={MapPin} label="Chỗ nghỉ" value={profile.lodging.mode === "none" ? "Không cần lưu trú" : profile.lodging.mode === "auto" ? "Để AI gợi ý chỗ nghỉ phù hợp" : accommodationLabel} /> : null}
           <ProfileRow Icon={Heart} label="Sở thích" value={profile?.interests?.length ? profile.interests.map((item) => interestLabels[item] ?? item).join(", ") : "Chưa cung cấp"} />
           <ProfileRow Icon={ListChecks} label="Ràng buộc" value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"} />
         </View>

@@ -64,7 +64,25 @@ Mọi lỗi HTTP trả cùng một cấu trúc:
 
 Mỗi kiểu trong bảng là một payload DTO, không phải domain model. Tên class thể hiện hướng dữ liệu, ví dụ `CreateTripRequest`, `TripProfileResponse`, `ItineraryResponse`, `MemoryItemResponse`; structured output nội bộ cũng dùng Pydantic DTO. Request/response không có `user_id`: FastAPI lấy owner từ JWT rồi chỉ gắn vào database model khi truy vấn hoặc lưu dữ liệu.
 
+## Lodging contract
+
+`TripProfileInput.lodging` and `TripProfile.lodging` optionally carry `LodgingPreference(mode, accommodation_poi_id, drop_off_or_checkin_before_sightseeing)`.
+Modes are `none`, `auto`, and `selected`; `selected` requires an accommodation POI belonging to the current destination catalog.
+Missing lodging defaults to `auto` for multi-day deterministic planning and `none` for one-day trips.
+Async creation first persists one catalog-backed `accommodation` clarification for multi-day profiles with no lodging selection and returns `needs_clarification` with the new `trip_version`.
+Clarification answers are resolved without a model call, preserve `route=plan`, and reject stale or unknown values with HTTP 409.
+
+`SlotDTO.slot_role`, manual `add_slot`/`update_slot.slot_role`, candidate validation stops, and `PlannerDraftStop.role` share `activity`, `meal`, `lodging_checkin`, `lodging_luggage_dropoff`, `lodging_departure`, `lodging_return`, and `lodging_checkout`.
+Lodging logistics do not count toward activity-hour pace limits.
+The validator enforces one accommodation, arrival before sightseeing when enabled, overnight returns, later-day departures, final check-out, and no return after check-out.
+Missing verified hours and luggage storage remain explicit warnings; unavailable routing remains `null` with `travel_status=unverified`.
+
+Replan requests optionally carry `lodging_mode`, `accommodation_poi_id`, and `drop_off_or_checkin_before_sightseeing`.
+The server locks the existing accommodation unless explicitly overridden and persists approved changes with the itinerary through OCC.
+Invalid catalog selections fail with HTTP 422 before model calls; conflicts with completed slots or untouched days fail with HTTP 409 without mutating saved state.
+
 ## Database model và session
+
 
 | Database model | Bảng | Phần dữ liệu lưu |
 | --- | --- | --- |

@@ -47,7 +47,13 @@ from src.shared.itinerary_dto import (
 from src.shared.itinerary_dto import (
     Violation as ExportedViolation,
 )
-from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripPace, TripProfile
+from src.shared.trip_profile_dto import (
+    BudgetVnd,
+    LodgingPreference,
+    Travelers,
+    TripPace,
+    TripProfile,
+)
 
 TZ_VN = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -69,6 +75,7 @@ def _make_profile(
         budget_vnd=BudgetVnd(total=budget_total, includes=["stay", "food", "tickets"]),
         interests=["nature", "food"],
         pace=pace,
+        lodging=LodgingPreference(mode="none"),
         language="vi",
         hard_constraints=[],
         missing_info=[],

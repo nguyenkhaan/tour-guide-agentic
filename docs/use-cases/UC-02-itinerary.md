@@ -42,6 +42,15 @@
 
 ## 3. Điều kiện chấp nhận (Acceptance Criteria)
 
+Lưu trú dùng `TripProfile.lodging` với ba chế độ `none`, `auto`, `selected`, chỉ chọn cơ sở từ danh mục của điểm đến hiện tại.
+Chuyến nhiều ngày chưa chọn chỗ nghỉ được hỏi xác nhận bằng câu hỏi `accommodation` trước khi chạy planner bất đồng bộ; câu trả lời được xử lý tất định và đồng bộ `trip_version`.
+Khi chưa có lựa chọn, planner đồng bộ và validator mặc định `auto` cho chuyến nhiều ngày, `none` cho chuyến một ngày.
+Các slot lưu trú có `slot_role` cho nhận phòng, gửi hành lý, xuất phát, về chỗ nghỉ và trả phòng; thời lượng này không cộng vào giới hạn giờ hoạt động D-07.
+Validator yêu cầu cùng một chỗ nghỉ, đến trước tham quan ngày đầu khi được chọn, về cuối mỗi ngày nghỉ đêm, xuất phát đầu ngày tiếp theo và trả phòng ngày cuối mà không quay về sau đó.
+Giờ nhận/trả phòng và dịch vụ gửi hành lý chưa xác minh được hiển thị thành cảnh báo, không cam kết thay cơ sở lưu trú.
+Replan giữ chỗ nghỉ đã chọn và các slot hoàn tất/ngày không chỉnh; thay chỗ nghỉ xung đột trả HTTP 409, chọn sai danh mục trả HTTP 422, còn chỉnh tay không hợp lệ giữ nguyên phiên bản và trả `applied=False`.
+
+
 - **≥85%** lịch trình trên bộ eval vượt qua toàn bộ quy tắc validator trong tối đa **4 vòng**.
 - **0 giá vé hoặc giờ mở cửa bịa đặt** khi đối chiếu với kết quả từ tool (`pois.yaml`); mọi trường thiếu đều mang nhãn `unverified`.
 - Mọi công cụ mạng có schema chặt chẽ, timeout `10 giây` và tối đa `1 lần retry`; cơ chế fallback sang cache/unavailable được chứng minh bằng fault injection (`/mock/weather/forecast`).

@@ -141,10 +141,10 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
     const getRunStatus = tripApi.getItineraryRunStatus;
     const canStartRun = isReplan
-      ? Boolean(tripApi.startReplanRun && replanRequest && getRunStatus)
-      : Boolean(tripApi.startItineraryRun && trip && getRunStatus);
+      ? Boolean(tripApi.startReplanRun && replanRequest)
+      : Boolean(tripApi.startItineraryRun && trip);
 
-    if (canStartRun && getRunStatus) {
+    if (canStartRun) {
       try {
         let currentRun = isReplan
           ? await tripApi.startReplanRun!(activeTripId, replanRequest!)
@@ -154,6 +154,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         setRunStatus(currentRun);
 
         while (currentRun.status === "running") {
+          if (!getRunStatus) throw new Error("Itinerary run polling is unavailable");
           await sleepPollInterval();
           if (!mounted.current || cancelled.current) return;
           currentRun = await getRunStatus(activeTripId, currentRun.run_id);
@@ -168,6 +169,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             trip: trip
               ? {
                   ...trip,
+                  version: currentRun.trip_version ?? trip.version,
                   status: "clarifying",
                   profile: { ...trip.profile, route: "ask_user" },
                   clarification_questions: questions

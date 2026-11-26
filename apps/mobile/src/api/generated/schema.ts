@@ -1207,6 +1207,8 @@ export interface components {
             poi_id: string;
             /** Slot Id */
             slot_id?: string | null;
+            /** Slot Role */
+            slot_role?: ("activity" | "meal" | "lodging_checkin" | "lodging_luggage_dropoff" | "lodging_departure" | "lodging_return" | "lodging_checkout") | null;
             /**
              * Start Time
              * Format: time
@@ -2383,6 +2385,8 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+            /** Trip Version */
+            trip_version?: number | null;
             /**
              * Updated At
              * Format: date-time
@@ -2419,6 +2423,22 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** LodgingPreference */
+        LodgingPreference: {
+            /** Accommodation Poi Id */
+            accommodation_poi_id?: string | null;
+            /**
+             * Drop Off Or Checkin Before Sightseeing
+             * @default true
+             */
+            drop_off_or_checkin_before_sightseeing: boolean;
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "none" | "auto" | "selected";
         };
         /** LoginRequest */
         LoginRequest: {
@@ -3059,10 +3079,16 @@ export interface components {
         };
         /** ReplanItineraryRequest */
         ReplanItineraryRequest: {
+            /** Accommodation Poi Id */
+            accommodation_poi_id?: string | null;
+            /** Drop Off Or Checkin Before Sightseeing */
+            drop_off_or_checkin_before_sightseeing?: boolean | null;
             /** Expected Version */
             expected_version: number;
             /** Instruction */
             instruction?: string | null;
+            /** Lodging Mode */
+            lodging_mode?: ("none" | "auto" | "selected") | null;
             /** Must Exclude Poi Ids */
             must_exclude_poi_ids?: string[];
             /** Must Include Poi Ids */
@@ -3270,6 +3296,8 @@ export interface components {
             price_status: "verified" | "unverified";
             /** Slot Id */
             slot_id: string;
+            /** Slot Role */
+            slot_role?: ("activity" | "meal" | "lodging_checkin" | "lodging_luggage_dropoff" | "lodging_departure" | "lodging_return" | "lodging_checkout") | null;
             /**
              * Start Time
              * Format: time
@@ -3468,6 +3496,7 @@ export interface components {
              * @enum {string}
              */
             language: "vi" | "en";
+            lodging?: components["schemas"]["LodgingPreference"] | null;
             /** Missing Info */
             missing_info?: string[];
             /** Pace */
@@ -3496,6 +3525,7 @@ export interface components {
             end_date?: string | null;
             /** Interests */
             interests?: ("history" | "food" | "nature" | "craft" | "nightlife" | "beach" | "photography" | "cafe" | "wellness" | "family")[];
+            lodging?: components["schemas"]["LodgingPreference"] | null;
             /** Pace */
             pace?: ("relaxed" | "moderate" | "packed") | null;
             /** Selected Poi Ids */
@@ -3749,6 +3779,8 @@ export interface components {
             poi_id?: string | null;
             /** Slot Id */
             slot_id: string;
+            /** Slot Role */
+            slot_role?: ("activity" | "meal" | "lodging_checkin" | "lodging_luggage_dropoff" | "lodging_departure" | "lodging_return" | "lodging_checkout") | null;
             /** Start Time */
             start_time?: string | null;
         };

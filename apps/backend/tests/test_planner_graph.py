@@ -31,7 +31,7 @@ from src.agentic.workflows.planning.contract import (
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.services.destination_registry import DestinationRegistry
-from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_profile_dto import TripProfile
 
 START = date(2026, 12, 20)
 
@@ -64,17 +64,20 @@ def _overlapping_day() -> list[PlannerDraftStop]:
 
 
 def _profile(*, children: list[int] | None = None, start: date = START) -> TripProfile:
-    return TripProfile(
-        destination_id="da-lat",
-        start_date=start,
-        end_date=start + timedelta(days=2),
-        travelers=Travelers(adults=2, children=children or []),
-        budget_vnd=BudgetVnd(total=5_000_000),
-        interests=["nature", "history"],
-        pace="relaxed",
-        transport="motorbike",
-        missing_info=[],
-        route="plan",
+    return TripProfile.model_validate(
+        {
+            "destination_id": "da-lat",
+            "start_date": start,
+            "end_date": start + timedelta(days=2),
+            "travelers": {"adults": 2, "children": children or []},
+            "budget_vnd": {"total": 5_000_000},
+            "interests": ["nature", "history"],
+            "pace": "relaxed",
+            "transport": "motorbike",
+            "lodging": {"mode": "none"},
+            "missing_info": [],
+            "route": "plan",
+        }
     )
 
 
@@ -191,9 +194,9 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.planner_rounds, 1)
         self.assertEqual(len(result.itinerary.days), 3)
         first = result.itinerary.days[0].slots[0]
-        self.assertEqual(first.opening_hours, "Mo-Su 07:30-17:00")
+        self.assertEqual(first.opening_hours, "Mo-Su 07:30-16:30")
         self.assertEqual(first.poi_name, "Thác Datanla")
-        self.assertEqual(first.cost_vnd, 240_000)
+        self.assertEqual(first.cost_vnd, 160_000)
         self.assertEqual(result.itinerary.days[1].date, START + timedelta(days=1))
         second = result.itinerary.days[0].slots[1]
         self.assertEqual((second.travel_minutes_from_prev, second.travel_mode), (15, "driving-car"))
@@ -351,13 +354,19 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.itinerary.days), 3)
 
     async def test_children_make_cost_unverified(self) -> None:
-        agent, _, _ = _agent([_draft(*[_valid_day()] * 3)])
+        height_tiered_day = [
+            _stop("da-lat:poi:001", (8, 30), (10, 0)),
+            _stop("da-lat:poi:007", (10, 30), (12, 0)),
+        ]
+        agent, _, _ = _agent([_draft(height_tiered_day, _valid_day(), _valid_day())])
 
         result = await agent.plan(_profile(children=[6]), trip_id=uuid4())
 
-        slots = [slot for day in result.itinerary.days for slot in day.slots]
-        self.assertTrue(all(slot.cost_vnd is None for slot in slots))
-        self.assertTrue(all(slot.price_status == "unverified" for slot in slots))
+        day1_slots = result.itinerary.days[0].slots
+        self.assertEqual(day1_slots[0].cost_vnd, 210_000)
+        self.assertEqual(day1_slots[0].price_status, "verified")
+        self.assertIsNone(day1_slots[1].cost_vnd)
+        self.assertEqual(day1_slots[1].price_status, "unverified")
 
     async def test_model_never_receives_coordinates(self) -> None:
         agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])

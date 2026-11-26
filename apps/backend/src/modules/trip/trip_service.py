@@ -456,6 +456,8 @@ class TripService:
                         time_updates["end_time"] = body.end_time
                     if "note" in body.model_fields_set:
                         time_updates["note"] = body.note
+                    if "slot_role" in body.model_fields_set:
+                        time_updates["slot_role"] = body.slot_role
                     if time_updates:
                         updated_slot = updated_slot.model_copy(update=time_updates)
                     slots[slot_index] = updated_slot
@@ -479,6 +481,7 @@ class TripService:
                         new_slot_id = f"d{body.day_number}-s{counter}"
                     new_slot = SlotDTO(
                         slot_id=new_slot_id,
+                        slot_role=body.slot_role,
                         poi_id=poi.poi_id,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,

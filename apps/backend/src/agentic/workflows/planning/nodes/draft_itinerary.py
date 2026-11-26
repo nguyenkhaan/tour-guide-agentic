@@ -38,7 +38,15 @@ SYSTEM_PROMPT = (
     "Candidates are ordered by server-side preference relevance. Prefer earlier candidates when "
     "equally feasible. Respect max_activity_minutes_per_day and max_walking_distance_m_per_day; "
     "unknown walking distances remain unverified. "
-    "When accommodation candidates (`category: 'accommodation'`) are available in `candidates`, "
+    "Set each stop's role to activity, meal, lodging_checkin, lodging_luggage_dropoff, "
+    "lodging_departure, lodging_return, or lodging_checkout. Follow trip.lodging: none opts out; "
+    "auto requires one accommodation; selected requires exactly accommodation_poi_id. "
+    "For active lodging, day one requires check-in or luggage drop-off before sightseeing when "
+    "drop_off_or_checkin_before_sightseeing is true. Every overnight day must end with lodging_return "
+    "or lodging_checkin, and each later day must start with lodging_departure or lodging_checkout. "
+    "The final day requires lodging_checkout and no later hotel departure or return. "
+    "Unverified hours or luggage storage are never guarantees. "
+    "When lodging is active and accommodation candidates are available in `candidates`, "
     "select one consistent primary accommodation for the trip: schedule Day 1 arrival check-in "
     "(respecting `check_in_time` / `reception_hours`, or luggage drop-off and brief rest before "
     "afternoon sightseeing), route daily sightseeing departing from and returning to that "
@@ -116,6 +124,12 @@ def build_planner_input(state: PlanningState) -> str:
         "transport": profile.transport,
         "hard_constraints": profile.hard_constraints,
         "language": profile.language,
+        "lodging": profile.lodging.model_dump(mode="json")
+        if profile.lodging
+        else {
+            "mode": "auto" if len(trip_dates(state)) >= 2 else "none",
+            "drop_off_or_checkin_before_sightseeing": True,
+        },
     }
     if profile.pace is not None:
         trip_section["max_activity_minutes_per_day"] = PACE_MAX_ACTIVITY_MINUTES[profile.pace]
@@ -173,6 +187,7 @@ def build_planner_input(state: PlanningState) -> str:
                         "poi_id": slot.poi_id,
                         "start_time": slot.start_time.strftime("%H:%M"),
                         "end_time": slot.end_time.strftime("%H:%M"),
+                        "slot_role": slot.slot_role,
                     }
                     for slot in slots
                 ],
