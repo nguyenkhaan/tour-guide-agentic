@@ -2,7 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import type { MemoryItem } from "../src/api/client/memoryApi";
-import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
+import { createTourGuideApi, type AuthApi, type AuthTokens } from "../src/api/client/tourGuideApi";
 import { AppButton } from "../src/components/AppButton";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
 import { MemoryListScreen } from "../src/features/profile/screens/MemoryListScreen";
@@ -46,6 +46,7 @@ function App() {
 
 async function mount() {
   const authApi: AuthApi = {
+    ...createTourGuideApi(),
     getSession: jest.fn(), register: jest.fn(), login: jest.fn().mockResolvedValue(authTokens),
     refresh: jest.fn(), logout: jest.fn()
   };
@@ -66,6 +67,124 @@ async function editPace() {
 afterEach(() => {
   jest.restoreAllMocks();
   jest.mocked(useIsFocused).mockReturnValue(true);
+});
+
+async function openCreate(kind: string) {
+  fireEvent.press(await screen.findByRole("button", { name: "Thêm sở thích" }));
+  const form = within(screen.getByTestId("memory-create-form"));
+  fireEvent.press(form.getByRole("button", { name: kind }));
+  return form;
+}
+
+it("creates a typed memory, retries the same payload with the same key and displays backend data", async () => {
+  const created: MemoryItem = { ...item, kind: "food_preference", value: { preference: "like", cuisine_or_dish: "Ăn chay" } };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([]))
+    .mockResolvedValueOnce(json({ detail: "Not available" }, 503)).mockResolvedValueOnce(json(created, 201));
+  await mount();
+  const form = await openCreate("Ăn uống");
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).toBeDisabled();
+  fireEvent.changeText(form.getByLabelText("Món ăn hoặc loại ẩm thực"), "  Ăn chay  ");
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await form.findByText("Không thể kết nối máy chủ. Hãy thử lại.")).toBeTruthy();
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByText("Thích Ăn chay")).toBeTruthy();
+  const first = fetchSpy.mock.calls[1][0] as Request;
+  const retry = fetchSpy.mock.calls[2][0] as Request;
+  expect(first.method).toBe("POST");
+  expect(new URL(first.url).pathname).toBe("/api/memory");
+  expect(first.headers.get("Authorization")).toBe("Bearer synthetic-memory-access");
+  expect(first.headers.get("Idempotency-Key")).toMatch(/^memory-create-/);
+  expect(retry.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
+  await expect(retry.json()).resolves.toEqual({
+    kind: "food_preference", scope: "global", destination_id: null, sensitivity: "normal",
+    value: { preference: "like", cuisine_or_dish: "Ăn chay", note: null },
+    source: "Người dùng tự thêm trong Hồ sơ.", consent_to_sensitive_storage: false
+  });
+});
+
+it("requires separate consent before creating a sensitive memory", async () => {
+  const created: MemoryItem = { ...item, kind: "dietary_allergy", sensitivity: "sensitive", consent_at: item.updated_at,
+    value: { item: "Đậu phộng", label_vi: "Đậu phộng" } };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([])).mockResolvedValueOnce(json(created, 201));
+  await mount();
+  const form = await openCreate("Dị ứng");
+  expect(form.queryByRole("button", { name: "Thông thường" })).toBeNull();
+  fireEvent.changeText(form.getByLabelText("Tác nhân dị ứng"), "Đậu phộng");
+  fireEvent.changeText(form.getByLabelText("Tên hiển thị"), "Đậu phộng");
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(within(screen.getByTestId("memory-create-consent")).getByText("Không lưu"));
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(within(screen.getByTestId("memory-create-consent")).getByText("Đồng ý lưu"));
+  expect(await screen.findByText("Dị ứng: Đậu phộng")).toBeTruthy();
+  await expect((fetchSpy.mock.calls[1][0] as Request).json()).resolves.toMatchObject({
+    kind: "dietary_allergy", sensitivity: "sensitive", consent_to_sensitive_storage: true
+  });
+});
+
+it("takes visited POIs from the selected catalog and clears the POI when destination changes", async () => {
+  const created: MemoryItem = { ...item, kind: "visited_poi", scope: "destination", destination_id: "nha-trang",
+    value: { poi_id: "nha-trang:poi:001", visited_date: "2026-01-01" } };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([]))
+    .mockResolvedValueOnce(json({ items: [
+      { destination_id: "da-lat", name_vi: "Đà Lạt" }, { destination_id: "nha-trang", name_vi: "Nha Trang" }
+    ] }))
+    .mockResolvedValueOnce(json({ destination_id: "da-lat", items: [
+      { destination_id: "da-lat", poi_id: "da-lat:poi:001", name_vi: "Điểm Đà Lạt", name_en: "Da Lat POI" },
+      { destination_id: "nha-trang", poi_id: "nha-trang:poi:002", name_vi: "Sai điểm đến", name_en: "Wrong POI" }
+    ] }))
+    .mockResolvedValueOnce(json({ destination_id: "nha-trang", items: [
+      { destination_id: "nha-trang", poi_id: "nha-trang:poi:001", name_vi: "Điểm Nha Trang", name_en: "Nha Trang POI" }
+    ] }))
+    .mockResolvedValueOnce(json(created, 201));
+  await mount();
+  const form = await openCreate("Địa điểm đã ghé");
+  expect(form.queryByRole("button", { name: "Mọi chuyến đi" })).toBeNull();
+  fireEvent.press(await form.findByRole("button", { name: "Đà Lạt" }));
+  fireEvent.press(await form.findByRole("button", { name: "Điểm Đà Lạt" }));
+  expect(form.queryByText("Sai điểm đến")).toBeNull();
+  fireEvent.changeText(form.getByLabelText("Ngày đã ghé (YYYY-MM-DD)"), "2026-01-01");
+  fireEvent.press(form.getByRole("button", { name: "Nha Trang" }));
+  const newPoi = await form.findByRole("button", { name: "Điểm Nha Trang" });
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).toBeDisabled();
+  fireEvent.press(newPoi);
+  fireEvent.changeText(form.getByLabelText("Ngày đã ghé (YYYY-MM-DD)"), "2099-01-01");
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).toBeDisabled();
+  fireEvent.changeText(form.getByLabelText("Ngày đã ghé (YYYY-MM-DD)"), "2026-01-01");
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByText("Đã ghé địa điểm · 01/01/2026")).toBeTruthy();
+  expect(new URL((fetchSpy.mock.calls[2][0] as Request).url).pathname).toBe("/api/destinations/da-lat/pois");
+  expect(new URL((fetchSpy.mock.calls[3][0] as Request).url).pathname).toBe("/api/destinations/nha-trang/pois");
+  await expect((fetchSpy.mock.calls[4][0] as Request).json()).resolves.toMatchObject({
+    kind: "visited_poi", scope: "destination", destination_id: "nha-trang",
+    value: { poi_id: "nha-trang:poi:001", visited_date: "2026-01-01" }
+  });
+});
+
+it("refreshes the list and offers editing the existing item after a create conflict", async () => {
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(json({ detail: "Raw conflict" }, 409)).mockResolvedValueOnce(page([item]));
+  await mount();
+  const form = await openCreate("Nhịp độ");
+  fireEvent.press(form.getByRole("button", { name: "Dày lịch" }));
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByText(/Sở thích mới mâu thuẫn/)).toBeTruthy();
+  fireEvent.press(await screen.findByText("Nhịp độ: Thư thả"));
+  expect(screen.getByRole("button", { name: "Sửa" })).toBeEnabled();
+  expect(screen.queryByText("Raw conflict")).toBeNull();
+  expect(fetchSpy.mock.calls.map(([request]) => (request as Request).method)).toEqual(["GET", "POST", "GET"]);
+});
+
+it("renders a single row if the create API returns an existing identical memory", async () => {
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(json(item, 201));
+  await mount();
+  const form = await openCreate("Nhịp độ");
+  fireEvent.press(form.getByRole("button", { name: "Thư thả" }));
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByText("Đã lưu sở thích.")).toBeTruthy();
+  expect(screen.getAllByTestId("memory-" + item.memory_id)).toHaveLength(1);
+  expect(fetchSpy).toHaveBeenCalledTimes(2);
 });
 
 it("loads and paginates authenticated memories with scope, sensitivity and expiry", async () => {

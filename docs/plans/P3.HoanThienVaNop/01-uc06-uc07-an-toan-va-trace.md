@@ -91,6 +91,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 ## PS3.1.5 — Frontend: tích hợp memory/privacy UC-07 với API thật
 
 - [x] Nối màn hình xem/sửa/xóa memory với API xác thực, hiển thị phạm vi, độ nhạy cảm và hạn lưu từ backend.
+- [x] PS3.1.5-02: Tạo memory trực tiếp từ Hồ sơ, chọn loại/phạm vi, xin đồng thuận cho mục nhạy cảm và xử lý mục mâu thuẫn.
 - [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
 - [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
 - [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.

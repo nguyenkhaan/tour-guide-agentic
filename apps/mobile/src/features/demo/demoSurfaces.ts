@@ -25,7 +25,7 @@ export const demoSurfaces: readonly DemoSurface[] = [
   { id: 16, title: "Tóm tắt trace của hệ thống", surface: "TraceSummary", source: "demo", route: "Hồ sơ > Tiến trình xử lý", statusCopy: DEMO_UNAVAILABLE_COPY },
   { id: 17, title: "Danh sách sở thích đã ghi nhớ", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
   { id: 18, title: "Chi tiết phạm vi và hạn dùng memory", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ > Chi tiết", statusCopy: "Đã kết nối API" },
-  { id: 19, title: "Sửa, xóa memory", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
+  { id: 19, title: "Thêm, sửa, xóa memory", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
   { id: 20, title: "Đồng thuận lưu thông tin nhạy cảm", surface: "PrivacyCenter", source: "demo", route: "Hồ sơ > Quyền riêng tư & dữ liệu", statusCopy: DEMO_UNAVAILABLE_COPY },
   { id: 21, title: "Sở thích áp dụng cho chuyến mới", surface: "MemoryList", source: "hidden", route: "Kế hoạch > Lịch trình", statusCopy: "Đang kiểm chứng tích hợp" },
   { id: 22, title: "Quyền riêng tư và quản lý dữ liệu", surface: "PrivacyCenter", source: "demo", route: "Hồ sơ > Quyền riêng tư & dữ liệu", statusCopy: DEMO_UNAVAILABLE_COPY },

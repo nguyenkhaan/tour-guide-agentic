@@ -54,8 +54,8 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async createMemory(body: CreateMemory, idempotencyKey: string): Promise<MemoryItem> {
-      const result = await client.POST("/api/memory", { body, params: { header: { "Idempotency-Key": idempotencyKey } } });
+    async createMemory(body: CreateMemory, idempotencyKey: string, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.POST("/api/memory", { body, signal, params: { header: { "Idempotency-Key": idempotencyKey } } });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },

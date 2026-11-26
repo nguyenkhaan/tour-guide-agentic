@@ -53,7 +53,7 @@ type Props = { kind: MemoryItem["kind"]; value: Value; disabled: boolean; onChan
 export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
   if ("preferred_pace" in value) {
     return <>
-      <Choices label="Nhịp độ" labels={paceLabels} selected={value.preferred_pace} disabled={disabled}
+      <MemoryChoices label="Nhịp độ" labels={paceLabels} selected={value.preferred_pace} disabled={disabled}
         onSelect={(preferred_pace) => onChange({ ...value, preferred_pace })} />
       <WalkingLimit value={value.max_walking_km_per_day} disabled={disabled}
         onChange={(max_walking_km_per_day) => onChange({ ...value, max_walking_km_per_day })} />
@@ -61,7 +61,7 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
   }
   if ("cuisine_or_dish" in value) {
     return <>
-      <Choices label="Sở thích ăn uống" labels={foodLabels} selected={value.preference} disabled={disabled}
+      <MemoryChoices label="Sở thích ăn uống" labels={foodLabels} selected={value.preference} disabled={disabled}
         onSelect={(preference) => onChange({ ...value, preference })} />
       <Field label="Món ăn hoặc loại ẩm thực" value={value.cuisine_or_dish} disabled={disabled}
         onChange={(cuisine_or_dish) => onChange({ ...value, cuisine_or_dish })} />
@@ -75,7 +75,7 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
         onChange={(item) => onChange({ ...value, item })} />
       <Field label="Tên hiển thị" value={value.label_vi} disabled={disabled}
         onChange={(label_vi) => onChange({ ...value, label_vi })} />
-      <Choices label="Mức độ dị ứng" labels={severityLabels} selected={value.severity} disabled={disabled}
+      <MemoryChoices label="Mức độ dị ứng" labels={severityLabels} selected={value.severity} disabled={disabled}
         onSelect={(severity) => onChange({ ...value, severity: value.severity === severity ? null : severity })} />
       <Field label="Ghi chú (không bắt buộc)" value={value.note ?? ""} disabled={disabled}
         onChange={(note) => onChange({ ...value, note })} />
@@ -95,7 +95,7 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
     <Field label="Nội dung ghi chú" value={value.note} disabled={disabled}
       onChange={(note) => onChange({ ...value, note })} />
     {kind === "mobility" ? <>
-      <Choices label="Cần lối đi không bậc thang" labels={accessLabels} disabled={disabled}
+      <MemoryChoices label="Cần lối đi không bậc thang" labels={accessLabels} disabled={disabled}
         selected={stepFree == null ? "unknown" : stepFree ? "yes" : "no"}
         onSelect={(selected) => onChange({ ...value, requires_step_free_access: selected === "unknown" ? null : selected === "yes" })} />
       <WalkingLimit value={walkingLimit} disabled={disabled}
@@ -120,7 +120,7 @@ function WalkingLimit({ value, disabled, onChange }: {
   </View>;
 }
 
-function Choices<T extends string>({ label, labels, selected, disabled, onSelect }: {
+export function MemoryChoices<T extends string>({ label, labels, selected, disabled, onSelect }: {
   label: string;
   labels: Record<T, string>;
   selected: T | null | undefined;

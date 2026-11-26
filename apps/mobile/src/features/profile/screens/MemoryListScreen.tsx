@@ -1,11 +1,12 @@
-import { CalendarClock, Footprints, Globe, HeartPulse, Leaf, MapPin, Pencil, ShieldAlert, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react-native";
+import { CalendarClock, Footprints, Globe, HeartPulse, Leaf, MapPin, Pencil, Plus, ShieldAlert, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react-native";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { createMemoryApi, MemoryItem, UpdateMemory } from "../../../api/client/memoryApi";
+import type { CreateMemory, createMemoryApi, MemoryItem, UpdateMemory } from "../../../api/client/memoryApi";
+import type { TourGuideApi } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
@@ -17,6 +18,7 @@ import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { destinationLabel } from "../../guide/guideCatalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { CreateMemoryForm } from "../components/CreateMemoryForm";
 import { formatMemoryDate, memoryTitle, MemoryValueEditor, normalizeMemoryValue } from "../components/MemoryValueEditor";
 import { styles } from "./MemoryListScreen.styles";
 
@@ -44,15 +46,15 @@ function memoryError(error: unknown): string {
 }
 
 export function MemoryListScreen({ navigation }: Props) {
-  const { identity, memoryApi } = useAuth();
+  const { identity, memoryApi, api } = useAuth();
   const focused = useIsFocused();
   return <AppScreen>
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="Trợ lý dùng để cá nhân hoá chuyến sau" title="Sở thích đã ghi nhớ" />
-    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} /> : null}
+    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} catalogApi={api} /> : null}
   </AppScreen>;
 }
 
-function MemoryList({ api }: { api: MemoryApi }) {
+function MemoryList({ api, catalogApi }: { api: MemoryApi; catalogApi: TourGuideApi }) {
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -61,6 +63,7 @@ function MemoryList({ api }: { api: MemoryApi }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MemoryItem | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
   const session = useRef<AbortController | null>(null);
@@ -72,6 +75,7 @@ function MemoryList({ api }: { api: MemoryApi }) {
     setNextCursor(null);
     setOpenId(null);
     setEdit(null);
+    setCreating(false);
     setConsentOpen(false);
     setPendingDelete(null);
   }, []);
@@ -117,7 +121,7 @@ function MemoryList({ api }: { api: MemoryApi }) {
     return () => controller.abort();
   }, [readPage, run]);
 
-  const mutate = async (action: (signal: AbortSignal) => Promise<void>) => {
+  const mutate = async (action: (signal: AbortSignal) => Promise<void>, create = false) => {
     await run(async (signal) => {
       setNotice(null);
       try {
@@ -131,7 +135,9 @@ function MemoryList({ api }: { api: MemoryApi }) {
         } else if (apiError.kind === "conflict" || apiError.status === 404) {
           clearList();
           setNotice({ error: true, message: apiError.kind === "conflict"
-            ? "Không thể lưu do xung đột. Hãy kiểm tra danh sách mới nhất rồi sửa lại nếu cần."
+            ? create
+              ? "Sở thích mới mâu thuẫn với mục đã lưu. Hãy xem danh sách mới nhất và chọn Sửa nếu muốn cập nhật."
+              : "Không thể lưu do xung đột. Hãy kiểm tra danh sách mới nhất rồi sửa lại nếu cần."
             : "Sở thích đã hết hạn hoặc không còn khả dụng." });
           await readPage(null, signal);
         } else {
@@ -139,6 +145,19 @@ function MemoryList({ api }: { api: MemoryApi }) {
         }
       }
     });
+  };
+
+  const addItem = (body: CreateMemory, key: string) => {
+    void mutate(async (signal) => {
+      const saved = await api.createMemory(body, key, signal);
+      if (signal.aborted) return;
+      setItems((current) => current.some((item) => item.memory_id === saved.memory_id)
+        ? current.map((item) => item.memory_id === saved.memory_id ? saved : item)
+        : [saved, ...current]);
+      setCreating(false);
+      setOpenId(saved.memory_id);
+      setNotice({ message: "Đã lưu sở thích." });
+    }, true);
   };
 
   const save = (consent: boolean) => {
@@ -183,8 +202,8 @@ function MemoryList({ api }: { api: MemoryApi }) {
     const expiry = formatMemoryDate(item.expires_at);
     const scope = item.scope === "global" ? "Mọi chuyến đi" : destinationLabel(item.destination_id ?? "");
     return <View key={item.memory_id} style={styles.card} testID={"memory-" + item.memory_id}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy }}
-        disabled={busy} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }} style={styles.cardMain}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy || creating }}
+        disabled={busy || creating} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }} style={styles.cardMain}>
         <IconBadge Icon={kindIcons[item.kind]} size="sm" tone={sensitive ? "warning" : "accent"} />
         <View style={styles.cardCopy}>
           <Text style={styles.cardTitle}>{memoryTitle(item.value)}</Text>
@@ -212,9 +231,9 @@ function MemoryList({ api }: { api: MemoryApi }) {
               onPress={() => sensitive ? setConsentOpen(true) : save(false)} />
           </View>
         </> : <View style={styles.actions}>
-          <AppButton fullWidth={false} icon={Pencil} label="Sửa" disabled={busy} variant="soft"
+          <AppButton fullWidth={false} icon={Pencil} label="Sửa" disabled={busy || creating} variant="soft"
             onPress={() => { setNotice(null); setEdit({ item, value: item.value, key: writeKey() }); }} />
-          <AppButton fullWidth={false} icon={Trash2} label="Xóa" disabled={busy} variant="outline"
+          <AppButton fullWidth={false} icon={Trash2} label="Xóa" disabled={busy || creating} variant="outline"
             onPress={() => setPendingDelete(item)} />
         </View>}
       </View> : null}
@@ -225,16 +244,20 @@ function MemoryList({ api }: { api: MemoryApi }) {
   const byDestination = items.filter((item) => item.scope === "destination");
 
   return <View style={styles.container} testID="memory-list-screen">
-    {notice ? <Text accessibilityRole={notice.error ? "alert" : undefined}
+    {notice && !creating ? <Text accessibilityRole={notice.error ? "alert" : undefined}
       style={notice.error ? styles.errorText : styles.meta}>{notice.message}</Text> : null}
     {!loaded && busy ? <ScreenLoader label="Đang tải sở thích…" /> : null}
     {listError ? <RetryState title="Không tải được sở thích" message={listError}
       onRetry={busy ? undefined : () => void run((signal) => readPage(loaded ? nextCursor : null, signal))} /> : null}
-    {loaded && !items.length ? <EmptyState message="Khi bạn đồng ý lưu một sở thích, mục đó sẽ xuất hiện ở đây."
+    {creating ? <CreateMemoryForm catalogApi={catalogApi} busy={busy} onSave={addItem} error={notice?.message}
+      onCancel={() => { setCreating(false); setNotice(null); }} />
+      : loaded ? <AppButton icon={Plus} label="Thêm sở thích" variant="soft" disabled={busy || Boolean(edit)}
+        onPress={() => { setNotice(null); setOpenId(null); setCreating(true); }} /> : null}
+    {loaded && !items.length && !creating ? <EmptyState message="Khi bạn đồng ý lưu một sở thích, mục đó sẽ xuất hiện ở đây."
       title="Chưa ghi nhớ sở thích nào" /> : null}
     {global.length ? <><SectionHeader Icon={Globe} title="Áp dụng mọi chuyến đi" />{global.map(renderItem)}</> : null}
     {byDestination.length ? <><SectionHeader Icon={MapPin} title="Theo điểm đến" />{byDestination.map(renderItem)}</> : null}
-    {nextCursor && !listError ? <AppButton label="Xem thêm" variant="outline" disabled={busy}
+    {nextCursor && !listError && !creating ? <AppButton label="Xem thêm" variant="outline" disabled={busy}
       onPress={() => void run((signal) => readPage(nextCursor, signal))} /> : null}
 
     <ConfirmDialog Icon={Trash2} cancelLabel="Hủy" confirmLabel="Xóa" confirmVariant="danger"
