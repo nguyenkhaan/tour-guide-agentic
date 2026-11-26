@@ -82,3 +82,111 @@ class StageLog:
     @property
     def stages(self) -> list[str]:
         return [stage for stage, _ in self.items]
+
+
+# ---- in-memory database for TripCompanionService --------------------------------------
+import operator as _op  # noqa: E402
+from collections.abc import AsyncIterator  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+
+from sqlalchemy.sql import operators as _sql_ops  # noqa: E402
+from sqlalchemy.sql.elements import (  # noqa: E402
+    BinaryExpression,
+    BooleanClauseList,
+    Grouping,
+    UnaryExpression,
+)
+
+_COMPARE = {
+    _op.eq: _op.eq,
+    _op.ne: _op.ne,
+    _op.lt: _op.lt,
+    _op.gt: _op.gt,
+    _sql_ops.is_: lambda a, b: a is b,
+    _sql_ops.is_not: lambda a, b: a is not b,
+}
+
+
+def _value(node: Any) -> Any:
+    return getattr(node, "value", None)
+
+
+def _matches(clause: Any, row: Any) -> bool:
+    if clause is None:
+        return True
+    if isinstance(clause, Grouping):
+        return _matches(clause.element, row)
+    if isinstance(clause, BooleanClauseList):
+        results = [_matches(item, row) for item in clause.clauses]
+        return all(results) if clause.operator is _op.and_ else any(results)
+    if isinstance(clause, BinaryExpression):
+        compare = _COMPARE.get(clause.operator)
+        if compare is None:
+            # Server-side expressions such as expires_at > now() are always true here.
+            return True
+        return bool(compare(getattr(row, clause.left.key), _value(clause.right)))
+    raise NotImplementedError(type(clause))
+
+
+class _Rows:
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def scalar_one_or_none(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def scalars(self) -> "_Rows":
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._rows)
+
+
+class CompanionFakeDb:
+    """Single shared store; commit/rollback are counted, rows are mutated in place."""
+
+    def __init__(self) -> None:
+        self.tables: dict[str, list[Any]] = {
+            "agent_sessions": [],
+            "messages": [],
+            "trip_states": [],
+            "trip_alerts": [],
+            "trace_events": [],
+        }
+        self.commits = 0
+        self.rollbacks = 0
+
+    async def execute(self, statement: Any) -> _Rows:
+        table = statement.get_final_froms()[0].name
+        rows = [row for row in self.tables[table] if _matches(statement.whereclause, row)]
+        for clause in reversed(getattr(statement, "_order_by_clauses", ())):
+            if isinstance(clause, UnaryExpression):
+                rows.sort(
+                    key=lambda row, key=clause.element.key: getattr(row, key),
+                    reverse=clause.modifier is _sql_ops.desc_op,
+                )
+        limit = getattr(statement, "_limit", None)
+        return _Rows(rows[:limit] if limit is not None else rows)
+
+    def add(self, row: Any) -> None:
+        self.tables[row.__tablename__].append(row)
+
+    async def flush(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        self.commits += 1
+
+    async def rollback(self) -> None:
+        self.rollbacks += 1
+
+    def rows(self, table: str) -> list[Any]:
+        return self.tables[table]
+
+
+def session_factory(db: CompanionFakeDb) -> Any:
+    @asynccontextmanager
+    async def factory() -> AsyncIterator[CompanionFakeDb]:
+        yield db
+
+    return factory
