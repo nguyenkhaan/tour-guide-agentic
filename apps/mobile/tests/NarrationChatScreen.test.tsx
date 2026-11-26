@@ -11,7 +11,7 @@ import { NarrationConversation } from "../src/features/guide/screens/NarrationCh
 jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
-const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
+const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, kind: "place_qa", title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
 const source = { chunk_id: "da-lat:chunk:1", doc_id: "da-lat:doc:ga:vi", section: "Lịch sử", quote: "Ga hoàn thành năm 1938.", source_url: "https://example.com/history", source_type: "knowledge" as const };
 const answer: NarrationResponse = { destination_id: "da-lat", language: "vi", run_id: "run-1", status: "completed", answer: "Ga Đà Lạt hoàn thành năm 1938.", citations: [source], poi_ids: ["da-lat:poi:002"], clarification_options: [], insufficient_evidence: false, retryable: false, progress: [{ stage: "retrieving" }, { stage: "generating" }, { stage: "checking_citation" }, { stage: "responding" }] };
 const message: Message = { agent_session_id: "session-1", message_id: "message-1", role: "assistant", content: answer.answer!, citations_json: [source], metadata_json: {}, run_id: "run-1", created_at: "2026-11-22T00:00:00Z" };
