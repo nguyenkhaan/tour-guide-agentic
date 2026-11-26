@@ -4,6 +4,7 @@ import type { ItineraryResponse, TripProfileResponse, TripSuggestionsResponse } 
 import type { components } from "../../api/generated/schema";
 import { asApiClientError, type ApiClientError } from "../../api/client/errors";
 import { useAuth } from "../auth/AuthContext";
+import { useMemorySuggestion } from "../profile/components/MemorySuggestionDialog";
 import { describeTrip, selectedTripDates } from "./tripRequest";
 
 import type { ProfileTravelDefaults } from "./tripProfileDefaults";
@@ -86,6 +87,7 @@ function resizeAges(ages: (number | null)[], children: number): (number | null)[
 
 export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
   const { api } = useAuth();
+  const memorySuggestion = useMemorySuggestion();
   const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
   const result = draft.trip;
   const [busy, setBusy] = useState(false);
@@ -131,7 +133,9 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
           })
         : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, selected_poi_ids, ...dates });
       if (submittedGeneration !== generation.current) return false;
-      setDraft((current) => ({ ...current, trip: response, itinerary: null }));
+      const { memory_suggestion, ...trip } = response;
+      setDraft((current) => ({ ...current, trip, itinerary: null }));
+      memorySuggestion.offer(memory_suggestion);
       if (submittedRevision === revision.current) setDirty(false);
       if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "", clarificationAnswers: {} } : current);
       return true;
@@ -149,8 +153,9 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       submitDraft: () => submit("draft"),
       submitAnswer: () => submit("answer"),
       retryRequest: () => submit(lastAction.current),
-      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
+      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; memorySuggestion.reset(); setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
       applyProfileDefaults: (destination, defaults) => {
+        memorySuggestion.reset();
         generation.current += 1; revision.current += 1; setDirty(true); setError(null); sessionId.current = null;
         setDraft({ ...emptyDraft, destination, ...defaults, interests: [...defaults.interests], customInterests: [...defaults.customInterests], childAges: resizeAges(defaults.childAges, defaults.children) });
       },
@@ -160,7 +165,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
         setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
       }
   };
-  return <TripDraftContext.Provider value={value}>{children}</TripDraftContext.Provider>;
+  return <TripDraftContext.Provider value={value}>{children}{memorySuggestion.dialog}</TripDraftContext.Provider>;
 }
 
 export function useTripDraft(): TripDraftContextValue {

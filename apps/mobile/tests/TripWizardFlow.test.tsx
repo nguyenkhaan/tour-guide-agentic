@@ -9,6 +9,7 @@ import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/t
 import { TripProfileSummaryScreen } from "../src/features/trip/screens/TripProfileSummaryScreen";
 import { TripSuggestionsScreen } from "../src/features/trip/screens/TripSuggestionsScreen";
 import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
+import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 const baseProfile: TripProfileResponse["profile"] = {
   destination_id: "da-lat",
@@ -84,6 +85,43 @@ function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initia
 }
 
 describe("trip wizard wired to the intake API", () => {
+  it("passes the original note and waits for the proposal decision before starting the planner", async () => {
+    const proposal = memoryProposal({ trip_id: ready.trip_id, trip_version: ready.version });
+    const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue({ ...ready, memory_suggestion: memorySuggestion(proposal) }) });
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const navigation = renderScreen(TripBasicScreen, api, { ...draft, specialNotes: proposal.source });
+      fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+      expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
+      expect(api.createTripProfile).toHaveBeenCalledWith(expect.objectContaining({ request_text: proposal.source }));
+      expect(navigation.navigate).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+      await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
+      const decision = fetchSpy.mock.calls.map(([request]) => request as Request)
+        .filter((request) => new URL(request.url).pathname === "/api/memory/proposals/" + proposal.proposal_id);
+      expect(decision.map((request) => request.method)).toEqual(["DELETE"]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("offers a proposal from a clarification response before routing to the planner", async () => {
+    const proposal = memoryProposal({ trip_id: ready.trip_id, trip_version: ready.version });
+    const api = fakeTripApi({ updateTripProfile: jest.fn().mockResolvedValue({ ...ready, memory_suggestion: memorySuggestion(proposal) }) });
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const navigation = renderScreen(TripSuggestionsScreen, api, { ...draft, trip: clarifying });
+      fireEvent.changeText(screen.getByLabelText("Câu trả lời của bạn"), proposal.source);
+      fireEvent.press(screen.getByRole("button", { name: "Gửi câu trả lời" }));
+      expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
+      expect(navigation.navigate).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+      await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("skips TripSuggestions and routes directly to PlanGenerating when route === 'plan' and questions are empty", async () => {
     const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue(ready) });
     const navigation = renderScreen(TripBasicScreen, api);

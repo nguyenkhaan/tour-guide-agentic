@@ -92,8 +92,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 - [x] Nối màn hình xem/sửa/xóa memory với API xác thực, hiển thị phạm vi, độ nhạy cảm và hạn lưu từ backend.
 - [x] PS3.1.5-02: Tạo memory trực tiếp từ Hồ sơ, chọn loại/phạm vi, xin đồng thuận cho mục nhạy cảm và xử lý mục mâu thuẫn.
-- [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
-- [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
+- [x] PS3.1.5-03: Hiển thị đề nghị lưu sở thích trong hội thoại và lúc lập chuyến kèm câu gốc, phạm vi, thời hạn. Người dùng chọn lưu hoặc bỏ qua, xác nhận riêng với mục nhạy cảm và chọn mục cần thay thế khi có mâu thuẫn.
 - [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
 - [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
 - [x] Thêm component test xem/sửa/xóa, từ chối consent khi sửa mục nhạy cảm và empty state.

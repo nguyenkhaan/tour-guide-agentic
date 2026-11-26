@@ -17,6 +17,7 @@ import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { useTripDraft, type TripDraft } from "../TripDraftContext";
 import {
   buildProfilePreferencesPatch,
@@ -76,6 +77,7 @@ function areDefaultsEqual(a: ProfileTravelDefaults, b: ProfileTravelDefaults): b
 export function TripBasicScreen({ navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const { api, tripApi } = useAuth();
+  const memorySuggestion = useMemorySuggestion();
 
   const [newInterest, setNewInterest] = useState("");
   const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(null);
@@ -195,7 +197,7 @@ export function TripBasicScreen({ navigation }: Props) {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const trip = await tripApi.createTripProfile(request);
+      const { memory_suggestion, ...trip } = await tripApi.createTripProfile(request);
       if (!mountedRef.current) return;
       updateDraft({
         trip,
@@ -206,7 +208,7 @@ export function TripBasicScreen({ navigation }: Props) {
         clarificationAnswers: {},
         additionalAnswer: ""
       });
-      routeAfterProfile(trip);
+      memorySuggestion.offer(memory_suggestion, () => routeAfterProfile(trip));
     } catch (caught) {
       if (!mountedRef.current) return;
       const err = asApiClientError(caught);
@@ -222,6 +224,7 @@ export function TripBasicScreen({ navigation }: Props) {
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
+      {memorySuggestion.dialog}
       <ScreenHeader onBack={() => navigation.goBack()} subtitle="Bước 1 · Thông tin chuyến đi" title="Thiết lập chuyến đi" />
 
       <View style={styles.content}>

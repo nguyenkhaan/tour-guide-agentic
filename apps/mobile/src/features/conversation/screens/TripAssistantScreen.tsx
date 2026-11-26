@@ -15,6 +15,7 @@ import { StatusRow } from "../../../components/StatusRow";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { ChatBubble, ChatComposer, ChatEmpty, ProgressSteps, TypingBubble } from "../components/ChatParts";
 import { destinationLabel, friendlyProgress, sendErrorCopy, tripSuggestions, type ProgressStep } from "../conversationCopy";
 import { useDemoChat } from "../useDemoChat";
@@ -27,6 +28,7 @@ const DEMO_SESSION_ID = "demo-trip-assistant";
 
 export function TripAssistantScreen({ navigation, route }: Props) {
   const { api, logout } = useAuth();
+  const { offer, dialog, reset: clearSuggestion } = useMemorySuggestion();
   const { tripId, destinationId } = route.params;
   const destinationName = destinationLabel(destinationId);
   const [session, setSession] = useState<AgentSession | null>(null);
@@ -43,12 +45,13 @@ export function TripAssistantScreen({ navigation, route }: Props) {
   const { replying: demoReplying, sendDemo, cancel: cancelDemo } = useDemoChat(DEMO_SESSION_ID, setMessages);
 
   const resetConversation = useCallback(() => {
+    clearSuggestion();
     setMessages([]);
     setAssistantStatus(null);
     setSteps([]);
     setRetryText(null);
     setSendError(null);
-  }, []);
+  }, [clearSuggestion]);
 
   const enterDemo = useCallback(() => {
     setSession(null);
@@ -126,6 +129,7 @@ export function TripAssistantScreen({ navigation, route }: Props) {
     try {
       const response = await api.sendTripAssistantMessage(tripId, session.agent_session_id, { content, language: "vi" });
       setMessages((current) => [...current, response.user_message, ...(response.assistant_message ? [response.assistant_message] : [])]);
+      offer(response.memory_suggestion);
       setText("");
       setSteps(friendlyProgress(response.progress ?? []));
       setAssistantStatus(response.status);
@@ -142,6 +146,7 @@ export function TripAssistantScreen({ navigation, route }: Props) {
   const busy = sending || demoReplying;
 
   return <AppScreen scroll={false}>
+    {dialog}
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.container}>
       <ScreenHeader
         onBack={() => navigation.goBack()}

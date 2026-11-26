@@ -32,6 +32,6 @@ export const demoSurfaces: readonly DemoSurface[] = [
   { id: 23, title: "Đánh dấu hoạt động đã hoàn thành", surface: "ItineraryResult", source: "api", route: "Kế hoạch > Lịch trình", statusCopy: "Đã kết nối API" },
   { id: 24, title: "Cảnh báo chuyến đi", surface: "TripAlertRow", source: "api", route: "Kế hoạch > Cảnh báo", statusCopy: "Đã kết nối API" },
   { id: 25, title: "Tóm tắt sau chuyến đi", surface: "ItineraryResult", source: "api", route: "Kế hoạch > Tóm tắt chuyến đi", statusCopy: "Đã kết nối API" },
-  { id: 26, title: "Xác nhận lưu sở thích từ hội thoại", surface: "TripAssistant", source: "hidden", route: "Kế hoạch > Hỏi AI", statusCopy: "Đang tích hợp giao diện" },
+  { id: 26, title: "Xác nhận lưu sở thích từ hội thoại", surface: "TripAssistant", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" },
   { id: 27, title: "Tiến trình xử lý của trợ lý", surface: "TripAssistant", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" }
 ];

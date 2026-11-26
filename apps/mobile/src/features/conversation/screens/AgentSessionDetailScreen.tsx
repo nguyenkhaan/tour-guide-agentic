@@ -11,6 +11,7 @@ import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { ChatBubble, ChatComposer, ChatEmpty, TypingBubble } from "../components/ChatParts";
 import { demoSessionMessages, isDemoId } from "../conversation.demo";
 import { isDemoFallbackKind, sendErrorCopy } from "../conversationCopy";
@@ -22,6 +23,7 @@ type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind | "not_found";
 
 export function AgentSessionDetailScreen({ navigation, route }: Props) {
   const { api, logout } = useAuth();
+  const { offer, dialog, reset: clearSuggestion } = useMemorySuggestion();
   const { agentSessionId, title } = route.params;
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -33,6 +35,7 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
 
   const load = useCallback(async () => {
     cancelDemo();
+    clearSuggestion();
     setSendError(null);
     if (isDemoId(agentSessionId)) {
       setMessages(demoSessionMessages(agentSessionId));
@@ -52,7 +55,7 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
         setState("demo");
       } else setState(apiError.kind);
     }
-  }, [agentSessionId, api, cancelDemo]);
+  }, [agentSessionId, api, cancelDemo, clearSuggestion]);
 
   useEffect(() => {
     void load();
@@ -70,8 +73,9 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
     setSending(true);
     setSendError(null);
     try {
-      const message = await api.createSessionMessage(agentSessionId, content);
+      const { memory_suggestion, ...message } = await api.createSessionMessage(agentSessionId, content);
       setMessages((current) => [...current, message]);
+      offer(memory_suggestion);
       setText("");
     } catch (error) {
       setSendError(sendErrorCopy(asApiClientError(error)));
@@ -85,6 +89,7 @@ export function AgentSessionDetailScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen scroll={false}>
+      {dialog}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.keyboard}>
         <ScreenHeader backLabel="Quay lại hội thoại" onBack={() => navigation.goBack()} subtitle="Trò chuyện cùng trợ lý AI" title={title} />
         {state === "loading" ? <ScreenLoader label="Đang tải tin nhắn…" /> : null}

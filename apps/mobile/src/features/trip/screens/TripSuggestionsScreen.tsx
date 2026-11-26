@@ -17,6 +17,7 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { useTripDraft } from "../TripDraftContext";
 import { useTripSuggestions } from "../useTripSuggestions";
 import { styles } from "./TripSuggestionsScreen.styles";
@@ -32,6 +33,7 @@ function errorMessage(error: ApiClientError): string {
 export function TripSuggestionsScreen({ navigation }: Props) {
   const { draft, updateDraft, dirty } = useTripDraft();
   const { tripApi } = useAuth();
+  const memorySuggestion = useMemorySuggestion();
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [customSelected, setCustomSelected] = useState<Record<string, boolean>>({});
@@ -100,7 +102,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         ...(clarification_answers.length ? { clarification_answers } : {}),
         ...(selected.length ? { selected_poi_ids: selected.map((item) => item.poi_id) } : {})
       };
-      const updated = await tripApi.updateTripProfile(trip.trip_id, payload);
+      const { memory_suggestion, ...updated } = await tripApi.updateTripProfile(trip.trip_id, payload);
       if (latestTrip.current?.trip_id !== trip.trip_id || latestTrip.current.version !== trip.version) return;
       const finished =
         updated.profile.route === "plan" && (updated.clarification_questions?.length ?? 0) === 0;
@@ -114,7 +116,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         additionalAnswer: "",
         clarificationAnswers: {}
       });
-      if (finished) navigation.navigate("PlanGenerating");
+      memorySuggestion.offer(memory_suggestion, finished ? () => navigation.navigate("PlanGenerating") : undefined);
     } catch (caught) {
       if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
     } finally {
@@ -124,6 +126,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   };
 
   return <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
+    {memorySuggestion.dialog}
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="AI hỏi thêm để lịch trình sát ý bạn" title="Làm rõ chuyến đi" />
     <View style={styles.content}>
       <StepProgressBar currentStep={2} label="Làm rõ thông tin còn thiếu" />

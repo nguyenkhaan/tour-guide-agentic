@@ -30,8 +30,8 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async confirmMemoryProposal(proposalId: string, body: ConfirmMemoryProposal = { consent_to_sensitive_storage: false }): Promise<MemoryItem> {
-      const result = await client.POST("/api/memory/proposals/{proposal_id}/confirm", { params: { path: { proposal_id: proposalId } }, body });
+    async confirmMemoryProposal(proposalId: string, body: ConfirmMemoryProposal = { consent_to_sensitive_storage: false }, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.POST("/api/memory/proposals/{proposal_id}/confirm", { params: { path: { proposal_id: proposalId } }, body, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
@@ -40,8 +40,8 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async declineMemoryProposal(proposalId: string): Promise<void> {
-      const result = await client.DELETE("/api/memory/proposals/{proposal_id}", { params: { path: { proposal_id: proposalId } } });
+    async declineMemoryProposal(proposalId: string, signal?: AbortSignal): Promise<void> {
+      const result = await client.DELETE("/api/memory/proposals/{proposal_id}", { params: { path: { proposal_id: proposalId } }, signal });
       if (!result.response.ok) await throwForApiError(result.response, result.error);
     },
     async listMemory(query: MemoryQuery = {}, signal?: AbortSignal): Promise<MemoryPage> {
