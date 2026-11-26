@@ -1,0 +1,222 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Keyboard, KeyboardAvoidingView, Platform } from "react-native";
+
+import { ApiClientError } from "../src/api/client/errors";
+import type { CompanionRun, Message, TripCompanion } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { TripCompanionScreen } from "../src/features/trip_companion/screens/TripCompanionScreen";
+
+jest.mock("react-native-safe-area-context", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mock = require("react-native-safe-area-context/jest/mock").default;
+  return { ...mock, useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 }) };
+});
+
+const NOW = "2026-11-27T00:00:00Z";
+
+function msg(id: string, role: Message["role"], content: string, metadata: Record<string, unknown> = {}): Message {
+  return { message_id: id, agent_session_id: "s1", role, content, citations_json: [], metadata_json: metadata, created_at: NOW } as Message;
+}
+
+function companionRun(status: CompanionRun["status"], extra: Partial<CompanionRun> = {}): CompanionRun {
+  return {
+    run_id: "r1",
+    trip_id: "t1",
+    destination_id: "da-lat",
+    agent_session_id: "s1",
+    status,
+    steps: [{ stage: "queued", label: null, started_at: NOW }],
+    user_message: msg("u1", "user", "Tiếp theo tôi đi đâu?"),
+    assistant_message: status === "completed" ? msg("a1", "assistant", "Tiếp theo là Ga Đà Lạt.") : null,
+    actions: [],
+    ...extra
+  } as CompanionRun;
+}
+
+const empty: TripCompanion = { session: null, messages: { items: [], has_more: false, next_cursor: null }, active_run: null } as TripCompanion;
+
+function makeApi(overrides: Record<string, jest.Mock> = {}) {
+  return {
+    getTrip: jest.fn().mockResolvedValue({ trip_id: "t1", title: "Đà Lạt cuối tuần", start_date: null, end_date: null }),
+    getTripCompanion: jest.fn().mockResolvedValue(empty),
+    listCompanionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false, next_cursor: null }),
+    startCompanionRun: jest.fn().mockResolvedValue(companionRun("running")),
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("completed")),
+    cancelCompanionRun: jest.fn().mockResolvedValue(companionRun("cancelled")),
+    ...overrides
+  };
+}
+
+function show(api = makeApi()) {
+  const navigation = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true, addListener: jest.fn(() => jest.fn()) };
+  render(
+    <AuthProvider api={api as never}>
+      <TripCompanionScreen navigation={navigation as never} route={{ key: "c", name: "TripCompanion", params: { tripId: "t1", destinationId: "da-lat" } } as never} />
+    </AuthProvider>
+  );
+  return { api, navigation };
+}
+
+async function send(text: string) {
+  fireEvent.changeText(await screen.findByLabelText("Hỏi trợ lý về chuyến đi"), text);
+  fireEvent.press(screen.getByTestId("companion-send"));
+}
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+it("loads history and resumes active run on mount", async () => {
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({
+      ...empty,
+      session: { agent_session_id: "s1", kind: "trip_companion", status: "active", created_at: NOW, updated_at: NOW },
+      messages: { items: [msg("u0", "user", "Câu cũ")], has_more: false, next_cursor: null },
+      active_run: companionRun("running")
+    })
+  });
+  show(api);
+
+  expect(await screen.findByText("Câu cũ")).toBeTruthy();
+  expect(screen.getByTestId("companion-stop")).toBeTruthy();
+  await act(async () => { jest.advanceTimersByTime(600); });
+
+  expect(api.getCompanionRun).toHaveBeenCalledWith("t1", "r1");
+  expect(api.startCompanionRun).not.toHaveBeenCalled();
+  expect(await screen.findByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+});
+
+it("sends a message and renders the answer after polling", async () => {
+  const { api } = show();
+
+  await send("Tiếp theo tôi đi đâu?");
+  expect(await screen.findByText("Tiếp theo tôi đi đâu?")).toBeTruthy();
+  expect(screen.getByTestId("thinking-steps")).toBeTruthy();
+  await act(async () => { jest.advanceTimersByTime(600); });
+
+  expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Tiếp theo tôi đi đâu?", language: "auto" }));
+  expect(await screen.findByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+  expect(screen.queryByTestId("thinking-steps")).toBeNull();
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("");
+});
+
+it('stop shows "Đã dừng · Gửi lại" and resend posts again', async () => {
+  const cancelled = companionRun("cancelled", { user_message: msg("u1", "user", "Tiếp theo tôi đi đâu?", { run_status: "cancelled" }) });
+  const { api } = show(makeApi({
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("running")),
+    cancelCompanionRun: jest.fn().mockResolvedValue(cancelled)
+  }));
+
+  await send("Tiếp theo tôi đi đâu?");
+  await screen.findByTestId("companion-stop");
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Dừng trả lời" })); });
+
+  expect(await screen.findByText("Đã dừng")).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Gửi lại" })); });
+  expect(api.startCompanionRun).toHaveBeenCalledTimes(2);
+  expect(api.startCompanionRun.mock.calls[1][1].content).toBe("Tiếp theo tôi đi đâu?");
+});
+
+it("stop race shows answer", async () => {
+  show(makeApi({
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("running")),
+    cancelCompanionRun: jest.fn().mockResolvedValue(companionRun("completed"))
+  }));
+
+  await send("Tiếp theo tôi đi đâu?");
+  await screen.findByTestId("companion-stop");
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Dừng trả lời" })); });
+
+  expect(await screen.findByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+  expect(screen.queryByText("Đã dừng")).toBeNull();
+});
+
+it("empty state shows three suggestions that send on tap", async () => {
+  const { api } = show();
+
+  for (const label of ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Điểm tiếp theo có gì đặc sắc?"]) {
+    expect(await screen.findByRole("button", { name: label })).toBeTruthy();
+  }
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Hôm nay thời tiết thế nào?" })); });
+
+  expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Hôm nay thời tiết thế nào?" }));
+});
+
+it("409 resumes active run", async () => {
+  const getTripCompanion = jest
+    .fn()
+    .mockResolvedValueOnce(empty)
+    .mockResolvedValueOnce({ ...empty, active_run: companionRun("running") });
+  const { api } = show(makeApi({
+    getTripCompanion,
+    startCompanionRun: jest.fn().mockRejectedValue(new ApiClientError("conflict", "running", 409))
+  }));
+
+  await send("Câu mới");
+  await waitFor(() => expect(getTripCompanion).toHaveBeenCalledTimes(2));
+  await act(async () => { jest.advanceTimersByTime(600); });
+
+  expect(api.getCompanionRun).toHaveBeenCalledWith("t1", "r1");
+});
+
+it("401 shows login", async () => {
+  show(makeApi({ getTripCompanion: jest.fn().mockRejectedValue(new ApiClientError("unauthorized", "expired", 401)) }));
+
+  expect(await screen.findByText("Phiên đăng nhập đã hết hạn.")).toBeTruthy();
+});
+
+it("503 keeps the typed question", async () => {
+  show(makeApi({ startCompanionRun: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "busy", 503)) }));
+
+  await send("Giữ câu này");
+
+  expect(await screen.findByText("Trợ lý đang bận hoặc mất kết nối. Câu hỏi vẫn được giữ, bạn có thể gửi lại.")).toBeTruthy();
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Giữ câu này");
+});
+
+it("keyboard avoiding view uses padding on android and ios", async () => {
+  for (const os of ["android", "ios"] as const) {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, "OS", { configurable: true, get: () => os });
+    show();
+    await screen.findByTestId("companion-composer");
+    const avoiding = screen.UNSAFE_getByType(KeyboardAvoidingView);
+    expect(avoiding.props.behavior).toBe("padding");
+    expect(avoiding.findAllByProps({ testID: "companion-composer" }).length).toBeGreaterThan(0);
+    Object.defineProperty(Platform, "OS", { configurable: true, get: () => original });
+    screen.unmount();
+  }
+});
+
+it("composer drops bottom inset while keyboard is shown", async () => {
+  const listeners: Record<string, () => void> = {};
+  jest.spyOn(Keyboard, "addListener").mockImplementation((event, handler) => {
+    listeners[event] = handler as () => void;
+    return { remove: jest.fn() } as never;
+  });
+  show();
+  const composer = await screen.findByTestId("companion-composer");
+  const bottom = () => Object.assign({}, ...[screen.getByTestId("companion-composer").props.style].flat(3)).paddingBottom;
+  expect(bottom()).toBe(34);
+  expect(composer).toBeTruthy();
+
+  act(() => { (listeners.keyboardWillShow ?? listeners.keyboardDidShow)(); });
+  expect(bottom()).toBe(8);
+  act(() => { (listeners.keyboardWillHide ?? listeners.keyboardDidHide)(); });
+  expect(bottom()).toBe(34);
+});
+
+it("action chips navigate with existing route params", async () => {
+  const answer = msg("a1", "assistant", "Mở ngày 2 nhé.", { actions: [{ type: "open_itinerary_day", day_number: 2 }, { type: "open_place_qa", poi_id: "da-lat:poi:002" }] });
+  const { navigation } = show(makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, messages: { items: [answer], has_more: false, next_cursor: null } })
+  }));
+
+  fireEvent.press(await screen.findByRole("button", { name: "Mở ngày 2" }));
+  fireEvent.press(screen.getByRole("button", { name: "Hỏi về địa điểm này" }));
+
+  expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", { tripId: "t1", dayNumber: 2, initialMode: "note" });
+  expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { destinationId: "da-lat", poiId: "da-lat:poi:002" });
+});

@@ -57,6 +57,10 @@ export function AgentSessionsScreen({ navigation }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   const openSession = (session: AgentSession) => {
+    if (session.kind === "trip_companion" && session.trip_id && session.destination_id) {
+      navigation.navigate("TripCompanion", { tripId: session.trip_id, destinationId: session.destination_id });
+      return;
+    }
     if (session.trip_id && session.destination_id && session.status === "active") {
       navigation.navigate("TripAssistant", { tripId: session.trip_id, destinationId: session.destination_id, agentSessionId: session.agent_session_id });
       return;
@@ -136,9 +140,10 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
       <IconBadge Icon={session.trip_id ? featureIcons.assistant : featureIcons.conversations} tone={session.trip_id ? "info" : "primary"} />
       <View style={styles.cardCopy}>
         <Text numberOfLines={1} style={styles.cardTitle}>{session.title ?? "Cuộc trò chuyện mới"}</Text>
-        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? "Chưa có tóm tắt."}</Text>
+        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? (session.kind === "trip_companion" ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.")}</Text>
         <View style={styles.metaRow}>
           {hasPlace ? <View style={styles.chip}><MapPin color={tokens.color.primary} size={13} /><Text numberOfLines={1} style={styles.chipText}>{session.trip_id ? `Chuyến đi · ${destinationLabel(session.destination_id)}` : destinationLabel(session.destination_id)}</Text></View> : null}
+          <View style={styles.chip}><Text numberOfLines={1} style={styles.chipText}>{session.kind === "trip_companion" ? "Trợ lý hành trình" : "Hỏi đáp địa điểm"}</Text></View>
           <View style={styles.meta}><Clock color={tokens.color.muted} size={13} /><Text style={styles.metaText}>{relativeDate(session.updated_at)}</Text></View>
         </View>
       </View>

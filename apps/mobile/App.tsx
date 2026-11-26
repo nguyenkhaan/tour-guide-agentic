@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "./src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "./src/features/conversation/screens/AgentSessionsScreen";
 import { AgentSessionDetailScreen } from "./src/features/conversation/screens/AgentSessionDetailScreen";
 import { TripAssistantScreen } from "./src/features/conversation/screens/TripAssistantScreen";
+import { TripCompanionScreen } from "./src/features/trip_companion/screens/TripCompanionScreen";
 import { GuideDetailScreen } from "./src/features/guide/screens/GuideDetailScreen";
 import { GuideListScreen } from "./src/features/guide/screens/GuideListScreen";
 import { NarrationChatScreen } from "./src/features/guide/screens/NarrationChatScreen";
@@ -90,6 +91,7 @@ function PlanStack() {
         <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
         <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
         <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
+        <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
         <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
         <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
         <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
@@ -104,6 +106,7 @@ function SessionsStack() {
     <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
+    <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
   </Stack.Navigator>;
 }
 
@@ -114,6 +117,7 @@ function GuideStack() {
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
+    <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
   </Stack.Navigator>;
 }
 
