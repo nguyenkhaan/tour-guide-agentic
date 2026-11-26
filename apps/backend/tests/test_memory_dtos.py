@@ -28,7 +28,7 @@ def content(kind: str = "pace") -> dict[str, Any]:
         "dietary_allergy": {"item": "synthetic-allergen", "label_vi": "Synthetic allergy"},
         "mobility": {"note": "Synthetic accessibility request", "requires_step_free_access": True},
         "visited_poi": {"poi_id": "da-lat:poi:001", "visited_date": "2026-11-18"},
-        "general_note": {"note": "Synthetic explicitly confirmed preference"},
+        "general_note": {"note": "Ưu tiên chụp ảnh buổi sáng"},
     }
     return {
         "kind": kind,
@@ -36,7 +36,7 @@ def content(kind: str = "pace") -> dict[str, Any]:
         "destination_id": "da-lat" if kind == "visited_poi" else None,
         "sensitivity": "sensitive" if kind in ("dietary_allergy", "mobility") else "normal",
         "value": values[kind],
-        "source": "Synthetic explicit user statement",
+        "source": "Tôi xác nhận sở thích này.",
     }
 
 

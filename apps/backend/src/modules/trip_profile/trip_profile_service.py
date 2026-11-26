@@ -258,6 +258,10 @@ class TripProfileService:
             answered_previous = answered_previous.model_copy(
                 update={"preferred_poi_ids": body.selected_poi_ids}
             )
+        if body.start_date is not None:
+            answered_previous = answered_previous.model_copy(
+                update={"start_date": body.start_date, "end_date": body.end_date}
+            )
         selected = row.destination_id
         old_state = dict(row.state_json)
         old_title = row.title

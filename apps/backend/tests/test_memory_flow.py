@@ -34,11 +34,16 @@ def user():
 
 class PrepareMemoryInputTests(unittest.TestCase):
     def test_ordinary_question_remains_verbatim(self):
-        text = "Ngày mai ở Đà Lạt có mưa không?"
-        prepared = prepare_memory_input(text, "da-lat")
-        self.assertEqual(prepared.safe_text, text)
-        self.assertFalse(prepared.only_preferences)
-        self.assertEqual(prepared.candidates, ())
+        for text in (
+            "Ngày mai ở Đà Lạt có mưa không?",
+            "Bể bơi nào ở Đà Lạt có view đẹp?",
+            "We like food and beaches, and need to finish by 8 p.m. each day.",
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_memory_input(text, "da-lat")
+                self.assertEqual(prepared.safe_text, text)
+                self.assertFalse(prepared.only_preferences)
+                self.assertEqual(prepared.candidates, ())
 
     def test_mixed_question_and_health_keeps_only_public_question(self):
         prepared = prepare_memory_input(f"{HEALTH}. Gợi ý điểm tham quan ở Đà Lạt?", "da-lat")
@@ -46,6 +51,9 @@ class PrepareMemoryInputTests(unittest.TestCase):
         self.assertEqual(prepared.candidates, (HEALTH,))
         self.assertTrue(prepared.redacted)
         self.assertFalse(prepared.only_preferences)
+        unclassified = prepare_memory_input("Tôi mắc vảy nến. Gợi ý quán ăn ở Đà Lạt?", "da-lat")
+        self.assertEqual(unclassified.safe_text, "Gợi ý quán ăn ở Đà Lạt")
+        self.assertTrue(unclassified.needs_clarification)
 
     def test_pure_preferences_are_local_but_full_trip_request_reaches_intake(self):
         prepared = prepare_memory_input(PACE)
@@ -55,12 +63,26 @@ class PrepareMemoryInputTests(unittest.TestCase):
         prepared = prepare_memory_input(text)
         self.assertFalse(prepared.only_preferences)
         self.assertEqual(prepared.safe_text, text)
+        english = (
+            "We like food and beaches, want a moderate pace, and need to finish by 8 p.m. each day."
+        )
+        prepared = prepare_memory_input(english)
+        self.assertEqual(prepared.safe_text, english)
+        self.assertFalse(prepared.redacted)
 
     def test_unrecognized_health_requires_clarification_without_provider_input(self):
-        prepared = prepare_memory_input("Tôi có bệnh tim")
-        self.assertTrue(prepared.needs_clarification)
+        for disclosure in ("Tôi có bệnh tim", "Tôi mắc vảy nến", "Tôi vảy nến"):
+            with self.subTest(disclosure=disclosure):
+                prepared = prepare_memory_input(disclosure)
+                self.assertTrue(prepared.needs_clarification)
+                self.assertEqual(prepared.safe_text, "")
+                self.assertEqual(prepared.candidates, ())
+
+    def test_private_reason_does_not_become_a_normal_pace_proposal(self):
+        prepared = prepare_memory_input("Tôi thích đi chậm vì bị vảy nến")
         self.assertEqual(prepared.safe_text, "")
-        self.assertEqual(prepared.candidates, ())
+        self.assertIsNone(prepared.pace_hint)
+        self.assertTrue(prepared.redacted)
 
     def test_private_identifiers_are_redacted_and_never_become_proposals(self):
         text = "Email synthetic@example.invalid. Vị trí 11.9404, 108.4583"
