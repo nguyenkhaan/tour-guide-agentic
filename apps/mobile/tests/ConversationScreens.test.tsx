@@ -59,6 +59,18 @@ describe("AgentSessionsScreen", () => {
     expect(navigation.navigate).toHaveBeenCalledWith("TripCompanion", { tripId: "trip-1", destinationId: "da-lat" });
   });
 
+  it("archived companion session asks to restore instead of opening the live conversation", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [
+      { agent_session_id: "companion-old", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "archived", summary: null, updated_at: "2026-11-27T00:00:00Z" }
+    ] }) });
+    const navigation = renderList(api);
+
+    fireEvent.press(await screen.findByText("Trò chuyện xuyên suốt chuyến đi."));
+
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(await screen.findByText("Khôi phục hội thoại để mở lại.")).toBeTruthy();
+  });
+
   it("shows labeled demo sessions when the session API fails with a server error", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockRejectedValue(new ApiClientError("server", "column agent_sessions.trip_id does not exist", 500)) });
     renderList(api);

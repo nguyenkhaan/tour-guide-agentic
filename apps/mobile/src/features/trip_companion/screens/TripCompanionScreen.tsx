@@ -70,7 +70,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState("");
-  const [notice, setNotice] = useState<{ text: string; openTrip?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
   const [memoryHint, setMemoryHint] = useState(false);
   const [subtitle, setSubtitle] = useState<string | undefined>();
   const list = useRef<FlatList<Message>>(null);
@@ -118,7 +118,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     } else if (kind === "interrupted") {
       void reload().catch(() => undefined);
     }
-    setNotice({ text: errorCopy(kind) });
+    setNotice({ text: errorCopy(kind), login: kind === "unauthorized" });
   }
 
   useEffect(() => {
@@ -164,6 +164,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     if (!text || phase !== "idle") return;
     const now = new Date().toISOString();
     setNotice(null);
+    setMemoryHint(false);
     setDraft("");
     setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
     nearBottom.current = true;
@@ -224,7 +225,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       <View style={[styles.skeletonLine, styles.skeletonShort]} />
     </View>;
   } else if (loadState === "unauthorized") {
-    body = <RetryState actionLabel="Đăng xuất" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" />;
+    body = <RetryState actionLabel="Đăng nhập" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" />;
   } else if (loadState !== "ready") {
     body = <RetryState message="Không tải được cuộc trò chuyện lúc này." onRetry={() => setAttempt((value) => value + 1)} title="Chưa tải được trợ lý" />;
   } else if (!data.length && !running) {
@@ -253,6 +254,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         message={item}
         onAction={onAction}
         onResend={(message) => void send(message.content)}
+        canResend={!running && item.message_id === newest?.message_id}
         interrupted={item.message_id === interruptedId}
         pending={item === pending}
       />}
@@ -269,6 +271,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       {notice ? <View accessibilityRole="alert" style={styles.notice}>
         <Text style={styles.noticeText}>{notice.text}</Text>
         {notice.openTrip ? <AppButton fullWidth={false} label="Mở lịch trình" onPress={() => navigation.navigate("ItineraryResult", { tripId })} variant="outline" /> : null}
+        {notice.login ? <AppButton fullWidth={false} label="Đăng nhập" onPress={() => void logout()} variant="outline" /> : null}
       </View> : null}
       {memoryHint ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemoryList")} style={styles.hint}>
         <Text style={styles.hintText}>Đã ghi nhận đề xuất lưu sở thích ·</Text>

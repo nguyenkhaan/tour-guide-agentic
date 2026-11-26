@@ -91,7 +91,7 @@ CREATE UNIQUE INDEX uq_agent_sessions_trip_companion_active
 - Session cũ, kể cả session hỏi đáp gắn `trip_id` tạo từ nút "Hỏi AI" trước đây, nhận `kind = 'place_qa'`. Không mất dữ liệu.
 - Cập nhật `AgentSessionModel` (thêm `kind`), `AgentSessionResponse` (thêm field `kind`) và các truy vấn hiện có. API hỏi đáp/narration phải lọc `kind = 'place_qa'`, để không đọc nhầm phiên companion.
 - **Bản nén hội thoại** lưu ở `agent_sessions.summary`, cột này đã có. Nội dung là JSON dạng chuỗi: `{"version":1,"through_message_id":"…","text":"…","created_at":"…"}`. *Quyết định của Claude:* không cần thêm cột mới.
-- Mỗi tin nhắn assistant lưu `metadata_json` gồm `{"run_id", "steps":[{"stage","label","ms"}], "duration_ms", "status", "actions":[…]}` để khi mở lại vẫn hiện được dòng "Đã suy nghĩ…". Tin nhắn user của lượt bị dừng lưu thêm `{"run_status":"cancelled"}`.
+- Mỗi tin nhắn assistant lưu `metadata_json` gồm `{"run_id", "steps":[{"stage","label","started_at"}], "duration_ms", "status", "actions":[…]}` để khi mở lại vẫn hiện được dòng "Đã suy nghĩ…". Tin nhắn user của lượt bị dừng lưu thêm `{"run_status":"cancelled"}`.
 
 ### 6.2 API (prefix `/api/trips/{trip_id}/companion`, tag `trip-companion`)
 
@@ -355,7 +355,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 
 ## 9. Bản nháp D-27 để nhóm duyệt
 
-> **D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm.** Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only, gọi tool trong allowlist (`get_trip_context`, thời tiết, đường đi, POI, `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ.
+> **D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm.** Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI, `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ.
 
 Khi D-27 được duyệt, cập nhật cùng lúc: `docs/design/contracts.md`, `docs/design/application-api-matrix.md`, `docs/design/interface.md` (mục Trợ lý), `docs/design/database.md` (cột `kind`) và `docs/product/spec.md` nếu có liệt kê màn hình.
 

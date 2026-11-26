@@ -157,8 +157,12 @@ class TripCompanionGraph:
                     new_input=data.question,
                     on_stage=on_stage,
                 )
-            except ToolError:
-                return {"failure": "provider_unavailable"}
+            except ToolError as error:
+                return {
+                    "failure": "generation_failed"
+                    if error.code == "invalid_data"
+                    else "provider_unavailable"
+                }
             return {
                 "summary": outcome.summary,
                 "new_summary": outcome.summary if outcome.compacted else None,

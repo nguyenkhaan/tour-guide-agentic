@@ -70,6 +70,9 @@ from src.services.destination_registry import DestinationRegistry
 logger = logging.getLogger(__name__)
 
 COMPANION_TITLE = "Trợ lý hành trình"
+# Turns after the compaction watermark sent to the agent; compaction folds anything older.
+MAX_HISTORY_TURNS = 40
+RUN_TIMEOUT_SECONDS = 150.0
 _VI_CHARS = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
     re.IGNORECASE,
@@ -122,6 +125,7 @@ class TripCompanionService:
         runtime_factory: RuntimeFactory | None = None,
         context_loader: ContextLoader | None = None,
         trace_sink_factory: TraceSinkFactory | None = None,
+        run_timeout_seconds: float = RUN_TIMEOUT_SECONDS,
     ) -> None:
         self.db = db
         self._user = user
@@ -132,6 +136,7 @@ class TripCompanionService:
         self._runtime_factory = runtime_factory or create_agent_runtime
         self._context_loader = context_loader or _load_trip_context
         self._trace_sink_factory: TraceSinkFactory = trace_sink_factory or DatabaseTraceSink
+        self._run_timeout = run_timeout_seconds
 
     # ---- reads -------------------------------------------------------------------------
 
@@ -165,7 +170,9 @@ class TripCompanionService:
         return await self._page(session.agent_session_id, cursor, limit)
 
     async def get_run(self, trip_id: UUID, run_id: UUID) -> CompanionRunResponse:
-        return self._owned_run(trip_id, run_id).response
+        record = self._owned_run(trip_id, run_id)
+        await self._owned_trip(trip_id)  # a deleted or foreign trip hides its runs
+        return record.response
 
     # ---- writes ------------------------------------------------------------------------
 
@@ -284,6 +291,7 @@ class TripCompanionService:
 
     async def cancel_run(self, trip_id: UUID, run_id: UUID) -> CompanionRunResponse:
         record = self._owned_run(trip_id, run_id)
+        await self._owned_trip(trip_id)
         if record.response.status != "running":
             return record.response
         if record.persisting and record.task is not None and not record.task.done():
@@ -321,8 +329,13 @@ class TripCompanionService:
 
         events: list[TraceEvent] = []
         try:
-            async with self._session_factory() as db:
-                await self._run_turn(db, record, text, language, on_stage, started, events)
+            async with asyncio.timeout(self._run_timeout):
+                async with self._session_factory() as db:
+                    await self._run_turn(db, record, text, language, on_stage, started, events)
+        except TimeoutError:
+            # A hung provider must not hold the trip (409) and a capacity slot forever.
+            await self._flush_trace(record, events)
+            await self._fail_turn(record)
         except asyncio.CancelledError:
             await self._flush_trace(record, events)
             raise
@@ -331,13 +344,17 @@ class TripCompanionService:
                 "trip companion run failed", extra={"run_id": str(record.response.run_id)}
             )
             await self._flush_trace(record, events)
-            if record.response.status == "running":
-                try:
-                    async with self._session_factory() as db:
-                        await self._mark_user_message(db, record, "failed")
-                except Exception:
-                    logger.warning("could not mark failed companion turn", exc_info=True)
-                self._settle(record, status="failed", error=("provider_unavailable", True))
+            await self._fail_turn(record)
+
+    async def _fail_turn(self, record: runs.CompanionRun) -> None:
+        if record.response.status != "running":
+            return
+        try:
+            async with self._session_factory() as db:
+                await self._mark_user_message(db, record, "failed")
+        except Exception:
+            logger.warning("could not mark failed companion turn", exc_info=True)
+        self._settle(record, status="failed", error=("provider_unavailable", True))
 
     async def _flush_trace(self, record: runs.CompanionRun, events: list[TraceEvent]) -> None:
         """Persist buffered trace events even when the run was cancelled or crashed."""
@@ -534,32 +551,48 @@ class TripCompanionService:
     async def _history(
         self, db: AsyncSession, record: runs.CompanionRun, after_message_id: UUID | None
     ) -> tuple[CompanionTurn, ...]:
+        """Recent turns after the compaction watermark, oldest first, without the current turn."""
+        stmt = select(MessageModel).where(
+            MessageModel.agent_session_id == record.session_id,
+            MessageModel.user_id == record.owner,
+        )
+        if after_message_id is not None:
+            watermark = (
+                await db.execute(
+                    select(MessageModel).where(
+                        MessageModel.message_id == after_message_id,
+                        MessageModel.user_id == record.owner,
+                    )
+                )
+            ).scalar_one_or_none()
+            if watermark is not None:
+                stmt = stmt.where(
+                    or_(
+                        MessageModel.created_at > watermark.created_at,
+                        and_(
+                            MessageModel.created_at == watermark.created_at,
+                            MessageModel.message_id > watermark.message_id,
+                        ),
+                    )
+                )
         rows = list(
             (
                 await db.execute(
-                    select(MessageModel)
-                    .where(
-                        MessageModel.agent_session_id == record.session_id,
-                        MessageModel.user_id == record.owner,
-                    )
-                    .order_by(MessageModel.created_at.asc(), MessageModel.message_id.asc())
+                    stmt.order_by(
+                        MessageModel.created_at.desc(), MessageModel.message_id.desc()
+                    ).limit(MAX_HISTORY_TURNS + 1)
                 )
             )
             .scalars()
             .all()
         )
-        if after_message_id is not None:
-            index = next(
-                (i for i, row in enumerate(rows) if row.message_id == after_message_id), None
-            )
-            if index is not None:
-                rows = rows[index + 1 :]
         current = record.response.user_message.message_id
-        return tuple(
+        turns = [
             CompanionTurn(row.message_id, row.role, row.content)  # type: ignore[arg-type]
-            for row in rows
+            for row in reversed(rows)
             if row.role in ("user", "assistant") and row.message_id != current
-        )
+        ]
+        return tuple(turns[-MAX_HISTORY_TURNS:])
 
     async def _set_user_metadata(
         self, db: AsyncSession, record: runs.CompanionRun, run_status: str

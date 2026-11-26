@@ -253,6 +253,38 @@ class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
 
 
 class TripCompanionGraphReviewFixTests(unittest.IsolatedAsyncioTestCase):
+    async def test_compaction_invalid_output_is_generation_failed(self) -> None:
+        history = tuple(
+            CompanionTurn(uuid4(), "user" if i % 2 == 0 else "assistant", f"t{i}")
+            for i in range(10)
+        )
+        model = ScriptedModel([ToolError("invalid_data", "model")])
+
+        output = await _graph(model, _ToolBox(), tokens=5000).run(_input(history), StageLog())
+
+        self.assertEqual(output.error_code, "generation_failed")
+
+    async def test_non_allowlisted_tool_name_is_rejected_by_schema(self) -> None:
+        tools = _ToolBox()
+        raw = {
+            "parsed": {
+                "action": "call_tool",
+                "tool": "memory_write",
+                "args_json": "{}",
+                "answer": None,
+                "evidence_ids": [],
+                "actions": [],
+            },
+            "parsing_error": None,
+        }
+        model = ScriptedModel([raw, _answer()])
+
+        output = await _graph(model, tools).run(_input(), StageLog())
+
+        self.assertEqual(output.status, "completed")
+        self.assertEqual(tools.calls, [])
+        self.assertEqual(len(model.calls), 2)
+
     async def test_over_budget_prompt_truncates_tool_results_and_forces_answer(self) -> None:
         huge = {"source_url": WEATHER_URL, "blob": "x" * 20000}
         tools = _ToolBox({"get_weather_forecast": huge})

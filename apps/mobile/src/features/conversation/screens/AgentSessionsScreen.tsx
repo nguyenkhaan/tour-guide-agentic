@@ -57,6 +57,11 @@ export function AgentSessionsScreen({ navigation }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   const openSession = (session: AgentSession) => {
+    if (session.kind === "trip_companion" && session.status === "archived") {
+      // The companion screen always shows the trip's active conversation.
+      setActionError("Khôi phục hội thoại để mở lại.");
+      return;
+    }
     if (session.kind === "trip_companion" && session.trip_id && session.destination_id) {
       navigation.navigate("TripCompanion", { tripId: session.trip_id, destinationId: session.destination_id });
       return;

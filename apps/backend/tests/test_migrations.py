@@ -70,6 +70,9 @@ class DiscoverMigrationsTestCase(unittest.TestCase):
         self.assertIn("0002_supabase_rls_cron", versions)
         self.assertIn("0003_supabase_test_isolation", versions)
         self.assertIn("0004_empty_migration", versions)
+        self.assertIn("0010_agent_session_kind", versions)
+        kind = next(m for m in migrations if m.version == "0010_agent_session_kind")
+        self.assertIsNotNone(kind.down_file)
 
 
 class MockDbState:

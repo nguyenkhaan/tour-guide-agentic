@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -27,6 +27,25 @@ from src.core.setting import get_settings
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_embedding import GeminiEmbedder
 
+CLIENT_CLOSE_DELAY_SECONDS = 30.0
+
+
+def close_later(*closers: Callable[[], object], delay: float = CLIENT_CLOSE_DELAY_SECONDS) -> None:
+    """Close provider clients after a grace period.
+
+    Cancelling a run cannot stop a worker thread already inside a blocking retrieval call, so
+    closing its clients immediately would make that thread fail noisily.
+    """
+
+    def run() -> None:
+        for close in closers:
+            try:
+                close()
+            except Exception:
+                continue
+
+    asyncio.get_running_loop().call_later(delay, run)
+
 
 async def _qdrant_client() -> Any | None:
     settings = get_settings()
@@ -48,37 +67,36 @@ async def companion_graph(
     config = get_agent_model_config()
     settings = get_settings()
     client = await _qdrant_client()
+    http = httpx.Client(timeout=10)
     try:
-        with httpx.Client(timeout=10) as http:
-            registry = AgentToolRegistry(
-                destinations,
-                PoiSearchTool(destinations),
-                WeatherForecastTool(destinations, ProviderHttpClient()),
-                travel=TravelTimeTool(destinations, ProviderHttpClient()),
-                session=session,
-            )
-            if client is not None:
-                registry = registry.with_knowledge(
-                    RetrieveKnowledgeTool(
-                        destinations,
-                        GeminiEmbedder(http, os.environ["GEMINI_API_KEY"].strip()).embed_query,
-                        client,
-                        collection_name=settings.qdrant_collection_name,
-                        collection_version=settings.qdrant_collection_version,
-                    )
-                )
-            tools: dict[CompanionToolName, Any] = {}
-            for name in COMPANION_TOOL_NAMES:
-                try:
-                    tools[name] = registry.require(name, runtime.context)
-                except ToolError:
-                    continue
-            yield TripCompanionGraph(
-                runtime,
-                tools,
-                LangChainModelFactory(config).token_counter(),
-                build_context_budget(config),
-            )
-    finally:
+        registry = AgentToolRegistry(
+            destinations,
+            PoiSearchTool(destinations),
+            WeatherForecastTool(destinations, ProviderHttpClient()),
+            travel=TravelTimeTool(destinations, ProviderHttpClient()),
+            session=session,
+        )
         if client is not None:
-            client.close()
+            registry = registry.with_knowledge(
+                RetrieveKnowledgeTool(
+                    destinations,
+                    GeminiEmbedder(http, os.environ["GEMINI_API_KEY"].strip()).embed_query,
+                    client,
+                    collection_name=settings.qdrant_collection_name,
+                    collection_version=settings.qdrant_collection_version,
+                )
+            )
+        tools: dict[CompanionToolName, Any] = {}
+        for name in COMPANION_TOOL_NAMES:
+            try:
+                tools[name] = registry.require(name, runtime.context)
+            except ToolError:
+                continue
+        yield TripCompanionGraph(
+            runtime,
+            tools,
+            LangChainModelFactory(config).token_counter(),
+            build_context_budget(config),
+        )
+    finally:
+        close_later(*([client.close] if client is not None else []), http.close)

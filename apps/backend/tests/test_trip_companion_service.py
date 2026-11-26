@@ -99,6 +99,7 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         memory: _Memory | None = None,
         loader: Any = None,
         runtime_factory: Any = None,
+        run_timeout: float | None = None,
     ) -> TripCompanionService:
         self.graph = graph or _Graph(_answer())
 
@@ -118,6 +119,7 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
             runtime_factory=runtime_factory or (lambda **_: object()),
             context_loader=loader or default_loader,
             trace_sink_factory=lambda _db, _owner: self._capture_trace,
+            **({"run_timeout_seconds": run_timeout} if run_timeout is not None else {}),
         )
 
     async def _capture_trace(self, event: Any) -> None:
@@ -394,6 +396,74 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.status, "completed")
         self.assertNotIn("run_status", self.db.rows("messages")[0].metadata_json)
+
+    async def test_run_times_out(self) -> None:
+        service = self._service(_Graph(_answer(), gate=asyncio.Event()), run_timeout=0.05)
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+
+        final = await service.get_run(self.trip.trip_id, run.run_id)
+
+        self.assertEqual(final.status, "failed")
+        self.assertEqual(final.error.code, "provider_unavailable")  # type: ignore[union-attr]
+        self.assertEqual(self.db.rows("messages")[0].metadata_json["run_status"], "failed")
+
+    async def test_deleted_trip_hides_run(self) -> None:
+        service = self._service()
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+        self.trip.deleted_at = datetime.now(UTC)
+
+        for call in (service.get_run, service.cancel_run):
+            with self.assertRaises(HTTPException) as caught:
+                await call(self.trip.trip_id, run.run_id)
+            self.assertEqual(caught.exception.status_code, 404)
+
+    async def test_history_is_capped_to_recent_turns(self) -> None:
+        from src.models.messages import MessageModel
+        from src.modules.trip_companion.companion_service import MAX_HISTORY_TURNS
+
+        service = self._service()
+        first = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(first.run_id)
+        session_id = self.db.rows("agent_sessions")[0].agent_session_id
+        base = datetime.now(UTC) - timedelta(hours=1)
+        for i in range(60):
+            self.db.add(
+                MessageModel(
+                    message_id=uuid4(),
+                    agent_session_id=session_id,
+                    user_id=OWNER,
+                    role="user" if i % 2 == 0 else "assistant",
+                    content=f"old {i}",
+                    citations_json=[],
+                    metadata_json={},
+                    run_id=None,
+                    created_at=base + timedelta(seconds=i),
+                )
+            )
+        second = await service.start_run(self.trip.trip_id, _request("Còn gì nữa?", "turn-0002"))
+        await self._settle(second.run_id)
+
+        history = self.graph.inputs[-1].history
+        self.assertLessEqual(len(history), MAX_HISTORY_TURNS)
+        self.assertEqual(history[-1].role, "assistant")
+        self.assertNotIn("old 0", [turn.content for turn in history])
+
+    async def test_integrity_error_on_first_turn_maps_to_409(self) -> None:
+        from sqlalchemy.exc import IntegrityError
+
+        async def failing_flush() -> None:
+            raise IntegrityError("insert", {}, Exception("uq_agent_sessions_trip_companion_active"))
+
+        self.db.flush = failing_flush  # type: ignore[method-assign]
+        service = self._service()
+
+        with self.assertRaises(HTTPException) as caught:
+            await service.start_run(self.trip.trip_id, _request())
+
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(runs.RESERVED, {})
 
     def test_detect_language(self) -> None:
         self.assertEqual(detect_language("Tiếp theo đi đâu?"), "vi")

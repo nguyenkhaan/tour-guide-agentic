@@ -88,7 +88,7 @@ function Sources({ citations }: { citations: Citation[] }) {
   </>;
 }
 
-export function CompanionMessage({ message, language, onAction, onResend, pending = false, interrupted = false }: {
+export function CompanionMessage({ message, language, onAction, onResend, pending = false, interrupted = false, canResend = true }: {
   message: Message;
   language: "vi" | "en";
   onAction: (action: CompanionAction) => void;
@@ -96,6 +96,8 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
   pending?: boolean;
   /** Newest user turn with no reply and no live run (worker restart, crash). */
   interrupted?: boolean;
+  /** Only the newest turn can be resent; older stopped turns keep their note only. */
+  canResend?: boolean;
 }) {
   const metadata = isRecord(message.metadata_json) ? message.metadata_json : {};
   if (message.role === "user") {
@@ -107,10 +109,12 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
       </View>
       {note ? <View style={styles.meta}>
         <Text style={styles.metaText}>{note}</Text>
-        <Text style={styles.metaText}>·</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Gửi lại" onPress={() => onResend(message)} style={styles.resend}>
-          <Text style={styles.link}>Gửi lại</Text>
-        </Pressable>
+        {canResend ? <>
+          <Text style={styles.metaText}>·</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Gửi lại" onPress={() => onResend(message)} style={styles.resend}>
+            <Text style={styles.link}>Gửi lại</Text>
+          </Pressable>
+        </> : null}
       </View> : null}
     </View>;
   }

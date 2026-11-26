@@ -165,6 +165,42 @@ it("401 shows login", async () => {
   show(makeApi({ getTripCompanion: jest.fn().mockRejectedValue(new ApiClientError("unauthorized", "expired", 401)) }));
 
   expect(await screen.findByText("Phiên đăng nhập đã hết hạn.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
+});
+
+it("401 while sending offers login", async () => {
+  show(makeApi({ startCompanionRun: jest.fn().mockRejectedValue(new ApiClientError("unauthorized", "expired", 401)) }));
+
+  await send("Câu hỏi");
+
+  expect(await screen.findByText("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
+});
+
+it("memory hint disappears on the next question", async () => {
+  const proposed = { status: "proposed", message: "Lưu sở thích?", proposals: [{}] };
+  show(makeApi({
+    startCompanionRun: jest.fn().mockResolvedValue(companionRun("running", { memory_suggestion: proposed } as never))
+  }));
+
+  await send("Tôi thích ăn chay");
+  expect(await screen.findByText("Đã ghi nhận đề xuất lưu sở thích ·")).toBeTruthy();
+  await act(async () => { jest.advanceTimersByTime(600); });
+  await send("Câu tiếp theo");
+
+  expect(screen.queryByText("Đã ghi nhận đề xuất lưu sở thích ·")).toBeNull();
+});
+
+it("only the newest unanswered turn offers resend", async () => {
+  const older = { ...msg("u1", "user", "Câu đã dừng", { run_status: "cancelled" }), created_at: "2026-11-27T00:00:01Z" };
+  const resent = { ...msg("u2", "user", "Câu đã dừng"), created_at: "2026-11-27T00:00:02Z" };
+  const answer = { ...msg("a2", "assistant", "Đã trả lời"), created_at: "2026-11-27T00:00:03Z" };
+  show(makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, messages: { items: [answer, resent, older], has_more: false, next_cursor: null } })
+  }));
+
+  expect(await screen.findByText("Đã dừng")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Gửi lại" })).toBeNull();
 });
 
 it("503 keeps the typed question", async () => {
