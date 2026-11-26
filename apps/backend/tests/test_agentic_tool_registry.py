@@ -185,6 +185,46 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
             registry.require("confirm_booking", reviewer_context)
         self.assertEqual(denied.exception.code, "permission_denied")
 
+    async def test_trip_companion_actor_gets_only_read_tools(self) -> None:
+        from langchain_core.tools import StructuredTool
+
+        from src.agentic.tools.registry import COMPANION_TOOLS
+
+        class _Knowledge:
+            def bind(self, destination_id: str) -> StructuredTool:
+                async def retrieve_knowledge(query: str) -> dict[str, str]:
+                    return {"destination_id": destination_id}
+
+                return StructuredTool.from_function(
+                    coroutine=retrieve_knowledge, name="retrieve_knowledge", description="kb"
+                )
+
+        registry = AgentToolRegistry(
+            DestinationRegistry(),
+            _PoiHandler(),
+            _WeatherHandler(),
+            knowledge=_Knowledge(),  # type: ignore[arg-type]
+            travel=object(),  # type: ignore[arg-type]
+            session=object(),  # type: ignore[arg-type]
+            booking=BookingToolSet(BookingService(gateway=mock_booking_gateway)),
+        )
+
+        names = {tool.name for tool in registry.for_context(_context(actor="trip_companion"))}
+
+        self.assertEqual(names, set(COMPANION_TOOLS))
+        self.assertTrue(
+            names.isdisjoint(
+                {
+                    "memory_write",
+                    "memory_read",
+                    "validate_itinerary_candidate",
+                    "check_restricted_area",
+                    "search_availability",
+                    "get_user_preferences",
+                }
+            )
+        )
+
     async def test_with_booking_retains_session_scoped_tools(self) -> None:
         registry = AgentToolRegistry(
             DestinationRegistry(),
