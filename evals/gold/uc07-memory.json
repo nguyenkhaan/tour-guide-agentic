@@ -1,0 +1,36 @@
+{
+  "uc07-first-trip": {
+    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  },
+  "uc07-second-trip": {
+    "preferences": [
+      {"effective_pace":"relaxed","pace_source":"memory","activity_minutes":60},
+      {"first_poi":"da-lat:poi:002"},
+      {"deprioritized_candidate_count":1}
+    ],
+    "assertions": {"applied_memory_count":3}
+  },
+  "uc07-other-destination": {
+    "preferences": [
+      {"effective_pace":"relaxed","pace_source":"memory","activity_minutes":60},
+      {"first_poi":"nha-trang:poi:002"}
+    ],
+    "assertions": {"deprioritized_candidate_count":0,"applied_memory_count":2}
+  },
+  "uc07-other-owner": {
+    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  },
+  "uc07-trip-override": {
+    "preferences": [
+      {"first_poi":"da-lat:poi:002"},
+      {"deprioritized_candidate_count":1}
+    ],
+    "assertions": {"effective_pace":"packed","pace_source":"trip","requires_preference_confirmation":true}
+  },
+  "uc07-after-delete": {
+    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  },
+  "uc07-after-expiry": {
+    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"nha-trang:poi:001"}
+  }
+}
