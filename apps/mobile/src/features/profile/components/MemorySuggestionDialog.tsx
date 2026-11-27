@@ -10,6 +10,7 @@ import { formatMemoryDate, memoryTitle } from "./MemoryValueEditor";
 import { styles } from "./MemorySuggestionDialog.styles";
 
 type Prompt = { remaining: MemoryProposal[]; notice?: string; after?: () => void };
+type ProposalAction = "save" | "discard" | "trip_only";
 const expiredMessage = "Đề xuất đã hết hạn hoặc không còn khả dụng. Bạn có thể nêu lại sở thích để nhận đề xuất mới.";
 const kindLabels: Record<MemoryProposal["kind"], string> = {
   food_preference: "Ăn uống", pace: "Nhịp độ", general_note: "Ghi chú chung",
@@ -61,13 +62,18 @@ export function useMemorySuggestion() {
 function ProposalDialog({ proposal, notice, onResolve }: {
   proposal: MemoryProposal; notice?: string; onResolve: (message?: string) => void;
 }) {
-  const { memoryApi } = useAuth();
+  const { memoryApi, rememberTripOnlyMemory } = useAuth();
   const [selected, setSelected] = useState<MemoryItem | null>(null);
   const [consenting, setConsenting] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<ProposalAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const actions = proposal.available_actions ?? ["save", "discard"];
+  const version = proposal.trip_version;
+  const tripVersion = actions.includes("trip_only") && proposal.trip_id
+    && typeof version === "number" && Number.isInteger(version) && version > 0 ? version : null;
+  const canApplyToTrip = tripVersion !== null;
+  const busy = pendingAction !== null;
   const sensitive = proposal.requires_sensitive_consent || proposal.sensitivity === "sensitive";
   const conflicts = proposal.conflicting_memories.filter((item) => proposal.conflicting_memory_ids.includes(item.memory_id));
   const needsReplacement = proposal.conflicting_memory_ids.length > 0;
@@ -80,22 +86,33 @@ function ProposalDialog({ proposal, notice, onResolve }: {
     return () => clearTimeout(timer);
   }, [busy, onResolve, proposal.confirmation_expires_at]);
 
-  const respond = async (action: "save" | "discard", consent = false) => {
+  const respond = async (action: ProposalAction, consent = false) => {
     if (request.current || !actions.includes(action)) return;
+    if (action === "trip_only" && tripVersion === null) return;
     if (!isCurrent(proposal)) { onResolve(expiredMessage); return; }
     if (action === "save" && ((sensitive && !consent) || (needsReplacement && !selected))) return;
     const controller = new AbortController();
     request.current = controller;
-    setBusy(true);
+    setPendingAction(action);
     setError(null);
     try {
+      if (action === "trip_only" && tripVersion !== null) {
+        const receipt = await memoryApi.applyMemoryToTrip(proposal.proposal_id, { expected_version: tripVersion }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (receipt.trip_id !== proposal.trip_id || receipt.storage !== "session_only") {
+          setError("Chưa xác nhận được lưu ý tạm cho chuyến này. Bạn có thể thử lại.");
+          return;
+        }
+        onResolve(rememberTripOnlyMemory(receipt) ? "Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này." : expiredMessage);
+        return;
+      }
       if (action === "save") {
         const body: ConfirmMemoryProposal = {
           consent_to_sensitive_storage: consent,
           ...(selected ? { replace_memory_id: selected.memory_id, expected_updated_at: selected.updated_at } : {})
         };
         await memoryApi.confirmMemoryProposal(proposal.proposal_id, body, controller.signal);
-      } else {
+      } else if (action === "discard") {
         await memoryApi.declineMemoryProposal(proposal.proposal_id, controller.signal);
       }
       if (!controller.signal.aborted) onResolve(action === "save" ? "Đã lưu sở thích." : undefined);
@@ -108,11 +125,12 @@ function ProposalDialog({ proposal, notice, onResolve }: {
         onResolve("Phiên hiện tại không còn quyền xử lý đề xuất. Hãy đăng nhập lại nếu cần.");
       } else {
         setError(action === "save" ? "Chưa xác nhận được kết quả lưu. Bạn có thể thử lại."
+          : action === "trip_only" ? "Chưa xác nhận được lưu ý tạm cho chuyến này. Bạn có thể thử lại."
           : "Chưa gửi được lựa chọn bỏ qua. Bạn có thể thử lại hoặc đóng đề xuất.");
       }
     } finally {
       request.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted) setPendingAction(null);
     }
   };
 
@@ -122,7 +140,9 @@ function ProposalDialog({ proposal, notice, onResolve }: {
     if (actions.includes("discard")) void respond("discard");
     else onResolve();
   };
-  return <SuggestionModal title={consenting ? "Lưu thông tin nhạy cảm?" : "Lưu sở thích cho chuyến sau?"} onBack={goBack}>
+  const title = consenting ? "Lưu thông tin nhạy cảm?"
+    : canApplyToTrip ? "Bạn muốn dùng sở thích này thế nào?" : "Lưu sở thích cho chuyến sau?";
+  return <SuggestionModal title={title} onBack={goBack}>
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.text}>{notice}</Text> : null}
     <View style={styles.preview}>
       <MemoryDetails item={proposal} />
@@ -131,7 +151,9 @@ function ProposalDialog({ proposal, notice, onResolve }: {
     </View>
     {consenting ? <Text style={styles.text}>Bạn đồng ý lưu thông tin nhạy cảm trong 30 ngày kể từ lúc xác nhận.</Text> : null}
     {!consenting && needsReplacement ? <>
-      <Text style={styles.summary}>Chọn sở thích đã lưu mà bạn muốn thay thế</Text>
+      <Text style={styles.summary}>{canApplyToTrip
+        ? "Khi lưu cho chuyến sau, chọn sở thích đã lưu mà bạn muốn thay thế"
+        : "Chọn sở thích đã lưu mà bạn muốn thay thế"}</Text>
       {conflicts.map((item) => <Pressable key={item.memory_id} accessibilityRole="radio" disabled={busy}
         accessibilityState={{ selected: selected?.memory_id === item.memory_id, disabled: busy }}
         onPress={() => setSelected(item)} style={[styles.conflict, selected?.memory_id === item.memory_id && styles.selected]}>
@@ -145,16 +167,18 @@ function ProposalDialog({ proposal, notice, onResolve }: {
       <MemoryDetails item={selected} />
     </View> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {!consenting && canApplyToTrip ? <AppButton label="Chỉ dùng cho chuyến này" variant="soft"
+      disabled={busy} loading={pendingAction === "trip_only"} onPress={() => void respond("trip_only")} /> : null}
     <View style={styles.actions}>
       {consenting || actions.includes("discard") ? <AppButton label={consenting ? "Quay lại" : "Bỏ qua"} variant="outline"
         fullWidth={false} disabled={busy} onPress={goBack} style={styles.action} /> : null}
       {actions.includes("save") ? <AppButton label={consenting ? "Đồng ý lưu" : needsReplacement ? "Lưu thay thế" : "Lưu sở thích"}
-        fullWidth={false} disabled={needsReplacement && !selected} loading={busy} style={styles.action} onPress={() => {
+        fullWidth={false} disabled={busy || (needsReplacement && !selected)} loading={pendingAction === "save"} style={styles.action} onPress={() => {
           if (sensitive && !consenting) { setError(null); setConsenting(true); }
           else void respond("save", consenting);
         }} /> : null}
     </View>
-    {error || (!actions.includes("save") && !actions.includes("discard")) ?
+    {error || (!actions.includes("save") && !actions.includes("discard") && !canApplyToTrip) ?
       <AppButton label="Đóng đề xuất" variant="outline" disabled={busy} onPress={() => onResolve()} /> : null}
   </SuggestionModal>;
 }

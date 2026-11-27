@@ -32,14 +32,20 @@ function createApi(): jest.Mocked<AuthApi> {
 
 function Consumer() {
   const auth = useAuth();
+  const temporary = auth.readTripOnlyMemory("trip-1");
   return (
     <>
       <Text>{auth.authStatus}</Text>
       <Text>{auth.identity?.email ?? "no-identity"}</Text>
       <Text>{auth.identity?.expires_at ?? "no-expiry"}</Text>
+      <Text testID="temporary-selection">{temporary.needsRenewal ? "renew" : temporary.ids.join(",") || "none"}</Text>
       <Button title="login" onPress={() => void auth.login({ email: "traveler@example.com", password: "safe-password" })} />
       <Button title="refresh" onPress={() => void auth.refreshAccessToken()} />
       <Button title="logout" onPress={() => void auth.logout().catch(() => undefined)} />
+      <Button title="remember" onPress={() => auth.rememberTripOnlyMemory({
+        constraint_id: "temporary", trip_id: "trip-1", destination_id: "da-lat",
+        expires_at: new Date(Date.now() + 60_000).toISOString(), storage: "session_only"
+      })} />
     </>
   );
 }
@@ -92,5 +98,22 @@ describe("AuthContext", () => {
     fireEvent.press(screen.getByText("logout"));
 
     await waitFor(() => expect(screen.getByText("anonymous")).toBeTruthy());
+  });
+
+  it("drops temporary IDs on token rotation and clears the selection on logout", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+    fireEvent.press(screen.getByText("login"));
+    await screen.findByText("authenticated");
+    fireEvent.press(screen.getByText("remember"));
+    expect(screen.getByTestId("temporary-selection")).toHaveTextContent("temporary");
+
+    fireEvent.press(screen.getByText("refresh"));
+    await waitFor(() => expect(screen.getByTestId("temporary-selection")).toHaveTextContent("renew"));
+    fireEvent.press(screen.getByText("remember"));
+    expect(screen.getByTestId("temporary-selection")).toHaveTextContent("temporary");
+
+    fireEvent.press(screen.getByText("logout"));
+    await waitFor(() => expect(screen.getByTestId("temporary-selection")).toHaveTextContent("none"));
   });
 });

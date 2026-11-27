@@ -10,7 +10,12 @@ import { mockDestinationCatalog } from "../src/features/trip/mockCatalog";
 
 const mockApi = { createAgentSession: jest.fn(), createTrip: jest.fn(), updateTrip: jest.fn(), getDestinations: jest.fn(), createTripSuggestions: jest.fn() };
 const mockTripApi = { updateTripProfile: mockApi.updateTrip, createTripSuggestions: mockApi.createTripSuggestions };
-jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, tripApi: mockTripApi }) }));
+const mockInvalidateTripOnlyMemory = jest.fn();
+jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({
+  api: mockApi, tripApi: mockTripApi,
+  readTripOnlyMemory: () => ({ ids: [], needsRenewal: false }),
+  invalidateTripOnlyMemory: mockInvalidateTripOnlyMemory
+}) }));
 const tabDispatch = jest.fn();
 const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: () => ({ dispatch: tabDispatch }) };
 const props = { navigation, route: {} } as unknown as React.ComponentProps<typeof TripSuggestionsScreen>;
@@ -67,6 +72,7 @@ it("shows clarification and sends the next answer with the returned version", as
   fireEvent.changeText(screen.getByLabelText("Câu trả lời của bạn"), "8 triệu tổng cộng");
   fireEvent.press(screen.getByText("Gửi câu trả lời"));
   await screen.findByText("version 2");
+  expect(mockInvalidateTripOnlyMemory).toHaveBeenCalledWith("synthetic-trip");
   expect(mockApi.updateTrip).toHaveBeenCalledWith("synthetic-trip", expect.objectContaining({ expected_version: 1, destination_id: "da-lat", request_text: "8 triệu tổng cộng" }));
   expect(mockApi.updateTrip.mock.calls[0][1]).not.toHaveProperty("start_date");
   expect(screen.queryByText("Bạn dự kiến chi bao nhiêu?")).toBeNull();

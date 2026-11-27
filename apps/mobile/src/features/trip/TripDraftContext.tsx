@@ -86,7 +86,7 @@ function resizeAges(ages: (number | null)[], children: number): (number | null)[
 }
 
 export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
-  const { api } = useAuth();
+  const { api, invalidateTripOnlyMemory } = useAuth();
   const memorySuggestion = useMemorySuggestion();
   const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
   const result = draft.trip;
@@ -134,6 +134,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
         : await api.createTrip({ destination_id: draft.destination?.destination_id, language: "vi", agent_session_id: sessionId.current, request_text: requestText, selected_poi_ids, ...dates });
       if (submittedGeneration !== generation.current) return false;
       const { memory_suggestion, ...trip } = response;
+      if (result && JSON.stringify(result.profile) !== JSON.stringify(trip.profile)) invalidateTripOnlyMemory(result.trip_id);
       setDraft((current) => ({ ...current, trip, itinerary: null }));
       memorySuggestion.offer(memory_suggestion);
       if (submittedRevision === revision.current) setDirty(false);

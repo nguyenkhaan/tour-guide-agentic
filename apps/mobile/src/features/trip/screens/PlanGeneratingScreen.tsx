@@ -31,7 +31,16 @@ type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating"> & {
   pollIntervalMs?: number;
 };
 
-type PlanError = { message: string; conflict: boolean };
+type PlanError = { message: string; conflict?: boolean; tripOnlyUnavailable?: boolean };
+
+const tripOnlyUnavailable: PlanError = {
+  message: "Lưu ý tạm đã hết hạn hoặc không còn dùng được cho hồ sơ này. Hãy quay lại và nêu lại lưu ý nếu cần áp dụng.",
+  tripOnlyUnavailable: true
+};
+
+function isTripOnlyError(detail: string | null | undefined): boolean {
+  return Boolean(detail?.startsWith("Trip-only constraint") || detail === "Trip profile changed; request a new proposal");
+}
 
 const DESTINATION_TIPS: Record<string, string> = {
   "da-lat":
@@ -83,7 +92,7 @@ function stepStatusLabel(status: ItineraryRunStepStatus["status"]): string {
 
 export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }: Props) {
   const { draft, updateDraft } = useTripDraft();
-  const { tripApi } = useAuth();
+  const { tripApi, readTripOnlyMemory, invalidateTripOnlyMemory, clearTripOnlyMemory } = useAuth();
   const mode = route?.params?.mode ?? "create";
   const isReplan = mode === "replan";
   const paramTripId = route?.params?.tripId;
@@ -98,8 +107,8 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const inFlight = useRef<AbortController | null>(null);
   const activeRunId = useRef<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trip = draft.trip;
-  const activeTripId = paramTripId ?? trip?.trip_id;
+  const activeTripId = paramTripId ?? draft.trip?.trip_id;
+  const trip = draft.trip?.trip_id === activeTripId ? draft.trip : null;
 
   const destinationId = draft.destination?.destination_id || trip?.destination_id || "da-lat";
   const destinationName =
@@ -129,7 +138,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     [clearPollTimer, pollIntervalMs]
   );
 
-  const generate = useCallback(async () => {
+  const generate = useCallback(async (withoutTripOnly = false) => {
     if (!activeTripId) return;
     setError(null);
     setElapsed(0);
@@ -137,18 +146,36 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     cancelled.current = false;
     activeRunId.current = null;
     clearPollTimer();
+    const selection = readTripOnlyMemory(activeTripId);
+    if (selection.needsRenewal && !withoutTripOnly) {
+      setError(tripOnlyUnavailable);
+      return;
+    }
+    const constraintIds = !withoutTripOnly ? selection.ids : [];
+    const tripOnlyArgs = constraintIds.length ? [constraintIds] as const : [] as const;
+    const replanBody = replanRequest && (constraintIds.length
+      ? { ...replanRequest, session_constraint_ids: constraintIds }
+      : replanRequest);
+    const handleRunError = (caught: unknown) => {
+      if (constraintIds.length && caught instanceof ApiClientError && (caught.status === 404 || isTripOnlyError(caught.message))) {
+        invalidateTripOnlyMemory(activeTripId);
+        setError(tripOnlyUnavailable);
+      } else {
+        setError({ message: errorMessage(caught, isReplan), conflict: caught instanceof ApiClientError && caught.kind === "conflict" });
+      }
+    };
     updateDraft({ planningTripId: activeTripId });
 
     const getRunStatus = tripApi.getItineraryRunStatus;
     const canStartRun = isReplan
-      ? Boolean(tripApi.startReplanRun && replanRequest)
+      ? Boolean(tripApi.startReplanRun && replanBody)
       : Boolean(tripApi.startItineraryRun && trip);
 
     if (canStartRun) {
       try {
         let currentRun = isReplan
-          ? await tripApi.startReplanRun!(activeTripId, replanRequest!)
-          : await tripApi.startItineraryRun!(activeTripId, trip!.version);
+          ? await tripApi.startReplanRun!(activeTripId, replanBody!)
+          : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...tripOnlyArgs);
         if (!mounted.current || cancelled.current) return;
         activeRunId.current = currentRun.run_id;
         setRunStatus(currentRun);
@@ -200,10 +227,12 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
         if (currentRun.status === "failed") {
           updateDraft({ planningTripId: null });
-          setError({
-            message: currentRun.error_detail || (isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình."),
-            conflict: false
-          });
+          if (constraintIds.length && isTripOnlyError(currentRun.error_detail)) {
+            invalidateTripOnlyMemory(activeTripId);
+            setError(tripOnlyUnavailable);
+          } else {
+            setError({ message: currentRun.error_detail || (isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.") });
+          }
           return;
         }
 
@@ -213,10 +242,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         if (!mounted.current || cancelled.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) {
           return;
         }
-        setError({
-          message: errorMessage(caught, isReplan),
-          conflict: caught instanceof ApiClientError && caught.kind === "conflict"
-        });
+        handleRunError(caught);
       }
       return;
     }
@@ -224,9 +250,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     const controller = new AbortController();
     inFlight.current = controller;
     try {
-      const itinerary = isReplan && tripApi.replanItinerary && replanRequest
-        ? await tripApi.replanItinerary(activeTripId, replanRequest, controller.signal)
-        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal);
+      const itinerary = isReplan && tripApi.replanItinerary && replanBody
+        ? await tripApi.replanItinerary(activeTripId, replanBody, controller.signal)
+        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal, ...tripOnlyArgs);
       updateDraft({
         itinerary,
         planningTripId: null,
@@ -236,14 +262,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     } catch (caught) {
       updateDraft({ planningTripId: null });
       if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
-      setError({
-        message: errorMessage(caught, isReplan),
-        conflict: caught instanceof ApiClientError && caught.kind === "conflict"
-      });
+      handleRunError(caught);
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
     }
-  }, [activeTripId, clearPollTimer, isReplan, navigation, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
+  }, [activeTripId, clearPollTimer, invalidateTripOnlyMemory, isReplan, navigation, readTripOnlyMemory, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
 
   const cancelPlanning = () => {
     cancelled.current = true;
@@ -292,7 +315,19 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
       <View style={styles.content}>
         <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
         {error ? (
-          error.conflict ? (
+          error.tripOnlyUnavailable ? (
+            <RetryState
+              actionLabel={isReplan ? "Bỏ lưu ý tạm" : "Tiếp tục không dùng lưu ý tạm"}
+              message={error.message}
+              onRetry={() => {
+                if (!activeTripId) return;
+                clearTripOnlyMemory(activeTripId);
+                if (isReplan) navigation.goBack();
+                else void generate(true);
+              }}
+              title="Lưu ý tạm không còn khả dụng"
+            />
+          ) : error.conflict ? (
             <RetryState
               actionLabel={isReplan ? "Quay lại lịch trình" : "Tạo lại hồ sơ"}
               message={error.message}

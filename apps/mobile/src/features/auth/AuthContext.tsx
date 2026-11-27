@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { createMemoryApi } from "../../api/client/memoryApi";
+import { createMemoryApi, type TripOnlyMemory } from "../../api/client/memoryApi";
 import {
   createTourGuideApi,
   type AuthApi,
@@ -14,6 +14,9 @@ import {
 export type AuthStatus = "anonymous" | "authenticated";
 export type AuthIdentity = Pick<AuthTokens, "email" | "display_name" | "role" | "status" | "expires_at">;
 
+type TripOnlyReceipt = Pick<TripOnlyMemory, "constraint_id" | "expires_at">;
+type TripOnlySelection = { ids: string[]; needsRenewal: boolean };
+
 type AuthContextValue = {
   authStatus: AuthStatus;
   identity: AuthIdentity | null;
@@ -25,6 +28,10 @@ type AuthContextValue = {
   /** Trip/agent endpoints, sharing this session's access token and refresh. */
   tripApi: TripApi;
   memoryApi: ReturnType<typeof createMemoryApi>;
+  rememberTripOnlyMemory(receipt: TripOnlyMemory): boolean;
+  readTripOnlyMemory(tripId: string): TripOnlySelection;
+  invalidateTripOnlyMemory(tripId: string): void;
+  clearTripOnlyMemory(tripId: string): void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -41,32 +48,41 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
   const tripApiRef = useRef<TripApi | undefined>(undefined);
   const refreshRequestRef = useRef<Promise<boolean> | null>(null);
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
+  // A null entry keeps the warning for a trip after its access token changes.
+  const [tripOnlyMemory, setTripOnlyMemory] = useState<Map<string, TripOnlyReceipt[] | null>>(() => new Map());
 
   const clearTokens = () => {
     accessTokenRef.current = undefined;
     refreshTokenRef.current = undefined;
+    setTripOnlyMemory(new Map());
     setIdentity(null);
   };
 
   const setTokens = (tokens: AuthTokens) => {
     accessTokenRef.current = tokens.access_token;
     refreshTokenRef.current = tokens.refresh_token;
+    setTripOnlyMemory(new Map());
     setIdentity(identityFrom(tokens));
   };
 
   const refreshAccessToken = async (): Promise<boolean> => {
     if (refreshRequestRef.current) return refreshRequestRef.current;
-    if (!refreshTokenRef.current) return false;
+    const refreshToken = refreshTokenRef.current;
+    if (!refreshToken) return false;
 
     refreshRequestRef.current = apiRef.current!
-      .refresh(refreshTokenRef.current)
+      .refresh(refreshToken)
       .then((response) => {
+        if (refreshTokenRef.current !== refreshToken) return false;
+        if (response.access_token !== accessTokenRef.current) {
+          setTripOnlyMemory((current) => new Map(Array.from(current.keys(), (tripId) => [tripId, null])));
+        }
         accessTokenRef.current = response.access_token;
         setIdentity((current) => current && { ...current, expires_at: response.expires_at });
         return true;
       })
       .catch(() => {
-        clearTokens();
+        if (refreshTokenRef.current === refreshToken) clearTokens();
         return false;
       })
       .finally(() => {
@@ -95,6 +111,7 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
     getAccessToken: () => accessTokenRef.current,
     refreshAccessToken
   }));
+  const accessToken = accessTokenRef.current;
   const value = useMemo<AuthContextValue>(
     () => ({
       authStatus: identity ? "authenticated" : "anonymous",
@@ -105,6 +122,27 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
       refreshAccessToken,
       tripApi: tripApiRef.current!,
       memoryApi,
+      rememberTripOnlyMemory: (receipt) => {
+        if (accessTokenRef.current !== accessToken || !(Date.parse(receipt.expires_at) > Date.now())) return false;
+        setTripOnlyMemory((current) => {
+          const active = (current.get(receipt.trip_id) ?? []).filter((item) =>
+            item.constraint_id !== receipt.constraint_id && Date.parse(item.expires_at) > Date.now());
+          return new Map(current).set(receipt.trip_id, [...active, { constraint_id: receipt.constraint_id, expires_at: receipt.expires_at }]);
+        });
+        return true;
+      },
+      readTripOnlyMemory: (tripId) => {
+        const receipts = tripOnlyMemory.get(tripId);
+        const active = receipts?.filter((item) => Date.parse(item.expires_at) > Date.now()) ?? [];
+        return { ids: active.map((item) => item.constraint_id), needsRenewal: receipts === null || active.length < (receipts?.length ?? 0) };
+      },
+      invalidateTripOnlyMemory: (tripId) => setTripOnlyMemory((current) =>
+        current.get(tripId) ? new Map(current).set(tripId, null) : current),
+      clearTripOnlyMemory: (tripId) => setTripOnlyMemory((current) => {
+        const next = new Map(current);
+        next.delete(tripId);
+        return next;
+      }),
       logout: async () => {
         const refreshToken = refreshTokenRef.current;
         try {
@@ -114,7 +152,7 @@ export function AuthProvider({ children, api, tripApi }: { children: ReactNode; 
         }
       }
     }),
-    [identity, memoryApi]
+    [identity, memoryApi, accessToken, tripOnlyMemory]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

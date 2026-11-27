@@ -35,6 +35,7 @@ it("previews the original statement, scope and retention and saves one proposal 
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   const dialog = open(memorySuggestion(first, second));
   expect(dialog.getByText("“Tôi ăn chay”")).toBeTruthy();
+  expect(dialog.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
   expect(dialog.getByText("Phạm vi · Đà Lạt")).toBeTruthy();
   expect(dialog.getByText("Thời hạn lưu dự kiến · 90 ngày")).toBeTruthy();
   expect(fetchSpy).not.toHaveBeenCalled();

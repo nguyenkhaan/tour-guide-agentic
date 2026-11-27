@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { ItineraryResponse, TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
-import { AuthProvider } from "../src/features/auth/AuthContext";
+import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
+import { AppButton } from "../src/components/AppButton";
+import type { RootStackParamList } from "../src/navigation/types";
 import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { PlanGeneratingScreen } from "../src/features/trip/screens/PlanGeneratingScreen";
@@ -39,7 +41,65 @@ function renderWith(Screen: React.ComponentType<any>, api: TripApi, draft: Parti
   );
 }
 
+function renderWithTripOnly(api: TripApi, params?: RootStackParamList["PlanGenerating"]) {
+  const navigation = { replace: jest.fn(), goBack: jest.fn() };
+  const expiry = Date.now() + 60_000;
+  function Flow() {
+    const { rememberTripOnlyMemory } = useAuth();
+    const [planning, setPlanning] = React.useState(false);
+    return planning ? <PlanGeneratingScreen navigation={navigation as never} route={{ key: "plan", name: "PlanGenerating", params }} /> : <>
+      <AppButton label="Nhận mã tạm" onPress={() => {
+        rememberTripOnlyMemory({ constraint_id: "temp-this", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
+        rememberTripOnlyMemory({ constraint_id: "temp-other", trip_id: "other-trip", destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
+      }} />
+      <AppButton label="Mở lập lịch" onPress={() => setPlanning(true)} />
+    </>;
+  }
+  render(<AuthProvider tripApi={api}><TripDraftProvider initialDraft={{ ...emptyDraft, trip }}><Flow /></TripDraftProvider></AuthProvider>);
+  fireEvent.press(screen.getByRole("button", { name: "Nhận mã tạm" }));
+  return { navigation, expiry };
+}
+
 describe("PlanGeneratingScreen", () => {
+  it.each(["sync", "runs"])("passes only this trip's receipt when replanning via %s", async (transport) => {
+    const replanRequest = { expected_version: trip.version };
+    const create = jest.fn();
+    const replan = jest.fn().mockResolvedValue(transport === "runs" ? { status: "completed", result: itinerary } : itinerary);
+    const api = { ...tripApi(create), ...(transport === "runs" ? { startReplanRun: replan } : { replanItinerary: replan }) };
+    const { navigation } = renderWithTripOnly(api, { mode: "replan", tripId: trip.trip_id, replanRequest });
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: trip.trip_id }));
+    expect(replan.mock.calls[0].slice(0, 2)).toEqual([trip.trip_id, { ...replanRequest, session_constraint_ids: ["temp-this"] }]);
+    expect(replanRequest).toEqual({ expected_version: trip.version });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("asks before continuing when the temporary receipt expired since selection", async () => {
+    const create = jest.fn().mockResolvedValue(itinerary);
+    const { navigation, expiry } = renderWithTripOnly(tripApi(create));
+    const now = jest.spyOn(Date, "now").mockReturnValue(expiry + 1);
+    try {
+      fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+      await screen.findByText("Lưu ý tạm không còn khả dụng");
+      expect(create).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByRole("button", { name: "Tiếp tục không dùng lưu ý tạm" }));
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+      expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("stops after a server rejects the temporary receipt and lets the user decide", async () => {
+    const create = jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Trip-only constraint not found or expired", 404));
+    renderWithTripOnly(tripApi(create));
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+    expect(await screen.findByText("Lưu ý tạm không còn khả dụng")).toBeTruthy();
+    expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal), ["temp-this"]);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("calls createItinerary once with the trip version and opens the result", async () => {
     const createItinerary = jest.fn().mockResolvedValue(itinerary);
     const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });

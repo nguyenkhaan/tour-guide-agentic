@@ -32,7 +32,7 @@
 
 ## Trạng thái triển khai PS3.1.4
 
-Đã có CRUD, proposal/get/decline/confirm/trip-only, memory context cho planner và tool đọc/ghi với quyền xác nhận server-side. Intake create/update và message thường/trip assistant trả `memory_suggestion` để người dùng chọn; không suy từ câu trả lời model và không tự lưu. Câu sức khỏe được tách cục bộ, không gửi provider hoặc lưu trong message/trip/trace trước consent; proposal giữ RAM tối đa 15 phút theo owner/access JWT. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). Mobile đã nối lưu và bỏ qua đề xuất trong intake và hội thoại. Lựa chọn dùng tạm cho chuyến đi và eval toàn UC còn thuộc các task sau.
+Đã có CRUD, proposal/get/decline/confirm/trip-only, memory context cho planner và tool đọc/ghi với quyền xác nhận server-side. Intake create/update và message thường/trip assistant trả `memory_suggestion` để người dùng chọn; không suy từ câu trả lời model và không tự lưu. Câu sức khỏe được tách cục bộ, không gửi provider hoặc lưu trong message/trip/trace trước consent; proposal giữ RAM tối đa 15 phút theo owner/access JWT. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). Mobile đã nối lưu, bỏ qua và **Chỉ dùng cho chuyến này** trong intake và hội thoại. Lựa chọn dùng tạm giữ mã theo đúng chuyến và phiên đăng nhập. Khi mã hết hạn hoặc hồ sơ thay đổi, UI yêu cầu người dùng chọn lại hoặc xác nhận tiếp tục bỏ lưu ý tạm. Eval toàn UC thuộc PS3.1.5-05.
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 

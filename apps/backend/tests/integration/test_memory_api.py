@@ -419,7 +419,7 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         def review_factory(runtime, adapter):
             async def coordinate(draft):
                 return PlanningReviewResult(
-                    draft=draft.model_dump(),
+                    draft=draft.model_dump(exclude={"trip_profile"}),
                     validation=_validation(),
                     review_rounds_completed=0,
                     review_complete=False,

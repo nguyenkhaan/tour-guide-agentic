@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
+import { PlanGeneratingScreen } from "../src/features/trip/screens/PlanGeneratingScreen";
 import { TripBasicScreen } from "../src/features/trip/screens/TripBasicScreen";
 import { emptyDraft, TripDraftProvider, type TripDraft } from "../src/features/trip/TripDraftContext";
 import { TripProfileSummaryScreen } from "../src/features/trip/screens/TripProfileSummaryScreen";
@@ -85,6 +86,49 @@ function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initia
 }
 
 describe("trip wizard wired to the intake API", () => {
+  it("applies a sensitive suggestion for this trip and passes only its receipt to the planner", async () => {
+    const proposal = memoryProposal({
+      trip_id: ready.trip_id, trip_version: ready.version, available_actions: ["save", "trip_only", "discard"],
+      kind: "dietary_allergy", sensitivity: "sensitive", requires_sensitive_consent: true,
+      retention_days: 30, value: { item: "đậu phộng", label_vi: "Đậu phộng" }, source: "Tôi dị ứng với đậu phộng"
+    });
+    const receipt = { constraint_id: "temporary-constraint", trip_id: ready.trip_id, destination_id: "da-lat",
+      expires_at: proposal.confirmation_expires_at, storage: "session_only" };
+    const startItineraryRun = jest.fn().mockResolvedValue({ status: "completed", run_id: "run-plan" });
+    const api = fakeTripApi({ startItineraryRun, createTripProfile: jest.fn().mockResolvedValue({ ...ready, memory_suggestion: memorySuggestion(proposal) }) });
+    const applyPath = `/api/memory/proposals/${proposal.proposal_id}/apply-to-trip`;
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async (input) =>
+      input instanceof Request && new URL(input.url).pathname === applyPath
+        ? new Response(JSON.stringify(receipt), { status: 200, headers: { "content-type": "application/json" } })
+        : new Response(null, { status: 404 }));
+    const replaced = jest.fn();
+    function Wizard() {
+      const [generating, setGenerating] = React.useState(false);
+      const navigation = { navigate: (name: string) => setGenerating(name === "PlanGenerating"), replace: replaced } as never;
+      return generating
+        ? <PlanGeneratingScreen navigation={navigation} route={{ key: "plan", name: "PlanGenerating" }} />
+        : <TripBasicScreen navigation={navigation} route={{ key: "setup", name: "TripBasic" }} />;
+    }
+
+    try {
+      render(<AuthProvider tripApi={api}><TripDraftProvider initialDraft={{ ...draft, specialNotes: proposal.source }}><Wizard /></TripDraftProvider></AuthProvider>);
+      fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+      fireEvent.press(await screen.findByRole("button", { name: "Chỉ dùng cho chuyến này" }));
+      await screen.findByText(/Đã thêm lưu ý tạm/);
+      expect(startItineraryRun).not.toHaveBeenCalled();
+      const requests = fetchSpy.mock.calls.flatMap(([input]) => input instanceof Request ? [input] : []);
+      const decisions = requests.filter((request) => new URL(request.url).pathname.startsWith("/api/memory"));
+      expect(decisions.map((request) => [request.method, new URL(request.url).pathname])).toEqual([["POST", applyPath]]);
+      await expect(decisions[0].json()).resolves.toEqual({ expected_version: ready.version });
+
+      fireEvent.press(screen.getByRole("button", { name: "Tiếp tục" }));
+      await waitFor(() => expect(replaced).toHaveBeenCalledWith("ItineraryResult", { tripId: ready.trip_id }));
+      expect(startItineraryRun).toHaveBeenCalledWith(ready.trip_id, ready.version, [receipt.constraint_id]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("passes the original note and waits for the proposal decision before starting the planner", async () => {
     const proposal = memoryProposal({ trip_id: ready.trip_id, trip_version: ready.version });
     const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue({ ...ready, memory_suggestion: memorySuggestion(proposal) }) });

@@ -112,8 +112,9 @@ function resolveInitialMode(
 
 export function ItineraryEditScreen({ route, navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
-  const { tripApi } = useAuth();
+  const { tripApi, readTripOnlyMemory } = useAuth();
   const tripId = route.params.tripId;
+  const temporaryMemory = readTripOnlyMemory(tripId);
   const initialSlotId = route.params.slotId;
   const initialDayNumber = route.params.dayNumber;
   const initialModeParam = route.params.initialMode;
@@ -452,7 +453,9 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       setStatus("error");
       return;
     }
-    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0 && !lodgingChanged) {
+    const temporary = readTripOnlyMemory(tripId);
+    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0 && !lodgingChanged
+      && !temporary.ids.length && !temporary.needsRenewal) {
       setMessage("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú.");
       setStatus("error");
       return;
@@ -474,7 +477,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         ...(trimmedInstruction ? { instruction: trimmedInstruction } : {})
       }
     });
-  }, [instruction, itinerary, navigation, replanPreferences, targetDays, tripId, lodgingChanged, lodgingMode, accommodationPoiId, arrivalFirst]);
+  }, [instruction, itinerary, navigation, readTripOnlyMemory, replanPreferences, targetDays, tripId, lodgingChanged, lodgingMode, accommodationPoiId, arrivalFirst]);
 
   if (status === "loading" || (!itinerary && !message)) {
     return (
@@ -703,6 +706,8 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                 <Text style={styles.aiOptimizeDesc}>
                   Các điểm bạn đã hoàn tất sẽ luôn được giữ nguyên. Bản lịch hiện tại không bị mất cho đến khi bạn xác nhận bản mới.
                 </Text>
+                {temporaryMemory.ids.length > 0 && !temporaryMemory.needsRenewal
+                  ? <Text style={styles.aiOptimizeDesc}>Lưu ý dùng riêng cho chuyến này sẽ được áp dụng khi tối ưu.</Text> : null}
               </View>
             </View>
 

@@ -35,8 +35,8 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async applyMemoryToTrip(proposalId: string, body: ApplyMemoryToTrip): Promise<TripOnlyMemory> {
-      const result = await client.POST("/api/memory/proposals/{proposal_id}/apply-to-trip", { params: { path: { proposal_id: proposalId } }, body });
+    async applyMemoryToTrip(proposalId: string, body: ApplyMemoryToTrip, signal?: AbortSignal): Promise<TripOnlyMemory> {
+      const result = await client.POST("/api/memory/proposals/{proposal_id}/apply-to-trip", { params: { path: { proposal_id: proposalId } }, body, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
