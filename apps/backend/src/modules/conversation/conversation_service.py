@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -176,6 +177,13 @@ def _decode_cursor(token: str, expected_kind: CursorKind) -> tuple[datetime, UUI
     return parsed_ts.astimezone(UTC), parsed_id
 
 
+def _companion_active_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail="This trip already has an active trip companion conversation",
+    )
+
+
 class ConversationService:
     def __init__(
         self,
@@ -235,6 +243,7 @@ class ConversationService:
             user_id=subject,
             trip_id=trip_id,
             destination_id=destination_id,
+            kind="place_qa",
             title=redact_sensitive_text(body.title) if body.title is not None else None,
             summary=None,
             status="active",
@@ -264,6 +273,7 @@ class ConversationService:
                 AgentSessionModel.user_id == subject,
                 AgentSessionModel.trip_id == trip_id,
                 AgentSessionModel.destination_id == destination_id,
+                AgentSessionModel.kind == "place_qa",
             )
             .order_by(
                 AgentSessionModel.updated_at.desc(),
@@ -340,6 +350,12 @@ class ConversationService:
         if "title" in body.model_fields_set:
             row.title = redact_sensitive_text(body.title) if body.title is not None else None
         if "summary" in body.model_fields_set:
+            if row.kind == "trip_companion":
+                # The companion summary is server-owned compaction state (D-27).
+                raise HTTPException(
+                    status_code=422,
+                    detail="Trip companion summary is managed by the server",
+                )
             row.summary = redact_sensitive_text(body.summary) if body.summary is not None else None
         if body.status is not None:
             if body.status == "archived":
@@ -347,6 +363,8 @@ class ConversationService:
                 if row.archived_at is None:
                     row.archived_at = now
             else:
+                if row.kind == "trip_companion" and row.status != "active":
+                    await self._ensure_no_active_companion(row, subject)
                 row.status = "active"
                 row.archived_at = None
         row.updated_at = now
@@ -354,10 +372,26 @@ class ConversationService:
         try:
             await self.db.flush()
             await self.db.commit()
+        except IntegrityError:
+            await self.db.rollback()
+            raise _companion_active_conflict() from None
         except Exception:
             await self.db.rollback()
             raise
         return self._to_session_response(row)
+
+    async def _ensure_no_active_companion(self, row: AgentSessionModel, subject: str) -> None:
+        active = await self.db.execute(
+            select(AgentSessionModel.agent_session_id).where(
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.trip_id == row.trip_id,
+                AgentSessionModel.kind == "trip_companion",
+                AgentSessionModel.status == "active",
+                AgentSessionModel.agent_session_id != row.agent_session_id,
+            )
+        )
+        if active.scalar_one_or_none() is not None:
+            raise _companion_active_conflict()
 
     async def delete_session(self, agent_session_id: UUID, subject: str) -> None:
         row = await self._get_owned_session(agent_session_id, subject)
@@ -376,7 +410,8 @@ class ConversationService:
         subject: str,
     ) -> MessageResponse:
         self._check_memory_subject(subject)
-        session = await self._get_owned_session(agent_session_id, subject)
+        # Companion turns go through the companion run API, never the generic writer.
+        session = await self._get_owned_session(agent_session_id, subject, kind="place_qa")
         if session.status != "active":
             raise HTTPException(
                 status_code=409,
@@ -621,13 +656,16 @@ class ConversationService:
             has_more=has_more,
         )
 
-    async def _get_owned_session(self, agent_session_id: UUID, subject: str) -> AgentSessionModel:
-        result = await self.db.execute(
-            select(AgentSessionModel).where(
-                AgentSessionModel.agent_session_id == agent_session_id,
-                AgentSessionModel.user_id == subject,
-            )
+    async def _get_owned_session(
+        self, agent_session_id: UUID, subject: str, *, kind: str | None = None
+    ) -> AgentSessionModel:
+        stmt = select(AgentSessionModel).where(
+            AgentSessionModel.agent_session_id == agent_session_id,
+            AgentSessionModel.user_id == subject,
         )
+        if kind is not None:
+            stmt = stmt.where(AgentSessionModel.kind == kind)
+        result = await self.db.execute(stmt)
         row = result.scalar_one_or_none()
         if row is None:
             raise HTTPException(status_code=404, detail="Agent session not found")
@@ -659,6 +697,7 @@ class ConversationService:
                 AgentSessionModel.user_id == subject,
                 AgentSessionModel.trip_id == trip_id,
                 AgentSessionModel.destination_id == destination_id,
+                AgentSessionModel.kind == "place_qa",
             )
         )
         row = result.scalar_one_or_none()
@@ -706,8 +745,10 @@ class ConversationService:
                 "agent_session_id": row.agent_session_id,
                 "trip_id": row.trip_id,
                 "destination_id": row.destination_id,
+                "kind": row.kind or "place_qa",
                 "title": row.title,
-                "summary": row.summary,
+                # The companion summary is private compaction state, not a display field.
+                "summary": None if row.kind == "trip_companion" else row.summary,
                 "status": row.status,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,

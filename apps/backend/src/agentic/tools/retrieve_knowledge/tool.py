@@ -1,7 +1,7 @@
 import asyncio
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 import httpx
@@ -77,7 +77,9 @@ class RetrieveKnowledgeTool:
         *,
         collection_name: str = COLLECTION_NAME,
         collection_version: str = COLLECTION_VERSION,
+        run_blocking: Callable[..., Awaitable[RetrieveKnowledgeOutput]] | None = None,
     ) -> None:
+        self._run_blocking = run_blocking or asyncio.to_thread
         self._destinations = destinations
         self._embed_query = embed_query
         self._client = client
@@ -117,7 +119,7 @@ class RetrieveKnowledgeTool:
 
         query = public_query(request.query)
         filters = KnowledgeFilters(destination_id=request.destination_id, poi_id=request.poi_id)
-        return await asyncio.to_thread(self._search, query, filters)
+        return await self._run_blocking(self._search, query, filters)
 
     def _search(self, query: str, filters: KnowledgeFilters) -> RetrieveKnowledgeOutput:
         try:

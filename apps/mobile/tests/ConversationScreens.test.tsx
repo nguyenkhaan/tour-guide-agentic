@@ -45,6 +45,32 @@ describe("AgentSessionsScreen", () => {
     expect(navigation.navigate).toHaveBeenCalledWith("TripAssistant", { tripId: "trip-1", destinationId: "da-lat", agentSessionId: "trip-session-1" });
   });
 
+  it("sessions list opens companion by kind and labels it", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [
+      { agent_session_id: "companion-1", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "active", summary: null, updated_at: "2026-11-27T00:00:00Z" },
+      { agent_session_id: "rag-2", kind: "place_qa", title: "Hỏi về Ga", destination_id: "da-lat", trip_id: null, status: "active", summary: null, updated_at: "2026-11-26T00:00:00Z" }
+    ] }) });
+    const navigation = renderList(api);
+
+    expect(await screen.findByText("Trò chuyện xuyên suốt chuyến đi.")).toBeTruthy();
+    expect(screen.getAllByText("Trợ lý hành trình").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
+    fireEvent.press(screen.getByText("Trò chuyện xuyên suốt chuyến đi."));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripCompanion", { tripId: "trip-1", destinationId: "da-lat" });
+  });
+
+  it("archived companion session asks to restore instead of opening the live conversation", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [
+      { agent_session_id: "companion-old", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "archived", summary: null, updated_at: "2026-11-27T00:00:00Z" }
+    ] }) });
+    const navigation = renderList(api);
+
+    fireEvent.press(await screen.findByText("Trò chuyện xuyên suốt chuyến đi."));
+
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(await screen.findByText("Khôi phục hội thoại để mở lại.")).toBeTruthy();
+  });
+
   it("shows labeled demo sessions when the session API fails with a server error", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockRejectedValue(new ApiClientError("server", "column agent_sessions.trip_id does not exist", 500)) });
     renderList(api);

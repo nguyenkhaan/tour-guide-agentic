@@ -40,6 +40,8 @@ def _clone_session(row: AgentSessionModel) -> AgentSessionModel:
         agent_session_id=row.agent_session_id,
         user_id=row.user_id,
         destination_id=row.destination_id,
+        trip_id=row.trip_id,
+        kind=getattr(row, "kind", None) or "place_qa",
         title=row.title,
         summary=row.summary,
         status=row.status,

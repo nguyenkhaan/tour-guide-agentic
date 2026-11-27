@@ -502,7 +502,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         <Text style={styles.navTitle}>
           {mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh điểm dừng"}
         </Text>
-        {tripId ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} style={styles.assistantHeaderButton} testID="edit-trip-assistant-entry"><Bot color={tokens.color.primary} size={17} /></Pressable> : <View style={styles.headerSpacer} />}
+        {tripId ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} style={styles.assistantHeaderButton} testID="edit-trip-assistant-entry"><Bot color={tokens.color.primary} size={17} /></Pressable> : <View style={styles.headerSpacer} />}
       </View>
 
       <View style={styles.content}>

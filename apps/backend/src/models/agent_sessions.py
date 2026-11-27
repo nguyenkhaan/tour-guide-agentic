@@ -22,6 +22,11 @@ class AgentSessionModel(Base):
     __tablename__ = "agent_sessions"
     __table_args__ = (
         CheckConstraint("status IN ('active', 'archived')", name="ck_agent_sessions_status"),
+        CheckConstraint("kind IN ('place_qa', 'trip_companion')", name="ck_agent_sessions_kind"),
+        CheckConstraint(
+            "kind <> 'trip_companion' OR trip_id IS NOT NULL",
+            name="ck_agent_sessions_companion_trip",
+        ),
         CheckConstraint(
             "(status = 'archived') = (archived_at IS NOT NULL)",
             name="ck_agent_sessions_archived",
@@ -45,6 +50,13 @@ class AgentSessionModel(Base):
             text("updated_at DESC"),
         ),
         Index(
+            "uq_agent_sessions_trip_companion_active",
+            "user_id",
+            "trip_id",
+            unique=True,
+            postgresql_where=text("kind = 'trip_companion' AND status = 'active'"),
+        ),
+        Index(
             "idx_agent_sessions_user_trip_updated",
             "user_id",
             "trip_id",
@@ -58,6 +70,9 @@ class AgentSessionModel(Base):
     )
     destination_id: Mapped[str | None] = mapped_column(String(64))
     trip_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="place_qa", server_default=text("'place_qa'")
+    )
     title: Mapped[str | None] = mapped_column(String(255))
     summary: Mapped[str | None] = mapped_column(Text())
     status: Mapped[str] = mapped_column(

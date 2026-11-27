@@ -70,6 +70,14 @@ class DiscoverMigrationsTestCase(unittest.TestCase):
         self.assertIn("0002_supabase_rls_cron", versions)
         self.assertIn("0003_supabase_test_isolation", versions)
         self.assertIn("0004_empty_migration", versions)
+        self.assertIn("0010_agent_session_kind", versions)
+        kind = next(m for m in migrations if m.version == "0010_agent_session_kind")
+        self.assertIsNotNone(kind.down_file)
+        # Rollback must refuse to erase the kind of existing companion conversations.
+        assert kind.down_file is not None
+        first = split_sql_statements(kind.down_file.read_text())[0]
+        self.assertIn("kind = 'trip_companion'", first)
+        self.assertIn("RAISE EXCEPTION", first)
 
 
 class MockDbState:

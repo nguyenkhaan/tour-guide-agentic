@@ -1665,7 +1665,7 @@ describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
       assertInteractiveTouchTarget(entryBtn);
 
       fireEvent.press(entryBtn);
-      expect(mockNavigation.navigate).toHaveBeenCalledWith("TripAssistant", {
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("TripCompanion", {
         tripId: "trip-1",
         destinationId: "da-lat"
       });

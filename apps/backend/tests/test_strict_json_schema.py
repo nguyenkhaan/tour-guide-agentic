@@ -5,6 +5,7 @@ from typing import Any
 from src.agentic.model.structured_output import parse_structured_output, strict_json_schema
 from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.agentic.workflows.planning.contract import PlannerDraft
+from src.agentic.workflows.trip_companion.contract import CompanionDecision
 
 
 def _objects(node: Any) -> list[dict[str, Any]]:
@@ -30,7 +31,7 @@ def _has_key(node: Any, key: str) -> bool:
 
 class StrictJsonSchemaTests(unittest.TestCase):
     def test_every_object_requires_all_properties_and_forbids_extra(self) -> None:
-        for model in (PlannerDraft, TripProfileExtraction):
+        for model in (PlannerDraft, TripProfileExtraction, CompanionDecision):
             with self.subTest(model=model.__name__):
                 schema = strict_json_schema(model)
                 objects = _objects(schema)

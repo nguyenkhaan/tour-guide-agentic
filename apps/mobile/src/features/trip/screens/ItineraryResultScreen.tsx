@@ -929,7 +929,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <>
       {tripId && !selectedScenario ? (
         <View style={styles.quickActions} testID="itinerary-quick-actions">
-          <QuickAction Icon={featureIcons.assistant} label="Hỏi trợ lý" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.assistant} label="Hỏi trợ lý" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
           <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
         </View>
@@ -1156,7 +1156,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <Pressable
       accessibilityLabel="Mở trợ lý chuyến đi"
       accessibilityRole="button"
-      onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })}
+      onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })}
       style={isTablet ? styles.headerEditButton : styles.assistantButton}
       testID="trip-assistant-entry"
     >
