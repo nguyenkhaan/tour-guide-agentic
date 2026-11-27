@@ -81,7 +81,7 @@ class CommunityService:
     def _validate_poi(self, destination_id: str, poi_id: str) -> None:
         registry = self._get_registry()
         try:
-            poi_path = registry.data_path(destination_id, "poi_path")
+            registry.get(destination_id)
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -89,25 +89,14 @@ class CommunityService:
             ) from None
 
         try:
-            document = yaml.safe_load(poi_path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
+            records = registry.list_pois(destination_id)
+        except (OSError, ValueError, yaml.YAMLError):
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Destination catalog is unavailable",
             ) from None
 
-        records = document.get("pois") if isinstance(document, dict) else None
-        if not isinstance(records, list):
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Destination catalog is unavailable",
-            )
-
-        valid_poi_ids = {
-            record.get("poi_id")
-            for record in records
-            if isinstance(record, dict) and record.get("destination_id") == destination_id
-        }
+        valid_poi_ids = {record["poi_id"] for record in records}
         if poi_id not in valid_poi_ids:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -70,15 +70,32 @@ if TYPE_CHECKING:
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 REVIEWER_ACTORS = frozenset({"local_reviewer", "budget_reviewer", "safety_reviewer"})
-READ_ACTORS = frozenset({"planner", *REVIEWER_ACTORS})
+READ_ACTORS = frozenset({"planner", "trip_companion", *REVIEWER_ACTORS})
 REVIEWER_TOOLS = {
     "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
     "budget_reviewer": frozenset({"get_poi"}),
     "safety_reviewer": frozenset({"get_poi", "check_restricted_area", "get_weather_forecast"}),
 }
 
+# D-27: the trip companion is read-only; no booking, memory, state or validator tools.
+COMPANION_TOOLS = frozenset(
+    {
+        "get_trip_context",
+        "get_weather_forecast",
+        "get_travel_time",
+        "get_poi",
+        "get_opening_hours",
+        "search_poi",
+        "retrieve_knowledge",
+    }
+)
+
 # Preserve the reviewer permission contract imported by existing callers/tests.
 ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
+_SCOPED_ACTOR_TOOLS: dict[str, frozenset[str]] = {
+    **REVIEWER_TOOLS,
+    "trip_companion": COMPANION_TOOLS,
+}
 
 
 class _ZeroArgStrictTool(StructuredTool):
@@ -413,7 +430,7 @@ class AgentToolRegistry:
                 tools = (*tools, *self._booking.for_context(context))
             except ToolError:
                 pass
-        allowed = REVIEWER_TOOLS.get(context.actor)
+        allowed = _SCOPED_ACTOR_TOOLS.get(context.actor)
         return tuple(tool for tool in tools if allowed is None or tool.name in allowed)
 
     def require(

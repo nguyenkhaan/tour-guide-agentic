@@ -331,8 +331,12 @@ export function buildMapViewModel(
       );
 
       const prevSlot = index > 0 ? processedSlots[index - 1].slot : null;
+      const slotRouteMode = resolveRouteMode(slot);
       const hydratedFromPrev = prevSlot
-        ? parseRoutePathOverride(routePathsOverride?.[`${prevSlot.poi_id}->${slot.poi_id}`])
+        ? parseRoutePathOverride(
+            routePathsOverride?.[`${prevSlot.poi_id}->${slot.poi_id}:${slotRouteMode}`] ??
+              routePathsOverride?.[`${prevSlot.poi_id}->${slot.poi_id}`]
+          )
         : null;
       const hasHydratedLeg = hydratedFromPrev !== null;
 
@@ -416,8 +420,12 @@ export function buildMapViewModel(
     const fromSlot = processedSlots[i].slot;
     const toSlot = processedSlots[i + 1].slot;
 
+    const segmentMode = resolveRouteMode(toSlot);
+    const routeKeyWithMode = `${fromSlot.poi_id}->${toSlot.poi_id}:${segmentMode}`;
     const routeKey = `${fromSlot.poi_id}->${toSlot.poi_id}`;
-    const hydrated = parseRoutePathOverride(routePathsOverride?.[routeKey]);
+    const hydrated = parseRoutePathOverride(
+      routePathsOverride?.[routeKeyWithMode] ?? routePathsOverride?.[routeKey]
+    );
     const verifiedWaypoints = hydrated?.waypoints ?? [];
     const hasRoadGeometry = verifiedWaypoints.length >= 2;
     const hasHydratedMetrics =
@@ -494,6 +502,15 @@ export function buildMapViewModel(
         .filter((source): source is string => Boolean(source)))].join(" · ")
     }
   };
+}
+
+function resolveRouteMode(slot: SlotDTO | SlotContract): "walking" | "driving" {
+  if (!("travel_mode" in slot)) return "walking";
+  return slot.travel_mode === "driving-car" ||
+    slot.travel_mode === "car" ||
+    slot.travel_mode === "motorcycle"
+    ? "driving"
+    : "walking";
 }
 
 function parseRoutePathOverride(

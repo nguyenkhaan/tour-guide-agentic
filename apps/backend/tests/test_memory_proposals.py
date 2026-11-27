@@ -266,7 +266,7 @@ class MemoryProposalApiTests(unittest.TestCase):
             json={
                 **content(),
                 "expected_updated_at": existing["updated_at"],
-                "source": "Synthetic updated statement",
+                "source": "Người dùng chỉnh sửa trong Hồ sơ.",
             },
             headers={**self.headers, "Idempotency-Key": str(uuid4())},
         )
@@ -359,7 +359,7 @@ class MemoryProposalApiTests(unittest.TestCase):
             f"/api/memory/{created['memory_id']}",
             json={
                 **content(),
-                "source": "Synthetic changed content",
+                "source": "Người dùng chỉnh sửa trong Hồ sơ.",
                 "expected_updated_at": created["updated_at"],
             },
             headers={**self.headers, "Idempotency-Key": str(uuid4())},
@@ -417,6 +417,14 @@ class MemoryProposalApiTests(unittest.TestCase):
 
 
 class MemoryProposalExtractionTests(unittest.TestCase):
+    def test_unclassified_reminder_requires_sensitive_consent(self) -> None:
+        result = extract_memory_contents(
+            CreateMemoryProposalRequest(statement="Hãy ghi nhớ vảy nến"), None
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].kind, "general_note")
+        self.assertEqual(result[0].sensitivity, "sensitive")
+
     def test_clear_statements_map_to_all_six_supported_kinds(self) -> None:
         for statement, kind in (
             ("Tôi thích lịch trình nhẹ nhàng", "pace"),

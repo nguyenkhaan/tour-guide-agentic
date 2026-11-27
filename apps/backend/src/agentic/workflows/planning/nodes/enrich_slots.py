@@ -189,6 +189,7 @@ def create_enrich_slots_node(
                             else f"d{draft_day.day_number}-s{len(slots) + 1}"
                         ),
                         poi_id=poi.poi_id,
+                        slot_role=locked_match.slot_role if locked_match is not None else stop.role,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,
                         start_time=start_time,

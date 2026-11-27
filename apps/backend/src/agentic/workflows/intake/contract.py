@@ -11,6 +11,7 @@ from src.shared.trip_profile_dto import (
     BudgetVnd,
     ClarificationQuestion,
     InterestCategory,
+    LodgingPreference,
     NonEmptyStr,
     TransportMode,
     TripLanguage,
@@ -42,6 +43,8 @@ class ExtractedTravelers(BaseModel):
 
 class TripProfileExtraction(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    lodging: LodgingPreference | None = None
 
     destination_id: DestinationId | None = None
     requested_destination: str | None = Field(default=None, max_length=255)

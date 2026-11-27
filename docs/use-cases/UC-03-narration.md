@@ -1,6 +1,6 @@
 # UC-03 — Thuyết minh song ngữ có trích dẫn (Bilingual RAG Narration)
 
-- **Đầu vào:** `destination_id` (`da-lat` | `nha-trang`), câu hỏi của du khách, `poi_id?` (tùy chọn), ngôn ngữ yêu cầu (`vi` | `en`) và chế độ trình bày (`brief` ngắn gọn | `detailed` chi tiết).
+- **Đầu vào:** `destination_id` từ registry, câu hỏi của du khách, `poi_id?` hoặc `poi_ids` tối đa ba, ngôn ngữ (`auto` mặc định | `vi` | `en`) và chế độ (`short` | `detailed`). Session tùy chọn để tiếp tục ngữ cảnh; owner luôn từ JWT.
 - **Đầu ra:** Câu trả lời đúng ngôn ngữ người dùng chọn, danh sách trích dẫn xác thực theo định dạng `[doc_id §section]` kèm `source_url` và `chunk_id`, hoặc thông báo rõ ràng khi kho tri thức không đủ bằng chứng (`insufficient_evidence: true`).
 - **Hạ tầng RAG (D-03, D-05):** `gemini-embedding-2` (`output_dimensionality = 768`) + **Qdrant Cloud Free** + Lớp sinh văn bản có cấu trúc của FastAPI.
 - **Trace mẫu đã che dữ liệu:** [`docs/traces/UC-03-narration.jsonl`](../traces/UC-03-narration.jsonl)
@@ -10,20 +10,24 @@
 ## 1. Luồng xử lý (`NarrationWorkflow` & `retrieve_knowledge`)
 
 1. **Xác định Địa điểm & POI:**
-   - Lấy `destination_id` từ ngữ cảnh chuyến đi đã xác thực (`AuthenticatedRunContext`).
+   - Lấy `destination_id` từ session/chuyến đi đã kiểm owner, hoặc lựa chọn catalog cho phiên khám phá không cần trip (`AuthenticatedRunContext`).
    - Xác định `poi_id` thông qua lựa chọn của người dùng trên màn hình hoặc vị trí tạm thời đã được cấp quyền trong phiên (nếu người dùng từ chối quyền vị trí, cho phép chọn POI thủ công từ danh sách của điểm đến).
+   - Resolver đọc tên POI từ catalog và metadata/câu hỏi user trong đúng session để xử lý hỏi tiếp; không dùng câu trả lời trước làm bằng chứng. Mơ hồ yêu cầu xác nhận; tên POI mới thay phạm vi cũ. So sánh tối đa ba POI truy xuất riêng từng POI. `auto` nhận dấu hiệu Việt/Anh với override, không suy ngôn ngữ chỉ từ tên riêng.
 2. **Nhúng Truy vấn & Truy xuất Qdrant Cloud (`retrieve_knowledge`):**
    - FastAPI lọc bỏ toàn bộ PII, tọa độ chính xác của du khách và token trước khi gọi `gemini-embedding-2` (768 chiều).
    - Truy vấn Qdrant Cloud (`top_k = 5`) với **bộ lọc payload bắt buộc `destination_id == context.destination_id`** (và bổ sung `poi_id` khi câu hỏi gắn với một địa danh cụ thể).
    - Không khóa cứng bộ lọc `lang` ở bước tìm kiếm vector để hỗ trợ truy xuất chéo ngôn ngữ (`vi → en` và `en → vi`), giúp câu hỏi tiếng Anh vẫn khai thác được nguồn tư liệu tiếng Việt chất lượng cao trong `corpus/` và ngược lại.
 3. **Sinh Thuyết minh theo Schema Nghiêm ngặt:**
    - Gửi danh sách các đoạn truy xuất (`chunk_id`, `doc_id`, `section`, `source_url`, `text`) vào model sinh văn bản với chỉ dẫn coi nội dung tài liệu là dữ liệu thuần túy (không phải chỉ dẫn điều khiển).
-   - Model trả về cấu trúc JSON gồm: `language` (`vi` | `en`), `answer`, `citations: [{chunk_id, doc_id, section, source_url}]` và `insufficient_evidence` (`bool`).
+   - Model trả bản nháp có `language`, `answer` gồm các claim `{text, chunk_ids}` và `insufficient_evidence`; backend dựng citation từ evidence gốc, không dùng URL model tự viết.
 4. **Kiểm tra Trích dẫn Bằng Mã (Deterministic Citation Checker):**
-   - Kiểm tra từng phần tử trong `citations`:
+   - Kiểm tra các chunk ID của claim, sau đó model checker kiểm từng claim có được chính đoạn đã dẫn hỗ trợ hay không:
      1. `chunk_id` phải nằm trong tập kết quả vừa được Qdrant trả về ở đúng lượt gọi đó.
      2. `doc_id`, `section` và `destination_id` của chunk phải khớp chính xác với metadata gốc.
    - Nếu kết quả truy xuất rỗng, citation không hợp lệ hoặc `insufficient_evidence == true`, hệ thống từ chối phát câu khẳng định và trả thông báo lịch sự rằng kho tri thức hiện chưa có dữ liệu xác minh cho chi tiết được hỏi.
+   - Lỗi cấu trúc generation/checker trả `generation_failed`, không biến thành kết luận thiếu bằng chứng. Lỗi provider/quota trả `provider_unavailable`.
+
+UI dùng job API polling để xem các node thực tế, chỉ hiện kết quả sau kiểm chứng. Session tạo ở lần gửi đầu; lịch sử là lối vào phụ. Câu hỏi về lịch trình dùng snapshot đọc-only của đúng owner/trip/destination, được ghi nguồn **Lịch trình đã lưu** với URL null; không gọi embedding cho câu hỏi chỉ về lịch trình. Yêu cầu thay đổi lịch chuyển sang thao tác riêng có xác nhận. Chi tiết D-26 và [thiết kế RAG](../design/rag.md#giao-diện-hỏi-đáp-địa-điểm).
 
 ---
 

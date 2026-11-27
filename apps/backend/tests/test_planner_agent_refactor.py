@@ -276,6 +276,7 @@ def _two_day_state(*, completed_slot_ids: list[str] | None = None) -> dict[str, 
     profile = _profile()
     profile["start_date"] = "2026-12-01"
     profile["end_date"] = "2026-12-02"
+    profile["lodging"] = {"mode": "none"}
     return {
         "profile": profile,
         "itinerary_confirmation": "confirmed",
@@ -1462,7 +1463,10 @@ class ScopedReplanTests(unittest.IsolatedAsyncioTestCase):
         review = SimpleNamespace(
             coordinate=AsyncMock(
                 return_value=SimpleNamespace(
-                    review_results=(), review_rounds_completed=1, requires_user_attention=False
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
                 )
             )
         )
@@ -1565,6 +1569,13 @@ class AccommodationAwarePlanningTests(unittest.IsolatedAsyncioTestCase):
                 categories = {poi.category for poi in result.facts.candidates}
                 self.assertIn("accommodation", categories)
                 self.assertIn("restaurant", categories)
+                accommodation_ids = {
+                    poi.poi_id for poi in result.facts.candidates if poi.category == "accommodation"
+                }
+                self.assertEqual(
+                    accommodation_ids,
+                    {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
+                )
                 self.assertTrue(
                     all(poi.destination_id == destination_id for poi in result.facts.candidates)
                 )

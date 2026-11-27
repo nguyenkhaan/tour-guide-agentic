@@ -77,24 +77,30 @@
 
 ## PS2.2.5 — Frontend: tích hợp giao diện thuyết minh với API thật
 
-- [ ] Cho chọn POI thủ công khi vị trí bị từ chối hoặc POI chưa rõ.
-- [ ] Chỉ gọi tool `get_user_location` trong phiên sau khi giải thích mục đích và được người dùng cho phép; không ghi tọa độ chính xác vào memory hoặc trace.
-- [ ] Hiển thị câu trả lời, citation và URL nguồn trên React Native.
-- [ ] Hiển thị trạng thái không có bằng chứng, provider unavailable và retry.
+- [x] D-26: thống nhất tab Trợ lý, POI, lịch trình và phiên cũ vào một composer; lịch sử là lối vào phụ, không tạo session rỗng khi chỉ mở màn hình.
+- [x] Theo ngôn ngữ câu hỏi, hỏi tiếp theo chủ đề, làm rõ khi mơ hồ và so sánh tối đa ba POI bằng retrieval từng POI; metadata không thay thế evidence.
+- [x] Job narration hiển thị stage thực; `client_turn_id` tránh chạy lại khi POST mất response, GET lỗi tiếp tục cùng job. Lịch trình chỉ đọc có nguồn riêng; sửa lịch mở thao tác chuyên biệt.
+- [x] Lỗi generation/checker có trạng thái riêng, không hiển thị như thiếu bằng chứng; nguồn trong sheet và composer cố định dưới màn hình.
+- [x] Cho chọn POI thủ công khi vị trí bị từ chối hoặc POI chưa rõ. (`NarrationChatScreen`, phạm vi một POI/toàn điểm đến.)
+- [x] Chỉ lấy vị trí trong phiên sau khi giải thích mục đích và được người dùng cho phép; không ghi tọa độ chính xác vào memory hoặc trace. (Adapter `narrationLocation.ts` dùng Expo Location foreground, chỉ trả POI ID sau khi xếp hạng local.)
+- [x] Hiển thị câu trả lời, citation và URL nguồn trên React Native. (`NarrationSources`, có đoạn trích và chỉ mở HTTP(S).)
+- [x] Hiển thị trạng thái không có bằng chứng, provider unavailable và retry. (Giữ câu hỏi, khóa gửi trùng; không tạo câu trả lời demo.)
 - [x] Không làm TTS trong phạm vi bắt buộc; chỉ thêm sau khi cổng UC-03 đã đạt.
-- [ ] Chạy citation hợp lệ, no-answer, cross-lingual, invalid citation bị chặn, timeout và `429` qua narration API với fixture/eval case kiểm soát.
-- [ ] Dùng generated type; citation component chỉ nhận URL/source từ response đã qua server validation.
-- [ ] Thêm component test cho quyền vị trí bị từ chối và chọn POI thủ công.
+- [x] Chạy citation hợp lệ, no-answer, cross-lingual và provider unavailable/thử lại qua generated HTTP client với API fixture trên mobile/tablet; component test bao phủ trạng thái timeout/quota. Backend `test_narration.py` kiểm invalid citation, checker failure và generation quota. Không coi fixture là bằng chứng provider/shared-dev live; phần đó thuộc PS2.2.6.
+- [x] Dùng generated type; citation component chỉ nhận URL/source từ response đã qua server validation.
+- [x] Thêm component test cho quyền vị trí bị từ chối và chọn POI thủ công. (`NarrationChatScreen.test.tsx`, `narrationLocation.test.ts`.)
 
 ## PS2.2.6 — API Integration: nối narration thật với mobile
 
 - [x] Sinh lại TypeScript client từ OpenAPI narration đã khóa.
-- [ ] Chạy câu hỏi bằng generated HTTP client và kiểm trạng thái UI theo response thật của narration endpoint.
-- [ ] Kiểm citation mở đúng URL/section và no-answer không hiển thị nội dung khẳng định cũ.
-- [ ] Kiểm vị trí chính xác không xuất hiện trong request log, trace hoặc query gửi provider.
-- [ ] Chạy E2E chọn POI → hỏi Việt/Anh → retrieval → citation checker → hiển thị nguồn.
-- [ ] Chạy E2E cố ý dùng POI/chunk của địa điểm khác và xác nhận API không lộ payload.
-- [ ] Chạy fault E2E cho Qdrant timeout, model provider `429` và citation checker failure.
+- [x] Chạy câu hỏi bằng generated HTTP client và kiểm trạng thái UI theo response thật của narration endpoint.
+- [x] Kiểm citation mở đúng URL/section và no-answer không hiển thị nội dung khẳng định cũ.
+- [x] Kiểm vị trí chính xác không xuất hiện trong request log, trace hoặc query gửi provider.
+- [x] Chạy E2E chọn POI → hỏi Việt/Anh → retrieval → citation checker → hiển thị nguồn.
+- [x] Chạy E2E cố ý dùng POI/chunk của địa điểm khác và xác nhận API không lộ payload.
+- [x] Chạy fault E2E cho Qdrant timeout, model provider `429` và citation checker failure.
+
+Bằng chứng PS2.2.6: [báo cáo kiểm thử HTTP, PostgreSQL và provider live ngày 23/11/2026](../../reports/2026-11-23-ps2.2.6-api-integration.md). E2E chạy trên Chromium với viewport mobile/tablet; không thay thế kiểm thử thiết bị native hoặc release gate PS2.2.7.
 
 ## PS2.2.7 — QA: eval và release gate UC-03
 

@@ -819,138 +819,52 @@ pois:
   - restaurant
   - indian_food
   verified_at: '2026-11-14'
-- poi_id: da-lat:poi:026
+- poi_id: da-lat:poi:041
   destination_id: da-lat
-  name_vi: Ana Mandara Villas
-  name_en: Ana Mandara Villas Dalat
-  category: accommodation
-  lat: 11.9467
-  lon: 108.4239
+  name_vi: Nhà thờ Cam Ly
+  name_en: Cam Ly Church
+  category: sightseeing
+  lat: 11.943861
+  lon: 108.421948
   source_urls:
-  - source_id: src:da-lat:poi:026:official-policy
-    url: https://anamandara-resort.com/vi/resort-policy/
+  - source_id: src:da-lat:wiki:nha-tho-cam-ly-1
+    url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_Cam_Ly
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:visitlamdong:nha-tho-cam-ly
+    url: https://visitlamdong.vn/vi/nhathocamly
     license: null
-  - source_id: src:da-lat:poi:026:image1
-    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    license: Public domain (author release)
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    is_primary: true
-    source_id: src:da-lat:poi:026:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - resort
-  - villa
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:027
-  destination_id: da-lat
-  name_vi: Dalat Du Parc Heritage Boutique Hotel
-  name_en: Dalat Du Parc Hotel
-  category: accommodation
-  lat: 11.9361
-  lon: 108.4367
-  source_urls:
-  - source_id: src:da-lat:poi:027:official-hotel-info
-    url: https://www.duparchoteldalat.com/en/gminfo/
-    license: null
-  - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
-    url: https://dalat.vn/en/dalatduparc
-    license: null
-  - source_id: src:da-lat:poi:027:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
-    license: Public domain (author release)
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
-    is_primary: true
-    source_id: src:da-lat:poi:027:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - heritage
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:028
-  destination_id: da-lat
-  name_vi: Dalat Edensee Lake Resort & Spa
-  name_en: Dalat Edensee Lake Resort
-  category: accommodation
-  lat: 11.8847
-  lon: 108.4172
-  source_urls:
-  - source_id: src:da-lat:poi:028:resort-guest-directory
-    url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  opening_hours: 06:00-21:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
-  avg_visit_minutes: null
+  avg_visit_minutes: 60
   tags:
-  - accommodation
-  - resort
-  - spa
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:029
+  - history
+  - culture
+  - architecture
+  - religion
+  verified_at: '2026-11-20'
+- poi_id: da-lat:poi:042
   destination_id: da-lat
-  name_vi: The Dalat Palace Heritage
-  name_en: Dalat Palace Heritage Hotel
-  category: accommodation
-  lat: 11.9381
-  lon: 108.4411
+  name_vi: Chùa Linh Quang
+  name_en: Linh Quang Pagoda
+  category: sightseeing
+  lat: 11.956834
+  lon: 108.428514
   source_urls:
-  - source_id: src:da-lat:poi:029:official-hotel-info
-    url: https://www.dalatpalacehotel.com/thong-tin-chung/
+  - source_id: src:da-lat:wiki:chua-linh-quang-1
+    url: https://vi.wikipedia.org/wiki/Ch%C3%B9a_Linh_Quang_(%C4%90%C3%A0_L%E1%BA%A1t)
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:visitlamdong:chua-linh-quang
+    url: https://visitlamdong.vn/vi/chualinhquang
     license: null
-  - source_id: src:da-lat:poi:029:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
-    license: CC BY-SA 2.0
-  - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
-    url: https://dalat.vn/en/khachsandalat
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
-    is_primary: true
-    source_id: src:da-lat:poi:029:image1
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - luxury
-  verified_at: '2026-11-14'
-- poi_id: da-lat:poi:030
-  destination_id: da-lat
-  name_vi: Binh An Village
-  name_en: Binh An Village Resort Dalat
-  category: accommodation
-  lat: 11.8986
-  lon: 108.4231
-  source_urls:
-  - source_id: src:da-lat:poi:030:official-contact
-    url: https://binhanvillage.com/contact-us
-    license: null
-  - source_id: src:da-lat:poi:030:booking-info
-    url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
-    license: null
-  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
-    url: https://dalat.vn/en/binhanvillageresort
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
+  opening_hours: 07:00-19:00
+  opening_hours_status: verified
   ticket_prices: null
   images: null
-  avg_visit_minutes: null
+  avg_visit_minutes: 60
   tags:
-  - accommodation
-  - resort
-  - lake
-  verified_at: '2026-11-14'
+  - history
+  - culture
+  - religion
+  verified_at: '2026-11-20'

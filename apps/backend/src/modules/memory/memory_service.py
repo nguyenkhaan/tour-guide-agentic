@@ -35,6 +35,7 @@ from src.shared.memory_dto import (
     CreateMemoryRequest,
     MemoryContent,
     MemoryItemResponse,
+    MemoryKind,
     MemoryPageResponse,
     UpdateMemoryRequest,
 )
@@ -65,7 +66,36 @@ def _plain(value: str) -> str:
 
 _HEALTH = re.compile(
     r"\b(?:di ung|allerg\w*|suc khoe|benh|disease|diagnos\w*|medical|health|"
-    r"asthma|diabetes|pregnan\w*|mang thai|hen suyen|tieu duong|wheelchair|xe lan|dau chan|chronic|pain|medication)\b"
+    r"asthma|diabetes|pregnan\w*|mang thai|hen suyen|tieu duong|wheelchair|xe lan|"
+    r"dau chan|chronic|pain|medication|huyet ap|trieu chung|chan doan|dieu tri|uong thuoc|viem|roi loan)\b"
+)
+_PERSON = r"(?:gia dinh (?:toi|minh)|nha (?:toi|minh)|me toi|bo toi|con toi|toi|minh|i|we)"
+_REMINDER = r"(?:(?:hay ghi nho|please remember)(?:\s+(?:rang|that))?\s+)?"
+_PERSONAL_STATEMENT = re.compile(rf"^{_REMINDER}{_PERSON}\s+(?P<statement>.+)")
+_PRIVATE_DISCLOSURE = re.compile(
+    rf"(?:^|\b(?:{_PERSON}|be|vi|do|because)\s+)(?:dang\s+|da\s+|tung\s+)?"
+    r"(?:bi (?!lac\b|tre\b)|mac (?!gi\b|ao\b|quan\b)|suffer(?:s)? from\s+|was diagnosed\s+|am being treated\s+)"
+)
+_TRAVEL_PREFERENCE = re.compile(
+    rf"^{_REMINDER}(?:{_PERSON}\s+)?"
+    rf"(?:xac nhan\s+(?:rang\s+)?(?:{_PERSON}\s+)?)?"
+    r"(?:(?:khong thich|thich|muon|uu tien|thuong|can|like|dislike|prefer|want to)\s+)?(?:a\s+)?"
+    r"(?:lich trinh|nhip (?:do|di)|di|da ghe|da den|visited|an|am vegetarian|eat vegetarian|eating|mon|"
+    r"chup anh|tham quan|du lich|ghe|nghi|khach san|tro ve|thien nhien|lich su|van hoa|am thuc|bien|"
+    r"photography|sightseeing|nature|history|culture|food|beach(?:es)?|slow pace|relaxed pace|packed pace|moderate pace)\b"
+)
+_TRIP_REQUEST = re.compile(
+    r"^(?:co\s+\d+\s+(?:ngay|nguoi)|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
+    r"(?:muon|can)\s+(?:tim|hoi|biet|lap|xem|doi|dat)\b|(?:want|need)\s+to\s+(?:visit|stay|travel|plan|book)\b|"
+    r"(?:thich|khong thich|uu tien|like|dislike|prefer)\b|(?:am|are)\s+(?:visiting|traveling|travelling|planning)\b|"
+    r"(?:bi\s+(?:lac|tre)|mac\s+(?:gi|ao|quan)|am vegetarian|eat vegetarian|have\s+\d+\s+days)\b)"
+)
+_CONFIRMED_SOURCE = frozenset(
+    {
+        "nguoi dung tu them trong ho so",
+        "nguoi dung chinh sua trong ho so",
+        "toi xac nhan so thich nay",
+    }
 )
 _PRIVATE = re.compile(
     r"(?:https?://(?:maps\.|maps\.app\.|goo\.gl/maps)|geo:|"
@@ -79,6 +109,47 @@ _PRIVATE = re.compile(
     r"(?<!\d)(?:\+84|0)(?:[ .-]?\d){9}(?!\d))",
     re.IGNORECASE,
 )
+
+
+def _text_clauses(text: str) -> tuple[str, ...]:
+    clauses = re.split(r"[;\n]|[.!?]+(?=\s|$)", _plain(text))
+    return tuple(" ".join(clause.split()) for clause in clauses if clause.strip())
+
+
+def has_private_health_context(text: str) -> bool:
+    """Withhold explicit health text and unverified personal disclosures."""
+    for plain in _text_clauses(text):
+        if _HEALTH.search(plain) or _PRIVATE_DISCLOSURE.search(plain):
+            return True
+        personal = _PERSONAL_STATEMENT.match(plain)
+        if personal and not (
+            _TRAVEL_PREFERENCE.match(plain)
+            or _TRIP_REQUEST.match(personal["statement"])
+            or plain in _CONFIRMED_SOURCE
+        ):
+            return True
+    return False
+
+
+def memory_requires_sensitive_consent(kind: MemoryKind, source: str, value: dict[str, Any]) -> bool:
+    if kind in ("dietary_allergy", "mobility"):
+        return True
+    if any(
+        has_private_health_context(text)
+        for text in (source, *value.values())
+        if isinstance(text, str)
+    ):
+        return True
+    clauses = _text_clauses(source)
+    if not clauses or not all(
+        clause in _CONFIRMED_SOURCE or _TRAVEL_PREFERENCE.match(clause) for clause in clauses
+    ):
+        return True
+    note = value.get("note")
+    if not isinstance(note, str):
+        return False
+    clauses = _text_clauses(note)
+    return not clauses or not all(_TRAVEL_PREFERENCE.match(clause) for clause in clauses)
 
 
 @dataclass(frozen=True)
@@ -142,13 +213,14 @@ class MemoryService:
         self._destination(body.destination_id)
         value = body.value.model_dump(mode="json", exclude_none=True)
         texts = [body.source, *(str(v) for v in value.values())]
-        raw_text = " ".join(texts)
-        plain_text = _plain(raw_text)
         if any(_PRIVATE.search(_plain(part)) for part in texts):
             raise HTTPException(422, "Private identifiers or precise location must not be stored")
-        if _HEALTH.search(plain_text) and body.sensitivity != "sensitive":
+        if body.sensitivity == "normal" and memory_requires_sensitive_consent(
+            body.kind, body.source, value
+        ):
             raise HTTPException(
-                422, "Health-related memory requires sensitive classification and consent"
+                422,
+                "Private or unclassified memory text requires sensitive classification and consent",
             )
         if body.kind == "visited_poi":
             pois = self._destinations.list_pois(body.destination_id or "")

@@ -34,6 +34,85 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: "center"
   },
+  mobileHeaderTitles: {
+    width: "100%",
+    minWidth: 0,
+    alignItems: "flex-start",
+    gap: 2
+  },
+  titleEditRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.spacing.sm,
+    maxWidth: "100%",
+    minWidth: 0
+  },
+  titleEditRowMobile: {
+    width: "100%"
+  },
+  // Full-size touch target (web ignores hitSlop); negative margins keep it from
+  // pushing the title row taller than the 28px visual circle inside it.
+  titleIconHit: {
+    alignItems: "center",
+    justifyContent: "center",
+    height: 44,
+    width: 44,
+    marginVertical: -8,
+    marginHorizontal: -8
+  },
+  titleIconButton: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.subtle
+  },
+  titleIconButtonPressed: {
+    backgroundColor: tokens.color.primarySoft
+  },
+  titleSaveButton: {
+    backgroundColor: tokens.color.primary
+  },
+  titleSaveButtonPressed: {
+    backgroundColor: tokens.color.primaryPressed
+  },
+  titleEditActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.spacing.xs
+  },
+  titleInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 36,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs,
+    borderRadius: tokens.radius.sm,
+    borderWidth: 1,
+    borderColor: tokens.color.primary,
+    backgroundColor: tokens.color.surface,
+    color: tokens.color.textStrong,
+    fontSize: 18,
+    fontWeight: "800"
+  },
+  titleEditError: {
+    color: tokens.color.danger,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2
+  },
+  headerSubtitleRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6
+  },
+  destinationSubtitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: tokens.color.textSecondary
+  },
   navSpacer: {
     width: 44,
     height: 44
@@ -67,7 +146,8 @@ export const styles = StyleSheet.create({
   destinationTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: tokens.color.textStrong
+    color: tokens.color.textStrong,
+    flexShrink: 1
   },
   dateSubtitle: {
     fontSize: 12,
@@ -233,25 +313,24 @@ export const styles = StyleSheet.create({
   quickActionIcon: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.md, height: 40, justifyContent: "center", width: 40 },
   quickActionIconDanger: { backgroundColor: tokens.color.dangerSurface },
   quickActionText: { color: tokens.color.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
-  assistantFab: {
+  assistantButton: {
     alignItems: "center",
     alignSelf: "flex-end",
     backgroundColor: tokens.color.primary,
     borderRadius: tokens.radius.pill,
-    bottom: 82,
     elevation: 4,
     flexDirection: "row",
     gap: 6,
     minHeight: 48,
+    minWidth: 44,
+    marginHorizontal: 16,
+    marginVertical: 8,
     paddingHorizontal: 14,
-    position: "absolute",
-    right: 16,
     shadowColor: tokens.color.shadow,
     shadowOpacity: 0.16,
-    shadowRadius: 6,
-    zIndex: 20
+    shadowRadius: 6
   },
-  assistantFabText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
+  assistantButtonText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
   confirmModalOverlay: {
     flex: 1,
     width: "100%",

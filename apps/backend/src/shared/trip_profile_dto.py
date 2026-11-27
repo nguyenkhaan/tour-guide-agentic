@@ -11,6 +11,7 @@ TripPace = Literal["relaxed", "moderate", "packed"]
 TripLanguage = Literal["vi", "en"]
 TransportMode = Literal["motorbike", "car", "bus", "walking"]
 BudgetCategory = Literal["stay", "food", "tickets", "transport"]
+LodgingMode = Literal["none", "auto", "selected"]
 ClarificationField = Literal[
     "destination",
     "dates",
@@ -123,6 +124,24 @@ class BudgetVnd(BaseModel):
     includes: list[BudgetCategory] = Field(default_factory=list)
 
 
+class LodgingPreference(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: LodgingMode = "auto"
+    accommodation_poi_id: NonEmptyStr | None = None
+    drop_off_or_checkin_before_sightseeing: bool = True
+
+    @model_validator(mode="after")
+    def validate_selection(self) -> Self:
+        if self.mode == "selected" and not self.accommodation_poi_id:
+            raise ValueError("Selected lodging requires accommodation_poi_id")
+        if self.accommodation_poi_id is not None:
+            validate_non_blank(self.accommodation_poi_id, "accommodation_poi_id")
+            if self.mode != "selected":
+                raise ValueError("accommodation_poi_id requires selected lodging mode")
+        return self
+
+
 class TripProfileInput(BaseModel):
     """Structured fields collected by the mobile wizard; every field is optional."""
 
@@ -135,10 +154,13 @@ class TripProfileInput(BaseModel):
     pace: TripPace | None = None
     transport: TransportMode | None = None
     selected_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
+    lodging: LodgingPreference | None = None
 
 
 class TripProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    lodging: LodgingPreference | None = None
 
     destination_id: DestinationId | None = None
     requested_destination: str | None = Field(default=None, max_length=255)

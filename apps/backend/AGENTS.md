@@ -19,12 +19,13 @@ apps/backend/
 │   │   ├── setting.py           # all environment configuration (incl. AGENT_*, SUPPORTED_PROVIDERS)
 │   │   ├── qdrant.py            # Qdrant client factory and redacted health check
 │   │   └── migrations.py        # migration runner used by scripts/migrate.py
-│   ├── api/
-│   │   ├── routes/              # HTTP routes (/api prefix): health, destinations
-│   │   └── dtos/                # Pydantic request/response DTOs
+│   ├── shared/                 # shared Pydantic DTOs for profiles, itineraries, weather and state
 │   ├── middlewares/             # auth_middleware (access JWT → AuthenticatedUser), role_middleware(*roles)
 │   ├── modules/
 │   │   ├── auth/                # self-managed stateless JWT auth: router, service, dependency, DTOs; JWT sub → user_id
+│   │   ├── trip/                # trip router, DTOs, CRUD and itinerary planning services
+│   │   ├── trip_profile/        # profile intake, clarification and suggestions
+│   │   ├── destination/         # destination catalog, POIs and routing endpoints
 │   │   └── mocks/               # mock weather/booking router + fixture registry for fault injection and evals
 │   ├── models/                  # SQLAlchemy mappings (classes end in Model)
 │   ├── services/                # deterministic business services (DestinationRegistry, retention)

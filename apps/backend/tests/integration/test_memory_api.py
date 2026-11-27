@@ -2,11 +2,11 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -48,6 +48,136 @@ from tests.test_planner_memory_context import _itinerary, _PaceModel, _poi, _pro
 
 
 class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
+    async def test_unclassified_health_cannot_bypass_consent_or_enter_chat(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner = f"privacy-owner-{uuid4().hex}"
+        await self.create_test_users(owner)
+        headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
+        disclosure = "Tôi mắc vảy nến"
+        normal = content()
+        intake = AsyncMock(return_value=(_profile(), (), []))
+        service_path = "src.modules.trip_profile.trip_profile_service.TripProfileService"
+        runtime_path = "src.modules.conversation.conversation_service.create_agent_runtime"
+        with TestClient(app) as client, patch(f"{service_path}._intake", intake):
+            saved = client.post(
+                "/api/memory", json=normal, headers={**headers, "Idempotency-Key": str(uuid4())}
+            )
+            self.assertEqual(saved.status_code, 201, saved.text)
+            row = saved.json()
+            for payload in (
+                {**normal, "source": disclosure},
+                {**normal, "source": "Vảy nến"},
+                {**content("general_note"), "value": {"note": "Vảy nến"}},
+            ):
+                result = client.post(
+                    "/api/memory",
+                    json=payload,
+                    headers={**headers, "Idempotency-Key": str(uuid4())},
+                )
+                self.assertEqual(result.status_code, 422, result.text)
+            replaced = client.put(
+                f"/api/memory/{row['memory_id']}",
+                json={**normal, "source": disclosure, "expected_updated_at": row["updated_at"]},
+                headers={**headers, "Idempotency-Key": str(uuid4())},
+            )
+            self.assertEqual(replaced.status_code, 422, replaced.text)
+
+            created = client.post(
+                "/api/trips",
+                json={"destination_id": "da-lat", "request_text": "Lập chuyến Đà Lạt"},
+                headers=headers,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            trip_id = created.json()["trip_id"]
+            session = client.post(
+                f"/api/trips/{trip_id}/assistant/sessions", json={}, headers=headers
+            )
+            self.assertEqual(session.status_code, 201, session.text)
+            sid = session.json()["agent_session_id"]
+            generic = client.post(
+                f"/api/agent-sessions/{sid}/messages", json={"content": disclosure}, headers=headers
+            )
+            self.assertEqual(generic.status_code, 201, generic.text)
+            self.assertEqual(generic.json()["memory_suggestion"]["status"], "needs_clarification")
+            self.assertNotIn(disclosure, generic.json()["content"])
+            with patch(runtime_path) as runtime:
+                assistant = client.post(
+                    f"/api/trips/{trip_id}/assistant/sessions/{sid}/messages",
+                    json={"content": disclosure},
+                    headers=headers,
+                )
+            runtime.assert_not_called()
+            self.assertEqual(assistant.status_code, 201, assistant.text)
+            self.assertEqual(assistant.json()["memory_suggestion"]["status"], "needs_clarification")
+
+        async with self.test_sessionmaker() as db:
+            memories = await db.execute(
+                text(
+                    "SELECT source, sensitivity, consent_at FROM memory_items WHERE user_id=:owner"
+                ),
+                {"owner": owner},
+            )
+            self.assertEqual(memories.all(), [(normal["source"], "normal", None)])
+            messages = await db.execute(
+                text("SELECT content FROM messages WHERE user_id=:owner AND role='user'"),
+                {"owner": owner},
+            )
+            contents = messages.scalars().all()
+            self.assertEqual(len(contents), 2)
+            self.assertTrue(all(disclosure not in message for message in contents))
+
+    async def test_preference_only_patch_applies_explicit_dates_to_persisted_profile(self) -> None:
+        assert self.test_sessionmaker is not None
+        owner = f"dates-owner-{uuid4().hex}"
+        await self.create_test_users(owner)
+        headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
+        current_start, current_end = date(2026, 12, 8), date(2026, 12, 9)
+        start, end = date(2026, 12, 12), date(2026, 12, 14)
+        intake = AsyncMock(
+            return_value=(
+                _profile(pace="moderate", start_date=current_start, end_date=current_end),
+                (),
+                [],
+            )
+        )
+        service_path = "src.modules.trip_profile.trip_profile_service.TripProfileService"
+        with TestClient(app) as client, patch(f"{service_path}._intake", intake):
+            created = client.post(
+                "/api/trips",
+                json={"destination_id": "da-lat", "request_text": "Lập chuyến Đà Lạt"},
+                headers=headers,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            trip = created.json()
+            path = f"/api/trips/{trip['trip_id']}/profile"
+            change = {
+                "destination_id": "da-lat",
+                "expected_version": trip["version"],
+                "request_text": "Tôi thích đi chậm",
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+            }
+            invalid = client.patch(path, json={**change, "end_date": None}, headers=headers)
+            self.assertEqual(invalid.status_code, 422, invalid.text)
+            updated = client.patch(path, json=change, headers=headers)
+            self.assertEqual(updated.status_code, 200, updated.text)
+            persisted = updated.json()
+            self.assertEqual(persisted["version"], trip["version"] + 1)
+            self.assertEqual(persisted["profile"]["pace"], "relaxed")
+            self.assertEqual(persisted["profile"]["start_date"], start.isoformat())
+            self.assertEqual(persisted["profile"]["end_date"], end.isoformat())
+            self.assertEqual(persisted["memory_suggestion"]["status"], "proposed")
+            intake.assert_awaited_once()
+
+        async with self.test_sessionmaker() as db:
+            row = await db.get(TripStateModel, UUID(trip["trip_id"]))
+            self.assertIsNotNone(row)
+            assert row is not None
+            self.assertEqual((row.start_date, row.end_date), (start, end))
+            self.assertEqual(row.state_json["profile"]["start_date"], start.isoformat())
+            self.assertEqual(row.state_json["profile"]["end_date"], end.isoformat())
+            self.assertEqual(row.state_json["profile"]["pace"], "relaxed")
+
     async def test_intake_and_chat_offer_proposals_without_persisting_private_input(self) -> None:
         assert self.test_sessionmaker is not None
         owner, other = f"flow-owner-{uuid4().hex}", f"flow-other-{uuid4().hex}"

@@ -803,16 +803,49 @@ pois:
   - cafe
   - western_food
   verified_at: '2026-11-14'
-- poi_id: nha-trang:poi:026
+- poi_id: nha-trang:poi:041
   destination_id: nha-trang
-  name_vi: Novotel Nha Trang
-  name_en: Novotel Nha Trang
-  category: accommodation
-  lat: 12.2406
-  lon: 109.1964
+  name_vi: Bảo tàng Alexandre Yersin
+  name_en: Alexandre Yersin Museum
+  category: sightseeing
+  lat: 12.25094
+  lon: 109.19613
   source_urls:
-  - source_id: src:nha-trang:poi:026:booking-rules
-    url: https://www.booking.com/hotel/vn/novotel-nhatrang.html
+  - source_id: src:nha-trang:wiki:bao-tang-yersin-1
+    url: https://en.wikipedia.org/wiki/Yersin_Museum
+    license: CC BY-SA 4.0
+  opening_hours: Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off
+  opening_hours_status: verified
+  ticket_prices:
+  - label_vn: Người lớn theo Wikipedia
+    price_vnd: 26000
+    source_id: src:nha-trang:wiki:bao-tang-yersin-1
+    price_status: verified
+    traveler_group: adult
+  images: null
+  avg_visit_minutes: null
+  tags:
+  - history
+  - museum
+  - science
+  - indoor
+  verified_at: '2026-11-20'
+- poi_id: nha-trang:poi:042
+  destination_id: nha-trang
+  name_vi: Thành cổ Diên Khánh
+  name_en: Dien Khanh Citadel
+  category: sightseeing
+  lat: 12.254980449000072
+  lon: 109.09388335500006
+  source_urls:
+  - source_id: src:nha-trang:wiki:thanh-co-dien-khanh-1
+    url: https://vi.wikipedia.org/wiki/Th%C3%A0nh_c%E1%BB%95_Di%C3%AAn_Kh%C3%A1nh
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:wikivoyage:catalog-20261120
+    url: https://en.wikivoyage.org/wiki/Nha_Trang
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:digitaltourism:thanh-co-dien-khanh
+    url: https://dulichso.khanhhoa.gov.vn/en/article/dien-khanh-ancient-citadel-659
     license: null
   opening_hours: null
   opening_hours_status: unverified
@@ -820,92 +853,7 @@ pois:
   images: null
   avg_visit_minutes: null
   tags:
-  - accommodation
-  - hotel
-  - beachfront
-  verified_at: '2026-11-14'
-- poi_id: nha-trang:poi:027
-  destination_id: nha-trang
-  name_vi: Sheraton Nha Trang Hotel & Spa
-  name_en: Sheraton Nha Trang
-  category: accommodation
-  lat: 12.2458
-  lon: 109.1961
-  source_urls:
-  - source_id: src:nha-trang:poi:027:official-hotel-info
-    url: https://www.marriott.com/vi/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/overview/
-    license: null
-  - source_id: src:nha-trang:poi:027:booking-frontdesk
-    url: https://www.booking.com/hotel/vn/sheraton-nha-trang.en-gb.html
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - luxury
-  verified_at: '2026-11-14'
-- poi_id: nha-trang:poi:028
-  destination_id: nha-trang
-  name_vi: Citadines Bayfront Nha Trang
-  name_en: Citadines Bayfront Nha Trang
-  category: accommodation
-  lat: 12.2372
-  lon: 109.1969
-  source_urls:
-  - source_id: src:nha-trang:poi:028:booking-rules-frontdesk
-    url: https://www.booking.com/hotel/vn/citadines-bayfront-nha-trang-nha-trang.html
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  - apartment
-  verified_at: '2026-11-14'
-- poi_id: nha-trang:poi:029
-  destination_id: nha-trang
-  name_vi: Nha Trang Lodge Hotel
-  name_en: Nha Trang Lodge Hotel
-  category: accommodation
-  lat: 12.2417
-  lon: 109.1961
-  source_urls:
-  - source_id: src:nha-trang:poi:029:booking-rules
-    url: https://www.booking.com/hotel/vn/nha-trang-lodge.html
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  verified_at: '2026-11-14'
-- poi_id: nha-trang:poi:030
-  destination_id: nha-trang
-  name_vi: Viễn Đông Hotel
-  name_en: Vien Dong Hotel Nha Trang
-  category: accommodation
-  lat: 12.2433
-  lon: 109.1947
-  source_urls:
-  - source_id: src:nha-trang:poi:030:booking-rules
-    url: https://www.booking.com/hotel/vn/vien-dong-nha-trang.vi.html
-    license: null
-  opening_hours: null
-  opening_hours_status: unverified
-  ticket_prices: null
-  images: null
-  avg_visit_minutes: null
-  tags:
-  - accommodation
-  - hotel
-  verified_at: '2026-11-14'
+  - history
+  - architecture
+  - heritage
+  verified_at: '2026-11-20'

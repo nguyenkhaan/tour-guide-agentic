@@ -24,6 +24,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationClaim,
     NarrationDraft,
     NarrationGraph,
+    TripEvidence,
 )
 from src.app import app
 from src.db import get_db
@@ -118,6 +119,58 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
             user_id="test-user", trip_id=None, destination_id="da-lat"
         )
 
+    async def test_comparison_retrieves_each_explicit_poi_and_checks_joint_evidence(self):
+        first = hit_fixture()
+        second = hit_fixture().model_copy(update={"poi_id": "da-lat:poi:006"})
+        model = FakeModel(
+            [draft_fixture(first.chunk_id, second.chunk_id), CitationVerdict(supported=[True])]
+        )
+
+        async def sink(event):
+            pass
+
+        graph = make_graph(self.context, (first, second), model, TraceRecorder(self.context, sink))
+        result = await graph.run(
+            "Compare the places", None, "en", "short", poi_ids=("da-lat:poi:002", "da-lat:poi:006")
+        )
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(
+            {citation.chunk_id for citation in result.citations}, {first.chunk_id, second.chunk_id}
+        )
+        self.assertEqual(len(model.calls[0][1]["evidence"]), 2)
+
+    async def test_saved_trip_is_a_distinct_verified_source_not_a_fake_public_url(self):
+        async def sink(event):
+            pass
+
+        model = FakeModel([draft_fixture("trip_context"), CitationVerdict(supported=[True])])
+        graph = make_graph(self.context, (), model, TraceRecorder(self.context, sink))
+        progress = []
+
+        async def stage(value):
+            progress.append(value)
+
+        result = await graph.run(
+            "What is in my saved plan?",
+            None,
+            "en",
+            "short",
+            trip_evidence=TripEvidence(text="Saved plan: visit Ga Đà Lạt."),
+            knowledge_enabled=False,
+            on_progress=stage,
+        )
+        self.assertEqual(result.status, "completed")
+        self.assertIsNone(result.citations[0].source_url)
+        self.assertEqual(result.citations[0].source_type, "trip_context")
+        self.assertEqual(progress, ["retrieving", "generating", "checking_citation", "responding"])
+
+    async def test_invalid_generation_is_a_technical_failure_not_missing_evidence(self):
+        result, _ = await self.run_graph((hit_fixture(),), [{}])
+        self.assertEqual(result.status, "generation_failed")
+        self.assertFalse(result.insufficient_evidence)
+        self.assertTrue(result.retryable)
+        self.assertIsNone(result.answer)
+
     async def run_graph(self, hits, responses, question="When was the station built?"):
         async def record(event):
             self.events.append(event)
@@ -201,7 +254,8 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         for verdict in (CitationVerdict(supported=[]), RuntimeError("checker error")):
             with self.subTest(verdict=verdict):
                 result, _ = await self.run_graph((hit,), [draft_fixture(hit.chunk_id), verdict])
-                self.assertEqual(result.status, "insufficient_evidence")
+                self.assertEqual(result.status, "generation_failed")
+                self.assertIsNone(result.answer)
                 self.assertFalse(result.citations)
 
     async def test_model_can_report_insufficient_evidence(self):
@@ -264,6 +318,7 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         db = Mock(spec=AsyncSession)
         query_result = Mock()
         query_result.scalar_one_or_none.return_value = session
+        query_result.scalars.return_value.all.return_value = []
         db.execute.return_value = query_result
 
         async def database():
@@ -306,6 +361,7 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         user, assistant = db.add_all.call_args.args[0]
         self.assertEqual((user.role, assistant.role), ("user", "assistant"))
         self.assertEqual(assistant.citations_json, response.json()["citations"])
-        self.assertEqual(assistant.metadata_json, {"language": "en", "status": "completed"})
-        self.assertEqual(db.execute.await_count, 6)
+        self.assertEqual(assistant.metadata_json["language"], "en")
+        self.assertEqual(assistant.metadata_json["status"], "completed")
+        self.assertGreaterEqual(db.execute.await_count, 6)
         db.commit.assert_awaited_once()

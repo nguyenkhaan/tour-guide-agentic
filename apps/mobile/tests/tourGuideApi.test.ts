@@ -188,6 +188,104 @@ describe("TourGuideApi trip requests", () => {
     });
   });
 
+  it("updateTripTitle sends PATCH /api/trips/{trip_id} and maps 409 to conflict", async () => {
+    const updatedTrip = {
+      trip_id: "t-1",
+      destination_id: "da-lat",
+      requested_destination: null,
+      title: "Đà Lạt mùa hoa",
+      start_date: null,
+      end_date: null,
+      status: "planned",
+      version: 4,
+      created_at: "2026-11-18T00:00:00Z",
+      updated_at: "2026-11-18T00:01:00Z",
+      expires_at: "2026-12-18T00:00:00Z"
+    };
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(updatedTrip), {
+          headers: { "content-type": "application/json" },
+          status: 200
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Trip state has changed" }), {
+          headers: { "content-type": "application/json" },
+          status: 409
+        })
+      );
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Đà Lạt mùa hoa" })
+    ).resolves.toEqual(updatedTrip);
+
+    const firstReq = fetchSpy.mock.calls[0][0] as Request;
+    expect(firstReq.url).toBe("http://127.0.0.1:4000/api/trips/t-1");
+    expect(firstReq.method).toBe("PATCH");
+    await expect(firstReq.json()).resolves.toEqual({
+      expected_version: 3,
+      title: "Đà Lạt mùa hoa"
+    });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Đà Lạt mới" })
+    ).rejects.toMatchObject({ kind: "conflict", status: 409 });
+  });
+
+  it("updateTripTitle maps 422 validation_error, 404 not_found, 503 unavailable, and 401 unauthorized", async () => {
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "title must not be blank" }), {
+          headers: { "content-type": "application/json" },
+          status: 422
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Trip not found" }), {
+          headers: { "content-type": "application/json" },
+          status: 404
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Service temporarily unavailable" }), {
+          headers: { "content-type": "application/json" },
+          status: 503
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Authentication required" }), {
+          headers: { "content-type": "application/json" },
+          status: 401
+        })
+      );
+    const refreshAccessToken = jest.fn().mockResolvedValue(false);
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => "token",
+      refreshAccessToken
+    });
+
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "   " })
+    ).rejects.toMatchObject({ kind: "validation_error", status: 422 });
+    await expect(
+      api.updateTripTitle?.("t-missing", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unexpected", status: 404 });
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unavailable", status: 503 });
+    await expect(
+      api.updateTripTitle?.("t-1", { expected_version: 3, title: "Hợp lệ" })
+    ).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+  });
+
   it("replanItinerary posts an explicit instruction and maps 409 to conflict", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ detail: "Trip version conflict" }), {
@@ -715,5 +813,46 @@ describe("TourGuideApi cancellation", () => {
     controller.abort();
     await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
     expect(fetchSignal?.aborted).toBe(true);
+  });
+});
+
+describe("TourGuideApi trip companion (D-27)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const ok = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { headers: { "content-type": "application/json" }, status });
+
+  it("calls the five companion routes with the right method and path", async () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => ok({ status: "running" }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await api.getTripCompanion?.("t1");
+    await api.listCompanionMessages?.("t1", { cursor: "c1", limit: 5 });
+    await api.startCompanionRun?.("t1", { content: "Tiếp theo đi đâu?", language: "auto", client_turn_id: "ct-abcdefgh" });
+    await api.getCompanionRun?.("t1", "r1");
+    await api.cancelCompanionRun?.("t1", "r1");
+
+    const requests = fetchSpy.mock.calls.map(([input]) => input as Request);
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET http://127.0.0.1:4000/api/trips/t1/companion",
+      "GET http://127.0.0.1:4000/api/trips/t1/companion/messages?cursor=c1&limit=5",
+      "POST http://127.0.0.1:4000/api/trips/t1/companion/runs",
+      "GET http://127.0.0.1:4000/api/trips/t1/companion/runs/r1",
+      "POST http://127.0.0.1:4000/api/trips/t1/companion/runs/r1/cancel"
+    ]);
+    await expect(requests[2].json()).resolves.toEqual({
+      content: "Tiếp theo đi đâu?",
+      language: "auto",
+      client_turn_id: "ct-abcdefgh"
+    });
+  });
+
+  it("maps 409 from startCompanionRun to conflict", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValueOnce(ok({ detail: "running" }, 409));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000", getAccessToken: () => "token" });
+
+    await expect(
+      api.startCompanionRun?.("t1", { content: "x", language: "vi", client_turn_id: "ct-abcdefgh" })
+    ).rejects.toMatchObject({ kind: "conflict", status: 409 });
   });
 });

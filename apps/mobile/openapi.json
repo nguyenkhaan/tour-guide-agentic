@@ -84,6 +84,26 @@
             ],
             "title": "Slot Id"
           },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
+          },
           "start_time": {
             "format": "time",
             "title": "Start Time",
@@ -169,6 +189,15 @@
               }
             ],
             "title": "Destination Id"
+          },
+          "kind": {
+            "default": "place_qa",
+            "enum": [
+              "place_qa",
+              "trip_companion"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "status": {
             "default": "active",
@@ -711,12 +740,28 @@
             "title": "Section",
             "type": "string"
           },
-          "source_url": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
-            "title": "Source Url",
+          "source_type": {
+            "default": "knowledge",
+            "enum": [
+              "knowledge",
+              "trip_context"
+            ],
+            "title": "Source Type",
             "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "required": [
@@ -860,6 +905,217 @@
           "answer_type"
         ],
         "title": "ClarificationQuestion",
+        "type": "object"
+      },
+      "CompanionRunError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "provider_unavailable",
+              "insufficient_context",
+              "generation_failed",
+              "interrupted"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable"
+        ],
+        "title": "CompanionRunError",
+        "type": "object"
+      },
+      "CompanionRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_turn_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "content": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "client_turn_id"
+        ],
+        "title": "CompanionRunRequest",
+        "type": "object"
+      },
+      "CompanionRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "open_itinerary_day": "#/components/schemas/OpenItineraryDay",
+                  "open_place_qa": "#/components/schemas/OpenPlaceQa",
+                  "open_slot": "#/components/schemas/OpenSlot"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/OpenItineraryDay"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenPlaceQa"
+                }
+              ]
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "agent_session_id": {
+            "format": "uuid",
+            "title": "Agent Session Id",
+            "type": "string"
+          },
+          "assistant_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanionRunError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CompanionStepResponse"
+            },
+            "maxItems": 12,
+            "title": "Steps",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "user_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          }
+        },
+        "required": [
+          "run_id",
+          "trip_id",
+          "destination_id",
+          "agent_session_id",
+          "status",
+          "user_message"
+        ],
+        "title": "CompanionRunResponse",
+        "type": "object"
+      },
+      "CompanionStepResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "stage": {
+            "enum": [
+              "queued",
+              "compacting",
+              "reading_trip",
+              "checking_weather",
+              "checking_route",
+              "looking_up_place",
+              "searching_places",
+              "writing"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "started_at"
+        ],
+        "title": "CompanionStepResponse",
         "type": "object"
       },
       "CompletedSlotsResponse": {
@@ -2198,6 +2454,34 @@
             "title": "Price Status",
             "type": "string"
           },
+          "price_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "midrange",
+                  "upscale",
+                  "luxury"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tier"
+          },
+          "price_tier_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tier Source Id"
+          },
           "primary_image": {
             "anyOf": [
               {
@@ -2237,6 +2521,39 @@
             "minItems": 1,
             "title": "Source Urls",
             "type": "array"
+          },
+          "star_rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Rating"
+          },
+          "star_rating_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Rating Source Id"
+          },
+          "star_rating_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Star Rating Status",
+            "type": "string"
           },
           "tags": {
             "items": {
@@ -3645,6 +3962,18 @@
             "title": "Trip Id",
             "type": "string"
           },
+          "trip_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Version"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -3723,6 +4052,40 @@
           "message"
         ],
         "title": "LivenessResponse",
+        "type": "object"
+      },
+      "LodgingPreference": {
+        "additionalProperties": false,
+        "properties": {
+          "accommodation_poi_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Poi Id"
+          },
+          "drop_off_or_checkin_before_sightseeing": {
+            "default": true,
+            "title": "Drop Off Or Checkin Before Sightseeing",
+            "type": "boolean"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "none",
+              "auto",
+              "selected"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "LodgingPreference",
         "type": "object"
       },
       "LoginRequest": {
@@ -4449,10 +4812,30 @@
         "title": "ModerationLogResponse",
         "type": "object"
       },
+      "NarrationPoiOption": {
+        "properties": {
+          "poi_id": {
+            "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "poi_id",
+          "title"
+        ],
+        "title": "NarrationPoiOption",
+        "type": "object"
+      },
       "NarrationProgress": {
         "properties": {
           "stage": {
             "enum": [
+              "resolving",
               "retrieving",
               "generating",
               "checking_citation",
@@ -4483,6 +4866,18 @@
             ],
             "title": "Agent Session Id"
           },
+          "client_turn_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Turn Id"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -4490,8 +4885,20 @@
             "title": "Destination Id",
             "type": "string"
           },
-          "language": {
+          "intent": {
+            "default": "auto",
             "enum": [
+              "auto",
+              "knowledge",
+              "trip"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "enum": [
+              "auto",
               "vi",
               "en"
             ],
@@ -4519,6 +4926,25 @@
             ],
             "title": "Poi Id"
           },
+          "poi_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Poi Ids",
+            "type": "array"
+          },
+          "preferred_language": {
+            "default": "vi",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          },
           "question": {
             "maxLength": 500,
             "minLength": 1,
@@ -4528,8 +4954,7 @@
         },
         "required": [
           "destination_id",
-          "question",
-          "language"
+          "question"
         ],
         "title": "NarrationRequest",
         "type": "object"
@@ -4554,6 +4979,14 @@
             "title": "Citations",
             "type": "array"
           },
+          "clarification_options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NarrationPoiOption"
+            },
+            "title": "Clarification Options",
+            "type": "array"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -4572,6 +5005,15 @@
             ],
             "title": "Language",
             "type": "string"
+          },
+          "poi_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9-]+:poi:[a-zA-Z0-9_-]+$",
+              "type": "string"
+            },
+            "title": "Poi Ids",
+            "type": "array"
           },
           "progress": {
             "items": {
@@ -4593,10 +5035,38 @@
             "enum": [
               "completed",
               "insufficient_evidence",
-              "provider_unavailable"
+              "provider_unavailable",
+              "generation_failed",
+              "needs_clarification"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "suggested_action": {
+            "anyOf": [
+              {
+                "const": "edit_itinerary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Action"
+          },
+          "suggested_destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Destination Id"
           }
         },
         "required": [
@@ -4611,6 +5081,85 @@
           "progress"
         ],
         "title": "NarrationResponse",
+        "type": "object"
+      },
+      "NarrationRunResponse": {
+        "properties": {
+          "current_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resolving",
+                  "retrieving",
+                  "generating",
+                  "checking_citation",
+                  "responding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Stage"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NarrationProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "destination_id",
+          "status"
+        ],
+        "title": "NarrationRunResponse",
         "type": "object"
       },
       "NoteItineraryRequest": {
@@ -4652,6 +5201,72 @@
           "note"
         ],
         "title": "NoteItineraryRequest",
+        "type": "object"
+      },
+      "OpenItineraryDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "type": {
+            "const": "open_itinerary_day",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "day_number"
+        ],
+        "title": "OpenItineraryDay",
+        "type": "object"
+      },
+      "OpenPlaceQa": {
+        "additionalProperties": false,
+        "properties": {
+          "poi_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Poi Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "open_place_qa",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "poi_id"
+        ],
+        "title": "OpenPlaceQa",
+        "type": "object"
+      },
+      "OpenSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "slot_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "open_slot",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "slot_id"
+        ],
+        "title": "OpenSlot",
         "type": "object"
       },
       "OperatorProposalListResponse": {
@@ -5188,6 +5803,30 @@
       "ReplanItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "accommodation_poi_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Poi Id"
+          },
+          "drop_off_or_checkin_before_sightseeing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Off Or Checkin Before Sightseeing"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -5204,6 +5843,22 @@
               }
             ],
             "title": "Instruction"
+          },
+          "lodging_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "auto",
+                  "selected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lodging Mode"
           },
           "must_exclude_poi_ids": {
             "items": {
@@ -5741,6 +6396,26 @@
             "title": "Slot Id",
             "type": "string"
           },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
+          },
           "start_time": {
             "format": "time",
             "title": "Start Time",
@@ -6137,6 +6812,39 @@
         "title": "TripAssistantMessageResponse",
         "type": "object"
       },
+      "TripCompanionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanionRunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "$ref": "#/components/schemas/MessagePageResponse"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentSessionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "TripCompanionResponse",
+        "type": "object"
+      },
       "TripListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6275,6 +6983,16 @@
             "title": "Language",
             "type": "string"
           },
+          "lodging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LodgingPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "missing_info": {
             "items": {
               "minLength": 1,
@@ -6409,6 +7127,16 @@
             },
             "title": "Interests",
             "type": "array"
+          },
+          "lodging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LodgingPreference"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pace": {
             "anyOf": [
@@ -7219,6 +7947,26 @@
             "title": "Slot Id",
             "type": "string"
           },
+          "slot_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activity",
+                  "meal",
+                  "lodging_checkin",
+                  "lodging_luggage_dropoff",
+                  "lodging_departure",
+                  "lodging_return",
+                  "lodging_checkout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Role"
+          },
           "start_time": {
             "anyOf": [
               {
@@ -7363,6 +8111,28 @@
           "expected_version"
         ],
         "title": "UpdateTripProfileRequest",
+        "type": "object"
+      },
+      "UpdateTripRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "title"
+        ],
+        "title": "UpdateTripRequest",
         "type": "object"
       },
       "UpdateUserProfileRequest": {
@@ -11424,6 +12194,172 @@
         ]
       }
     },
+    "/api/narration/runs": {
+      "post": {
+        "operationId": "start_narration_run_api_narration_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Narration Run",
+        "tags": [
+          "narration"
+        ]
+      }
+    },
+    "/api/narration/runs/{run_id}": {
+      "get": {
+        "operationId": "get_narration_run_api_narration_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Destination Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrationRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Narration Run",
+        "tags": [
+          "narration"
+        ]
+      }
+    },
     "/api/operator/proposals": {
       "get": {
         "operationId": "list_operator_proposals_api_operator_proposals_get",
@@ -12700,6 +13636,102 @@
         "tags": [
           "trips"
         ]
+      },
+      "patch": {
+        "operationId": "update_trip_api_trips__trip_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Trip",
+        "tags": [
+          "trips"
+        ]
       }
     },
     "/api/trips/{trip_id}/alerts": {
@@ -13887,6 +14919,517 @@
         "summary": "Search Availability",
         "tags": [
           "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/companion": {
+      "get": {
+        "operationId": "get_trip_companion_api_trips__trip_id__companion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripCompanionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip Companion",
+        "tags": [
+          "trip-companion"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/companion/messages": {
+      "get": {
+        "operationId": "list_trip_companion_messages_api_trips__trip_id__companion_messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Trip Companion Messages",
+        "tags": [
+          "trip-companion"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/companion/runs": {
+      "post": {
+        "operationId": "start_trip_companion_run_api_trips__trip_id__companion_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanionRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Trip Companion Run",
+        "tags": [
+          "trip-companion"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/companion/runs/{run_id}": {
+      "get": {
+        "operationId": "get_trip_companion_run_api_trips__trip_id__companion_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip Companion Run",
+        "tags": [
+          "trip-companion"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/companion/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_trip_companion_run_api_trips__trip_id__companion_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Trip Companion Run",
+        "tags": [
+          "trip-companion"
         ]
       }
     },

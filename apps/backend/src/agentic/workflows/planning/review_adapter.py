@@ -14,6 +14,7 @@ from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.graph import PlanningDraft as ReviewDraft
 from src.shared.itinerary_dto import DayPlanDTO, SlotDTO
 from src.shared.review_dto import ReviewReportResponse
+from src.shared.trip_profile_dto import TripProfile
 
 
 class PlannerReviewAdapter:
@@ -47,7 +48,11 @@ class PlannerReviewAdapter:
         self.latest_result = result
         self._facts = result.facts
         self._preference_feedback = tuple(preference_feedback or ())
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
+        return ReviewDraft(
+            itinerary=result.itinerary,
+            verified_facts=_facts(result, self._profile),
+            trip_profile=self._profile if isinstance(self._profile, TripProfile) else None,
+        )
 
     async def revise_for_review_findings(
         self,
@@ -86,7 +91,11 @@ class PlannerReviewAdapter:
         )
         self.latest_result = result
         self._facts = result.facts
-        return ReviewDraft(itinerary=result.itinerary, verified_facts=_facts(result, self._profile))
+        return ReviewDraft(
+            itinerary=result.itinerary,
+            verified_facts=_facts(result, self._profile),
+            trip_profile=self._profile if isinstance(self._profile, TripProfile) else None,
+        )
 
 
 def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
@@ -97,6 +106,7 @@ def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:
                 stops=[
                     PlannerDraftStop(
                         poi_id=slot.poi_id,
+                        role=slot.slot_role,
                         start_time=slot.start_time,
                         end_time=slot.end_time,
                         note=slot.note,

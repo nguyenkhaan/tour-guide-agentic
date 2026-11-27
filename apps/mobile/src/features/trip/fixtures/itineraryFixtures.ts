@@ -1232,6 +1232,7 @@ export function getScenarioBundle(
           : "Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà"
       },
       slots: (d.slots || []).map((s): SlotContract => ({
+      slot_role: s.slot_role ?? null,
       slot_id: s.slot_id,
       poi_id: s.poi_id,
       destination_id: destId,

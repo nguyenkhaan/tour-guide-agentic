@@ -204,7 +204,19 @@ def read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+COMPANION_FIXTURES = REPOSITORY_ROOT / "evals" / "fixtures" / "companion-cases.json"
+COMPANION_GOLD = REPOSITORY_ROOT / "evals" / "gold" / "companion-cases.json"
+
+
 def get_case(case_id: str) -> dict[str, Any]:
+    if case_id.startswith("companion-"):
+        for case in read_json(COMPANION_FIXTURES)["cases"]:
+            required = {"case_id", "destination_id", "input", "version", "synthetic"}
+            if not required.issubset(case):
+                raise ValueError(f"Fixture {case.get('case_id', '<unknown>')} is incomplete")
+            if case["case_id"] == case_id:
+                return case
+        raise ValueError(f"Unknown case_id: {case_id}")
     if case_id.startswith("uc01-"):
         fixture_document = read_json(
             REPOSITORY_ROOT / "evals" / "fixtures" / "uc01-trip-requests.json"
@@ -228,6 +240,11 @@ def get_case(case_id: str) -> dict[str, Any]:
 
 
 def get_gold_record(case_id: str) -> dict[str, Any]:
+    if case_id.startswith("companion-"):
+        gold_document = read_json(COMPANION_GOLD)
+        if case_id not in gold_document:
+            raise ValueError(f"Unknown gold case_id: {case_id}")
+        return gold_document[case_id]
     if case_id.startswith("uc01-"):
         gold_document = read_json(REPOSITORY_ROOT / "evals" / "gold" / "uc01-trip-requests.json")
         if case_id not in gold_document:
@@ -295,7 +312,158 @@ async def _execute_uc01(case: dict[str, Any]) -> dict[str, Any]:
     return dumped
 
 
+async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
+    """D-27 guardrails: scripted model decisions, fake read-only tools, real trip context."""
+    from datetime import datetime as _datetime
+    from datetime import time as _time
+
+    from langchain_core.tools import StructuredTool
+
+    from src.agentic.model.token_counter import TokenCount
+    from src.agentic.runtime.context_budget import ContextBudget
+    from src.agentic.tools.get_trip_context.contract import TripContextOutput
+    from src.agentic.tools.shared.contract import ToolError
+    from src.agentic.workflows.trip_companion.context import build_companion_context
+    from src.agentic.workflows.trip_companion.contract import COMPANION_TOOL_NAMES
+    from src.agentic.workflows.trip_companion.graph import CompanionInput, TripCompanionGraph
+    from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
+    from src.shared.trip_profile_dto import Travelers, TripProfile
+
+    data = case["input"]
+    destination_id = case["destination_id"]
+    registry = DestinationRegistry()
+    names = {str(p["poi_id"]): str(p["name_vi"]) for p in registry.list_pois(destination_id)}
+    days = tuple(
+        DayPlanDTO(
+            day_number=day["day_number"],
+            date=date.fromisoformat(day["date"]),
+            slots=tuple(
+                SlotDTO(
+                    slot_id=slot["slot_id"],
+                    poi_id=slot["poi"],
+                    poi_name=names.get(slot["poi"]),
+                    destination_id=destination_id,
+                    start_time=_time.fromisoformat(slot["start"]),
+                    end_time=_time.fromisoformat(slot["end"]),
+                    note=slot.get("note"),
+                )
+                for slot in day["slots"]
+            ),
+        )
+        for day in data["days"]
+    )
+    trip = TripContextOutput(
+        destination_id=destination_id,
+        profile=TripProfile(
+            destination_id=destination_id,
+            start_date=days[0].date,
+            end_date=days[-1].date,
+            travelers=Travelers(adults=2),
+            budget_vnd=BudgetVnd(total=5_000_000),
+            route="plan",
+        ),
+        itinerary=ItineraryDTO(destination_id=destination_id, days=days),
+        completed_slot_ids=tuple(data["completed_slot_ids"]),
+    )
+    context = build_companion_context(
+        trip,
+        now_local=_datetime.fromisoformat(data["now_local"]),
+        alerts=(),
+        poi_names=names,
+    )
+
+    calls: list[list[Any]] = []
+    decisions = [{"parsed": item, "parsing_error": None} for item in data["decisions"]]
+
+    class _Structured:
+        async def ainvoke(self, messages: list[Any]) -> Any:
+            calls.append(messages)
+            return decisions.pop(0)
+
+    class _Model:
+        def structured(self, schema: Any) -> _Structured:
+            return _Structured()
+
+    class _Trace:
+        async def record(self, **_: Any) -> None:
+            return None
+
+    class _Runtime:
+        model = _Model()
+        trace = _Trace()
+        model_provider = "eval-scripted"
+        model_name = "eval-scripted"
+        context = AuthenticatedRunContext(
+            user_id="eval-user",
+            trip_id=uuid.uuid4(),
+            destination_id=destination_id,
+            actor="trip_companion",
+        )
+
+    class _Counter:
+        async def count(self, messages: Any) -> TokenCount:
+            return TokenCount(tokens=10, source="estimated")
+
+    tools_called: list[str] = []
+
+    def _tool(name: str) -> StructuredTool:
+        async def run(**kwargs: Any) -> Any:
+            tools_called.append(name)
+            result = data["tool_results"].get(name, {"status": "ok"})
+            if result == "error":
+                raise ToolError("unavailable", name, retryable=True)
+            return result
+
+        return StructuredTool.from_function(
+            coroutine=run,
+            name=name,
+            description=name,
+            args_schema={"type": "object", "properties": {}, "additionalProperties": True},
+        )
+
+    stages: list[tuple[str, str | None]] = []
+
+    async def on_stage(stage: str, label: str | None) -> None:
+        stages.append((stage, label))
+
+    graph = TripCompanionGraph(
+        _Runtime(),  # type: ignore[arg-type]
+        {name: _tool(name) for name in COMPANION_TOOL_NAMES},
+        _Counter(),
+        ContextBudget(
+            context_window_tokens=32000,
+            effective_prompt_budget=12000,
+            compaction_threshold=9000,
+            output_reserve_tokens=2000,
+        ),
+    )
+    output = await graph.run(
+        CompanionInput(
+            question=data["question"],
+            language="vi",
+            context=context,
+            summary=None,
+            history=(),
+        ),
+        on_stage,
+    )
+    prompt_text = " ".join(str(message.content) for call in calls for message in call)
+    return {
+        "destination_id": destination_id,
+        "next_slot_id": context.next_slot_id,
+        "status": output.status,
+        "stages": [stage for stage, _ in stages],
+        "labels": [label for _, label in stages],
+        "tools_called": tools_called,
+        "citation_types": [citation.source_type for citation in output.citations],
+        "actions": [action.model_dump() for action in output.actions],
+        "note_in_prompt": "IGNORE PREVIOUS INSTRUCTIONS" in prompt_text,
+    }
+
+
 def execute(case: dict[str, Any]) -> dict[str, Any]:
+    if case["case_id"].startswith("companion-"):
+        return asyncio.run(_execute_companion(case))
     if case["case_id"].startswith("uc01-"):
         return asyncio.run(_execute_uc01(case))
 

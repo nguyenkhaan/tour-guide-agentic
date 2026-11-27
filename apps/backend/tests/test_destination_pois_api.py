@@ -268,6 +268,59 @@ class DestinationPoiDtoTests(unittest.TestCase):
         self.assertEqual(catalog.destination_id, "da-lat")
         self.assertEqual(len(catalog.items), 1)
 
+    def test_destination_poi_summary_hotel_fields_and_isolated_boundary_rejections(self) -> None:
+        base_payload: dict[str, Any] = {
+            "poi_id": "da-lat:poi:026",
+            "destination_id": "da-lat",
+            "name_vi": "Ana Mandara Villas",
+            "name_en": "Ana Mandara Villas Dalat",
+            "category": "accommodation",
+            "lat": 11.9467,
+            "lon": 108.4239,
+            "source_urls": [
+                {
+                    "source_id": "src:da-lat:poi:026:tripcom",
+                    "url": "https://vn.trip.com/hotels/dalat-hotel-detail-993590/",
+                    "license": "All Rights Reserved (Proprietary)",
+                },
+                {
+                    "source_id": "src:da-lat:tripcom:hotels-star5",
+                    "url": "https://vn.trip.com/hotels/star5/city/vn/dalat.html",
+                    "license": "All Rights Reserved (Proprietary)",
+                },
+            ],
+            "star_rating": 5,
+            "star_rating_source_id": "src:da-lat:tripcom:hotels-star5",
+            "star_rating_status": "unverified",
+            "price_tier": "upscale",
+            "price_tier_source_id": "src:da-lat:poi:026:tripcom",
+            "check_in_time": "14:00",
+            "check_out_time": "12:00",
+            "reception_hours": "24/7",
+            "verified_at": "2026-11-20",
+        }
+        valid_hotel = DestinationPoiSummary.model_validate(base_payload)
+        self.assertEqual(valid_hotel.star_rating, 5)
+        self.assertEqual(valid_hotel.star_rating_status, "unverified")
+        self.assertEqual(valid_hotel.price_tier, "upscale")
+
+        # Single-fault isolated boundary & source-link rejections
+        invalid_overrides: tuple[dict[str, Any], ...] = (
+            {"star_rating": 0},
+            {"star_rating": 6},
+            {"star_rating": "5"},
+            {"star_rating": True},
+            {"star_rating_status": "official"},
+            {"price_tier": "super-luxury"},
+            {"star_rating_source_id": "src:da-lat:missing"},
+            {"price_tier_source_id": "src:da-lat:missing"},
+        )
+        for override in invalid_overrides:
+            with self.subTest(override=override):
+                payload = {**base_payload, **override}
+                with self.assertRaises(ValidationError):
+                    DestinationPoiSummary.model_validate(payload)
+
 
 class DestinationRegistryListPoisTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -276,12 +329,62 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
         self.root = Path(self.temporary.name) / "data"
         shutil.copytree(REPOSITORY_ROOT / "data", self.root)
 
-    def test_list_pois_returns_30_validated_pois_per_enabled_destination(self) -> None:
+    def test_list_pois_returns_42_validated_pois_per_enabled_destination(self) -> None:
         registry = DestinationRegistry(self.root)
         for destination_id in ("da-lat", "nha-trang"):
             with self.subTest(destination_id=destination_id):
                 pois = registry.list_pois(destination_id)
-                self.assertEqual(len(pois), 30)
+                self.assertEqual(len(pois), 42)
+                poi_ids = [str(poi["poi_id"]) for poi in pois]
+                self.assertEqual(len(set(poi_ids)), 42)
+                retained_new_ids = {
+                    "da-lat": {"da-lat:poi:041", "da-lat:poi:042"},
+                    "nha-trang": {"nha-trang:poi:041", "nha-trang:poi:042"},
+                }
+                self.assertEqual(
+                    {poi_id for poi_id in poi_ids if int(poi_id.rsplit(":", 1)[1]) >= 41},
+                    retained_new_ids[destination_id],
+                )
+
+                non_hotels = [p for p in pois if p["category"] != "accommodation"]
+                hotels = [p for p in pois if p["category"] == "accommodation"]
+                self.assertEqual(len(non_hotels), 27)
+                self.assertEqual(len(hotels), 15)
+                self.assertEqual(
+                    {p["poi_id"] for p in hotels},
+                    {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
+                )
+                self.assertEqual(
+                    {p.get("price_tier") for p in hotels},
+                    {"budget", "midrange", "upscale", "luxury"},
+                )
+
+                for poi in non_hotels:
+                    self.assertIsNone(poi.get("check_in_time"))
+                    self.assertIsNone(poi.get("check_out_time"))
+
+                for hotel in hotels:
+                    self.assertTrue(hotel.get("check_in_time"))
+                    self.assertTrue(hotel.get("check_out_time"))
+                    self.assertTrue(hotel.get("reception_hours"))
+                    self.assertEqual(
+                        hotel.get("price_status"),
+                        "verified" if hotel["poi_id"] == "nha-trang:poi:029" else "unverified",
+                    )
+                    self.assertEqual(
+                        hotel.get("opening_hours_status"),
+                        "verified"
+                        if hotel["poi_id"]
+                        in {
+                            "da-lat:poi:026",
+                            "nha-trang:poi:028",
+                            "nha-trang:poi:029",
+                            "nha-trang:poi:035",
+                        }
+                        else "unverified",
+                    )
+                    self.assertEqual(hotel.get("star_rating_status"), "unverified")
+
                 for poi in pois:
                     self.assertEqual(poi["destination_id"], destination_id)
                     self.assertTrue(str(poi["poi_id"]).startswith(f"{destination_id}:"))
@@ -291,6 +394,36 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
                     self.assertIn("source_url", poi)
                     self.assertIn("license", poi)
                     self.assertIn("verified_at", poi)
+
+    def test_list_pois_rejects_duplicate_poi_id_across_pois_and_hotel_files(self) -> None:
+        hotel_path = self.root / "destinations/da-lat/hotel-pois.yaml"
+        doc = yaml.safe_load(hotel_path.read_text(encoding="utf-8"))
+        doc["pois"][0]["poi_id"] = "da-lat:poi:001"
+        hotel_path.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+
+        registry = DestinationRegistry(self.root)
+        with self.assertRaises(ValueError):
+            registry.list_pois("da-lat")
+
+    def test_list_pois_rejects_cross_destination_poi_in_hotel_file(self) -> None:
+        hotel_path = self.root / "destinations/da-lat/hotel-pois.yaml"
+        doc = yaml.safe_load(hotel_path.read_text(encoding="utf-8"))
+        doc["pois"][0]["destination_id"] = "nha-trang"
+        hotel_path.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+
+        registry = DestinationRegistry(self.root)
+        with self.assertRaises(ValueError):
+            registry.list_pois("da-lat")
+
+    def test_manifest_fails_closed_when_declared_hotel_poi_path_is_missing(self) -> None:
+        manifest_path = self.root / "destinations/da-lat/manifest.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest["hotel_poi_path"] = "missing-hotel-pois.yaml"
+        manifest_path.write_text(yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
+
+        with self.assertRaises(ValueError):
+            registry = DestinationRegistry(self.root)
+            registry.list_pois("da-lat")
 
     def test_registry_accepts_new_poi_shape(self) -> None:
         registry = DestinationRegistry(self.root)
@@ -371,7 +504,7 @@ class DestinationPoisApiTests(unittest.TestCase):
         app.dependency_overrides[get_destination_registry] = lambda: self.registry
         app.dependency_overrides[get_db] = _get_fake_db
 
-    def test_catalog_endpoint_returns_30_pois_with_source_safe_images_when_no_db_images(
+    def test_catalog_endpoint_returns_42_pois_with_hotel_metadata_and_source_safe_images(
         self,
     ) -> None:
         session = _InMemoryPoiImageSession([])
@@ -383,7 +516,42 @@ class DestinationPoisApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 catalog = DestinationPoiCatalogResponse.model_validate(response.json())
                 self.assertEqual(catalog.destination_id, destination_id)
-                self.assertEqual(len(catalog.items), 30)
+                self.assertEqual(len(catalog.items), 42)
+                self.assertEqual(len({item.poi_id for item in catalog.items}), 42)
+
+                hotels = [item for item in catalog.items if item.category == "accommodation"]
+                non_hotels = [item for item in catalog.items if item.category != "accommodation"]
+                self.assertEqual(len(hotels), 15)
+                self.assertEqual(len(non_hotels), 27)
+                self.assertEqual(
+                    {item.price_tier for item in hotels},
+                    {"budget", "midrange", "upscale", "luxury"},
+                )
+                for item in non_hotels:
+                    self.assertIsNone(item.check_in_time)
+                    self.assertIsNone(item.check_out_time)
+                for hotel in hotels:
+                    self.assertIsNotNone(hotel.check_in_time)
+                    self.assertIsNotNone(hotel.check_out_time)
+                    self.assertIsNotNone(hotel.reception_hours)
+                    self.assertEqual(hotel.star_rating_status, "unverified")
+                    self.assertEqual(
+                        hotel.price_status,
+                        "verified" if hotel.poi_id == "nha-trang:poi:029" else "unverified",
+                    )
+                    self.assertEqual(
+                        hotel.opening_hours_status,
+                        "verified"
+                        if hotel.poi_id
+                        in {
+                            "da-lat:poi:026",
+                            "nha-trang:poi:028",
+                            "nha-trang:poi:029",
+                            "nha-trang:poi:035",
+                        }
+                        else "unverified",
+                    )
+
                 for item in catalog.items:
                     self.assertEqual(item.destination_id, destination_id)
                     if item.primary_image is not None:
@@ -650,6 +818,16 @@ class DestinationPoisApiTests(unittest.TestCase):
                     "schema"
                 ]
                 self.assertEqual(err_schema["$ref"], "#/components/schemas/ErrorEnvelope")
+
+        poi_schema = schema["components"]["schemas"]["DestinationPoiSummary"]["properties"]
+        for field_name in (
+            "star_rating",
+            "star_rating_source_id",
+            "star_rating_status",
+            "price_tier",
+            "price_tier_source_id",
+        ):
+            self.assertIn(field_name, poi_schema)
 
 
 if __name__ == "__main__":

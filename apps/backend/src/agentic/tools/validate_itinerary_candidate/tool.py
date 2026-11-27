@@ -197,6 +197,7 @@ class ValidateItineraryCandidateTool:
                 slots.append(
                     SlotDTO(
                         slot_id=slot_id,
+                        slot_role=stop.slot_role,
                         poi_id=poi.poi_id,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,

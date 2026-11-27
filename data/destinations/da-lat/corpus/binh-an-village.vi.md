@@ -15,23 +15,23 @@ status: "approved"
 ---
 # Khu nghỉ dưỡng Bình An Village
 
-Khu nghỉ dưỡng Bình An Village (Binh An Village Dalat) là một khu nghỉ nhỏ kiểu boutique bên hồ Tuyền Lâm, phía nam trung tâm Đà Lạt. Các trang đặt phòng ghi địa chỉ là lô số 6, khu 162, hồ Tuyền Lâm. Wikivoyage nhận xét đây là nơi nghỉ tốt, cảnh đẹp nhưng xa thành phố.
+Bình An Village (Binh An Village Dalat) là khu nghỉ dưỡng nhỏ theo kiểu boutique bên hồ Tuyền Lâm, phía nam trung tâm Đà Lạt. Các trang đặt phòng ghi địa chỉ là lô số 6, khu 162, hồ Tuyền Lâm. Khu nghỉ khai trương năm 2013, được cải tạo năm 2020 và có khoảng 17 phòng. Cảnh quan đẹp nhưng vị trí khá xa thành phố.
 
-## Không gian
+## Kiến trúc và không gian
 
-Khu nghỉ dưỡng Bình An Village có quy mô nhỏ; trang Trip.com ghi 17 phòng, khai trương năm 2013 và cải tạo năm 2020. Phòng và biệt thự nhìn ra hồ hoặc vườn, mỗi phòng được trang trí riêng, có hiên. Fodor's mô tả thiết kế của khu nghỉ gợi nhắc cả kiến trúc thời Pháp lẫn văn hóa các dân tộc vùng cao. Khuôn viên bao quanh là vườn và rừng thông, từ khu nghỉ đi bộ ra mặt hồ chỉ vài phút.
+Thiết kế của Bình An Village kết hợp nét kiến trúc thời Pháp với yếu tố văn hóa của các dân tộc vùng cao. Phòng và biệt thự nhìn ra hồ hoặc ra vườn, mỗi phòng được trang trí riêng và đều có hiên. Bao quanh khu nghỉ là vườn và rừng thông; từ khu nghỉ đi bộ ra mặt hồ chỉ mất vài phút.
 
-## Tiện ích
+## Tiện ích và hoạt động
 
-Khu nghỉ dưỡng Bình An Village có nhà hàng phục vụ món Việt, quầy bar, spa, phòng xông hơi và phòng tập. Các trang đặt phòng còn liệt kê xe đạp, đi bộ đường rừng, yoga, câu cá và bóng bàn. Nhận xét của khách trong năm 2026 cho thấy khu nghỉ vẫn đang đón khách.
+Khu nghỉ có nhà hàng phục vụ món Việt, quầy bar, spa, phòng xông hơi và phòng tập. Khách có thể đạp xe, đi bộ đường rừng, tập yoga, câu cá và chơi bóng bàn. Các đánh giá của khách trong năm 2026 cho thấy khu nghỉ vẫn đang hoạt động.
 
-## Đi lại
+## Vị trí và đi lại
 
-Khu nghỉ dưỡng Bình An Village cách trung tâm Đà Lạt khoảng 7-11 km tùy cách tính và tuyến đường, khoảng 20 phút đi xe theo Fodor's; trên đường đi qua khu vực Thiền viện Trúc Lâm. Wikivoyage gợi ý đi taxi hoặc xe đưa đón của khu nghỉ. Thời gian di chuyển thực tế nên lấy từ công cụ chỉ đường khi lập lịch.
+Bình An Village cách trung tâm Đà Lạt khoảng 7 đến 11 km tùy tuyến đường, khoảng 20 phút đi xe. Đường đi qua khu vực Thiền viện Trúc Lâm. Khách nên đi taxi hoặc dùng xe đưa đón của khu nghỉ. Khi lập lịch trình, nên kiểm tra thời gian di chuyển thực tế bằng công cụ chỉ đường.
 
 ## Lưu ý an toàn
 
-Khu nghỉ dưỡng Bình An Village nằm sát hồ Tuyền Lâm, một hồ chứa có vùng nước sâu. Báo Công an Nhân dân năm 2026 đưa tin một người mất tích khi tự bơi ra hồ trong lúc câu cá. Không nên bơi ở hồ ngoài những khu vực và hoạt động có tổ chức.
+Hồ Tuyền Lâm là hồ chứa có vùng nước sâu. Năm 2026 đã có trường hợp một người mất tích khi tự bơi ra hồ trong lúc câu cá. Không nên bơi ở hồ ngoài những khu vực và hoạt động có tổ chức.
 
 ## Nguồn tham khảo
 

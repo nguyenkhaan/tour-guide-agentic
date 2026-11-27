@@ -1,7 +1,9 @@
-import sys
-import re
 import io
+import re
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
 import yaml
 
 if sys.platform == "win32":
@@ -62,11 +64,10 @@ def validate_inventory(file_path: Path) -> list[str]:
         if not url:
             errors.append(f"{prefix}: Thiếu 'url'.")
         else:
-            clean_url = url.split("?")[0].strip().rstrip("/")
+            parsed_url = urlsplit(url.strip())
+            clean_url = urlunsplit(parsed_url._replace(path=parsed_url.path.rstrip("/")))
             if clean_url in seen_urls:
-                errors.append(
-                    f"{prefix}: Trùng lặp URL với nguồn [{seen_urls[clean_url]}]: {url}"
-                )
+                errors.append(f"{prefix}: Trùng lặp URL với nguồn [{seen_urls[clean_url]}]: {url}")
             else:
                 seen_urls[clean_url] = source_id
 
@@ -97,9 +98,7 @@ def validate_inventory(file_path: Path) -> list[str]:
                     f"{prefix}: Nguồn ở trạng thái '{status}' bắt buộc phải có 'reviewer'."
                 )
             if status == "rejected" and not item.get("rejection_reason"):
-                errors.append(
-                    f"{prefix}: Nguồn bị 'rejected' phải ghi rõ 'rejection_reason'."
-                )
+                errors.append(f"{prefix}: Nguồn bị 'rejected' phải ghi rõ 'rejection_reason'.")
 
         data_type = item.get("data_type")
         if data_type not in VALID_DATA_TYPES:

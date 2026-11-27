@@ -21,6 +21,20 @@ export type RuleTone = "danger" | "warning" | "info";
  * shows only this mapped copy; unknown rules still surface with a generic line.
  */
 const ruleCopy: Record<string, Omit<RuleCopy, "Icon">> = {
+  lodging_missing_accommodation: { title: "Thiếu chỗ nghỉ", hint: "Chọn chỗ nghỉ từ danh mục cho chuyến đi" },
+  lodging_inconsistent_accommodation: { title: "Chỗ nghỉ chưa thống nhất", hint: "Dùng cùng một chỗ nghỉ trong cả chuyến đi" },
+  lodging_selected_mismatch: { title: "Chưa dùng chỗ nghỉ đã chọn", hint: "Giữ chỗ nghỉ bạn đã xác nhận" },
+  lodging_poi_category_invalid: { title: "Địa điểm không phải chỗ nghỉ", hint: "Chọn cơ sở lưu trú từ danh mục" },
+  lodging_missing_arrival: { title: "Thiếu bước đến chỗ nghỉ", hint: "Thêm nhận phòng hoặc gửi hành lý ngày đầu" },
+  lodging_arrival_order_invalid: { title: "Cần ghé chỗ nghỉ trước", hint: "Ghé chỗ nghỉ trước khi tham quan ngày đầu" },
+  lodging_missing_return: { title: "Thiếu lượt về chỗ nghỉ", hint: "Kết thúc ngày nghỉ đêm tại chỗ nghỉ" },
+  lodging_missing_departure: { title: "Thiếu lượt xuất phát từ chỗ nghỉ", hint: "Bắt đầu ngày tại chỗ nghỉ" },
+  lodging_missing_checkout: { title: "Thiếu bước trả phòng", hint: "Thêm trả phòng vào ngày cuối" },
+  lodging_return_after_checkout: { title: "Lượt về sau khi trả phòng", hint: "Bỏ lượt về chỗ nghỉ sau khi trả phòng" },
+  lodging_hours_unverified: { title: "Giờ nhận / trả phòng chưa xác minh", hint: "Xác nhận giờ trực tiếp với chỗ nghỉ" },
+  lodging_luggage_dropoff_unverified: { title: "Dịch vụ gửi hành lý chưa xác minh", hint: "Hỏi chỗ nghỉ trước khi gửi hành lý" },
+  lodging_checkin_before_verified_time: { title: "Nhận phòng quá sớm", hint: "Dời đến giờ nhận phòng đã xác minh" },
+  lodging_checkout_after_verified_time: { title: "Trả phòng quá muộn", hint: "Trả phòng trước hạn đã xác minh" },
   opening_hours_unverified: { title: "Giờ mở cửa chưa xác minh", hint: "Nên kiểm tra trước khi đi" },
   outside_opening_hours: { title: "Ngoài giờ mở cửa", hint: "Đổi giờ hoặc chọn địa điểm khác" },
   weather_hazard_rain: { title: "Dự báo mưa lớn", hint: "Cân nhắc hoạt động trong nhà" },

@@ -534,6 +534,39 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(self.db.rows_for(PlaceReviewModel)), 3)
 
+    async def test_ac1_create_review_accepts_hotel_pois_031_to_040_and_rejects_cross_destination(
+        self,
+    ) -> None:
+        for destination_id, poi_id in (
+            ("da-lat", "da-lat:poi:035"),
+            ("nha-trang", "nha-trang:poi:035"),
+        ):
+            with self.subTest(destination_id=destination_id, poi_id=poi_id):
+                resp = await self.client.post(
+                    "/api/reviews",
+                    headers=self.auth_headers("user-123"),
+                    json={
+                        "destination_id": destination_id,
+                        "poi_id": poi_id,
+                        "rating": 4,
+                        "body": "Clean hotel stay",
+                    },
+                )
+                self.assertEqual(resp.status_code, 201, resp.text)
+                self.assertEqual(resp.json()["poi_id"], poi_id)
+
+        mismatch = await self.client.post(
+            "/api/reviews",
+            headers=self.auth_headers("user-123"),
+            json={
+                "destination_id": "da-lat",
+                "poi_id": "nha-trang:poi:035",
+                "body": "Wrong city",
+            },
+        )
+        self.assertEqual(mismatch.status_code, 422)
+        self.assert_error_envelope(mismatch, "/api/reviews")
+
     async def test_ac1_list_own_edit_ownership_isolation_and_public_filtering(self) -> None:
         # Create reviews for user-123 and user-456
         r1 = (

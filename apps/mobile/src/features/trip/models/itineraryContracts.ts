@@ -64,6 +64,7 @@ export interface ViolationContract {
 }
 
 export interface SlotContract {
+  slot_role?: SlotDTO["slot_role"];
   slot_id: string;
   poi_id: string;
   poi_name?: string | null;

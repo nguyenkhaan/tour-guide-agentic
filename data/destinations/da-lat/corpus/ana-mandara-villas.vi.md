@@ -13,25 +13,27 @@ document_license: "CC BY-SA 4.0"
 retrieved_at: "2026-11-14"
 status: "approved"
 ---
-# Ana Mandara Villas
+# Ana Mandara Villas Đà Lạt
 
-Ana Mandara Villas Dalat Resort & Spa là khu nghỉ dưỡng gồm 17 biệt thự kiểu Pháp trên một quả đồi thông ở đường Lê Lai, phía tây trung tâm Đà Lạt. Đường Lê Lai trước đây thuộc Phường 5; từ ngày 1/7/2025, khu vực này nằm trong phường Cam Ly - Đà Lạt, tỉnh Lâm Đồng. Khu đất rộng khoảng 7 ha.
+Ana Mandara Villas Dalat Resort & Spa là khu nghỉ dưỡng gồm 17 biệt thự kiểu Pháp trên một quả đồi thông ở đường Lê Lai, phía tây trung tâm Đà Lạt. Khuôn viên rộng khoảng 7 ha. Đường Lê Lai trước đây thuộc Phường 5; từ ngày 1/7/2025, khu vực này thuộc phường Cam Ly – Đà Lạt, tỉnh Lâm Đồng.
 
-## Lịch sử các biệt thự
+## Lịch sử
 
-Các biệt thự của Ana Mandara Villas được người Pháp xây trong thập niên 1920 và 1930, ban đầu là nhà nghỉ dưỡng của gia đình các sĩ quan Pháp. Khi chuyển thành khu nghỉ dưỡng, các căn nhà được trùng tu theo hướng giữ lại thiết kế cũ: cửa gỗ, tay nắm kiểu Pháp, đèn và đồ nội thất mang dáng thời Đông Dương. Một bài trên VnExpress năm 2007 gọi nơi này là Evason Ana Mandara Villas Dalat, tên gọi thời đó.
+Các biệt thự được người Pháp xây trong thập niên 1920 và 1930, ban đầu là nhà nghỉ dưỡng của gia đình các sĩ quan Pháp. Khi chuyển thành khu nghỉ dưỡng, các căn nhà được trùng tu theo hướng giữ lại thiết kế cũ: cửa gỗ, tay nắm cửa kiểu Pháp, đèn và đồ nội thất mang phong cách thời Đông Dương. Năm 2007, khu nghỉ được biết đến với tên Evason Ana Mandara Villas Dalat, trước khi mang tên gọi hiện nay.
 
-## Phòng ở
+## Kiến trúc và phòng ở
 
-Ana Mandara Villas không dồn phòng vào một tòa nhà lớn. Mỗi biệt thự chia thành khoảng năm đến bảy phòng, khách trong cùng một biệt thự dùng chung phòng khách và một số không gian sinh hoạt; cả nhóm 10-14 người cũng có thể thuê trọn một căn. Tổng số phòng được ghi khác nhau tùy nguồn và thời điểm: Wikivoyage ghi 65 phòng, Vietnam Coracle ghi 87 phòng, một số trang khác ghi 72 phòng.
+Phòng ở Ana Mandara Villas không tập trung trong một tòa nhà lớn mà được chia vào từng biệt thự. Mỗi biệt thự có khoảng năm đến bảy phòng, khách ở cùng biệt thự dùng chung phòng khách và một số không gian sinh hoạt. Nhóm khoảng 10 đến 14 người có thể thuê trọn một căn. Tổng số phòng của khu nghỉ dao động khoảng 65 đến 87 phòng, tùy nguồn và thời điểm.
+
+Các biệt thự nằm rải rác trên sườn đồi, nối với nhau bằng những lối đi lát đá xuyên qua vườn và rừng thông. Từ khu đồi có thể nhìn về phía núi Lang Biang.
 
 ## Tiện ích
 
-Ana Mandara Villas có hồ bơi ngoài trời được làm ấm, phòng tập, spa La Cochinchine chiếm trọn một biệt thự, và nhà hàng Le Petit đặt trong một biệt thự khác. Từ khu đồi có thể nhìn về phía núi Lang Biang. Khách được dùng xe đạp trong khuôn viên.
+Khu nghỉ có hồ bơi ngoài trời được làm ấm và phòng tập. Spa La Cochinchine chiếm trọn một biệt thự, nhà hàng Le Petit đặt trong một biệt thự khác. Khách được sử dụng xe đạp để đi lại trong khuôn viên.
 
-## Đi lại
+## Vị trí và đi lại
 
-Ana Mandara Villas cách trung tâm Đà Lạt vài phút đi taxi. Wikivoyage lưu ý khu này hơi xa trung tâm và hợp với người thích đi bộ, vì các biệt thự, nhà hàng và spa nằm rải rác trên sườn đồi, nối với nhau bằng các lối đi lát đá.
+Từ khu nghỉ vào trung tâm Đà Lạt mất vài phút đi taxi. Do nằm hơi xa trung tâm và các hạng mục trải rộng trên sườn đồi, khu nghỉ phù hợp hơn với khách thích đi bộ và muốn có không gian yên tĩnh. Ai muốn đi bộ ra chợ hoặc hồ Xuân Hương mỗi ngày nên tính thêm chi phí đi lại.
 
 ## Nguồn tham khảo
 

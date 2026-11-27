@@ -172,7 +172,10 @@ class MemoryApiTests(unittest.TestCase):
         for index in range(3):
             self.assertEqual(
                 self.create(
-                    {**content("general_note"), "value": {"note": f"Synthetic note {index}"}}
+                    {
+                        **content("general_note"),
+                        "value": {"note": f"Ưu tiên chụp ảnh lúc {index + 7} giờ"},
+                    }
                 ).status_code,
                 201,
             )
@@ -344,7 +347,9 @@ class MemoryApiTests(unittest.TestCase):
         first = self.create(key=key).json()
         self.assertEqual(self.create(key=key).json(), first)
         self.assertEqual(
-            self.create({**content(), "source": "Synthetic changed request"}, key=key).status_code,
+            self.create(
+                {**content(), "source": "Người dùng tự thêm trong Hồ sơ."}, key=key
+            ).status_code,
             409,
         )
         path = f"/api/memory/{first['memory_id']}"

@@ -1,4 +1,6 @@
 import json
+import runpy
+import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +11,7 @@ import yaml
 from langchain_core.documents import Document
 
 from scripts.prepare_corpus import _write_embeddings
-from src.services.destination_registry import DestinationRegistry
+from src.services.destination_registry import REPOSITORY_ROOT, DestinationRegistry
 from src.services.rag_corpus import MAX_CHUNK_CHARS, _read_document, load_corpus, split_document
 from src.services.rag_embedding import (
     BATCH_INTERVAL_SECONDS,
@@ -33,6 +35,42 @@ def example_document() -> Document:
 
 
 class CorpusTests(unittest.TestCase):
+    def test_source_inventory_distinguishes_article_query_identifiers(self):
+        root = Path(__file__).resolve().parents[3]
+        validator = runpy.run_path(str(root / "scripts/validate_sources.py"))["validate_inventory"]
+        base = {
+            "destination_id": "da-lat",
+            "publisher": "Synthetic publisher",
+            "license": "Unverified",
+            "retrieved_at": "2026-11-20",
+            "collector": "synthetic-collector",
+            "reviewer": "synthetic-reviewer",
+            "status": "approved",
+            "data_type": "poi_info",
+            "extracted_fields": ["name_vi"],
+        }
+        sources = [
+            {
+                **base,
+                "source_id": "src:da-lat:example:first",
+                "url": "https://example.test/article/?id=first",
+            },
+            {
+                **base,
+                "source_id": "src:da-lat:example:second",
+                "url": "https://example.test/article/?id=second",
+            },
+        ]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "inventory.yaml"
+            path.write_text(yaml.safe_dump({"sources": sources}), encoding="utf-8")
+            self.assertEqual(validator(path), [])
+            sources[1]["url"] = "https://example.test/article?id=first"
+            path.write_text(yaml.safe_dump({"sources": sources}), encoding="utf-8")
+            errors = validator(path)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("Trùng lặp URL", errors[0])
+
     def test_loads_selected_approved_documents(self):
         registry = DestinationRegistry()
         result = load_corpus(registry, APPROVED_DOCUMENTS)
@@ -77,6 +115,47 @@ status: approved
             expected.update(row["poi_id"] for row in rows)
 
         self.assertEqual(expected - covered, set())
+
+    def test_load_corpus_validates_hotel_poi_ids_across_both_files_and_rejects_unknown(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "data"
+            shutil.copytree(REPOSITORY_ROOT / "data", root)
+            doc_path = root / "destinations/da-lat/corpus/western-hill-test.vi.md"
+            template = """---
+doc_id: "da-lat:doc:western-hill-test:vi"
+destination_id: "da-lat"
+poi_id: "{poi_id}"
+lang: "vi"
+title: "The Western Hill Dalat Hotel"
+source_id: "src:da-lat:wikivoyage:sleep"
+source_url: "https://en.wikivoyage.org/wiki/Da_Lat#Sleep"
+license: "CC BY-SA 4.0"
+content_origin: "team_authored"
+document_license: "CC BY-SA 4.0"
+retrieved_at: "2026-11-20"
+status: "approved"
+---
+Khách sạn gần trung tâm Đà Lạt.
+"""
+            doc_path.write_text(template.format(poi_id="da-lat:poi:035"), encoding="utf-8")
+            result = load_corpus(
+                DestinationRegistry(root),
+                frozenset({"da-lat:doc:western-hill-test:vi", "da-lat:doc:ana-mandara-villas:vi"}),
+            )
+            self.assertEqual(
+                {doc.id for doc in result.documents},
+                {"da-lat:doc:western-hill-test:vi", "da-lat:doc:ana-mandara-villas:vi"},
+            )
+
+            for invalid_poi_id in ("da-lat:poi:999", "nha-trang:poi:035"):
+                with self.subTest(poi_id=invalid_poi_id):
+                    doc_path.write_text(template.format(poi_id=invalid_poi_id), encoding="utf-8")
+                    skipped_result = load_corpus(DestinationRegistry(root))
+                    self.assertNotIn(
+                        "da-lat:doc:western-hill-test:vi",
+                        {doc.id for doc in skipped_result.documents},
+                    )
+                    self.assertIn("da-lat/western-hill-test.vi.md", skipped_result.skipped)
 
     def test_team_authored_document_requires_its_own_license(self):
         url = "https://example.org/travel"

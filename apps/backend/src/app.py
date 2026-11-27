@@ -25,6 +25,7 @@ from src.modules.narration.narration_router import router as narration_router
 from src.modules.operations.operations_router import router as operations_router
 from src.modules.profile.profile_router import router as profile_router
 from src.modules.trip.trip_router import router as trip_router
+from src.modules.trip_companion.companion_router import trip_companion_router
 from src.modules.trip_profile.trip_profile_router import router as trip_profile_router
 
 # Supabase down or unreachable: answer 503 and never fall back to a local database.
@@ -105,6 +106,7 @@ app.include_router(memory_proposal_router)
 app.include_router(memory_router)
 app.include_router(conversation_router)
 app.include_router(trip_assistant_router)
+app.include_router(trip_companion_router)
 app.include_router(media_router)
 app.include_router(mock_router)
 app.include_router(trip_profile_router)

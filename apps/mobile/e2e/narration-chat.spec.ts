@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+
+test("contextual assistant: consent, follow-up, comparison, real job stages, failure and history", async ({ page }, testInfo) => {
+  const stamp = "2026-11-22T00:00:00Z";
+  const session = { agent_session_id: "00000000-0000-4000-8000-000000000001", trip_id: null, destination_id: "da-lat", title: "Hỏi đáp · Ga Đà Lạt", summary: null, status: "active", created_at: stamp, updated_at: stamp, archived_at: null };
+  const messages: Record<string, unknown>[] = [];
+  let creates = 0;
+  let calls = 0;
+  let polls = 0;
+  let published = false;
+  let submitted: Record<string, unknown> = {};
+  let result: Record<string, unknown> = {};
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PATCH,OPTIONS", "access-control-allow-headers": "*" } });
+    if (path === "/api/auth/login") return json({ access_token: ["synthetic", "access"].join("-"), refresh_token: ["synthetic", "refresh"].join("-"), token_type: "bearer", expires_at: "2026-12-31T00:00:00Z", email: "traveler.e2e@example.com", display_name: "Test traveler", role: "user", status: "active" });
+    if (path === "/api/destinations") return json({ items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", timezone: "Asia/Ho_Chi_Minh", data_version: "v1" }] });
+    if (path === "/api/destinations/da-lat/pois") return json({ destination_id: "da-lat", items: [
+      { poi_id: "da-lat:poi:002", destination_id: "da-lat", name_vi: "Ga Đà Lạt", name_en: "Da Lat Railway Station", lat: 11.94, lon: 108.45 },
+      { poi_id: "da-lat:poi:006", destination_id: "da-lat", name_vi: "Chùa Linh Phước", name_en: "Linh Phuoc Pagoda", lat: 11.94, lon: 108.5 }
+    ] });
+    if (path === "/api/agent-sessions" && method === "POST") { creates++; return json(session, 201); }
+    if (path === "/api/agent-sessions") return json({ items: creates ? [session] : [], has_more: false, next_cursor: null });
+    if (path.endsWith("/messages")) return json({ items: messages, has_more: false, next_cursor: null });
+    if (path === `/api/agent-sessions/${session.agent_session_id}`) return json(session);
+    if (path === "/api/narration/runs" && method === "POST") {
+      submitted = request.postDataJSON(); calls++; polls = 0; published = false;
+      expect(submitted.destination_id).toBe("da-lat");
+      expect(submitted.agent_session_id).toBe(session.agent_session_id);
+      expect(submitted.language).toBe("auto");
+      expect(submitted).not.toHaveProperty("latitude");
+      expect(submitted).not.toHaveProperty("longitude");
+      const text = String(submitted.question);
+      const compare = text.startsWith("Compare");
+      const fail = text.startsWith("Trigger");
+      const missing = text.startsWith("Unknown");
+      const unavailable = text.startsWith("Quota");
+      const technical = fail || unavailable;
+      const answer = missing ? "Chưa đủ bằng chứng để trả lời chi tiết này." : compare ? "Ga Đà Lạt and Chùa Linh Phước have different architectural features." : text.includes("architecture") ? "The station has three pointed roofs." : "Da Lat Railway Station was completed in 1938.";
+      const ids = compare ? ["da-lat:poi:002", "da-lat:poi:006"] : ["da-lat:poi:002"];
+      result = { run_id: `result-${calls}`, destination_id: "da-lat", language: "en", status: unavailable ? "provider_unavailable" : fail ? "generation_failed" : missing ? "insufficient_evidence" : "completed", answer: technical ? null : answer, citations: technical || missing ? [] : [{ chunk_id: "da-lat:chunk:1", doc_id: "da-lat:doc:ga:en", section: "History", quote: "The station was completed in 1938.", source_url: "https://example.com/history", source_type: "knowledge" }], insufficient_evidence: missing, retryable: technical, poi_ids: ids, clarification_options: [], progress: [{ stage: "retrieving" }, { stage: "generating" }, { stage: "checking_citation" }, { stage: "responding" }] };
+      return json({ run_id: `job-${calls}`, destination_id: "da-lat", status: "running", current_stage: "retrieving", progress: [{ stage: "retrieving" }], result: null }, 202);
+    }
+    if (path.startsWith("/api/narration/runs/")) {
+      polls++;
+      if (polls < 3) return json({ run_id: `job-${calls}`, destination_id: "da-lat", status: "running", current_stage: polls === 1 ? "generating" : "checking_citation", progress: [], result: null });
+      if (!published && result.answer) {
+        messages.push(
+          { message_id: `user-${calls}`, agent_session_id: session.agent_session_id, role: "user", content: submitted.question, created_at: stamp, citations_json: [], metadata_json: { poi_ids: result.poi_ids } },
+          { message_id: `assistant-${calls}`, agent_session_id: session.agent_session_id, role: "assistant", content: result.answer, created_at: stamp, citations_json: result.citations }
+        );
+        published = true;
+      }
+      return json({ run_id: `job-${calls}`, destination_id: "da-lat", status: "completed", current_stage: "responding", progress: [], result });
+    }
+    return json({ items: [], next_cursor: null, has_more: false });
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByTestId("email-input").fill("traveler.e2e@example.com");
+  await page.getByTestId("password-input").fill(["synthetic", "password", "123"].join("-"));
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.getByTestId("bottom-tab-sessions").click();
+  await expect(page.getByText("Bạn muốn khám phá điều gì?", { exact: true })).toBeVisible();
+  expect(creates).toBe(0);
+  await page.getByRole("button", { name: "Tôi đang ở đây", exact: true }).click();
+  await page.getByRole("button", { name: "Không, chọn thủ công", exact: true }).click();
+  await page.getByRole("button", { name: "Ga Đà Lạt", exact: true }).click();
+  const input = page.getByLabel("Câu hỏi về địa điểm", { exact: true });
+  await input.fill("When was Ga Đà Lạt completed?");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("Đang kiểm tra nguồn…", { exact: true })).toBeVisible();
+  await expect(page.getByText("Da Lat Railway Station was completed in 1938.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Xem nguồn (1)", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Mở nguồn 1: History" })).toBeVisible();
+  await page.getByRole("button", { name: "Đóng nguồn", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Đóng nguồn", exact: true })).not.toBeVisible();
+  await expect(input).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("contextual-assistant.png") });
+  const box = await input.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await input.fill("What is special about its architecture?");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("The station has three pointed roofs.", { exact: true })).toBeVisible();
+  expect(submitted.poi_ids).toEqual(["da-lat:poi:002"]);
+  await input.fill("Compare Ga Đà Lạt and Chùa Linh Phước");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("Ga Đà Lạt and Chùa Linh Phước have different architectural features.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Đổi ngữ cảnh: Ga Đà Lạt và Chùa Linh Phước/ })).toBeVisible();
+  await input.fill("Trigger technical error");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText(/Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin/)).toBeVisible();
+  await expect(input).toHaveValue("Trigger technical error");
+  await input.fill("Unknown date outside evidence");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("Chưa đủ bằng chứng để trả lời chi tiết này.", { exact: true })).toBeVisible();
+  await input.fill("Quota temporarily unavailable");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeVisible();
+  await expect(input).toHaveValue("Quota temporarily unavailable");
+  await page.getByRole("button", { name: "Thử lại câu hỏi", exact: true }).click();
+  await expect(page.getByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeVisible();
+  await page.getByTestId("assistant-history").click();
+  await page.getByText(session.title, { exact: true }).click();
+  const restoredAnswer = page.getByText("The station has three pointed roofs.", { exact: true }).filter({ visible: true });
+  await restoredAnswer.scrollIntoViewIfNeeded();
+  await expect(restoredAnswer).toBeVisible();
+  expect(creates).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

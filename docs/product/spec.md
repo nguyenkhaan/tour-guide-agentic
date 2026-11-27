@@ -8,6 +8,8 @@ Người dùng là du khách Việt hoặc Anh đi một địa điểm được
 
 Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng dụng, có contract rõ, trace theo lần chạy, eval có đáp án và báo cáo so sánh hai lần chạy. Booking giả lập là năng lực dùng chung, không là UC-05 độc lập.
 
+UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, POI, bản đồ hoặc lịch trình. Người dùng gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh; có chọn thủ công, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Câu trả lời có nguồn đã kiểm; làm rõ khi mơ hồ; phân biệt thiếu bằng chứng với lỗi provider/generation. Ngữ cảnh lịch trình chỉ đọc, không tự sửa lịch/đặt chỗ. Hợp đồng và giới hạn tại [thiết kế RAG](../design/rag.md).
+
 ## 2. Phạm vi và ranh giới
 
 | Có trong phạm vi | Ngoài phạm vi |
@@ -17,6 +19,8 @@ Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng
 | Ứng dụng React Native có bản đồ và tiến trình agent | Dẫn đường từng bước, thanh toán/OTA thật |
 | API công khai cho thời tiết và routing; mock chỉ dùng cho test/fault injection | Dùng mock response thay cho API thật trong luồng ứng dụng |
 | Dữ liệu vị trí chỉ khi cho phép trong phiên | Lưu tọa độ chính xác vào bộ nhớ dài hạn hoặc trace thô |
+
+Danh mục dữ liệu có 84 POI thuộc hai điểm đến. Mỗi điểm đến có 27 POI tham quan/ăn uống trong `pois.yaml` và 15 khách sạn trong `hotel-pois.yaml`, tổng cộng 42 POI. Kho tri thức có 179 tài liệu Markdown: 89 tài liệu Đà Lạt và 90 tài liệu Nha Trang, gồm 106 bài tiếng Việt và 73 bài tiếng Anh. Trong đó, 60 tài liệu giới thiệu các cơ sở lưu trú. Sổ cái nguồn có 268 bản ghi.
 
 ### 2.1. Phạm vi application và phạm vi chấm điểm
 
@@ -75,6 +79,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Kiểm contract sinh mã | `cd apps/mobile && bun run api:check-generated` |
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
+| Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | Khởi động mobile app | `cd apps/mobile && bun run start` |
 | Quét secret | `./scripts/check-secrets.sh` |
 | Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration) |

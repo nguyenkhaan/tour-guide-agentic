@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Text, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import type { CompanionAction, CompanionRun, Message, TripCompanion } from "../../../api/client/tourGuideApi";
+import { AppButton } from "../../../components/AppButton";
+import { AppScreen } from "../../../components/AppScreen";
+import { RetryState } from "../../../components/AsyncState";
+import { ScreenHeader } from "../../../components/ScreenHeader";
+import type { RootStackParamList } from "../../../navigation/types";
+import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
+import { CompanionComposer } from "../components/CompanionComposer";
+import { CompanionMessage } from "../components/CompanionMessage";
+import { ThinkingSteps } from "../components/ThinkingSteps";
+import { useCompanionRun, type CompanionRunError } from "../useCompanionRun";
+import { styles } from "./TripCompanionScreen.styles";
+
+type Props = NativeStackScreenProps<RootStackParamList, "TripCompanion">;
+type LoadState = "loading" | "ready" | ApiErrorKind;
+
+const SUGGESTIONS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Điểm tiếp theo có gì đặc sắc?"];
+const NEAR_BOTTOM = 90;
+const COMPOSER_GAP = 8;
+const LANGUAGE = "vi" as const;
+
+function errorCopy(kind: CompanionRunError): string {
+  if (kind === "unauthorized") return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.";
+  if (kind === "validation_error") return "Câu hỏi chưa hợp lệ. Hãy kiểm tra và thử lại.";
+  if (kind === "interrupted") return "Lượt trả lời bị gián đoạn. Bạn có thể gửi lại.";
+  return "Trợ lý đang bận hoặc mất kết nối. Câu hỏi vẫn được giữ, bạn có thể gửi lại.";
+}
+
+function failureCopy(code: string | undefined): string {
+  if (code === "insufficient_context") return "Chưa đọc được dữ liệu chuyến đi.";
+  if (code === "generation_failed") return "Chưa tạo được câu trả lời hợp lệ. Bạn có thể gửi lại.";
+  return "Trợ lý tạm thời gián đoạn. Bạn có thể gửi lại.";
+}
+
+/** Newest first, unique by id: the transcript is an inverted list. */
+function upsert(current: Message[], incoming: Message[]): Message[] {
+  const byId = new Map(current.map((item) => [item.message_id, item]));
+  for (const item of incoming) byId.set(item.message_id, item);
+  return [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.message_id.localeCompare(a.message_id));
+}
+
+function tripSubtitle(title: string | null | undefined, start: string | null | undefined, end: string | null | undefined): string | undefined {
+  if (!title) return undefined;
+  if (!start || !end) return title;
+  const day = 86_400_000;
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const startUtc = Date.parse(`${start}T00:00:00Z`);
+  const endUtc = Date.parse(`${end}T00:00:00Z`);
+  if (Number.isNaN(startUtc) || Number.isNaN(endUtc) || todayUtc < startUtc || todayUtc > endUtc) return title;
+  const total = Math.round((endUtc - startUtc) / day) + 1;
+  return `${title} · Ngày ${Math.round((todayUtc - startUtc) / day) + 1}/${total}`;
+}
+
+export function TripCompanionScreen({ route, navigation }: Props) {
+  const { tripId, destinationId } = route.params;
+  const { api, logout } = useAuth();
+  const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
+  const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(true);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [pending, setPending] = useState<Message | null>(null);
+  const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
+  const offeredRun = useRef<string | null>(null);
+  const [subtitle, setSubtitle] = useState<string | undefined>();
+  const list = useRef<FlatList<Message>>(null);
+  const nearBottom = useRef(true);
+  // The question being posted; `fromDraft` says whether a failure may put it back in the composer.
+  const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
+  const loadingMore = useRef(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+
+  const applyCompanion = useCallback((data: TripCompanion) => {
+    setMessages(upsert([], data.messages.items ?? []));
+    setNextCursor(data.messages.has_more ? data.messages.next_cursor ?? null : null);
+    return data.active_run ?? null;
+  }, []);
+
+  const onSettled = useCallback((run: CompanionRun) => {
+    setPending(null);
+    setMessages((current) => upsert(current, [run.user_message, ...(run.assistant_message ? [run.assistant_message] : [])]));
+    if (run.status === "failed") setNotice({ text: failureCopy(run.error?.code), openTrip: run.error?.code === "insufficient_context" });
+  }, []);
+
+  const companion = useCompanionRun({
+    api,
+    tripId,
+    focused,
+    onSettled,
+    onError: (kind) => handleError(kind)
+  });
+  const { phase, run, start, resume, cancel } = companion;
+
+  const reload = useCallback(async () => {
+    if (!api.getTripCompanion) return;
+    const active = applyCompanion(await api.getTripCompanion(tripId));
+    if (active) resume(active);
+  }, [api, applyCompanion, resume, tripId]);
+
+  function handleError(kind: CompanionRunError) {
+    const turn = sending.current;
+    if (turn !== null) {
+      setPending(null);
+      // A resend or suggestion never overwrites what the user is typing now.
+      if (turn.fromDraft) setDraft((current) => current || turn.text);
+      if (kind === "conflict") {
+        void reload().catch(() => setNotice({ text: errorCopy("unavailable") }));
+        return;
+      }
+    } else if (kind === "interrupted") {
+      void reload().catch(() => undefined);
+    }
+    setNotice({ text: errorCopy(kind), login: kind === "unauthorized" });
+  }
+
+  useEffect(() => {
+    let alive = true;
+    setLoadState("loading");
+    void (async () => {
+      try {
+        if (!api.getTripCompanion) throw new Error("Trip companion API unavailable");
+        const data = await api.getTripCompanion(tripId);
+        if (!alive) return;
+        const active = applyCompanion(data);
+        setLoadState("ready");
+        if (active) resume(active);
+      } catch (error) {
+        if (alive) setLoadState(asApiClientError(error).kind);
+      }
+    })();
+    void api.getTrip(tripId)
+      .then((trip) => { if (alive) setSubtitle(tripSubtitle(trip.title, trip.start_date, trip.end_date)); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [api, tripId, attempt]);
+
+  useEffect(() => {
+    const unsubscribeFocus = navigation.addListener?.("focus", () => setFocused(true));
+    const unsubscribeBlur = navigation.addListener?.("blur", () => setFocused(false));
+    return () => { unsubscribeFocus?.(); unsubscribeBlur?.(); };
+  }, [navigation]);
+
+  useEffect(() => {
+    // iOS reports before the animation; Android (edge-to-edge) only after it settles.
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true);
+      if (nearBottom.current) list.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  const send = async (explicit?: string) => {
+    const fromDraft = explicit === undefined;
+    const text = (explicit ?? draft).trim();
+    // `phase` stays idle while the POST is in flight; `sending` blocks a second tap until then.
+    if (!text || phase !== "idle" || sending.current !== null) return;
+    const now = new Date().toISOString();
+    setNotice(null);
+    if (fromDraft) setDraft("");
+    setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
+    nearBottom.current = true;
+    sending.current = { text, fromDraft };
+    try {
+      await start(text, "auto");
+    } finally {
+      sending.current = null;
+    }
+  };
+
+  useEffect(() => {
+    offeredRun.current = null;
+    resetSuggestion();
+  }, [tripId, resetSuggestion]);
+
+  useEffect(() => {
+    if (!focused || run?.trip_id !== tripId || !run.memory_suggestion || offeredRun.current === run.run_id) return;
+    offeredRun.current = run.run_id;
+    offer(run.memory_suggestion);
+  }, [focused, offer, run, tripId]);
+
+  const onAction = (action: CompanionAction) => {
+    if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
+    else if (action.type === "open_slot") navigation.navigate("ItineraryEdit", { tripId, slotId: action.slot_id, initialMode: "slot" });
+    else navigation.navigate("NarrationChat", { destinationId, poiId: action.poi_id });
+  };
+
+  const loadOlder = async () => {
+    if (!nextCursor || loadingMore.current || !api.listCompanionMessages) return;
+    loadingMore.current = true;
+    setOlderFailed(false);
+    try {
+      const page = await api.listCompanionMessages(tripId, { cursor: nextCursor });
+      setMessages((current) => upsert(current, page.items ?? []));
+      setNextCursor(page.has_more ? page.next_cursor ?? null : null);
+    } catch {
+      // The live turn is unaffected; show a retry at the top of the transcript.
+      setOlderFailed(true);
+    } finally {
+      loadingMore.current = false;
+    }
+  };
+
+  const running = phase !== "idle";
+  const data = useMemo(() => {
+    // Once the server accepted the turn, its stored user message replaces the optimistic one.
+    if (run && running) return upsert(messages, [run.user_message]);
+    return pending ? [pending, ...messages] : messages;
+  }, [messages, pending, run, running]);
+
+  const newest = data[0];
+  const interruptedId = !running && !pending && newest?.role === "user" &&
+    !(newest.metadata_json as Record<string, unknown> | undefined)?.run_status
+    ? newest.message_id
+    : null;
+
+  const thinking = running ? <View style={styles.thinking}>
+    <ThinkingSteps language={LANGUAGE} reconnecting={phase === "reconnecting"} running steps={run?.steps ?? []} />
+  </View> : undefined;
+
+  let body;
+  if (loadState === "loading") {
+    body = <View accessibilityLabel="Đang tải cuộc trò chuyện" style={styles.skeleton}>
+      <View style={[styles.skeletonLine, styles.skeletonShort]} />
+      <View style={styles.skeletonLine} />
+      <View style={[styles.skeletonLine, styles.skeletonShort]} />
+    </View>;
+  } else if (loadState === "unauthorized") {
+    body = <RetryState actionLabel="Đăng nhập" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" />;
+  } else if (loadState !== "ready") {
+    body = <RetryState message="Không tải được cuộc trò chuyện lúc này." onRetry={() => setAttempt((value) => value + 1)} title="Chưa tải được trợ lý" />;
+  } else if (!data.length && !running) {
+    body = <View style={styles.empty}>
+      <Text style={styles.emptyTitle}>Trợ lý hành trình</Text>
+      <Text style={styles.emptyText}>Hỏi bất cứ lúc nào trong chuyến đi: điểm tiếp theo, thời tiết, đường đi hay điều đặc sắc ở nơi bạn sắp đến.</Text>
+      <View style={styles.suggestions}>
+        {SUGGESTIONS.map((label) => <AppButton fullWidth={false} key={label} label={label} onPress={() => void send(label)} variant="soft" />)}
+      </View>
+    </View>;
+  } else {
+    body = <FlatList
+      contentContainerStyle={styles.transcript}
+      data={data}
+      inverted
+      keyExtractor={(item) => item.message_id}
+      keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+      keyboardShouldPersistTaps="handled"
+      ListFooterComponent={olderFailed ? <View accessibilityRole="alert" style={styles.olderError}>
+        <Text style={styles.olderErrorText}>Không tải được tin nhắn cũ hơn.</Text>
+        <AppButton fullWidth={false} label="Thử lại" onPress={() => void loadOlder()} variant="outline" />
+      </View> : undefined}
+      ListHeaderComponent={thinking}
+      onEndReached={() => void loadOlder()}
+      onEndReachedThreshold={0.3}
+      onScroll={(event) => { nearBottom.current = event.nativeEvent.contentOffset.y <= NEAR_BOTTOM; }}
+      ref={list}
+      renderItem={({ item }) => <CompanionMessage
+        language={LANGUAGE}
+        message={item}
+        onAction={onAction}
+        onResend={(message) => void send(message.content)}
+        canResend={!running && item.message_id === newest?.message_id}
+        interrupted={item.message_id === interruptedId}
+        pending={item === pending}
+      />}
+      scrollEventThrottle={100}
+      style={styles.fill}
+      testID="companion-transcript"
+    />;
+  }
+
+  return <AppScreen edges={["top"]} scroll={false}>
+    {focused ? dialog : null}
+    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <ScreenHeader onBack={() => navigation.goBack()} subtitle={subtitle} title="Trợ lý hành trình" />
+      <View style={styles.fill}>{body}</View>
+      {notice ? <View accessibilityRole="alert" style={styles.notice}>
+        <Text style={styles.noticeText}>{notice.text}</Text>
+        {notice.openTrip ? <AppButton fullWidth={false} label="Mở lịch trình" onPress={() => navigation.navigate("ItineraryResult", { tripId })} variant="outline" /> : null}
+        {notice.login ? <AppButton fullWidth={false} label="Đăng nhập" onPress={() => void logout()} variant="outline" /> : null}
+      </View> : null}
+      {loadState === "ready" ? <CompanionComposer
+        bottomInset={keyboardOpen ? COMPOSER_GAP : insets.bottom}
+        onChangeText={setDraft}
+        onSend={() => void send()}
+        onStop={() => void cancel()}
+        phase={phase}
+        value={draft}
+      /> : null}
+    </KeyboardAvoidingView>
+  </AppScreen>;
+}

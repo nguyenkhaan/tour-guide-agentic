@@ -38,6 +38,7 @@ export type TripProfileResponse = Omit<GeneratedTripProfileResponse, "clarificat
   clarification_questions?: Array<ClarificationQuestion | string>;
 };
 export type TripResponse = components["schemas"]["TripResponse"];
+export type UpdateTripRequest = components["schemas"]["UpdateTripRequest"];
 export type ConfirmItineraryRequest = components["schemas"]["ConfirmItineraryRequest"];
 export type TripListResponse = components["schemas"]["TripListResponse"];
 export type ListTripsQuery = NonNullable<paths["/api/trips"]["get"]["parameters"]["query"]>;
@@ -79,6 +80,8 @@ export type ReplanItineraryRequest = Omit<
   components["schemas"]["ReplanItineraryRequest"],
   "preferences"
 > & { preferences?: ReplanPreference[] };
+export type LodgingMode = NonNullable<components["schemas"]["ReplanItineraryRequest"]["lodging_mode"]>;
+export type SlotRole = NonNullable<components["schemas"]["SlotDTO"]["slot_role"]>;
 export type Violation = components["schemas"]["Violation"];
 export type ValidationResult = components["schemas"]["ValidationResult"];
 export type ValidationSummary = components["schemas"]["ValidationSummary"];
@@ -98,11 +101,20 @@ export type TripAlerts = components["schemas"]["TripAlertListResponse"];
 export type TripAlert = components["schemas"]["TripAlertResponse"];
 export type ResolveTripAlertRequest = components["schemas"]["ResolveTripAlertRequest"];
 export type TripSummary = components["schemas"]["TripSummaryResponse"];
-export type NarrationRequest = components["schemas"]["NarrationRequest"];
+type NarrationDefaults = "intent" | "poi_ids" | "preferred_language" | "language";
+export type NarrationRequest = Omit<components["schemas"]["NarrationRequest"], NarrationDefaults> & Partial<Pick<components["schemas"]["NarrationRequest"], NarrationDefaults>>;
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
+export type NarrationRunResponse = components["schemas"]["NarrationRunResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
+export type TripCompanion = components["schemas"]["TripCompanionResponse"];
+export type CompanionRun = components["schemas"]["CompanionRunResponse"];
+export type CompanionRunRequest = components["schemas"]["CompanionRunRequest"];
+export type CompanionStep = components["schemas"]["CompanionStepResponse"];
+export type CompanionStage = CompanionStep["stage"];
+export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
+export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -120,6 +132,7 @@ export type TourGuideApi = {
   listGuideEntries?: (destinationId: string, query?: ListGuideQuery) => Promise<GuideListResponse>;
   getGuideEntry?: (destinationId: string, docId: string, language?: GuideLanguage) => Promise<GuideEntryDetail>;
   getTrip(tripId: string): Promise<TripResponse>;
+  updateTripTitle?: (tripId: string, body: UpdateTripRequest) => Promise<TripResponse>;
   listTrips(query?: ListTripsQuery): Promise<TripListResponse>;
   deleteTrip(tripId: string): Promise<void>;
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
@@ -139,6 +152,8 @@ export type TourGuideApi = {
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
+  startNarrationRun(body: NarrationRequest): Promise<NarrationRunResponse>;
+  getNarrationRun(runId: string, destinationId: string): Promise<NarrationRunResponse>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
   listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
@@ -152,6 +167,11 @@ export type TourGuideApi = {
   listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
   listTripAssistantMessages?: (tripId: string, agentSessionId: string, query?: ListTripAssistantMessagesQuery) => Promise<MessagePage>;
   sendTripAssistantMessage?: (tripId: string, agentSessionId: string, body: TripAssistantMessageRequest) => Promise<TripAssistantMessageResponse>;
+  getTripCompanion?: (tripId: string) => Promise<TripCompanion>;
+  listCompanionMessages?: (tripId: string, query?: ListCompanionMessagesQuery) => Promise<MessagePage>;
+  startCompanionRun?: (tripId: string, body: CompanionRunRequest) => Promise<CompanionRun>;
+  getCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
+  cancelCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -164,6 +184,7 @@ export type TripApi = Pick<
     Pick<
       TourGuideApi,
       | "getTrip"
+      | "updateTripTitle"
       | "listTrips"
       | "deleteTrip"
       | "createTripSuggestions"
@@ -290,6 +311,14 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     async getTrip(tripId: string): Promise<TripResponse> {
       const response = await client.GET("/api/trips/{trip_id}", {
         params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripResponse;
+    },
+    async updateTripTitle(tripId: string, body: UpdateTripRequest): Promise<TripResponse> {
+      const response = await client.PATCH("/api/trips/{trip_id}", {
+        params: { path: { trip_id: tripId } },
+        body
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripResponse;
@@ -427,9 +456,19 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     },
     async narrate(body: NarrationRequest): Promise<NarrationResponse> {
       // Retrieval + model generation can take longer than the 10 s default: use the agent client.
-      const response = await agentClient.POST("/api/narration", { body });
+      const response = await agentClient.POST("/api/narration", { body: { language: "auto", preferred_language: "vi", poi_ids: [], intent: "auto", ...body } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as NarrationResponse;
+    },
+    async startNarrationRun(body: NarrationRequest): Promise<NarrationRunResponse> {
+      const response = await client.POST("/api/narration/runs", { body: { language: "auto", preferred_language: "vi", poi_ids: [], intent: "auto", ...body } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationRunResponse;
+    },
+    async getNarrationRun(runId: string, destinationId: string): Promise<NarrationRunResponse> {
+      const response = await client.GET("/api/narration/runs/{run_id}", { params: { path: { run_id: runId }, query: { destination_id: destinationId } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as NarrationRunResponse;
     },
     async getProfile(): Promise<UserProfile> {
       const response = await client.GET("/api/profile");
@@ -513,6 +552,42 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripAssistantMessageResponse;
+    },
+    async getTripCompanion(tripId: string): Promise<TripCompanion> {
+      const response = await client.GET("/api/trips/{trip_id}/companion", {
+        params: { path: { trip_id: tripId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripCompanion;
+    },
+    async listCompanionMessages(tripId: string, query?: ListCompanionMessagesQuery): Promise<MessagePage> {
+      const response = await client.GET("/api/trips/{trip_id}/companion/messages", {
+        params: { path: { trip_id: tripId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as MessagePage;
+    },
+    async startCompanionRun(tripId: string, body: CompanionRunRequest): Promise<CompanionRun> {
+      const response = await agentClient.POST("/api/trips/{trip_id}/companion/runs", {
+        params: { path: { trip_id: tripId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
+    },
+    async getCompanionRun(tripId: string, runId: string): Promise<CompanionRun> {
+      const response = await client.GET("/api/trips/{trip_id}/companion/runs/{run_id}", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
+    },
+    async cancelCompanionRun(tripId: string, runId: string): Promise<CompanionRun> {
+      const response = await client.POST("/api/trips/{trip_id}/companion/runs/{run_id}/cancel", {
+        params: { path: { trip_id: tripId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as CompanionRun;
     }
   };
 }

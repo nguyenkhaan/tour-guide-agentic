@@ -37,6 +37,9 @@ Output schema is in `contract.json`.
 ## Constraints
 
 Completed slots and untouched days may never be moved, edited, or deleted during adjustment.
+Preserve `slot_role` and the locked accommodation across adjusted days unless a structured catalog override is permitted by the server.
+Keep required arrival, departure, overnight return and final check-out milestones, with no return after check-out.
+Unknown lodging hours, luggage storage and routing remain explicitly unverified.
 `must_include_poi_ids` and `must_exclude_poi_ids` must belong to the context destination and remain strictly disjoint.
 Never include private saved user notes, user IDs, or exact GPS coordinates in model prompts.
 Only read-only allowlisted tools in `contract.json` may be invoked.

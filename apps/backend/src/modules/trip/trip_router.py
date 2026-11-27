@@ -27,6 +27,7 @@ from src.modules.trip.trip_dto import (
     TripResponse,
     TripSummaryResponse,
     UpdateCompletedSlotsRequest,
+    UpdateTripRequest,
 )
 from src.shared.itinerary_dto import (
     CreateItineraryRequest,
@@ -70,6 +71,26 @@ async def get_trip(
     trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
+
+
+@router.patch(
+    "/{trip_id}",
+    response_model=TripResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def update_trip(
+    trip_id: UUID,
+    body: UpdateTripRequest,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+) -> TripResponse:
+    trip = await service.update_trip_title(
+        current_user.user_id,
+        trip_id,
+        expected_version=body.expected_version,
+        title=body.title,
+    )
+    return TripResponse.model_validate(trip)
 
 
 @router.get(

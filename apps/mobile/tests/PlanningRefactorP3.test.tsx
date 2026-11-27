@@ -377,7 +377,7 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
     const manySlots = Array.from({ length: 28 }, (_, idx) => ({
       ...(idx % 2 === 0 ? baseSlot : baseSlot2),
       slot_id: `slot-batch-${idx}`,
-      poi_id: idx % 2 === 0 ? "da-lat:poi:001" : "da-lat:poi:002",
+      poi_id: `da-lat:poi:${String(idx + 1).padStart(3, "0")}`,
       travel_status: (idx === 1 ? "unverified" : "verified") as "verified" | "unverified",
       travel_minutes_from_prev: idx === 0 ? null : idx === 1 ? null : 10,
       walking_distance_m_from_prev: null,
@@ -745,6 +745,8 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       getItineraryRunStatus: jest.fn(),
       cancelItineraryRun: jest.fn(),
       narrate: jest.fn(),
+    startNarrationRun: jest.fn(),
+    getNarrationRun: jest.fn(),
       getProfile: plansApi.getProfile,
       updateProfile: plansApi.updateProfile,
       listAgentSessions: jest.fn(),

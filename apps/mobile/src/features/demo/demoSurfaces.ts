@@ -7,7 +7,7 @@ export const DEMO_UNAVAILABLE_COPY = "Dữ liệu minh hoạ, chưa kết nối 
  * API entries point at real surfaces; demo entries never masquerade as API data.
  */
 export const demoSurfaces: readonly DemoSurface[] = [
-  { id: 1, title: "Chatbot đồng hành chuyến đi", surface: "TripAssistant", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" },
+  { id: 1, title: "Chatbot đồng hành chuyến đi", surface: "TripCompanion", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" },
   { id: 2, title: "Thuyết minh địa điểm", surface: "GuideDetail", source: "api", route: "Cẩm nang > Chi tiết địa điểm", statusCopy: "Đã kết nối API" },
   { id: 3, title: "Nguồn và độ tin cậy", surface: "GuideDetail", source: "api", route: "Cẩm nang > Nguồn tham khảo", statusCopy: "Đã kết nối API" },
   { id: 4, title: "Quyền vị trí và gợi ý gần đây", surface: "PrivacyCenter", source: "demo", route: "Hồ sơ > Quyền riêng tư & dữ liệu", statusCopy: DEMO_UNAVAILABLE_COPY },
@@ -32,6 +32,6 @@ export const demoSurfaces: readonly DemoSurface[] = [
   { id: 23, title: "Đánh dấu hoạt động đã hoàn thành", surface: "ItineraryResult", source: "api", route: "Kế hoạch > Lịch trình", statusCopy: "Đã kết nối API" },
   { id: 24, title: "Cảnh báo chuyến đi", surface: "TripAlertRow", source: "api", route: "Kế hoạch > Cảnh báo", statusCopy: "Đã kết nối API" },
   { id: 25, title: "Tóm tắt sau chuyến đi", surface: "ItineraryResult", source: "api", route: "Kế hoạch > Tóm tắt chuyến đi", statusCopy: "Đã kết nối API" },
-  { id: 26, title: "Xác nhận lưu sở thích từ hội thoại", surface: "TripAssistant", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" },
-  { id: 27, title: "Tiến trình xử lý của trợ lý", surface: "TripAssistant", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" }
+  { id: 26, title: "Xác nhận lưu sở thích từ hội thoại", surface: "TripCompanion", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" },
+  { id: 27, title: "Tiến trình xử lý của trợ lý", surface: "TripCompanion", source: "api", route: "Kế hoạch > Hỏi AI", statusCopy: "Đã kết nối API" }
 ];

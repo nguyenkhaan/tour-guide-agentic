@@ -64,7 +64,25 @@ Mọi lỗi HTTP trả cùng một cấu trúc:
 
 Mỗi kiểu trong bảng là một payload DTO, không phải domain model. Tên class thể hiện hướng dữ liệu, ví dụ `CreateTripRequest`, `TripProfileResponse`, `ItineraryResponse`, `MemoryItemResponse`; structured output nội bộ cũng dùng Pydantic DTO. Request/response không có `user_id`: FastAPI lấy owner từ JWT rồi chỉ gắn vào database model khi truy vấn hoặc lưu dữ liệu.
 
+## Lodging contract
+
+`TripProfileInput.lodging` and `TripProfile.lodging` optionally carry `LodgingPreference(mode, accommodation_poi_id, drop_off_or_checkin_before_sightseeing)`.
+Modes are `none`, `auto`, and `selected`; `selected` requires an accommodation POI belonging to the current destination catalog.
+Missing lodging defaults to `auto` for multi-day deterministic planning and `none` for one-day trips.
+Async creation first persists one catalog-backed `accommodation` clarification for multi-day profiles with no lodging selection and returns `needs_clarification` with the new `trip_version`.
+Clarification answers are resolved without a model call, preserve `route=plan`, and reject stale or unknown values with HTTP 409.
+
+`SlotDTO.slot_role`, manual `add_slot`/`update_slot.slot_role`, candidate validation stops, and `PlannerDraftStop.role` share `activity`, `meal`, `lodging_checkin`, `lodging_luggage_dropoff`, `lodging_departure`, `lodging_return`, and `lodging_checkout`.
+Lodging logistics do not count toward activity-hour pace limits.
+The validator enforces one accommodation, arrival before sightseeing when enabled, overnight returns, later-day departures, final check-out, and no return after check-out.
+Missing verified hours and luggage storage remain explicit warnings; unavailable routing remains `null` with `travel_status=unverified`.
+
+Replan requests optionally carry `lodging_mode`, `accommodation_poi_id`, and `drop_off_or_checkin_before_sightseeing`.
+The server locks the existing accommodation unless explicitly overridden and persists approved changes with the itinerary through OCC.
+Invalid catalog selections fail with HTTP 422 before model calls; conflicts with completed slots or untouched days fail with HTTP 409 without mutating saved state.
+
 ## Database model và session
+
 
 | Database model | Bảng | Phần dữ liệu lưu |
 | --- | --- | --- |
@@ -86,6 +104,8 @@ Feature 3 và PS2.1.4 mở rộng vòng đời itinerary bằng `PATCH /api/trip
 `AgentToolRegistry` cấp thêm ba read tool server-scoped khi có session DB: `get_user_preferences` (qua `MemoryReader` lọc owner, hạn dùng, scope `global`/`destination`, và `consent_at` với mục `sensitive`), `get_trip_context` (trả snapshot `TripProfile`, `itinerary`, `validation`, `itinerary_confirmation`, `completed_slot_ids` không chứa `user_id`), và `validate_itinerary_candidate` (kiểm tra bảo toàn `completed_slot_ids` và chạy `ItineraryValidator`). Mọi schema argument của tool agent không bao giờ nhận `user_id`, `destination_id`, hay `trip_id`. Skill `skills/itinerary-planning` được nâng lên `1.2.0` cùng skill `skills/itinerary-adjustment` (`1.0.0`) dùng tối đa 10 read tools đã allowlist.
 
 Create và update bằng `request_text` hỗ trợ thêm `start_date`/`end_date` tùy chọn, định dạng ISO `YYYY-MM-DD`, để truyền trực tiếp ngày người dùng chọn trên form/calendar. Phải gửi cả hai hoặc bỏ cả hai; ngày hợp lệ từ 1–5 ngày tính cả đầu/cuối, nếu sai trả `422` trước khi gọi model. Backend ưu tiên cặp ngày đã validate này thay cho ngày model trích xuất, rồi vẫn kiểm mâu thuẫn với số ngày người dùng nói rõ. Không suy ra `stated_duration_days` khi người dùng chỉ nêu cặp ngày. Update bằng `profile` trực tiếp không gửi thêm cặp ngày ngoài profile. Khi trả lời bổ sung bằng lời tự nhiên, mobile không gửi lại ngày form cũ để tránh ghi đè ngày mới trong câu trả lời. Client cũ bỏ hai field này vẫn dùng extraction như trước. Không thay database: lưu vào các field ngày hiện có của profile/trip; không thêm key vào `state_json`.
+
+Khi PATCH kèm cặp ngày và câu chỉ chứa sở thích, backend vẫn áp dụng cặp ngày đã kiểm tra vào hồ sơ được xử lý cục bộ.
 
 Khi create dùng `profile_input` có cấu trúc, ngày trong đó cũng là dữ liệu người dùng nhập trực tiếp và được giữ qua intake. Nếu đồng thời gửi cặp ngày ở cấp request, các ngày đã có trong `profile_input` phải khớp; mâu thuẫn trả `422` trước khi gọi model. Cặp ngày cấp request có thể bổ sung ngày còn thiếu cho create chỉ có `profile_input` mà không gọi model.
 
@@ -146,7 +166,15 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 ## API thuyết minh UC-03
 
-`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mảng citation theo thứ tự các đoạn trong câu trả lời, mỗi mục giữ `chunk_id`, `doc_id`, `section`, `source_url` và `quote` đã kiểm. Xem [luồng trả lời và trạng thái](rag.md#câu-trả-lời).
+`POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mobile bắt đầu lượt qua `POST /api/narration/runs` (202), đọc `NarrationRunResponse` qua `GET /api/narration/runs/{run_id}?destination_id=...`, bắt buộc JWT và owner/destination/session hợp lệ. Request hỗ trợ `language=auto|vi|en`, `preferred_language`, `poi_ids` tối đa ba, `intent=auto|knowledge|trip` và `client_turn_id` để đọc lại cùng lượt khi response POST bị mất. Đồng bộ vẫn giữ cho caller cũ.
+
+`NarrationRunResponse.memory_suggestion` trả đề xuất UC-07 cho phiên đăng nhập đã gửi câu hỏi. Backend lọc phần riêng tư trước RAG và lịch sử. Lượt chỉ nêu sở thích xử lý cục bộ. Lưu memory thực hiện qua API xác nhận sau khi người dùng chọn.
+
+Job `running|completed|failed|cancelled` chứa stage thực tế và kết quả khi có; không chứa bản nháp model. Kết quả `needs_clarification` có lựa chọn POI/điểm đến/hành động; `generation_failed` là lỗi kỹ thuật tách khỏi thiếu bằng chứng. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Nguồn `knowledge` có URL công khai đã kiểm; `trip_context` là lịch trình đã lưu của chính user, URL null và nhãn riêng. Không cấp khả năng ghi trip/booking/memory. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).
+
+### Trợ lý hành trình (D-27)
+
+Mỗi trip có tối đa một session `agent_sessions.kind='trip_companion'` đang active; session hỏi đáp địa điểm có `kind='place_qa'` và không đọc lẫn nhau. `POST /api/trips/{trip_id}/companion/runs` nhận `CompanionRunRequest {content 1..1000 đã trim, language auto|vi|en, client_turn_id 8..64}`, redact nội dung như endpoint trip assistant cũ, lưu tin nhắn user, trả `202 CompanionRunResponse` và chạy agent nền. Cùng `client_turn_id` + cùng nội dung trả lại run cũ, kể cả sau restart (server dựng lại từ tin nhắn đã lưu `metadata_json.client_turn_id`); khác nội dung → 409; đã có run đang chạy trong trip → 409; vượt 2 run/user hoặc 32 run toàn hệ thống → 503. `CompanionRunResponse.status ∈ running|completed|cancelled|failed`, `steps[≤12]` là các stage `queued|compacting|reading_trip|checking_weather|checking_route|looking_up_place|searching_places|writing` (label chỉ là tên POI từ catalog), `error.code ∈ provider_unavailable|insufficient_context|generation_failed|interrupted`, `actions` chỉ gồm điều hướng `open_itinerary_day|open_slot|open_place_qa` đã kiểm thuộc trip/destination, `memory_suggestion` như UC-07. `cancel` idempotent: run đã xong trả nguyên kết quả; đang chạy thì hủy tác vụ, đánh dấu `metadata_json.run_status='cancelled'` và không lưu câu trả lời dở. Run giữ trong process 15 phút sau khi kết thúc; quá hạn, khác owner/trip, trip hết hạn hoặc session đã xóa → 404. `memory_suggestion` chỉ trả cho đúng phiên đăng nhập đã nhận và khi chưa hết hạn xác nhận. Ngữ cảnh chuyến đi do server nạp sẵn (`get_trip_context`, không phải tool model gọi); model chỉ gọi được tool đọc (thời tiết, đường đi, POI, `retrieve_knowledge`), tối đa 4 vòng tool; run quá 150 giây bị dừng và báo `provider_unavailable`, citation chỉ lấy từ kết quả tool, và nén hội thoại vào `agent_sessions.summary` theo D-13 (không trả summary này ra API; `PATCH` session sửa `summary` của phiên companion → 422; khôi phục phiên companion thứ hai của cùng trip → 409).
 
 ### Trạng thái UC-06 và xác nhận itinerary
 
@@ -201,6 +229,6 @@ Confirm chiếm quyền xử lý entry một lần, khóa write theo owner và k
 
 Lỗi dùng envelope D-17: 401 JWT lỗi; 404 không tìm thấy tài nguyên của owner; 409 stale hoặc cần xác nhận mâu thuẫn; 422 dữ liệu/scope/consent sai; 503 dependency unavailable. POST/PUT/confirm phải tuân thủ quy tắc idempotency chung khi service được triển khai. Reviewer không có memory-write. `memory_read` (zero args) dùng cùng `MemoryService`/reader, trả pace default, budget/locale bounded, số item và cờ cần xác nhận/private; không trả raw value/source/ID/health/history. `get_user_preferences` giữ snapshot private cho backend. `memory_write` (zero args) chỉ xuất hiện khi có quyết định confirm do FastAPI gắn sẵn; model không nhận/truyền owner, jti, proposal, trip, consent hoặc nội dung. Dùng cùng `MemoryProposalService.confirm`; tool chỉ trả `saved`, còn API confirm trả DTO riêng cho owner như cũ. Registry trace tool/guardrail không ghi payload riêng; clone registry giữ ràng buộc quyền gốc.
 
-CRUD hiện yêu cầu header `Idempotency-Key` cho POST/PUT, 8–128 ký tự thuộc `[A-Za-z0-9._:-]`. Receipt chỉ lưu fingerprint/ID/timestamp trong cache bounded theo worker, không giữ nội dung riêng; replay còn receipt kiểm lại resource hiện tại, không trả dữ liệu đã xóa/hết hạn hoặc snapshot cũ. Create dùng ID xác định từ owner và key để chống trùng mục gốc sau restart; receipt của update chưa durable qua worker/restart, stale update khi đó trả 409. Chưa bảo đảm durable replay sau xóa. API và tool chỉ ghi từ quyết định xác nhận của authenticated user. Service chặn các mẫu PII/tọa độ và health normal thông dụng bằng code deterministic, không gọi model, không khẳng định nhận diện hết free text.
+CRUD hiện yêu cầu header `Idempotency-Key` cho POST/PUT, 8–128 ký tự thuộc `[A-Za-z0-9._:-]`. Receipt chỉ lưu fingerprint/ID/timestamp trong cache bounded theo worker, không giữ nội dung riêng; replay còn receipt kiểm lại resource hiện tại, không trả dữ liệu đã xóa/hết hạn hoặc snapshot cũ. Create dùng ID xác định từ owner và key để chống trùng mục gốc sau restart; receipt của update chưa durable qua worker/restart, stale update khi đó trả 409. Chưa bảo đảm durable replay sau xóa. API và tool chỉ ghi từ quyết định xác nhận của authenticated user. Với memory `normal`, service yêu cầu `source` là câu sở thích nhận diện được hoặc mô tả thao tác xác nhận, ví dụ `Tôi xác nhận sở thích này.`. Nguồn hoặc ghi chú tự do chưa đủ căn cứ để phân loại cần đồng thuận riêng. Intake và chat giữ lại phần yêu cầu du lịch đã lọc, loại phần sức khỏe hoặc khai báo cá nhân chưa phân loại trước khi ghi lịch sử hay gọi provider. Bộ lọc chạy cục bộ và có giới hạn ngôn ngữ.
 
 So sánh mâu thuẫn chỉ dựa vào những fact có giá trị ở cả hai phía của cùng đối tượng (pace/mobility, cùng món ăn/allergen/POI/note). Thiếu trường tùy chọn không tự tạo mâu thuẫn. POST chỉ lặp lại một tập con của memory đã biết, cùng sensitivity, trả nguyên memory đó (201), giữ thông tin bổ sung, source, timestamps và TTL; không tạo thêm hoặc xóa chi tiết đã xác minh. Thêm fact nhưng đồng thời bỏ fact khác, đổi classification khi thiếu chi tiết, hoặc khác giá trị đã biết vẫn cần xác nhận qua PUT/proposal. Confirm proposal chỉ lặp một tập con cũng có thể trả mục cũ mà không gia hạn TTL; sensitivity/consent vẫn được kiểm tra. Xóa thành công đúng mục rồi POST với key mới được tạo lại, trừ khi còn mục khác thực sự mâu thuẫn của cùng owner/scope/destination/kind. Không xóa dữ liệu còn lại tự động để né 409.

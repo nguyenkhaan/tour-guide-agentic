@@ -218,4 +218,6 @@ test("calls the narration endpoint through the generated client", async () => {
     kind: "unauthorized",
     status: 401
   });
+  await expect(api.startNarrationRun({ destination_id: "da-lat", question: "Ga Đà Lạt xây khi nào?", mode: "short" })).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+  await expect(api.getNarrationRun("00000000-0000-4000-8000-000000000001", "da-lat")).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
 });

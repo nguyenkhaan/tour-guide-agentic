@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Archive, ArchiveRestore, Clock, Inbox, MapPin, MessageCirclePlus, MessagesSquare, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type { AgentSession } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
@@ -23,6 +23,14 @@ import { demoSessions, isDemoId } from "../conversation.demo";
 import { styles } from "./AgentSessionsScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AgentSessions">;
+
+function restoreErrorCopy(session: AgentSession, error: ApiClientError, action: "archive" | "restore"): string {
+  // A trip keeps one active companion conversation; restoring a second one is refused (409).
+  if (action === "restore" && session.kind === "trip_companion" && error.kind === "conflict") {
+    return "Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình. Hãy lưu trữ cuộc đó trước khi khôi phục.";
+  }
+  return actionErrorCopy(error, action);
+}
 type Filter = "active" | "archived";
 type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind;
 
@@ -36,7 +44,6 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [filter, setFilter] = useState<Filter>("active");
   const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [state, setState] = useState<ScreenState>("loading");
-  const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<AgentSession | null>(null);
 
@@ -57,23 +64,24 @@ export function AgentSessionsScreen({ navigation }: Props) {
   }, [api, filter]);
   useEffect(() => { void load(); }, [load]);
 
-  const openSession = (session: AgentSession) => navigation.navigate("AgentSessionDetail", { agentSessionId: session.agent_session_id, title: session.title ?? "Cuộc trò chuyện" });
-
-  const create = async () => {
-    if (creating) return;
-    if (state === "demo") { const first = demoSessions("active")[0]; if (first) openSession(first); return; }
-    setCreating(true);
-    setActionError(null);
-    try {
-      const item = await api.createAgentSession({});
-      setSessions((current) => [item, ...current]);
-      openSession(item);
-    } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), "create"));
-    } finally {
-      setCreating(false);
+  const openSession = (session: AgentSession) => {
+    if (session.kind === "trip_companion" && session.status === "archived") {
+      // The companion screen always shows the trip's active conversation.
+      setActionError("Khôi phục hội thoại để mở lại.");
+      return;
     }
+    if (session.kind === "trip_companion" && session.trip_id && session.destination_id) {
+      navigation.navigate("TripCompanion", { tripId: session.trip_id, destinationId: session.destination_id });
+      return;
+    }
+    if (session.trip_id && session.destination_id && session.status === "active") {
+      navigation.navigate("TripAssistant", { tripId: session.trip_id, destinationId: session.destination_id, agentSessionId: session.agent_session_id });
+      return;
+    }
+    navigation.navigate("NarrationChat", { agentSessionId: session.agent_session_id, title: session.title ?? "Hỏi đáp địa điểm", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
   };
+
+  const create = () => navigation.push("NarrationChat", {});
 
   const setStatus = async (session: AgentSession, status: Filter) => {
     setActionError(null);
@@ -88,7 +96,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       setSessions((current) => removeFromView ? current.filter((x) => x.agent_session_id !== item.agent_session_id) : current.map((x) => x.agent_session_id === item.agent_session_id ? item : x));
       setUndo(status === "archived" ? item : null);
     } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), status === "archived" ? "archive" : "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), status === "archived" ? "archive" : "restore"));
     }
   };
 
@@ -101,7 +109,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       const item = await api.updateAgentSession(session.agent_session_id, { status: "active" });
       setSessions((current) => [item, ...current]);
     } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), "restore"));
     }
   };
 
@@ -109,7 +117,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const showList = state === "ready" || state === "demo";
 
   return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
-    <ScreenHeader subtitle="Trao đổi với trợ lý về chuyến đi của bạn" title="Hội thoại" />
+    <ScreenHeader subtitle="Mở lại các cuộc trò chuyện với trợ lý" title="Lịch sử trò chuyện" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
     <View style={styles.content}>
       <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
         {filters.map((item) => {
@@ -129,10 +137,10 @@ export function AgentSessionsScreen({ navigation }: Props) {
       {state === "unauthorized" ? <RetryState actionLabel="Đăng xuất" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" /> : null}
       {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này."} onRetry={() => void load()} title="Chưa tải được hội thoại" /> : null}
 
-      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu một cuộc trò chuyện để hỏi về lịch trình, thời tiết hay chi phí." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
+      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
       {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => void setStatus(item, item.status === "active" ? "archived" : "active")} session={item} />)}</View> : null}
 
-      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" loading={creating} onPress={() => void create()} testID="sessions-create" /> : null}
+      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" onPress={create} testID="sessions-create" /> : null}
     </View>
   </AppScreen>;
 }
@@ -145,9 +153,10 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
       <IconBadge Icon={session.trip_id ? featureIcons.assistant : featureIcons.conversations} tone={session.trip_id ? "info" : "primary"} />
       <View style={styles.cardCopy}>
         <Text numberOfLines={1} style={styles.cardTitle}>{session.title ?? "Cuộc trò chuyện mới"}</Text>
-        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? "Chưa có tóm tắt."}</Text>
+        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? (session.kind === "trip_companion" ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.")}</Text>
         <View style={styles.metaRow}>
           {hasPlace ? <View style={styles.chip}><MapPin color={tokens.color.primary} size={13} /><Text numberOfLines={1} style={styles.chipText}>{session.trip_id ? `Chuyến đi · ${destinationLabel(session.destination_id)}` : destinationLabel(session.destination_id)}</Text></View> : null}
+          <View style={styles.chip}><Text numberOfLines={1} style={styles.chipText}>{session.kind === "trip_companion" ? "Trợ lý hành trình" : "Hỏi đáp địa điểm"}</Text></View>
           <View style={styles.meta}><Clock color={tokens.color.muted} size={13} /><Text style={styles.metaText}>{relativeDate(session.updated_at)}</Text></View>
         </View>
       </View>

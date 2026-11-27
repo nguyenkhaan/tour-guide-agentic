@@ -21,7 +21,14 @@ from sqlalchemy import select
 from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
-from src.modules.memory.memory_service import _HEALTH, _PRIVATE, MemoryService, _normalized, _plain
+from src.modules.memory.memory_service import (
+    _PRIVATE,
+    MemoryService,
+    _normalized,
+    _plain,
+    has_private_health_context,
+    memory_requires_sensitive_consent,
+)
 from src.shared.memory_dto import (
     ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
@@ -29,6 +36,7 @@ from src.shared.memory_dto import (
     CreateMemoryRequest,
     MemoryContent,
     MemoryItemResponse,
+    MemoryKind,
     MemoryProposalResponse,
     MemoryProposalResultResponse,
     TripOnlyMemoryResponse,
@@ -69,7 +77,7 @@ def extract_memory_contents(
         statement = _REMEMBER.sub("", source)
         plain = _plain(statement)
         subject = re.match(r"^(?:toi|minh|gia dinh toi|gia dinh minh|i|we)\s+", plain)
-        kind: str
+        kind: MemoryKind
         value: dict[str, object]
         scope, destination = body.scope, destination_id if body.scope == "destination" else None
         allergy, food = _ALLERGY.match(statement), _FOOD.match(statement)
@@ -138,7 +146,7 @@ def extract_memory_contents(
             kind, value = "general_note", {"note": statement}
         else:
             continue
-        sensitive = kind in ("dietary_allergy", "mobility") or bool(_HEALTH.search(_plain(source)))
+        sensitive = memory_requires_sensitive_consent(kind, source, value)
         try:
             candidate = MemoryContent.model_validate(
                 {
@@ -222,7 +230,7 @@ def prepare_memory_input(
         health = (
             private_field
             or mobility
-            or bool(_HEALTH.search(_plain(part)))
+            or has_private_health_context(part)
             or any(item.sensitivity == "sensitive" for item in contents)
         )
         if contents:
