@@ -69,7 +69,8 @@ _SYSTEM_PROMPT = (
     "verified instead of guessing. You cannot change the itinerary, bookings or memory: when "
     "the user wants a change, answer briefly and offer navigation actions only. Either call "
     "exactly one tool (tool + args_json as a JSON object string) or answer. Answer briefly for "
-    "a phone screen in the requested language, and list evidence_ids for the facts you used. "
+    "a phone screen in the requested language, and list in evidence_ids the exact evidence_id "
+    "values (from trip_evidence_ids, tool_results or knowledge hits) of the facts you used. "
     "When force_answer is true you must answer now with what you have and say what is missing."
 )
 
@@ -128,6 +129,23 @@ def _url(value: Any) -> str | None:
 def _quote(value: Any) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     return (text or "-")[:_QUOTE_LIMIT]
+
+
+def _knowledge_evidence_id(hit: Any) -> str | None:
+    if isinstance(hit, dict) and hit.get("chunk_id"):
+        return f"knowledge:{hit['chunk_id']}"
+    return None
+
+
+def _label_hits(result: Any) -> Any:
+    """Expose each knowledge hit under the evidence id the registry stores it as."""
+    if not isinstance(result, dict) or not isinstance(result.get("hits"), list):
+        return result
+    hits = [
+        {**hit, "evidence_id": key} if (key := _knowledge_evidence_id(hit)) else hit
+        for hit in result["hits"]
+    ]
+    return {**result, "hits": hits}
 
 
 class TripCompanionGraph:
@@ -240,7 +258,11 @@ class TripCompanionGraph:
                     result, status, code = {"status": "unavailable"}, "error", "invalid_data"
                 else:
                     evidence_id = f"{name}:{rounds}"
-                    evidence.update(self._tool_evidence(name, evidence_id, result))
+                    if name == "retrieve_knowledge":
+                        # Each hit is cited on its own; the model sees the same ids we store.
+                        result = _label_hits(result)
+                        evidence_id = None
+                    evidence.update(self._tool_evidence(name, f"{name}:{rounds}", result))
                 await self._runtime.trace.record(
                     node="trip_companion_tool",
                     event_type="tool_call",
@@ -330,6 +352,7 @@ class TripCompanionGraph:
             "language": data.language,
             "trip_context": data.context.payload,
             "question": data.question,
+            "trip_evidence_ids": sorted(self._context_evidence(data.context)),
             "tool_results": results,
             "available_tools": sorted(self._tools),
             "force_answer": force
@@ -360,14 +383,14 @@ class TripCompanionGraph:
     def _tool_evidence(name: str, evidence_id: str, result: Any) -> dict[str, _Evidence]:
         if name == "retrieve_knowledge" and isinstance(result, dict):
             return {
-                f"knowledge:{hit['chunk_id']}": _Evidence(
+                key: _Evidence(
                     "knowledge",
                     str(hit.get("section") or "Kho kiến thức")[:255],
                     _quote(hit.get("text", "")),
                     _url(hit.get("source_url")),
                 )
                 for hit in result.get("hits", ())
-                if isinstance(hit, dict) and hit.get("chunk_id")
+                if (key := _knowledge_evidence_id(hit))
             }
         source_url = _url(result.get("source_url")) if isinstance(result, dict) else None
         return {

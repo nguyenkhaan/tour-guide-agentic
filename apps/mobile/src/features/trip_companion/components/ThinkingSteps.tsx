@@ -7,7 +7,6 @@ import { tokens } from "../../../theme/tokens";
 import { RECONNECTING_COPY, stageCopy, thinkingSummary } from "../stageCopy";
 import { styles } from "./ThinkingSteps.styles";
 
-const OPACITY = [1, 0.7, 0.5];
 const NARROW_WIDTH = 360;
 
 function PulsingDot() {
@@ -56,11 +55,11 @@ export function ThinkingSteps({ steps, running, durationMs, language, reconnecti
     return <View style={styles.expanded}>
       <Pressable accessibilityRole="button" accessibilityLabel={summary} accessibilityState={{ expanded }}
         hitSlop={8} onPress={() => setExpanded((value) => !value)} style={styles.summary}>
-        <Toggle color={tokens.color.mutedStrong} size={12} />
+        <Toggle color={tokens.color.muted} size={12} />
         <Text style={styles.text}>{summary}</Text>
       </Pressable>
       {expanded ? steps.map((step, index) => <View key={`${step.stage}-${index}`} style={styles.row} testID="thinking-step">
-        <View style={styles.iconSlot}><Check color={tokens.color.mutedStrong} size={10} /></View>
+        <View style={styles.iconSlot}><Check color={tokens.color.muted} size={10} /></View>
         <Text numberOfLines={1} style={styles.text}>{stageCopy(step.stage, step.label, language)}</Text>
       </View>) : null}
     </View>;
@@ -73,11 +72,10 @@ export function ThinkingSteps({ steps, running, durationMs, language, reconnecti
 
   return <View accessibilityLiveRegion="polite" accessibilityLabel={current} accessible style={styles.block} testID="thinking-steps">
     {lines.map((line, index) => {
-      const fromBottom = lines.length - 1 - index;
-      const isCurrent = fromBottom === 0;
-      return <View key={`${visible[index].stage}-${visible[index].started_at}`} style={[styles.row, { opacity: OPACITY[fromBottom] ?? 0.5 }]} testID="thinking-step">
-        <View style={styles.iconSlot}>{isCurrent ? <PulsingDot /> : <Check color={tokens.color.mutedStrong} size={10} />}</View>
-        <Text numberOfLines={1} style={styles.text}>{line}</Text>
+      const isCurrent = index === lines.length - 1;
+      return <View key={`${visible[index].stage}-${visible[index].started_at}`} style={styles.row} testID="thinking-step">
+        <View style={styles.iconSlot}>{isCurrent ? <PulsingDot /> : <Check color={tokens.color.muted} size={10} />}</View>
+        <Text numberOfLines={1} style={[styles.text, isCurrent && styles.currentText]}>{line}</Text>
       </View>;
     })}
   </View>;

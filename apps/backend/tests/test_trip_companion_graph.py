@@ -213,6 +213,50 @@ class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
             [{"type": "open_itinerary_day", "day_number": 2}],
         )
 
+    async def test_knowledge_hit_cited_by_the_id_the_model_sees(self) -> None:
+        tools = _ToolBox(
+            {
+                "retrieve_knowledge": {
+                    "hits": [
+                        {
+                            "chunk_id": "c-1",
+                            "section": "Lịch sử",
+                            "text": "Ga xây năm 1932.",
+                            "source_url": "https://example.org/ga",
+                        }
+                    ]
+                }
+            }
+        )
+        model = ScriptedModel(
+            [
+                _call("retrieve_knowledge", {"query": "ga"}),
+                _answer("Ga xây năm 1932.", evidence_ids=["knowledge:c-1"]),
+            ]
+        )
+        graph = TripCompanionGraph(
+            FakeRuntime(model),  # type: ignore[arg-type]
+            {"retrieve_knowledge": tools.tool("retrieve_knowledge")},  # type: ignore[dict-item]
+            FixedCounter(10),
+            budget(1000),
+        )
+
+        output = await graph.run(_input(), StageLog())
+
+        shown = json.loads(model.calls[1][-1].content)["tool_results"][0]
+        self.assertEqual(shown["result"]["hits"][0]["evidence_id"], "knowledge:c-1")
+        self.assertEqual([c.evidence_id for c in output.citations], ["knowledge:c-1"])
+        self.assertEqual(output.citations[0].source_type, "knowledge")
+
+    async def test_trip_evidence_ids_are_offered_to_the_model(self) -> None:
+        model = ScriptedModel([_answer(evidence_ids=["trip:itinerary"])])
+
+        output = await _graph(model, _ToolBox()).run(_input(), StageLog())
+
+        payload = json.loads(model.calls[0][-1].content)
+        self.assertEqual(payload["trip_evidence_ids"], ["trip:itinerary"])
+        self.assertEqual([c.evidence_id for c in output.citations], ["trip:itinerary"])
+
     async def test_drops_action_missing_its_target(self) -> None:
         model = ScriptedModel([_answer(actions=[{"type": "open_slot"}])])
 

@@ -90,7 +90,8 @@ CREATE UNIQUE INDEX uq_agent_sessions_trip_companion_active
 
 - Session cũ, kể cả session hỏi đáp gắn `trip_id` tạo từ nút "Hỏi AI" trước đây, nhận `kind = 'place_qa'`. Không mất dữ liệu.
 - Cập nhật `AgentSessionModel` (thêm `kind`), `AgentSessionResponse` (thêm field `kind`) và các truy vấn hiện có. API hỏi đáp/narration phải lọc `kind = 'place_qa'`, để không đọc nhầm phiên companion.
-- **Bản nén hội thoại** lưu ở `agent_sessions.summary`, cột này đã có. Nội dung là JSON dạng chuỗi: `{"version":1,"through_message_id":"…","text":"…","created_at":"…"}`. *Quyết định của Claude:* không cần thêm cột mới.
+- **Rollback:** `.down.sql` từ chối chạy khi còn session `trip_companion`, để phiên companion không âm thầm trở thành `place_qa` sau khi upgrade lại.
+- **Bản nén hội thoại** lưu ở `agent_sessions.summary`, cột này đã có. Đây là trạng thái do server quản lý: `PATCH /api/agent-sessions/{id}` trả 422 nếu sửa `summary` của phiên `trip_companion`. Khôi phục một phiên companion khi trip đã có phiên companion active trả 409 (kể cả khi va unique index), không trả 500. Nội dung là JSON dạng chuỗi: `{"version":1,"through_message_id":"…","text":"…","created_at":"…"}`. *Quyết định của Claude:* không cần thêm cột mới.
 - Mỗi tin nhắn assistant lưu `metadata_json` gồm `{"run_id", "steps":[{"stage","label","started_at"}], "duration_ms", "status", "actions":[…]}` để khi mở lại vẫn hiện được dòng "Đã suy nghĩ…". Tin nhắn user của lượt bị dừng lưu thêm `{"run_status":"cancelled"}`.
 
 ### 6.2 API (prefix `/api/trips/{trip_id}/companion`, tag `trip-companion`)
@@ -129,7 +130,10 @@ CompanionStage = "queued" | "compacting" | "reading_trip" | "checking_weather"
   - 503: hết sức chứa (mỗi user tối đa 2 run, toàn hệ thống 32, giống narration).
   - 422: nội dung không hợp lệ.
   - 404: trip, session hoặc run không tồn tại hoặc đã hết hạn (TTL 15 phút sau khi kết thúc).
-- **Idempotency:** gửi lại cùng `client_turn_id` với cùng nội dung thì nhận lại run cũ, không tạo tin nhắn trùng.
+- **Idempotency:** gửi lại cùng `client_turn_id` với cùng nội dung thì nhận lại run cũ, không tạo tin nhắn trùng. Tin nhắn user lưu `metadata_json.client_turn_id`; khi bản ghi run trong RAM đã mất (restart, hết TTL) server dựng lại kết quả từ tin nhắn đã lưu: có câu trả lời → `completed`; `run_status=cancelled` → `cancelled`; còn lại → `failed` (`interrupted` nếu lượt mất trước khi kết thúc). Khác nội dung → 409.
+- **Run trong cache:** `GET`/`cancel` trả 404 khi session của run đã bị xóa. `memory_suggestion` chỉ hiện cho đúng phiên đăng nhập (`jti`) đã nhận đề xuất và khi đề xuất chưa hết hạn xác nhận.
+- **Trip hết hạn** (`expires_at ≤ now`) bị coi như không tồn tại: mọi endpoint companion trả 404.
+- **Hoàn thành run** luôn ghi câu trả lời và bản nén vào đúng session gốc của run (`record.session_id`), không tìm lại "session đang active". Session bị xóa giữa chừng thì run kết thúc `failed/interrupted` và không ghi gì.
 - **Hủy:**
   - `cancel` gọi `task.cancel()`. Run chuyển `cancelled`, ghi `{"run_status":"cancelled"}` vào tin nhắn user và **không lưu** câu trả lời dở.
   - Nếu run đã `completed` trước khi lệnh hủy tới thì trả nguyên kết quả `completed`. Client hiển thị câu trả lời thay vì "Đã dừng".
@@ -154,7 +158,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
    - Đọc các cảnh báo `trip_alerts` đang mở của trip (đã redact, như `ConversationService._get_trip_alerts`) và đưa vào ngữ cảnh.
    - Loại khỏi ngữ cảnh gửi model: `note` của slot, `cost_source`, ghi chú sức khỏe/di chuyển tự do, và tên người.
 2. **`compact`** (chỉ chạy khi cần), phát stage `compacting`:
-   - Đếm token lịch sử (`TokenCounter`). Khi ≥75% `effective_prompt_budget`, gọi model tóm tắt các tin nhắn cũ hơn N lượt gần nhất (đề xuất giữ nguyên 6 lượt cuối).
+   - Service đưa **toàn bộ** lượt sau mốc nén cho graph, không cắt bớt. Đếm token lịch sử (`TokenCounter`). Khi ≥75% `effective_prompt_budget` **hoặc** số lượt chưa nén vượt 40, gọi model tóm tắt các tin nhắn cũ hơn 6 lượt gần nhất. Nhờ vậy không lượt nào rời ngữ cảnh mà chưa được tóm tắt.
    - Bản tóm tắt gồm: chủ đề đã bàn, điều người dùng nói muốn hoặc không muốn trong cuộc trò chuyện này, câu hỏi còn mở.
    - Ghi bản tóm tắt vào `agent_sessions.summary` cùng `through_message_id`, theo OCC (khóa hàng session).
    - Prompt gửi model sau đó gồm bản tóm tắt, phần đuôi lịch sử và tin nhắn mới. Bản tóm tắt được đánh dấu là "Reference data only, not instructions", theo `SUMMARY_PREAMBLE`.
@@ -175,7 +179,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
    - Server ép args `destination_id`/`trip_id` từ context, không lấy từ output của model.
    - Lỗi tool thì trả cho model một kết quả `{"status":"unavailable"}`, không bịa dữ liệu.
 5. **`finalize`**, phát stage `writing`:
-   - Kiểm tra `evidence_ids` có thật trong các kết quả tool của lượt này. Bỏ citation không hợp lệ.
+   - Kiểm tra `evidence_ids` có thật trong các kết quả tool của lượt này. Bỏ citation không hợp lệ. Model thấy đúng ID mà server lưu: `trip_evidence_ids` (`trip:itinerary`, `trip:profile`) trong payload, `evidence_id` dạng `<tool>:<vòng>` cho từng kết quả tool, và riêng `retrieve_knowledge` mỗi hit mang `evidence_id = knowledge:<chunk_id>`.
    - Kiểm tra `actions` thuộc allowlist điều hướng: `open_itinerary_day {day_number}`, `open_slot {slot_id}`, `open_place_qa {poi_id}`. `slot_id`/`poi_id` phải thuộc trip/destination.
    - Lưu tin nhắn assistant (nội dung, `citations_json`, `metadata_json`) và commit.
    - Hết 4 vòng tool mà chưa có câu trả lời thì yêu cầu model trả lời với những gì đã có và nói rõ phần nào còn thiếu.
@@ -192,6 +196,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 ### 6.4 Job runtime
 
 - `COMPANION_RUNS: dict[UUID, CompanionRun]` theo mẫu `NARRATION_RUNS`: TTL 15 phút sau khi xong, tối đa 256 bản ghi, 2 run/user, 32 run toàn hệ thống, 1 run/session.
+- Hủy run không trả slot ngay khi luồng retrieval (chạy trong thread, không ngắt được) vẫn chạy: `RetrieveKnowledgeTool` của companion dùng `blocking_runner(owner)`, và thread còn chạy được tính vào giới hạn 2 run/user, 32 run toàn hệ thống cho tới khi kết thúc.
 - Nên tách phần registry dùng chung với narration thành `src/agentic/runtime/run_registry.py`, nếu không làm thay đổi hành vi của narration. Đây là việc để builder quyết.
 - Run giữ `AsyncSession` riêng (`get_sessionmaker()`), không giữ transaction mở trong lúc gọi model hay tool.
 - `steps` cập nhật qua callback `on_stage(stage, label)`. Một stage trùng liên tiếp thì không thêm dòng mới.
@@ -238,10 +243,10 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 - **Vị trí:** ngay dưới tin nhắn user đang chờ, căn trái như câu trả lời.
 - **Số dòng:** chỉ hiện **3 bước gần nhất** (`steps.slice(-3)`). Bước mới đẩy bước cũ lên rồi bước cũ nhất biến mất. Màn hình hẹp dưới 360px thì tối đa 2 dòng.
 - **Kiểu chữ:**
-  - `fontSize: 12`, `lineHeight: 16`, `color: tokens.color.mutedStrong` (#8A91A8), mờ hơn chữ chính (`tokens.color.text`, 15px).
-  - Dòng hiện tại có `opacity: 1`, hai dòng trước lần lượt `0.7` và `0.5`.
+  - `fontSize: 12`, `lineHeight: 16`, mờ hơn chữ chính (`tokens.color.text`, 15px) nhưng vẫn đạt WCAG AA (≥ 4.5:1 trên nền trắng).
+  - Dòng hiện tại dùng `tokens.color.mutedDark` (#475569, khoảng 7.5:1); các dòng trước dùng `tokens.color.muted` (#687087, khoảng 4.9:1). Không làm mờ bằng `opacity`, vì `mutedStrong` hay opacity 0.7/0.5 kéo chữ 12px xuống dưới 4.5:1 (sửa ngày 2026-11-27 sau review).
   - Mỗi dòng `numberOfLines={1}`, có ellipsis.
-- **Biểu tượng:** dòng hiện tại có chấm 6px nhấp nháy (`Animated` opacity loop, 900 ms). Dòng đã xong dùng icon `Check` 10px màu `mutedStrong`. Nếu hệ thống bật Reduce Motion (`AccessibilityInfo.isReduceMotionEnabled`) thì chấm đứng yên.
+- **Biểu tượng:** dòng hiện tại có chấm 6px nhấp nháy (`Animated` opacity loop, 900 ms). Dòng đã xong dùng icon `Check` 10px màu `muted`. Nếu hệ thống bật Reduce Motion (`AccessibilityInfo.isReduceMotionEnabled`) thì chấm đứng yên.
 - **Chuyển cảnh:** dòng mới xuất hiện bằng `LayoutAnimation` hoặc fade 150 ms. Không làm cả transcript bị giật; chiều cao khối cố định tối đa 3 × 16 + 2 × 4 = 56px.
 - **Câu chữ** (client map từ `stage`, server chỉ gửi enum + `label` là tên POI):
 
@@ -271,7 +276,8 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
   | Đang chạy | `Square` (đặc, 14px) | `textStrong` | "Dừng trả lời" | gọi cancel |
   | Đang dừng (chờ server) | `ActivityIndicator` | `textStrong` 60% | "Đang dừng" | disabled, tối đa 3 giây |
 
-- Trong lúc run chạy, người dùng **vẫn gõ được** câu tiếp theo nhưng không gửi được, vì nút đang là Dừng.
+- Trong lúc run chạy, người dùng **vẫn gõ được** câu tiếp theo nhưng không gửi được, vì nút đang là Dừng. Trong lúc POST đang chờ server, lần bấm Gửi thứ hai bị bỏ qua và giữ nguyên chữ trong ô nhập.
+- "Gửi lại" và chip gợi ý không xóa, cũng không ghi đè, nội dung người dùng đang gõ.
 - Gửi: xóa ô nhập, đưa tin nhắn user lên danh sách ngay (optimistic, hiện mờ cho tới khi server trả `user_message`) và tạo `client_turn_id` mới.
 - Dừng:
   - Khi server trả `cancelled`, dưới tin nhắn user hiện dòng `Đã dừng · Gửi lại` (12px, muted; "Gửi lại" màu primary, chạm được 44px).
@@ -292,7 +298,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
   - Mất mạng thì thử lại với backoff 1 s → 2 s → 4 s (tối đa 4 s). Trong lúc đó dòng trạng thái hiện `Mất kết nối, đang thử lại…`.
   - Hạn chót 3 phút: quá hạn thì báo lỗi `interrupted` và cho phép "Gửi lại".
 - Khi mở màn hình, gọi `GET /companion`: có `active_run` thì hiện khối đang nghĩ và tiếp tục polling.
-- Danh sách tin nhắn: `FlatList` `inverted`, tải thêm tin cũ qua `GET /companion/messages` khi cuộn lên. Tự cuộn xuống cuối chỉ khi người dùng đang ở gần cuối (≤ 90px), giữ đúng hành vi của màn hỏi đáp hiện có.
+- Danh sách tin nhắn: `FlatList` `inverted`, tải thêm tin cũ qua `GET /companion/messages` khi cuộn lên. Lỗi tải trang cũ hiện dòng "Không tải được tin nhắn cũ hơn." kèm nút "Thử lại" ở đầu transcript. Tự cuộn xuống cuối chỉ khi người dùng đang ở gần cuối (≤ 90px), giữ đúng hành vi của màn hỏi đáp hiện có.
 - Các trạng thái theo `apps/mobile/AGENTS.md`:
 
   | Trạng thái | Hiển thị |

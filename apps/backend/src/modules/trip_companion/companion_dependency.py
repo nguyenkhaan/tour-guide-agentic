@@ -24,6 +24,7 @@ from src.agentic.workflows.trip_companion.contract import COMPANION_TOOL_NAMES, 
 from src.agentic.workflows.trip_companion.graph import TripCompanionGraph
 from src.core.qdrant import get_qdrant_client
 from src.core.setting import get_settings
+from src.modules.trip_companion.companion_runs import blocking_runner
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_embedding import GeminiEmbedder
 
@@ -84,6 +85,7 @@ async def companion_graph(
                     client,
                     collection_name=settings.qdrant_collection_name,
                     collection_version=settings.qdrant_collection_version,
+                    run_blocking=blocking_runner(runtime.context.user_id),
                 )
             )
         tools: dict[CompanionToolName, Any] = {}

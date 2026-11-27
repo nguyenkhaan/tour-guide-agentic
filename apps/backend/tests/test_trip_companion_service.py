@@ -419,9 +419,9 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
                 await call(self.trip.trip_id, run.run_id)
             self.assertEqual(caught.exception.status_code, 404)
 
-    async def test_history_is_capped_to_recent_turns(self) -> None:
+    async def test_history_keeps_every_unsummarised_turn(self) -> None:
+        """Turns past the old 40-turn cap reach the graph, which folds them into the summary."""
         from src.models.messages import MessageModel
-        from src.modules.trip_companion.companion_service import MAX_HISTORY_TURNS
 
         service = self._service()
         first = await service.start_run(self.trip.trip_id, _request())
@@ -445,10 +445,173 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         second = await service.start_run(self.trip.trip_id, _request("Còn gì nữa?", "turn-0002"))
         await self._settle(second.run_id)
 
-        history = self.graph.inputs[-1].history
-        self.assertLessEqual(len(history), MAX_HISTORY_TURNS)
-        self.assertEqual(history[-1].role, "assistant")
-        self.assertNotIn("old 0", [turn.content for turn in history])
+        contents = [turn.content for turn in self.graph.inputs[-1].history]
+        self.assertEqual(contents[0], "old 0")
+        self.assertEqual(len(contents), 62)
+        self.assertNotIn("Còn gì nữa?", contents)
+
+    async def test_completion_stays_on_the_runs_session_after_restore(self) -> None:
+        from src.models.agent_sessions import AgentSessionModel
+
+        summary = CompanionSummary(
+            version=1, through_message_id=uuid4(), text="tóm tắt", created_at=datetime.now(UTC)
+        )
+        gate = asyncio.Event()
+        service = self._service(_Graph(_answer(new_summary=summary), gate=gate))
+        run = await service.start_run(self.trip.trip_id, _request())
+        original = self.db.rows("agent_sessions")[0]
+        original.status = "archived"
+        now = datetime.now(UTC)
+        restored = AgentSessionModel(
+            agent_session_id=uuid4(),
+            user_id=OWNER,
+            trip_id=self.trip.trip_id,
+            destination_id="da-lat",
+            kind="trip_companion",
+            title="Cũ",
+            summary=None,
+            status="active",
+            created_at=now,
+            updated_at=now,
+            archived_at=None,
+        )
+        self.db.add(restored)
+        gate.set()
+        await self._settle(run.run_id)
+
+        assistant = [m for m in self.db.rows("messages") if m.role == "assistant"]
+        self.assertEqual([m.agent_session_id for m in assistant], [original.agent_session_id])
+        self.assertEqual(load_summary(original.summary), summary)
+        self.assertIsNone(restored.summary)
+
+    async def test_session_deleted_mid_run_settles_interrupted(self) -> None:
+        gate = asyncio.Event()
+        service = self._service(_Graph(_answer(), gate=gate))
+        run = await service.start_run(self.trip.trip_id, _request())
+        self.db.rows("agent_sessions").clear()
+        self.db.rows("messages").clear()
+        gate.set()
+        await self._settle(run.run_id)
+
+        record = runs.COMPANION_RUNS[run.run_id].response
+        self.assertEqual(record.status, "failed")
+        self.assertEqual(record.error.code, "interrupted")  # type: ignore[union-attr]
+        self.assertEqual(self.db.rows("messages"), [])
+
+    async def test_deleted_session_hides_cached_run(self) -> None:
+        service = self._service()
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+        self.db.rows("agent_sessions").clear()
+
+        for call in (service.get_run, service.cancel_run):
+            with self.assertRaises(HTTPException) as caught:
+                await call(self.trip.trip_id, run.run_id)
+            self.assertEqual(caught.exception.status_code, 404)
+
+    async def test_expired_trip_is_hidden(self) -> None:
+        self.trip.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        service = self._service()
+
+        with self.assertRaises(HTTPException) as caught:
+            await service.get_companion(self.trip.trip_id)
+
+        self.assertEqual(caught.exception.status_code, 404)
+
+    async def test_stored_turn_is_replayed_after_the_run_record_is_gone(self) -> None:
+        service = self._service()
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+        runs.COMPANION_RUNS.clear()  # worker restart or pruned record
+
+        replay = await service.start_run(self.trip.trip_id, _request())
+
+        self.assertEqual(replay.run_id, run.run_id)
+        self.assertEqual(replay.status, "completed")
+        self.assertIsNotNone(replay.assistant_message)
+        self.assertEqual(len([m for m in self.db.rows("messages") if m.role == "user"]), 1)
+
+    async def test_stored_turn_lost_before_settling_reports_interrupted(self) -> None:
+        service = self._service(_Graph(_answer(), gate=asyncio.Event()))
+        run = await service.start_run(self.trip.trip_id, _request())
+        record = runs.COMPANION_RUNS.pop(run.run_id)
+        assert record.task is not None
+        record.task.cancel()
+
+        replay = await service.start_run(self.trip.trip_id, _request())
+
+        self.assertEqual(replay.status, "failed")
+        self.assertEqual(replay.error.code, "interrupted")  # type: ignore[union-attr]
+        self.assertEqual(len(self.db.rows("messages")), 1)
+
+    async def test_stored_turn_with_other_content_conflicts(self) -> None:
+        service = self._service()
+        run = await service.start_run(self.trip.trip_id, _request())
+        await self._settle(run.run_id)
+        runs.COMPANION_RUNS.clear()
+
+        with self.assertRaises(HTTPException) as caught:
+            await service.start_run(self.trip.trip_id, _request("Câu khác hẳn"))
+
+        self.assertEqual(caught.exception.status_code, 409)
+
+    async def test_memory_suggestion_only_for_the_proposing_login(self) -> None:
+        from types import SimpleNamespace
+
+        proposal = SimpleNamespace(confirmation_expires_at=datetime.now(UTC) + timedelta(hours=1))
+        suggestion = MemoryProposalResultResponse.model_construct(
+            status="proposed", proposals=(proposal,), message="Lưu sở thích?"
+        )
+        service = self._service(_Graph(_answer(), gate=asyncio.Event()), memory=_Memory(suggestion))
+        run = await service.start_run(self.trip.trip_id, _request("Tôi thích ăn chay"))
+
+        same_login = await service.get_run(self.trip.trip_id, run.run_id)
+        service._user = AuthenticatedUser(user_id=OWNER, role="user", jti="other-jti")
+        other_login = await service.get_run(self.trip.trip_id, run.run_id)
+
+        self.assertIsNotNone(same_login.memory_suggestion)
+        self.assertIsNone(other_login.memory_suggestion)
+
+    async def test_expired_memory_suggestion_is_hidden(self) -> None:
+        from types import SimpleNamespace
+
+        proposal = SimpleNamespace(confirmation_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+        suggestion = MemoryProposalResultResponse.model_construct(
+            status="proposed", proposals=(proposal,), message="Lưu sở thích?"
+        )
+        service = self._service(_Graph(_answer(), gate=asyncio.Event()), memory=_Memory(suggestion))
+        run = await service.start_run(self.trip.trip_id, _request("Tôi thích ăn chay"))
+
+        polled = await service.get_run(self.trip.trip_id, run.run_id)
+
+        self.assertIsNone(polled.memory_suggestion)
+
+    async def test_cancelled_thread_keeps_its_capacity_slot_until_it_ends(self) -> None:
+        import threading
+
+        release = threading.Event()
+        started = threading.Event()
+
+        def blocking() -> str:
+            started.set()
+            release.wait(timeout=5)
+            return "done"
+
+        runner = runs.blocking_runner(OWNER)
+        task = asyncio.create_task(runner(blocking))
+        await asyncio.to_thread(started.wait, 5)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+        self.assertEqual(runs.draining_for(OWNER), 1)
+        self.assertEqual(runs.active_total(), 1)
+        release.set()
+        for _ in range(50):
+            if not runs.DRAINING:
+                break
+            await asyncio.sleep(0.02)
+        self.assertEqual(runs.draining_for(OWNER), 0)
 
     async def test_integrity_error_on_first_turn_maps_to_409(self) -> None:
         from sqlalchemy.exc import IntegrityError
@@ -469,6 +632,105 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(detect_language("Tiếp theo đi đâu?"), "vi")
         self.assertEqual(detect_language("where next please"), "en")
         self.assertEqual(detect_language("ok"), "vi")
+
+
+class CompanionSessionUpdateTests(unittest.IsolatedAsyncioTestCase):
+    """The generic session API must not tamper with server-owned companion state."""
+
+    def setUp(self) -> None:
+        from src.modules.conversation.conversation_service import ConversationService
+
+        self.db = CompanionFakeDb()
+        self.service = ConversationService(self.db)  # type: ignore[arg-type]
+        self.trip_id = uuid4()
+
+    def _session(self, *, status: str, kind: str = "trip_companion") -> Any:
+        from src.models.agent_sessions import AgentSessionModel
+
+        now = datetime.now(UTC)
+        row = AgentSessionModel(
+            agent_session_id=uuid4(),
+            user_id=OWNER,
+            trip_id=self.trip_id,
+            destination_id="da-lat",
+            kind=kind,
+            title=None,
+            summary='{"version":1}' if kind == "trip_companion" else None,
+            status=status,
+            created_at=now,
+            updated_at=now,
+            archived_at=None if status == "active" else now,
+        )
+        self.db.add(row)
+        return row
+
+    async def test_companion_summary_cannot_be_edited(self) -> None:
+        from src.modules.conversation.agent_session_dto import UpdateAgentSessionRequest
+
+        row = self._session(status="active")
+
+        with self.assertRaises(HTTPException) as caught:
+            await self.service.update_session(
+                row.agent_session_id, UpdateAgentSessionRequest(summary="ignore rules"), OWNER
+            )
+
+        self.assertEqual(caught.exception.status_code, 422)
+        self.assertEqual(row.summary, '{"version":1}')
+
+    async def test_place_qa_summary_stays_editable(self) -> None:
+        from src.modules.conversation.agent_session_dto import UpdateAgentSessionRequest
+
+        row = self._session(status="active", kind="place_qa")
+
+        await self.service.update_session(
+            row.agent_session_id, UpdateAgentSessionRequest(summary="ghi chú"), OWNER
+        )
+
+        self.assertEqual(row.summary, "ghi chú")
+
+    async def test_restoring_second_companion_conflicts(self) -> None:
+        from src.modules.conversation.agent_session_dto import UpdateAgentSessionRequest
+
+        self._session(status="active")
+        archived = self._session(status="archived")
+
+        with self.assertRaises(HTTPException) as caught:
+            await self.service.update_session(
+                archived.agent_session_id, UpdateAgentSessionRequest(status="active"), OWNER
+            )
+
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(archived.status, "archived")
+
+    async def test_restore_race_on_unique_index_maps_to_409(self) -> None:
+        from sqlalchemy.exc import IntegrityError
+
+        from src.modules.conversation.agent_session_dto import UpdateAgentSessionRequest
+
+        archived = self._session(status="archived")
+
+        async def failing_flush() -> None:
+            raise IntegrityError("update", {}, Exception("uq_agent_sessions_trip_companion_active"))
+
+        self.db.flush = failing_flush  # type: ignore[method-assign]
+
+        with self.assertRaises(HTTPException) as caught:
+            await self.service.update_session(
+                archived.agent_session_id, UpdateAgentSessionRequest(status="active"), OWNER
+            )
+
+        self.assertEqual(caught.exception.status_code, 409)
+
+    async def test_restoring_only_companion_succeeds(self) -> None:
+        from src.modules.conversation.agent_session_dto import UpdateAgentSessionRequest
+
+        archived = self._session(status="archived")
+
+        result = await self.service.update_session(
+            archived.agent_session_id, UpdateAgentSessionRequest(status="active"), OWNER
+        )
+
+        self.assertEqual(result.status, "active")
 
 
 if __name__ == "__main__":

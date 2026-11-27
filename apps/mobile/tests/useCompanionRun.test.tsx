@@ -203,3 +203,55 @@ it("ignores a second start while the first POST is in flight", async () => {
   expect(startCompanionRun).toHaveBeenCalledTimes(1);
   expect(hook.result.current.phase).toBe("running");
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+it("a late poll failure of an old run does not stop the new run", async () => {
+  const stale = deferred<CompanionRun>();
+  const getCompanionRun = jest.fn()
+    .mockImplementationOnce(() => stale.promise)
+    .mockResolvedValue(run("running", "r2"));
+  const { api, onError, hook } = setup({
+    getCompanionRun,
+    startCompanionRun: jest.fn().mockResolvedValueOnce(run()).mockResolvedValueOnce(run("running", "r2")),
+    cancelCompanionRun: jest.fn().mockResolvedValue(run("cancelled"))
+  });
+
+  await act(async () => hook.result.current.start("Câu 1", "auto"));
+  await advance(600); // r1 poll is now in flight
+  await act(async () => hook.result.current.cancel());
+  await act(async () => hook.result.current.start("Câu 2", "auto"));
+  await act(async () => stale.reject(new ApiClientError("server", "gone", 404)));
+
+  expect(onError).not.toHaveBeenCalled();
+  expect(hook.result.current.phase).toBe("running");
+  await advance(600);
+  expect(api.getCompanionRun).toHaveBeenLastCalledWith("t1", "r2");
+});
+
+it("a late Stop answer for a settled run does not end the next run", async () => {
+  const poll = deferred<CompanionRun>();
+  const stop = deferred<CompanionRun>();
+  const { onSettled, hook } = setup({
+    getCompanionRun: jest.fn().mockImplementationOnce(() => poll.promise).mockResolvedValue(run("running", "r2")),
+    startCompanionRun: jest.fn().mockResolvedValueOnce(run()).mockResolvedValueOnce(run("running", "r2")),
+    cancelCompanionRun: jest.fn().mockImplementation(() => stop.promise)
+  });
+
+  await act(async () => hook.result.current.start("Câu 1", "auto"));
+  await advance(600); // r1 poll in flight
+  let stopping!: Promise<void>;
+  act(() => { stopping = hook.result.current.cancel(); });
+  await act(async () => poll.resolve(run("completed")));
+  await act(async () => hook.result.current.start("Câu 2", "auto"));
+  await act(async () => { stop.resolve(run("cancelled")); await stopping; });
+
+  expect(onSettled).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.run?.run_id).toBe("r2");
+  expect(hook.result.current.phase).toBe("running");
+});

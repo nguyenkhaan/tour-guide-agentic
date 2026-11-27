@@ -11,7 +11,7 @@ export const styles = StyleSheet.create({
   answer: { color: tokens.color.text, fontSize: 15, lineHeight: 22 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontSize: 12, lineHeight: 16, color: tokens.color.mutedStrong },
+  metaText: { fontSize: 12, lineHeight: 16, color: tokens.color.muted },
   resend: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   link: { fontSize: 12, fontWeight: "700", color: tokens.color.primary },
   sourceButton: { minHeight: 32, justifyContent: "center", alignSelf: "flex-start" },

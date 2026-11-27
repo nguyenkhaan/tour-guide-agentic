@@ -98,7 +98,8 @@ export function useCompanionRun(options: {
       setPhase(stopping.current ? "stopping" : "running");
       schedule(POLL_MS);
     } catch (error) {
-      if (!mounted.current) return;
+      // A late failure of an older run must not stop polling of the current one.
+      if (!mounted.current || active.current?.run_id !== current.run_id) return;
       const failure = asApiClientError(error);
       if (failure.status === 404) {
         fail("interrupted");
@@ -156,8 +157,11 @@ export function useCompanionRun(options: {
     stopping.current = true;
     setPhase("stopping");
     clear();
+    // The run may settle through polling (and a new turn start) before Stop answers.
+    const stillCurrent = () => mounted.current && active.current?.run_id === current.run_id;
     try {
       const result = await api.cancelCompanionRun(tripId, current.run_id);
+      if (!stillCurrent()) return;
       if (result.status === "running") {
         stopping.current = false;
         setPhase("running");
@@ -166,8 +170,8 @@ export function useCompanionRun(options: {
       }
       finish(result);
     } catch (error) {
+      if (!stillCurrent()) return;
       stopping.current = false;
-      if (!mounted.current) return;
       setPhase("running");
       schedule(POLL_MS);
       callbacks.current.onError(asApiClientError(error).kind);

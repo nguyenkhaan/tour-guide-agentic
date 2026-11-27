@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Archive, ArchiveRestore, Clock, Inbox, MapPin, MessageCirclePlus, MessagesSquare, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type { AgentSession } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
@@ -23,6 +23,14 @@ import { demoSessions, isDemoId } from "../conversation.demo";
 import { styles } from "./AgentSessionsScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AgentSessions">;
+
+function restoreErrorCopy(session: AgentSession, error: ApiClientError, action: "archive" | "restore"): string {
+  // A trip keeps one active companion conversation; restoring a second one is refused (409).
+  if (action === "restore" && session.kind === "trip_companion" && error.kind === "conflict") {
+    return "Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình. Hãy lưu trữ cuộc đó trước khi khôi phục.";
+  }
+  return actionErrorCopy(error, action);
+}
 type Filter = "active" | "archived";
 type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind;
 
@@ -88,7 +96,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       setSessions((current) => removeFromView ? current.filter((x) => x.agent_session_id !== item.agent_session_id) : current.map((x) => x.agent_session_id === item.agent_session_id ? item : x));
       setUndo(status === "archived" ? item : null);
     } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), status === "archived" ? "archive" : "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), status === "archived" ? "archive" : "restore"));
     }
   };
 
@@ -101,7 +109,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       const item = await api.updateAgentSession(session.agent_session_id, { status: "active" });
       setSessions((current) => [item, ...current]);
     } catch (error) {
-      setActionError(actionErrorCopy(asApiClientError(error), "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), "restore"));
     }
   };
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import type { CompanionStep, Message } from "../src/api/client/tourGuideApi";
 import { CompanionComposer } from "../src/features/trip_companion/components/CompanionComposer";
@@ -52,12 +52,17 @@ describe("ThinkingSteps", () => {
     expect(screen.getAllByTestId("thinking-step")).toHaveLength(2);
   });
 
-  it("uses small muted text for status lines", () => {
+  it("uses small muted text that still meets WCAG AA contrast", () => {
     render(<ThinkingSteps steps={steps.slice(0, 2)} running language="vi" />);
 
-    const style = Object.assign({}, ...[screen.getByText("Đang nén ngữ cảnh…").props.style].flat(3));
-    expect(style.fontSize).toBe(12);
-    expect(style.color).toBe("#8A91A8");
+    const lines = screen.getAllByTestId("thinking-step");
+    const textStyle = (index: number) => Object.assign({}, ...[within(lines[index]).getByText(/…$/).props.style].flat(3));
+    expect(textStyle(0).fontSize).toBe(12);
+    // muted (#687087, 4.9:1) for finished steps, mutedDark (#475569) for the current one;
+    // no opacity fade, which would push 12px text below 4.5:1.
+    expect(textStyle(0).color).toBe("#687087");
+    expect(textStyle(1).color).toBe("#475569");
+    lines.forEach((line) => expect(Object.assign({}, ...[line.props.style].flat(3)).opacity).toBeUndefined());
   });
 
   it("announces only the current step", () => {

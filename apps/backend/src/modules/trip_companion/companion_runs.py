@@ -5,7 +5,11 @@ interrupted instead of re-posting.
 """
 
 import asyncio
+import contextvars
+import functools
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any, TypeVar
 from uuid import UUID
 
 from src.modules.trip_companion.companion_dto import CompanionRunResponse
@@ -30,6 +34,8 @@ class CompanionRun:
     task: asyncio.Task[None] | None = None
     # Set once the answer is being written: Stop then waits instead of cancelling mid-commit.
     persisting: bool = False
+    # Login session that received the memory suggestion; other logins never see it.
+    proposer_jti: str | None = None
 
 
 COMPANION_RUNS: dict[UUID, CompanionRun] = {}
@@ -62,7 +68,41 @@ def active_for(owner: str) -> list[CompanionRun]:
 
 def active_total() -> int:
     running = sum(record.response.status == "running" for record in COMPANION_RUNS.values())
-    return running + len(RESERVED)
+    return running + len(RESERVED) + len(DRAINING)
+
+
+def draining_for(owner: str) -> int:
+    return sum(item == owner for item in DRAINING.values())
+
+
+_T = TypeVar("_T")
+# Worker threads still running after their run was cancelled, by owner. A thread cannot be
+# interrupted, so its capacity slot is only released once it actually finishes.
+DRAINING: dict["asyncio.Future[Any]", str] = {}
+
+
+def _forget(future: "asyncio.Future[Any]") -> None:
+    DRAINING.pop(future, None)
+    if not future.cancelled():
+        future.exception()  # consume it; the cancelled run no longer reports anything
+
+
+def blocking_runner(owner: str) -> Callable[..., Any]:
+    """`asyncio.to_thread` that keeps a cancelled call's thread counted against capacity."""
+
+    async def run(func: Callable[..., _T], /, *args: Any) -> _T:
+        loop = asyncio.get_running_loop()
+        call = functools.partial(contextvars.copy_context().run, func, *args)
+        future = loop.run_in_executor(None, call)
+        try:
+            return await asyncio.shield(future)
+        except asyncio.CancelledError:
+            if not future.done():
+                DRAINING[future] = owner
+                future.add_done_callback(_forget)
+            raise
+
+    return run
 
 
 def reserved_for(owner: str) -> int:

@@ -22,7 +22,9 @@ export const styles = StyleSheet.create({
     gap: tokens.spacing.xs
   },
   noticeText: { color: tokens.color.danger, fontSize: 13, lineHeight: 18 },
+  olderError: { alignItems: "center", gap: tokens.spacing.xs, paddingVertical: tokens.spacing.sm },
+  olderErrorText: { color: tokens.color.muted, fontSize: 13, lineHeight: 18 },
   hint: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: tokens.spacing.md, minHeight: 32 },
-  hintText: { fontSize: 12, color: tokens.color.mutedStrong },
+  hintText: { fontSize: 12, color: tokens.color.muted },
   hintLink: { fontSize: 12, fontWeight: "700", color: tokens.color.primary }
 });

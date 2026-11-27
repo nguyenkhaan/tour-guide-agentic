@@ -75,8 +75,10 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [subtitle, setSubtitle] = useState<string | undefined>();
   const list = useRef<FlatList<Message>>(null);
   const nearBottom = useRef(true);
-  const sending = useRef<string | null>(null);
+  // The question being posted; `fromDraft` says whether a failure may put it back in the composer.
+  const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
   const loadingMore = useRef(false);
+  const [olderFailed, setOlderFailed] = useState(false);
 
   const applyCompanion = useCallback((data: TripCompanion) => {
     setMessages(upsert([], data.messages.items ?? []));
@@ -106,15 +108,15 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   }, [api, applyCompanion, resume, tripId]);
 
   function handleError(kind: CompanionRunError) {
-    const typed = sending.current;
-    if (typed !== null) {
+    const turn = sending.current;
+    if (turn !== null) {
       setPending(null);
+      // A resend or suggestion never overwrites what the user is typing now.
+      if (turn.fromDraft) setDraft((current) => current || turn.text);
       if (kind === "conflict") {
-        setDraft(typed);
         void reload().catch(() => setNotice({ text: errorCopy("unavailable") }));
         return;
       }
-      setDraft(typed);
     } else if (kind === "interrupted") {
       void reload().catch(() => undefined);
     }
@@ -160,15 +162,18 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  const send = async (text = draft.trim()) => {
-    if (!text || phase !== "idle") return;
+  const send = async (explicit?: string) => {
+    const fromDraft = explicit === undefined;
+    const text = (explicit ?? draft).trim();
+    // `phase` stays idle while the POST is in flight; `sending` blocks a second tap until then.
+    if (!text || phase !== "idle" || sending.current !== null) return;
     const now = new Date().toISOString();
     setNotice(null);
     setMemoryHint(false);
-    setDraft("");
+    if (fromDraft) setDraft("");
     setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
     nearBottom.current = true;
-    sending.current = text;
+    sending.current = { text, fromDraft };
     try {
       await start(text, "auto");
     } finally {
@@ -189,12 +194,14 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const loadOlder = async () => {
     if (!nextCursor || loadingMore.current || !api.listCompanionMessages) return;
     loadingMore.current = true;
+    setOlderFailed(false);
     try {
       const page = await api.listCompanionMessages(tripId, { cursor: nextCursor });
       setMessages((current) => upsert(current, page.items ?? []));
       setNextCursor(page.has_more ? page.next_cursor ?? null : null);
     } catch {
-      // Older history stays available on the next scroll; the live turn is unaffected.
+      // The live turn is unaffected; show a retry at the top of the transcript.
+      setOlderFailed(true);
     } finally {
       loadingMore.current = false;
     }
@@ -244,6 +251,10 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       keyExtractor={(item) => item.message_id}
       keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       keyboardShouldPersistTaps="handled"
+      ListFooterComponent={olderFailed ? <View accessibilityRole="alert" style={styles.olderError}>
+        <Text style={styles.olderErrorText}>Không tải được tin nhắn cũ hơn.</Text>
+        <AppButton fullWidth={false} label="Thử lại" onPress={() => void loadOlder()} variant="outline" />
+      </View> : undefined}
       ListHeaderComponent={thinking}
       onEndReached={() => void loadOlder()}
       onEndReachedThreshold={0.3}

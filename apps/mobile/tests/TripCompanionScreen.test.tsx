@@ -270,3 +270,55 @@ it("an unanswered newest turn without an active run offers resend", async () => 
 
   expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Câu bị gián đoạn" }));
 });
+
+it("a second send while the first POST is in flight keeps the second question in the composer", async () => {
+  let resolveStart!: (value: CompanionRun) => void;
+  const api = makeApi({
+    startCompanionRun: jest.fn().mockImplementation(() => new Promise<CompanionRun>((resolve) => { resolveStart = resolve; }))
+  });
+  show(api);
+
+  await send("Câu 1");
+  fireEvent.changeText(screen.getByLabelText("Hỏi trợ lý về chuyến đi"), "Câu 2");
+  fireEvent.press(screen.getByTestId("companion-send"));
+
+  expect(api.startCompanionRun).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Câu 2");
+  await act(async () => resolveStart(companionRun("running")));
+});
+
+it("resending an old question keeps the draft being typed", async () => {
+  const cancelled = companionRun("cancelled", { user_message: msg("u1", "user", "Tiếp theo tôi đi đâu?", { run_status: "cancelled" }) });
+  show(makeApi({
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("running")),
+    cancelCompanionRun: jest.fn().mockResolvedValue(cancelled)
+  }));
+
+  await send("Tiếp theo tôi đi đâu?");
+  await screen.findByTestId("companion-stop");
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Dừng trả lời" })); });
+  await screen.findByText("Đã dừng");
+  fireEvent.changeText(screen.getByLabelText("Hỏi trợ lý về chuyến đi"), "Câu đang gõ");
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Gửi lại" })); });
+
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Câu đang gõ");
+});
+
+it("failing to load older messages shows a retry", async () => {
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({
+      ...empty,
+      session: { agent_session_id: "s1", kind: "trip_companion", status: "active", created_at: NOW, updated_at: NOW },
+      messages: { items: [msg("u0", "user", "Câu cũ")], has_more: true, next_cursor: "c1" }
+    }),
+    listCompanionMessages: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "offline"))
+  });
+  show(api);
+
+  await screen.findByText("Câu cũ");
+  await act(async () => { fireEvent(screen.getByTestId("companion-transcript"), "onEndReached"); });
+
+  expect(await screen.findByText("Không tải được tin nhắn cũ hơn.")).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Thử lại" })); });
+  expect(api.listCompanionMessages).toHaveBeenCalledTimes(2);
+});

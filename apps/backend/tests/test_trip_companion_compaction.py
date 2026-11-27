@@ -1,10 +1,12 @@
 """D-27/D-13: conversation compaction for the trip companion."""
 
+import json
 import unittest
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from src.agentic.workflows.trip_companion.compaction import (
+    MAX_UNSUMMARISED_TURNS,
     CompanionSummary,
     CompanionTurn,
     dump_summary,
@@ -65,6 +67,27 @@ class CompanionCompactionTests(unittest.IsolatedAsyncioTestCase):
         assert outcome.summary is not None
         self.assertEqual(outcome.summary.through_message_id, turns[3].message_id)
         self.assertEqual(outcome.summary.text, "Đã bàn về ngày 2.")
+
+    async def test_too_many_turns_compact_even_under_the_token_budget(self) -> None:
+        model = ScriptedModel([{"parsed": {"text": "Đã bàn nhiều."}, "parsing_error": None}])
+        turns = _turns(MAX_UNSUMMARISED_TURNS + 2)
+
+        outcome = await maybe_compact(
+            FakeRuntime(model),  # type: ignore[arg-type]
+            budget(1000),
+            FixedCounter(10),
+            summary=None,
+            history=turns,
+            new_input="hello",
+            on_stage=StageLog(),
+        )
+
+        self.assertTrue(outcome.compacted)
+        self.assertEqual(outcome.history, tuple(turns[-6:]))
+        folded = json.loads(model.calls[0][1].content)["turns"]
+        self.assertEqual(folded[0]["content"], "turn 0")
+        assert outcome.summary is not None
+        self.assertEqual(outcome.summary.through_message_id, turns[-7].message_id)
 
     async def test_short_history_never_compacts(self) -> None:
         model = ScriptedModel()

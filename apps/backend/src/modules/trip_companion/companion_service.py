@@ -70,8 +70,8 @@ from src.services.destination_registry import DestinationRegistry
 logger = logging.getLogger(__name__)
 
 COMPANION_TITLE = "Trợ lý hành trình"
-# Turns after the compaction watermark sent to the agent; compaction folds anything older.
-MAX_HISTORY_TURNS = 40
+# Recent user turns searched for a client_turn_id once the in-memory run record is gone.
+STORED_TURN_LOOKBACK = 20
 RUN_TIMEOUT_SECONDS = 150.0
 _VI_CHARS = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
@@ -148,7 +148,7 @@ class TripCompanionService:
         messages = await self._page(session.agent_session_id, None, limit)
         active = next(
             (
-                record.response
+                self._view(record)
                 for record in runs.active_for(self._user.user_id)
                 if record.trip_id == trip_id and record.session_id == session.agent_session_id
             ),
@@ -172,7 +172,8 @@ class TripCompanionService:
     async def get_run(self, trip_id: UUID, run_id: UUID) -> CompanionRunResponse:
         record = self._owned_run(trip_id, run_id)
         await self._owned_trip(trip_id)  # a deleted or foreign trip hides its runs
-        return record.response
+        await self._require_run_session(record)
+        return self._view(record)
 
     # ---- writes ------------------------------------------------------------------------
 
@@ -185,16 +186,34 @@ class TripCompanionService:
             f"{trip_id}|{body.language}|{body.content}".encode()
         ).hexdigest()
         previous = runs.find_turn(owner, trip_id, body.client_turn_id)
+        if previous is not None and await self._run_session(self.db, previous) is None:
+            # Its conversation was deleted: the cached turn no longer exists anywhere.
+            runs.COMPANION_RUNS.pop(previous.response.run_id, None)
+            previous = None
         if previous is not None:
             if previous.fingerprint != fingerprint:
                 raise HTTPException(409, "Turn identifier already used for another message")
-            return previous.response
-        active = runs.active_for(owner)
+            return self._view(previous)
         key = (owner, trip_id)
+        if runs.RESERVED.get(key) == body.client_turn_id:
+            raise HTTPException(409, "A reply is already running in this conversation")
+        # Restarted worker or pruned record: the stored user message is the idempotency key.
+        stored = await self._stored_turn(trip_id, destination_id, body)
+        if stored is not None:
+            # The same turn may have been registered, or still be starting, during that await.
+            live = runs.find_turn(owner, trip_id, body.client_turn_id)
+            if live is not None:
+                return self._view(live)
+            if runs.RESERVED.get(key) == body.client_turn_id:
+                raise HTTPException(409, "A reply is already running in this conversation")
+            return stored
+        # No await from here to the reservation below: the checks and the reservation are atomic.
+        active = runs.active_for(owner)
         if key in runs.RESERVED or any(record.trip_id == trip_id for record in active):
             raise HTTPException(409, "A reply is already running in this conversation")
         if (
-            len(active) + runs.reserved_for(owner) >= runs.MAX_ACTIVE_RUNS_PER_USER
+            len(active) + runs.reserved_for(owner) + runs.draining_for(owner)
+            >= runs.MAX_ACTIVE_RUNS_PER_USER
             or runs.active_total() >= runs.MAX_ACTIVE_RUNS_TOTAL
         ):
             raise HTTPException(503, "Trip companion capacity is temporarily unavailable")
@@ -248,7 +267,10 @@ class TripCompanionService:
                 role="user",
                 content=safe_text,
                 citations_json=[],
-                metadata_json={"redacted": True} if safe_text != body.content else {},
+                metadata_json={
+                    "client_turn_id": body.client_turn_id,
+                    **({"redacted": True} if safe_text != body.content else {}),
+                },
                 run_id=str(run_id),
                 created_at=now,
             )
@@ -283,6 +305,7 @@ class TripCompanionService:
             fingerprint=fingerprint,
             response=response,
             touched=monotonic(),
+            proposer_jti=self._user.jti,
         )
         runs.COMPANION_RUNS[run_id] = record
         language = body.language if body.language != "auto" else detect_language(safe_text)
@@ -292,20 +315,21 @@ class TripCompanionService:
     async def cancel_run(self, trip_id: UUID, run_id: UUID) -> CompanionRunResponse:
         record = self._owned_run(trip_id, run_id)
         await self._owned_trip(trip_id)
+        await self._require_run_session(record)
         if record.response.status != "running":
-            return record.response
+            return self._view(record)
         if record.persisting and record.task is not None and not record.task.done():
             # The answer is being committed; cancelling now could store it next to "stopped".
             await asyncio.wait({record.task}, timeout=5)
-            return record.response
+            return self._view(record)
         if record.task is not None and not record.task.done():
             record.task.cancel()
             await asyncio.wait({record.task}, timeout=3)
         if record.response.status != "running":
-            return record.response
+            return self._view(record)
         await self._mark_user_message(self.db, record, "cancelled")
         self._settle(record, status="cancelled")
-        return record.response
+        return self._view(record)
 
     # ---- background run ----------------------------------------------------------------
 
@@ -409,7 +433,7 @@ class TripCompanionService:
         companion_context = build_companion_context(
             trip, now_local=datetime.now(ZoneInfo(timezone)), alerts=alerts, poi_names=poi_names
         )
-        session = await self._find_session(db, record.trip_id, record.destination_id)
+        session = await self._run_session(db, record)
         summary = load_summary(session.summary if session else None)
         history = await self._history(db, record, summary.through_message_id if summary else None)
         await db.rollback()
@@ -440,7 +464,15 @@ class TripCompanionService:
         assistant_row: MessageModel | None = None
         record.persisting = True
         try:
-            session = await self._find_session(db, record.trip_id, record.destination_id, lock=True)
+            # The run's own session, not "the active one": an archive/restore during the run
+            # must not split the answer and the summary across two conversations.
+            session = await self._run_session(db, record, lock=True)
+            if session is None:
+                # Deleted mid-run: its messages are gone, so there is nothing to attach to.
+                await db.rollback()
+                await self._flush_trace(record, events)
+                self._settle(record, status="failed", error=("interrupted", False))
+                return
             if output.status == "completed" and output.answer:
                 assistant_row = MessageModel(
                     message_id=uuid4(),
@@ -462,10 +494,9 @@ class TripCompanionService:
                 db.add(assistant_row)
             else:
                 await self._set_user_metadata(db, record, "failed")
-            if session is not None:
-                if output.new_summary is not None:
-                    session.summary = dump_summary(output.new_summary)
-                session.updated_at = datetime.now(UTC)
+            if output.new_summary is not None:
+                session.summary = dump_summary(output.new_summary)
+            session.updated_at = datetime.now(UTC)
             sink = self._trace_sink_factory(db, record.owner)
             for event in events:
                 await sink(event)
@@ -490,6 +521,9 @@ class TripCompanionService:
 
     async def _owned_trip(self, trip_id: UUID) -> TripStateModel:
         trip = await self._conversation._get_owned_trip(trip_id, self._user.user_id)
+        if trip.expires_at is not None and trip.expires_at <= datetime.now(UTC):
+            # Past retention the trip is gone for every API, the companion included.
+            raise HTTPException(404, "Trip not found")
         if trip.destination_id is None:
             raise HTTPException(409, "Trip has no destination")
         return trip
@@ -517,6 +551,116 @@ class TripCompanionService:
             AgentSessionModel.destination_id == destination_id,
             AgentSessionModel.kind == "trip_companion",
             AgentSessionModel.status == "active",
+        )
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await db.execute(stmt)).scalar_one_or_none()
+
+    def _view(self, record: runs.CompanionRun) -> CompanionRunResponse:
+        """The cached response, minus a memory suggestion the caller can no longer act on.
+
+        Proposals are bound to the login session (jti) that created them and expire; a later
+        poll or idempotent replay from another login must not offer a dead proposal.
+        """
+        response = record.response
+        suggestion = response.memory_suggestion
+        if suggestion is None or suggestion.status != "proposed":
+            return response
+        now = datetime.now(UTC)
+        if record.proposer_jti != self._user.jti or any(
+            item.confirmation_expires_at <= now for item in suggestion.proposals
+        ):
+            return response.model_copy(update={"memory_suggestion": None})
+        return response
+
+    async def _require_run_session(self, record: runs.CompanionRun) -> None:
+        if await self._run_session(self.db, record) is None:
+            raise HTTPException(404, "Companion run not found or expired")
+
+    async def _stored_turn(
+        self, trip_id: UUID, destination_id: str, body: CompanionRunRequest
+    ) -> CompanionRunResponse | None:
+        """Rebuild the outcome of a turn already stored under this client_turn_id."""
+        session = await self._find_session(self.db, trip_id, destination_id)
+        if session is None:
+            return None
+        recent = (
+            (
+                await self.db.execute(
+                    select(MessageModel)
+                    .where(
+                        MessageModel.agent_session_id == session.agent_session_id,
+                        MessageModel.user_id == self._user.user_id,
+                        MessageModel.role == "user",
+                    )
+                    .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
+                    .limit(STORED_TURN_LOOKBACK)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        user_row = next(
+            (
+                row
+                for row in recent
+                if (row.metadata_json or {}).get("client_turn_id") == body.client_turn_id
+            ),
+            None,
+        )
+        if user_row is None or user_row.run_id is None:
+            return None
+        prepared = prepare_memory_input(body.content, destination_id, redact=redact_sensitive_text)
+        if user_row.content != (prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER):
+            raise HTTPException(409, "Turn identifier already used for another message")
+        assistant_row = (
+            await self.db.execute(
+                select(MessageModel).where(
+                    MessageModel.agent_session_id == session.agent_session_id,
+                    MessageModel.user_id == self._user.user_id,
+                    MessageModel.role == "assistant",
+                    MessageModel.run_id == user_row.run_id,
+                )
+            )
+        ).scalar_one_or_none()
+        run_status = (user_row.metadata_json or {}).get("run_status")
+        status: Literal["completed", "cancelled", "failed"]
+        error: CompanionRunError | None = None
+        if assistant_row is not None:
+            status = "completed"
+        elif run_status == "cancelled":
+            status = "cancelled"
+        else:
+            # Failed, or lost with a restarted worker before it settled.
+            status = "failed"
+            code: CompanionErrorCode = (
+                "provider_unavailable" if run_status == "failed" else "interrupted"
+            )
+            error = CompanionRunError(code=code, retryable=True)
+        steps = (assistant_row.metadata_json or {}).get("steps", []) if assistant_row else []
+        return CompanionRunResponse(
+            run_id=UUID(user_row.run_id),
+            trip_id=trip_id,
+            destination_id=destination_id,
+            agent_session_id=session.agent_session_id,
+            status=status,
+            steps=steps,
+            user_message=ConversationService._to_message_response(user_row),
+            assistant_message=ConversationService._to_message_response(assistant_row)
+            if assistant_row is not None
+            else None,
+            error=error,
+        )
+
+    async def _run_session(
+        self, db: AsyncSession, record: runs.CompanionRun, *, lock: bool = False
+    ) -> AgentSessionModel | None:
+        stmt = select(AgentSessionModel).where(
+            AgentSessionModel.agent_session_id == record.session_id,
+            AgentSessionModel.user_id == record.owner,
+            AgentSessionModel.trip_id == record.trip_id,
+            AgentSessionModel.destination_id == record.destination_id,
+            AgentSessionModel.kind == "trip_companion",
         )
         if lock:
             stmt = stmt.with_for_update()
@@ -551,7 +695,11 @@ class TripCompanionService:
     async def _history(
         self, db: AsyncSession, record: runs.CompanionRun, after_message_id: UUID | None
     ) -> tuple[CompanionTurn, ...]:
-        """Recent turns after the compaction watermark, oldest first, without the current turn."""
+        """Every turn after the compaction watermark, oldest first, without the current turn.
+
+        Nothing is dropped here: the graph folds turns beyond MAX_UNSUMMARISED_TURNS into the
+        summary, so an unsummarised turn never silently leaves the agent's context.
+        """
         stmt = select(MessageModel).where(
             MessageModel.agent_session_id == record.session_id,
             MessageModel.user_id == record.owner,
@@ -578,21 +726,18 @@ class TripCompanionService:
         rows = list(
             (
                 await db.execute(
-                    stmt.order_by(
-                        MessageModel.created_at.desc(), MessageModel.message_id.desc()
-                    ).limit(MAX_HISTORY_TURNS + 1)
+                    stmt.order_by(MessageModel.created_at.asc(), MessageModel.message_id.asc())
                 )
             )
             .scalars()
             .all()
         )
         current = record.response.user_message.message_id
-        turns = [
+        return tuple(
             CompanionTurn(row.message_id, row.role, row.content)  # type: ignore[arg-type]
-            for row in reversed(rows)
+            for row in rows
             if row.role in ("user", "assistant") and row.message_id != current
-        ]
-        return tuple(turns[-MAX_HISTORY_TURNS:])
+        )
 
     async def _set_user_metadata(
         self, db: AsyncSession, record: runs.CompanionRun, run_status: str
