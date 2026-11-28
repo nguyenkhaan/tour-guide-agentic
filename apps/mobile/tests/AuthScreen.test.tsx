@@ -29,10 +29,11 @@ function createApi(): jest.Mocked<AuthApi> {
 
 describe("AuthScreen", () => {
   it("recovers an account and returns to login", async () => {
+    const resetCredential = "synthetic-reset-token";
     const api = {
       ...createApi(),
       requestPasswordReset: jest.fn().mockResolvedValue(undefined),
-      verifyPasswordReset: jest.fn().mockResolvedValue({ reset_token: "synthetic-reset-token" }),
+      verifyPasswordReset: jest.fn().mockResolvedValue({ reset_token: resetCredential }),
       confirmPasswordReset: jest.fn().mockResolvedValue(undefined)
     };
     render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
@@ -54,7 +55,7 @@ describe("AuthScreen", () => {
     fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
     await screen.findByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.");
     expect(api.confirmPasswordReset).toHaveBeenCalledWith({
-      email: "traveler@example.com", reset_token: "synthetic-reset-token", password: "new-test-password"
+      email: "traveler@example.com", reset_token: resetCredential, password: "new-test-password"
     });
   });
   it("validates login fields before calling the API", () => {
