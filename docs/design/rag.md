@@ -58,7 +58,7 @@ Prompt yêu cầu model trả lời trực tiếp từ ngữ cảnh, giữ dấu
 
 ## Giao diện hỏi đáp địa điểm
 
-Theo D-26, tab **Trợ lý** mở thẳng composer; **Hội thoại** là nút mở lịch sử, không phải bước bắt buộc trước khi hỏi. Cẩm nang, chi tiết POI, popup POI trên lịch trình/bản đồ và trợ lý chuyến đi mở cùng `NarrationConversation`, truyền ngữ cảnh POI/trip khi có. Composer cố định dưới màn hình, hội thoại cuộn riêng; phạm vi đang hỏi hiện trong một thẻ gọn với nút Đổi. Tùy chọn ngôn ngữ/độ dài nằm trong sheet, mặc định theo câu hỏi và ngắn. Không phải tạo trip để hỏi kiến thức địa điểm.
+Theo D-26 cập nhật ngày 28/11/2026, tab **Hội thoại** mở danh sách phiên Đang hoạt động/Đã lưu trữ; tạo mới mở composer UC-03, mở lại phiên theo loại place_qa/trip_companion. Composer UC-03 giữ hỏi tiếp, so sánh, chọn POI, quyền vị trí và ngữ cảnh trip đọc-only. Màn **Thuyết minh** mở từ Cẩm nang hoặc chi tiết POI trên lịch trình, gọi job narration khi bấm Tạo thuyết minh, có lựa chọn Ngắn/Chi tiết và Việt/Anh, nguồn từ response đã kiểm chứng, và Hỏi thêm mở cùng session. Nội dung từng mode/ngôn ngữ được giữ riêng trong phiên màn hình; đổi lựa chọn không tự gọi model. Lỗi GET cho phép kiểm tra lại cùng job, lỗi POST giữ client_turn_id. TTS và tự phát theo vị trí chưa triển khai. Không phải tạo trip để hỏi kiến thức địa điểm.
 
 Session chỉ được tạo khi gửi câu đầu tiên. Backend lưu cặp user/assistant với citation và metadata ngữ cảnh; mobile không gửi thêm message để lưu trùng. Mở lại phiên tải lịch sử có phân trang; phiên lưu trữ chỉ đọc. Đổi destination yêu cầu mở hội thoại mới. Nếu lịch sử tải lại lỗi sau khi có kết quả, chỉ tải lại lịch sử, không chạy generation lần nữa.
 

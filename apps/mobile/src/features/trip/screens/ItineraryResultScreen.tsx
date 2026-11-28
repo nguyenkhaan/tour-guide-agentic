@@ -929,7 +929,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <>
       {tripId && !selectedScenario ? (
         <View style={styles.quickActions} testID="itinerary-quick-actions">
-          <QuickAction Icon={featureIcons.assistant} label="Hỏi trợ lý" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.assistant} label="Hỏi đáp có nguồn" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.assistant} label="Hỏi về chuyến đi" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
           <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
         </View>
@@ -1161,7 +1162,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       testID="trip-assistant-entry"
     >
       <Bot color={isTablet ? tokens.color.primary : tokens.color.white} size={18} />
-      <Text style={isTablet ? styles.headerEditButtonText : styles.assistantButtonText}>Hỏi AI</Text>
+      <Text style={isTablet ? styles.headerEditButtonText : styles.assistantButtonText}>Hỏi về chuyến đi</Text>
     </Pressable>
   ) : null;
 
@@ -1373,6 +1374,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       <PoiDetailSheet
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={handleLocateOnMapFromSheet}
+        onNarrate={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          navigation.navigate("NarrationReader", { destinationId, poiId: poi.poi_id, title: poi.name_vi, ...(tripId ? { tripId } : {}) });
+        }}
         onAsk={selectedScenario ? undefined : (poi) => {
           setSelectedDetailContext(null);
           navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
