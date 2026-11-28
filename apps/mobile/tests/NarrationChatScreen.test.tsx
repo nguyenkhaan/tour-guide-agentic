@@ -164,6 +164,33 @@ it("requires a new conversation confirmation when changing destination", async (
   expect(next).toHaveBeenCalledWith("nha-trang");
 });
 
+it("retries initialization instead of sending a draft when saved history fails", async () => {
+  const api = apiFixture();
+  api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
+  show(api, { agentSessionId: session.agent_session_id, initialQuestion: "Lịch sử địa điểm?" });
+  const retry = await screen.findByText("Thử kết nối lại");
+  expect(screen.getByTestId("narration-send").props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(retry);
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(api.startNarrationRun).not.toHaveBeenCalled();
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText("Câu hỏi về địa điểm").props.value).toBe("Lịch sử địa điểm?");
+});
+
+it("keeps an unsent trip assistant bound to its destination and exposes explicit knowledge scope", async () => {
+  const next = jest.fn();
+  show(apiFixture(), { tripId: "trip-1", destinationId: "da-lat" }, next);
+  await screen.findByText("Bạn muốn hỏi gì về chuyến đi?");
+  expect(screen.getByText("Trợ lý chuyến đi")).toBeTruthy();
+  await scope();
+  fireEvent.press(screen.getByText("Toàn điểm đến"));
+  expect(screen.getByLabelText(/Đổi ngữ cảnh: Khám phá/)).toBeTruthy();
+  await scope();
+  fireEvent.press(screen.getByText("Nha Trang"));
+  fireEvent.press(await screen.findByText("Mở hội thoại mới"));
+  expect(next).toHaveBeenCalledWith("nha-trang");
+});
+
 it("presents server clarification before another retrieval", async () => {
   const api = apiFixture();
   api.startNarrationRun.mockResolvedValueOnce(run({ ...answer, status: "needs_clarification", answer: "Bạn muốn hỏi địa điểm nào?", citations: [], clarification_options: [{ poi_id: poi.poi_id, title: "Ga Đà Lạt" }] }));
