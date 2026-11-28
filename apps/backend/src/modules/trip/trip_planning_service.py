@@ -673,7 +673,9 @@ class TripPlanningService:
             events.append(event)
 
         try:
-            runtime = create_agent_runtime(context=context, session=self.db, trace_sink=buffer)
+            runtime = create_agent_runtime(
+                context=context, session=self.db, trace_sink=buffer, purpose="planning"
+            )
         except ValueError:
             raise HTTPException(
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
@@ -869,7 +871,9 @@ class TripPlanningService:
             events.append(event)
 
         try:
-            runtime = create_agent_runtime(context=context, session=self.db, trace_sink=buffer)
+            runtime = create_agent_runtime(
+                context=context, session=self.db, trace_sink=buffer, purpose="planning"
+            )
         except ValueError:
             raise HTTPException(
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
@@ -925,7 +929,9 @@ class TripPlanningService:
             events.append(event)
 
         try:
-            runtime = create_agent_runtime(context=context, session=self.db, trace_sink=buffer)
+            runtime = create_agent_runtime(
+                context=context, session=self.db, trace_sink=buffer, purpose="planning"
+            )
         except ValueError:
             raise HTTPException(
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"

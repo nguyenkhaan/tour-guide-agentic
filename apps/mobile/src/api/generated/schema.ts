@@ -1550,7 +1550,7 @@ export interface components {
              * @default knowledge
              * @enum {string}
              */
-            source_type: "knowledge" | "trip_context";
+            source_type: "knowledge";
             /** Source Url */
             source_url: string | null;
         };
@@ -1622,7 +1622,7 @@ export interface components {
         /** CompanionRunResponse */
         CompanionRunResponse: {
             /** Actions */
-            actions?: (components["schemas"]["OpenItineraryDay"] | components["schemas"]["OpenSlot"] | components["schemas"]["OpenPlaceQa"])[];
+            actions?: (components["schemas"]["OpenItineraryDay"] | components["schemas"]["OpenSlot"])[];
             /**
              * Agent Session Id
              * Format: uuid
@@ -2919,7 +2919,7 @@ export interface components {
              * @default auto
              * @enum {string}
              */
-            intent: "auto" | "knowledge" | "trip";
+            intent: "auto" | "knowledge";
             /**
              * Language
              * @default auto
@@ -2987,8 +2987,6 @@ export interface components {
              * @enum {string}
              */
             status: "completed" | "insufficient_evidence" | "provider_unavailable" | "generation_failed" | "needs_clarification";
-            /** Suggested Action */
-            suggested_action?: "edit_itinerary" | null;
             /** Suggested Destination Id */
             suggested_destination_id?: string | null;
         };
@@ -3038,16 +3036,6 @@ export interface components {
              * @enum {string}
              */
             type: "open_itinerary_day";
-        };
-        /** OpenPlaceQa */
-        OpenPlaceQa: {
-            /** Poi Id */
-            poi_id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "open_place_qa";
         };
         /** OpenSlot */
         OpenSlot: {

@@ -133,6 +133,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [confirmConflict, setConfirmConflict] = useState(false);
+  const [serverRequiresAcknowledgement, setServerRequiresAcknowledgement] = useState(false);
+  const [acknowledgedVersion, setAcknowledgedVersion] = useState<number | null>(null);
   const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
@@ -163,6 +166,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
   const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  const needsAcknowledgement = Boolean(itinerary?.has_high_findings ||
+    (!tripStatusDemo && tripReviews?.has_high_findings) || serverRequiresAcknowledgement);
+  const acknowledged = acknowledgedVersion === itinerary?.version;
+
+  useEffect(() => {
+    setAcknowledgedVersion(null);
+    setServerRequiresAcknowledgement(false);
+    setConfirmConflict(false);
+    setConfirmError(null);
+  }, [tripId, itinerary?.version]);
 
   const activeDayPlan = useMemo(
     () => days.find((d) => d.day_number === activeDayNumber) || days[0],
@@ -543,6 +556,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setTripVersion(updatedTrip.version);
       setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
+      setConfirmConflict(false);
+      setConfirmError(null);
+      setAcknowledgedVersion(null);
       updateDraft({
         ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
         trip: draft.trip?.trip_id === updatedTrip.trip_id
@@ -568,7 +584,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setConfirming(true);
     setConfirmError(null);
     try {
-      const confirmedTrip = await tripApi.confirmItinerary(tripId, itinerary.version);
+      if (needsAcknowledgement && !acknowledged) {
+        setConfirmError("Hãy đọc các lưu ý và xác nhận trước khi lưu lịch trình.");
+        return;
+      }
+      const confirmedTrip = needsAcknowledgement
+        ? await tripApi.confirmItinerary(tripId, itinerary.version, true)
+        : await tripApi.confirmItinerary(tripId, itinerary.version);
       const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
       updateDraft({
         itinerary: confirmedItinerary,
@@ -579,11 +601,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       navigateFooterTab(navigation, "explore", "plan");
     } catch (err) {
       const clientError = asApiClientError(err);
-      setConfirmError(clientError.kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại bản mới nhất trước khi xác nhận." : "Không thể lưu lịch trình. Hãy thử lại.");
+      if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
+        setServerRequiresAcknowledgement(true);
+        setAcknowledgedVersion(null);
+        setConfirmError("Lịch trình có lưu ý quan trọng cần bạn đọc và xác nhận trước khi lưu.");
+      } else {
+        setConfirmConflict(clientError.kind === "conflict");
+        setConfirmError(clientError.kind === "conflict" ? "Chưa thể xác nhận bản đang hiển thị. Hãy tải lại lịch trình mới nhất, kiểm tra rồi bấm lưu lại." : "Không thể lưu lịch trình. Hãy thử lại.");
+      }
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation]);
+  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -1112,6 +1141,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         <View style={styles.saveSection}>
           <Text style={styles.saveNotice}>Đây là bản nháp. Lưu lịch trình để mở lại từ danh sách kế hoạch.</Text>
           {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
+          {needsAcknowledgement ? (
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged }}
+              onPress={() => setAcknowledgedVersion(acknowledged ? null : itinerary.version)}
+              testID="acknowledge-review-findings">
+              <Text style={styles.saveNotice}>{acknowledged ? "☑" : "☐"} Tôi đã đọc các lưu ý quan trọng trong kết quả kiểm tra và đồng ý lưu lịch trình này.</Text>
+            </Pressable>
+          ) : null}
+          {confirmConflict && tripApi.getTrip ? (
+            <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing}
+              onPress={() => void handleRefresh()} testID="reload-itinerary-before-confirm" variant="outline" />
+          ) : null}
           <AppButton
             disabled={confirming || itinerary.validation_status === "invalid"}
             label="Lưu lịch trình"
