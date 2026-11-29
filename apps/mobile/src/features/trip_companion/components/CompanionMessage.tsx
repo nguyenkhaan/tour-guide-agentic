@@ -8,7 +8,7 @@ import { styles } from "./CompanionMessage.styles";
 
 type Citation = {
   evidence_id: string;
-  source_type: "trip_context" | "knowledge" | "weather" | "route" | "poi";
+  source_type: "trip_context" | "weather" | "route" | "poi";
   section: string;
   quote: string;
   source_url: string | null;
@@ -29,21 +29,20 @@ function readActions(value: unknown): CompanionAction[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is CompanionAction => isRecord(item) && (
     (item.type === "open_itinerary_day" && typeof item.day_number === "number") ||
-    (item.type === "open_slot" && typeof item.slot_id === "string") ||
-    (item.type === "open_place_qa" && typeof item.poi_id === "string")
+    (item.type === "open_slot" && typeof item.slot_id === "string")
   ));
 }
 
 function readCitations(value: unknown): Citation[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is Citation => isRecord(item) && typeof item.evidence_id === "string" &&
-    typeof item.section === "string" && typeof item.quote === "string");
+    typeof item.section === "string" && typeof item.quote === "string" &&
+    ["trip_context", "weather", "route", "poi"].includes(String(item.source_type)));
 }
 
 export function actionLabel(action: CompanionAction): string {
   if (action.type === "open_itinerary_day") return `Mở ngày ${action.day_number}`;
-  if (action.type === "open_slot") return "Xem điểm này";
-  return "Hỏi về địa điểm này";
+  return "Xem điểm này";
 }
 
 function safeUrl(value: string | null): string | null {

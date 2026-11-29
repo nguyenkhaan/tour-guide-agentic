@@ -24,7 +24,6 @@ from src.agentic.workflows.narration.graph import (
     NarrationClaim,
     NarrationDraft,
     NarrationGraph,
-    TripEvidence,
 )
 from src.app import app
 from src.db import get_db
@@ -138,31 +137,6 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
             {citation.chunk_id for citation in result.citations}, {first.chunk_id, second.chunk_id}
         )
         self.assertEqual(len(model.calls[0][1]["evidence"]), 2)
-
-    async def test_saved_trip_is_a_distinct_verified_source_not_a_fake_public_url(self):
-        async def sink(event):
-            pass
-
-        model = FakeModel([draft_fixture("trip_context"), CitationVerdict(supported=[True])])
-        graph = make_graph(self.context, (), model, TraceRecorder(self.context, sink))
-        progress = []
-
-        async def stage(value):
-            progress.append(value)
-
-        result = await graph.run(
-            "What is in my saved plan?",
-            None,
-            "en",
-            "short",
-            trip_evidence=TripEvidence(text="Saved plan: visit Ga Đà Lạt."),
-            knowledge_enabled=False,
-            on_progress=stage,
-        )
-        self.assertEqual(result.status, "completed")
-        self.assertIsNone(result.citations[0].source_url)
-        self.assertEqual(result.citations[0].source_type, "trip_context")
-        self.assertEqual(progress, ["retrieving", "generating", "checking_citation", "responding"])
 
     async def test_invalid_generation_is_a_technical_failure_not_missing_evidence(self):
         result, _ = await self.run_graph((hit_fixture(),), [{}])

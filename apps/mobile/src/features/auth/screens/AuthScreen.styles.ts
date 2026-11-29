@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   brandIcon: { alignItems: "center", backgroundColor: tokens.color.primaryGhost, borderRadius: tokens.radius.md, height: 42, justifyContent: "center", width: 42 },
   brandRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
   brandSubtitle: { color: tokens.color.muted, fontSize: 14, marginTop: tokens.spacing.sm },
-  brandText: { color: tokens.color.primary, fontSize: tokens.type.display, fontWeight: "800" },
+  brandText: { color: tokens.color.primary, fontSize: 26, fontWeight: "800" },
   checkbox: { alignItems: "center", borderColor: tokens.color.primary, borderRadius: 4, borderWidth: 1, height: 21, justifyContent: "center", marginTop: 1, width: 21 },
   checkboxChecked: { backgroundColor: tokens.color.primary },
   content: { gap: tokens.spacing.lg, paddingHorizontal: tokens.spacing.lg },
@@ -23,7 +23,7 @@ export const styles = StyleSheet.create({
   navSpacer: { width: 25 },
   registerIcon: { alignItems: "center", backgroundColor: tokens.color.primaryGhost, borderRadius: tokens.radius.lg, height: 50, justifyContent: "center", width: 50 },
   registerNav: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", paddingTop: tokens.spacing.xs },
-  registerNavTitle: { color: tokens.color.text, fontSize: tokens.type.heading, fontWeight: "700" },
+  registerNavTitle: { color: tokens.color.text, fontSize: 22, fontWeight: "700" },
   socialButton: { alignItems: "center", backgroundColor: tokens.color.surfaceSoft, borderRadius: tokens.radius.md, flex: 1, height: 48, justifyContent: "center" },
   socialLogo: { height: 25, width: 25 },
   socialRow: { flexDirection: "row", gap: tokens.spacing.sm },
@@ -36,5 +36,5 @@ export const styles = StyleSheet.create({
   termsHint: { color: tokens.color.danger, fontSize: 13, marginTop: -tokens.spacing.xs },
   termsRow: { alignItems: "flex-start", flexDirection: "row", gap: tokens.spacing.sm },
   termsText: { color: tokens.color.muted, flex: 1, fontSize: 13, lineHeight: 20 },
-  title: { color: tokens.color.text, fontSize: tokens.type.display, fontWeight: "800" }
+  title: { color: tokens.color.text, fontSize: 27, fontWeight: "800" }
 });

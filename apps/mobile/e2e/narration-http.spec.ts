@@ -20,6 +20,7 @@ async function openAssistant(page: import("@playwright/test").Page) {
   await page.getByTestId("password-input").fill("synthetic-password-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.getByTestId("bottom-tab-sessions").click();
+  await page.getByTestId("sessions-create").click();
   await expect(page.getByLabel("Câu hỏi về địa điểm")).toBeVisible();
 }
 

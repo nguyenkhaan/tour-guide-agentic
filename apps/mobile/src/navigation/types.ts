@@ -5,6 +5,7 @@ export type RootStackParamList = {
   Home: undefined;
   CreateTrip: undefined;
   GuideList: undefined;
+  NarrationReader: { destinationId: string; poiId: string; title: string; language?: "vi" | "en"; tripId?: string };
   GuideDetail: {
     destinationId: string;
     docId: string;
