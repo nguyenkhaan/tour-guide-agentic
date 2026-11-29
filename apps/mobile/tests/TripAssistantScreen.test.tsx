@@ -14,7 +14,7 @@ function fixture() {
     listTripAssistantSessions: jest.fn().mockResolvedValue({ items: [session] }),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false }),
     createTripAssistantSession: jest.fn().mockResolvedValue(session),
-    startNarrationRun: jest.fn().mockResolvedValue({ run_id: "job-1", destination_id: "da-lat", status: "completed", result: { status: "needs_clarification", language: "vi", answer: "Bạn muốn hỏi ngày nào?", citations: [], poi_ids: [], clarification_options: [] } }),
+    startNarrationRun: jest.fn().mockResolvedValue({ run_id: "job-1", destination_id: "da-lat", status: "completed", result: { status: "needs_clarification", language: "vi", answer: "Bạn muốn hỏi địa điểm nào?", citations: [], poi_ids: [], clarification_options: [], suggested_action: "edit_itinerary" } }),
     getNarrationRun: jest.fn(),
     sendTripAssistantMessage: jest.fn()
   };
@@ -28,17 +28,18 @@ function show(api = fixture(), agentSessionId?: string) {
 it("uses the selected trip session with the same verified narration API", async () => {
   const api = show(fixture(), "older-session");
   await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalledWith("older-session", { limit: 100 }));
-  fireEvent.changeText(screen.getByLabelText("Câu hỏi về địa điểm"), "Ngày mai tôi đi đâu?");
+  fireEvent.changeText(screen.getByLabelText("Câu hỏi về địa điểm"), "Ga Đà Lạt được xây dựng khi nào?");
   fireEvent.press(screen.getByTestId("narration-send"));
-  expect(await screen.findByText("Bạn muốn hỏi ngày nào?")).toBeTruthy();
-  expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ agent_session_id: "older-session", question: "Ngày mai tôi đi đâu?" }));
+  expect(await screen.findByText("Bạn muốn hỏi địa điểm nào?")).toBeTruthy();
+  expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ agent_session_id: "older-session", question: "Ga Đà Lạt được xây dựng khi nào?", intent: "knowledge" }));
   expect(api.sendTripAssistantMessage).not.toHaveBeenCalled();
+  expect(screen.queryByText("Mở lịch trình để kiểm tra")).toBeNull();
 });
 
 it("does not create an empty trip session just by opening the assistant", async () => {
   const api = fixture(); api.listTripAssistantSessions.mockResolvedValue({ items: [] });
   show(api);
-  await screen.findByText("Bạn muốn hỏi gì về chuyến đi?");
+  await screen.findByText("Bạn muốn khám phá điều gì?");
   expect(api.createTripAssistantSession).not.toHaveBeenCalled();
 });
 
