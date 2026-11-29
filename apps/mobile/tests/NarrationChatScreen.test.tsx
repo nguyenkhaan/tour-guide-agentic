@@ -1,3 +1,4 @@
+import { narrationCitations } from "../src/features/guide/components/NarrationSources";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
@@ -70,6 +71,18 @@ it("keeps catalog and advanced settings out of the initial chat", async () => {
   expect(screen.queryByLabelText("Tìm POI để hỏi")).toBeNull();
   expect(screen.queryByText("English")).toBeNull();
   expect(screen.getByLabelText("Câu hỏi về địa điểm")).toBeTruthy();
+});
+
+it("trip-linked place QA has no trip scope or itinerary transfer and submits knowledge only", async () => {
+  const api = apiFixture();
+  api.getAgentSession.mockResolvedValue({ ...session, trip_id: "trip-1" });
+  show(api, { destinationId: "da-lat", tripId: "trip-1", agentSessionId: "session-1" });
+  await scope();
+  expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
+  fireEvent.press(await screen.findByText("Toàn điểm đến"));
+  await ask();
+  await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ intent: "knowledge" })));
+  expect(screen.queryByText("Mở lịch trình để kiểm tra")).toBeNull();
 });
 
 it("allows manual POI selection and quick introduction without location", async () => {
@@ -204,11 +217,12 @@ it("publishes one stable source component after history synchronization", async 
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
 });
 
-it("blocks non-HTTP links and identifies saved-trip evidence without inventing a URL", () => {
+it("blocks non-HTTP links and drops legacy trip evidence", () => {
   const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-  render(<NarrationSources citations={[{ ...source, source_url: "javascript:alert(1)" }, { ...source, source_type: "trip_context", source_url: null }]} />);
+  render(<NarrationSources citations={narrationCitations([{ ...source, source_url: "javascript:alert(1)" }, { ...source, source_type: "trip_context", source_url: null }])} />);
   fireEvent.press(screen.getByLabelText("Mở nguồn 1: Lịch sử"));
   expect(open).not.toHaveBeenCalled();
-  expect(screen.getByText(/Thông tin từ lịch trình đã lưu/)).toBeTruthy();
+  expect(screen.queryByText(/Thông tin từ lịch trình đã lưu/)).toBeNull();
+  expect(screen.queryByLabelText("Mở nguồn 2: Lịch sử")).toBeNull();
   open.mockRestore();
 });

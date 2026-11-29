@@ -492,6 +492,40 @@ function renderDraftForSave(customApi: TripApi) {
 }
 
 describe("Itinerary save navigation", () => {
+  it("requires explicit acknowledgement for high findings before retrying save", async () => {
+    const confirmItinerary = jest.fn()
+      .mockRejectedValueOnce(new ApiClientError("conflict", "High review findings require explicit acknowledgement", 409))
+      .mockResolvedValueOnce({ trip_id: "trip-1", destination_id: "da-lat", version: 3, status: "planned",
+        itinerary_confirmation: "confirmed", itinerary: validFixture.itinerary, validation: validFixture.validation } as TripResponse);
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    await waitFor(() => expect(screen.getByTestId("acknowledge-review-findings")).toBeTruthy());
+    expect(screen.queryByTestId("reload-itinerary-before-confirm")).toBeNull();
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    expect(confirmItinerary).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId("acknowledge-review-findings"));
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 2, true));
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+  });
+
+  it("reloads a stale itinerary without automatically confirming the newer version", async () => {
+    const latest = { trip_id: "trip-1", destination_id: "da-lat", version: 7, status: "draft",
+      itinerary_confirmation: "draft", itinerary: validFixture.itinerary, validation: validFixture.validation } as TripResponse;
+    const getTrip = jest.fn().mockResolvedValue(latest);
+    const confirmItinerary = jest.fn().mockRejectedValue(new ApiClientError("conflict", "Trip version conflict", 409));
+    renderDraftForSave(createMockTripApi({ confirmItinerary, getTrip }));
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    await waitFor(() => expect(screen.getByTestId("reload-itinerary-before-confirm")).toBeTruthy());
+    await act(async () => { fireEvent.press(screen.getByTestId("reload-itinerary-before-confirm")); });
+    expect(getTrip).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByTestId("reload-itinerary-before-confirm")).toBeNull());
+    expect(confirmItinerary).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 7));
+  });
+
   it("returns to the Explore tab after saving a draft itinerary", async () => {
     const confirmItinerary = jest.fn().mockResolvedValue({
       trip_id: "trip-1",

@@ -136,7 +136,7 @@ it("stop race shows answer", async () => {
 it("empty state shows three suggestions that send on tap", async () => {
   const { api } = show();
 
-  for (const label of ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Điểm tiếp theo có gì đặc sắc?"]) {
+  for (const label of ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Thời gian di chuyển đến điểm tiếp theo?"]) {
     expect(await screen.findByRole("button", { name: label })).toBeTruthy();
   }
   await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Hôm nay thời tiết thế nào?" })); });
@@ -251,10 +251,10 @@ it("action chips navigate with existing route params", async () => {
   }));
 
   fireEvent.press(await screen.findByRole("button", { name: "Mở ngày 2" }));
-  fireEvent.press(screen.getByRole("button", { name: "Hỏi về địa điểm này" }));
+  expect(screen.queryByRole("button", { name: "Hỏi về địa điểm này" })).toBeNull();
 
   expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", { tripId: "t1", dayNumber: 2, initialMode: "note" });
-  expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { destinationId: "da-lat", poiId: "da-lat:poi:002" });
+  expect(navigation.navigate).not.toHaveBeenCalledWith("NarrationChat", expect.anything());
 });
 
 it("an unanswered newest turn without an active run offers resend", async () => {

@@ -117,7 +117,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const showList = state === "ready" || state === "demo";
 
   return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
-    <ScreenHeader subtitle="Mở lại các cuộc trò chuyện với trợ lý" title="Lịch sử trò chuyện" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+    <ScreenHeader subtitle="Hỏi đáp địa điểm và đồng hành cùng chuyến đi" title="Hội thoại" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
     <View style={styles.content}>
       <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
         {filters.map((item) => {

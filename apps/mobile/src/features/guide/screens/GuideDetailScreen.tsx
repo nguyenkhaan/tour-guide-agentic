@@ -86,7 +86,7 @@ export function GuideDetailScreen({ navigation, route }: Props) {
           <PoiDetailContent catalogPoi={catalogPoi} category={demoCategory} entry={entry} language={language} showCorpus={state !== "basic"} />
 
           {state !== "demo" ? <AppButton label="Đặt câu hỏi về địa điểm này" variant="outline" onPress={() => navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, title: `Hỏi đáp · ${entry.title}` })} /> : null}
-          {state !== "demo" ? <AppButton icon={BookOpenText} label="Giới thiệu nhanh với trợ lý" testID="guide-narrate-button" variant="soft" onPress={() => navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, initialQuestion: language === "vi" ? `Giới thiệu ${entry.title}` : `Introduce ${entry.title}` })} /> : null}
+          {state !== "demo" && poiId ? <AppButton icon={BookOpenText} label="Thuyết minh · Ngắn / Chi tiết" testID="guide-narrate-button" variant="soft" onPress={() => navigation.navigate("NarrationReader", { destinationId, poiId, language, title: entry.title })} /> : null}
           {sources.length ? <View style={styles.panel}>
             <SectionHeader Icon={ScrollText} title="Nguồn tham khảo" />
             {sources.map((source) => <Pressable accessibilityRole="link" key={source.source_id} onPress={() => void Linking.openURL(source.url)} style={styles.source}>

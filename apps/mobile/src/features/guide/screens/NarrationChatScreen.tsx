@@ -9,7 +9,6 @@ import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
-import { openTripFromAnyTab } from "../../../navigation/tripRouting";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
@@ -36,20 +35,19 @@ export function NarrationChatScreen({ route, navigation }: Props) {
     onBack={root ? undefined : () => navigation.goBack()}
     onHistory={() => navigation.navigate("AgentSessions")}
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion })}
-    onOpenTrip={(tripId) => openTripFromAnyTab(navigation, tripId)}
     footer={root ? <BottomNavigator activeTab="sessions" onSelect={(tab) => navigateFooterTab(navigation, tab, "sessions")} /> : undefined} />;
 }
 
 export function TripNarrationScreen({ route, navigation }: NativeStackScreenProps<RootStackParamList, "TripAssistant">) {
-  return <NarrationConversation key={route.key} options={{ ...route.params, title: "Trợ lý chuyến đi" }} onBack={() => navigation.goBack()}
+  return <NarrationConversation key={route.key} options={{ ...route.params, title: "Hỏi đáp địa điểm có nguồn" }} onBack={() => navigation.goBack()}
     onHistory={() => navigation.navigate("AgentSessions")}
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion })}
-    onOpenTrip={(tripId) => openTripFromAnyTab(navigation, tripId)} />;
+    />;
 }
 
-export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenTrip, footer }: {
+export function NarrationConversation({ options, onBack, onHistory, onNew, footer }: {
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
-  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenTrip?: (tripId: string) => void; footer?: ReactNode;
+  onNew?: (destinationId?: string, initialQuestion?: string) => void; footer?: ReactNode;
 }) {
   const { api } = useAuth();
   const [destinations, setDestinations] = useState<DestinationCatalog["items"]>([]);
@@ -58,7 +56,6 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [tripId, setTripId] = useState(options.tripId);
   const [pois, setPois] = useState<DestinationPoiSummary[]>([]);
   const [poiIds, setPoiIds] = useState<string[]>(options.poiId ? [options.poiId] : []);
-  const [intent, setIntent] = useState<"auto" | "knowledge" | "trip">("auto");
   const [language, setLanguage] = useState<"auto" | "vi" | "en">("auto");
   const [mode, setMode] = useState<"short" | "detailed">("short");
   const [question, setQuestion] = useState(options.initialQuestion ?? "");
@@ -167,7 +164,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         if (!alive.current) return;
         setSession(current);
       }
-      if (!pendingRequest.current) pendingRequest.current = { destination_id: destination, question: text, language, preferred_language: preferredLanguage.current, mode: nextMode, agent_session_id: current.agent_session_id, poi_ids: scope, intent, client_turn_id: `turn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` };
+      if (!pendingRequest.current) pendingRequest.current = { destination_id: destination, question: text, language, preferred_language: preferredLanguage.current, mode: nextMode, agent_session_id: current.agent_session_id, poi_ids: scope, intent: "knowledge", client_turn_id: `turn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` };
       const submitted = pendingRequest.current;
       setPendingQuestion(submitted.question); setLastTurn(null);
       let run = activeRun.current ? await api.getNarrationRun(activeRun.current.id, activeRun.current.destination) : await api.startNarrationRun(submitted);
@@ -199,11 +196,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     catch { if (alive.current && epoch === locationEpoch.current) setLocationNote("Không lấy được vị trí hoặc bạn đã từ chối. Bạn vẫn có thể tìm và chọn địa điểm thủ công."); }
     finally { if (alive.current) setLocationBusy(false); }
   };
-  const choosePoi = (id: string) => { setPoiIds([id]); setIntent("knowledge"); setSheet(null); setFilter(""); };
+  const choosePoi = (id: string) => { setPoiIds([id]); setSheet(null); setFilter(""); };
   const choice = (label: string, selected: boolean, action: () => void, disabled = false) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={action} style={[styles.option, selected && styles.selected]}><Text style={styles.optionText}>{label}</Text></Pressable>;
   const selected = poiIds.map((id) => pois.find((item) => item.poi_id === id)).filter((item): item is DestinationPoiSummary => Boolean(item));
   const destinationName = destinations.find((item) => item.destination_id === destination)?.name_vi ?? "Chọn điểm đến";
-  const contextLabel = intent === "trip" || (tripId && !poiIds.length) ? `Chuyến đi của bạn · ${destinationName}` : selected.length ? `${selected.map((item) => item.name_vi).join(" và ")} · ${destinationName}` : `Khám phá · ${destinationName}`;
+  const contextLabel = selected.length ? `${selected.map((item) => item.name_vi).join(" và ")} · ${destinationName}` : `Khám phá · ${destinationName}`;
   const archived = session?.status === "archived";
   const locked = busy || Boolean(pendingRequest.current);
   const renderMessage = (message: Message) => <View key={message.message_id} style={message.role === "user" ? styles.user : styles.assistant}><Text style={styles.caption}>{message.role === "user" ? "Bạn" : "Trợ lý"}</Text><Text selectable style={styles.answer}>{message.content}</Text>{message.role === "assistant" ? <NarrationSourceButton citations={narrationCitations(message.citations_json)} /> : null}</View>;
@@ -218,7 +215,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {!locked && !archived && messages.some((message) => message.role === "assistant" && narrationCitations(message.citations_json).length) ? <AppButton label="Chi tiết hơn" variant="soft" fullWidth={false} onPress={() => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); }} /> : null}
       {pendingQuestion && busy ? <View style={styles.user}><Text style={styles.answer}>{pendingQuestion}</Text></View> : null}
       {lastTurn?.result.answer ? <><View style={styles.user}><Text style={styles.answer}>{lastTurn.question}</Text></View><View style={styles.assistant}><Text selectable style={styles.answer}>{lastTurn.result.answer}</Text><NarrationSourceButton citations={lastTurn.result.citations} /></View></> : null}
-      {lastTurn?.result.status === "needs_clarification" ? <View style={styles.row}>{lastTurn.result.clarification_options?.map((item) => <AppButton key={item.poi_id} label={item.title} fullWidth={false} variant="soft" disabled={busy} onPress={() => { choosePoi(item.poi_id); void send(lastTurn.question, [item.poi_id]); }} />)}{lastTurn.result.suggested_destination_id && onNew ? <AppButton label="Mở hội thoại ở điểm đến đó" onPress={() => onNew(lastTurn.result.suggested_destination_id!, lastTurn.question)} /> : null}{lastTurn.result.suggested_action === "edit_itinerary" && tripId && onOpenTrip ? <AppButton label="Mở lịch trình để kiểm tra" onPress={() => onOpenTrip(tripId)} /> : null}</View> : null}
+      {lastTurn?.result.status === "needs_clarification" ? <View style={styles.row}>{lastTurn.result.clarification_options?.map((item) => <AppButton key={item.poi_id} label={item.title} fullWidth={false} variant="soft" disabled={busy} onPress={() => { choosePoi(item.poi_id); void send(lastTurn.question, [item.poi_id]); }} />)}{lastTurn.result.suggested_destination_id && onNew ? <AppButton label="Mở hội thoại ở điểm đến đó" onPress={() => onNew(lastTurn.result.suggested_destination_id!, lastTurn.question)} /> : null}</View> : null}
       {busy ? <View style={styles.progress} accessibilityLiveRegion="polite"><ActivityIndicator /><Text style={styles.caption}>{stage ? stageLabels[stage] : "Đang gửi câu hỏi…"}</Text></View> : null}
       {historyError ? <View style={styles.panel}><Text style={styles.error}>Chưa tải lại được lịch sử. Không cần gửi lại câu hỏi đã trả lời.</Text><AppButton label="Tải lại lịch sử" variant="outline" onPress={() => { if (session) void history(session.agent_session_id).then(() => setLastTurn(null)).catch(() => setHistoryError(true)); }} /></View> : null}
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={activeRun.current ? "Kiểm tra lượt đang xử lý" : destinations.length ? "Thử lại câu hỏi" : "Thử kết nối lại"} disabled={busy} variant="outline" onPress={() => destinations.length && question.trim() ? void send() : setAttempt((value) => value + 1)} /></View> : null}
@@ -232,8 +229,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {sheet === "scope" ? <>
         <Text style={styles.caption}>Điểm đến</Text><View style={styles.row}>{destinations.map((item) => choice(item.name_vi, destination === item.destination_id, () => { if (session && item.destination_id !== destination) setSwitchDestination(item.destination_id); else { setDestination(item.destination_id); setPoiIds([]); } }, busy))}</View>
         {switchDestination ? <View style={styles.panel}><Text style={styles.answer}>Mở hội thoại mới cho điểm đến này? Hội thoại hiện tại vẫn được giữ trong lịch sử.</Text><AppButton label="Mở hội thoại mới" onPress={() => onNew?.(switchDestination)} /><AppButton label="Giữ hội thoại hiện tại" variant="outline" onPress={() => setSwitchDestination(null)} /></View> : null}
-        {choice("Toàn điểm đến", !poiIds.length && intent !== "trip", () => { setPoiIds([]); setIntent("knowledge"); setSheet(null); }, busy)}
-        {tripId ? choice("Chuyến đi của tôi", intent === "trip", () => { setIntent("trip"); setPoiIds([]); setSheet(null); }, busy) : null}
+        {choice("Toàn điểm đến", !poiIds.length, () => { setPoiIds([]); setSheet(null); }, busy)}
+
         <TextInput accessibilityLabel="Tìm POI để hỏi" placeholder="Tìm địa điểm thủ công…" style={styles.input} value={filter} onChangeText={setFilter} />
         {catalogLoading ? <ActivityIndicator accessibilityLabel="Đang tải địa điểm" /> : null}
         {catalogError ? <><Text style={styles.error}>Chưa tải được địa điểm. Bạn vẫn có thể hỏi toàn điểm đến.</Text><AppButton label="Tải lại địa điểm" variant="outline" onPress={() => setCatalogAttempt((value) => value + 1)} /></> : null}

@@ -22,7 +22,6 @@ CompanionToolName = Literal[
     "get_poi",
     "get_opening_hours",
     "search_poi",
-    "retrieve_knowledge",
 ]
 COMPANION_TOOL_NAMES: tuple[CompanionToolName, ...] = (
     "get_weather_forecast",
@@ -30,14 +29,12 @@ COMPANION_TOOL_NAMES: tuple[CompanionToolName, ...] = (
     "get_poi",
     "get_opening_hours",
     "search_poi",
-    "retrieve_knowledge",
 )
 TOOL_STAGE: dict[CompanionToolName, CompanionStage] = {
     "get_weather_forecast": "checking_weather",
     "get_travel_time": "checking_route",
     "get_poi": "looking_up_place",
     "get_opening_hours": "looking_up_place",
-    "retrieve_knowledge": "looking_up_place",
     "search_poi": "searching_places",
 }
 
@@ -66,21 +63,14 @@ class OpenSlot(BaseModel):
     slot_id: str = Field(min_length=1, max_length=64)
 
 
-class OpenPlaceQa(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    type: Literal["open_place_qa"]
-    poi_id: str = Field(min_length=1, max_length=100)
-
-
-CompanionAction = Annotated[OpenItineraryDay | OpenSlot | OpenPlaceQa, Field(discriminator="type")]
+CompanionAction = Annotated[OpenItineraryDay | OpenSlot, Field(discriminator="type")]
 
 
 class CompanionCitation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     evidence_id: str = Field(min_length=1, max_length=255)
-    source_type: Literal["trip_context", "knowledge", "weather", "route", "poi"]
+    source_type: Literal["trip_context", "weather", "route", "poi"]
     section: str = Field(min_length=1, max_length=255)
     quote: str = Field(min_length=1, max_length=2000)
     source_url: HttpUrl | None = None
@@ -91,10 +81,9 @@ class CompanionActionDraft(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    type: Literal["open_itinerary_day", "open_slot", "open_place_qa"]
+    type: Literal["open_itinerary_day", "open_slot"]
     day_number: int | None = None
     slot_id: str | None = Field(default=None, max_length=64)
-    poi_id: str | None = Field(default=None, max_length=100)
 
 
 class CompanionDecision(BaseModel):
