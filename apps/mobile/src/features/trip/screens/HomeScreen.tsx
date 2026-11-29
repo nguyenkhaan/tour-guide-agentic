@@ -1,5 +1,6 @@
-import { ArrowRight, CalendarCheck, CalendarDays, ChevronRight, FilePen, LayoutGrid, MapPin, Navigation, Sparkles, type LucideIcon } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, CalendarCheck, CalendarDays, ChevronRight, FilePen, LayoutGrid, MapPin, Navigation, type LucideIcon } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TabActions } from "@react-navigation/native";
 import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -63,19 +64,41 @@ export function HomeScreen({ navigation }: Props) {
   const [trips, setTrips] = useState<TripResponse[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [attempt, setAttempt] = useState(0);
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const id = ++request.current;
     setState("loading");
     try {
       const [destinationResponse, tripResponse] = await Promise.all([api.getDestinations(), api.listTrips()]);
+      if (request.current !== id) return;
       setDestinations(destinationResponse.items);
-      setTrips(tripResponse.items);
+      const items = [...tripResponse.items];
+      const seen = new Set<string>();
+      let cursor = tripResponse.next_cursor ?? undefined;
+      while (cursor) {
+        if (seen.has(cursor)) throw new Error("Invalid trip pagination");
+        seen.add(cursor);
+        const page = await api.listTrips({ cursor });
+        if (request.current !== id) return;
+        items.push(...page.items);
+        cursor = page.next_cursor ?? undefined;
+      }
+      setTrips(items);
       setState("ready");
     } catch (caught) {
+      if (request.current !== id) return;
       const error = asApiClientError(caught);
       setState(isDemoFallback(error) ? "demo" : error.kind);
     }
   }, [api]);
-  useEffect(() => { void load(); }, [attempt, load]);
+  useEffect(() => {
+    void load();
+    const unsubscribe = navigation.addListener?.("focus", () => void load());
+    return () => {
+      request.current++;
+      unsubscribe?.();
+    };
+  }, [attempt, load, navigation]);
   const retry = () => setAttempt((value) => value + 1);
 
   const priorityTrip = useMemo(() => selectPriorityTrip(trips), [trips]);
@@ -116,10 +139,13 @@ export function HomeScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.hero} testID="home-hero">
-        <View style={styles.heroIcon}><Sparkles color={tokens.color.primary} size={22} strokeWidth={2.2} /></View>
-        <Text style={styles.heroTitle}>Tạo chuyến đi mới cùng AI</Text>
-        <Text style={styles.heroSubtitle}>Chọn điểm đến đã kiểm duyệt, AI ghép thành lịch trình vừa sức bạn.</Text>
-        <AppButton icon={featureIcons.ai} label="Bắt đầu lập kế hoạch" onPress={() => startTripFlow(navigation)} style={styles.heroButton} testID="home-start-trip" variant="outline" />
+        <View style={styles.heroHeading}>
+          <View style={styles.heroIcon}><featureIcons.assistant color={tokens.color.primary} size={24} strokeWidth={1.8} /></View>
+          <Text accessibilityRole="header" style={styles.heroTitle}>Trợ lý du lịch của bạn</Text>
+        </View>
+        <Text style={styles.heroSubtitle}>Hỏi về điểm đến, tìm hiểu địa phương hoặc lên lịch trình theo sở thích.</Text>
+        <AppButton icon={featureIcons.conversations} label="Trò chuyện với trợ lý" onPress={() => selectTab("sessions")} style={styles.heroButton} testID="home-quick-assistant" variant="outline" />
+        <AppButton icon={featureIcons.itinerary} label="Bắt đầu lập kế hoạch" onPress={() => startTripFlow(navigation)} testID="home-start-trip" variant="soft" />
       </View>
 
       {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
@@ -146,9 +172,8 @@ export function HomeScreen({ navigation }: Props) {
         <SectionHeader Icon={LayoutGrid} title="Truy cập nhanh" />
         <View style={styles.tileGrid}>
           <ActionTile Icon={featureIcons.guide} caption="Tri thức địa điểm có nguồn" label="Cẩm nang" onPress={() => selectTab("guide")} testID="home-quick-guide" />
-          <ActionTile Icon={featureIcons.conversations} caption="Hỏi đáp và thuyết minh" label="Trợ lý AI" onPress={() => selectTab("sessions")} testID="home-quick-assistant" tone="info" />
           <ActionTile Icon={featureIcons.itinerary} caption="Lịch trình đã tạo" label="Kế hoạch" onPress={() => selectTab("plan")} testID="home-quick-plans" tone="success" />
-          <ActionTile Icon={featureIcons.memory} caption="Sở thích AI ghi nhớ" label="Sở thích" onPress={() => selectTab("profile")} testID="home-quick-preferences" tone="accent" />
+          <ActionTile Icon={featureIcons.memory} caption="Sở thích AI ghi nhớ" label="Sở thích" onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "MemoryList", initial: false }))} testID="home-quick-preferences" tone="accent" />
         </View>
       </View>
 
@@ -181,7 +206,7 @@ type TripCardProps = { trip: TripResponse; destinationName: string; cover?: Dest
 function PriorityTripCard({ trip, destinationName, cover, onPress }: TripCardProps) {
   const isDraft = trip.status === "draft";
   return <View style={styles.tripCard} testID="home-priority-trip">
-    <VerifiedImage aspectRatio={1.9} category={cover?.category ?? "sightseeing"} fallbackLabel={destinationName} image={cover?.image} />
+    <VerifiedImage aspectRatio={1.9} category={cover?.category} fallbackLabel={destinationName} image={cover?.image} />
     <View style={styles.tripBody}>
       <StatusChip status={trip.status} />
       <Text numberOfLines={2} style={styles.tripTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
@@ -194,7 +219,7 @@ function PriorityTripCard({ trip, destinationName, cover, onPress }: TripCardPro
 
 function CompactTripRow({ trip, destinationName, cover, onPress }: TripCardProps) {
   return <Pressable accessibilityLabel={`Mở ${trip.title ?? destinationName}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowCard, pressed && styles.pressed]} testID={`home-trip-${trip.trip_id}`}>
-    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category ?? "sightseeing"} compact fallbackLabel={destinationName} image={cover?.image} /></View>
+    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category} compact fallbackLabel={destinationName} image={cover?.image} /></View>
     <View style={styles.rowCopy}>
       <StatusChip status={trip.status} />
       <Text numberOfLines={1} style={styles.rowTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
@@ -208,7 +233,7 @@ type DestinationRowProps = { name: string; hint: string; cover?: DestinationCove
 
 function DestinationRow({ name, hint, cover, category, onPress }: DestinationRowProps) {
   return <Pressable accessibilityLabel={`Lập kế hoạch cho ${name}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowCard, pressed && styles.pressed]}>
-    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category ?? category ?? "sightseeing"} compact fallbackLabel={name} image={cover?.image} /></View>
+    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={cover?.category ?? category} compact fallbackLabel={name} image={cover?.image} /></View>
     <View style={styles.rowCopy}>
       <Text numberOfLines={1} style={styles.rowTitle}>{name}</Text>
       <View style={styles.metaRow}><MapPin color={tokens.color.primary} size={14} /><Text numberOfLines={2} style={styles.metaText}>{hint}</Text></View>

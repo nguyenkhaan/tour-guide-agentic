@@ -14,7 +14,7 @@ function fixture() {
     listTripAssistantSessions: jest.fn().mockResolvedValue({ items: [session] }),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false }),
     createTripAssistantSession: jest.fn().mockResolvedValue(session),
-    startNarrationRun: jest.fn().mockResolvedValue({ run_id: "job-1", destination_id: "da-lat", status: "completed", result: { status: "needs_clarification", language: "vi", answer: "Bạn muốn hỏi địa điểm nào?", citations: [], poi_ids: [], clarification_options: [], suggested_action: "edit_itinerary" } }),
+    startNarrationRun: jest.fn().mockResolvedValue({ run_id: "job-1", destination_id: "da-lat", status: "completed", result: { status: "needs_clarification", language: "vi", answer: "Bạn muốn hỏi địa điểm nào?", citations: [], poi_ids: [], clarification_options: [] } }),
     getNarrationRun: jest.fn(),
     sendTripAssistantMessage: jest.fn()
   };

@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
     color: tokens.color.textGray
   },
   factTextUnverified: {
-    color: tokens.color.warningStrong
+    color: tokens.color.warningText
   },
   noteBox: {
     flexDirection: "row",
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
     color: tokens.color.dangerStrong
   },
   textWarning: {
-    color: tokens.color.warningStrong
+    color: tokens.color.warningText
   },
   inlineViolationMessage: {
     fontSize: 12,

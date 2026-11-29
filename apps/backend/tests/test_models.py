@@ -13,7 +13,26 @@ from src.models import (
 )
 
 EXPECTED_TABLE_COLUMNS = {
-    "users": {"user_id", "email", "password_hash", "role", "status", "created_at", "updated_at"},
+    "users": {
+        "user_id",
+        "email",
+        "password_hash",
+        "password_reset_at",
+        "role",
+        "status",
+        "created_at",
+        "updated_at",
+    },
+    "password_reset_challenges": {
+        "user_id",
+        "digest",
+        "expires_at",
+        "requested_at",
+        "window_started_at",
+        "request_count",
+        "attempts",
+        "verified",
+    },
     "user_sessions": {
         "session_id",
         "user_id",
@@ -35,6 +54,7 @@ EXPECTED_TABLE_COLUMNS = {
     },
     "agent_sessions": {
         "agent_session_id",
+        "kind",
         "user_id",
         "trip_id",
         "destination_id",
@@ -269,6 +289,7 @@ EXPECTED_ENUMS = {
 
 EXPECTED_PRIMARY_KEYS = {
     "users": "user_id",
+    "password_reset_challenges": "user_id",
     "user_sessions": "session_id",
     "user_profiles": "user_id",
     "agent_sessions": "agent_session_id",
@@ -290,6 +311,7 @@ EXPECTED_PRIMARY_KEYS = {
 }
 
 EXPECTED_FOREIGN_KEYS = {
+    ("password_reset_challenges", "user_id", "users.user_id", "CASCADE"),
     ("user_sessions", "user_id", "users.user_id", "CASCADE"),
     ("user_profiles", "user_id", "users.user_id", "CASCADE"),
     ("agent_sessions", "user_id", "users.user_id", "CASCADE"),

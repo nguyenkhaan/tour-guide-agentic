@@ -72,6 +72,18 @@ it("keeps catalog and advanced settings out of the initial chat", async () => {
   expect(screen.getByLabelText("Câu hỏi về địa điểm")).toBeTruthy();
 });
 
+it("trip-linked place QA has no trip scope or itinerary transfer and submits knowledge only", async () => {
+  const api = apiFixture();
+  api.getAgentSession.mockResolvedValue({ ...session, trip_id: "trip-1" });
+  show(api, { destinationId: "da-lat", tripId: "trip-1", agentSessionId: "session-1" });
+  await scope();
+  expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
+  fireEvent.press(await screen.findByText("Toàn điểm đến"));
+  await ask();
+  await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ intent: "knowledge" })));
+  expect(screen.queryByText("Mở lịch trình để kiểm tra")).toBeNull();
+});
+
 it("allows manual POI selection and quick introduction without location", async () => {
   const api = show(); await scope();
   fireEvent.press(await screen.findByText("Ga Đà Lạt"));
@@ -213,11 +225,9 @@ it("does not generate for an archived session", async () => {
 
 it("keeps history refresh separate from re-generation after a saved answer", async () => {
   const api = apiFixture(); api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
-  api.startNarrationRun.mockResolvedValue(run({ ...answer, citations: [source, { ...source, source_type: "trip_context", source_url: null }] }));
   show(api); await ask();
   expect(await screen.findByText(/Không cần gửi lại câu hỏi đã trả lời/)).toBeTruthy();
   expect(screen.getByText("Xem nguồn (1)")).toBeTruthy();
-  expect(screen.queryByText("Xem nguồn (2)")).toBeNull();
   fireEvent.press(screen.getByText("Tải lại lịch sử"));
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);

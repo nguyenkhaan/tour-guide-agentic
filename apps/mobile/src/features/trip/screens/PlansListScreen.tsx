@@ -443,7 +443,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
               </Pressable>
             ) : null}
             <View style={styles.cardThumb}>
-              <VerifiedImage aspectRatio={1} category={covers[trip.destination_id ?? ""]?.category ?? "sightseeing"} compact fallbackLabel={destinationLabel(trip)} image={covers[trip.destination_id ?? ""]?.image} />
+              <VerifiedImage aspectRatio={1} category={covers[trip.destination_id ?? ""]?.category} compact fallbackLabel={destinationLabel(trip)} image={covers[trip.destination_id ?? ""]?.image} />
             </View>
             <View style={styles.cardHeading}>
               <View style={[styles.statusBadge, { backgroundColor: chipSurface(status.tone) }]}>

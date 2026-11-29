@@ -1,5 +1,6 @@
 # Ghép model và trace thành runtime theo từng request mà không cache session hoặc identity.
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,8 +26,17 @@ def create_agent_runtime(
     context: AuthenticatedRunContext,
     session: AsyncSession,
     trace_sink: TraceSink | None = None,
+    purpose: Literal["default", "planning"] = "default",
 ) -> AgentRuntime:
     model_config = get_agent_model_config()
+    if purpose == "planning":
+        # A multi-day itinerary is larger than a short chat response. Leave every
+        # other workflow's configured limits untouched and never reduce a larger budget.
+        model_config = replace(
+            model_config,
+            timeout_ms=max(model_config.timeout_ms, 60_000),
+            max_output_tokens=max(model_config.max_output_tokens, 4096),
+        )
     model = LangChainModelFactory(model_config)
 
     if trace_sink is None:

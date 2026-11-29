@@ -78,6 +78,12 @@ class DiscoverMigrationsTestCase(unittest.TestCase):
         first = split_sql_statements(kind.down_file.read_text())[0]
         self.assertIn("kind = 'trip_companion'", first)
         self.assertIn("RAISE EXCEPTION", first)
+        reset = next(m for m in migrations if m.version == "0011_password_reset")
+        self.assertIsNotNone(reset.down_file)
+        assert reset.down_file is not None
+        first = split_sql_statements(reset.down_file.read_text())[0]
+        self.assertIn("password_reset_at IS NOT NULL", first)
+        self.assertIn("RAISE EXCEPTION", first)
 
 
 class MockDbState:

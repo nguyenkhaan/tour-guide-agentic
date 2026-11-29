@@ -173,11 +173,10 @@ describe("CompanionMessage", () => {
     render(<CompanionMessage {...handlers} onAction={onAction} message={answer} language="vi" />);
 
     fireEvent.press(screen.getByRole("button", { name: "Mở ngày 2" }));
-    fireEvent.press(screen.getByRole("button", { name: "Hỏi về địa điểm này" }));
+    expect(screen.queryByRole("button", { name: "Hỏi về địa điểm này" })).toBeNull();
 
     expect(onAction.mock.calls.map((call) => call[0])).toEqual([
-      { type: "open_itinerary_day", day_number: 2 },
-      { type: "open_place_qa", poi_id: "da-lat:poi:002" }
+      { type: "open_itinerary_day", day_number: 2 }
     ]);
     expect(screen.getByRole("button", { name: "Đã suy nghĩ 3 giây" })).toBeTruthy();
   });

@@ -14,7 +14,7 @@ export const styles = StyleSheet.create({
   },
   navTitle: {
     color: tokens.color.text,
-    fontSize: 20,
+    fontSize: tokens.type.heading,
     fontWeight: "700",
     textAlign: "center"
   },
@@ -43,7 +43,7 @@ export const styles = StyleSheet.create({
   },
   title: {
     color: tokens.color.text,
-    fontSize: 22,
+    fontSize: tokens.type.heading,
     fontWeight: "800",
     textAlign: "center"
   },
@@ -83,7 +83,7 @@ export const styles = StyleSheet.create({
   },
   stageStatusPill: {
     color: tokens.color.muted,
-    fontSize: 11,
+    fontSize: tokens.type.caption,
     fontWeight: "600"
   },
   stageDot: {

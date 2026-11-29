@@ -28,6 +28,12 @@ class Settings:
     storage_region: str = "us-east-1"
     storage_public_url_prefix: str = "http://localhost:9000/tour-guide-media"
     google_maps_api_key: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int | None = None
+    smtp_security: str | None = None
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
 
 
 class _NoArg:
@@ -224,4 +230,10 @@ def get_settings() -> Settings:
             "STORAGE_PUBLIC_URL_PREFIX", "http://localhost:9000/tour-guide-media"
         ),
         google_maps_api_key=os.getenv("GOOGLE_MAPS_API_KEY") or None,
+        smtp_host=os.getenv("SMTP_HOST") or None,
+        smtp_port=get_optional_positive_int_env("SMTP_PORT"),
+        smtp_security=os.getenv("SMTP_SECURITY") or None,
+        smtp_username=os.getenv("SMTP_USERNAME") or None,
+        smtp_password=os.getenv("SMTP_PASSWORD") or None,
+        smtp_from=os.getenv("SMTP_FROM") or None,
     )

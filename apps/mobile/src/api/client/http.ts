@@ -27,7 +27,7 @@ function detailFrom(value: unknown): string | undefined {
 function shouldRefreshAfterUnauthorized(request: Request, hasAccessToken: boolean): boolean {
   if (!hasAccessToken) return false;
   const path = new URL(request.url).pathname;
-  return !["/api/auth/login", "/api/auth/register", "/api/auth/refresh"].includes(path);
+  return !path.startsWith("/api/auth/password-reset/") && !["/api/auth/login", "/api/auth/register", "/api/auth/refresh"].includes(path);
 }
 
 export function errorKindForStatus(status: number): ApiErrorKind {
