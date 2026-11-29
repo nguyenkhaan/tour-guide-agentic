@@ -82,7 +82,6 @@ export const tokens = {
     border: "#D9DDEC",
     white: "#FFFFFF"
   },
-  type: { caption: 12, meta: 13, supporting: 14, body: 16, title: 18, heading: 22, display: 26 },
   spacing: { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40 },
   radius: { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 },
   size: { touchTarget: 48, footer: 72 }
