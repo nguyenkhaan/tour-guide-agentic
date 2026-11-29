@@ -26,6 +26,7 @@
     "@react-navigation/native": "^7.1.17",
     "@react-navigation/native-stack": "^7.3.26",
     "expo": "^58.0.0",
+    "expo-glass-effect": "~58.0.5",
     "expo-location": "58.0.22",
     "expo-speech": "58.0.4",
     "expo-speech-recognition": "58.0.2",

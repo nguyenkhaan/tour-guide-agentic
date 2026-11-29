@@ -1,11 +1,10 @@
-import { narrationCitations } from "../src/features/guide/components/NarrationSources";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { AgentSession, DestinationPoiSummary, Message, NarrationResponse, NarrationRunResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { NarrationSources } from "../src/features/guide/components/NarrationSources";
+import { NarrationSources, narrationCitations } from "../src/features/guide/components/NarrationSources";
 import { nearbyPoiIds } from "../src/features/guide/narrationLocation";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
 
@@ -177,6 +176,37 @@ it("requires a new conversation confirmation when changing destination", async (
   expect(next).toHaveBeenCalledWith("nha-trang");
 });
 
+it("retries initialization instead of sending a draft when saved history fails", async () => {
+  const api = apiFixture();
+  api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
+  show(api, { agentSessionId: session.agent_session_id, initialQuestion: "Lịch sử địa điểm?" });
+  const retry = await screen.findByText("Thử kết nối lại");
+  expect(screen.getByTestId("voice-input-button").props.accessibilityState.disabled).toBe(true);
+  expect(screen.getByTestId("narration-send").props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(retry);
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(api.startNarrationRun).not.toHaveBeenCalled();
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId("voice-input-button").props.accessibilityState.disabled).toBe(false);
+  expect(screen.getByLabelText("Câu hỏi về địa điểm").props.value).toBe("Lịch sử địa điểm?");
+});
+
+it("keeps an unsent trip narration bound to its destination with knowledge-only scope", async () => {
+  const next = jest.fn();
+  show(apiFixture(), { tripId: "trip-1", destinationId: "da-lat" }, next);
+  await screen.findByText("Bạn muốn khám phá điều gì?");
+  expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
+  expect(screen.getByText("Khám phá địa điểm với nguồn đã kiểm chứng")).toBeTruthy();
+  await scope();
+  expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
+  fireEvent.press(screen.getByText("Toàn điểm đến"));
+  expect(screen.getByLabelText(/Đổi ngữ cảnh: Khám phá/)).toBeTruthy();
+  await scope();
+  fireEvent.press(screen.getByText("Nha Trang"));
+  fireEvent.press(await screen.findByText("Mở hội thoại mới"));
+  expect(next).toHaveBeenCalledWith("nha-trang");
+});
+
 it("presents server clarification before another retrieval", async () => {
   const api = apiFixture();
   api.startNarrationRun.mockResolvedValueOnce(run({ ...answer, status: "needs_clarification", answer: "Bạn muốn hỏi địa điểm nào?", citations: [], clarification_options: [{ poi_id: poi.poi_id, title: "Ga Đà Lạt" }] }));
@@ -184,7 +214,7 @@ it("presents server clarification before another retrieval", async () => {
   expect(await screen.findByText("Bạn muốn hỏi địa điểm nào?")).toBeTruthy();
   fireEvent.press(screen.getByText("Ga Đà Lạt"));
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledTimes(2));
-  expect(api.startNarrationRun.mock.calls[1][0].poi_ids).toEqual([poi.poi_id]);
+  expect(api.startNarrationRun.mock.calls[1][0]).toEqual(expect.objectContaining({ poi_ids: [poi.poi_id], intent: "knowledge" }));
 });
 
 it("does not generate for an archived session", async () => {
@@ -199,6 +229,7 @@ it("keeps history refresh separate from re-generation after a saved answer", asy
   const api = apiFixture(); api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
   show(api); await ask();
   expect(await screen.findByText(/Không cần gửi lại câu hỏi đã trả lời/)).toBeTruthy();
+  expect(screen.getByText("Xem nguồn (1)")).toBeTruthy();
   fireEvent.press(screen.getByText("Tải lại lịch sử"));
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);

@@ -21,7 +21,7 @@ export function DestinationCard({ destination, selected, onPress, cover }: Desti
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && styles.cardPressed]}
     >
@@ -36,7 +36,6 @@ export function DestinationCard({ destination, selected, onPress, cover }: Desti
         </View>
         <Text style={styles.destinationName}>{destination.name_vi}</Text>
         {destination.name_en !== destination.name_vi ? <Text style={styles.destinationDescription}>{destination.name_en}</Text> : null}
-        <Text style={styles.tag}>Sẵn sàng khám phá</Text>
       </View>
     </Pressable>
   );

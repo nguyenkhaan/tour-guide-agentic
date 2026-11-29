@@ -33,6 +33,7 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
       expect(submitted.destination_id).toBe("da-lat");
       expect(submitted.agent_session_id).toBe(session.agent_session_id);
       expect(submitted.language).toBe("auto");
+      expect(submitted.intent).toBe("knowledge");
       expect(submitted).not.toHaveProperty("latitude");
       expect(submitted).not.toHaveProperty("longitude");
       const text = String(submitted.question);

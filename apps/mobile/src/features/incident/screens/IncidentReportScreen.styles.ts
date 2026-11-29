@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
   note: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.md, color: tokens.color.text, fontSize: 14, minHeight: 80, padding: tokens.spacing.md, textAlignVertical: "top" },
   card: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, gap: tokens.spacing.sm, padding: tokens.spacing.md },
   cardHead: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  cardTitle: { color: tokens.color.text, flex: 1, fontSize: 16, fontWeight: "800" },
+  cardTitle: { color: tokens.color.text, flex: 1, fontSize: tokens.type.body, fontWeight: "700" },
   slotRow: { alignItems: "flex-start", flexDirection: "row", gap: tokens.spacing.sm, paddingVertical: tokens.spacing.xs },
   slotTime: { color: tokens.color.textSecondary, fontSize: 13, fontWeight: "700", width: 44 },
   slotCopy: { flex: 1, minWidth: 0 },
@@ -33,6 +33,6 @@ export const styles = StyleSheet.create({
   unverified: { color: tokens.color.warningText },
   warning: { color: tokens.color.warningText, flex: 1, fontSize: 13 },
   done: { alignItems: "center", gap: tokens.spacing.md, paddingVertical: tokens.spacing.xl },
-  doneTitle: { color: tokens.color.text, fontSize: 20, fontWeight: "800", textAlign: "center" },
+  doneTitle: { color: tokens.color.text, fontSize: tokens.type.heading, fontWeight: "700", textAlign: "center" },
   doneText: { color: tokens.color.muted, fontSize: 14, lineHeight: 21, textAlign: "center" }
 });

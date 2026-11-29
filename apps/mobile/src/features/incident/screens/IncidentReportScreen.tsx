@@ -44,7 +44,7 @@ export function IncidentReportScreen({ navigation, route }: Props) {
         <View style={styles.grid}>
           {DEMO_INCIDENT_TYPES.map((item) => {
             const active = type === item.id;
-            return <Pressable accessibilityLabel={item.label} accessibilityRole="radio" accessibilityState={{ selected: active }} key={item.id} onPress={() => setType(item.id)} style={[styles.typeTile, active && styles.typeTileActive]} testID={`incident-type-${item.id}`}>
+            return <Pressable accessibilityLabel={item.label} accessibilityRole="radio" accessibilityState={{ checked: active }} key={item.id} onPress={() => setType(item.id)} style={[styles.typeTile, active && styles.typeTileActive]} testID={`incident-type-${item.id}`}>
               <IconBadge Icon={item.Icon} tone={active ? "primary" : "neutral"} />
               <Text style={styles.typeLabel}>{item.label}</Text>
               <Text style={styles.typeCaption}>{item.caption}</Text>
@@ -107,7 +107,7 @@ function OptionCard({ option, index, active, onPress }: { option: DemoOption; in
     { Icon: Wallet, label: "Chi phí", value: option.cost },
     { Icon: Ticket, label: "Đặt chỗ", value: option.booking }
   ];
-  return <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={`incident-option-${option.id}`}>
+  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !onPress }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={`incident-option-${option.id}`}>
     <View style={styles.cardHead}><View style={[styles.optionIndex, active && styles.optionIndexActive]}><Text style={[styles.optionIndexText, active && styles.optionIndexTextActive]}>{index + 1}</Text></View><Text style={styles.cardTitle}>{option.title}</Text></View>
     {rows.map((row) => <View key={row.label} style={styles.factRow}><row.Icon color={tokens.color.muted} size={15} /><Text style={styles.factLabel}>{row.label}</Text><Text style={[styles.factValue, row.value === "Chưa xác minh" && styles.unverified]}>{row.value}</Text></View>)}
     {option.warning ? <View style={styles.factRow}><TriangleAlert color={tokens.color.warningText} size={15} /><Text style={styles.warning}>{option.warning}</Text></View> : null}

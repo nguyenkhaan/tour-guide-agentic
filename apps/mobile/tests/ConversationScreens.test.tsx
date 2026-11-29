@@ -92,4 +92,12 @@ describe("AgentSessionsScreen", () => {
     fireEvent.press(await screen.findByLabelText("Quay lại"));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
+
+  it("loads all conversation pages", async () => {
+    const session = { title: "Hội thoại trang sau", agent_session_id: "second", status: "active", updated_at: "2026-11-22T00:00:00Z" };
+    const listAgentSessions = jest.fn().mockResolvedValueOnce({ items: [], has_more: true, next_cursor: "page-2" }).mockResolvedValueOnce({ items: [session], has_more: false });
+    renderList(createApi({ listAgentSessions }));
+    expect(await screen.findByText(session.title)).toBeTruthy();
+    expect(listAgentSessions).toHaveBeenLastCalledWith({ status: "active", cursor: "page-2" });
+  });
 });
