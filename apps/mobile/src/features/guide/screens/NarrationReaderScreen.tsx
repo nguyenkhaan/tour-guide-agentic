@@ -11,6 +11,8 @@ import { asApiClientError } from "../../../api/client/errors";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { Headphones } from "lucide-react-native";
+import { NarrationPlayer } from "../components/NarrationPlayer";
 import { NarrationSources } from "../components/NarrationSources";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NarrationReader">;
@@ -27,6 +29,7 @@ function Reader({ route, navigation }: Props) {
   const [mode, setMode] = useState<Mode>("short");
   const [language, setLanguage] = useState<"vi" | "en">(route.params.language ?? "vi");
   const [result, setResult] = useState<NarrationResponse | null>(null);
+  const [autoRead, setAutoRead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +54,7 @@ function Reader({ route, navigation }: Props) {
 
   const generate = async () => {
     if (sending.current) return;
-    sending.current = true; setBusy(true); setError(null); setResult(null);
+    sending.current = true; setBusy(true); setError(null); setAutoRead(false); setResult(null);
     try {
       if (!session.current) {
         const created = tripId && api.createTripAssistantSession
@@ -86,6 +89,7 @@ function Reader({ route, navigation }: Props) {
         setError(job.result.status === "provider_unavailable" ? "Dịch vụ thuyết minh tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại." : "Chưa tạo được nội dung hợp lệ. Bạn có thể thử lại; đây không phải kết luận kho thiếu bằng chứng.");
       } else {
         cache.current.set(`${language}:${mode}`, job.result);
+        setAutoRead(job.result.status === "completed");
         setResult(job.result);
       }
     } catch (caught) {
@@ -100,7 +104,8 @@ function Reader({ route, navigation }: Props) {
 
   const select = (nextLanguage: "vi" | "en", nextMode: Mode) => {
     if (busy || pending.current) return;
-    setLanguage(nextLanguage); setMode(nextMode); setError(null);
+    if (nextLanguage === language && nextMode === mode) return;
+    setLanguage(nextLanguage); setMode(nextMode); setError(null); setAutoRead(false);
     // No automatic paid/quota-consuming request on opening the screen or switching tabs.
     pending.current = null;
     setResult(cache.current.get(`${nextLanguage}:${nextMode}`) ?? null);
@@ -110,7 +115,7 @@ function Reader({ route, navigation }: Props) {
   return <AppScreen>
     <ScreenHeader title="Thuyết minh" backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} />
     <View style={styles.content} testID="narration-reader">
-      {image ? <View><Image accessibilityLabel={title} source={remoteImageSource(image.url)} style={styles.hero} onError={() => setImage(null)} />{image.attribution ? <Text style={styles.caption}>{image.attribution}</Text> : null}</View> : null}
+      {image ? <View style={styles.heroWrap}><Image accessibilityLabel={title} source={remoteImageSource(image.url)} style={styles.hero} onError={() => setImage(null)} />{result?.status === "completed" ? <View style={styles.audioBadge}><Headphones size={19} color={tokens.color.primary} /><Text style={styles.badgeText}>Thuyết minh có giọng đọc</Text></View> : null}{image.attribution ? <Text style={styles.caption}>{image.attribution}</Text> : null}</View> : null}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       <Text style={styles.caption}>Thuyết minh từ kho tài liệu · Có trích dẫn nguồn</Text>
       <View style={styles.row}>{(["short", "detailed"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === item, disabled: busy || Boolean(pending.current) }} disabled={busy || Boolean(pending.current)} key={item} onPress={() => select(language, item)} style={[styles.option, mode === item && styles.selected]}><Text>{item === "short" ? "Ngắn" : "Chi tiết"}</Text></Pressable>)}</View>
@@ -118,6 +123,8 @@ function Reader({ route, navigation }: Props) {
       {busy ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{stage || "Đang chuẩn bị thuyết minh…"}</Text> : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {!result ? <AppButton label={error ? "Thử lại thuyết minh" : "Tạo thuyết minh"} loading={busy} onPress={() => void generate()} /> : null}
+      {result?.status === "completed" && result.answer && result.language === language ? <NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} language={language} autoPlay={autoRead} /> : null}
+      {result?.status === "completed" && result.language !== language ? <Text accessibilityRole="alert" style={styles.error}>Ngôn ngữ kết quả không khớp lựa chọn. App không tự đọc bằng ngôn ngữ khác; nội dung và nguồn vẫn hiển thị bên dưới.</Text> : null}
       {result ? <View style={styles.panel}>
         <Text accessibilityRole="header" style={styles.heading}>{result.status === "completed" ? "Nội dung thuyết minh" : "Chưa đủ bằng chứng"}</Text>
         <Text selectable style={styles.answer}>{result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này."}</Text>
@@ -129,10 +136,13 @@ function Reader({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 16 }, hero: { height: 210, width: "100%", borderRadius: 20 },
+  content: { padding: 20, gap: 20, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 36 },
+  heroWrap: { position: "relative" }, hero: { aspectRatio: 1.75, width: "100%", borderRadius: 24 },
+  audioBadge: { position: "absolute", left: 14, top: 18, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#f3f4ff", padding: 12, borderRadius: 18 },
+  badgeText: { color: tokens.color.primary, fontSize: 12, fontWeight: "600" },
   title: { fontSize: 26, fontWeight: "700", color: tokens.color.text }, heading: { fontSize: 20, fontWeight: "700" },
   caption: { fontSize: 13, color: tokens.color.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 12 },
   option: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: tokens.color.primary, alignItems: "center" },
-  selected: { backgroundColor: "#eef0ff" }, panel: { padding: 18, gap: 16, borderRadius: 20, backgroundColor: "#f5f6fa" },
+  selected: { backgroundColor: "#eef0ff" }, panel: { padding: 18, gap: 16, borderRadius: 24, backgroundColor: "#f5f6fa" },
   answer: { fontSize: 17, lineHeight: 28, color: tokens.color.text }, error: { color: "#a02828", lineHeight: 22 }
 });

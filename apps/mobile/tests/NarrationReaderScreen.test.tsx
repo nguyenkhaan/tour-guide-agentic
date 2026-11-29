@@ -3,8 +3,11 @@ import { ApiClientError } from "../src/api/client/errors";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { NarrationReaderScreen } from "../src/features/guide/screens/NarrationReaderScreen";
 import type { NarrationResponse } from "../src/api/client/tourGuideApi";
+import * as Speech from "expo-speech";
 
-afterEach(cleanup);
+jest.mock("expo-speech", () => ({ speak: jest.fn(), stop: jest.fn().mockResolvedValue(undefined), getAvailableVoicesAsync: jest.fn().mockResolvedValue([{ identifier: "vi-reader", name: "Giọng Việt kiểm thử", language: "vi-VN", quality: "Default" }]) }));
+
+afterEach(() => { cleanup(); jest.clearAllMocks(); });
 const response: NarrationResponse = {
   run_id: "run-1", destination_id: "da-lat", language: "vi", status: "completed",
   answer: "Nội dung đã kiểm chứng.", citations: [{ chunk_id: "chunk-1", doc_id: "doc-1", section: "Lịch sử", quote: "Bằng chứng thử nghiệm", source_url: "https://example.com/history", source_type: "knowledge" }],
@@ -29,9 +32,11 @@ it("generates only on request, shows verified sources and continues the same con
   const { api, navigate } = mount();
   expect(api.createAgentSession).not.toHaveBeenCalled();
   expect(api.startNarrationRun).not.toHaveBeenCalled();
+  expect(Speech.speak).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText("Tạo thuyết minh"));
   expect(await screen.findByText(response.answer!)).toBeTruthy();
   expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledWith(response.answer, expect.objectContaining({ language: "vi-VN" })));
   expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ destination_id: "da-lat", poi_id: "da-lat:poi:002", mode: "short", language: "vi", intent: "knowledge", agent_session_id: "session-1" }));
   fireEvent.press(screen.getByText("Hỏi thêm về Ga Đà Lạt"));
   expect(navigate).toHaveBeenCalledWith("NarrationChat", expect.objectContaining({ agentSessionId: "session-1", poiId: "da-lat:poi:002" }));
@@ -81,4 +86,16 @@ it("resumes the same job after a polling network failure, without another POST",
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
   expect(api.getNarrationRun).toHaveBeenLastCalledWith("job-1", "da-lat");
   await waitFor(() => expect(api.createAgentSession).toHaveBeenCalledTimes(1));
+});
+
+
+it("does not read a result whose language differs from the selected language", async () => {
+  const api = fixture();
+  api.startNarrationRun.mockResolvedValueOnce(done({ ...response, language: "en", answer: "English response." }));
+  mount(api);
+  fireEvent.press(screen.getByText("Tạo thuyết minh"));
+  expect(await screen.findByText("English response.")).toBeTruthy();
+  expect(screen.queryByTestId("narration-player")).toBeNull();
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(Speech.speak).not.toHaveBeenCalled();
 });
