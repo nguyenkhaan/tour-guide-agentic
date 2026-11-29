@@ -95,7 +95,7 @@ function MonthButton({ direction, onPress }: { direction: "previous" | "next"; o
 
 function DayButton({ date, selected, onSelect }: { date: Date | null; selected: boolean; onSelect: (date: Date) => void }) {
   if (!date) return <View style={styles.day} />;
-  return <Pressable accessibilityLabel={formatDate(date)} accessibilityRole="button" onPress={() => onSelect(date)} style={[styles.day, selected && styles.daySelected]}><Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{date.getDate()}</Text></Pressable>;
+  return <Pressable accessibilityLabel={formatDate(date)} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => onSelect(date)} style={[styles.day, selected && styles.daySelected]}><Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{date.getDate()}</Text></Pressable>;
 }
 
 function parseDate(value: string): Date | null {

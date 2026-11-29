@@ -639,6 +639,9 @@ async function installMockApi(page: Page, state: MockApiState) {
         version: 4
       });
     }
+    if (method === "GET" && /^\/api\/trips\/[^/]+\/companion$/.test(pathname)) {
+      return json({ session: null, messages: { items: [], has_more: false, next_cursor: null }, active_run: null });
+    }
     if (method === "GET" && pathname === "/api/agent-sessions") {
       return json({ items: [], next_cursor: null });
     }
@@ -755,7 +758,8 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     expect(visibleCards).toBeGreaterThan(0);
     expect(visibleTransitPills).toBeGreaterThan(0);
     await assistant.click();
-    await expect(page.getByText("Trợ lý chuyến đi", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Trợ lý hành trình", exact: true })).toBeVisible();
+    await expect(page.getByTestId("companion-composer")).toBeVisible();
   });
 
   test("verifies unified setup, tablet calendar, clarification chips, friendly generating, plans multi-select, map hygiene, stop edit & replan", async ({
@@ -766,7 +770,8 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await installMockApi(page, state);
     await loginThroughUi(page);
 
-    // 1. Explore -> select Da Lat -> routes directly to TripBasic (no create modal)
+    // 1. Explore -> start planning -> select Da Lat -> routes directly to TripBasic (no create modal)
+    await page.getByTestId("home-start-trip").click();
     await page.getByRole("radio", { name: /Đà Lạt/i }).click();
     await page.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(page.getByTestId("plan-create-modal")).toHaveCount(0);
@@ -995,6 +1000,7 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await installMockApi(page, state);
     await loginThroughUi(page);
 
+    await page.getByTestId("home-start-trip").click();
     await page.getByRole("radio", { name: /Đà Lạt/i }).click();
     await page.getByRole("button", { name: "Tiếp tục" }).click();
 

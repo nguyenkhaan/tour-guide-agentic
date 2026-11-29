@@ -18,12 +18,12 @@ export const styles = StyleSheet.create({
   },
   navTitle: {
     color: tokens.color.text,
-    fontSize: 22,
+    fontSize: tokens.type.heading,
     fontWeight: "800"
   },
   navSubtitle: {
     color: tokens.color.muted,
-    fontSize: 13
+    fontSize: tokens.type.meta
   },
   headerCreateButton: {
     minHeight: tokens.size.touchTarget,
@@ -36,6 +36,7 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     minHeight: 52,
     paddingHorizontal: tokens.spacing.sm,
@@ -60,7 +61,7 @@ export const styles = StyleSheet.create({
   },
   selectionCancelText: {
     color: tokens.color.muted,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     fontWeight: "700"
   },
   selectionCount: {
@@ -70,7 +71,7 @@ export const styles = StyleSheet.create({
   },
   selectionSelectAllText: {
     color: tokens.color.primary,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     fontWeight: "700"
   },
   selectionDeleteBtn: {
@@ -88,7 +89,7 @@ export const styles = StyleSheet.create({
   },
   selectionDeleteText: {
     color: tokens.color.white,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     fontWeight: "700"
   },
   content: {
@@ -114,7 +115,7 @@ export const styles = StyleSheet.create({
   },
   listEnd: {
     color: tokens.color.muted,
-    fontSize: 12
+    fontSize: tokens.type.caption
   },
   searchBar: {
     alignItems: "center",
@@ -151,7 +152,7 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     borderWidth: 1,
     justifyContent: "center",
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 12
   },
   filterPillSelected: {
@@ -160,7 +161,7 @@ export const styles = StyleSheet.create({
   },
   filterPillText: {
     color: tokens.color.text,
-    fontSize: 13,
+    fontSize: tokens.type.meta,
     fontWeight: "600"
   },
   filterPillTextSelected: {
@@ -176,12 +177,12 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 5,
     justifyContent: "center",
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 12
   },
   sortToggleText: {
     color: tokens.color.text,
-    fontSize: 13,
+    fontSize: tokens.type.meta,
     fontWeight: "700"
   },
   emptyCard: {
@@ -210,7 +211,7 @@ export const styles = StyleSheet.create({
   },
   emptyMessage: {
     color: tokens.color.muted,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     lineHeight: 20,
     textAlign: "center"
   },
@@ -232,12 +233,12 @@ export const styles = StyleSheet.create({
     overflow: "hidden"
   },
   cardSelected: {
-    backgroundColor: tokens.color.surfacePink,
+    backgroundColor: tokens.color.primarySoft,
     borderColor: tokens.color.primary
   },
   cardMainPress: {
     gap: tokens.spacing.sm,
-    padding: tokens.spacing.md
+    padding: 12
   },
   cardTablet: {
     flex: 1
@@ -248,7 +249,7 @@ export const styles = StyleSheet.create({
   cardTop: {
     alignItems: "center",
     flexDirection: "row",
-    gap: tokens.spacing.md
+    gap: 12
   },
   checkbox: {
     alignItems: "center",
@@ -267,7 +268,7 @@ export const styles = StyleSheet.create({
   cardTitle: {
     color: tokens.color.text,
     flex: 1,
-    fontSize: 16,
+    fontSize: tokens.type.body,
     fontWeight: "700",
     lineHeight: 22,
     // Centres the first title line on the 28px rename button.
@@ -320,16 +321,16 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     color: tokens.color.text,
     flex: 1,
-    fontSize: 16,
+    fontSize: tokens.type.body,
     fontWeight: "700",
-    minHeight: 36,
+    minHeight: 44,
     minWidth: 0,
     paddingHorizontal: tokens.spacing.sm,
     paddingVertical: tokens.spacing.xs
   },
   titleEditError: {
     color: tokens.color.danger,
-    fontSize: 12,
+    fontSize: tokens.type.caption,
     fontWeight: "600"
   },
   statusBadge: {
@@ -343,7 +344,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 3
   },
   cardThumb: {
-    width: 64
+    width: 52
   },
   cardHeading: {
     flex: 1,
@@ -352,14 +353,15 @@ export const styles = StyleSheet.create({
   },
   statusText: {
     color: tokens.color.warningText,
-    fontSize: 12,
+    fontSize: tokens.type.caption,
     fontWeight: "700"
   },
   cardMetaRow: {
     alignItems: "center",
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: tokens.spacing.md
+    columnGap: 12,
+    rowGap: tokens.spacing.xs
   },
   cardMetaItem: {
     alignItems: "center",
@@ -368,7 +370,7 @@ export const styles = StyleSheet.create({
   },
   cardMetaText: {
     color: tokens.color.muted,
-    fontSize: 13
+    fontSize: tokens.type.meta
   },
   cardFooter: {
     alignItems: "center",
@@ -382,7 +384,7 @@ export const styles = StyleSheet.create({
   },
   cardBudget: {
     color: tokens.color.text,
-    fontSize: 13,
+    fontSize: tokens.type.meta,
     fontWeight: "600"
   },
   cardOpenHint: {
@@ -392,7 +394,7 @@ export const styles = StyleSheet.create({
   },
   cardOpenText: {
     color: tokens.color.primary,
-    fontSize: 13,
+    fontSize: tokens.type.meta,
     fontWeight: "700"
   },
   deleteModalOverlay: {
@@ -424,7 +426,7 @@ export const styles = StyleSheet.create({
   },
   deleteModalMessage: {
     color: tokens.color.muted,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     lineHeight: 20
   },
   deleteModalActions: {
@@ -443,7 +445,7 @@ export const styles = StyleSheet.create({
   },
   deleteCancelBtnText: {
     color: tokens.color.text,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     fontWeight: "700"
   },
   deleteConfirmBtn: {
@@ -460,7 +462,7 @@ export const styles = StyleSheet.create({
   },
   deleteConfirmBtnText: {
     color: tokens.color.white,
-    fontSize: 14,
+    fontSize: tokens.type.supporting,
     fontWeight: "700"
   },
   errorBanner: {
@@ -472,6 +474,6 @@ export const styles = StyleSheet.create({
   },
   errorText: {
     color: tokens.color.danger,
-    fontSize: 13
+    fontSize: tokens.type.meta
   }
 });
