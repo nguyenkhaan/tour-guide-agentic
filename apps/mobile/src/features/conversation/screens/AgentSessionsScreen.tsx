@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Archive, ArchiveRestore, Clock, Inbox, MapPin, MessageCirclePlus, MessagesSquare, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -46,15 +46,29 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [state, setState] = useState<ScreenState>("loading");
   const [actionError, setActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<AgentSession | null>(null);
+  const request = useRef(0);
+  const currentFilter = useRef(filter);
 
   const load = useCallback(async () => {
+    const id = ++request.current;
     setState("loading");
     setActionError(null);
     try {
-      const page = await api.listAgentSessions({ status: filter });
-      setSessions(page.items ?? []);
+      const items: AgentSession[] = [];
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const page = await api.listAgentSessions({ status: filter, ...(cursor ? { cursor } : {}) });
+        if (request.current !== id) return;
+        items.push(...(page.items ?? []));
+        cursor = page.has_more ? page.next_cursor ?? undefined : undefined;
+        if (page.has_more && (!cursor || seen.has(cursor))) throw new Error("Invalid session pagination");
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      setSessions(items);
       setState("ready");
     } catch (error) {
+      if (request.current !== id) return;
       const kind = asApiClientError(error).kind;
       if (isDemoFallbackKind(kind)) {
         setSessions(demoSessions(filter));
@@ -62,7 +76,14 @@ export function AgentSessionsScreen({ navigation }: Props) {
       } else setState(kind);
     }
   }, [api, filter]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const unsubscribe = navigation.addListener?.("focus", () => void load());
+    return () => {
+      request.current++;
+      unsubscribe?.();
+    };
+  }, [load, navigation]);
 
   const openSession = (session: AgentSession) => {
     if (session.kind === "trip_companion" && session.status === "archived") {
@@ -93,9 +114,11 @@ export function AgentSessionsScreen({ navigation }: Props) {
     }
     try {
       const item = await api.updateAgentSession(session.agent_session_id, { status });
+      if (currentFilter.current !== filter) return;
       setSessions((current) => removeFromView ? current.filter((x) => x.agent_session_id !== item.agent_session_id) : current.map((x) => x.agent_session_id === item.agent_session_id ? item : x));
       setUndo(status === "archived" ? item : null);
     } catch (error) {
+      if (currentFilter.current !== filter) return;
       setActionError(restoreErrorCopy(session, asApiClientError(error), status === "archived" ? "archive" : "restore"));
     }
   };
@@ -107,7 +130,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
     if (state === "demo" || isDemoId(session.agent_session_id)) { setSessions((current) => [session, ...current]); return; }
     try {
       const item = await api.updateAgentSession(session.agent_session_id, { status: "active" });
-      setSessions((current) => [item, ...current]);
+      if (currentFilter.current === "active") setSessions((current) => [item, ...current.filter((x) => x.agent_session_id !== item.agent_session_id)]);
     } catch (error) {
       setActionError(restoreErrorCopy(session, asApiClientError(error), "restore"));
     }
@@ -122,7 +145,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
         {filters.map((item) => {
           const active = filter === item.id;
-          return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} key={item.id} onPress={() => { setUndo(null); setFilter(item.id); }} style={[styles.filter, active && styles.filterActive]}>
+          return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} key={item.id} onPress={() => { if (active) return; request.current++; currentFilter.current = item.id; setUndo(null); setFilter(item.id); }} style={[styles.filter, active && styles.filterActive]}>
             <item.Icon color={active ? tokens.color.primary : tokens.color.muted} size={16} />
             <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
           </Pressable>;
