@@ -27,7 +27,7 @@
    - Nếu kết quả truy xuất rỗng, citation không hợp lệ hoặc `insufficient_evidence == true`, hệ thống từ chối phát câu khẳng định và trả thông báo lịch sự rằng kho tri thức hiện chưa có dữ liệu xác minh cho chi tiết được hỏi.
    - Lỗi cấu trúc generation/checker trả `generation_failed`, không biến thành kết luận thiếu bằng chứng. Lỗi provider/quota trả `provider_unavailable`.
 
-UI dùng job API polling để xem các node thực tế, chỉ hiện kết quả sau kiểm chứng. Session tạo ở lần gửi đầu; lịch sử là lối vào phụ. Câu hỏi về lịch trình dùng snapshot đọc-only của đúng owner/trip/destination, được ghi nguồn **Lịch trình đã lưu** với URL null; không gọi embedding cho câu hỏi chỉ về lịch trình. Yêu cầu thay đổi lịch chuyển sang thao tác riêng có xác nhận. Chi tiết D-26 và [thiết kế RAG](../design/rag.md#giao-diện-hỏi-đáp-địa-điểm).
+UI dùng job API polling để xem các node thực tế, chỉ hiện kết quả sau kiểm chứng. Session tạo ở lần gửi đầu; lịch sử là lối vào phụ. Theo D-27, màn hỏi đáp địa điểm chỉ gửi `intent=knowledge`, kể cả khi phiên gắn trip; câu hỏi về lịch trình thuộc Trợ lý hành trình riêng. Chi tiết [thiết kế RAG](../design/rag.md#giao-diện-hỏi-đáp-địa-điểm).
 
 ---
 

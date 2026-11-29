@@ -181,6 +181,7 @@ it("keeps an unsent trip narration bound to its destination with knowledge-only 
   const next = jest.fn();
   show(apiFixture(), { tripId: "trip-1", destinationId: "da-lat" }, next);
   await screen.findByText("Bạn muốn khám phá điều gì?");
+  expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
   expect(screen.getByText("Khám phá địa điểm với nguồn đã kiểm chứng")).toBeTruthy();
   await scope();
   expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
