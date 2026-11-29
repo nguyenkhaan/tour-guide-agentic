@@ -152,6 +152,7 @@ Enum poi_image_status {
 Table users {
   user_id varchar(128) [pk]
   email varchar(320) [unique, not null]
+  password_reset_at timestamptz [note: '0011; D-28 refresh revocation']
   password_hash text [not null, note: 'Argon2/bcrypt hash, không plaintext']
   role user_role [not null, default: 'user']
   status user_status [not null, default: 'active']
@@ -167,6 +168,17 @@ Table users {
   indexes {
     email
   }
+}
+
+Table password_reset_challenges {
+  user_id varchar(128) [pk]
+  digest varchar(64)
+  expires_at timestamptz [not null]
+  requested_at timestamptz [not null]
+  window_started_at timestamptz [not null]
+  request_count integer [not null]
+  attempts integer [not null]
+  verified boolean [not null]
 }
 
 Table user_sessions {
@@ -560,6 +572,7 @@ Table poi_images {
 
 // Foreign-key relationships
 
+Ref: password_reset_challenges.user_id - users.user_id [delete: cascade]
 Ref: user_sessions.user_id > users.user_id [delete: cascade]
 Ref: user_profiles.user_id - users.user_id [delete: cascade]
 Ref: agent_sessions.user_id > users.user_id [delete: cascade]

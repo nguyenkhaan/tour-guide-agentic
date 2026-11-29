@@ -722,6 +722,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       updateProfile: jest.fn().mockResolvedValue(sampleProfile)
     };
     const fullApi: TourGuideApi = {
+      requestPasswordReset: jest.fn(),
+      verifyPasswordReset: jest.fn(),
+      confirmPasswordReset: jest.fn(),
       getLiveness: jest.fn(),
       getSession: jest.fn(),
       register: jest.fn(),

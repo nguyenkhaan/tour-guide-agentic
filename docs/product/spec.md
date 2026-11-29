@@ -4,6 +4,8 @@
 
 ## 1. Mục tiêu
 
+Khôi phục tài khoản theo D-28: người dùng yêu cầu OTP qua email đã đăng ký, xác minh mã, đặt mật khẩu mới rồi quay lại đăng nhập. FastAPI gửi qua Mailpit trong development và SMTP có TLS ở production; triển khai migration 0011 lên database chung cần review nhóm.
+
 Người dùng là du khách Việt hoặc Anh đi một địa điểm được hệ thống hỗ trợ, theo nhóm 1–6 người trong 1–5 ngày. Lần triển khai đầu hỗ trợ Đà Lạt (`da-lat`) và Nha Trang (`nha-trang`). Họ có thể chọn địa điểm, mô tả nhu cầu bằng lời tự nhiên, xem lịch trình theo ngày và trên bản đồ, hỏi thuyết minh có trích dẫn, xử lý sự cố và quản lý sở thích đã lưu. Mọi thông tin chưa có nguồn được ghi rõ là chưa xác minh; agent không tự quyết định chi tiền hay lộ dữ liệu vị trí.
 
 Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng dụng, có contract rõ, trace theo lần chạy, eval có đáp án và báo cáo so sánh hai lần chạy. Booking giả lập là năng lực dùng chung, không là UC-05 độc lập.
