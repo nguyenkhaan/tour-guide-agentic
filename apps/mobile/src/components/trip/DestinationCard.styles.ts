@@ -15,6 +15,5 @@ export const styles = StyleSheet.create({
   destinationDescription: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 },
   destinationName: { color: tokens.color.text, fontSize: 17, fontWeight: "700" },
   rating: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xxs },
-  ratingLabel: { color: tokens.color.warning, fontSize: 13, fontWeight: "700" },
-  tag: { alignSelf: "flex-start", backgroundColor: tokens.color.white, borderRadius: tokens.radius.pill, color: tokens.color.primary, fontSize: 12, fontWeight: "600", marginTop: tokens.spacing.sm, overflow: "hidden", paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs }
+  ratingLabel: { color: tokens.color.warning, fontSize: 13, fontWeight: "700" }
 });

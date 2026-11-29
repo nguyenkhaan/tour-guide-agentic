@@ -140,6 +140,18 @@ function ScreenWithDraft({
   );
 }
 
+it("shows unavailable review/alert status without inventing reports or warnings after provider failure", async () => {
+  const api = createMockTripApi({
+    getTripReviews: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
+    getTripAlerts: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
+  });
+  render(<ScreenWithDraft customApi={api} />);
+  await waitFor(() => expect(api.getTripReviews).toHaveBeenCalled());
+  expect(await screen.findByText(/^Một số trạng thái chưa khả dụng\./)).toBeTruthy();
+  expect(screen.queryByTestId("trip-review-summary")).toBeNull();
+  expect(screen.queryByText(/Kết quả kiểm tra và cảnh báo minh hoạ/)).toBeNull();
+});
+
 describe("formatVnd and getCategoryLabelVi Unit Helpers", () => {
   it("formats 0 VNĐ as 'Miễn phí (0 VNĐ)' strictly per data truthfulness", () => {
     expect(formatVnd(0)).toBe("Miễn phí (0 VNĐ)");
@@ -627,6 +639,13 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     );
 
     await waitFor(() => expect(screen.getByText("Cần đăng nhập lại")).toBeTruthy());
+  });
+
+  it("renders the empty state without a trip or itinerary", () => {
+    const api = createMockTripApi();
+    renderUnseededItineraryScreen({ trip: null, itinerary: null }, api);
+    expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy();
+    expect(api.getTrip).not.toHaveBeenCalled();
   });
 
   it("never renders 'Miễn phí (0 VNĐ)' or numeric price when price_status is unverified", () => {

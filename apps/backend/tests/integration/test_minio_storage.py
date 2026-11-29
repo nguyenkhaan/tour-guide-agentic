@@ -11,7 +11,6 @@ from uuid import UUID
 
 import boto3
 import httpx
-import jwt
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from sqlalchemy import select
@@ -22,9 +21,12 @@ from src.app import app
 from src.core.setting import get_settings
 from src.core.storage import S3StorageService
 from src.models.media_files import MediaFileModel
+from tests.auth_helpers import (
+    SYNTHETIC_ACCESS_MATERIAL,
+    SYNTHETIC_REFRESH_MATERIAL,
+    make_access_token,
+)
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
-
-SYNTHETIC_JWT_MATERIAL = "synthetic-jwt-material-for-isolated-tests-only"
 
 
 def _require_live_minio() -> None:
@@ -140,7 +142,11 @@ class MediaApiMinIOIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         self.user_b = f"media-user-b-{uuid.uuid4().hex[:8]}"
         await self.create_test_users(self.user_a, self.user_b)
 
-        settings = replace(get_settings(), jwt_secret=SYNTHETIC_JWT_MATERIAL)
+        settings = replace(
+            get_settings(),
+            access_secret=SYNTHETIC_ACCESS_MATERIAL,
+            refresh_secret=SYNTHETIC_REFRESH_MATERIAL,
+        )
         self.settings_patch = patch(
             "src.modules.auth.auth_service.get_settings", return_value=settings
         )
@@ -162,9 +168,7 @@ class MediaApiMinIOIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         await super().asyncTearDown()
 
     def _headers(self, subject: str) -> dict[str, str]:
-        token = jwt.encode(
-            {"sub": subject}, SYNTHETIC_JWT_MATERIAL, algorithm=get_settings().jwt_algorithm
-        )
+        token = make_access_token(subject)
         return {"Authorization": f"Bearer {token}"}
 
     async def test_upload_retrieve_presigned_download_and_cross_user_404_end_to_end(self) -> None:

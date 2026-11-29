@@ -2,7 +2,7 @@ import React from "react";
 import * as ReactNative from "react-native";
 import { StyleSheet } from "react-native";
 import { CommonActions } from "@react-navigation/native";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type {
@@ -100,6 +100,9 @@ function createFullApiMock(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): 
     getSession: jest.fn(),
     register: jest.fn(),
     login: jest.fn(),
+    requestPasswordReset: jest.fn(),
+    verifyPasswordReset: jest.fn(),
+    confirmPasswordReset: jest.fn(),
     refresh: jest.fn(),
     logout: jest.fn(),
     getDestinations: jest.fn().mockResolvedValue(sampleDestinations),
@@ -237,6 +240,26 @@ describe("AC 1: No create modal, direct planner setup, DB auto-fill & conditiona
     expect(api.updateProfile.mock.calls[0][0].default_budget_vnd).toBe(7_000_000);
     expect(JSON.stringify(api.updateProfile.mock.calls[0][0])).not.toContain("user_id");
     await waitFor(() => expect(screen.queryByTestId("update-profile-defaults-btn")).toBeNull());
+  });
+
+  it("keeps user input when profile defaults arrive after editing begins", async () => {
+    let finish!: (profile: UserProfile) => void;
+    const api = createFullApiMock({
+      getProfile: jest.fn(() => new Promise<UserProfile>((resolve) => { finish = resolve; }))
+    });
+    render(
+      <AuthProvider api={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, destination: mockDestinationCatalog[0] }}>
+          <TripBasicScreen
+            navigation={{ navigate: jest.fn(), goBack: jest.fn() } as never}
+            route={{ key: "trip-basic", name: "TripBasic" } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    fireEvent.changeText(screen.getByLabelText("Ngân sách dự kiến"), "5000000");
+    await act(async () => finish(sampleProfile));
+    expect(screen.getByLabelText("Ngân sách dự kiến").props.value).toBe("5000000");
   });
 
   it("TripBasicScreen keeps update-profile-defaults-btn visible and shows error when PUT /api/profile fails (Single-Fault Isolation)", async () => {

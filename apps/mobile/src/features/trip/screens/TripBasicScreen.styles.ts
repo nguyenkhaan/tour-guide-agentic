@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
   },
   destinationName: {
     color: tokens.color.text,
-    fontSize: 20,
+    fontSize: tokens.type.heading,
     fontWeight: "800"
   },
   destinationTopRow: {
@@ -110,7 +110,7 @@ export const styles = StyleSheet.create({
   navTitle: {
     color: tokens.color.text,
     flex: 1,
-    fontSize: 20,
+    fontSize: tokens.type.heading,
     fontWeight: "600",
     textAlign: "center"
   },
@@ -129,7 +129,7 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: tokens.color.text,
-    fontSize: 17,
+    fontSize: tokens.type.title,
     fontWeight: "800"
   },
   stack: {
@@ -166,7 +166,7 @@ export const styles = StyleSheet.create({
   },
   title: {
     color: tokens.color.text,
-    fontSize: 27,
+    fontSize: tokens.type.display,
     fontWeight: "800",
     marginTop: tokens.spacing.sm
   }

@@ -257,6 +257,87 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
         self.assertEqual(anonymous.status_code, 401)
 
+    async def test_trace_page_owner_destination_expiry_and_redaction(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        other_trip = await self.planned_trip(self.user_a)
+        run_id = str(uuid.uuid4())
+        ids = sorted([uuid.uuid4(), uuid.uuid4()])
+        for event_id in ids:
+            await self.execute(
+                "INSERT INTO trace_events (event_id, run_id, trip_id, user_id, destination_id, "
+                "node, event_type, payload, created_at) VALUES (:id, :run, :trip, :user, "
+                "'da-lat', 'draft_itinerary', 'model_call', "
+                "CAST(:payload AS jsonb), "
+                "'2026-11-28T00:00:00Z')",
+                {
+                    "id": event_id,
+                    "run": run_id,
+                    "trip": trip.trip_id,
+                    "user": self.user_a,
+                    "payload": '{"status":"success","duration_ms":15,"prompt":"private-test","provider_request_id":"private-test"}',
+                },
+            )
+        await self.execute(
+            "INSERT INTO trace_events (run_id, trip_id, user_id, destination_id, node, event_type, expires_at) "
+            "VALUES (:run, :trip, :foreign, 'da-lat', 'private-test', 'checkpoint', now() + interval '1 day'), "
+            "(:run, :trip, :owner, 'nha-trang', 'private-test', 'checkpoint', now() + interval '1 day'), "
+            "(:run, :trip, :owner, 'da-lat', 'private-test', 'checkpoint', now() - interval '1 day')",
+            {"run": run_id, "trip": trip.trip_id, "owner": self.user_a, "foreign": self.user_b},
+        )
+        path = f"/api/trips/{trip.trip_id}/traces"
+        headers = self.bearer(self.user_a)
+        async with self.client() as client:
+            first = await client.get(path, headers=headers, params={"limit": 1, "run_id": run_id})
+            self.assertEqual(first.status_code, 200, first.text)
+            first_page = first.json()
+            self.assertNotIn("private-test", first.text)
+            self.assertEqual(
+                set(first_page["items"][0]),
+                {
+                    "event_id",
+                    "run_id",
+                    "node",
+                    "event_type",
+                    "status",
+                    "duration_ms",
+                    "code",
+                    "created_at",
+                },
+            )
+            self.assertEqual(first_page["items"][0]["event_id"], str(ids[0]))
+            self.assertEqual(first_page["items"][0]["duration_ms"], 15)
+            cursor = first_page["next_cursor"]
+            self.assertIsNotNone(cursor)
+            second = await client.get(
+                path, headers=headers, params={"limit": 1, "run_id": run_id, "cursor": cursor}
+            )
+            self.assertEqual(second.status_code, 200)
+            self.assertEqual(second.json()["items"][0]["event_id"], str(ids[1]))
+            self.assertIsNone(second.json()["next_cursor"])
+            self.assertEqual(
+                (await client.get(path, headers=self.bearer(self.user_b))).status_code, 404
+            )
+            self.assertEqual((await client.get(path)).status_code, 401)
+            self.assertEqual(
+                (await client.get(path, headers=headers, params={"cursor": "bad"})).status_code, 422
+            )
+            self.assertEqual(
+                (
+                    await client.get(
+                        f"/api/trips/{other_trip.trip_id}/traces",
+                        headers=headers,
+                        params={"cursor": cursor, "run_id": run_id},
+                    )
+                ).status_code,
+                422,
+            )
+            self.assertEqual(
+                (
+                    await client.get(path, headers=headers, params={"run_id": str(uuid.uuid4())})
+                ).json()["items"],
+                [],
+            )
+
     async def test_review_status_endpoint_returns_empty_or_persisted_owner_scoped_reports(
         self,
     ) -> None:

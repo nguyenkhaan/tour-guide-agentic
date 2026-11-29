@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  closeButton: { alignItems: "center", height: 40, justifyContent: "center", width: 40 },
+  closeButton: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
   day: { alignItems: "center", aspectRatio: 1, justifyContent: "center", width: "14.285714%" },
   dayLabel: { color: tokens.color.text, fontSize: 15, fontWeight: "600" },
   dayLabelSelected: { color: tokens.color.white },
@@ -16,7 +16,7 @@ export const styles = StyleSheet.create({
   jumpField: { flex: 1, gap: tokens.spacing.xxs },
   jumpInput: { borderColor: tokens.color.border, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.text, fontSize: 16, height: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.sm },
   jumpLabel: { color: tokens.color.muted, fontSize: 12, fontWeight: "700" },
-  monthButton: { alignItems: "center", height: 40, justifyContent: "center", width: 40 },
+  monthButton: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
   monthControls: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.lg },
   monthLabel: { color: tokens.color.text, fontSize: 18, fontWeight: "700" },
   overlay: { backgroundColor: "rgba(23, 27, 48, 0.42)", flex: 1, justifyContent: "flex-end" },

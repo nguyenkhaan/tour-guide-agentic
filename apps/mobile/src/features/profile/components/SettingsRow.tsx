@@ -24,8 +24,8 @@ export function SettingsRow({ Icon, label, caption, tone = "primary", danger = f
     <>
       <IconBadge Icon={Icon} size="sm" tone={danger ? "danger" : tone} />
       <View style={styles.copy}>
-        <Text numberOfLines={2} style={[styles.label, danger && styles.danger]}>{label}</Text>
-        {caption ? <Text numberOfLines={2} style={styles.caption}>{caption}</Text> : null}
+        <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
+        {caption ? <Text style={styles.caption}>{caption}</Text> : null}
       </View>
       {right ?? (onPress ? <ChevronRight color={danger ? tokens.color.danger : tokens.color.muted} size={20} /> : null)}
     </>

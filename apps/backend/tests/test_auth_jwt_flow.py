@@ -15,13 +15,19 @@ from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import UserRole
 from src.models.user_sessions import UserSessionModel
 from src.models.users import UserModel
-from src.modules.auth.auth_dto import LoginRequest, RegisterRequest
+from src.modules.auth.auth_dto import (
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetVerifyRequest,
+    RegisterRequest,
+)
 from src.modules.auth.auth_service import (
     AuthService,
     _hash_password,
     _verify_password,
     decode_access_token,
 )
+from src.modules.auth.password_reset_service import PasswordResetService
 from tests.auth_helpers import (
     SYNTHETIC_ACCESS_MATERIAL,
     SYNTHETIC_REFRESH_MATERIAL,
@@ -86,6 +92,66 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         use_synthetic_auth(self)
 
+    async def test_password_reset_verifies_and_consumes_credential_and_revokes_refresh(self):
+        user = _user()
+        db = AsyncMock()
+        db.execute.return_value = _ScalarResult(user)
+        db.add = Mock()
+        db.get.return_value = None
+        auth = AuthService(db)
+        prior = auth._issue(user).refresh_token
+        service = PasswordResetService(db)
+        delivery = await service.request(user.email)
+        self.assertIsNotNone(delivery)
+        assert delivery is not None
+        _, otp = delivery
+        challenge = db.add.call_args.args[0]
+        db.get.return_value = challenge
+        self.assertNotEqual(challenge.digest, otp)
+        self.assertIsNone(await service.request(user.email))
+        result = await service.verify(PasswordResetVerifyRequest(email=user.email, otp=otp))
+        with self.assertRaises(HTTPException):
+            await service.verify(PasswordResetVerifyRequest(email=user.email, otp=otp))
+        body = PasswordResetConfirmRequest(
+            email=user.email, reset_token=result.reset_token, password="new-synthetic-password"
+        )
+        await service.confirm(body)
+        self.assertTrue(_verify_password(body.password, user.password_hash))
+        self.assertIsNotNone(user.password_reset_at)
+        with self.assertRaises(HTTPException):
+            await service.confirm(body)
+        with self.assertRaises(HTTPException):
+            await auth.refresh(prior)
+        await auth.refresh(auth._issue(user).refresh_token)
+
+    async def test_password_reset_limits_invalid_attempts_and_expiration(self):
+        user = _user()
+        db = AsyncMock()
+        db.execute.return_value = _ScalarResult(user)
+        db.add = Mock()
+        db.get.return_value = None
+        service = PasswordResetService(db)
+        delivery = await service.request(user.email)
+        assert delivery is not None
+        _, otp = delivery
+        challenge = db.add.call_args.args[0]
+        db.get.return_value = challenge
+        wrong = "000000" if otp != "000000" else "111111"
+        for _ in range(5):
+            with self.assertRaises(HTTPException):
+                await service.verify(PasswordResetVerifyRequest(email=user.email, otp=wrong))
+        self.assertIsNone(challenge.digest)
+        with self.assertRaises(HTTPException):
+            await service.verify(PasswordResetVerifyRequest(email=user.email, otp=otp))
+        challenge.requested_at -= timedelta(minutes=2)
+        delivery = await service.request(user.email)
+        assert delivery is not None
+        challenge.expires_at = datetime.now(UTC) - ONE_MINUTE
+        with self.assertRaises(HTTPException):
+            await service.verify(PasswordResetVerifyRequest(email=user.email, otp=delivery[1]))
+        db.execute.return_value = _ScalarResult(None)
+        self.assertIsNone(await service.request("missing@example.test"))
+
     async def test_login_rejects_wrong_password_and_inactive_user(self):
         now = datetime.now(UTC)
         user = UserModel(
@@ -138,6 +204,7 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.execute.await_count, 2)
         db.commit.assert_awaited_once()
         self.assertEqual(db.add.call_args.args[0].outcome, "denied")
+        self.assertEqual(db.add.call_args.args[0].metadata_json, {"reason": "rate_limited"})
 
     async def test_successful_login_issues_tokens_and_audits_without_email(self):
         now = datetime.now(UTC)

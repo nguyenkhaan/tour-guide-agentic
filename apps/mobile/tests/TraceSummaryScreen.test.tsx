@@ -1,0 +1,40 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import type { TraceSummaryItem, TripApi } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { TraceSummaryScreen } from "../src/features/trace/screens/TraceSummaryScreen";
+
+const event: TraceSummaryItem = {
+  event_id: "event-1", run_id: "run-1", node: "draft_itinerary", event_type: "model_call",
+  status: "success", duration_ms: 15, code: null, created_at: "2026-11-28T00:00:00Z"
+};
+
+function show(api: Partial<TripApi>, tripId?: string) {
+  return render(<AuthProvider tripApi={api as TripApi}>
+    <TraceSummaryScreen navigation={{ goBack: jest.fn() } as never} route={{ key: "trace", name: "TraceSummary", params: tripId ? { tripId } : undefined } as never} />
+  </AuthProvider>);
+}
+
+it("loads a trip's real trace and paginates without displaying raw ids", async () => {
+  const listTripTraces = jest.fn().mockResolvedValueOnce({ items: [event], next_cursor: "cursor" }).mockResolvedValueOnce({ items: [{ ...event, event_id: "event-2", run_id: "run-2", node: null, status: "unavailable" }], next_cursor: null });
+  show({ listTripTraces }, "trip-1");
+  expect(await screen.findByText("Soạn lịch trình")).toBeTruthy();
+  expect(screen.getByText("Hoàn tất")).toBeTruthy();
+  expect(screen.queryByText("run-1")).toBeNull();
+  fireEvent.press(screen.getByText("Tải thêm tiến trình"));
+  expect(await screen.findByText("Không khả dụng")).toBeTruthy();
+  expect(listTripTraces).toHaveBeenLastCalledWith("trip-1", { limit: 30, cursor: "cursor" });
+  fireEvent.press(screen.getByText("Lần xử lý 2"));
+  expect(screen.queryByText("Soạn lịch trình")).toBeNull();
+});
+
+it("selects a trip from profile, reports failure and retries to an empty state", async () => {
+  const listTrips = jest.fn().mockResolvedValue({ items: [{ trip_id: "trip-1", title: "Chuyến thử" }] });
+  const listTripTraces = jest.fn().mockRejectedValueOnce(new Error("private failure")).mockResolvedValueOnce({ items: [], next_cursor: null });
+  show({ listTrips, listTripTraces });
+  fireEvent.press(await screen.findByText("Chuyến thử"));
+  expect(await screen.findByText("Không thể tải tiến trình")).toBeTruthy();
+  expect(screen.queryByText("private failure")).toBeNull();
+  fireEvent.press(screen.getByText("Thử lại"));
+  await waitFor(() => expect(screen.getByText("Chưa có tiến trình được ghi nhận")).toBeTruthy());
+});

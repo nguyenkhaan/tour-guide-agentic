@@ -38,6 +38,10 @@ export type TripProfileResponse = Omit<GeneratedTripProfileResponse, "clarificat
   clarification_questions?: Array<ClarificationQuestion | string>;
 };
 export type TripResponse = components["schemas"]["TripResponse"];
+export type IncidentDecision = components["schemas"]["IncidentDecisionResponse"];
+export type IncidentOption = components["schemas"]["IncidentOption"];
+export type ReportIncidentRequest = components["schemas"]["ReportIncidentRequest"];
+export type ChooseIncidentRequest = components["schemas"]["ChooseIncidentRequest"];
 export type UpdateTripRequest = components["schemas"]["UpdateTripRequest"];
 export type ConfirmItineraryRequest = components["schemas"]["ConfirmItineraryRequest"];
 export type TripListResponse = components["schemas"]["TripListResponse"];
@@ -97,6 +101,9 @@ export type TripAssistantMessageRequest = components["schemas"]["TripAssistantMe
 export type TripAssistantMessageResponse = components["schemas"]["TripAssistantMessageResponse"];
 export type TripAssistantSessionRequest = components["schemas"]["CreateAgentSessionRequest"];
 export type TripReviews = components["schemas"]["ReviewStatusResponse"];
+export type TracePage = components["schemas"]["TracePageResponse"];
+export type TraceSummaryItem = components["schemas"]["TraceSummaryItem"];
+export type ListTraceQuery = NonNullable<paths["/api/trips/{trip_id}/traces"]["get"]["parameters"]["query"]>;
 export type TripAlerts = components["schemas"]["TripAlertListResponse"];
 export type TripAlert = components["schemas"]["TripAlertResponse"];
 export type ResolveTripAlertRequest = components["schemas"]["ResolveTripAlertRequest"];
@@ -123,6 +130,9 @@ export type TourGuideApi = {
   getSession(): Promise<Session>;
   register(body: RegisterRequest): Promise<AuthTokens>;
   login(body: LoginRequest): Promise<AuthTokens>;
+  requestPasswordReset(body: components["schemas"]["PasswordResetRequest"]): Promise<void>;
+  verifyPasswordReset(body: components["schemas"]["PasswordResetVerifyRequest"]): Promise<components["schemas"]["PasswordResetVerifyResponse"]>;
+  confirmPasswordReset(body: components["schemas"]["PasswordResetConfirmRequest"]): Promise<void>;
   refresh(refreshToken: string): Promise<RefreshedAccessToken>;
   logout(refreshToken: string): Promise<void>;
   getDestinations(): Promise<DestinationCatalog>;
@@ -144,6 +154,10 @@ export type TourGuideApi = {
   confirmItinerary?: (tripId: string, expectedVersion: number, acknowledgeHighFindings?: boolean) => Promise<TripResponse>;
   updateCompletedSlots?: (tripId: string, body: UpdateCompletedSlotsRequest) => Promise<CompletedSlotsResponse>;
   getTripReviews?: (tripId: string) => Promise<TripReviews>;
+  listTripTraces?: (tripId: string, query?: ListTraceQuery) => Promise<TracePage>;
+  reportIncident?: (tripId: string, body: ReportIncidentRequest) => Promise<IncidentDecision>;
+  resumeIncident?: (tripId: string) => Promise<IncidentDecision>;
+  chooseIncident?: (tripId: string, body: ChooseIncidentRequest) => Promise<TripResponse>;
   getTripAlerts?: (tripId: string, status?: "open" | "resolved" | "dismissed") => Promise<TripAlerts>;
   resolveTripAlert?: (tripId: string, tripAlertId: string, body: ResolveTripAlertRequest) => Promise<TripAlert>;
   getTripSummary?: (tripId: string) => Promise<TripSummary>;
@@ -200,6 +214,10 @@ export type TripApi = Pick<
       | "confirmItinerary"
       | "updateCompletedSlots"
       | "getTripReviews"
+      | "listTripTraces"
+      | "reportIncident"
+      | "resumeIncident"
+      | "chooseIncident"
       | "getTripAlerts"
       | "resolveTripAlert"
       | "getTripSummary"
@@ -253,6 +271,19 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     },
     async logout(refreshToken: string): Promise<void> {
       const response = await client.POST("/api/auth/logout", { body: { refresh_token: refreshToken } });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async requestPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/request", { body });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async verifyPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/verify", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async confirmPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/confirm", { body });
       if (!response.response.ok) await throwForApiError(response.response, response.error);
     },
     async getDestinations(): Promise<DestinationCatalog> {
@@ -395,12 +426,34 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as CompletedSlotsResponse;
     },
+    async listTripTraces(tripId: string, query?: ListTraceQuery): Promise<TracePage> {
+      const response = await client.GET("/api/trips/{trip_id}/traces", {
+        params: { path: { trip_id: tripId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
     async getTripReviews(tripId: string): Promise<TripReviews> {
       const response = await client.GET("/api/trips/{trip_id}/reviews", {
         params: { path: { trip_id: tripId } }
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripReviews;
+    },
+    async reportIncident(tripId, body) {
+      const response = await agentClient.POST("/api/trips/{trip_id}/incident/report", { params: { path: { trip_id: tripId } }, body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async resumeIncident(tripId) {
+      const response = await client.POST("/api/trips/{trip_id}/incident/resume", { params: { path: { trip_id: tripId } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async chooseIncident(tripId, body) {
+      const response = await client.POST("/api/trips/{trip_id}/incident/choose", { params: { path: { trip_id: tripId } }, body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
     },
     async getTripAlerts(tripId: string, status?: "open" | "resolved" | "dismissed"): Promise<TripAlerts> {
       const response = await client.GET("/api/trips/{trip_id}/alerts", {

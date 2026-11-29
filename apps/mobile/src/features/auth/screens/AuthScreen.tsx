@@ -20,6 +20,8 @@ type AuthScreenProps = {
   mode: AuthMode;
   onSwitchMode: () => void;
   onBack?: () => void;
+  onForgotPassword?: () => void;
+  passwordResetSuccess?: boolean;
 };
 
 const messages: Record<ApiErrorKind, string> = {
@@ -36,7 +38,7 @@ function isValidEmail(value: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 }
 
-export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
+export function AuthScreen({ mode, onSwitchMode, onBack, onForgotPassword, passwordResetSuccess }: AuthScreenProps) {
   const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -89,6 +91,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
         <View style={styles.heading}>
           <Text style={styles.title}>{title}</Text>
         </View>
+        {!isRegister && passwordResetSuccess ? <Text accessibilityRole="alert" style={styles.success}>Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.</Text> : null}
         {isRegister ? <TextField autoCapitalize="words" label="Họ và tên" leadingIcon={<UserRound color={tokens.color.mutedStrong} size={21} />} onChangeText={setDisplayName} placeholder="Nhập họ và tên" testID="display-name-input" value={displayName} /> : null}
         <TextField
           autoCapitalize="none"
@@ -134,7 +137,7 @@ export function AuthScreen({ mode, onSwitchMode, onBack }: AuthScreenProps) {
               <Text style={styles.termsText}>Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật</Text>
             </Pressable>
           </>
-        ) : <Pressable accessibilityRole="button" onPress={() => undefined} style={styles.forgotButton}><Text style={styles.forgotText}>Quên mật khẩu?</Text></Pressable>}
+        ) : <Pressable accessibilityRole="button" onPress={onForgotPassword} style={styles.forgotButton}><Text style={styles.forgotText}>Quên mật khẩu?</Text></Pressable>}
         {errorKind ? <Text accessibilityRole="alert" style={styles.error}>{messages[errorKind]}</Text> : null}
         {isRegister && !acceptedTerms ? <Text style={styles.termsHint}>Bạn cần đồng ý điều khoản để tạo tài khoản.</Text> : null}
         <AppButton disabled={isRegister && !acceptedTerms} label={submitLabel} loading={submitting} onPress={() => void submit()} />

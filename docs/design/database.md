@@ -41,12 +41,13 @@
 
 | Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
 | --- | --- | --- | --- |
-| `users` | P1.3; `0005/0006` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
+| `users` | P1.3; `0005/0006`, D-28 `0011` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
+| `password_reset_challenges` | D-28; `0011` chờ review | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
 | `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
-| `agent_sessions` | P1.3; `0005` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
+| `agent_sessions` | P1.3; `0005/0009/0010` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
 | `messages` | P1.3; `0005/0006` | FK owner → users và FK ghép `(agent_session_id,user_id)` → session; destination qua session | Chưa có TTL |
-| `media_files` | P1.3; `0005` | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL; binary capability bị chặn |
+| `media_files` | P1.3; `0005`, D-20 | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL riêng; binary S3-compatible, URL 3600s |
 | `trip_states` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users; lọc destination khi đã xác định, draft có thể NULL | 30 ngày từ cập nhật/soft delete theo D-08 |
 | `memory_items` | P1.1 baseline, P3.1 UC-07; `0001/0006` | FK owner → users; `scope=global` không có destination, `scope=destination` phải có | 90 ngày normal; 30 ngày sensitive có consent |
 | `approval_records` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users và FK ghép trip/owner/destination | Pending 10 phút; consumed/revoked tối đa 30 ngày |
@@ -951,7 +952,7 @@ Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý t�
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **19 bảng** (`18` bảng application từ `0001`/`0005` và `poi_images` từ `0008`) trong `docs/DATABASE.txt` sang 19 Declarative Models trong `apps/backend/src/models/`:
+Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ toàn bộ **20 bảng** (`18` bảng application từ `0001`/`0005`, `poi_images` từ `0008` và `password_reset_challenges` từ `0011` đang chờ review) trong `docs/DATABASE.txt` sang 20 Declarative Models trong `apps/backend/src/models/`:
 
 | SQLAlchemy Model | Tệp mã nguồn | Tên bảng | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |
@@ -960,6 +961,7 @@ Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **
 | `ApprovalRecordModel` | `src/models/approval_records.py` | `approval_records` | Lưu token phê duyệt một lần gắn chặt với `(trip_id, user_id, destination_id)`, `action`, `hold_id`/`booking_id`, `displayed_price_vnd` và `used_at`. |
 | `TraceEventModel` | `src/models/trace_events.py` | `trace_events` | Lưu sự kiện trace append-only theo `run_id`, `trip_id`, `user_id`, `destination_id`, `node`, `event_type` và `payload`. |
 | `UserModel` | `src/models/users.py` | `users` | Quản lý tài khoản (`user_id`, `email` chuẩn hóa, `password_hash`, `role`, `status`). |
+| `PasswordResetChallengeModel` | `src/models/password_reset_challenges.py` | `password_reset_challenges` | Lưu HMAC, hạn sử dụng, số lần yêu cầu và xác thực OTP/token đặt lại mật khẩu (D-28). |
 | `UserSessionModel` | `src/models/user_sessions.py` | `user_sessions` | Lưu phiên đăng nhập, `refresh_token_hash`, `expires_at` và `revoked_at`. |
 | `UserProfileModel` | `src/models/user_profiles.py` | `user_profiles` | Lưu thông tin hiển thị và tùy chọn mặc định của người dùng. |
 | `AgentSessionModel` | `src/models/agent_sessions.py` | `agent_sessions` | Quản lý phiên hội thoại với trợ lý theo `user_id`, `destination_id` và `kind` (`place_qa`/`trip_companion`). |
@@ -983,7 +985,7 @@ Theo quyết định **D-15** và **D-18/D-19**, backend ánh xạ toàn bộ **
     3. Bắn `409 Conflict` khi cập nhật `trip_states` với `version` cũ (OCC stale version).
     4. Từ chối `confirm_booking` / `cancel_booking` khi thiếu `approval_id`, sai giá, hết hạn hoặc dùng lại lần 2.
     5. Gọi `SELECT * FROM purge_expired_records(:fixed_future_time)` để xác minh xóa đúng các bản ghi hết hạn.
-    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng từ chuỗi migration hiện có `0001`–`0007`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
+    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng từ chuỗi migration hiện có `0001`–`0011`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
 
 ---
 

@@ -38,7 +38,7 @@ it("uses the selected trip session with the same verified narration API", async 
 it("does not create an empty trip session just by opening the assistant", async () => {
   const api = fixture(); api.listTripAssistantSessions.mockResolvedValue({ items: [] });
   show(api);
-  await screen.findByText("Bạn muốn khám phá điều gì?");
+  await screen.findByText("Bạn muốn hỏi gì về chuyến đi?");
   expect(api.createTripAssistantSession).not.toHaveBeenCalled();
 });
 

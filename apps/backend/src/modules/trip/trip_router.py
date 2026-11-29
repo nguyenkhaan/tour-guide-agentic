@@ -6,6 +6,12 @@ from fastapi import APIRouter, Query, Request, Response, status
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
+from src.modules.trip.incident_dto import (
+    ChooseIncidentRequest,
+    IncidentDecisionResponse,
+    ReportIncidentRequest,
+)
+from src.modules.trip.incident_service import IncidentService
 from src.modules.trip.trip_dependency import (
     TripPlanningServiceDep,
     TripReviewServiceDep,
@@ -20,6 +26,8 @@ from src.modules.trip.trip_dto import (
     PatchItineraryResponse,
     ReplanItineraryRequest,
     ResolveTripAlertRequest,
+    TracePageResponse,
+    TraceSummaryItem,
     TripAlertListResponse,
     TripAlertResponse,
     TripAlertStatus,
@@ -71,6 +79,32 @@ async def get_trip(
     trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
+
+
+@router.get(
+    "/{trip_id}/traces",
+    response_model=TracePageResponse,
+    responses=_errors(401, 404, 422, 503),
+)
+async def list_trip_traces(
+    trip_id: UUID,
+    current_user: CurrentUser,
+    service: TripServiceDep,
+    run_id: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+) -> TracePageResponse:
+    events, next_cursor = await service.list_trace_page(
+        current_user.user_id,
+        trip_id,
+        run_id=run_id,
+        limit=limit,
+        cursor=cursor,
+    )
+    return TracePageResponse(
+        items=[TraceSummaryItem.from_event(event) for event in events],
+        next_cursor=next_cursor,
+    )
 
 
 @router.patch(
@@ -222,6 +256,52 @@ async def replan_itinerary(
     if result is None:
         return Response(status_code=CLIENT_CLOSED_REQUEST)
     return result
+
+
+@router.post(
+    "/{trip_id}/incident/report",
+    response_model=IncidentDecisionResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def report_incident(
+    trip_id: UUID,
+    payload: ReportIncidentRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> IncidentDecisionResponse:
+    return await IncidentService(service.db, service).report(current_user.user_id, trip_id, payload)
+
+
+@router.get(
+    "/{trip_id}/incident/pending",
+    response_model=IncidentDecisionResponse,
+    responses=_errors(401, 404, 409, 503),
+)
+@router.post(
+    "/{trip_id}/incident/resume",
+    response_model=IncidentDecisionResponse,
+    responses=_errors(401, 404, 409, 503),
+)
+async def pending_incident(
+    trip_id: UUID,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> IncidentDecisionResponse:
+    return await IncidentService(service.db, service).pending(current_user.user_id, trip_id)
+
+
+@router.post(
+    "/{trip_id}/incident/choose",
+    response_model=TripResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def choose_incident(
+    trip_id: UUID,
+    payload: ChooseIncidentRequest,
+    current_user: CurrentUser,
+    service: TripPlanningServiceDep,
+) -> TripResponse:
+    return await IncidentService(service.db, service).choose(current_user.user_id, trip_id, payload)
 
 
 @router.post(

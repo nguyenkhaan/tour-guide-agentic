@@ -527,11 +527,12 @@ def main() -> int:
     parser.add_argument("--case-id", required=True)
     args = parser.parse_args()
     try:
-        print(json.dumps(run(args.case_id), ensure_ascii=False))
+        result = run(args.case_id)
+        print(json.dumps(result, ensure_ascii=False))
     except (KeyError, ValueError) as exc:
         print(json.dumps({"case_id": args.case_id, "status": "fail", "error": str(exc)}))
         return 1
-    return 0
+    return 0 if result["status"] == "pass" else 1
 
 
 if __name__ == "__main__":

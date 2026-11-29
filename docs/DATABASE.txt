@@ -1,7 +1,8 @@
-// Schema application 19 bảng, đồng bộ docs/design/database.md và D-18/D-19.
+// Schema application 20 bảng, đồng bộ docs/design/database.md và D-18/D-19/D-28.
 // Trạng thái repo: 0001 tạo trip_states, memory_items, approval_records,
-// trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden; 0008 tạo poi_images.
-// Tất cả 18 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
+// trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden; 0008 tạo poi_images;
+// 0009/0010 bổ sung session; 0011 tạo password_reset_challenges (chờ review triển khai).
+// Tất cả 20 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
 // 18/18 bảng trên shared Supabase (xem docs/reports/PS1.3.1-supabase-verification-2026-11-12.md).
 // Điều này không chứng minh API/E2E theo phase đã hoàn thành. Không tạo bảng trùng.
 // Phase sở hữu: P1.3 auth/profile/conversation/media metadata; P2.3
@@ -152,6 +153,7 @@ Enum poi_image_status {
 Table users {
   user_id varchar(128) [pk]
   email varchar(320) [unique, not null]
+  password_reset_at timestamptz [note: '0011; D-28 refresh revocation']
   password_hash text [not null, note: 'Argon2/bcrypt hash, không plaintext']
   role user_role [not null, default: 'user']
   status user_status [not null, default: 'active']
@@ -167,6 +169,17 @@ Table users {
   indexes {
     email
   }
+}
+
+Table password_reset_challenges {
+  user_id varchar(128) [pk]
+  digest varchar(64)
+  expires_at timestamptz [not null]
+  requested_at timestamptz [not null]
+  window_started_at timestamptz [not null]
+  request_count integer [not null]
+  attempts integer [not null]
+  verified boolean [not null]
 }
 
 Table user_sessions {
@@ -560,6 +573,7 @@ Table poi_images {
 
 // Foreign-key relationships
 
+Ref: password_reset_challenges.user_id - users.user_id [delete: cascade]
 Ref: user_sessions.user_id > users.user_id [delete: cascade]
 Ref: user_profiles.user_id - users.user_id [delete: cascade]
 Ref: agent_sessions.user_id > users.user_id [delete: cascade]

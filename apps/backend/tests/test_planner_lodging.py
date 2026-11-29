@@ -47,6 +47,7 @@ from src.agentic.workflows.planning.contract import (
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.app import app
+from src.db import get_db
 from src.models.trip_states import TripStateModel
 from src.modules.trip import trip_dto
 from src.modules.trip.trip_planning_service import TripPlanningService
@@ -715,7 +716,15 @@ class LodgingValidatorLifecycleTests(unittest.TestCase):
                 d1.slots[2],
             ),
         )
-        res_unverified = ItineraryValidator().validate(
+        registry = DestinationRegistry()
+        unverified_catalog = [
+            {**item, "check_in_time": None, "check_out_time": None, "reception_hours": None}
+            if item["poi_id"] == HOTEL_1
+            else item
+            for item in registry.list_pois("da-lat")
+        ]
+        registry.list_pois = lambda destination_id: unverified_catalog
+        res_unverified = ItineraryValidator(destination_registry=registry).validate(
             ItineraryDTO(
                 destination_id="da-lat",
                 days=(d1_with_checkin, unverified_itin.days[1], unverified_itin.days[2]),
@@ -732,7 +741,7 @@ class LodgingValidatorLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "data"
             shutil.copytree(REPOSITORY_ROOT / "data", root)
-            pois_path = root / "destinations/da-lat/pois.yaml"
+            pois_path = DestinationRegistry(root).data_path("da-lat", "hotel_poi_path")
             pois_doc = yaml.safe_load(pois_path.read_text(encoding="utf-8"))
             for poi in pois_doc["pois"]:
                 if poi["poi_id"] == HOTEL_1:
@@ -1484,6 +1493,9 @@ def _weather_req(target_date: date) -> WeatherForecastRequest:
 class LodgingHttpEntrypointParityTests(unittest.TestCase):
     def setUp(self) -> None:
         use_synthetic_auth(self)
+        database = patch.dict(app.dependency_overrides, {get_db: lambda: AsyncMock()})
+        database.start()
+        self.addCleanup(database.stop)
         self.client = TestClient(app, raise_server_exceptions=False)
 
     def test_http_replan_and_patch_accept_lodging_fields_and_forbid_spoofing(self) -> None:

@@ -58,6 +58,7 @@ class TokenClaims:
     jti: str
     role: str | None
     expires_at: datetime | None = None
+    password_version: str | None = None
 
 
 def get_jwt_secrets() -> JwtSecrets:
@@ -93,6 +94,7 @@ def _encode_token(
     secret: str,
     algorithm: str,
     role: str | None = None,
+    password_version: str | None = None,
 ) -> str:
     payload: dict[str, Any] = {
         "sub": user_id,
@@ -103,6 +105,8 @@ def _encode_token(
     }
     if role is not None:
         payload["role"] = role
+    if password_version is not None:
+        payload["pwd"] = password_version
     return jwt.encode(payload, secret, algorithm=algorithm)
 
 
@@ -144,6 +148,7 @@ def _decode_token(token: str, *, token_type: TokenType) -> TokenClaims:
         jti=jti,
         role=role if token_type == "access" else None,
         expires_at=expires_at,
+        password_version=payload.get("pwd") if isinstance(payload.get("pwd"), str) else None,
     )
 
 
@@ -174,6 +179,14 @@ def _verify_password(password: str, stored: str) -> bool:
         return False
 
 
+def _password_version(user: UserModel) -> str:
+    return hmac.new(
+        get_jwt_secrets().refresh_secret.encode(),
+        f"refresh-password:{user.user_id}:{user.password_hash}".encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 class AuthService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
@@ -184,7 +197,13 @@ class AuthService:
         return hmac.new(secret.encode(), email.encode(), hashlib.sha256).hexdigest()
 
     def _audit_login(
-        self, *, fingerprint: str, user_id: str | None, allowed: bool, now: datetime
+        self,
+        *,
+        fingerprint: str,
+        user_id: str | None,
+        allowed: bool,
+        now: datetime,
+        rate_limited: bool = False,
     ) -> None:
         self.db.add(
             AuditAccessLogModel(
@@ -195,7 +214,7 @@ class AuthService:
                 resource_type="auth_login",
                 resource_id=fingerprint,
                 outcome="allowed" if allowed else "denied",
-                metadata_json={},
+                metadata_json={"reason": "rate_limited"} if rate_limited else {},
                 created_at=now,
             )
         )
@@ -227,6 +246,7 @@ class AuthService:
             expires_at=now + REFRESH_LIFETIME,
             secret=jwt_secrets.refresh_secret,
             algorithm=jwt_secrets.algorithm,
+            password_version=_password_version(user),
         )
         return AuthTokenResponse(
             email=user.email,
@@ -308,12 +328,17 @@ class AuthService:
                     AuditAccessLogModel.resource_type == "auth_login",
                     AuditAccessLogModel.resource_id == fingerprint,
                     AuditAccessLogModel.outcome == "denied",
+                    AuditAccessLogModel.metadata_json["reason"]
+                    .as_string()
+                    .is_distinct_from("rate_limited"),
                     AuditAccessLogModel.created_at >= now - LOGIN_FAILURE_WINDOW,
                 )
             )
         ).scalar_one()
         if failures >= LOGIN_MAX_FAILURES:
-            self._audit_login(fingerprint=fingerprint, user_id=None, allowed=False, now=now)
+            self._audit_login(
+                fingerprint=fingerprint, user_id=None, allowed=False, now=now, rate_limited=True
+            )
             await self.db.commit()
             raise HTTPException(status_code=429, detail="Too many login attempts")
         user = (
@@ -347,6 +372,11 @@ class AuthService:
             await self.db.execute(select(UserModel).where(UserModel.user_id == claims.user_id))
         ).scalar_one_or_none()
         if user is None or user.status != UserStatus.ACTIVE.value:
+            raise _unauthorized()
+        if claims.password_version is None:
+            if user.password_reset_at is not None:
+                raise _unauthorized()
+        elif not hmac.compare_digest(claims.password_version, _password_version(user)):
             raise _unauthorized()
         access_token, access_expiry = self._issue_access(user, datetime.now(UTC))
         return AccessTokenResponse(access_token=access_token, expires_at=access_expiry)

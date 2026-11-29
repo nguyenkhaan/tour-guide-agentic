@@ -178,13 +178,15 @@ it("401 while sending offers login", async () => {
 });
 
 it("memory hint disappears on the next question", async () => {
-  const proposed = { status: "proposed", message: "Lưu sở thích?", proposals: [{}] };
-  show(makeApi({
+  const proposed = { status: "proposed", message: "Lưu sở thích?", proposals: [{ proposal_id: "proposal-1" }] };
+  const { navigation } = show(makeApi({
     startCompanionRun: jest.fn().mockResolvedValue(companionRun("running", { memory_suggestion: proposed } as never))
   }));
 
   await send("Tôi thích ăn chay");
   expect(await screen.findByText("Đã ghi nhận đề xuất lưu sở thích ·")).toBeTruthy();
+  fireEvent.press(screen.getByText("Xem"));
+  expect(navigation.navigate).toHaveBeenCalledWith("MemoryList", { proposalIds: ["proposal-1"] });
   await act(async () => { jest.advanceTimersByTime(600); });
   await send("Câu tiếp theo");
 

@@ -129,12 +129,23 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                     {item.poi_id for item in hotels_result.items},
                     {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
                 )
+                catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
                 for hotel in hotels_result.items:
                     self.assertTrue(hotel.check_in_time)
                     self.assertTrue(hotel.check_out_time)
                     self.assertTrue(hotel.reception_hours)
-                    self.assertEqual(hotel.price_status, "unverified")
-                    self.assertEqual(hotel.opening_hours_status, "unverified")
+                    self.assertEqual(
+                        hotel.price_status,
+                        catalog[hotel.poi_id]["price_status"]
+                        if catalog[hotel.poi_id].get("ticket_price_vnd") is not None
+                        else "unverified",
+                    )
+                    self.assertEqual(
+                        hotel.opening_hours_status,
+                        catalog[hotel.poi_id]["opening_hours_status"]
+                        if catalog[hotel.poi_id].get("opening_hours")
+                        else "unverified",
+                    )
 
                 context = AuthenticatedRunContext(
                     user_id="user-1",
@@ -147,7 +158,9 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(hotel_detail.check_in_time)
                 self.assertTrue(hotel_detail.check_out_time)
                 self.assertTrue(hotel_detail.reception_hours)
-                self.assertEqual(hotel_detail.price_status, "unverified")
+                self.assertEqual(
+                    hotel_detail.price_status, catalog[hotel_detail.poi_id]["price_status"]
+                )
 
                 non_hotel_detail = await get_poi_tool.ainvoke(
                     {"poi_id": f"{destination_id}:poi:001"}

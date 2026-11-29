@@ -600,7 +600,7 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
     }
   ];
 
-  it("shows labeled demo review results when the review API is unreachable", async () => {
+  it("shows unavailable status when the review API is unreachable", async () => {
     renderItineraryScreen({
       tripId: "trip-demo-1",
       tripApi: createMockTripApi({
@@ -609,9 +609,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
         getTripSummary: jest.fn().mockResolvedValue(null)
       })
     });
-    expect(await screen.findByTestId("demo-banner")).toBeTruthy();
-    expect(screen.getByTestId("trip-review-summary")).toBeTruthy();
-    expect(screen.getByText("Kiểm tra an toàn")).toBeTruthy();
+    expect(await screen.findByText(/^Một số trạng thái chưa khả dụng\./)).toBeTruthy();
+    expect(screen.queryByTestId("demo-banner")).toBeNull();
+    expect(screen.queryByTestId("trip-review-summary")).toBeNull();
   });
 
   it("header Back returns to the plans list and a separate button edits the trip profile", () => {
@@ -722,6 +722,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       updateProfile: jest.fn().mockResolvedValue(sampleProfile)
     };
     const fullApi: TourGuideApi = {
+      requestPasswordReset: jest.fn(),
+      verifyPasswordReset: jest.fn(),
+      confirmPasswordReset: jest.fn(),
       getLiveness: jest.fn(),
       getSession: jest.fn(),
       register: jest.fn(),

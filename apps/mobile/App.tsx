@@ -17,6 +17,7 @@ import { ProfileScreen } from "./src/features/profile/screens/ProfileScreen";
 import { PrivacyCenterScreen } from "./src/features/profile/screens/PrivacyCenterScreen";
 import { MemoryListScreen } from "./src/features/profile/screens/MemoryListScreen";
 import { IncidentReportScreen } from "./src/features/incident/screens/IncidentReportScreen";
+import { BookingScreen } from "./src/features/booking/BookingScreen";
 import { TraceSummaryScreen } from "./src/features/trace/screens/TraceSummaryScreen";
 import { PlansListScreen } from "./src/features/trip/screens/PlansListScreen";
 import { TripCatalogScreen } from "./src/features/trip/screens/TripCatalogScreen";
@@ -89,9 +90,11 @@ function PlanStack() {
         <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
         <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
         <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
+        <Stack.Screen name="Booking" component={BookingScreen} />
         <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
         <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
         <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
+        <Stack.Screen name="MemoryList" component={MemoryListScreen} />
         <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
         <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
         <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
@@ -107,6 +110,7 @@ function SessionsStack() {
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
     <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
+    <Stack.Screen name="MemoryList" component={MemoryListScreen} />
   </Stack.Navigator>;
 }
 
@@ -118,6 +122,7 @@ function GuideStack() {
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
     <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
+    <Stack.Screen name="MemoryList" component={MemoryListScreen} />
   </Stack.Navigator>;
 }
 

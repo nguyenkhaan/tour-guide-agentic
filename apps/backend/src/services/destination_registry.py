@@ -1,3 +1,4 @@
+from copy import deepcopy
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -57,6 +58,7 @@ class DestinationRegistry:
             raise ValueError("Destination manifests are unavailable")
         self._manifests = MappingProxyType(manifests)
         self._directories = MappingProxyType(directories)
+        self._poi_cache: dict[str, tuple[object, list[dict[str, Any]]]] = {}
 
     def _resolve(self, directory: Path, value: str) -> Path:
         path = (directory / value).resolve()
@@ -106,6 +108,17 @@ class DestinationRegistry:
         ]
 
     def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
+        paths = (*self.poi_paths(destination_id), self.data_path(destination_id, "sources_path"))
+        signature = (
+            self.get(destination_id).data_version,
+            tuple((path, path.stat().st_mtime_ns, path.stat().st_size) for path in paths),
+        )
+        cached = self._poi_cache.get(destination_id)
+        if cached is None or cached[0] != signature:
+            self._poi_cache[destination_id] = (signature, self._load_pois(destination_id))
+        return deepcopy(self._poi_cache[destination_id][1])
+
+    def _load_pois(self, destination_id: str) -> list[dict[str, Any]]:
         """Load and validate POI entries strictly belonging to ``destination_id``."""
         records: list[object] = []
         for path in self.poi_paths(destination_id):

@@ -90,6 +90,8 @@ export function TripBasicScreen({ navigation }: Props) {
   const mountedRef = useRef(true);
   const updateDraftRef = useRef(updateDraft);
   updateDraftRef.current = updateDraft;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -101,6 +103,7 @@ export function TripBasicScreen({ navigation }: Props) {
   useEffect(() => {
     let active = true;
     if (typeof api?.getProfile !== "function") return undefined;
+    const defaultsAtRequest = extractDefaultsFromDraft(draftRef.current);
 
     void Promise.resolve(api.getProfile())
       .then((profile) => {
@@ -108,7 +111,9 @@ export function TripBasicScreen({ navigation }: Props) {
         const prefilled = prefillDraftFromUserProfile(profile);
         setLoadedProfile(profile);
         setBaselineDefaults(prefilled);
-        updateDraftRef.current(prefilled);
+        if (areDefaultsEqual(extractDefaultsFromDraft(draftRef.current), defaultsAtRequest)) {
+          updateDraftRef.current(prefilled);
+        }
       })
       .catch(() => {
         // Keep current draft editable if profile defaults fail to load.

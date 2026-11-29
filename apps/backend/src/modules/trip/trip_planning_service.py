@@ -894,6 +894,7 @@ class TripPlanningService:
                 events=events,
                 trace=trace,
                 user_preferences=user_preferences,
+                runtime=runtime,
             )
         )
         return record.to_response()
@@ -1013,26 +1014,33 @@ class TripPlanningService:
             review_round = 0
             review = None
             review_reports: list[dict[str, Any]] = []
-            if replan_ctx is not None and runtime is not None:
+            if runtime is not None:
                 review_adapter = PlannerReviewAdapter(
                     planner,
                     profile,
                     record.trip_id,
                     user_preferences=user_preferences,
-                    target_days=replan_ctx.target_days,
-                    must_include_poi_ids=replan_ctx.must_include_poi_ids,
-                    must_exclude_poi_ids=replan_ctx.must_exclude_poi_ids,
-                    preserved_days=replan_ctx.sanitized_preserved_days or None,
-                    locked_slots=replan_ctx.sanitized_locked_slots or None,
+                    target_days=replan_ctx.target_days if replan_ctx else (),
+                    must_include_poi_ids=replan_ctx.must_include_poi_ids if replan_ctx else (),
+                    must_exclude_poi_ids=replan_ctx.must_exclude_poi_ids if replan_ctx else (),
+                    preserved_days=replan_ctx.sanitized_preserved_days or None
+                    if replan_ctx
+                    else None,
+                    locked_slots=replan_ctx.sanitized_locked_slots or None if replan_ctx else None,
                 )
                 review = await create_planning_review_agent(runtime, review_adapter).coordinate(
-                    review_adapter.initial(planning, preference_feedback=replan_ctx.replan_feedback)
+                    review_adapter.initial(
+                        planning,
+                        preference_feedback=replan_ctx.replan_feedback if replan_ctx else None,
+                    )
                 )
-                planning = self._restore_preserved_state(
-                    review_adapter.latest_result or planning,
-                    full_preserved_days=replan_ctx.full_preserved_days,
-                    full_locked_slots=replan_ctx.full_locked_slots,
-                )
+                planning = review_adapter.latest_result or planning
+                if replan_ctx is not None:
+                    planning = self._restore_preserved_state(
+                        planning,
+                        full_preserved_days=replan_ctx.full_preserved_days,
+                        full_locked_slots=replan_ctx.full_locked_slots,
+                    )
                 latest_reports = review.review_results[-1].reports if review.review_results else ()
                 review_round = review.review_rounds_completed
                 review_reports = [report.model_dump(mode="json") for report in latest_reports]
@@ -1072,7 +1080,7 @@ class TripPlanningService:
             return
 
         stored = _build_stored_state(trip_state, planning, record.run_id)
-        if replan_ctx is not None:
+        if review is not None:
             stored = stored.model_copy(
                 update={
                     "review_round": review_round,
