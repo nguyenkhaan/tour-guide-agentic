@@ -50,3 +50,7 @@ Nút **Hỏi AI** trên lịch trình và trên màn sửa lịch mở `TripComp
 ## Tiêu chí hoàn thành UI
 
 Mỗi UC đã nộp có một đường thao tác từ UI đến kết quả. Header hoặc màn hình chuyến đi luôn cho thấy địa điểm hiện tại; đổi địa điểm tạo hồ sơ chuyến đi mới thay vì trộn state cũ. Một case từ chối quyền vị trí vẫn hoàn thành được lập lịch và narration thủ công. Booking không có nút xác nhận ngầm; người dùng thấy giá và hành động trước khi approval được tạo. Màn hình reviewer cho thấy kết quả từng agent, không chỉ một nhãn tổng hợp. Khi mạng lỗi, thông báo nêu điều gì chưa xác minh và bước người dùng có thể làm tiếp.
+
+### Nhập giọng nói trong hỏi đáp (29/11/2026)
+
+Hai composer Hỏi đáp có nguồn và Hỏi về chuyến đi có nút micro bật/dừng. Lời nói cập nhật trực tiếp vào ô nhập, nối sau bản nháp hiện có và thay kết quả tạm thay vì nhân đôi; người dùng dừng, chỉnh sửa rồi tự bấm gửi. Khi đang nhận giọng nói, khóa sửa/gửi bản nháp để tránh ghi đè; tuân thủ giới hạn 500/1.000 ký tự của từng composer. Hỗ trợ trạng thái đang nghe, từ chối quyền, lỗi mạng và không hỗ trợ; không tự bật khi mở màn hình. Tắt nhận giọng nói khi rời màn hình, đưa app về nền hoặc đạt giới hạn; không lưu audio. UC-03 dùng ngôn ngữ VI/EN đang chọn (auto dùng ngôn ngữ ưu tiên của phiên); companion mặc định tiếng Việt. Web cần trình duyệt hỗ trợ và quyền micro trên HTTPS/localhost; Android/iOS cần bản build có module speech recognition, Expo Go chỉ nhập bàn phím. Không thay đổi nội dung hoặc logic xử lý yêu cầu sau khi gửi.

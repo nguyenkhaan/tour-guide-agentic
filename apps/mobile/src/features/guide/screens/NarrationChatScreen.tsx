@@ -5,6 +5,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { asApiClientError } from "../../../api/client/errors";
 import type { AgentSession, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
+import { VoiceInputButton } from "../../../components/VoiceInputButton";
+import { useVoiceInput } from "../../../components/useVoiceInput";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -203,6 +205,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
   const contextLabel = selected.length ? `${selected.map((item) => item.name_vi).join(" và ")} · ${destinationName}` : `Khám phá · ${destinationName}`;
   const archived = session?.status === "archived";
   const locked = busy || Boolean(pendingRequest.current);
+  const voice = useVoiceInput({ value: question, onChange: setQuestion, maxLength: 500, disabled: locked || loading || archived, language: language === "en" ? "en-US" : language === "vi" ? "vi-VN" : preferredLanguage.current === "en" ? "en-US" : "vi-VN" });
   const renderMessage = (message: Message) => <View key={message.message_id} style={message.role === "user" ? styles.user : styles.assistant}><Text style={styles.caption}>{message.role === "user" ? "Bạn" : "Trợ lý"}</Text><Text selectable style={styles.answer}>{message.content}</Text>{message.role === "assistant" ? <NarrationSourceButton citations={narrationCitations(message.citations_json)} /> : null}</View>;
   return <AppScreen scroll={false} footer={footer}><KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.chatLayout}>
     <ScreenHeader title="Trợ lý" subtitle="Khám phá địa điểm với nguồn đã kiểm chứng" onBack={onBack} right={<View style={styles.row}>{onHistory ? <AppButton label="Hội thoại" testID="assistant-history" fullWidth={false} variant="soft" onPress={onHistory} /> : null}{onNew ? <AppButton label="Mới" fullWidth={false} variant="outline" disabled={locked} onPress={() => onNew(destination)} /> : null}</View>} />
@@ -221,7 +224,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={activeRun.current ? "Kiểm tra lượt đang xử lý" : destinations.length ? "Thử lại câu hỏi" : "Thử kết nối lại"} disabled={busy} variant="outline" onPress={() => destinations.length && question.trim() ? void send() : setAttempt((value) => value + 1)} /></View> : null}
     </ScrollView>
     {archived ? <Text style={styles.caption}>Hội thoại đã lưu trữ. Mở lại từ Lịch sử để tiếp tục.</Text> : <View style={styles.composer}>
-      <View style={styles.composerRow}><TextInput accessibilityLabel="Câu hỏi về địa điểm" placeholder={poiIds.length ? "Hỏi tiếp về nơi này…" : "Nhập câu hỏi của bạn…"} multiline maxLength={500} style={[styles.input, styles.composerInput]} value={question} onChangeText={setQuestion} editable={!locked} /><AppButton label="Gửi" fullWidth={false} loading={busy} disabled={locked || loading || !question.trim() || !destination || !destinations.length} onPress={() => void send()} testID="narration-send" /></View>
+      <View style={styles.composerRow}><TextInput accessibilityLabel="Câu hỏi về địa điểm" placeholder={poiIds.length ? "Hỏi tiếp về nơi này…" : "Nhập câu hỏi của bạn…"} multiline maxLength={500} style={[styles.input, styles.composerInput]} value={question} onChangeText={setQuestion} editable={!locked && !voice.active} /><VoiceInputButton active={voice.active} disabled={locked || loading} onPress={() => void voice.toggle()} /><AppButton label="Gửi" fullWidth={false} loading={busy} disabled={voice.active || locked || loading || !question.trim() || !destination || !destinations.length} onPress={() => void send()} testID="narration-send" /></View>
+      {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
+      {voice.error ? <Text accessibilityRole="alert" style={styles.error}>{voice.error}</Text> : null}
       <View style={styles.composerOptions}><Text style={styles.caption}>{question.length}/500</Text><Pressable accessibilityRole="button" disabled={locked} onPress={() => setSheet("settings")}><Text style={styles.link}>{language === "auto" ? "Theo câu hỏi" : language === "en" ? "English" : "Tiếng Việt"} · {mode === "short" ? "Ngắn" : "Chi tiết"} · Tùy chọn</Text></Pressable></View>
     </View>}
     <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}><View style={styles.overlay}><View style={styles.sheet}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.panel}>

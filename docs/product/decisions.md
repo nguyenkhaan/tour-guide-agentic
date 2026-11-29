@@ -265,7 +265,7 @@ Ngày 22/11/2026, theo phương án 3 được người dùng yêu cầu triển
 
 Backend giải quyết tên POI và tham chiếu nối tiếp từ catalog cùng metadata của các lượt đã lưu trong đúng phiên/owner/destination. Không dùng câu trả lời trước của model làm bằng chứng. So sánh tối đa ba POI, truy xuất có filter cho từng POI; câu mơ hồ yêu cầu chọn lại. Ngôn ngữ `auto` dựa vào dấu hiệu câu hỏi sau khi loại tên riêng, với lựa chọn Việt/Anh và ngôn ngữ ưu tiên khi mơ hồ. Mỗi thông tin mới vẫn được retrieval và citation checker kiểm lại.
 
-Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm TTS/nhập giọng nói/nhận diện ảnh.
+Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm TTS/nhận diện ảnh. Nhập giọng nói được bổ sung theo cập nhật 29/11 bên dưới.
 
 ## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
 
@@ -294,3 +294,7 @@ Catalog POI và inventory nguồn dùng cache parse YAML công khai, tối đa 3
 ### Phân định UC-03 và companion — chốt ngày 29/11/2026
 
 Theo yêu cầu người dùng: hỏi đáp có nguồn chỉ trả lời kiến thức địa điểm qua pipeline RAG hiện có; gỡ phần đọc dữ liệu chuyến đi và lựa chọn Chuyến đi của tôi. Companion không khởi tạo Gemini embedding/Qdrant, không được gọi retrieve_knowledge và không sinh action mở place QA. Hai chức năng không tự chuyển, không đề xuất nút chuyển cho nhau. Giữ các lối vào độc lập từ Kế hoạch/Cẩm nang/Hội thoại. Không thay đổi chunking, embedding, retrieval, prompt generation hoặc citation checker của NarrationGraph. Câu ngoài phạm vi UC-03 được từ chối trước pipeline, không đọc lịch trình hay gợi ý chuyển chức năng.
+
+### Cập nhật 29/11/2026 — Nhập giọng nói trong hai ô hỏi đáp
+
+Theo yêu cầu bổ sung của người dùng, Hỏi đáp có nguồn và Hỏi về chuyến đi có nút micro chuyển lời nói thành bản nháp theo thời gian thực. Đây chỉ là phương thức nhập: không tự gửi, không tạo session/job khi chỉ nói, không đổi API, quyền tool hay pipeline RAG/companion. Dùng Web Speech API trên trình duyệt hỗ trợ và `expo-speech-recognition` 58 trên Android/iOS; quyền micro/nhận giọng nói chỉ xin khi bấm nút. Dịch vụ nhận giọng nói của hệ điều hành/trình duyệt có thể cần mạng; app không lưu file audio hoặc đưa audio vào backend/log/trace. Native cần build chứa module; Expo Go và thiết bị không hỗ trợ vẫn cho nhập bàn phím và báo rõ giới hạn. Không thêm TTS.
