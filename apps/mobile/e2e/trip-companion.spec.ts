@@ -185,6 +185,9 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     await button("Chỉ dùng cho chuyến này").click();
     await expect(dialog.getByText("Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này.")).toBeVisible();
     await button("Tiếp tục").click();
+    await expect(page.getByText("Sở thích của bạn đã được lưu.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã áp dụng sở thích cho riêng chuyến này.", { exact: true })).toBeVisible();
     expect(decisions).toEqual([
       `POST /api/memory/proposals/${normal.proposal_id}/confirm`,
       `DELETE /api/memory/proposals/${sensitive.proposal_id}`,

@@ -820,8 +820,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const backToPlans = () => navigation.navigate("PlansList");
   /** Rebuild the in-memory draft from the saved trip so profile/planner screens act on this trip. */
   const hydrateDraftFromLoadedTrip = () => {
-    if (!loadedTrip || draft.trip?.trip_id === loadedTrip.trip_id) return;
+    if (!loadedTrip) return;
+    const matchingPlan = draft.itinerary?.trip_id === loadedTrip.trip_id &&
+      draft.itinerary.version === loadedTrip.version ? draft.itinerary : null;
+    if (draft.trip?.trip_id === loadedTrip.trip_id && draft.trip.version > loadedTrip.version) return;
     updateDraft({
+      itinerary: matchingPlan?.planning_profile ? matchingPlan : tripResponseToItineraryResponse(loadedTrip) ?? matchingPlan,
       trip: {
         trip_id: loadedTrip.trip_id,
         destination_id: loadedTrip.destination_id,

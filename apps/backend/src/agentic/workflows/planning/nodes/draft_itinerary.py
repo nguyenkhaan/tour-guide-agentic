@@ -124,12 +124,7 @@ def build_planner_input(state: PlanningState) -> str:
         "transport": profile.transport,
         "hard_constraints": profile.hard_constraints,
         "language": profile.language,
-        "lodging": profile.lodging.model_dump(mode="json")
-        if profile.lodging
-        else {
-            "mode": "auto" if len(trip_dates(state)) >= 2 else "none",
-            "drop_off_or_checkin_before_sightseeing": True,
-        },
+        "lodging": profile.planning_lodging().model_dump(mode="json", exclude_none=True),
     }
     if profile.pace is not None:
         trip_section["max_activity_minutes_per_day"] = PACE_MAX_ACTIVITY_MINUTES[profile.pace]

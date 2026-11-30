@@ -61,6 +61,7 @@ from src.shared.itinerary_dto import (
     ItineraryRunState,
     ItineraryRunStatusResponse,
     ItineraryRunStepStatus,
+    PlannerMemoryContext,
     RunStepName,
     RunStepState,
     SlotDTO,
@@ -215,12 +216,37 @@ def _daily_weather_for_planning(planning: PlanningResult) -> dict[date, DayWeath
     return {day.date: day.weather for day in planning.itinerary.days if day.weather is not None}
 
 
+def _planning_profile(profile: TripProfile, context: PlannerMemoryContext | None) -> TripProfile:
+    return profile.model_copy(
+        update={
+            "lodging": profile.planning_lodging(),
+            "pace": context.effective_pace if context and context.effective_pace else profile.pace,
+        }
+    )
+
+
 def _build_stored_state(
     trip_state: TripState, planning: PlanningResult, run_id: uuid.UUID
 ) -> TripState:
+    profile = trip_state.profile
+    assert profile is not None
+    context = planning.memory_context
+    if context:
+        # Trip-only values expire with the session.
+        overrides: dict[str, Any] = {"session_constraint_count": 0}
+        if context.pace_source == "session":
+            overrides.update(
+                pace_source="unset",
+                effective_pace=None,
+                max_activity_minutes_per_day=None,
+                max_walking_distance_m_per_day=None,
+            )
+        context = context.model_copy(update=overrides)
     return trip_state.model_copy(
         update={
             "itinerary": {
+                "planning_profile": _planning_profile(profile, context).model_dump(mode="json"),
+                "memory_context": context.model_dump(mode="json") if context else None,
                 "run_id": str(run_id),
                 "planner_rounds": planning.planner_rounds,
                 "weather_status": {
@@ -243,6 +269,7 @@ def _build_itinerary_response(
     version: int,
     plan_status: Literal["draft", "planned"],
     planning: PlanningResult,
+    profile: TripProfile | None,
     review: PlanningReviewResult | None = None,
 ) -> ItineraryResponse:
     return ItineraryResponse(
@@ -270,6 +297,7 @@ def _build_itinerary_response(
             )
         ),
         has_high_findings=review.unresolved_high_findings if review else False,
+        planning_profile=_planning_profile(profile, planning.memory_context) if profile else None,
         memory_context=planning.memory_context,
     )
 
@@ -819,6 +847,7 @@ class TripPlanningService:
             version=new_version,
             plan_status=plan_status,
             planning=planning,
+            profile=stored.profile,
             review=review,
         )
 
@@ -1131,6 +1160,7 @@ class TripPlanningService:
             version=new_version,
             plan_status=plan_status,
             planning=planning,
+            profile=profile,
             review=review,
         )
         record.mark_completed(response)

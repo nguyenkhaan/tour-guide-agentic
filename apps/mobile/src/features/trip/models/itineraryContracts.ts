@@ -472,6 +472,8 @@ export function tripResponseToItineraryResponse(trip: TripResponse): ItineraryRe
     run_id: trip.trip_id,
     version: trip.version,
     validation_status: trip.validation.status,
+    planning_profile: trip.planning_profile,
+    memory_context: trip.memory_context,
     planner_rounds: trip.planner_rounds ?? 1,
     weather_status: trip.weather_status ?? {},
     review_round: 0,

@@ -2669,6 +2669,7 @@ export interface components {
             memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds: number;
+            planning_profile?: components["schemas"]["TripProfile"] | null;
             /**
              * Requires User Attention
              * @default true
@@ -3435,6 +3436,8 @@ export interface components {
              * @enum {string}
              */
             pace_source: "trip" | "memory" | "session" | "unset";
+            /** Remembered Walking Limit M Per Day */
+            remembered_walking_limit_m_per_day?: number | null;
             /**
              * Requires Preference Confirmation
              * @default false
@@ -4079,8 +4082,10 @@ export interface components {
             itinerary?: components["schemas"]["ItineraryDTO"] | null;
             /** Itinerary Confirmation */
             itinerary_confirmation?: ("draft" | "confirmed") | null;
+            memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds?: number | null;
+            planning_profile?: components["schemas"]["TripProfile"] | null;
             /** Profile */
             profile?: {
                 [key: string]: unknown;

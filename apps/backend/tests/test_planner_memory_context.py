@@ -34,7 +34,11 @@ from src.agentic.workflows.planning.contract import PlanningFacts
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning.nodes.draft_itinerary import build_planner_input
 from src.agentic.workflows.planning.nodes.enrich_slots import invoke_tool as enrich_tool
-from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
+from src.modules.trip.trip_planning_service import (
+    TripPlanningService,
+    _build_itinerary_response,
+    _build_stored_state,
+)
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
 from src.shared.itinerary_dto import (
@@ -45,6 +49,7 @@ from src.shared.itinerary_dto import (
     ValidationSummary,
 )
 from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_state_dto import TripState
 from tests.test_planner_graph import _Travel, _Weather
 
 DAY = date(2026, 11, 20)
@@ -490,10 +495,35 @@ class PlannerMemoryWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(packed.memory_context.effective_pace, "packed")
         self.assertIsNone(planning_memory_policy.get())
         response = _build_itinerary_response(
-            trip_id=uuid4(), run_id=uuid4(), version=2, plan_status="draft", planning=relaxed
+            trip_id=uuid4(),
+            run_id=uuid4(),
+            version=2,
+            plan_status="draft",
+            planning=relaxed,
+            profile=_profile(),
         )
         assert response.memory_context is not None
         self.assertEqual(response.memory_context.pace_source, "memory")
+        assert response.planning_profile is not None
+        assert response.planning_profile.lodging is not None
+        self.assertEqual(response.planning_profile.lodging.mode, "none")
+        self.assertEqual(response.planning_profile.transport, "car")
+        self.assertEqual(response.planning_profile.pace, "relaxed")
+        state = TripState(profile=_profile())
+        stored = _build_stored_state(state, relaxed, uuid4())
+        assert stored.itinerary is not None
+        self.assertEqual(stored.itinerary["planning_profile"]["pace"], "relaxed")
+        temporary = relaxed.model_copy(
+            update={
+                "memory_context": relaxed.memory_context.model_copy(
+                    update={"pace_source": "session", "session_constraint_count": 1}
+                )
+            }
+        )
+        stored = _build_stored_state(state, temporary, uuid4())
+        assert stored.itinerary is not None
+        self.assertIsNone(stored.itinerary["planning_profile"]["pace"])
+        self.assertIsNone(stored.itinerary["memory_context"]["effective_pace"])
         self.assertNotIn("private source", response.model_dump_json())
         self.assertNotIn("private source", "".join(event.model_dump_json() for event in events))
         self.assertTrue(

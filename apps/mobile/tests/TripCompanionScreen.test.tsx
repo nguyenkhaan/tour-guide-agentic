@@ -194,6 +194,7 @@ it("offers the memory proposal once even when polls return it again", async () =
   await act(async () => { jest.advanceTimersByTime(600); });
   expect(screen.getByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
   expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
+  expect(screen.getByText("Đã bỏ qua đề xuất lưu sở thích.")).toBeTruthy();
   const decisions = fetchSpy.mock.calls.flatMap(([input]) => input instanceof Request ? [input] : [])
     .filter((request) => new URL(request.url).pathname === `/api/memory/proposals/${proposal.proposal_id}`);
   expect(decisions.map((request) => request.method)).toEqual(["DELETE"]);

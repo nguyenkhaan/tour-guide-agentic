@@ -7,10 +7,12 @@ import hashlib
 import json
 import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -29,6 +31,7 @@ from src.modules.memory.memory_service import (
     has_private_health_context,
     memory_requires_sensitive_consent,
 )
+from src.services.destination_registry import DestinationRegistry
 from src.shared.memory_dto import (
     ApplyMemoryProposalToTripRequest,
     ConfirmMemoryProposalRequest,
@@ -61,6 +64,46 @@ _POI = re.compile(r"\b([a-z0-9]+(?:-[a-z0-9]+)*):poi:[A-Za-z0-9_-]+\b")
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
+_TRIP_QUALIFIER = (
+    r"(?:(?:khi|luc) (?:(?:toi|minh) )?(?:di|den|o|du lich(?: o| tai)?)"
+    r"|(?:cho|trong) chuyen (?:di|den)|when visiting)"
+)
+
+
+@lru_cache(maxsize=1)
+def _destination_qualifier() -> tuple[re.Pattern[str], dict[str, str]]:
+    names = {
+        _plain(name): city.destination_id
+        for city in DestinationRegistry().catalog()
+        for name in (city.destination_id, city.name_vi, city.name_en)
+    }
+    cities = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    return re.compile(rf"\b(?:{_TRIP_QUALIFIER}|o|tai|in)\s+({cities})\b"), names
+
+
+def _scoped_statement(source: str) -> tuple[str, str | None]:
+    statement = unicodedata.normalize("NFC", source)
+    qualifier, names = _destination_qualifier()
+    plain = _plain(statement)
+    matches = list(qualifier.finditer(plain))
+    if not matches:
+        if re.search(rf"\b{_TRIP_QUALIFIER}\s+\S", plain):
+            raise HTTPException(422, "Please specify a supported destination for the preference")
+        return statement, None
+    match = matches[0]
+    suffix = plain[match.end() :]
+    if len(matches) != 1 or re.match(r"\s+(?:va|hoac|and|or)\s", suffix):
+        raise HTTPException(422, "Please specify one destination per preference")
+    # The folded spelling is for matching only. Keep original accents in the value.
+    start, end = match.span()
+    offsets = [0]
+    for char in statement:
+        offsets.append(offsets[-1] + len(_plain(char)))
+    left = statement[: offsets.index(start)].rstrip(" ,")
+    right = statement[offsets.index(end) :].lstrip(" ,")
+    return " ".join(filter(None, (left, right))), names[match[1]]
+
+
 def extract_memory_contents(
     body: CreateMemoryProposalRequest, destination_id: str | None
 ) -> tuple[MemoryContent, ...]:
@@ -74,12 +117,21 @@ def extract_memory_contents(
             continue
         if _PRIVATE.search(_plain(source)):
             raise HTTPException(422, "Private identifiers or precise location must not be stored")
-        statement = _REMEMBER.sub("", source)
+        scoped_text, explicit_destination = _scoped_statement(source)
+        if (
+            explicit_destination
+            and body.destination_id
+            and explicit_destination != body.destination_id
+        ):
+            raise HTTPException(422, "Preference destination differs from the selected destination")
+        statement = _REMEMBER.sub("", scoped_text)
         plain = _plain(statement)
         subject = re.match(r"^(?:toi|minh|gia dinh toi|gia dinh minh|i|we)\s+", plain)
         kind: MemoryKind
         value: dict[str, object]
         scope, destination = body.scope, destination_id if body.scope == "destination" else None
+        if explicit_destination:
+            scope, destination = "destination", explicit_destination
         allergy, food = _ALLERGY.match(statement), _FOOD.match(statement)
         pace_matches = {
             pace
@@ -128,7 +180,7 @@ def extract_memory_contents(
         elif subject and (
             "can loi di khong co bac thang" in plain or "need step-free access" in plain
         ):
-            kind, value = "mobility", {"note": source, "requires_step_free_access": True}
+            kind, value = "mobility", {"note": statement, "requires_step_free_access": True}
         elif subject and re.search(r"\b(?:da ghe|da den|visited)\b", plain):
             poi, visited_date = _POI.search(statement), _DATE.search(statement)
             if (
@@ -138,11 +190,15 @@ def extract_memory_contents(
                 or len(_DATE.findall(statement)) != 1
             ):
                 return ()
-            if destination_id is not None and poi[1] != destination_id:
+            if destination not in (None, poi[1]):
                 raise HTTPException(422, "POI does not belong to the proposal destination")
             kind, value = "visited_poi", {"poi_id": poi[0], "visited_date": visited_date[0]}
             scope, destination = "destination", poi[1]
-        elif _REMEMBER.match(source):
+        elif _REMEMBER.match(scoped_text) or (
+            explicit_destination
+            and subject
+            and re.match(r"(?:thich|khong thich|like|dislike)\s", plain[subject.end() :])
+        ):
             kind, value = "general_note", {"note": statement}
         else:
             continue
@@ -161,6 +217,8 @@ def extract_memory_contents(
         except ValidationError:
             raise HTTPException(422, "Statement does not describe a valid memory") from None
         for prior in found:
+            if (prior.scope, prior.destination_id) != (candidate.scope, candidate.destination_id):
+                continue
             if prior.kind == candidate.kind and prior.kind in ("pace", "mobility"):
                 if prior.value != candidate.value:
                     return ()
@@ -233,6 +291,12 @@ def prepare_memory_input(
             or has_private_health_context(part)
             or any(item.sensitivity == "sensitive" for item in contents)
         )
+        other_destination = bool(
+            destination_id
+            and contents
+            and contents[0].destination_id
+            and contents[0].destination_id != destination_id
+        )
         if contents:
             candidates.append(part)
             paces.update(
@@ -240,11 +304,17 @@ def prepare_memory_input(
                 for item in contents
                 if item.kind == "pace"
                 and item.sensitivity == "normal"
+                and (item.scope == "global" or item.destination_id == destination_id)
                 and hasattr(item.value, "preferred_pace")
             )
-            if not _REMEMBER.match(part) and re.search(
-                r"\d|\b(?:du lich|ngay|ngan sach|trieu|dong|nguoi|trip|budget|adults|children|days?|travel|o|tai|den)\b",
-                _plain(part),
+            task_clause, _ = _scoped_statement(part)
+            if (
+                not _REMEMBER.match(task_clause)
+                and contents[0].kind not in ("visited_poi", "dietary_allergy", "mobility")
+                and re.search(
+                    r"\d|\b(?:du lich|ngay|ngan sach|trieu|dong|nguoi|trip|budget|adults|children|days|travel)\b",
+                    _plain(task_clause),
+                )
             ):
                 task_text = True
         elif health:
@@ -254,6 +324,9 @@ def prepare_memory_input(
         if health:
             redacted = True
             health_redacted = True
+        elif other_destination:
+            redacted = True
+            forced_private_redaction = True
         else:
             filtered = redact(part) if redact else ("[REDACTED]" if private_identifier else part)
             if private_identifier and filtered == part:
@@ -446,6 +519,8 @@ class MemoryProposalStore:
             if entry.state == "pending":
                 assert entry.proposal is not None
                 content = entry.proposal
+                if "trip_only" not in content.available_actions:
+                    raise HTTPException(422, "Preference destination differs from the trip")
                 entry.constraint = UserPreferenceMemoryItem(
                     memory_id=proposal_id,
                     kind=content.kind,
@@ -662,7 +737,14 @@ class MemoryProposalService:
                     trip_id=trip.trip_id if trip else None,
                     trip_version=trip.version if trip else None,
                     available_actions=("save", "trip_only", "discard")
-                    if trip is not None and trip.destination_id is not None
+                    if (
+                        trip is not None
+                        and trip.destination_id is not None
+                        and (
+                            content.scope == "global"
+                            or content.destination_id == trip.destination_id
+                        )
+                    )
                     else ("save", "discard"),
                 )
                 entries.append(

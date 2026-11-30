@@ -97,6 +97,7 @@ class PlannerMemoryPolicy:
             else:
                 self._applied.update(item.memory_id for item in selected)
 
+        remembered_walking_limit_m: float | None = None
         for item in self._items:
             if item.kind == "pace" and item.sensitivity == "sensitive":
                 self._unverified = True
@@ -114,6 +115,10 @@ class PlannerMemoryPolicy:
                     ):
                         meters = float(cap) * 1000
                         self._walking_cap_m = min(self._walking_cap_m or meters, meters)
+                        if item.kind == "pace" and item.memory_id not in self._session_ids:
+                            remembered_walking_limit_m = min(
+                                remembered_walking_limit_m or meters, meters
+                            )
                         self._applied.add(item.memory_id)
                 if item.kind == "mobility":
                     # POI tags cannot prove step-free access or satisfy a private free-text note.
@@ -127,6 +132,7 @@ class PlannerMemoryPolicy:
             pace_source=source,
             max_activity_minutes_per_day=PACE_MAX_ACTIVITY_MINUTES.get(pace) if pace else None,
             max_walking_distance_m_per_day=PACE_MAX_WALKING_METERS.get(pace) if pace else None,
+            remembered_walking_limit_m_per_day=remembered_walking_limit_m,
         )
         self._refresh_summary()
 

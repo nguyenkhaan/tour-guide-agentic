@@ -3930,6 +3930,16 @@
             "title": "Planner Rounds",
             "type": "integer"
           },
+          "planning_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "requires_user_attention": {
             "default": true,
             "title": "Requires User Attention",
@@ -5827,6 +5837,18 @@
             ],
             "title": "Pace Source",
             "type": "string"
+          },
+          "remembered_walking_limit_m_per_day": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remembered Walking Limit M Per Day"
           },
           "requires_preference_confirmation": {
             "default": false,
@@ -7796,6 +7818,16 @@
             ],
             "title": "Itinerary Confirmation"
           },
+          "memory_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannerMemoryContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "planner_rounds": {
             "anyOf": [
               {
@@ -7806,6 +7838,16 @@
               }
             ],
             "title": "Planner Rounds"
+          },
+          "planning_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "profile": {
             "anyOf": [

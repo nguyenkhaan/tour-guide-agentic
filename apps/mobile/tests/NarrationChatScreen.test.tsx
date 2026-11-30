@@ -36,8 +36,8 @@ function apiFixture() {
   };
 }
 
-function show(api = apiFixture(), options: Parameters<typeof NarrationConversation>[0]["options"] = { destinationId: "da-lat" }, onNew = jest.fn()) {
-  render(<AuthProvider api={api as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={onNew} /></AuthProvider>);
+function show(api = apiFixture(), options: Parameters<typeof NarrationConversation>[0]["options"] = { destinationId: "da-lat" }, onNew = jest.fn(), memoryApi?: Parameters<typeof AuthProvider>[0]["memoryApi"]) {
+  render(<AuthProvider api={api as never} memoryApi={memoryApi}><NarrationConversation options={options} onBack={jest.fn()} onNew={onNew} /></AuthProvider>);
   return api;
 }
 
@@ -80,13 +80,18 @@ it("shows a memory suggestion in place Q&A", async () => {
     ...run({ ...answer, answer: null, citations: [] }),
     memory_suggestion: memorySuggestion(proposal)
   });
-  show(api);
+  const confirmMemoryProposal = jest.fn().mockResolvedValue({});
+  show(api, { destinationId: "da-lat" }, jest.fn(), { confirmMemoryProposal } as never);
 
   await ask(proposal.source);
 
   expect(await screen.findByText("Lưu sở thích cho chuyến sau?")).toBeTruthy();
   expect(screen.getByText(`“${proposal.source}”`)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
+  expect(screen.queryByText("Sở thích của bạn đã được lưu.")).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Tiếp tục" }));
+  expect(await screen.findByText("Sở thích của bạn đã được lưu.")).toBeTruthy();
 });
 
 it("trip-linked place QA has no trip scope or itinerary transfer and submits knowledge only", async () => {

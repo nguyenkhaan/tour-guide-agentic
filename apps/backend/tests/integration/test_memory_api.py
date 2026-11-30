@@ -486,6 +486,11 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(result.status_code, 200, result.text)
             self.assertEqual(result.json()["memory_context"]["session_constraint_count"], 1)
             self.assertEqual(result.json()["memory_context"]["excluded_candidate_count"], 1)
+            saved = client.get(f"/api/trips/{trip_id}", headers=headers)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["planning_profile"], polled["result"]["planning_profile"])
+            self.assertEqual(saved.json()["planning_profile"]["lodging"]["mode"], "none")
+            self.assertEqual(saved.json()["memory_context"]["session_constraint_count"], 0)
             self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
             self.assertEqual(client.delete(decision_path, headers=headers).status_code, 204)
             missing = client.post(

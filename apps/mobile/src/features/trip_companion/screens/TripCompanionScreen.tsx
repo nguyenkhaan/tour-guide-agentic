@@ -11,6 +11,7 @@ import { RetryState } from "../../../components/AsyncState";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { CompanionComposer } from "../components/CompanionComposer";
 import { CompanionMessage } from "../components/CompanionMessage";
@@ -63,6 +64,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const { tripId } = route.params;
   const { api, logout } = useAuth();
   const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
+  const { messages: decisions, record } = useMemoryDecisionMessages();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -190,8 +192,8 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!focused || run?.trip_id !== tripId || !run.memory_suggestion || offeredRun.current === run.run_id) return;
     offeredRun.current = run.run_id;
-    offer(run.memory_suggestion);
-  }, [focused, offer, run, tripId]);
+    offer(run.memory_suggestion, undefined, record(run.user_message.agent_session_id));
+  }, [focused, offer, record, run, tripId]);
 
   const onAction = (action: CompanionAction) => {
     if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
@@ -217,9 +219,11 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const running = phase !== "idle";
   const data = useMemo(() => {
     // Once the server accepted the turn, its stored user message replaces the optimistic one.
-    if (run && running) return upsert(messages, [run.user_message]);
-    return pending ? [pending, ...messages] : messages;
-  }, [messages, pending, run, running]);
+    const sessionId = run?.user_message.agent_session_id ?? messages[0]?.agent_session_id;
+    const conversation = upsert(messages, decisions.filter((item) => item.agent_session_id === sessionId));
+    if (run && running) return upsert(conversation, [run.user_message]);
+    return pending ? [pending, ...conversation] : conversation;
+  }, [decisions, messages, pending, run, running]);
 
   const newest = data[0];
   const interruptedId = !running && !pending && newest?.role === "user" &&

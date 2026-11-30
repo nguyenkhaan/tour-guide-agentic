@@ -9,7 +9,8 @@ import { destinationLabel } from "../../guide/guideCatalog";
 import { formatMemoryDate, memoryTitle } from "./MemoryValueEditor";
 import { styles } from "./MemorySuggestionDialog.styles";
 
-type Prompt = { remaining: MemoryProposal[]; notice?: string; after?: () => void };
+type DecisionListener = (proposalId: string, text: string) => void;
+type Prompt = { remaining: MemoryProposal[]; notice?: string; after?: () => void; onDecision?: DecisionListener };
 type ProposalAction = "save" | "discard" | "trip_only";
 const expiredMessage = "Đề xuất đã hết hạn hoặc không còn khả dụng. Bạn có thể nêu lại sở thích để nhận đề xuất mới.";
 const kindLabels: Record<MemoryProposal["kind"], string> = {
@@ -24,7 +25,7 @@ function isCurrent(proposal: MemoryProposal) {
 export function useMemorySuggestion() {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const reset = useCallback(() => setPrompt(null), []);
-  const offer = useCallback((result: MemoryProposalResult | null | undefined, after?: () => void) => {
+  const offer = useCallback((result: MemoryProposalResult | null | undefined, after?: () => void, onDecision?: DecisionListener) => {
     if (!result) {
       after?.();
       return;
@@ -35,7 +36,7 @@ export function useMemorySuggestion() {
       : result.status === "unavailable"
         ? "Chưa thể đưa ra đề xuất lưu sở thích lúc này."
         : remaining.length ? undefined : expiredMessage;
-    setPrompt({ remaining, notice, after });
+    setPrompt({ remaining, notice, after, onDecision });
   }, []);
   const current = prompt?.remaining[0];
   const finish = () => {
@@ -49,7 +50,7 @@ export function useMemorySuggestion() {
     else setPrompt({ ...prompt, remaining, notice: message });
   };
   const dialog = !prompt ? null : current ? (
-    <ProposalDialog key={current.proposal_id} proposal={current} notice={prompt.notice} onResolve={resolve} />
+    <ProposalDialog key={current.proposal_id} proposal={current} notice={prompt.notice} onDecision={prompt.onDecision} onResolve={resolve} />
   ) : prompt.notice ? (
     <SuggestionModal title="Đề xuất sở thích" onBack={finish}>
       <Text accessibilityLiveRegion="polite" style={styles.text}>{prompt.notice}</Text>
@@ -59,8 +60,8 @@ export function useMemorySuggestion() {
   return { offer, dialog, reset };
 }
 
-function ProposalDialog({ proposal, notice, onResolve }: {
-  proposal: MemoryProposal; notice?: string; onResolve: (message?: string) => void;
+function ProposalDialog({ proposal, notice, onDecision, onResolve }: {
+  proposal: MemoryProposal; notice?: string; onDecision?: DecisionListener; onResolve: (message?: string) => void;
 }) {
   const { memoryApi, rememberTripOnlyMemory } = useAuth();
   const [selected, setSelected] = useState<MemoryItem | null>(null);
@@ -103,7 +104,9 @@ function ProposalDialog({ proposal, notice, onResolve }: {
           setError("Chưa xác nhận được lưu ý tạm cho chuyến này. Bạn có thể thử lại.");
           return;
         }
-        onResolve(rememberTripOnlyMemory(receipt) ? "Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này." : expiredMessage);
+        const remembered = rememberTripOnlyMemory(receipt);
+        if (remembered) onDecision?.(proposal.proposal_id, "Đã áp dụng sở thích cho riêng chuyến này.");
+        onResolve(remembered ? "Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này." : expiredMessage);
         return;
       }
       if (action === "save") {
@@ -115,7 +118,10 @@ function ProposalDialog({ proposal, notice, onResolve }: {
       } else if (action === "discard") {
         await memoryApi.declineMemoryProposal(proposal.proposal_id, controller.signal);
       }
-      if (!controller.signal.aborted) onResolve(action === "save" ? "Đã lưu sở thích." : undefined);
+      if (!controller.signal.aborted) {
+        onDecision?.(proposal.proposal_id, action === "save" ? "Sở thích của bạn đã được lưu." : "Đã bỏ qua đề xuất lưu sở thích.");
+        onResolve(action === "save" ? "Đã lưu sở thích." : undefined);
+      }
     } catch (caught) {
       if (controller.signal.aborted) return;
       const failure = asApiClientError(caught);

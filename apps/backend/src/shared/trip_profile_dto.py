@@ -177,6 +177,10 @@ class TripProfile(BaseModel):
     missing_info: list[NonEmptyStr] = Field(default_factory=list)
     route: TripRoute
 
+    def planning_lodging(self) -> LodgingPreference:
+        overnight = bool(self.start_date and self.end_date and self.end_date > self.start_date)
+        return self.lodging or LodgingPreference(mode="auto" if overnight else "none")
+
     @field_validator("requested_destination")
     @classmethod
     def validate_requested_destination(cls, value: str | None) -> str | None:

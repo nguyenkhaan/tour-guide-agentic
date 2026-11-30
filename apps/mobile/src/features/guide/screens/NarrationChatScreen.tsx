@@ -13,6 +13,7 @@ import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
 import { nearbyPoiIds } from "../narrationLocation";
@@ -53,6 +54,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
 }) {
   const { api } = useAuth();
   const { offer, dialog } = useMemorySuggestion();
+  const { messages: decisions, record } = useMemoryDecisionMessages();
   const [destinations, setDestinations] = useState<DestinationCatalog["items"]>([]);
   const [destination, setDestination] = useState(options.destinationId ?? "");
   const [session, setSession] = useState<AgentSession | null>(null);
@@ -178,7 +180,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
       while (alive.current) {
         if (run.memory_suggestion && offeredRun.current !== run.run_id) {
           offeredRun.current = run.run_id;
-          offer(run.memory_suggestion);
+          offer(run.memory_suggestion, undefined, record(current.agent_session_id));
         }
         setStage(run.current_stage ?? null);
         if (run.status !== "running") break;
@@ -220,7 +222,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
       {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" /> : null}
       {!loading && !initializationFailed && !messages.length && !lastTurn ? <View style={styles.welcome}><Text style={styles.title}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.caption}>Hỏi về lịch sử, văn hóa, kiến trúc hoặc so sánh các địa điểm. Không cần tạo chuyến đi để hỏi.</Text><View style={styles.row}><AppButton label="Tôi đang ở đây" fullWidth={false} variant="soft" disabled={!pois.length || busy} onPress={() => { setSheet("scope"); setConsent(true); }} /><AppButton label="Tìm địa điểm" fullWidth={false} variant="outline" onPress={() => setSheet("scope")} /></View></View> : null}
       {!archived && selected.length && !locked ? <View style={styles.row}>{["Giới thiệu nhanh", "Lịch sử", "Kiến trúc"].map((label) => <AppButton key={label} fullWidth={false} label={label} variant="soft" onPress={() => { const titles = selected.map((item) => item.name_vi).join(" và "); const text = label === "Giới thiệu nhanh" ? `Giới thiệu ${titles}` : `${label} của ${titles} có gì nổi bật?`; setQuestion(text); void send(text, poiIds, label === "Giới thiệu nhanh" ? "short" : mode); }} />)}</View> : null}
-      {messages.map(renderMessage)}
+      {[...messages, ...decisions.filter((item) => item.agent_session_id === session?.agent_session_id)]
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(renderMessage)}
       {!locked && !archived && messages.some((message) => message.role === "assistant" && narrationCitations(message.citations_json).length) ? <AppButton label="Chi tiết hơn" variant="soft" fullWidth={false} onPress={() => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); }} /> : null}
       {pendingQuestion && busy ? <View style={styles.user}><Text style={styles.answer}>{pendingQuestion}</Text></View> : null}
       {lastTurn?.result.answer ? <><View style={styles.user}><Text style={styles.answer}>{lastTurn.question}</Text></View><View style={styles.assistant}><Text selectable style={styles.answer}>{lastTurn.result.answer}</Text><NarrationSourceButton citations={narrationCitations(lastTurn.result.citations)} /></View></> : null}

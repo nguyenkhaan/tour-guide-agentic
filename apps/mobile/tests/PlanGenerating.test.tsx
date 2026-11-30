@@ -230,6 +230,37 @@ describe("planner run in flight", () => {
     expect(button.props.accessibilityState.disabled).toBe(true);
   });
 
+  it("summary displays the saved planning profile and the pace applied by memory", () => {
+    const profile: TripProfileResponse["profile"] = {
+      route: "plan", destination_id: "da-lat", start_date: "2026-11-26", end_date: "2026-11-27",
+      travelers: { adults: 2, children: [7], child_heights_cm: [120] },
+      budget_vnd: { total: 1000000, includes: ["stay", "tickets"] },
+      language: "en", transport: "walking", interests: ["photography"],
+      lodging: { mode: "auto", drop_off_or_checkin_before_sightseeing: true }, hard_constraints: ["Không leo dốc"]
+    };
+    const finished = {
+      ...itinerary,
+      planning_profile: profile,
+      memory_context: {
+        effective_pace: "relaxed", pace_source: "memory", max_activity_minutes_per_day: 360,
+        applied_memory_count: 1, excluded_candidate_count: 0, deprioritized_candidate_count: 0,
+        session_constraint_count: 0, requires_preference_confirmation: false, has_unverified_constraints: false
+      }
+    } satisfies ItineraryResponse;
+    renderScreen(TripProfileSummaryScreen, tripApi(jest.fn()), {
+      trip: { ...trip, version: finished.version, profile: { ...profile, transport: "car" } },
+      itinerary: finished
+    });
+    expect(screen.getByText("Thong thả · Từ sở thích đã ghi nhớ")).toBeTruthy();
+    expect(screen.getByText("Đi bộ")).toBeTruthy();
+    expect(screen.getByText("Lưu trú, Vé tham quan")).toBeTruthy();
+    expect(screen.getByText("Tiếng Anh")).toBeTruthy();
+    expect(screen.getByText("120 cm")).toBeTruthy();
+    expect(screen.getByText("Nhiếp ảnh")).toBeTruthy();
+    expect(screen.getByText("Không leo dốc")).toBeTruthy();
+    expect(screen.getByText("360 phút")).toBeTruthy();
+  });
+
   it("summary offers the finished itinerary", () => {
     const { navigation } = renderScreen(TripProfileSummaryScreen, tripApi(jest.fn()), { trip, itinerary });
 

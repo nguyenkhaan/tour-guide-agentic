@@ -12,12 +12,13 @@ import { tokens } from "../../../theme/tokens";
 import { useTripDraft } from "../TripDraftContext";
 import { TRANSPORT_OPTIONS } from "../tripRequest";
 import { styles } from "./TripProfileSummaryScreen.styles";
+import { destinationLabel } from "../../guide/guideCatalog";
 import { lookupCatalogPoi } from "../data/poiCatalog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
 const UNVERIFIED = "Chưa xác minh";
-const interestLabels: Record<string, string> = { food: "Ẩm thực", nature: "Thiên nhiên", cafe: "Cà phê", history: "Văn hóa - Lịch sử", wellness: "Nghỉ dưỡng", family: "Gia đình" };
+const interestLabels: Record<string, string> = { food: "Ẩm thực", nature: "Thiên nhiên", cafe: "Cà phê", history: "Văn hóa - Lịch sử", wellness: "Nghỉ dưỡng", beach: "Biển", craft: "Thủ công", nightlife: "Về đêm", photography: "Nhiếp ảnh", family: "Gia đình" };
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return UNVERIFIED;
@@ -28,10 +29,20 @@ function formatDate(value: string | null | undefined): string {
 export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error } = useTripDraft();
   const trip = draft.trip;
-  const profile = trip?.profile;
+  const plan = !dirty && trip && draft.itinerary?.trip_id === trip.trip_id && draft.itinerary.version === trip.version ? draft.itinerary : null;
+  const profile = plan?.planning_profile ?? trip?.profile;
+  const context = plan?.memory_context;
+  const slots = plan?.itinerary.days.flatMap((day) => day.slots) ?? [];
+  const hotels = [...new Set(slots.filter((slot) => slot.slot_role?.startsWith("lodging_")).map((slot) => slot.poi_name).filter(Boolean))];
+  const effectivePace = context?.effective_pace ?? profile?.pace;
+  const paceSource = context?.pace_source === "memory" ? " · Từ sở thích đã ghi nhớ"
+    : context?.pace_source === "session" ? " · Chỉ dùng cho chuyến này" : "";
+  const categories = { stay: "Lưu trú", food: "Ăn uống", tickets: "Vé tham quan", transport: "Di chuyển" };
+  const preferredPois = profile?.preferred_poi_ids?.map((id) => slots.find((slot) => slot.poi_id === id)?.poi_name ??
+    lookupCatalogPoi(profile.destination_id ?? "", id)?.name_vi ?? "Địa điểm đã chọn");
   const accommodationId = profile?.lodging?.accommodation_poi_id;
   const accommodationLabel = accommodationId
-    ? lookupCatalogPoi(profile?.destination_id ?? "", accommodationId)?.name_vi ?? accommodationId
+    ? lookupCatalogPoi(profile?.destination_id ?? "", accommodationId)?.name_vi ?? "Chỗ nghỉ đã chọn từ danh mục"
     : "Chỗ nghỉ đã chọn từ danh mục";
   const ready = trip?.status === "ready_for_plan" && !dirty && !error && !draft.additionalAnswer.trim() && draft.selectedSuggestionIds.length === 0;
   const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
@@ -42,30 +53,49 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
     ? `${profile.travelers.adults} người lớn · ${children.length} trẻ em${children.length ? ` (${children.join(", ")} tuổi)` : ""}`
     : UNVERIFIED;
   const transport = TRANSPORT_OPTIONS.find((option) => option.value === profile?.transport)?.label ?? UNVERIFIED;
-  const notice = ready
-    ? "Hồ sơ đã đủ dữ kiện để tạo lịch trình."
-    : unsupported
-      ? `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`
-      : "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
-
+  const routeModes = [...new Set(slots.flatMap((slot) => slot.travel_mode ? [slot.travel_mode] : []))];
+  let notice = "Hồ sơ còn thiếu thông tin. Hãy quay lại trả lời câu hỏi của AI hoặc chỉnh sửa.";
+  if (plan?.planning_profile) notice = "Đây là thông tin đã dùng để tạo lịch trình đang mở.";
+  else if (plan) notice = "Đang hiển thị hồ sơ hiện tại của chuyến đi.";
+  else if (ready) notice = "Hồ sơ đã đủ dữ kiện để tạo lịch trình.";
+  else if (unsupported) notice = `Điểm đến ${profile?.requested_destination ?? ""} hiện chưa được hỗ trợ.`;
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
-      <ScreenHeader onBack={() => navigation.goBack()} subtitle="Xem lại trước khi tạo lịch trình" title="Tổng quan hồ sơ" />
+      <ScreenHeader onBack={() => navigation.goBack()} subtitle={plan?.planning_profile ? "Thông tin dùng để lập lịch trình" : plan ? "Hồ sơ hiện tại" : "Xem lại trước khi tạo lịch trình"} title="Tổng quan hồ sơ" />
       <View style={styles.content}>
-        <StepProgressBar currentStep={4} label="Bước 4/4 · Xem lại trước khi tạo" />
+        {!plan && <StepProgressBar currentStep={4} label="Bước 4/4 · Xem lại trước khi tạo" />}
         <View style={styles.destinationBanner}>
-          <View style={styles.bannerRow}><MapPin color={tokens.color.primary} size={18} /><Text style={styles.destinationName}>{draft.destination?.name_vi ?? profile?.requested_destination ?? "Chưa chọn điểm đến"}</Text></View>
+          <View style={styles.bannerRow}><MapPin color={tokens.color.primary} size={18} /><Text style={styles.destinationName}>{(draft.destination?.destination_id === profile?.destination_id ? draft.destination?.name_vi : null) ?? (profile?.destination_id ? destinationLabel(profile.destination_id) : null) ?? profile?.requested_destination ?? "Chưa chọn điểm đến"}</Text></View>
           <View style={styles.bannerRow}><CalendarDays color={tokens.color.muted} size={16} /><Text style={styles.destinationDates}>{formatDate(profile?.start_date)} – {formatDate(profile?.end_date)}</Text></View>
         </View>
         <View style={styles.rows}>
           <ProfileRow Icon={Users} label="Người đi" value={travelers} />
           <ProfileRow Icon={Wallet} label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
-          <ProfileRow Icon={Gauge} label="Nhịp độ" value={profile?.pace ? paceLabels[profile.pace] : UNVERIFIED} />
+          <ProfileRow Icon={Gauge} label="Nhịp độ" value={effectivePace ? paceLabels[effectivePace] + paceSource : UNVERIFIED} />
           <ProfileRow Icon={CarFront} label="Phương tiện" value={transport} />
-          {profile?.lodging ? <ProfileRow Icon={MapPin} label="Chỗ nghỉ" value={profile.lodging.mode === "none" ? "Không cần lưu trú" : profile.lodging.mode === "auto" ? "Để AI gợi ý chỗ nghỉ phù hợp" : accommodationLabel} /> : null}
+          {routeModes.length > 0 && <ProfileRow Icon={CarFront} label="Cách tính tuyến di chuyển" value={routeModes.map((mode) =>
+            mode === "foot-walking" ? "Tuyến đi bộ" : "Tuyến đường bộ cho xe").join(", ")} />}
+          {profile?.lodging ? <ProfileRow Icon={MapPin} label="Chỗ nghỉ" value={profile.lodging.mode === "none" ? "Không cần lưu trú" : profile.lodging.mode === "auto" ? (hotels.length ? hotels.join(", ") + " · Theo lịch trình" : "Để AI gợi ý chỗ nghỉ phù hợp") : accommodationLabel} /> : null}
+          {profile?.lodging && profile.lodging.mode !== "none" && <ProfileRow Icon={MapPin} label="Gửi hành lý hoặc nhận phòng trước khi tham quan" value={profile.lodging.drop_off_or_checkin_before_sightseeing ? "Có" : "Không"} />}
+          {profile?.budget_vnd?.includes?.length ? <ProfileRow Icon={Wallet} label="Ngân sách bao gồm" value={profile.budget_vnd.includes.map((key) => categories[key]).join(", ")} /> : null}
+          {profile?.travelers?.child_heights_cm?.length ? <ProfileRow Icon={Users} label="Chiều cao trẻ em" value={profile.travelers.child_heights_cm.map((height) => height == null ? UNVERIFIED : height + " cm").join(", ")} /> : null}
+          {profile?.travelers?.mobility_notes ? <ProfileRow Icon={Users} label="Lưu ý di chuyển" value={profile.travelers.mobility_notes} /> : null}
+          {profile?.language && <ProfileRow Icon={MessageCircleQuestion} label="Ngôn ngữ" value={profile.language === "en" ? "Tiếng Anh" : "Tiếng Việt"} />}
+          {preferredPois?.length ? <ProfileRow Icon={MapPin} label="Địa điểm ưu tiên" value={preferredPois.join(", ")} /> : null}
           <ProfileRow Icon={Heart} label="Sở thích" value={profile?.interests?.length ? profile.interests.map((item) => interestLabels[item] ?? item).join(", ") : "Chưa cung cấp"} />
           <ProfileRow Icon={ListChecks} label="Ràng buộc" value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"} />
+          {context?.max_activity_minutes_per_day != null && <ProfileRow Icon={Gauge} label="Thời lượng hoạt động tối đa mỗi ngày" value={context.max_activity_minutes_per_day + " phút"} />}
+          {context?.max_walking_distance_m_per_day != null && <ProfileRow Icon={CarFront} label="Giới hạn đi bộ theo nhịp độ mỗi ngày" value={context.max_walking_distance_m_per_day.toLocaleString("vi-VN") + " m"} />}
+          {context?.remembered_walking_limit_m_per_day != null && <ProfileRow Icon={CarFront} label="Giới hạn đi bộ từ sở thích đã lưu" value={context.remembered_walking_limit_m_per_day.toLocaleString("vi-VN") + " m mỗi ngày"} />}
+          {context && <ProfileRow Icon={ListChecks} label="Cá nhân hóa lịch trình" value={[
+            (context.applied_memory_count ?? 0) + " sở thích đã áp dụng",
+            ...(context.session_constraint_count ? [context.session_constraint_count + " lưu ý riêng cho chuyến"] : []),
+            (context.excluded_candidate_count ?? 0) + " địa điểm đã loại",
+            (context.deprioritized_candidate_count ?? 0) + " địa điểm giảm ưu tiên",
+            ...(context.requires_preference_confirmation ? ["Cần xác nhận sở thích"] : []),
+            ...(context.has_unverified_constraints ? ["Có ràng buộc chưa xác minh"] : [])
+          ].join(" · ")} />}
         </View>
         <View style={ready ? styles.readyNotice : styles.pendingNotice}>{ready ? <CheckCircle2 color={tokens.color.success} size={20} /> : <CircleAlert color={tokens.color.warningText} size={20} />}<Text style={styles.noticeText}>{notice}</Text></View>
         <View style={styles.action}>
