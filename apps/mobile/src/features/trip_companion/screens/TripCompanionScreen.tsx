@@ -21,7 +21,7 @@ import { styles } from "./TripCompanionScreen.styles";
 type Props = NativeStackScreenProps<RootStackParamList, "TripCompanion">;
 type LoadState = "loading" | "ready" | ApiErrorKind;
 
-const SUGGESTIONS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Điểm tiếp theo có gì đặc sắc?"];
+const SUGGESTIONS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Thời gian di chuyển đến điểm tiếp theo?"];
 const NEAR_BOTTOM = 90;
 const COMPOSER_GAP = 8;
 const LANGUAGE = "vi" as const;
@@ -60,7 +60,7 @@ function tripSubtitle(title: string | null | undefined, start: string | null | u
 }
 
 export function TripCompanionScreen({ route, navigation }: Props) {
-  const { tripId, destinationId } = route.params;
+  const { tripId } = route.params;
   const { api, logout } = useAuth();
   const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
   const insets = useSafeAreaInsets();
@@ -196,7 +196,6 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const onAction = (action: CompanionAction) => {
     if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
     else if (action.type === "open_slot") navigation.navigate("ItineraryEdit", { tripId, slotId: action.slot_id, initialMode: "slot" });
-    else navigation.navigate("NarrationChat", { destinationId, poiId: action.poi_id });
   };
 
   const loadOlder = async () => {
@@ -246,7 +245,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   } else if (!data.length && !running) {
     body = <View style={styles.empty}>
       <Text style={styles.emptyTitle}>Trợ lý hành trình</Text>
-      <Text style={styles.emptyText}>Hỏi bất cứ lúc nào trong chuyến đi: điểm tiếp theo, thời tiết, đường đi hay điều đặc sắc ở nơi bạn sắp đến.</Text>
+      <Text style={styles.emptyText}>Hỏi bất cứ lúc nào trong chuyến đi: điểm tiếp theo, thời tiết, đường đi và thông tin trong lịch trình.</Text>
       <View style={styles.suggestions}>
         {SUGGESTIONS.map((label) => <AppButton fullWidth={false} key={label} label={label} onPress={() => void send(label)} variant="soft" />)}
       </View>

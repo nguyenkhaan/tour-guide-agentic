@@ -29,7 +29,7 @@ class NarrationRequest(BaseModel):
     language: Literal["auto", "vi", "en"] = "auto"
     preferred_language: Language = "vi"
     poi_ids: tuple[PoiId, ...] = Field(default=(), max_length=3)
-    intent: Literal["auto", "knowledge", "trip"] = "auto"
+    intent: Literal["auto", "knowledge"] = "auto"
     client_turn_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{8,64}$")] | None = None
     mode: NarrationMode = "short"
 
@@ -51,7 +51,9 @@ class CitationResponse(BaseModel):
     section: str
     source_url: HttpUrl | None
     quote: str
-    source_type: Literal["knowledge", "trip_context"] = "knowledge"
+    source_type: Annotated[str, StringConstraints(pattern=r"^knowledge$")] = Field(
+        default="knowledge", json_schema_extra={"enum": ["knowledge"]}
+    )
 
 
 class NarrationProgress(BaseModel):
@@ -71,7 +73,6 @@ class NarrationResponse(BaseModel):
     poi_ids: tuple[PoiId, ...] = ()
     clarification_options: tuple[NarrationPoiOption, ...] = ()
     suggested_destination_id: DestinationId | None = None
-    suggested_action: Literal["edit_itinerary"] | None = None
 
 
 class NarrationRunResponse(BaseModel):

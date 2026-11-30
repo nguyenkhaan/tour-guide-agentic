@@ -197,7 +197,6 @@ class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
                     evidence_ids=["made:up", "trip:itinerary"],
                     actions=[
                         {"type": "open_slot", "slot_id": "x"},
-                        {"type": "open_place_qa", "poi_id": "nha-trang:poi:001"},
                         {"type": "open_itinerary_day", "day_number": 2},
                     ],
                 )
@@ -213,40 +212,26 @@ class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
             [{"type": "open_itinerary_day", "day_number": 2}],
         )
 
-    async def test_knowledge_hit_cited_by_the_id_the_model_sees(self) -> None:
-        tools = _ToolBox(
-            {
-                "retrieve_knowledge": {
-                    "hits": [
-                        {
-                            "chunk_id": "c-1",
-                            "section": "Lịch sử",
-                            "text": "Ga xây năm 1932.",
-                            "source_url": "https://example.org/ga",
-                        }
-                    ]
-                }
-            }
-        )
-        model = ScriptedModel(
-            [
-                _call("retrieve_knowledge", {"query": "ga"}),
-                _answer("Ga xây năm 1932.", evidence_ids=["knowledge:c-1"]),
-            ]
-        )
+    async def test_retrieval_is_rejected_even_when_a_tool_is_injected(self) -> None:
+        tools = _ToolBox()
+        denied = {
+            "parsed": {"action": "call_tool", "tool": "retrieve_knowledge", "args_json": "{}"},
+            "parsing_error": None,
+        }
+        model = ScriptedModel([denied, _answer()])
         graph = TripCompanionGraph(
-            FakeRuntime(model),  # type: ignore[arg-type]
-            {"retrieve_knowledge": tools.tool("retrieve_knowledge")},  # type: ignore[dict-item]
+            FakeRuntime(model),
+            {"retrieve_knowledge": tools.tool("retrieve_knowledge")},
             FixedCounter(10),
             budget(1000),
-        )
-
+        )  # type: ignore[arg-type, dict-item]
         output = await graph.run(_input(), StageLog())
-
-        shown = json.loads(model.calls[1][-1].content)["tool_results"][0]
-        self.assertEqual(shown["result"]["hits"][0]["evidence_id"], "knowledge:c-1")
-        self.assertEqual([c.evidence_id for c in output.citations], ["knowledge:c-1"])
-        self.assertEqual(output.citations[0].source_type, "knowledge")
+        self.assertEqual(output.status, "completed")
+        self.assertEqual(tools.calls, [])
+        self.assertNotIn(
+            "retrieve_knowledge", json.loads(model.calls[0][-1].content)["available_tools"]
+        )
+        self.assertEqual(len(model.calls), 2)
 
     async def test_trip_evidence_ids_are_offered_to_the_model(self) -> None:
         model = ScriptedModel([_answer(evidence_ids=["trip:itinerary"])])
@@ -358,21 +343,19 @@ class TripCompanionGraphReviewFixTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tool_events[0]["metadata"]["tool"], "get_poi")
         self.assertEqual(tool_events[0]["status"], "success")
 
-    async def test_drops_place_action_for_unknown_poi(self) -> None:
-        model = ScriptedModel(
-            [
-                _answer(
-                    actions=[
-                        {"type": "open_place_qa", "poi_id": "da-lat:poi:made-up"},
-                        {"type": "open_place_qa", "poi_id": "da-lat:poi:002"},
-                    ]
-                )
-            ]
-        )
-
+    async def test_cross_navigation_action_is_rejected(self) -> None:
+        denied = {
+            "parsed": {
+                "action": "answer",
+                "answer": "Open place QA",
+                "actions": [{"type": "open_place_qa", "poi_id": "da-lat:poi:002"}],
+            },
+            "parsing_error": None,
+        }
+        model = ScriptedModel([denied, _answer()])
         output = await _graph(model, _ToolBox()).run(_input(), StageLog())
-
-        self.assertEqual([a.poi_id for a in output.actions], ["da-lat:poi:002"])  # type: ignore[union-attr]
+        self.assertEqual(output.actions, ())
+        self.assertEqual(len(model.calls), 2)
 
 
 if __name__ == "__main__":

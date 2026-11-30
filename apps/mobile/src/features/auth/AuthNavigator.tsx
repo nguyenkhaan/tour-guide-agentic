@@ -5,10 +5,12 @@ import { StatusBar } from "expo-status-bar";
 import { theme } from "../../theme/theme";
 import { LoginScreen } from "./screens/LoginScreen";
 import { RegisterScreen } from "./screens/RegisterScreen";
+import { PasswordResetScreen } from "./screens/PasswordResetScreen";
 
 export type AuthStackParamList = {
-  Login: undefined;
+  Login: { passwordResetSuccess?: boolean } | undefined;
   Register: undefined;
+  PasswordReset: undefined;
 };
 
 export type LoginScreenProps = NativeStackScreenProps<AuthStackParamList, "Login">;
@@ -23,6 +25,7 @@ export function AuthNavigator() {
       <Stack.Navigator initialRouteName="Login" screenOptions={{ headerShown: false }}>
         <Stack.Screen component={LoginScreen} name="Login" />
         <Stack.Screen component={RegisterScreen} name="Register" />
+        <Stack.Screen component={PasswordResetScreen} name="PasswordReset" />
       </Stack.Navigator>
     </NavigationContainer>
   );

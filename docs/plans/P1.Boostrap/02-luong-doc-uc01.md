@@ -73,7 +73,7 @@ riêng; không dùng chúng làm điều kiện hoàn thành issue #18.
 - [X] Cho người dùng sửa và xác nhận profile trước khi chuyển sang lập lịch.
 - [X] Hiển thị thông báo rõ khi địa điểm chưa được hỗ trợ/tạm tắt hoặc dữ liệu vượt giới hạn.
 - [X] Thêm trạng thái loading, lỗi mạng, retry và empty state.
-- [ ] Thêm test component cho các trạng thái `plan`, `ask_user`, `unsupported` và error.
+- [X] Thêm test component cho các trạng thái `plan`, `ask_user`, `unsupported` và error. Bằng chứng: `apps/mobile/tests/TripIntake.test.tsx`.
 - [X] Dùng generated `TripProfile` type từ OpenAPI, không định nghĩa type trùng trong feature.
 - [ ] Chạy đủ dữ kiện, thiếu dữ kiện, unsupported, `401`, timeout và conflict qua endpoint UC-01 trên môi trường local/shared dev.
 - [X] Giữ state người dùng đang nhập khi request retry hoặc backend tạm lỗi.
@@ -121,7 +121,7 @@ chạy và kết quả integration test trên schema cô lập. Context của ha
 
 ## PS1.2.8 — QA: eval và kiểm thử end-to-end
 
-- [ ] Chạy ít nhất 10 case P1 bằng eval runner và lưu kết quả có cấu trúc.
+- [ ] Chạy ít nhất 10 case P1 bằng eval runner và lưu kết quả có cấu trúc. Foundation gate xác nhận 15/15 fixture chạy pass (`docs/reports/PS1.3.7-foundation-gate.md`, `apps/backend/tests/test_ps1_3_7_foundation_gate.py`); chưa thấy artifact lưu output JSON theo từng case.
 - [ ] Đo schema validity, độ chính xác constraint và phát hiện mâu thuẫn; độ chính xác trích ràng buộc cứng phải đạt ít nhất 90% trên bộ 15 fixture.
 - [ ] Xác nhận 100% output cuối hợp schema.
 - [ ] Xác nhận 100% case mâu thuẫn đi nhánh hỏi lại.

@@ -29,6 +29,7 @@ from src.models.memory_items import MemoryItemModel
 from src.models.messages import MessageModel
 from src.models.operator_proposals import OperatorProposalModel
 from src.models.place_reviews import PlaceReviewModel
+from src.models.password_reset_challenges import PasswordResetChallengeModel
 from src.models.poi_images import PoiImageModel
 from src.models.review_moderation_logs import ReviewModerationLogModel
 from src.models.review_reports import ReviewReportModel
@@ -60,6 +61,7 @@ __all__ = [
     "OperatorProposalModel",
     "OperatorProposalStatus",
     "PlaceReviewModel",
+    "PasswordResetChallengeModel",
     "PlaceReviewStatus",
     "PoiImageModel",
     "PoiImageStatus",

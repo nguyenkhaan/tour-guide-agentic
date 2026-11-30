@@ -4,11 +4,13 @@
 
 ## 1. Mục tiêu
 
+Khôi phục tài khoản theo D-28: người dùng yêu cầu OTP qua email đã đăng ký, xác minh mã, đặt mật khẩu mới rồi quay lại đăng nhập. FastAPI gửi qua Mailpit trong development và SMTP có TLS ở production; triển khai migration 0011 lên database chung cần review nhóm.
+
 Người dùng là du khách Việt hoặc Anh đi một địa điểm được hệ thống hỗ trợ, theo nhóm 1–6 người trong 1–5 ngày. Lần triển khai đầu hỗ trợ Đà Lạt (`da-lat`) và Nha Trang (`nha-trang`). Họ có thể chọn địa điểm, mô tả nhu cầu bằng lời tự nhiên, xem lịch trình theo ngày và trên bản đồ, hỏi thuyết minh có trích dẫn, xử lý sự cố và quản lý sở thích đã lưu. Mọi thông tin chưa có nguồn được ghi rõ là chưa xác minh; agent không tự quyết định chi tiền hay lộ dữ liệu vị trí.
 
 Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng dụng, có contract rõ, trace theo lần chạy, eval có đáp án và báo cáo so sánh hai lần chạy. Booking giả lập là năng lực dùng chung, không là UC-05 độc lập.
 
-UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, POI, bản đồ hoặc lịch trình. Người dùng gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh; có chọn thủ công, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Câu trả lời có nguồn đã kiểm; làm rõ khi mơ hồ; phân biệt thiếu bằng chứng với lỗi provider/generation. Ngữ cảnh lịch trình chỉ đọc, không tự sửa lịch/đặt chỗ. Hợp đồng và giới hạn tại [thiết kế RAG](../design/rag.md).
+UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, POI, bản đồ hoặc lịch trình. Người dùng gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh; có chọn thủ công, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Câu trả lời có nguồn đã kiểm; làm rõ khi mơ hồ; phân biệt thiếu bằng chứng với lỗi provider/generation. Hỏi đáp có nguồn chỉ xử lý kiến thức địa điểm; companion xử lý lịch trình/thời tiết/đường đi. Không truy xuất nguồn hoặc chuyển chức năng chéo giữa hai bên. Hợp đồng và giới hạn tại [thiết kế RAG](../design/rag.md).
 
 ## 2. Phạm vi và ranh giới
 

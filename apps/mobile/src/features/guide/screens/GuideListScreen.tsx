@@ -72,8 +72,12 @@ export function GuideListScreen({ navigation }: Props) {
 
       if (entries.length) {
         entries.forEach((entry) => rememberGuidePoi(entry.destination_id, entry.doc_id, entry.poi_id));
-        setItems(entries.map((entry) => cardFromGuideEntry(entry, entry.poi_id ? byPoi.get(entry.poi_id) ?? null : null)));
-        setPartial(guideFailures.length > 0);
+        const covered = new Set(entries.map((entry) => entry.poi_id));
+        setItems([
+          ...entries.map((entry) => cardFromGuideEntry(entry, entry.poi_id ? byPoi.get(entry.poi_id) ?? null : null)),
+          ...catalog.filter((poi) => !covered.has(poi.poi_id)).map((poi) => cardFromCatalogPoi(poi, language))
+        ]);
+        setPartial(guideFailures.length > 0 || catalogFailures.length > 0);
         setState("ready");
         return;
       }
@@ -127,7 +131,7 @@ export function GuideListScreen({ navigation }: Props) {
 
         {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
         {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label="Nội dung chi tiết chưa tải được" variant="info" /> : null}
-        {partial ? <StatusRow consequence="Phần còn lại vẫn hiển thị" label="Một điểm đến chưa tải được" /> : null}
+        {partial ? <><StatusRow consequence="Phần còn lại vẫn hiển thị" label="Một phần nội dung chưa tải được" /><AppButton label="Tải lại nội dung" onPress={retry} variant="outline" /></> : null}
         {state === "loading" ? <ScreenLoader label="Đang tải cẩm nang…" /> : null}
         {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải cẩm nang lúc này."} onRetry={retry} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Cẩm nang chưa khả dụng"} /> : null}
 

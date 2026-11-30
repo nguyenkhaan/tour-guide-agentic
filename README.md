@@ -66,6 +66,12 @@ Nếu POI/tuyến đã hiện nhưng nền OSM trống: kiểm tra DNS của `ti
 | `STORAGE_REGION` | Khi dùng media | *(trống)* | Region của bucket. |
 | `STORAGE_PUBLIC_URL_PREFIX` | Không bắt buộc | *(trống)* | Tiền tố URL công khai/LAN cho presigned URL để thiết bị mobile tải được media. |
 
+#### Khôi phục mật khẩu (D-28)
+
+Development mặc định gửi OTP qua Mailpit ở `127.0.0.1:1025` (SMTP không TLS); giao diện xem email test ở `http://localhost:8025`. Nếu backend chạy trong container, đặt `SMTP_HOST` thành tên dịch vụ Mailpit trong cùng mạng Docker. Production cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls` hoặc `ssl`), `SMTP_FROM`, và cặp `SMTP_USERNAME` / `SMTP_PASSWORD` khi nhà cung cấp yêu cầu xác thực. Không đưa thông tin xác thực vào Git.
+
+Migration `0011_password_reset` cần được nhóm review và áp dụng trước khi chạy backend mới trên database chung.
+
 ### 2.2. Mobile (`apps/mobile/.env`)
 
 Tạo file `.env` cho ứng dụng di động từ mẫu `.env.example`:

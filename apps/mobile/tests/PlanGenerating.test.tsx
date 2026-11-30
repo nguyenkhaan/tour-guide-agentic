@@ -47,7 +47,7 @@ function renderWithTripOnly(api: TripApi, params?: RootStackParamList["PlanGener
   function Flow() {
     const { rememberTripOnlyMemory } = useAuth();
     const [planning, setPlanning] = React.useState(false);
-    return planning ? <PlanGeneratingScreen navigation={navigation as never} route={{ key: "plan", name: "PlanGenerating", params }} /> : <>
+    return planning ? <PlanGeneratingScreen navigation={navigation as never} route={{ key: "plan", name: "PlanGenerating", params }} pollIntervalMs={10} /> : <>
       <AppButton label="Nhận mã tạm" onPress={() => {
         rememberTripOnlyMemory({ constraint_id: "temp-this", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
         rememberTripOnlyMemory({ constraint_id: "temp-other", trip_id: "other-trip", destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
@@ -86,6 +86,30 @@ describe("PlanGeneratingScreen", () => {
       fireEvent.press(screen.getByRole("button", { name: "Tiếp tục không dùng lưu ý tạm" }));
       await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
       expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("resumes the existing run when the temporary receipt expires during a polling outage", async () => {
+    const create = jest.fn();
+    const startItineraryRun = jest.fn().mockResolvedValue({ run_id: "run-1", status: "running" });
+    const getItineraryRunStatus = jest.fn().mockRejectedValue(new ApiClientError("unavailable", "offline"));
+    const { navigation, expiry } = renderWithTripOnly({
+      ...tripApi(create), startItineraryRun, getItineraryRunStatus
+    });
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+    const retry = await screen.findByRole("button", { name: "Thử lại" });
+    expect(startItineraryRun).toHaveBeenCalledWith(trip.trip_id, trip.version, ["temp-this"]);
+    const now = jest.spyOn(Date, "now").mockReturnValue(expiry + 1);
+    try {
+      getItineraryRunStatus.mockResolvedValueOnce({ run_id: "run-1", status: "completed", result: itinerary });
+      fireEvent.press(retry);
+
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: trip.trip_id }));
+      expect(getItineraryRunStatus).toHaveBeenLastCalledWith(trip.trip_id, "run-1");
+      expect(startItineraryRun).toHaveBeenCalledTimes(1);
+      expect(create).not.toHaveBeenCalled();
     } finally {
       now.mockRestore();
     }

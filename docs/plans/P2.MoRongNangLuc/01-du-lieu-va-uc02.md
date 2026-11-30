@@ -87,16 +87,16 @@ Kiểm chứng PS2.1.2: unit tests offline, Ruff format/lint, mypy, secret scan.
 
 ## PS2.1.5 — Frontend: tích hợp lịch trình và bản đồ với API thật
 
-- [ ] Tạo màn hình lịch trình theo ngày và slot.
-- [ ] Hiển thị nguồn, thời điểm kiểm, chi phí, thời gian di chuyển và nhãn chưa xác minh.
-- [ ] Hiển thị tổng chi đã biết và trạng thái dự toán chưa đầy đủ khi có giá `null`.
-- [ ] Hiển thị violation còn lại theo slot bằng ngôn ngữ dễ hiểu.
-- [ ] Hiển thị POI, thứ tự ngày và tuyến trên bản đồ; thêm attribution đúng cho OpenStreetMap/openrouteservice.
-- [ ] Khi routing/weather lỗi, nêu dữ liệu nào chưa xác minh và hành động tiếp theo.
-- [ ] Thêm test UI cho lịch hợp lệ, lịch còn violation, dữ liệu null và lỗi tool.
+- [X] Tạo màn hình lịch trình theo ngày và slot. Bằng chứng: `apps/mobile/src/features/trip/screens/ItineraryResultScreen.tsx`; component coverage tại `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
+- [X] Hiển thị nguồn, thời điểm kiểm, chi phí, thời gian di chuyển và nhãn chưa xác minh. Bằng chứng: `TimelineSlotCard.tsx`, `TransitPill.tsx`, `CostSummaryCard.tsx`; component coverage tại `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
+- [X] Hiển thị tổng chi đã biết và trạng thái dự toán chưa đầy đủ khi có giá `null`. Bằng chứng: `CostSummaryCard` trong `ItineraryResultScreen.tsx`; kiểm thử tại `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
+- [X] Hiển thị violation còn lại theo slot bằng ngôn ngữ dễ hiểu. Bằng chứng: `ViolationBanner` và `TimelineSlotCard` trong `ItineraryResultScreen.tsx`; kiểm thử tại `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
+- [X] Hiển thị POI, thứ tự ngày và tuyến trên bản đồ; thêm attribution đúng cho OpenStreetMap/openrouteservice. Bằng chứng: `apps/mobile/src/features/trip/components/osmMapHtmlBuilder.ts` hiển thị attribution trong Leaflet map; `apps/mobile/tests/TripMapView.test.tsx` và `apps/mobile/tests/MapLeafletRouting.test.tsx` kiểm tra attribution OSM/ORS. Attribution nằm trong map WebView, không phải text bên ngoài map.
+- [X] Khi routing/weather lỗi, nêu dữ liệu nào chưa xác minh và hành động tiếp theo. Bằng chứng: `WeatherAndToolBanner` trong `ItineraryResultScreen.tsx`; kiểm thử `weather_unavailable` và `route_unknown` tại `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
+- [X] Thêm test UI cho lịch hợp lệ, lịch còn violation, dữ liệu null và lỗi tool. Bằng chứng: các scenario `valid`, `violations`, `null_prices`, `route_unknown`, `weather_unavailable`, `max_rounds_exhausted` trong `apps/mobile/tests/ItineraryResultScreen.test.tsx`.
 - [ ] Chạy success, còn violation, giá `null`, route unknown, weather unavailable và planner hết bốn vòng qua planner API với fixture dữ liệu kiểm soát.
 - [ ] Dùng generated type cho `Itinerary`, `Slot`, `Violation` và progress event.
-- [ ] Không để component bản đồ phụ thuộc trực tiếp vào response provider; chỉ nhận view model đã chuẩn hóa.
+- [X] Không để component bản đồ phụ thuộc trực tiếp vào response provider; chỉ nhận view model đã chuẩn hóa. Bằng chứng: `TripMapView` nhận `MapViewModel` từ `buildMapViewModel`, không nhận response provider (`apps/mobile/src/features/trip/screens/ItineraryResultScreen.tsx`, `apps/mobile/src/features/trip/models/mapViewModel.ts`).
 
 ## PS2.1.6 — API Integration: nối planner thật với mobile
 

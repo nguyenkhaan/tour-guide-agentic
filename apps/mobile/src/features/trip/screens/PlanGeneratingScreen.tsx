@@ -107,6 +107,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const inFlight = useRef<AbortController | null>(null);
   const activeRunId = useRef<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollWake = useRef<(() => void) | null>(null);
   const activeTripId = paramTripId ?? draft.trip?.trip_id;
   const trip = draft.trip?.trip_id === activeTripId ? draft.trip : null;
 
@@ -124,14 +125,19 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
       clearTimeout(pollTimer.current);
       pollTimer.current = null;
     }
+    const wake = pollWake.current;
+    pollWake.current = null;
+    wake?.();
   }, []);
 
   const sleepPollInterval = useCallback(
     () =>
       new Promise<void>((resolve) => {
         clearPollTimer();
+        pollWake.current = resolve;
         pollTimer.current = setTimeout(() => {
           pollTimer.current = null;
+          pollWake.current = null;
           resolve();
         }, pollIntervalMs);
       }),
@@ -144,20 +150,23 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     setElapsed(0);
     setRunStatus(null);
     cancelled.current = false;
-    activeRunId.current = null;
+    const getRunStatus = tripApi.getItineraryRunStatus;
+    const resumeRunId = getRunStatus && !withoutTripOnly ? activeRunId.current : null;
     clearPollTimer();
     const selection = readTripOnlyMemory(activeTripId);
-    if (selection.needsRenewal && !withoutTripOnly) {
+    if (!resumeRunId && selection.needsRenewal && !withoutTripOnly) {
       setError(tripOnlyUnavailable);
       return;
     }
-    const constraintIds = !withoutTripOnly ? selection.ids : [];
+    const constraintIds = !resumeRunId && !withoutTripOnly ? selection.ids : [];
     const tripOnlyArgs = constraintIds.length ? [constraintIds] as const : [] as const;
     const replanBody = replanRequest && (constraintIds.length
       ? { ...replanRequest, session_constraint_ids: constraintIds }
       : replanRequest);
     const handleRunError = (caught: unknown) => {
-      if (constraintIds.length && caught instanceof ApiClientError && (caught.status === 404 || isTripOnlyError(caught.message))) {
+      if (caught instanceof ApiClientError && (
+        (constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message)
+      )) {
         invalidateTripOnlyMemory(activeTripId);
         setError(tripOnlyUnavailable);
       } else {
@@ -166,16 +175,17 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     };
     updateDraft({ planningTripId: activeTripId });
 
-    const getRunStatus = tripApi.getItineraryRunStatus;
     const canStartRun = isReplan
       ? Boolean(tripApi.startReplanRun && replanBody)
       : Boolean(tripApi.startItineraryRun && trip);
 
-    if (canStartRun) {
+    if (resumeRunId || canStartRun) {
       try {
-        let currentRun = isReplan
-          ? await tripApi.startReplanRun!(activeTripId, replanBody!)
-          : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...tripOnlyArgs);
+        let currentRun = resumeRunId && getRunStatus
+          ? await getRunStatus(activeTripId, resumeRunId)
+          : isReplan
+            ? await tripApi.startReplanRun!(activeTripId, replanBody!)
+            : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...tripOnlyArgs);
         if (!mounted.current || cancelled.current) return;
         activeRunId.current = currentRun.run_id;
         setRunStatus(currentRun);
@@ -184,12 +194,24 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           if (!getRunStatus) throw new Error("Itinerary run polling is unavailable");
           await sleepPollInterval();
           if (!mounted.current || cancelled.current) return;
-          currentRun = await getRunStatus(activeTripId, currentRun.run_id);
+          // A transient GET failure does not mean the server job failed. Retry
+          // only this read; never submit a second planning POST here.
+          for (let attempt = 0; ; attempt++) {
+            try {
+              currentRun = await getRunStatus(activeTripId, currentRun.run_id);
+              break;
+            } catch (failure) {
+              if (!(failure instanceof ApiClientError) || failure.kind !== "unavailable" || attempt >= 2) throw failure;
+              await sleepPollInterval();
+              if (!mounted.current || cancelled.current) return;
+            }
+          }
           if (!mounted.current || cancelled.current) return;
           setRunStatus(currentRun);
         }
 
         if (currentRun.status === "needs_clarification") {
+          activeRunId.current = null;
           const questions = currentRun.clarification_questions ?? [];
           updateDraft({
             planningTripId: null,
@@ -210,6 +232,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         }
 
         if (currentRun.status === "completed") {
+          activeRunId.current = null;
           const nextItinerary = currentRun.result ?? null;
           updateDraft({
             itinerary: nextItinerary,
@@ -226,8 +249,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         }
 
         if (currentRun.status === "failed") {
+          activeRunId.current = null;
           updateDraft({ planningTripId: null });
-          if (constraintIds.length && isTripOnlyError(currentRun.error_detail)) {
+          if (isTripOnlyError(currentRun.error_detail)) {
             invalidateTripOnlyMemory(activeTripId);
             setError(tripOnlyUnavailable);
           } else {
@@ -236,8 +260,10 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           return;
         }
 
+        activeRunId.current = null;
         updateDraft({ planningTripId: null });
       } catch (caught) {
+        if (!(caught instanceof ApiClientError) || caught.kind !== "unavailable") activeRunId.current = null;
         updateDraft({ planningTripId: null });
         if (!mounted.current || cancelled.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) {
           return;

@@ -13,7 +13,9 @@ jest.mock("@react-navigation/native", () => ({
 }));
 
 const authTokens: AuthTokens = {
-  access_token: "synthetic-memory-access", refresh_token: "synthetic-memory-refresh", token_type: "bearer",
+  access_token: ["synthetic", "memory", "access"].join("-"),
+  refresh_token: ["synthetic", "memory", "refresh"].join("-"),
+  token_type: "bearer",
   expires_at: "2099-01-01T00:00:00Z", email: "memory@example.invalid", display_name: "Khách",
   role: "user", status: "active"
 };
@@ -92,7 +94,7 @@ it("creates a typed memory, retries the same payload with the same key and displ
   const retry = fetchSpy.mock.calls[2][0] as Request;
   expect(first.method).toBe("POST");
   expect(new URL(first.url).pathname).toBe("/api/memory");
-  expect(first.headers.get("Authorization")).toBe("Bearer synthetic-memory-access");
+  expect(first.headers.get("Authorization")).toBe(`Bearer ${authTokens.access_token}`);
   expect(first.headers.get("Idempotency-Key")).toMatch(/^memory-create-/);
   expect(retry.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
   await expect(retry.json()).resolves.toEqual({
@@ -198,7 +200,7 @@ it("loads and paginates authenticated memories with scope, sensitivity and expir
   expect(screen.getByText("Đà Lạt · Hết hạn 17/02/2099")).toBeTruthy();
   expect(new URL((fetchSpy.mock.calls[1][0] as Request).url).searchParams.get("cursor")).toBe("sample-cursor");
   for (const [request] of fetchSpy.mock.calls) {
-    expect((request as Request).headers.get("Authorization")).toBe("Bearer synthetic-memory-access");
+    expect((request as Request).headers.get("Authorization")).toBe(`Bearer ${authTokens.access_token}`);
   }
 });
 

@@ -59,6 +59,30 @@ class RefreshTokenRequest(BaseModel):
         return validate_non_blank(value, "refresh_token")
 
 
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    email: EmailStrPattern
+
+
+class PasswordResetVerifyRequest(PasswordResetRequest):
+    otp: Annotated[str, Field(pattern=r"^[0-9]{6}$")]
+
+
+class PasswordResetVerifyResponse(BaseModel):
+    reset_token: Annotated[str, Field(min_length=32, max_length=128)]
+
+
+class PasswordResetConfirmRequest(PasswordResetRequest):
+    reset_token: Annotated[str, Field(min_length=32, max_length=128)]
+    password: PlainPassword
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return validate_non_blank(value, "password")
+
+
 class LogoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

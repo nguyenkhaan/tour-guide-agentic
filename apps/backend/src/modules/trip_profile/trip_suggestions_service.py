@@ -190,7 +190,10 @@ class TripSuggestionsService:
                     else:
                         try:
                             runtime = create_agent_runtime(
-                                context=context, session=self.db, trace_sink=buffer
+                                context=context,
+                                session=self.db,
+                                trace_sink=buffer,
+                                purpose="planning",
                             )
                         except ValueError:
                             raise ToolError("unavailable", "suggestions") from None

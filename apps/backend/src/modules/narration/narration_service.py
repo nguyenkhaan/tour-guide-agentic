@@ -1,11 +1,9 @@
 import asyncio
 import hashlib
-import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from time import monotonic, perf_counter
 from uuid import UUID, uuid4
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -13,13 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.tools.get_trip_context.tool import GetTripContextTool
 from src.agentic.tools.retrieve_knowledge.tool import public_query
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.narration.graph import ProgressSink, TripEvidence
+from src.agentic.workflows.narration.graph import ProgressSink
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -267,44 +264,7 @@ class NarrationService:
             )
         except ValueError:
             raise HTTPException(422, "Invalid narration scope") from None
-        trip_evidence: TripEvidence | None = None
         trip_id = session.trip_id if session else None
-        if resolution.use_trip and trip_id is not None:
-            try:
-                snapshot = await GetTripContextTool(self._db)(
-                    AuthenticatedRunContext(
-                        user_id=subject, trip_id=trip_id, destination_id=body.destination_id
-                    )
-                )
-            except ToolError:
-                raise HTTPException(409, "Saved trip context is unavailable") from None
-            # Send only structured schedule facts, not notes, health data, names or preferences.
-            schedule = (
-                snapshot.itinerary.model_dump(mode="json", exclude={"trip_id"})
-                if snapshot.itinerary
-                else None
-            )
-            if schedule:
-                for day in schedule["days"]:
-                    for slot in day["slots"]:
-                        slot.pop("note", None)
-                        slot.pop("cost_source", None)
-            trip_evidence = TripEvidence(
-                text=json.dumps(
-                    {
-                        "destination_id": body.destination_id,
-                        "today": datetime.now(
-                            ZoneInfo(destinations.get(body.destination_id).timezone)
-                        )
-                        .date()
-                        .isoformat(),
-                        "saved_itinerary": schedule,
-                        "confirmation": snapshot.itinerary_confirmation,
-                        "completed_slot_ids": snapshot.completed_slot_ids,
-                    },
-                    ensure_ascii=False,
-                )
-            )
         await self._db.rollback()
 
         context = AuthenticatedRunContext(
@@ -319,18 +279,6 @@ class NarrationService:
             events.append(event)
 
         clarification = resolution.clarification
-        if resolution.use_trip and trip_id is None:
-            clarification = (
-                "Hãy mở trợ lý từ một chuyến đi để hỏi về lịch trình của bạn."
-                if resolution.language == "vi"
-                else "Open the assistant from a trip to ask about your itinerary."
-            )
-        if resolution.edit_trip:
-            clarification = (
-                "Để thay đổi lịch trình hoặc đặt chỗ, hãy dùng thao tác riêng và kiểm tra trước khi xác nhận."
-                if resolution.language == "vi"
-                else "Use the dedicated itinerary or booking action and review it before confirming."
-            )
         if clarification:
             return NarrationResponse(
                 run_id=context.run_id,
@@ -345,9 +293,6 @@ class NarrationService:
                 poi_ids=resolution.poi_ids,
                 clarification_options=resolution.options,
                 suggested_destination_id=resolution.suggested_destination,
-                suggested_action="edit_itinerary"
-                if resolution.edit_trip and trip_id is not None
-                else None,
             )
 
         try:
@@ -362,8 +307,6 @@ class NarrationService:
                     resolution.language,
                     body.mode,
                     poi_ids=resolution.poi_ids,
-                    trip_evidence=trip_evidence,
-                    knowledge_enabled=not (resolution.use_trip and not resolution.poi_ids),
                     on_progress=on_progress,
                 )
         except NarrationConfigurationError:
@@ -402,7 +345,7 @@ class NarrationService:
                         {
                             "poi_ids": list(resolution.poi_ids),
                             "resolved_question": resolution.question,
-                            "intent": "trip" if resolution.use_trip else "knowledge",
+                            "intent": "knowledge",
                         },
                     )
             sink = DatabaseTraceSink(self._db, subject)
@@ -437,6 +380,7 @@ class NarrationService:
             NarrationTurn(row.content, row.metadata_json or {})
             for row in rows.scalars().all()
             if not (row.metadata_json or {}).get("memory_only")
+            and (row.metadata_json or {}).get("intent") != "trip"
         )
 
     async def _session(

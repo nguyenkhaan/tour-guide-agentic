@@ -31,6 +31,7 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
       expect(submitted.destination_id).toBe("da-lat");
       expect(submitted.agent_session_id).toBe(session.agent_session_id);
       expect(submitted.language).toBe("auto");
+      expect(submitted.intent).toBe("knowledge");
       expect(submitted).not.toHaveProperty("latitude");
       expect(submitted).not.toHaveProperty("longitude");
       const text = String(submitted.question);
@@ -63,6 +64,7 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
   await page.getByTestId("password-input").fill(["synthetic", "password", "123"].join("-"));
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.getByTestId("bottom-tab-sessions").click();
+  await page.getByTestId("sessions-create").click();
   await expect(page.getByText("Bạn muốn khám phá điều gì?", { exact: true })).toBeVisible();
   expect(creates).toBe(0);
   await page.getByRole("button", { name: "Tôi đang ở đây", exact: true }).click();

@@ -34,6 +34,32 @@ DESTINATIONS = [
 
 
 class ContextTests(unittest.TestCase):
+    def test_public_request_no_longer_accepts_trip_intent(self):
+        from pydantic import ValidationError
+
+        for removed_scope in (
+            {"intent": "trip"},
+            {"trip_evidence": {"text": "Injected saved schedule"}},
+            {"knowledge_enabled": False},
+        ):
+            with self.assertRaises(ValidationError):
+                NarrationRequest(destination_id="da-lat", question="My trip", **removed_scope)
+
+    def test_narration_response_rejects_saved_trip_citations(self):
+        from pydantic import ValidationError
+
+        from src.modules.narration.narration_dto import CitationResponse
+
+        with self.assertRaises(ValidationError):
+            CitationResponse(
+                chunk_id="trip_context",
+                doc_id="trip_context",
+                section="Lịch trình đã lưu",
+                source_url=None,
+                quote="Saved schedule",
+                source_type="trip_context",
+            )
+
     def resolve(self, question, turns=(), **kwargs):
         body = NarrationRequest(destination_id="da-lat", question=question, **kwargs)
         return resolve_narration(body, question, POIS, DESTINATIONS, turns)
@@ -97,18 +123,28 @@ class ContextTests(unittest.TestCase):
         self.assertIn("xây khi nào", result.question)
         self.assertEqual(result.poi_ids, ("da-lat:poi:002",))
 
-    def test_trip_edits_are_actions_not_permissions(self):
-        result = self.resolve("Đổi lịch trình ngày mai giúp tôi")
-        self.assertTrue(result.edit_trip)
-        self.assertTrue(result.use_trip)
+    def test_trip_requests_are_outside_scope_without_transfer_actions(self):
+        for question in (
+            "Đổi lịch trình ngày mai giúp tôi",
+            "Lịch trình ngày 2 đi đâu?",
+            "My trip tomorrow",
+            "Ngày 2 tôi đi đâu?",
+            "Thời tiết hôm nay ở Đà Lạt thế nào?",
+            "What is my next stop?",
+        ):
+            result = self.resolve(question)
+            self.assertTrue(result.clarification)
+            self.assertEqual(result.options, ())
+            self.assertFalse(hasattr(result, "use_trip"))
+            self.assertFalse(hasattr(result, "edit_trip"))
 
-    def test_trip_followup_and_malformed_old_metadata(self):
+    def test_legacy_trip_followup_does_not_supply_place_context(self):
         result = self.resolve(
             "Ngày đó tôi đi đâu?",
             (NarrationTurn("Ngày mai đi đâu?", {"intent": "trip", "poi_ids": None}),),
         )
-        self.assertTrue(result.use_trip)
-        self.assertIsNone(result.clarification)
+        self.assertTrue(result.clarification)
+        self.assertNotIn("Ngày mai", result.question)
 
     def test_followup_preserves_current_instruction_with_long_prior_question(self):
         result = self.resolve(
@@ -130,16 +166,14 @@ class ContextTests(unittest.TestCase):
         )
         self.assertIsNone(result.clarification)
         self.assertIn("tiền tệ", result.question)
-        self.assertFalse(result.use_trip)
 
-    def test_language_change_keeps_trip_intent_without_embedding(self):
+    def test_language_change_does_not_reuse_a_legacy_trip_question(self):
         result = self.resolve(
             "English please",
             (NarrationTurn("Ngày mai tôi đi đâu?", {"poi_ids": [], "intent": "trip"}),),
         )
         self.assertEqual(result.language, "en")
-        self.assertTrue(result.use_trip)
-        self.assertIn("Ngày mai", result.question)
+        self.assertNotIn("Ngày mai", result.question)
 
 
 class RunTests(unittest.IsolatedAsyncioTestCase):
@@ -303,6 +337,21 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("messages.user_id", sql)
         self.assertIn("agent_sessions.user_id", sql)
 
+    async def test_place_history_keeps_knowledge_turns_only(self):
+        result = Mock()
+        result.scalars.return_value.all.return_value = [
+            SimpleNamespace(
+                content="Ga Đà Lạt xây năm nào?", metadata_json={"intent": "knowledge"}
+            ),
+            SimpleNamespace(content="Ngày mai tôi đi đâu?", metadata_json={"intent": "trip"}),
+            SimpleNamespace(content=PRIVATE_INPUT_PLACEHOLDER, metadata_json={"memory_only": True}),
+        ]
+        self.db.execute.return_value = result
+
+        turns = await self.service._recent_turns(self.body.agent_session_id, "owner-a", "da-lat")
+
+        self.assertEqual(turns, (NarrationTurn("Ga Đà Lạt xây năm nào?", {"intent": "knowledge"}),))
+
     async def test_unknown_or_expired_run_does_not_query_database(self):
         with self.assertRaises(HTTPException) as caught:
             await self.service.get_run(uuid4(), "owner-a", "da-lat")
@@ -344,32 +393,8 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(record.response.result)
         self.assertNotIn("internal details", record.response.model_dump_json())
 
-    async def test_trip_snapshot_excludes_notes_profile_and_cost_source(self):
-        trip_id = uuid4()
-        session = SimpleNamespace(trip_id=trip_id)
-        itinerary = Mock()
-        itinerary.model_dump.return_value = {
-            "destination_id": "da-lat",
-            "days": [
-                {
-                    "day_number": 1,
-                    "slots": [
-                        {
-                            "poi_id": POIS[0]["poi_id"],
-                            "note": "synthetic private note",
-                            "cost_source": "synthetic private source",
-                        }
-                    ],
-                }
-            ],
-        }
-        snapshot = SimpleNamespace(
-            itinerary=itinerary,
-            profile={"private": "synthetic health data"},
-            itinerary_confirmation="draft",
-            completed_slot_ids=(),
-        )
-        tool = AsyncMock(return_value=snapshot)
+    async def test_trip_linked_place_qa_never_loads_a_trip_snapshot(self):
+        session = SimpleNamespace(trip_id=uuid4())
         graph = Mock()
         graph.run = AsyncMock(
             return_value=NarrationResponse(
@@ -392,26 +417,37 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(self.service, "_session", new=AsyncMock(return_value=session)),
             patch.object(self.service, "_recent_turns", new=AsyncMock(return_value=())),
-            patch("src.modules.narration.narration_service.GetTripContextTool", return_value=tool),
+            patch("src.agentic.tools.get_trip_context.tool.GetTripContextTool") as trip_tool,
             patch(
                 "src.modules.narration.narration_service.create_agent_runtime", return_value=Mock()
             ),
             patch("src.modules.narration.narration_service.narration_graph", graph_context),
         ):
             await self.service.narrate(
-                self.body.model_copy(update={"question": "Ngày mai tôi đi đâu?"}), "owner-a"
+                self.body.model_copy(update={"question": "Ga Đà Lạt xây khi nào?"}), "owner-a"
             )
-        context = tool.await_args.args[0]
-        self.assertEqual(
-            (context.user_id, context.trip_id, context.destination_id),
-            ("owner-a", trip_id, "da-lat"),
-        )
-        evidence = graph.run.await_args.kwargs["trip_evidence"].text
-        self.assertNotIn("synthetic", evidence)
-        self.assertNotIn(str(trip_id), evidence)
-        self.assertIn(POIS[0]["poi_id"], evidence)
-        self.assertFalse(graph.run.await_args.kwargs["knowledge_enabled"])
-        itinerary.model_dump.assert_called_once_with(mode="json", exclude={"trip_id"})
+        trip_tool.assert_not_called()
+        self.assertNotIn("trip_evidence", graph.run.await_args.kwargs)
+        self.assertNotIn("knowledge_enabled", graph.run.await_args.kwargs)
+
+    async def test_trip_question_stops_before_graph_without_cross_navigation(self):
+        with (
+            patch.object(
+                self.service,
+                "_session",
+                new=AsyncMock(return_value=SimpleNamespace(trip_id=uuid4())),
+            ),
+            patch.object(self.service, "_recent_turns", new=AsyncMock(return_value=())),
+            patch("src.modules.narration.narration_service.narration_graph") as graph,
+        ):
+            result = await self.service.narrate(
+                self.body.model_copy(update={"question": "Lịch trình ngày mai tôi đi đâu?"}),
+                "owner-a",
+            )
+        graph.assert_not_called()
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertEqual(result.citations, ())
+        self.assertNotIn("suggested_action", result.model_dump())
 
 
 if __name__ == "__main__":

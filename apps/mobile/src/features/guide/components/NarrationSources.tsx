@@ -11,7 +11,7 @@ export function narrationCitations(value: unknown): Citation[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is Citation => Boolean(item && typeof item === "object" &&
     typeof item.chunk_id === "string" && typeof item.doc_id === "string" && typeof item.section === "string" &&
-    typeof item.quote === "string" && (typeof item.source_url === "string" || (item.source_url === null && item.source_type === "trip_context"))));
+    typeof item.quote === "string" && (typeof item.source_url === "string" && item.source_type !== "trip_context" && item.doc_id !== "trip_context")));
 }
 
 export function NarrationSourceButton({ citations }: { citations: Citation[] }) {
@@ -36,7 +36,7 @@ export function NarrationSources({ citations }: { citations: Citation[] }) {
       return <View key={`${citation.chunk_id}-${index}`} style={styles.source}>
         <Pressable accessibilityRole="link" accessibilityLabel={`Mở nguồn ${index + 1}: ${citation.section}`} disabled={!safe} onPress={() => { if (!citation.source_url || !safe) return; setFailed(false); void Linking.openURL(citation.source_url).catch(() => setFailed(true)); }}>
           <Text style={styles.link}>[{index + 1}] {citation.section} · {citation.doc_id}</Text>
-          <Text selectable style={styles.caption}>{citation.source_type === "trip_context" ? "Thông tin từ lịch trình đã lưu của bạn, không phải xác nhận thời gian thực." : citation.source_url}</Text>
+          <Text selectable style={styles.caption}>{citation.source_url}</Text>
         </Pressable>
         <Text selectable style={styles.quote}>{citation.quote}</Text>
       </View>;
