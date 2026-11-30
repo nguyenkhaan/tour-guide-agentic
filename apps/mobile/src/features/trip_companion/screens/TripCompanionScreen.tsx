@@ -71,7 +71,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
-  const [memoryHint, setMemoryHint] = useState(false);
+  const [memoryHint, setMemoryHint] = useState<{ tripId: string; proposalIds: string[] } | null>(null);
   const [subtitle, setSubtitle] = useState<string | undefined>();
   const list = useRef<FlatList<Message>>(null);
   const nearBottom = useRef(true);
@@ -169,7 +169,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     if (!text || phase !== "idle" || sending.current !== null) return;
     const now = new Date().toISOString();
     setNotice(null);
-    setMemoryHint(false);
+    setMemoryHint(null);
     if (fromDraft) setDraft("");
     setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
     nearBottom.current = true;
@@ -182,8 +182,11 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   };
 
   useEffect(() => {
-    if (run?.status === "running" && run.memory_suggestion?.status === "proposed") setMemoryHint(true);
-  }, [run]);
+    if (run?.trip_id === tripId && run.memory_suggestion?.status === "proposed") {
+      const proposalIds = run.memory_suggestion.proposals.map((item) => item.proposal_id);
+      if (proposalIds.length) setMemoryHint({ tripId, proposalIds });
+    }
+  }, [run, tripId]);
 
   const onAction = (action: CompanionAction) => {
     if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
@@ -283,7 +286,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         {notice.openTrip ? <AppButton fullWidth={false} label="Mở lịch trình" onPress={() => navigation.navigate("ItineraryResult", { tripId })} variant="outline" /> : null}
         {notice.login ? <AppButton fullWidth={false} label="Đăng nhập" onPress={() => void logout()} variant="outline" /> : null}
       </View> : null}
-      {memoryHint ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemoryList")} style={styles.hint}>
+      {memoryHint?.tripId === tripId ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemoryList", { proposalIds: memoryHint.proposalIds })} style={styles.hint}>
         <Text style={styles.hintText}>Đã ghi nhận đề xuất lưu sở thích ·</Text>
         <Text style={styles.hintLink}>Xem</Text>
       </Pressable> : null}

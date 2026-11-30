@@ -26,6 +26,41 @@ class DestinationRegistryTests(unittest.TestCase):
         document.update(updates)
         path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
 
+    def test_repeated_catalog_reads_reuse_validated_data_without_sharing_mutable_results(self):
+        registry = DestinationRegistry(self.root)
+        expected = registry.list_pois("da-lat")
+        with patch.object(
+            Path, "read_text", side_effect=AssertionError("Catalog reloaded during polling")
+        ):
+            changed = registry.list_pois("da-lat")
+            changed[0]["source_urls"][0]["status"] = "rejected"
+            self.assertEqual(registry.list_pois("da-lat"), expected)
+        self.assertTrue(
+            all(item["destination_id"] == "nha-trang" for item in registry.list_pois("nha-trang"))
+        )
+
+    def test_source_review_change_invalidates_validated_catalog(self):
+        registry = DestinationRegistry(self.root)
+        registry.list_pois("da-lat")
+        path = registry.data_path("da-lat", "sources_path")
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for source in document["sources"]:
+            source["status"] = "rejected"
+        path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
+        items = registry.list_pois("da-lat")
+        self.assertTrue(all(item["price_status"] == "unverified" for item in items))
+        self.assertTrue(all(item["opening_hours_status"] == "unverified" for item in items))
+
+    def test_changed_dataset_is_revalidated_before_serving_cached_data(self):
+        registry = DestinationRegistry(self.root)
+        registry.list_pois("da-lat")
+        path = registry.data_path("da-lat", "poi_path")
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        document["pois"][0]["destination_id"] = "nha-trang"
+        path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            registry.list_pois("da-lat")
+
     def test_catalog_excludes_disabled_destination_and_internal_paths(self) -> None:
         self._change_manifest(enabled=False)
         registry = DestinationRegistry(self.root)
@@ -80,9 +115,9 @@ class DestinationRegistryTests(unittest.TestCase):
         pois_path.write_text(yaml.safe_dump(pois_doc, allow_unicode=True), encoding="utf-8")
 
         compat_registry = DestinationRegistry(self.root)
-        self.assertEqual(
-            {poi["poi_id"] for poi in compat_registry.list_pois("da-lat")},
-            {poi["poi_id"] for poi in pois_doc["pois"]},
+        self.assertCountEqual(
+            [item["poi_id"] for item in compat_registry.list_pois("da-lat")],
+            [item["poi_id"] for item in pois_doc["pois"]],
         )
 
     def test_missing_manifest_returns_safe_unavailable(self) -> None:

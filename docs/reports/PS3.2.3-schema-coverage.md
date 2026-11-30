@@ -1,0 +1,30 @@
+# PS3.2.3 — Schema coverage
+
+Inventory of all 18 baseline tables in `docs/DATABASE.txt` plus the two later additions. Model files below are relative to `apps/backend/src/models/`; test files are relative to `apps/backend/tests/`. The test column identifies existing coverage and does not assert that every test has passed for this release.
+
+| Table | Phase owner | Migration (creation) | Model file | API or internal purpose | Permission / isolation evidence to run |
+| --- | --- | --- | --- | --- | --- |
+| users | P1.3 | 0005 | users.py | `/api/auth/register`, `/login`, `/session` under auth | integration/test_auth_jwt_api.py; integration/test_auth_conversation_schema.py |
+| user_sessions | P1.3 | 0005 | user_sessions.py | Internal legacy session schema; stateless JWT per D-18 | integration/test_auth_jwt_api.py; integration/test_auth_conversation_schema.py |
+| user_profiles | P1.3 | 0005 | user_profiles.py | `/api/profile` | integration/test_profile_conversation_isolation.py |
+| agent_sessions | P1.3 | 0005 | agent_sessions.py | `/api/agent-sessions`, trip assistant/companion | integration/test_profile_conversation_isolation.py; integration/test_trip_assistant_isolation.py |
+| messages | P1.3 | 0005 | messages.py | `/api/agent-sessions/{agent_session_id}/messages` | integration/test_profile_conversation_isolation.py |
+| media_files | P1.3 | 0005 | media_files.py | `/api/media`, `/api/media/{media_file_id}` | integration/test_minio_storage.py (live run required) |
+| trip_states | P1/P2.3 | 0001 | trip_states.py | `/api/trips`, trip profile, itinerary, checkpoint | integration/test_trip_service.py; integration/test_supabase_isolation.py; integration/test_trip_checkpoint_store.py |
+| memory_items | P1/P2 (UC-07) | 0001 | memory_items.py | `/api/memory`, memory proposals | integration/test_memory_api.py; integration/test_supabase_isolation.py |
+| approval_records | P1/P2.3 | 0001 | approval_records.py | Trip booking approval/confirm/cancel; tokens internal | integration/test_booking_api.py; integration/test_safety_gate.py |
+| trace_events | P1/P2/P3 | 0001 | trace_events.py | `/api/trips/{trip_id}/traces` (redacted projection) | integration/test_trip_service.py; integration/test_supabase_isolation.py |
+| trip_alerts | P2.3 | 0005 | trip_alerts.py | `/api/trips/{trip_id}/alerts`, resolve | integration/test_trip_service.py |
+| trip_summaries | P2.3 | 0005 | trip_summaries.py | `/api/trips/{trip_id}/summary` | integration/test_trip_service.py |
+| place_reviews | P3.1 | 0005 | place_reviews.py | `/api/reviews`, `/api/moderation/reviews/{place_review_id}` | integration/test_community_ops_api.py |
+| review_reports | P3.1 | 0005 | review_reports.py | Review reports, `/api/moderation/reports` | integration/test_community_ops_api.py |
+| review_moderation_logs | P3.1 | 0005 | review_moderation_logs.py | `/api/moderation/reviews/{place_review_id}/logs` | integration/test_community_ops_api.py |
+| operator_proposals | P3.1 | 0005 | operator_proposals.py | `/api/operator/proposals` and review | integration/test_community_ops_api.py |
+| audit_access_logs | P3.1 | 0005 | audit_access_logs.py | `/api/admin/audit-logs`; internal audit writes | integration/test_community_ops_api.py; integration/test_auth_jwt_api.py |
+| system_configs | P3.1 | 0005 | system_configs.py | `/api/admin/configs` | integration/test_community_ops_api.py |
+| poi_images | D-20 extension | 0008 | poi_images.py | `/api/destinations/{destination_id}/pois` (verified public metadata) | test_destination_pois_api.py; test_poi_images_migration.py |
+| password_reset_challenges | D-28 extension | 0011 | password_reset_challenges.py | Internal single-use challenge; `/api/auth/password-reset/*` | test_auth_jwt_flow.py; integration/test_auth_jwt_api.py |
+
+Hardening migrations 0006/0007 and session migrations 0009/0010 extend the baseline tables. Migration 0011 remains subject to team review before public deployment. Isolated integration schema tests must exercise all applicable owner/destination filters, and the public schema must be checked read-only. A table inventory alone cannot satisfy the release gate.
+
+Follow-up 2026-11-29: [detailed public metadata](PS3.2.3-schema-detail.json) records 19/20 ORM tables, the missing 0011 table/column, matching types/nullability for all present columns, and actual PK/FK/unique/check/index/RLS definitions. Fifteen SQL-default text differences were reviewed as equivalent casts or expiry intervals; reasons are recorded in `default_semantic_review`. Constraint/index/role-permission semantics remain separate review work. No public schema changes or user-row reads were performed.

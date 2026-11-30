@@ -45,6 +45,11 @@ def checked_in_matrix_registry():
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        google_key = patch("src.core.setting.GOOGLE_MAPS_API_KEY", None)
+        google_key.start()
+        self.addCleanup(google_key.stop)
+
     def test_matrix_builder_uses_all_current_destination_pois(self) -> None:
         destinations = DestinationRegistry()
 
@@ -348,6 +353,12 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_expanded_catalog_does_not_use_previous_version_matrix(self):
         destinations = DestinationRegistry()
+        current_get = destinations.get
+        manifests = {
+            city: current_get(city).model_copy(update={"data_version": "synthetic-next-version"})
+            for city in ("da-lat", "nha-trang")
+        }
+        destinations.get = unittest.mock.Mock(side_effect=manifests.__getitem__)
         for destination_id in ("da-lat", "nha-trang"):
             matrix = json.loads(
                 destinations.data_path(destination_id, "travel_matrix_path").read_text(
@@ -443,7 +454,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         destinations = DestinationRegistry()
         real_data_path = destinations.data_path
         original = yaml.safe_load(real_data_path("da-lat", "poi_path").read_text(encoding="utf-8"))
-        original["pois"][0]["ticket_price_vnd"] = -1
+        original["pois"][0]["ticket_prices"][0]["price_vnd"] = -1
         with TemporaryDirectory() as directory:
             fixture = Path(directory) / "pois.yaml"
             fixture.write_text(yaml.safe_dump(original), encoding="utf-8")
@@ -532,12 +543,15 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         }
         inventory = {
             "sources": [
+                *yaml.safe_load(
+                    original_path("da-lat", "sources_path").read_text(encoding="utf-8")
+                )["sources"],
                 {
                     "destination_id": "da-lat",
                     "url": alert_url,
                     "status": "approved",
                     "reviewer": "synthetic-reviewer",
-                }
+                },
             ]
         }
         with TemporaryDirectory() as directory:
@@ -590,7 +604,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     "da-lat", "da-lat:poi:001"
                 )
                 self.assertEqual(polygon.status, "active")
-                inventory["sources"][0]["status"] = "needs_review"
+                inventory["sources"][-1]["status"] = "needs_review"
                 inventory_path.write_text(yaml.safe_dump(inventory), encoding="utf-8")
                 unreviewed = await CheckRestrictedAreaTool(destinations, clock=lambda: now)(
                     "da-lat", "da-lat:poi:001"
@@ -615,6 +629,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             key_provider=lambda: "synthetic-test-key",
             clock=lambda: now[0],
         )
+        tool._matrix_entry = unittest.mock.Mock(return_value=None)
         request = TravelTimeRequest(
             destination_id="da-lat",
             from_poi_id="da-lat:poi:001",

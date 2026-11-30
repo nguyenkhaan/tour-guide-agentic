@@ -1,66 +1,71 @@
-import { Brain, CalendarClock, Database, EyeOff, HeartPulse, LocateFixed, MapPinOff, ShieldCheck, Trash2 } from "lucide-react-native";
-import { useState } from "react";
-import { Switch, View } from "react-native";
+import { Brain, CalendarClock, Database, EyeOff, HeartPulse, LocateFixed, ShieldCheck, Trash2 } from "lucide-react-native";
+import { useRef, useState } from "react";
+import { View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { asApiClientError } from "../../../api/client/errors";
+import { listAllMemory } from "../../../api/client/memoryApi";
 import { AppScreen } from "../../../components/AppScreen";
-import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
+import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
+import { useAuth } from "../../auth/AuthContext";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { MEMORY_RETENTION_DAYS } from "../memory.demo";
 import { SettingsRow } from "../components/SettingsRow";
 import { styles } from "./PrivacyCenterScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PrivacyCenter">;
-type PendingAction = "location" | "memory" | "trips" | null;
 
 export function PrivacyCenterScreen({ navigation }: Props) {
-  const [location, setLocation] = useState(false);
-  const [sensitive, setSensitive] = useState(false);
-  const [pending, setPending] = useState<PendingAction>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { memoryApi } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const inFlight = useRef(false);
+  const [notice, setNotice] = useState<{ label: string; variant: "success" | "danger" } | null>(null);
 
-  const dialog = pending === "location"
-    ? { Icon: LocateFixed, title: "Dùng vị trí trong phiên này?", message: "Vị trí chỉ dùng để gợi ý địa điểm gần bạn trong phiên hiện tại. Tọa độ chính xác không được lưu vào bộ nhớ hay nhật ký.", confirm: "Cho phép trong phiên", tone: "info" as const, variant: "primary" as const }
-    : pending === "memory"
-      ? { Icon: Brain, title: "Xóa toàn bộ sở thích?", message: "Trợ lý sẽ không dùng các sở thích đã ghi nhớ cho chuyến đi mới.", confirm: "Xóa sở thích", tone: "danger" as const, variant: "danger" as const }
-      : { Icon: Trash2, title: "Xóa dữ liệu chuyến đi?", message: "Bạn có thể xóa từng chuyến trong tab Kế hoạch. Ở bản demo này, chưa có dữ liệu nào bị xóa.", confirm: "Đã hiểu", tone: "danger" as const, variant: "danger" as const };
-
-  const confirm = () => {
-    if (pending === "location") setLocation(true);
-    if (pending === "memory") setNotice("Đã xóa sở thích (minh hoạ, chưa gửi lên máy chủ).");
-    if (pending === "trips") setNotice("Vào Kế hoạch để xóa từng chuyến đi.");
-    setPending(null);
+  const confirmDelete = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true; setDeleting(true); setPending(false); setNotice(null);
+    let removed = 0;
+    try {
+      const items = await listAllMemory(memoryApi);
+      for (const item of items) {
+        try { await memoryApi.deleteMemory(item.memory_id); }
+        catch (caught) { if (asApiClientError(caught).status !== 404) throw caught; }
+        removed++;
+      }
+      const remaining = await listAllMemory(memoryApi);
+      setNotice(remaining.length ? { label: "Vẫn còn " + remaining.length + " sở thích. Kiểm tra lại danh sách.", variant: "danger" } : { label: "Không còn sở thích đã lưu.", variant: "success" });
+    } catch {
+      setNotice({ label: removed ? "Đã xử lý " + removed + " mục. Chưa xác nhận được toàn bộ dữ liệu đã xóa; hãy thử lại." : "Chưa xác nhận được việc xóa sở thích. Hãy thử lại.", variant: "danger" });
+    } finally {
+      inFlight.current = false; setDeleting(false);
+    }
   };
 
   return <AppScreen>
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="Vị trí, đồng ý và dữ liệu của bạn" title="Quyền riêng tư" />
     <View style={styles.container} testID="privacy-center-screen">
-      <DemoBanner />
-      {notice ? <StatusRow label={notice} variant="info" /> : null}
-
+      {notice ? <StatusRow label={notice.label} variant={notice.variant} /> : null}
       <SectionHeader Icon={LocateFixed} title="Vị trí" />
       <View style={styles.group}>
-        <SettingsRow Icon={location ? LocateFixed : MapPinOff} caption={location ? "Đang bật cho phiên này" : "Tắt · bạn vẫn có thể chọn địa điểm thủ công"} label="Gợi ý theo vị trí" right={<Switch accessibilityLabel="Gợi ý theo vị trí" onValueChange={(value) => value ? setPending("location") : setLocation(false)} value={location} />} tone="info" />
+        <SettingsRow Icon={LocateFixed} caption="Trợ lý sẽ hỏi trước khi dùng vị trí trong phiên. Bạn luôn có thể chọn địa điểm thủ công." label="Gợi ý theo vị trí" tone="info" />
         <SettingsRow Icon={EyeOff} caption="Không lưu tọa độ chính xác vào bộ nhớ hay nhật ký" label="Tọa độ không bị lưu" tone="success" />
       </View>
-
       <SectionHeader Icon={ShieldCheck} title="Đồng ý" />
       <View style={styles.group}>
-        <SettingsRow Icon={HeartPulse} caption={`Dị ứng, hạn chế vận động… · tự xóa sau ${MEMORY_RETENTION_DAYS.sensitive} ngày`} label="Cho phép lưu thông tin sức khỏe" right={<Switch accessibilityLabel="Cho phép lưu thông tin sức khỏe" onValueChange={setSensitive} value={sensitive} />} tone="warning" />
+        <SettingsRow Icon={HeartPulse} caption="Cần đồng ý riêng cho mỗi lần lưu hoặc sửa thông tin nhạy cảm." label="Thông tin sức khỏe" tone="warning" />
         <SettingsRow Icon={Brain} caption="Xem, sửa hoặc xóa từng sở thích" label="Sở thích đã ghi nhớ" onPress={() => navigation.navigate("MemoryList")} tone="accent" />
       </View>
-
       <SectionHeader Icon={Database} title="Dữ liệu" />
       <View style={styles.group}>
-        <SettingsRow Icon={CalendarClock} caption={`Sở thích thường ${MEMORY_RETENTION_DAYS.normal} ngày · nhạy cảm ${MEMORY_RETENTION_DAYS.sensitive} ngày`} label="Thời hạn lưu trữ" tone="neutral" />
-        <SettingsRow Icon={Brain} danger label="Xóa toàn bộ sở thích" onPress={() => setPending("memory")} />
-        <SettingsRow Icon={Trash2} danger label="Xóa dữ liệu chuyến đi" onPress={() => setPending("trips")} />
+        <SettingsRow Icon={CalendarClock} caption="Sở thích thường 90 ngày · nhạy cảm 30 ngày" label="Thời hạn lưu trữ" tone="neutral" />
+        <SettingsRow Icon={Brain} danger label={deleting ? "Đang xóa sở thích…" : "Xóa toàn bộ sở thích"} onPress={deleting ? undefined : () => setPending(true)} />
+        <SettingsRow Icon={Trash2} danger caption="Chọn chuyến đi cần xóa trong Kế hoạch" label="Xóa dữ liệu chuyến đi" onPress={() => navigateFooterTab(navigation, "plan", "profile")} />
       </View>
     </View>
-    <ConfirmDialog Icon={dialog.Icon} cancelLabel="Hủy" confirmLabel={dialog.confirm} confirmVariant={dialog.variant} message={dialog.message} onCancel={() => setPending(null)} onConfirm={confirm} title={dialog.title} tone={dialog.tone} visible={pending !== null} />
+    <ConfirmDialog Icon={Brain} cancelLabel="Hủy" confirmLabel="Xóa sở thích" confirmVariant="danger" message="Xóa mọi sở thích đã ghi nhớ. Trợ lý sẽ không dùng chúng cho chuyến đi mới." onCancel={() => setPending(false)} onConfirm={() => void confirmDelete()} title="Xóa toàn bộ sở thích?" tone="danger" visible={pending} />
   </AppScreen>;
 }

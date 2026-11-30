@@ -11,6 +11,8 @@ export type HttpClientOptions = {
   agentTimeoutMs?: number;
   getAccessToken?: AuthTokenProvider;
   refreshAccessToken?: AccessTokenRefresher;
+  getSessionVersion?: () => number;
+  sessionVersion?: number;
 };
 
 export type ConfiguredFetch = (
@@ -47,6 +49,13 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
   const timeoutMs = options.timeoutMs ?? 10_000;
 
   const configuredFetch: ConfiguredFetch = async (input, init) => {
+    const sessionVersion = options.sessionVersion ?? options.getSessionVersion?.();
+    const assertCurrentSession = () => {
+      if (options.getSessionVersion && options.getSessionVersion() !== sessionVersion) {
+        throw new ApiClientError("cancelled", "Phiên đăng nhập đã thay đổi");
+      }
+    };
+    assertCurrentSession();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const sourceRequest = new Request(input, init);
@@ -66,14 +75,22 @@ export function createConfiguredFetch(options: HttpClientOptions = {}): {
     try {
       const firstAttempt = requestWithCurrentAccessToken();
       const response = await fetch(firstAttempt.request);
+      assertCurrentSession();
       if (response.status !== 401 || !shouldRefreshAfterUnauthorized(firstAttempt.request, Boolean(firstAttempt.token))) {
         return response;
       }
 
       const refreshed = await options.refreshAccessToken?.();
+      assertCurrentSession();
       if (!refreshed) return response;
-      return await fetch(requestWithCurrentAccessToken().request);
+      if (callerSignal?.aborted) throw new ApiClientError("cancelled", "Đã hủy yêu cầu");
+      if (controller.signal.aborted) throw new ApiClientError("unavailable", "Máy chủ phản hồi quá lâu");
+      const retried = await fetch(requestWithCurrentAccessToken().request);
+      assertCurrentSession();
+      return retried;
     } catch (error) {
+      if (error instanceof ApiClientError) throw error;
+      assertCurrentSession();
       if (error instanceof DOMException && error.name === "AbortError") {
         if (callerSignal?.aborted) throw new ApiClientError("cancelled", "Đã hủy yêu cầu");
         throw new ApiClientError("unavailable", "Máy chủ phản hồi quá lâu");

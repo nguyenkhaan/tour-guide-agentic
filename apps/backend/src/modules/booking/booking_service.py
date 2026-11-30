@@ -17,6 +17,7 @@ from src.agentic.trace.events import TraceEvent
 from src.models.trip_states import TripStateModel
 from src.modules.booking.booking_dto import (
     ApprovalResponse,
+    BookingHistoryResponse,
     BookingOptionResponse,
     BookingRecordResponse,
     CancelBookingRequest,
@@ -181,6 +182,30 @@ class BookingService:
             ),
             expires_at=datetime.fromisoformat(hold["expires_at"]),
         )
+
+    async def booking_history(self, user_id: str, trip_id: uuid.UUID) -> BookingHistoryResponse:
+        trip = await self._trip_service().get_trip(user_id, trip_id)
+        destination_id = self._destination(trip)
+        state = self._state(trip)
+        planned = _planned_cost(state)
+        remaining, over_budget = _budget(state, planned)
+        items = [
+            BookingRecordResponse(
+                trip_id=trip_id,
+                destination_id=destination_id,
+                booking_id=booking["booking_id"],
+                hold_id=booking["hold_id"],
+                status=booking["status"],
+                price_vnd=booking["price_vnd"],
+                total_planned_cost_vnd=planned,
+                budget_remaining_vnd=remaining,
+                over_budget=over_budget,
+            )
+            for booking in state.bookings
+            if "booking_id" in booking
+        ]
+        await self._session().rollback()
+        return BookingHistoryResponse(trip_id=trip_id, destination_id=destination_id, items=items)
 
     async def search_availability(
         self, user_id: str, trip_id: uuid.UUID, body: SearchAvailabilityRequest

@@ -220,22 +220,28 @@ class PoiImagesMigrationLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         runner = MigrationRunner(mock_engine, MIGRATIONS_DIR)
 
         applied = await runner.upgrade()
-        self.assertEqual(applied, ["0008_poi_images", "0009_trip_scoped_agent_sessions"])
+        expected = [
+            "0008_poi_images",
+            "0009_trip_scoped_agent_sessions",
+            "0010_agent_session_kind",
+            "0011_password_reset",
+        ]
+        self.assertEqual(applied, expected)
         self.assertIn("0008_poi_images", db_state.applied)
         self.assertIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
         # Idempotent re-run applies nothing
         self.assertEqual(await runner.upgrade(), [])
 
-        # Downgrade both newly added migrations in reverse order.
-        rolled_back = await runner.downgrade(steps=2)
-        self.assertEqual(rolled_back, ["0009_trip_scoped_agent_sessions", "0008_poi_images"])
+        # Downgrade the migrations in reverse order.
+        rolled_back = await runner.downgrade(steps=len(expected))
+        self.assertEqual(rolled_back, list(reversed(expected)))
         self.assertNotIn("0008_poi_images", db_state.applied)
         self.assertNotIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
-        # Re-upgrade applies both migrations again cleanly.
+        # Re-upgrade applies the migrations again cleanly.
         reapplied = await runner.upgrade()
-        self.assertEqual(reapplied, ["0008_poi_images", "0009_trip_scoped_agent_sessions"])
+        self.assertEqual(reapplied, expected)
         self.assertIn("0008_poi_images", db_state.applied)
         self.assertIn("0009_trip_scoped_agent_sessions", db_state.applied)
 

@@ -204,6 +204,7 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.execute.await_count, 2)
         db.commit.assert_awaited_once()
         self.assertEqual(db.add.call_args.args[0].outcome, "denied")
+        self.assertEqual(db.add.call_args.args[0].metadata_json, {"reason": "rate_limited"})
 
     async def test_successful_login_issues_tokens_and_audits_without_email(self):
         now = datetime.now(UTC)

@@ -37,6 +37,8 @@ from src.agentic.workflows.planning.contract import (
     PlanningResult,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning_review.graph import PlanningReviewResult
+from src.agentic.workflows.review.graph import ReviewWorkflowResult
 from src.app import app
 from src.modules.trip.trip_dependency import get_trip_planning_service
 from src.modules.trip.trip_planning_service import TripPlanningService
@@ -50,12 +52,34 @@ from src.shared.itinerary_dto import (
     ValidationResult,
     ValidationSummary,
 )
+from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 SERVICE = "src.modules.trip.trip_planning_service"
 START_DATE = date(2026, 12, 20)
+
+
+def approved_review(draft):
+    return PlanningReviewResult(
+        draft=draft,
+        validation=_planning_result(uuid4()).validation,
+        review_results=(
+            ReviewWorkflowResult(
+                review_round=1,
+                reports=tuple(
+                    ReviewReportResponse(reviewer=name, verdict="approve", findings=())
+                    for name in REVIEWER_NAMES
+                ),
+                missing_reviewers=(),
+                errors={},
+            ),
+        ),
+        review_rounds_completed=1,
+        requires_user_attention=False,
+        unresolved_high_findings=False,
+    )
 
 
 def _profile_dict(route: str = "plan") -> dict[str, Any]:
@@ -363,6 +387,10 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
             patch(f"{SERVICE}.create_planner_agent", return_value=ControlledPlanner()),
+            patch(
+                f"{SERVICE}.create_planning_review_agent",
+                return_value=SimpleNamespace(coordinate=AsyncMock(side_effect=approved_review)),
+            ),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
         ):
             started = await service.start_itinerary_run(
@@ -398,6 +426,15 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final_snapshot.result.status, "draft")
         self.assertEqual(final_snapshot.result.version, 6)
         self.assertEqual(final_snapshot.result.planner_rounds, 2)
+        self.assertTrue(final_snapshot.result.review_complete)
+        self.assertEqual(final_snapshot.result.review_round, 1)
+        self.assertCountEqual(
+            [
+                report["reviewer"]
+                for report in trips.update_calls[0]["state_json"]["review_reports"]
+            ],
+            REVIEWER_NAMES,
+        )
         self.assertEqual(len(trips.update_calls), 1)
         self.assertEqual(trips.update_calls[0]["status"], "draft")
 
@@ -470,6 +507,41 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(after_cancel.status, "cancelled")
             self.assertEqual(trips.update_calls, [])
+
+    async def test_cancel_during_review_does_not_persist_an_unreviewed_itinerary(self) -> None:
+        service, trips, _ = self._service()
+        reviewing = asyncio.Event()
+
+        async def review(_draft):
+            reviewing.set()
+            await asyncio.Event().wait()
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=SimpleNamespace(
+                    plan=AsyncMock(return_value=_planning_result(trips.row.trip_id))
+                ),
+            ),
+            patch(
+                f"{SERVICE}.create_planning_review_agent",
+                return_value=SimpleNamespace(coordinate=review),
+            ),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(reviewing.wait(), timeout=2)
+            cancelled = await service.cancel_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(cancelled.status, "cancelled")
+            task = service._run_store.get_owned("user-a", trips.row.trip_id, started.run_id).task
+            assert task is not None
+            await asyncio.wait_for(task, timeout=2)
+        self.assertEqual(trips.update_calls, [])
 
     async def test_background_tool_failure_marks_run_failed_without_persisting(self) -> None:
         service, trips, _ = self._service()

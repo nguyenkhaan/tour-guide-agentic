@@ -10,6 +10,7 @@ from src.middlewares.auth_middleware import CurrentUser
 from src.modules.booking.booking_dependency import BookingServiceDep
 from src.modules.booking.booking_dto import (
     ApprovalResponse,
+    BookingHistoryResponse,
     BookingRecordResponse,
     CancelBookingRequest,
     ConfirmBookingRequest,
@@ -33,6 +34,13 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
         503: "Database or booking service is unavailable",
     }
     return {code: {"model": ErrorEnvelope, "description": descriptions[code]} for code in codes}
+
+
+@router.get("", response_model=BookingHistoryResponse, responses=_errors(401, 404, 409, 503))
+async def booking_history(
+    trip_id: UUID, current_user: CurrentUser, service: BookingServiceDep
+) -> BookingHistoryResponse:
+    return await service.booking_history(current_user.user_id, trip_id)
 
 
 @router.post(

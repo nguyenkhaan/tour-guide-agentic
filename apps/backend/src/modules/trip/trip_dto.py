@@ -1,9 +1,12 @@
+import math
 from datetime import date, datetime, time
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from src.agentic.trace.events import TraceErrorCode, TraceEventType, TraceStatus
+from src.models.trace_events import TraceEventModel
 from src.shared.destination_dto import DestinationId
 from src.shared.itinerary_dto import ItineraryDTO, SlotRole, ValidationResult
 from src.shared.trip_profile_dto import LodgingMode, validate_non_blank
@@ -26,6 +29,108 @@ ApprovalAction = Literal["confirm", "cancel"]
 
 DEFAULT_TRIP_LIST_LIMIT = 20
 MAX_TRIP_LIST_LIMIT = 50
+
+PUBLIC_TRACE_NODES = frozenset(
+    {
+        "guard_context",
+        "intake",
+        "intake_input",
+        "extract_profile",
+        "schema_validation",
+        "route_profile",
+        "intake_error",
+        "model_configuration",
+        "plan",
+        "resume",
+        "respond",
+        "gather_facts",
+        "draft_itinerary",
+        "enrich_slots",
+        "validate_draft",
+        "persist_itinerary",
+        "planning_review",
+        "edit_itinerary",
+        "safety_reviewer",
+        "budget_checker",
+        "local_expert",
+        "narration_retrieve",
+        "narration_generate",
+        "narration_check",
+        "narration_configuration",
+        "trip_suggestions",
+        "select_suggestions",
+        "trip_assistant_generate",
+        "trip_companion_agent",
+        "trip_companion_tool",
+        "trip_companion_compact",
+        "approval",
+        "compaction",
+        "incident",
+        "narrate",
+    }
+)
+PUBLIC_TRACE_CODES = frozenset(
+    {
+        "timeout",
+        "unavailable",
+        "not_found",
+        "invalid_data",
+        "permission_denied",
+        "conflict",
+        "approval_required",
+    }
+)
+
+
+class TraceSummaryItem(BaseModel):
+    event_id: UUID
+    run_id: UUID | None
+    node: str | None
+    event_type: TraceEventType
+    status: TraceStatus | None
+    duration_ms: float | None = Field(ge=0, allow_inf_nan=False)
+    code: TraceErrorCode | None
+    created_at: datetime
+
+    @classmethod
+    def from_event(cls, event: TraceEventModel) -> "TraceSummaryItem":
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        status = payload.get("status")
+        code = payload.get("code")
+        raw_duration = payload.get("duration_ms")
+        try:
+            duration = (
+                float(raw_duration)
+                if isinstance(raw_duration, (int, float)) and not isinstance(raw_duration, bool)
+                else None
+            )
+        except OverflowError:
+            duration = None
+        try:
+            run_id = UUID(event.run_id)
+        except (TypeError, ValueError):
+            run_id = None
+        return cls.model_validate(
+            {
+                "event_id": event.event_id,
+                "run_id": run_id,
+                "node": event.node if event.node in PUBLIC_TRACE_NODES else None,
+                "event_type": event.event_type,
+                "status": status
+                if isinstance(status, str) and status in ("success", "error", "unavailable")
+                else None,
+                "duration_ms": duration
+                if duration is not None and duration >= 0 and math.isfinite(duration)
+                else None,
+                "code": code if isinstance(code, str) and code in PUBLIC_TRACE_CODES else None,
+                "created_at": event.created_at,
+            }
+        )
+
+
+class TracePageResponse(BaseModel):
+    items: list[TraceSummaryItem]
+    next_cursor: str | None = None
 
 
 class ResolveTripAlertRequest(BaseModel):
