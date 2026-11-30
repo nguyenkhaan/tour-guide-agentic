@@ -49,6 +49,8 @@ Nút **Hỏi AI** trên lịch trình và trên màn sửa lịch mở `TripComp
 
 ## Tiêu chí hoàn thành UI
 
+Khi cần xác nhận cảnh báo UC-06 mức cao, màn lưu lịch trình hiển thị từng cảnh báo của đúng trip và phiên bản cạnh ô xác nhận. Chi tiết gồm reviewer, ngày, giờ, điểm dừng và hướng xử lý theo rule đã ánh xạ. Nếu tải lỗi hoặc cảnh báo thiếu mô tả hay slot tương ứng, nút lưu bị khóa và người dùng có thể tải lại review hoặc tối ưu lại lịch trình. Nếu phiên bản khác nhau, màn hình yêu cầu tải lại lịch trình. Khi tải lại hoặc chuyển phiên bản, người dùng cần xác nhận lại các cảnh báo còn hiện hành.
+
 Booking giả lập mở từ quick action của lịch trình. UI hiển thị chính sách, giá VND, tổng chi, ngân sách còn lại và hạn giữ chỗ; giữ chỗ không tạo booking confirmed. Confirm và cancel có dialog riêng. Giá hoặc tổng chi đổi cần xem lại và đồng ý lần nữa. Khi mất phản hồi, nút thử lại dùng cùng yêu cầu; mở lại màn hình đọc booking đã lưu từ backend. Loading, empty, unavailable và conflict không hiển thị thành công giả. Mọi bề mặt đều ghi rõ giả lập, không thanh toán thật.
 
 Mỗi UC đã nộp có một đường thao tác từ UI đến kết quả. Header hoặc màn hình chuyến đi luôn cho thấy địa điểm hiện tại; đổi địa điểm tạo hồ sơ chuyến đi mới thay vì trộn state cũ. Một case từ chối quyền vị trí vẫn hoàn thành được lập lịch và narration thủ công. Booking không có nút xác nhận ngầm; người dùng thấy giá và hành động trước khi approval được tạo. Màn hình reviewer cho thấy kết quả từng agent, không chỉ một nhãn tổng hợp. Khi mạng lỗi, thông báo nêu điều gì chưa xác minh và bước người dùng có thể làm tiếp.

@@ -6,7 +6,8 @@ import { IconBadge, toneColor } from "../../../components/IconBadge";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
-import { affectedCountLabel, groupByRule } from "../models/violationCopy";
+import type { DayPlanDTO } from "../models/itineraryContracts";
+import { affectedCountLabel, groupByRule, lookupRuleCopy } from "../models/violationCopy";
 import { styles } from "./ReviewSummary.styles";
 
 type Report = TripReviews["reports"][number];
@@ -16,6 +17,34 @@ const reviewers: Array<{ id: Report["reviewer"]; label: string; Icon: LucideIcon
   { id: "budget_checker", label: "Kiểm tra ngân sách", Icon: Wallet },
   { id: "safety_reviewer", label: "Kiểm tra an toàn", Icon: ShieldCheck }
 ];
+
+export function findHighReviewDetails(reviews: TripReviews | null, days: readonly DayPlanDTO[]) {
+  const slots = new Map(days.flatMap((day) => day.slots.map((slot) => [
+    slot.slot_id, { day: day.day_number, name: slot.poi_name, time: slot.start_time.slice(0, 5) }
+  ] as const)));
+  return reviews?.reports.flatMap((report) => report.findings
+    .filter((finding) => finding.severity === "high")
+    .map((finding) => ({
+      reviewer: reviewers.find((reviewer) => reviewer.id === report.reviewer)?.label,
+      copy: lookupRuleCopy(finding.rule),
+      slot: slots.get(finding.slot_ref)
+    }))) ?? [];
+}
+
+export function HighReviewDetails({ details }: { details: ReturnType<typeof findHighReviewDetails> }) {
+  return <View style={styles.container} testID="high-review-details">
+    <SectionHeader Icon={TriangleAlert} title="Cảnh báo mức cao" />
+    {details.map(({ reviewer, copy, slot }, index) => (
+      <View key={index} style={styles.card}>
+        <Text style={styles.highText}>{copy?.title ?? "Chưa có mô tả cho cảnh báo này"}</Text>
+        <Text style={styles.findingText}>{reviewer}</Text>
+        {slot ? <Text style={styles.findingText}>Ngày {slot.day} · {slot.time}{slot.name ? ` · ${slot.name}` : ""}</Text>
+          : <Text style={styles.findingText}>Hoạt động liên quan không còn trong lịch trình này.</Text>}
+        {copy ? <Text style={styles.findingText}>{copy.hint}</Text> : null}
+      </View>
+    ))}
+  </View>;
+}
 
 type Props = { reviews: TripReviews; onSelectSlot?: (slotId: string) => void };
 

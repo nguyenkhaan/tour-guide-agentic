@@ -63,7 +63,7 @@ import { TimelineSlotCard } from "../components/TimelineSlotCard";
 import { TransitPill } from "../components/TransitPill";
 import { PoiDetailSheet } from "../components/PoiDetailSheet";
 import { TripMapView } from "../components/TripMapView";
-import { ReviewSummary } from "../components/ReviewSummary";
+import { findHighReviewDetails, HighReviewDetails, ReviewSummary } from "../components/ReviewSummary";
 import { TripAlertRow } from "../components/TripAlertRow";
 import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -132,15 +132,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmConflict, setConfirmConflict] = useState(false);
-  const [serverRequiresAcknowledgement, setServerRequiresAcknowledgement] = useState(false);
-  const [acknowledgedVersion, setAcknowledgedVersion] = useState<number | null>(null);
+  const [requiredReview, setRequiredReview] = useState<{ tripId: string; version: number } | null>(null);
+  const [acknowledgedReview, setAcknowledgedReview] = useState<TripReviews | null>(null);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
   const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
   const hydratedTripIdRef = useRef<string | null>(null);
   const [loadedTripState, setLoadedTrip] = useState<TripResponse | null>(null);
   const loadedTrip = loadedTripState?.trip_id === tripId ? loadedTripState : null;
-  const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
   const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
   const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
   const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
@@ -170,16 +170,47 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setTripVersion((current) => ({ tripId, version: Math.max(current?.tripId === tripId ? current.version : 0, version) }));
     }
   }, [itinerary, selectedScenario, tripId]);
-  const needsAcknowledgement = Boolean(itinerary?.has_high_findings ||
-    tripReviews?.has_high_findings || serverRequiresAcknowledgement);
-  const acknowledged = acknowledgedVersion === itinerary?.version;
+  const itineraryVersion = itinerary?.version;
+  const reviewRequest = useMemo(() => ({
+    tripId, version: itineraryVersion, destinationId, selectedScenario, attempt: reviewAttempt, tripApi
+  }), [tripId, itineraryVersion, destinationId, selectedScenario, reviewAttempt, tripApi]);
+  const [reviewResult, setReviewResult] = useState<{ request: typeof reviewRequest; reviews: TripReviews | null } | null>(null);
+  const fetchedReviews = reviewResult?.request === reviewRequest ? reviewResult.reviews : null;
+  const ownReviews = fetchedReviews?.trip_id === tripId &&
+    fetchedReviews?.destination_id === destinationId ? fetchedReviews : null;
+  const needsItineraryReload = Boolean(itinerary && tripId && (
+    itinerary.trip_id !== tripId ||
+    (ownReviews && ownReviews.version !== itinerary.version) ||
+    (tripVersion !== null && tripVersion > itinerary.version)
+  ));
+  const tripReviews = itinerary?.trip_id === tripId && !needsItineraryReload ? ownReviews : null;
+  const canLoadReviews = Boolean(tripId && itineraryVersion !== undefined && !selectedScenario && tripApi.getTripReviews);
+  const loadingReviews = canLoadReviews && reviewResult?.request !== reviewRequest;
+  const highDetails = useMemo(() => findHighReviewDetails(tripReviews, days), [tripReviews, days]);
+  const hasKnownHighFindings = Boolean(itinerary?.has_high_findings || tripReviews?.has_high_findings || highDetails.length);
+  const needsAcknowledgement = hasKnownHighFindings ||
+    (requiredReview !== null && requiredReview.tripId === tripId && requiredReview.version === itineraryVersion);
+  const canAcknowledge = needsAcknowledgement && highDetails.length > 0 &&
+    !confirmConflict && highDetails.every(({ copy, slot }) => copy && slot);
+  const acknowledged = canAcknowledge && tripReviews === acknowledgedReview;
 
   useEffect(() => {
-    setAcknowledgedVersion(null);
-    setServerRequiresAcknowledgement(false);
+    if (!hasKnownHighFindings || !tripId || itineraryVersion === undefined) return;
+    setRequiredReview((current) => current?.tripId === tripId && current.version === itineraryVersion
+      ? current
+      : { tripId, version: itineraryVersion });
+  }, [hasKnownHighFindings, tripId, itineraryVersion]);
+
+  const retryReviews = useCallback(() => {
+    setAcknowledgedReview(null);
+    setReviewAttempt((attempt) => attempt + 1);
+  }, []);
+
+  useEffect(() => {
+    setAcknowledgedReview(null);
     setConfirmConflict(false);
     setConfirmError(null);
-  }, [tripId, itinerary?.version]);
+  }, [tripId, itineraryVersion]);
 
   const activeDayPlan = useMemo(
     () => days.find((d) => d.day_number === activeDayNumber) || days[0],
@@ -281,29 +312,36 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [selectedScenario, hasMatchingDraftItinerary, tripId, tripApi, updateDraft]);
 
   useEffect(() => {
+    if (!reviewRequest.tripId || reviewRequest.version === undefined || reviewRequest.selectedScenario || !reviewRequest.tripApi.getTripReviews) return;
+    let cancelled = false;
+    void reviewRequest.tripApi.getTripReviews(reviewRequest.tripId).then(
+      (reviews) => { if (!cancelled) setReviewResult({ request: reviewRequest, reviews }); },
+      () => { if (!cancelled) setReviewResult({ request: reviewRequest, reviews: null }); }
+    );
+    return () => { cancelled = true; };
+  }, [reviewRequest]);
+
+  useEffect(() => {
     if (selectedScenario || !tripId) {
       setTripStatusState("idle");
       return;
     }
-    if (!tripApi.getTripReviews && !tripApi.getTripAlerts && !tripApi.getTripSummary) {
+    if (!tripApi.getTripAlerts && !tripApi.getTripSummary) {
       setTripStatusState("idle");
       return;
     }
     setTripStatusState("loading");
     setTripStatusError(null);
-    setTripReviews(null);
     setTripAlerts(null);
     setTripSummary(null);
-    const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
     const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
     const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
     let cancelled = false;
-    void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
+    void Promise.allSettled([alertRequest, summaryRequest]).then(([alerts, summary]) => {
       if (cancelled) return;
-      if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
       if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
       if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
-      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
+      const rejected = [alerts, summary].filter((result) => result.status === "rejected");
       setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
       setTripStatusState("ready");
     });
@@ -548,6 +586,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       return;
     }
     setIsRefreshing(true);
+    setAcknowledgedReview(null);
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
       setLoadedTrip(updatedTrip);
@@ -556,7 +595,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
       setConfirmConflict(false);
       setConfirmError(null);
-      setAcknowledgedVersion(null);
+      if (updatedItinerary?.version === itineraryVersion) retryReviews();
       updateDraft({
         ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
         trip: draft.trip?.trip_id === updatedTrip.trip_id
@@ -575,18 +614,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } finally {
       setIsRefreshing(false);
     }
-  }, [tripId, tripApi, updateDraft, draft.trip]);
+  }, [tripId, tripApi, updateDraft, draft.trip, itineraryVersion, retryReviews]);
 
   const handleConfirmItinerary = useCallback(async () => {
-    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || confirming) return;
+    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary ||
+      confirming || isRefreshing || confirmConflict || needsItineraryReload || (needsAcknowledgement && !acknowledged)) return;
     setConfirming(true);
     setConfirmError(null);
     try {
-      if (needsAcknowledgement && !acknowledged) {
-        setConfirmError("Hãy đọc các lưu ý và xác nhận trước khi lưu lịch trình.");
-        return;
-      }
-      const confirmedTrip = needsAcknowledgement
+      const confirmedTrip = acknowledged
         ? await tripApi.confirmItinerary(tripId, itinerary.version, true)
         : await tripApi.confirmItinerary(tripId, itinerary.version);
       const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
@@ -600,17 +636,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } catch (err) {
       const clientError = asApiClientError(err);
       if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
-        setServerRequiresAcknowledgement(true);
-        setAcknowledgedVersion(null);
-        setConfirmError("Lịch trình có lưu ý quan trọng cần bạn đọc và xác nhận trước khi lưu.");
+        setRequiredReview({ tripId, version: itinerary.version });
+        retryReviews();
       } else {
+        if (clientError.kind === "conflict") setAcknowledgedReview(null);
         setConfirmConflict(clientError.kind === "conflict");
         setConfirmError(clientError.kind === "conflict" ? "Chưa thể xác nhận bản đang hiển thị. Hãy tải lại lịch trình mới nhất, kiểm tra rồi bấm lưu lại." : "Không thể lưu lịch trình. Hãy thử lại.");
       }
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged]);
+  }, [tripId, itinerary, tripApi, confirming, isRefreshing, confirmConflict, needsItineraryReload, updateDraft,
+    draft.trip, navigation, needsAcknowledgement, acknowledged, retryReviews]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -718,14 +755,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     if (!tripId || !itinerary || !tripApi.updateCompletedSlots || completedUpdatingSlotId) return;
     setCompletedUpdatingSlotId(slotId);
     try {
+      const expectedVersion = tripVersion ?? itinerary.version;
       const response = await tripApi.updateCompletedSlots(tripId, {
         completed,
-        expected_version: tripVersion ?? itinerary.version,
+        expected_version: expectedVersion,
         slot_id: slotId
       });
       setCompletedSlotIds(response.completed_slot_ids);
       setTripVersion({ tripId, version: response.version });
-      if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
+      updateDraft({
+        ...(itinerary.version === expectedVersion ? { itinerary: { ...itinerary, version: response.version } } : {}),
+        ...(draft.trip?.trip_id === tripId ? { trip: { ...draft.trip, version: response.version } } : {})
+      });
     } catch (error) {
       setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : "Chưa cập nhật được điểm đã đi. Hãy thử lại.");
     } finally {
@@ -772,15 +813,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       });
       setLoadedTrip(updatedTrip);
       setTripVersion({ tripId, version: updatedTrip.version });
-      if (draftTrip?.trip_id === updatedTrip.trip_id) {
-        updateDraft({
-          trip: {
-            ...draftTrip,
-            title: updatedTrip.title,
-            version: updatedTrip.version
-          }
-        });
-      }
+      // Renaming advances the version even though the displayed itinerary is unchanged.
+      const updatedItinerary = itinerary?.trip_id === updatedTrip.trip_id && itinerary.version === expectedVersion
+        ? { ...itinerary, version: updatedTrip.version }
+        : tripResponseToItineraryResponse(updatedTrip);
+      updateDraft({
+        ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
+        ...(draftTrip?.trip_id === updatedTrip.trip_id
+          ? { trip: { ...draftTrip, title: updatedTrip.title, version: updatedTrip.version } }
+          : {})
+      });
       setIsEditingTitle(false);
       setEditingTitle("");
     } catch (err) {
@@ -801,7 +843,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     draftTrip,
     editingTitle,
     isSavingTitle,
-    itinerary?.version,
+    itinerary,
     loadedTrip?.version,
     tripApi,
     tripId,
@@ -959,8 +1001,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
         </View>
       ) : null}
-      {tripStatusState === "loading" ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}
-      {tripStatusError ? <StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /> : null}
+      {tripStatusState === "loading" || loadingReviews ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}
+      {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews)
+        ? <StatusRow label="Một số trạng thái chưa khả dụng." consequence="Bạn vẫn có thể xem lịch trình" /> : null}
       {tripSummary?.is_stale ? <StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /> : null}
       {tripReviews ? <ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /> : null}
       {tripAlerts?.items.map((alert: TripAlert) => <TripAlertRow alert={alert} key={alert.trip_alert_id} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} />)}
@@ -1135,19 +1178,37 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         <View style={styles.saveSection}>
           <Text style={styles.saveNotice}>Đây là bản nháp. Lưu lịch trình để mở lại từ danh sách kế hoạch.</Text>
           {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
-          {needsAcknowledgement ? (
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged }}
-              onPress={() => setAcknowledgedVersion(acknowledged ? null : itinerary.version)}
-              testID="acknowledge-review-findings">
-              <Text style={styles.saveNotice}>{acknowledged ? "☑" : "☐"} Tôi đã đọc các lưu ý quan trọng trong kết quả kiểm tra và đồng ý lưu lịch trình này.</Text>
-            </Pressable>
+          {needsItineraryReload ? (
+            <StatusRow label="Kết quả kiểm tra và lịch trình chưa khớp." consequence="Tải lịch trình mới nhất để tiếp tục" />
           ) : null}
-          {confirmConflict && tripApi.getTrip ? (
+          {needsAcknowledgement && !confirmConflict && !needsItineraryReload ? (
+            <>
+              {highDetails.length ? <HighReviewDetails details={highDetails} /> : null}
+              {canAcknowledge ? (
+                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
+                  disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}
+                  testID="acknowledge-review-findings">
+                  <Text style={styles.saveNotice}>{acknowledged ? "☑" : "☐"} Tôi đã đọc các cảnh báo mức cao và đồng ý lưu lịch trình này.</Text>
+                </Pressable>
+              ) : (
+                <>
+                  <StatusRow
+                    label={loadingReviews ? "Đang tải các cảnh báo mức cao" : "Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận."}
+                    variant={loadingReviews ? "info" : "danger"}
+                  />
+                  {canLoadReviews ? <AppButton label="Tải lại kết quả kiểm tra" loading={loadingReviews}
+                    onPress={retryReviews} testID="reload-review-before-confirm" variant="outline" /> : null}
+                </>
+              )}
+            </>
+          ) : null}
+          {(confirmConflict || needsItineraryReload) && tripApi.getTrip ? (
             <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing}
               onPress={() => void handleRefresh()} testID="reload-itinerary-before-confirm" variant="outline" />
           ) : null}
           <AppButton
-            disabled={confirming || itinerary.validation_status === "invalid"}
+            disabled={confirming || isRefreshing || confirmConflict || needsItineraryReload ||
+              itinerary.validation_status === "invalid" || (needsAcknowledgement && !acknowledged)}
             label="Lưu lịch trình"
             loading={confirming}
             onPress={() => void handleConfirmItinerary()}
