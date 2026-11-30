@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import path from "node:path";
+import type { TripReviews } from "../src/api/client/tourGuideApi";
 
 const SCREENSHOT_DIR =
   process.env.PIPELINE_SCREENSHOT_DIR ??
@@ -672,6 +673,45 @@ async function loginThroughUi(page: Page) {
 }
 
 test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
+  test("opens the exact timeline slot for each review finding", async ({ page }) => {
+    await installMockApi(page, createInitialState());
+    const finding = {
+      rule: "active_restriction", severity: "high", message: "Synthetic finding", suggestion: "Synthetic suggestion"
+    } as const;
+    const reviews: TripReviews = {
+      trip_id: "trip-confirmed-1", destination_id: "da-lat", version: 3, review_round: 2,
+      completion_status: "incomplete", has_high_findings: true, missing_reviewers: ["local_expert", "budget_checker"],
+      reports: [{
+        reviewer: "safety_reviewer", verdict: "request_changes",
+        findings: [
+          { ...finding, slot_ref: "slot-day1-1" },
+          { ...finding, slot_ref: "slot-day1-2" },
+          { ...finding, slot_ref: "slot-day2-1" },
+          { ...finding, slot_ref: "removed-slot" }
+        ]
+      }]
+    };
+    await page.route("**/api/trips/trip-confirmed-1/reviews", (route) => route.fulfill({ status: 200, json: reviews }));
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").click();
+    await page.getByTestId("plan-card-trip-confirmed-1").click();
+    const itinerary = page.getByTestId("itinerary-result-screen").last();
+    const review = itinerary.getByTestId("trip-review-summary");
+    await expect(review.getByRole("button")).toHaveCount(3);
+    await expect(review.getByText("Hoạt động liên quan không còn trong lịch trình này.")).toBeVisible();
+
+    for (const [findingLabel, slotId] of [
+      [/Mức cao.*Ngày 1.*08:30/, "slot-day1-1"],
+      [/Mức cao.*Ngày 1.*14:00/, "slot-day1-2"],
+      [/Mức cao.*Ngày 2/, "slot-day2-1"]
+    ] as const) {
+      await review.getByRole("button", { name: findingLabel }).click();
+      const selected = itinerary.getByTestId("selected-timeline-slot-row");
+      await expect(selected.getByTestId(`slot-card-detail-press-${slotId}`)).toBeAttached();
+      await expect(selected.getByTestId("timeline-slot-card")).toBeInViewport({ ratio: 0.5 });
+    }
+  });
+
   test("keeps Hỏi AI clear of timeline cards and transit pills while scrolling", async ({
     page
   }, testInfo) => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -63,7 +63,7 @@ import { TimelineSlotCard } from "../components/TimelineSlotCard";
 import { TransitPill } from "../components/TransitPill";
 import { PoiDetailSheet } from "../components/PoiDetailSheet";
 import { TripMapView } from "../components/TripMapView";
-import { findHighReviewDetails, HighReviewDetails, ReviewSummary } from "../components/ReviewSummary";
+import { findReviewDetails, HighReviewDetails, ReviewSummary } from "../components/ReviewSummary";
 import { TripAlertRow } from "../components/TripAlertRow";
 import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -105,7 +105,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const selectedScenario = route?.params?.scenario ?? null;
 
   const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [focusedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const timelineScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const selectedTimelineSlot = useRef<ComponentRef<typeof View>>(null);
+  const pendingReviewJump = useRef<{ itinerary: ItineraryResponse; day: number; slotId: string } | null>(null);
   const [selectedDetailContext, setSelectedDetailContext] = useState<{
     poi: PoiDisplayInfo;
     slotId: string | null;
@@ -186,7 +189,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const tripReviews = itinerary?.trip_id === tripId && !needsItineraryReload ? ownReviews : null;
   const canLoadReviews = Boolean(tripId && itineraryVersion !== undefined && !selectedScenario && tripApi.getTripReviews);
   const loadingReviews = canLoadReviews && reviewResult?.request !== reviewRequest;
-  const highDetails = useMemo(() => findHighReviewDetails(tripReviews, days), [tripReviews, days]);
+  const reviewDetails = useMemo(() => findReviewDetails(tripReviews, days), [tripReviews, days]);
+  const highDetails = reviewDetails.filter((detail) => detail.severity === "high");
   const hasKnownHighFindings = Boolean(itinerary?.has_high_findings || tripReviews?.has_high_findings || highDetails.length);
   const needsAcknowledgement = hasKnownHighFindings ||
     (requiredReview !== null && requiredReview.tripId === tripId && requiredReview.version === itineraryVersion);
@@ -218,6 +222,32 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 
   const resolvedDayNumber = activeDayPlan?.day_number ?? 1;
+  const selectedSlotId = activeDayPlan?.slots.some((slot) => slot.slot_id === focusedSlotId)
+    ? focusedSlotId
+    : null;
+
+  const scrollToReviewSlot = useCallback(() => {
+    const target = pendingReviewJump.current;
+    if (!target || target.itinerary !== itinerary || target.day !== resolvedDayNumber ||
+      target.slotId !== selectedSlotId) return;
+    const scroll = timelineScroll.current;
+    const content = scroll?.getInnerViewRef();
+    if (!scroll || !content) return;
+    selectedTimelineSlot.current?.measureLayout(content, (_x, y) => {
+      if (pendingReviewJump.current !== target || timelineScroll.current !== scroll) return;
+      pendingReviewJump.current = null;
+      scroll.scrollTo({ y: Math.max(0, y - tokens.spacing.sm), animated: true });
+    }, () => {
+      // If the new day's row has not laid out, its onLayout retries the jump.
+    });
+  }, [itinerary, resolvedDayNumber, selectedSlotId]);
+
+  useLayoutEffect(() => {
+    if (pendingReviewJump.current && pendingReviewJump.current.itinerary !== itinerary) {
+      pendingReviewJump.current = null;
+    }
+    scrollToReviewSlot();
+  }, [scrollToReviewSlot, isTablet, itinerary]);
 
   useEffect(() => {
     if (days.length === 0) {
@@ -233,8 +263,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [days, activeDayNumber]);
 
   useEffect(() => {
+    pendingReviewJump.current = null;
     setSelectedSlotId(null);
-  }, [resolvedDayNumber, selectedScenario, destinationId]);
+  }, [tripId, selectedScenario, destinationId]);
 
   useEffect(() => {
     if (selectedScenario || !tripId || !tripApi.getTrip) {
@@ -660,8 +691,28 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
 
   const handleSelectSlot = useCallback((slotId: string) => {
+    pendingReviewJump.current = null;
     setSelectedSlotId(slotId);
   }, []);
+
+  const handleSelectDay = (day: number) => {
+    if (day === resolvedDayNumber) return;
+    pendingReviewJump.current = null;
+    setSelectedSlotId(null);
+    setActiveDayNumber(day);
+  };
+
+  const handleSelectReviewSlot = (slotId: string) => {
+    const targetDay = days.find((day) => day.slots.some((slot) => slot.slot_id === slotId));
+    if (!targetDay || !itinerary) return;
+    pendingReviewJump.current = { itinerary, day: targetDay.day_number, slotId };
+    if (targetDay.day_number === resolvedDayNumber && selectedSlotId === slotId) {
+      scrollToReviewSlot();
+      return;
+    }
+    setActiveDayNumber(targetDay.day_number);
+    setSelectedSlotId(slotId);
+  };
 
   const handleEditSlot = useCallback((slotId: string) => {
     if (!tripId || selectedScenario) return;
@@ -713,11 +764,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         activeDayPlan?.slots.find((s) => s.poi_id === poi.poi_id)?.slot_id ??
         null;
       if (targetSlotId) {
-        setSelectedSlotId(targetSlotId);
+        handleSelectSlot(targetSlotId);
       }
       setSelectedDetailContext(null);
     },
-    [selectedDetailContext, activeDayPlan]
+    [selectedDetailContext, activeDayPlan, handleSelectSlot]
   );
 
   const handleConfirmDeletePlan = useCallback(async () => {
@@ -973,7 +1024,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <DaySelectorTabs
       activeDayNumber={resolvedDayNumber}
       availableDays={availableDays}
-      onSelectDay={(dayNum) => setActiveDayNumber(dayNum)}
+      onSelectDay={handleSelectDay}
     />
   ) : null;
 
@@ -1005,7 +1056,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews)
         ? <StatusRow label="Một số trạng thái chưa khả dụng." consequence="Bạn vẫn có thể xem lịch trình" /> : null}
       {tripSummary?.is_stale ? <StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /> : null}
-      {tripReviews ? <ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /> : null}
+      {tripReviews ? <ReviewSummary details={reviewDetails} onSelectSlot={handleSelectReviewSlot} reviews={tripReviews} /> : null}
       {tripAlerts?.items.map((alert: TripAlert) => <TripAlertRow alert={alert} key={alert.trip_alert_id} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} />)}
       {/* Daily Weather Forecast Card & Routing Notices (Directly below map) */}
       <WeatherAndToolBanner
@@ -1131,7 +1182,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                   slot={slotContract}
                 />
               ) : null}
-              <View style={styles.timelineSlotRow}>
+              <View
+                collapsable={!isSlotSelected}
+                ref={isSlotSelected ? selectedTimelineSlot : undefined}
+                onLayout={isSlotSelected ? scrollToReviewSlot : undefined}
+                style={styles.timelineSlotRow}
+                testID={isSlotSelected ? "selected-timeline-slot-row" : undefined}
+              >
                 <View style={styles.timelineRailCol}>
                   <View
                     style={[
@@ -1183,7 +1240,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ) : null}
           {needsAcknowledgement && !confirmConflict && !needsItineraryReload ? (
             <>
-              {highDetails.length ? <HighReviewDetails details={highDetails} /> : null}
+              {highDetails.length ? <HighReviewDetails details={highDetails} onSelectSlot={handleSelectReviewSlot} /> : null}
               {canAcknowledge ? (
                 <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
                   disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}
@@ -1444,6 +1501,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             {inlineMapNode}
           </ScrollView>
           <ScrollView
+            ref={timelineScroll}
             contentContainerStyle={styles.tabletTimelineContent}
             refreshControl={
               <RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />
@@ -1455,6 +1513,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         </View>
       ) : (
         <ScrollView
+          ref={timelineScroll}
           contentContainerStyle={styles.scrollContent}
           refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
           style={styles.scrollBody}

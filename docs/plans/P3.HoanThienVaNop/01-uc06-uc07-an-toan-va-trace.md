@@ -59,15 +59,15 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [ ] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ case.
 - [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
 - [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
-- [ ] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.
+- [x] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.
 - [x] Hiển thị rõ trạng thái review thiếu khi một reviewer timeout; không giả `approve`.
 - [ ] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
 - [x] Dùng type sinh từ OpenAPI cho reports và findings của hội đồng review (`ReviewStatusResponse.reports`).
-- [ ] Thêm component test cho hai vòng review và high finding còn lại.
-- [ ] Bấm vào finding chuyển tới đúng ngày và slot theo `slot_ref` trên màn hình lịch trình; nếu `slot_ref` không còn trong lịch hiện tại thì không điều hướng và báo rõ.
+- [x] Thêm component test cho hai vòng review và high finding còn lại.
+- [x] Bấm vào finding chuyển đúng ngày, cuộn tới slot theo `slot_ref` và làm nổi bật điểm dừng. Nếu slot đã bị xóa, finding hiện thông báo tại chỗ.
 - [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
 
-Danh sách review tổng hợp hiện gộp theo rule và chỉ chọn slot đầu tiên. Các test hiện có bao phủ một phần tình huống, còn thiếu bộ eval, đối chứng bật/tắt reviewer và trace xuất từ lần chạy thành công. [Trace UC-06 hiện có](../../traces/UC-06-review.jsonl) là mẫu tổng hợp.
+Các test hiện có bao phủ một phần tình huống qua API. Còn thiếu bộ eval, đối chứng bật/tắt reviewer và trace xuất từ lần chạy thành công. [Trace UC-06 hiện có](../../traces/UC-06-review.jsonl) là mẫu tổng hợp.
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 

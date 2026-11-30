@@ -1,6 +1,6 @@
 import React from "react";
 import { Dimensions, Image, Pressable, RefreshControl, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse, TripReviews } from "../src/api/client/tourGuideApi";
@@ -536,9 +536,9 @@ describe("Itinerary save navigation", () => {
     expect(confirmItinerary.mock.calls).toEqual([["trip-1", 2]]);
 
     fireEvent.press(screen.getByTestId("reload-review-before-confirm"));
-    await screen.findByTestId("high-review-details");
-    expect(screen.getByText(/Ngày 1 ·/)).toBeTruthy();
-    expect(screen.getByText("Chọn một điểm dừng khác hoặc kiểm tra quy định trước khi ghé")).toBeTruthy();
+    const highDetails = within(await screen.findByTestId("high-review-details"));
+    expect(highDetails.getByText(/Ngày 1 ·/)).toBeTruthy();
+    expect(highDetails.getByText("Chọn một điểm dừng khác hoặc kiểm tra quy định trước khi ghé")).toBeTruthy();
     expect(screen.queryByText(/Synthetic backend/)).toBeNull();
     expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
     expect(getTripReviews).toHaveBeenCalledTimes(3);

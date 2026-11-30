@@ -11,6 +11,8 @@ export const styles = StyleSheet.create({
   cardTitle: { color: tokens.color.text, flex: 1, fontSize: 14, fontWeight: "800" },
   status: { alignItems: "center", flexDirection: "row", gap: 4 },
   statusText: { fontSize: 12, fontWeight: "700" },
-  finding: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 36, paddingLeft: tokens.spacing.xs },
-  findingText: { color: tokens.color.textSecondary, flex: 1, fontSize: 13 }
+  finding: { alignItems: "center", borderTopColor: tokens.color.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: "row", gap: tokens.spacing.sm, minHeight: 44, paddingVertical: tokens.spacing.sm },
+  findingBody: { flex: 1, gap: tokens.spacing.xs },
+  findingTitle: { fontSize: 13, fontWeight: "700" },
+  findingText: { color: tokens.color.textSecondary, fontSize: 13 }
 });
