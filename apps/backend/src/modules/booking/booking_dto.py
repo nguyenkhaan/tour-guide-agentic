@@ -120,3 +120,11 @@ class BookingRecordResponse(BaseModel):
     total_planned_cost_vnd: int = Field(ge=0)
     budget_remaining_vnd: int | None = Field(default=None, ge=0)
     over_budget: bool
+
+
+class BookingHistoryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_id: UUID
+    destination_id: str
+    items: list[BookingRecordResponse]

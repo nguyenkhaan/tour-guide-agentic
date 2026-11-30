@@ -44,6 +44,7 @@ from src.shared.itinerary_dto import CreateItineraryRequest
 from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_itinerary_api import _result
+from tests.test_itinerary_run_polling import approved_review
 from tests.test_planner_agent_refactor import (
     _context,
     _FakeModel,
@@ -119,7 +120,7 @@ class CrossDestinationAndSessionEdgeCaseTests(unittest.IsolatedAsyncioTestCase):
 
 
 class RichPoiCatalogAndRestrictionTests(unittest.IsolatedAsyncioTestCase):
-    async def test_hotel_search_and_detail_preserve_ratings_tiers_and_unverified_status(
+    async def test_hotel_search_and_detail_preserve_ratings_tiers_and_verification_status(
         self,
     ) -> None:
         registry = DestinationRegistry()
@@ -150,9 +151,19 @@ class RichPoiCatalogAndRestrictionTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(item.check_in_time, source["check_in_time"])
                     self.assertEqual(item.check_out_time, source["check_out_time"])
                     self.assertEqual(item.reception_hours, source["reception_hours"])
-                    self.assertEqual(item.star_rating_status, "unverified")
-                    self.assertEqual(item.price_status, "unverified")
-                    self.assertEqual(item.opening_hours_status, "unverified")
+                    self.assertEqual(item.star_rating_status, source["star_rating_status"])
+                    self.assertEqual(
+                        item.price_status,
+                        source["price_status"]
+                        if source["ticket_price_vnd"] is not None
+                        else "unverified",
+                    )
+                    self.assertEqual(
+                        item.opening_hours_status,
+                        source["opening_hours_status"]
+                        if source["opening_hours"] is not None
+                        else "unverified",
+                    )
 
     async def test_hotel_rating_requires_approved_source_before_becoming_verified(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -417,6 +428,12 @@ class ValidateCandidateEdgeCaseTests(unittest.IsolatedAsyncioTestCase):
 
 class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
+        weather_patch = patch(
+            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+            new=_FakeWeatherTool.__call__,
+        )
+        weather_patch.start()
+        self.addCleanup(weather_patch.stop)
         self.log: list[str] = []
         self.state = _two_day_state(completed_slot_ids=[])
         self.original = copy.deepcopy(self.state)
@@ -923,6 +940,10 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch(f"{PLANNING}.create_agent_runtime", return_value=SimpleNamespace()),
             patch(f"{PLANNING}.create_planner_agent", return_value=planner),
+            patch(
+                f"{PLANNING}.create_planning_review_agent",
+                return_value=SimpleNamespace(coordinate=AsyncMock(side_effect=approved_review)),
+            ),
             patch(f"{PLANNING}.DatabaseTraceSink", return_value=AsyncMock()),
         ):
             status_resp = await service.start_itinerary_run(
@@ -933,6 +954,7 @@ class ScopedReplanCompletedSlotConflictTests(unittest.IsolatedAsyncioTestCase):
             record = service._run_store.get_owned("user-a", trips.row.trip_id, status_resp.run_id)
             assert record.task is not None
             await record.task
+            self.assertEqual(record.status, "completed")
 
         fake_reader.read_user_preferences.assert_awaited_once()
         planner.plan.assert_awaited_once()

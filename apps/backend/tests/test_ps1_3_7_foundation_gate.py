@@ -327,7 +327,7 @@ class FoundationGateAC3MigrationSafetyTests(unittest.TestCase):
 
     def test_setup_test_db_declares_all_expected_tables(self) -> None:
         self.assertEqual(len(TEST_SCHEMA_TABLES), 12)
-        self.assertEqual(len(TEST_SCHEMA_MIGRATIONS), 4)
+        self.assertEqual(len(TEST_SCHEMA_MIGRATIONS), 8)
 
 
 # ---------------------------------------------------------------------------

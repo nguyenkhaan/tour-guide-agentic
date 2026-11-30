@@ -123,6 +123,29 @@ describe("TourGuideApi auth requests", () => {
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([200, 401])("discards an old session response (%s) and never replays under the new account", async (status) => {
+    let version = 1;
+    let token = "at_a";
+    let finish!: (response: Response) => void;
+    const refreshAccessToken = jest.fn().mockResolvedValue(true);
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const api = createTourGuideApi({
+      baseUrl: "http://127.0.0.1:4000",
+      getAccessToken: () => token,
+      getSessionVersion: () => version,
+      sessionVersion: version,
+      refreshAccessToken
+    });
+    const request = api.getSession();
+    version = 2;
+    token = "at_b";
+    finish(new Response(JSON.stringify({ user_id: "account-a" }), { status, headers: { "content-type": "application/json" } }));
+    await expect(request).rejects.toMatchObject({ kind: "cancelled" });
+    await expect(api.getSession()).rejects.toMatchObject({ kind: "cancelled" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
 });
 
 describe("TourGuideApi trip requests", () => {

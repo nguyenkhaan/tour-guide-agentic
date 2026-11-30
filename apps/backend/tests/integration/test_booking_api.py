@@ -98,6 +98,36 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
     def bearer(self, user_id: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.create_test_jwt(user_id)}"}
 
+    async def test_booking_history_survives_restart_and_is_owner_scoped(self):
+        trip = await self._create_trip(self.user_a, "da-lat", budget_total=5_000_000)
+        hold, approval = await self.full_confirm_flow(self.user_a, trip.trip_id)
+        confirmed = await self.service_call(
+            "confirm_booking",
+            self.user_a,
+            trip.trip_id,
+            {
+                "hold_id": hold.hold_id,
+                "approval_id": approval.approval_id,
+                "idempotency_key": "history-confirm",
+            },
+        )
+        path = f"/api/trips/{trip.trip_id}/booking"
+        async with self.client() as client:
+            self.assertEqual((await client.get(path)).status_code, 401)
+            foreign = await client.get(path, headers=self.bearer(self.user_b))
+            self.assertEqual(foreign.status_code, 404)
+            response = await client.get(path, headers=self.bearer(self.user_a))
+            self.assertEqual(response.status_code, 200)
+            history = response.json()
+            self.assertEqual(history["destination_id"], "da-lat")
+            self.assertEqual(len(history["items"]), 1)
+            self.assertEqual(history["items"][0]["booking_id"], confirmed.booking_id)
+            self.assertEqual(history["items"][0]["status"], "confirmed")
+            for private in ("approval_id", "idempotency_key", "user_id", "state_json"):
+                self.assertNotIn(private, response.text)
+            replay = await client.get(path, headers=self.bearer(self.user_a))
+            self.assertEqual(replay.json(), history)
+
     async def full_confirm_flow(self, user_id: str, trip_id: uuid.UUID) -> Any:
         search = await self.service_call(
             "search_availability", user_id, trip_id, {"service_type": "stay"}

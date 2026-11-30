@@ -41,13 +41,13 @@
 
 | Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
 | --- | --- | --- | --- |
-| `users` | P1.3; `0005/0006` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
+| `users` | P1.3; `0005/0006`, D-28 `0011` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
 | `password_reset_challenges` | D-28; `0011` chờ review | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
 | `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
-| `agent_sessions` | P1.3; `0005` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
+| `agent_sessions` | P1.3; `0005/0009/0010` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
 | `messages` | P1.3; `0005/0006` | FK owner → users và FK ghép `(agent_session_id,user_id)` → session; destination qua session | Chưa có TTL |
-| `media_files` | P1.3; `0005` | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL; binary capability bị chặn |
+| `media_files` | P1.3; `0005`, D-20 | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL riêng; binary S3-compatible, URL 3600s |
 | `trip_states` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users; lọc destination khi đã xác định, draft có thể NULL | 30 ngày từ cập nhật/soft delete theo D-08 |
 | `memory_items` | P1.1 baseline, P3.1 UC-07; `0001/0006` | FK owner → users; `scope=global` không có destination, `scope=destination` phải có | 90 ngày normal; 30 ngày sensitive có consent |
 | `approval_records` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users và FK ghép trip/owner/destination | Pending 10 phút; consumed/revoked tối đa 30 ngày |
@@ -985,7 +985,7 @@ Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ to�
     3. Bắn `409 Conflict` khi cập nhật `trip_states` với `version` cũ (OCC stale version).
     4. Từ chối `confirm_booking` / `cancel_booking` khi thiếu `approval_id`, sai giá, hết hạn hoặc dùng lại lần 2.
     5. Gọi `SELECT * FROM purge_expired_records(:fixed_future_time)` để xác minh xóa đúng các bản ghi hết hạn.
-    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng từ chuỗi migration hiện có `0001`–`0007`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
+    6. Schema `integration_test` được `scripts/setup_test_db.py` dựng từ chuỗi migration hiện có `0001`–`0011`; test tạo dòng `users` trước khi ghi bảng có owner (FK `0006`) và kiểm constraint auth/hội thoại trong `tests/integration/test_auth_conversation_schema.py`.
 
 ---
 

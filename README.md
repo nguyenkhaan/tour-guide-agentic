@@ -128,6 +128,8 @@ bun run start
 ./scripts/run-ci.sh --all
 ```
 
+`--all` yêu cầu Bun 1.3.14 và hai generated artifacts khớp HEAD; chạy thêm Playwright với provider được kiểm soát. Integration hoặc E2E bị skip, expected failure hay không chạy test sẽ chặn gate. Live provider eval và kiểm tra build thiết bị vẫn cần evidence riêng; xem `docs/reports/PS3.2.3-release-candidate.md`.
+
 ### Kích hoạt Git Pre-push Hook
 ```bash
 git config core.hooksPath .githooks
@@ -168,7 +170,7 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | **Eval & Nguồn** | Chạy một eval case đơn lẻ | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
 | | Kiểm tra tính hợp lệ của inventory nguồn | `apps/backend/.venv/bin/python scripts/validate_sources.py` |
 | **Toàn cục** | Chạy CI hermetic kiểm tra toàn bộ | `./scripts/run-ci.sh` |
-| | Chạy CI đầy đủ kèm integration test | `./scripts/run-ci.sh --all` |
+| | Chạy CI kèm integration và Playwright controlled, từ candidate có Bun 1.3.14 và generated artifacts khớp HEAD; skip làm gate thất bại | `./scripts/run-ci.sh --all` |
 | | Khởi động đồng thời cả 2 dịch vụ | `./scripts/run-dev.sh` |
 
 ---

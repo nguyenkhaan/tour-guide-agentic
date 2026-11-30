@@ -44,7 +44,7 @@ Trong pha UI/UX Cẩm nang, năng lực được duyệt gồm tab trung tâm `C
 6. Người dùng xem/sửa/xóa sở thích đã lưu. Dữ liệu nhạy cảm chỉ được lưu sau khi đồng ý.
 7. Nếu dùng mock booking, bước xác nhận cuối cùng chỉ chạy với `approval_id` hợp lệ, kèm giá, chính sách hủy, tổng chi dự kiến gồm itinerary và booking đã xác nhận, và ngân sách còn lại. Giá hoặc tổng chi đổi phải xem báo giá mới và duyệt lại; booking không ghi đè chi tiêu thực tế.
 
-Theo D-25, backend booking giả lập đã có `POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}` (PS2.3.5); phần tích hợp mobile thuộc PS2.3.6–PS2.3.7. UI chưa kết nối API vẫn phải ghi Demo hoặc ẩn.
+Theo D-25, booking giả lập có `POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}` và `GET /api/trips/{trip_id}/booking` để tải lại các booking đã lưu của owner. Mobile mở màn hình đặt chỗ từ lịch trình, hiển thị giá/chính sách/tổng chi/ngân sách rồi yêu cầu xác nhận riêng trước khi xin approval. Giá đổi cần xem lại và duyệt lại; retry sau mất phản hồi dùng lại cùng approval và idempotency key. Không có thanh toán thật. UI chưa kết nối API vẫn phải ghi Demo hoặc ẩn.
 
 ### 3.1. Hồ sơ và vòng đời lịch trình
 
@@ -84,7 +84,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | Khởi động mobile app | `cd apps/mobile && bun run start` |
 | Quét secret | `./scripts/check-secrets.sh` |
-| Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration) |
+| Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration và Playwright controlled; bắt buộc Bun 1.3.14, generated artifacts khớp HEAD, không bỏ qua integration/E2E) |
 | Khởi động đồng thời dev | `./scripts/run-dev.sh` |
 
 Các nhóm lệnh còn lại cần chốt theo contract sau:

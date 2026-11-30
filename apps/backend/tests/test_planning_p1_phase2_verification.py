@@ -37,6 +37,7 @@ from src.shared.itinerary_dto import (
 )
 from src.shared.trip_profile_dto import TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
+from tests.test_itinerary_run_polling import approved_review
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 SERVICE = "src.modules.trip.trip_planning_service"
@@ -220,7 +221,7 @@ class AsyncRunsAndValidationHttpPhase2Tests(unittest.TestCase):
     def setUp(self) -> None:
         use_synthetic_auth(self)
         self._saved_overrides = copy.copy(app.dependency_overrides)
-        self.client = TestClient(app, raise_server_exceptions=False)
+        self.client = self.enterContext(TestClient(app, raise_server_exceptions=False))
 
     def tearDown(self) -> None:
         app.dependency_overrides = self._saved_overrides
@@ -321,6 +322,10 @@ class AsyncRunsAndValidationHttpPhase2Tests(unittest.TestCase):
         with (
             patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
             patch(f"{SERVICE}.create_planner_agent", return_value=_Planner()),
+            patch(
+                f"{SERVICE}.create_planning_review_agent",
+                return_value=SimpleNamespace(coordinate=AsyncMock(side_effect=approved_review)),
+            ),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
         ):
             start_resp = self.client.post(

@@ -1,66 +1,138 @@
-import { CalendarDays, CircleCheck, CircleX, CloudSun, ListChecks, Lock, Route, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react-native";
-import { useState } from "react";
+import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import type { TraceSummaryItem, TripApi, TripResponse } from "../../../api/client/tourGuideApi";
+import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
 import { styles } from "./TraceSummaryScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TraceSummary">;
-type StepState = "done" | "warning" | "failed";
-type DemoStep = { label: string; detail: string; Icon: LucideIcon; state: StepState; ms: number };
 
-/** Labeled demo trace (no trace viewer API yet); private values are shown redacted. */
-const DEMO_RUNS: Array<{ id: string; label: string; steps: DemoStep[] }> = [
-  { id: "plan", label: "Lập lịch", steps: [
-    { label: "Đọc hồ sơ chuyến đi", detail: "Ngân sách ••••, 2 người lớn", Icon: CalendarDays, state: "done", ms: 120 },
-    { label: "Lấy dữ liệu thời tiết", detail: "Open-Meteo · 3 ngày", Icon: CloudSun, state: "done", ms: 640 },
-    { label: "Tính tuyến đường", detail: "2 chặng chưa xác minh", Icon: Route, state: "warning", ms: 910 },
-    { label: "Kiểm tra lịch", detail: "Giờ mở cửa chưa xác minh · 1 hoạt động", Icon: ListChecks, state: "warning", ms: 85 },
-    { label: "Ba reviewer đánh giá", detail: "Kiểm tra an toàn chưa hoàn thành", Icon: ShieldCheck, state: "failed", ms: 3000 }
-  ] },
-  { id: "replan", label: "Điều chỉnh", steps: [
-    { label: "Nhận yêu cầu điều chỉnh", detail: "Lý do: mưa lớn", Icon: CloudSun, state: "done", ms: 40 },
-    { label: "Giữ các điểm đã đi", detail: "1 hoạt động được khóa", Icon: Lock, state: "done", ms: 30 },
-    { label: "Kiểm tra lại lịch", detail: "Không còn lỗi chặn", Icon: ListChecks, state: "done", ms: 90 }
-  ] }
-];
-
-const stateMeta: Record<StepState, { Icon: LucideIcon; color: string; label: string }> = {
-  done: { Icon: CircleCheck, color: tokens.color.success, label: "Hoàn tất" },
-  warning: { Icon: TriangleAlert, color: tokens.color.warningText, label: "Có lưu ý" },
-  failed: { Icon: CircleX, color: tokens.color.danger, label: "Chưa hoàn thành" }
+const eventLabels: Record<TraceSummaryItem["event_type"], string> = {
+  workflow_step: "Xử lý yêu cầu", model_call: "Phân tích bằng trợ lý", tool_call: "Tra cứu dữ liệu",
+  skill_call: "Thực hiện tác vụ", validator_run: "Kiểm tra lịch trình", review_finding: "Đánh giá lịch trình",
+  approval_decision: "Kiểm tra phê duyệt", checkpoint: "Lưu tiến trình", compaction: "Tóm tắt ngữ cảnh",
+  guardrail: "Kiểm tra an toàn", error: "Gặp lỗi xử lý"
 };
 
-export function TraceSummaryScreen({ navigation }: Props) {
-  const [runId, setRunId] = useState(DEMO_RUNS[0]!.id);
-  const run = DEMO_RUNS.find((item) => item.id === runId) ?? DEMO_RUNS[0]!;
+const nodeLabels: Record<string, string> = {
+  draft_itinerary: "Soạn lịch trình", validate_draft: "Kiểm tra lịch trình", gather_facts: "Thu thập thông tin",
+  persist_itinerary: "Lưu lịch trình", local_expert: "Đánh giá địa phương", budget_checker: "Kiểm tra ngân sách",
+  safety_reviewer: "Kiểm tra an toàn", narration_retrieve: "Tìm nguồn thuyết minh",
+  narration_generate: "Soạn thuyết minh", incident: "Xử lý sự cố", resume: "Tiếp tục xử lý"
+};
+
+function TraceTimeline({ api, tripId }: { api: TripApi; tripId: string }) {
+  const [items, setItems] = useState<TraceSummaryItem[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [request, setRequest] = useState<{ cursor?: string }>({});
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [run, setRun] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setStatus("loading");
+      try {
+        if (!api.listTripTraces) throw new Error("unavailable");
+        const page = await api.listTripTraces(tripId, { limit: 30, cursor: request.cursor });
+        if (!active) return;
+        setItems((previous) => request.cursor ? [...previous, ...page.items] : page.items);
+        setNext(page.next_cursor ?? null);
+        setStatus("ready");
+      } catch {
+        if (active) setStatus("error");
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [api, tripId, request]);
+
+  const runs = [...new Set(items.flatMap((item) => item.run_id ? [item.run_id] : []))];
+  const visible = run ? items.filter((item) => item.run_id === run) : items;
+
+  return <>
+    {runs.length > 1 ? <ScrollView contentContainerStyle={styles.chips} horizontal showsHorizontalScrollIndicator={false}>
+      {[null, ...runs].map((id, index) => <Pressable key={id ?? "all"} accessibilityRole="button" accessibilityState={{ selected: run === id }} onPress={() => setRun(id)} style={[styles.chip, run === id && styles.chipActive]}><Text style={[styles.chipText, run === id && styles.chipTextActive]}>{index === 0 ? "Tất cả" : `Lần xử lý ${index}`}</Text></Pressable>)}
+    </ScrollView> : null}
+    {status === "loading" ? <StatusRow label="Đang tải tiến trình" variant="info" /> : null}
+    {status === "error" ? <><StatusRow label="Không thể tải tiến trình" variant="danger" /><AppButton label="Thử lại" variant="outline" onPress={() => setRequest({ ...request })} /></> : null}
+    {status === "ready" && visible.length === 0 ? <StatusRow label="Chưa có tiến trình được ghi nhận" variant="muted" /> : null}
+    {visible.length > 0 ? <View style={styles.timeline}>
+      {visible.map((item, index) => {
+        const failed = item.status === "error" || item.event_type === "error";
+        const meta = failed ? { Icon: CircleX, color: tokens.color.danger, label: "Gặp lỗi" }
+          : item.status === "success" ? { Icon: CircleCheck, color: tokens.color.success, label: "Hoàn tất" }
+            : item.status === "unavailable" ? { Icon: TriangleAlert, color: tokens.color.warningText, label: "Không khả dụng" }
+              : { Icon: Info, color: tokens.color.muted, label: "Đã ghi nhận" };
+        return <View key={item.event_id} style={styles.step}>
+          <View style={styles.rail}><View style={[styles.dot, { borderColor: meta.color }]}><meta.Icon color={meta.color} size={16} /></View>{index < visible.length - 1 ? <View style={styles.line} /> : null}</View>
+          <View style={styles.stepCopy}>
+            <Text style={styles.stepTitle}>{(item.node && Object.prototype.hasOwnProperty.call(nodeLabels, item.node) ? nodeLabels[item.node] : null) ?? eventLabels[item.event_type]}</Text>
+            <Text style={styles.stepDetail}>{new Date(item.created_at).toLocaleString("vi-VN")}</Text>
+            <View style={styles.stepMeta}><Text style={[styles.stepState, { color: meta.color }]}>{meta.label}</Text>{item.duration_ms !== null ? <Text style={styles.stepTime}>· {Math.round(item.duration_ms)} ms</Text> : null}</View>
+          </View>
+        </View>;
+      })}
+    </View> : null}
+    {next && status === "ready" ? <AppButton label="Tải thêm tiến trình" variant="outline" onPress={() => setRequest({ cursor: next })} /> : null}
+  </>;
+}
+
+function TripTracePicker({ api, initialTripId }: { api: TripApi; initialTripId?: string }) {
+  const [selected, setSelected] = useState(initialTripId);
+  const [trips, setTrips] = useState<TripResponse[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [request, setRequest] = useState<{ cursor?: string }>({});
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    if (initialTripId) return;
+    let active = true;
+    const load = async () => {
+      setStatus("loading");
+      try {
+        if (!api.listTrips) throw new Error("unavailable");
+        const page = await api.listTrips({ limit: 20, cursor: request.cursor });
+        if (!active) return;
+        setTrips((previous) => request.cursor ? [...previous, ...page.items] : page.items);
+        setNext(page.next_cursor ?? null);
+        setStatus("ready");
+      } catch {
+        if (active) setStatus("error");
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [api, initialTripId, request]);
+
+  return <>
+    {!initialTripId ? <>
+      <Text style={styles.stepTitle}>Chọn chuyến đi</Text>
+      {trips.map((trip, index) => <AppButton key={trip.trip_id} label={(trip.title || `Chuyến đi ${index + 1}`) + (trip.start_date ? ` · ${trip.start_date}` : "")} variant={selected === trip.trip_id ? "primary" : "outline"} onPress={() => setSelected(trip.trip_id)} />)}
+      {status === "loading" ? <StatusRow label="Đang tải chuyến đi" variant="info" /> : null}
+      {status === "error" ? <><StatusRow label="Không thể tải chuyến đi" variant="danger" /><AppButton label="Thử lại" variant="outline" onPress={() => setRequest({ ...request })} /></> : null}
+      {status === "ready" && trips.length === 0 ? <StatusRow label="Chưa có chuyến đi" variant="muted" /> : null}
+      {next && status === "ready" ? <AppButton label="Tải thêm chuyến đi" variant="outline" onPress={() => setRequest({ cursor: next })} /> : null}
+    </> : null}
+    {selected ? <TraceTimeline key={selected} api={api} tripId={selected} /> : null}
+  </>;
+}
+
+export function TraceSummaryScreen({ navigation, route }: Props) {
+  const { tripApi, identity } = useAuth();
   return <AppScreen>
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="Các bước trợ lý đã thực hiện" title="Tiến trình xử lý" />
     <View style={styles.container} testID="trace-summary-screen">
-      <DemoBanner />
-      <ScrollView contentContainerStyle={styles.chips} horizontal showsHorizontalScrollIndicator={false}>
-        {DEMO_RUNS.map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === runId }} key={item.id} onPress={() => setRunId(item.id)} style={[styles.chip, item.id === runId && styles.chipActive]}><Text style={[styles.chipText, item.id === runId && styles.chipTextActive]}>{item.label}</Text></Pressable>)}
-      </ScrollView>
-      <StatusRow label="Thông tin riêng tư đã được che (••••)" variant="muted" />
-      <View style={styles.timeline}>
-        {run.steps.map((step, index) => {
-          const meta = stateMeta[step.state];
-          return <View key={step.label} style={styles.step}>
-            <View style={styles.rail}><View style={[styles.dot, { borderColor: meta.color }]}><step.Icon color={meta.color} size={16} /></View>{index < run.steps.length - 1 ? <View style={styles.line} /> : null}</View>
-            <View style={styles.stepCopy}>
-              <Text style={styles.stepTitle}>{step.label}</Text>
-              <Text style={styles.stepDetail}>{step.detail}</Text>
-              <View style={styles.stepMeta}><meta.Icon color={meta.color} size={13} /><Text style={[styles.stepState, { color: meta.color }]}>{meta.label}</Text><Text style={styles.stepTime}>· {step.ms < 1000 ? `${step.ms} ms` : `${(step.ms / 1000).toFixed(1)} giây`}</Text></View>
-            </View>
-          </View>;
-        })}
-      </View>
+      <StatusRow label="Thông tin riêng tư đã được ẩn" variant="muted" />
+      <TripTracePicker key={`${identity?.email ?? "anonymous"}:${route.params?.tripId ?? "picker"}`} api={tripApi} initialTripId={route.params?.tripId} />
     </View>
   </AppScreen>;
 }
