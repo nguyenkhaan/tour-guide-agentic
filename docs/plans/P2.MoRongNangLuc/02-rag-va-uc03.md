@@ -85,7 +85,7 @@
 - [x] Chỉ lấy vị trí trong phiên sau khi giải thích mục đích và được người dùng cho phép; không ghi tọa độ chính xác vào memory hoặc trace. (Adapter `narrationLocation.ts` dùng Expo Location foreground, chỉ trả POI ID sau khi xếp hạng local.)
 - [x] Hiển thị câu trả lời, citation và URL nguồn trên React Native. (`NarrationSources`, có đoạn trích và chỉ mở HTTP(S).)
 - [x] Hiển thị trạng thái không có bằng chứng, provider unavailable và retry. (Giữ câu hỏi, khóa gửi trùng; không tạo câu trả lời demo.)
-- [x] Không làm TTS trong phạm vi bắt buộc; chỉ thêm sau khi cổng UC-03 đã đạt.
+- [x] TTS là mở rộng tùy chọn được người dùng yêu cầu ngày 29/11: chỉ đọc answer completed trong màn Thuyết minh, không đọc citation/URL, không đổi pipeline hoặc thay thế cổng chất lượng UC-03.
 - [x] Chạy citation hợp lệ, no-answer, cross-lingual và provider unavailable/thử lại qua generated HTTP client với API fixture trên mobile/tablet; component test bao phủ trạng thái timeout/quota. Backend `test_narration.py` kiểm invalid citation, checker failure và generation quota. Không coi fixture là bằng chứng provider/shared-dev live; phần đó thuộc PS2.2.6.
 - [x] Dùng generated type; citation component chỉ nhận URL/source từ response đã qua server validation.
 - [x] Thêm component test cho quyền vị trí bị từ chối và chọn POI thủ công. (`NarrationChatScreen.test.tsx`, `narrationLocation.test.ts`.)

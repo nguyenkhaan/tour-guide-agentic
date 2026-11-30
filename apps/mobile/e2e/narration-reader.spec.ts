@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { installNarrationSpeech } from "./support/narrationSpeech";
 
 test("conversation hub and POI reader keep sources and continue the same UC03 session", async ({ page }, info) => {
+  await installNarrationSpeech(page);
   const stamp = "2026-11-28T00:00:00Z";
   const session = { agent_session_id: "00000000-0000-4000-8000-000000000001", destination_id: "da-lat", trip_id: null, kind: "place_qa", title: "Thuyết minh · Ga Đà Lạt", summary: null, status: "active", created_at: stamp, updated_at: stamp, archived_at: null };
   const poi = { destination_id: "da-lat", poi_id: "da-lat:poi:002", name_vi: "Ga Đà Lạt", name_en: "Da Lat Station", category: "sightseeing", tags: [], lat: 11.94, lon: 108.45, images: [], primary_image: null, source_urls: [], opening_hours_status: "unverified", price_status: "unverified", star_rating_status: "unverified", ticket_prices: [] };
@@ -49,10 +51,41 @@ test("conversation hub and POI reader keep sources and continue the same UC03 se
   await page.getByRole("button", { name: "Tạo thuyết minh", exact: true }).click();
   await expect(page.getByText("Bài thuyết minh ngắn đã kiểm chứng trong fixture.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mở nguồn 1: Lịch sử" })).toBeVisible();
+  await expect(page.getByTestId("narration-player")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tạm dừng thuyết minh", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { narrationSpeechCalls: unknown[] }).narrationSpeechCalls.length)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { narrationSpeechCalls: { text: string }[] }).narrationSpeechCalls[0].text)).toBe("Bài thuyết minh ngắn đã kiểm chứng trong fixture.");
+  await page.getByRole("button", { name: "Tạm dừng thuyết minh", exact: true }).click();
+  await page.getByRole("button", { name: "Giọng đọc · Tốc độ", exact: true }).click();
+  await page.getByRole("button", { name: "Tốc độ 1.25x", exact: true }).click();
+  await page.getByRole("button", { name: "Giọng Việt kiểm thử", exact: true }).click();
+  await page.getByRole("button", { name: "Nghe thuyết minh", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { narrationSpeechCalls: { rate: number }[] }).narrationSpeechCalls.at(-1)?.rate)).toBe(1.25);
+  expect(bodies).toHaveLength(1);
+  await page.getByRole("button", { name: "Giọng đọc · Tốc độ", exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.evaluate(() => {
+    const target = window as unknown as { narrationAvailableVoices: { lang: string }[]; narrationSavedVoices: { lang: string }[] };
+    target.narrationSavedVoices = [...target.narrationAvailableVoices];
+    target.narrationAvailableVoices = target.narrationAvailableVoices.filter((voice) => voice.lang.startsWith("en"));
+  });
+  const callsBeforeMissingVoice = await page.evaluate(() => (window as unknown as { narrationSpeechCalls: unknown[] }).narrationSpeechCalls.length);
   await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
   await expect(page.getByText("Bài thuyết minh ngắn đã kiểm chứng trong fixture.", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Tạo thuyết minh", exact: true }).click();
   await expect(page.getByText("Bài thuyết minh chi tiết đã kiểm chứng trong fixture.", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Chưa có giọng Tiếng Việt phù hợp");
+  expect(await page.evaluate(() => (window as unknown as { narrationSpeechCalls: unknown[] }).narrationSpeechCalls.length)).toBe(callsBeforeMissingVoice);
+  await page.evaluate(() => {
+    const target = window as unknown as { narrationAvailableVoices: unknown[]; narrationSavedVoices: unknown[] };
+    target.narrationAvailableVoices = target.narrationSavedVoices;
+  });
+  await page.getByRole("button", { name: "Tải lại danh sách giọng", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Giọng Việt kiểm thử", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Nghe thuyết minh", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { narrationSpeechCalls: { voice: string }[] }).narrationSpeechCalls.at(-1)?.voice)).toBe("vi-fixture");
+  expect(bodies).toHaveLength(2);
+  await page.getByRole("button", { name: "Giọng đọc · Tốc độ", exact: true }).click();
   await page.screenshot({ path: info.outputPath("narration-reader.png"), fullPage: true });
   await page.getByRole("button", { name: "Hỏi thêm về Ga Đà Lạt", exact: true }).click();
   await expect(page.getByLabel("Câu hỏi về địa điểm")).toBeVisible();
