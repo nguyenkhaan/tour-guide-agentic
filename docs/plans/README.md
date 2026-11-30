@@ -91,7 +91,8 @@ P3.2 full-application E2E + regression + release
 - Mọi thay đổi state hoặc booking phải kiểm quyền theo `user_id` lấy từ JWT; không tin `user_id` từ request body.
 - Mỗi task phải có test phù hợp và trace đủ để giải thích kết quả.
 - Gold answer của eval không được đưa vào prompt, tool hoặc context của agent.
-- Không thêm địa điểm ngoài hai manifest ban đầu, thanh toán thật, OTA thật, TTS hoặc UC ngoài phạm vi trước khi sáu UC chính đạt cổng hoàn thành.
+- Không thêm địa điểm ngoài hai manifest ban đầu, thanh toán thật, OTA thật hoặc UC ngoài phạm vi trước khi sáu UC chính đạt cổng hoàn thành.
+  Ngoại lệ TTS theo D-26 ngày 29/11/2026 chỉ cho phép đọc thuyết minh trên thiết bị hoặc trình duyệt trong màn **Thuyết minh**, không thay thế cổng chất lượng UC-03.
 - Chưa ghi lệnh install/dev/test/lint/eval/build cho đến khi manifest thật được tạo trong P1. Sau đó cập nhật D-12 và dùng đúng các lệnh đã chạy thành công.
 
 ## Cấu trúc repo dự kiến cần khóa trong P1

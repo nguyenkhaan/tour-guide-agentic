@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { checkVoiceDraft, installVoiceFixture } from "./support/voiceInput";
 
 test("contextual assistant: consent, follow-up, comparison, real job stages, failure and history", async ({ page }, testInfo) => {
+  await installVoiceFixture(page);
   const stamp = "2026-11-22T00:00:00Z";
   const session = { agent_session_id: "00000000-0000-4000-8000-000000000001", trip_id: null, destination_id: "da-lat", title: "Hỏi đáp · Ga Đà Lạt", summary: null, status: "active", created_at: stamp, updated_at: stamp, archived_at: null };
   const messages: Record<string, unknown>[] = [];
@@ -67,6 +69,9 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
   await page.getByTestId("sessions-create").click();
   await expect(page.getByText("Bạn muốn khám phá điều gì?", { exact: true })).toBeVisible();
   expect(creates).toBe(0);
+  await checkVoiceDraft(page, "Câu hỏi về địa điểm", "narration-send");
+  expect(creates).toBe(0);
+  expect(calls).toBe(0);
   await page.getByRole("button", { name: "Tôi đang ở đây", exact: true }).click();
   await page.getByRole("button", { name: "Không, chọn thủ công", exact: true }).click();
   await page.getByRole("button", { name: "Ga Đà Lạt", exact: true }).click();

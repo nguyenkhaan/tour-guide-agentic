@@ -58,7 +58,12 @@ Prompt yêu cầu model trả lời trực tiếp từ ngữ cảnh, giữ dấu
 
 ## Giao diện hỏi đáp địa điểm
 
-Theo D-26 cập nhật ngày 28/11/2026, tab **Hội thoại** mở danh sách phiên Đang hoạt động/Đã lưu trữ; tạo mới mở composer UC-03, mở lại phiên theo loại place_qa/trip_companion. Composer UC-03 giữ hỏi tiếp, so sánh, chọn POI và quyền vị trí; luôn gửi `intent=knowledge`, kể cả khi phiên gắn trip, và không đọc dữ liệu chuyến đi. Màn **Thuyết minh** mở từ Cẩm nang hoặc chi tiết POI trên lịch trình, gọi job narration khi bấm Tạo thuyết minh, có lựa chọn Ngắn/Chi tiết và Việt/Anh, nguồn từ response đã kiểm chứng, và Hỏi thêm mở cùng session. Nội dung từng mode/ngôn ngữ được giữ riêng trong phiên màn hình; đổi lựa chọn không tự gọi model. Lỗi GET cho phép kiểm tra lại cùng job, lỗi POST giữ client_turn_id. TTS và tự phát theo vị trí chưa triển khai. Không phải tạo trip để hỏi kiến thức địa điểm.
+Theo D-26 cập nhật ngày 28/11/2026, tab **Hội thoại** mở danh sách phiên Đang hoạt động/Đã lưu trữ; tạo mới mở composer UC-03, mở lại phiên theo loại place_qa/trip_companion.
+Composer UC-03 giữ hỏi tiếp, so sánh, chọn POI và quyền vị trí; luôn gửi `intent=knowledge`, kể cả khi phiên gắn trip, và không đọc dữ liệu chuyến đi.
+Màn **Thuyết minh** mở từ Cẩm nang hoặc chi tiết POI trên lịch trình, gọi job narration khi bấm Tạo thuyết minh, có lựa chọn Ngắn/Chi tiết và Việt/Anh, nguồn từ response đã kiểm chứng, và Hỏi thêm mở cùng session.
+Nội dung từng mode/ngôn ngữ được giữ riêng trong phiên màn hình; đổi lựa chọn không tự gọi model.
+Lỗi GET cho phép kiểm tra lại cùng job, lỗi POST giữ client_turn_id.
+Không phải tạo trip để hỏi kiến thức địa điểm.
 
 Session chỉ được tạo khi gửi câu đầu tiên. Backend lưu cặp user/assistant với citation và metadata ngữ cảnh; mobile không gửi thêm message để lưu trùng. Mở lại phiên tải lịch sử có phân trang; phiên lưu trữ chỉ đọc. Đổi destination yêu cầu mở hội thoại mới. Nếu lịch sử tải lại lỗi sau khi có kết quả, chỉ tải lại lịch sử, không chạy generation lần nữa.
 
@@ -66,7 +71,14 @@ Resolver xác định tên POI từ catalog và tham chiếu như “nó”, “
 
 UC-03 chỉ nhận câu hỏi kiến thức địa điểm. Service không lấy snapshot lịch trình, hồ sơ hay trạng thái hoàn tất của trip; không truyền trip_evidence hoặc tắt knowledge retrieval để trả lời lịch trình. Nguồn trả về chỉ có source_type=knowledge. Câu ngoài phạm vi bị chặn trước graph, không hiện nút chuyển chức năng. Companion không được gọi retrieve_knowledge hoặc chuyển sang UC-03. Graph RAG, prompt sinh nội dung và citation checker giữ nguyên.
 
-UI hiển thị stage từ job server; lỗi mạng tiếp tục kiểm job cũ, không tự tạo lượt mới. Phân biệt thiếu bằng chứng, lỗi provider và lỗi generation/checker. Nguồn thu gọn sau nút **Xem nguồn**, mở đoạn trích và URL HTTP(S) từ response/history server; không mở scheme lạ. Không làm TTS.
+UI hiển thị stage từ job server; lỗi mạng tiếp tục kiểm job cũ, không tự tạo lượt mới.
+Phân biệt thiếu bằng chứng, lỗi provider và lỗi generation/checker.
+Nguồn thu gọn sau nút **Xem nguồn**, mở đoạn trích và URL HTTP(S) từ response/history server; không mở scheme lạ.
+
+Theo D-26 cập nhật ngày 29/11/2026, TTS chỉ chạy trên thiết bị hoặc trình duyệt trong màn **Thuyết minh**, đọc bản sao câu trả lời đã kiểm chứng sau khi bỏ marker trích dẫn và URL, bằng giọng đúng ngôn ngữ Việt/Anh.
+Nội dung lấy từ cache không tự phát; giọng đọc dừng khi rời màn hình hoặc app chuyển về nền, và không tự phát khi app đã ở nền hoặc tab đang ẩn.
+Không triển khai tự phát theo vị trí.
+Nhập giọng nói trong **Hỏi đáp có nguồn** và **Hỏi về chuyến đi** chỉ điền bản nháp, không tự gửi.
 
 Gợi ý POI gần người dùng là tùy chọn. Sau giải thích và đồng ý, Expo Location xin quyền foreground, xếp hạng POI trên thiết bị rồi chỉ giữ POI ID trong phiên. Tọa độ không gửi API narration, provider, log hay lưu bền vững. Người dùng xác nhận POI gợi ý; từ chối hoặc vị trí lỗi vẫn chọn thủ công được.
 

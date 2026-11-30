@@ -2,6 +2,9 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { ArrowUp, Square } from "lucide-react-native";
 
+import { VoiceInputButton } from "../../../components/VoiceInputButton";
+import { useVoiceInput } from "../../../components/useVoiceInput";
+
 import { tokens } from "../../../theme/tokens";
 import type { CompanionPhase } from "../useCompanionRun";
 import { INPUT_MAX_HEIGHT, INPUT_MIN_HEIGHT, styles } from "./CompanionComposer.styles";
@@ -24,7 +27,8 @@ export function CompanionComposer({ value, onChangeText, onSend, onStop, phase, 
 }) {
   const [height, setHeight] = useState(INPUT_MIN_HEIGHT);
   const busy = phase !== "idle";
-  const canSend = !busy && !disabled && value.trim().length > 0;
+  const voice = useVoiceInput({ value, onChange: onChangeText, maxLength: MAX_LENGTH, disabled: disabled || busy });
+  const canSend = !voice.active && !busy && !disabled && value.trim().length > 0;
 
   const button = phase === "stopping"
     ? <Pressable accessibilityRole="button" accessibilityLabel="Đang dừng" accessibilityState={{ disabled: true }} disabled
@@ -46,7 +50,7 @@ export function CompanionComposer({ value, onChangeText, onSend, onStop, phase, 
     <View style={styles.row}>
       <TextInput
         accessibilityLabel="Hỏi trợ lý về chuyến đi"
-        editable={!disabled}
+        editable={!disabled && !voice.active}
         maxLength={MAX_LENGTH}
         multiline
         onChangeText={onChangeText}
@@ -58,8 +62,11 @@ export function CompanionComposer({ value, onChangeText, onSend, onStop, phase, 
         testID="companion-input"
         value={value}
       />
+      <VoiceInputButton active={voice.active} disabled={disabled || busy} onPress={() => void voice.toggle()} />
       {button}
     </View>
+    {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.counter}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
+    {voice.error ? <Text accessibilityRole="alert" style={styles.counter}>{voice.error}</Text> : null}
     {value.length > COUNTER_FROM ? <Text style={styles.counter}>{value.length}/{MAX_LENGTH}</Text> : null}
   </View>;
 }
