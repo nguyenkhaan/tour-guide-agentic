@@ -70,3 +70,19 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
     }
   };
 }
+
+export type MemoryApi = ReturnType<typeof createMemoryApi>;
+
+export async function listAllMemory(api: Pick<MemoryApi, "listMemory">): Promise<MemoryItem[]> {
+  const items: MemoryItem[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await api.listMemory({ limit: 100, ...(cursor ? { cursor } : {}) });
+    items.push(...page.items);
+    cursor = page.has_more ? page.next_cursor ?? undefined : undefined;
+    if (page.has_more && (!cursor || seen.has(cursor))) throw new Error("Invalid memory pagination");
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return items;
+}

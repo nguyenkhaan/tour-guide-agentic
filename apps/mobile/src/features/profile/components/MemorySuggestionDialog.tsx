@@ -24,7 +24,7 @@ function isCurrent(proposal: MemoryProposal) {
 export function useMemorySuggestion() {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const reset = useCallback(() => setPrompt(null), []);
-  const offer = (result: MemoryProposalResult | null | undefined, after?: () => void) => {
+  const offer = useCallback((result: MemoryProposalResult | null | undefined, after?: () => void) => {
     if (!result) {
       after?.();
       return;
@@ -36,7 +36,7 @@ export function useMemorySuggestion() {
         ? "Chưa thể đưa ra đề xuất lưu sở thích lúc này."
         : remaining.length ? undefined : expiredMessage;
     setPrompt({ remaining, notice, after });
-  };
+  }, []);
   const current = prompt?.remaining[0];
   const finish = () => {
     setPrompt(null);

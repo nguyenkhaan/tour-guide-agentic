@@ -1,8 +1,10 @@
+import importlib.util
 import json
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -123,6 +125,22 @@ class MockServiceContractTests(unittest.TestCase):
 
 
 class EvalRunnerContractTests(unittest.TestCase):
+    def test_failed_eval_returns_nonzero_exit_status(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "release_eval_runner", REPOSITORY_ROOT / "scripts/run_eval.py"
+        )
+        assert spec is not None and spec.loader is not None
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        with (
+            patch.object(
+                runner, "run", return_value={"case_id": "synthetic-failure", "status": "fail"}
+            ),
+            patch.object(sys, "argv", ["run_eval.py", "--case-id", "synthetic-failure"]),
+            patch("builtins.print"),
+        ):
+            self.assertEqual(runner.main(), 1)
+
     def test_all_public_fixture_records_are_explicitly_synthetic(self) -> None:
         fixture_document = json.loads(
             (REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json").read_text(encoding="utf-8")

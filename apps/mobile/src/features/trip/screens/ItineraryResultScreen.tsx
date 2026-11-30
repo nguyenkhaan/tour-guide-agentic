@@ -67,8 +67,6 @@ import { ReviewSummary } from "../components/ReviewSummary";
 import { TripAlertRow } from "../components/TripAlertRow";
 import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { DemoBanner } from "../../../components/DemoBanner";
-import { demoTripAlerts, demoTripReviews } from "../fixtures/tripStatus.demo";
 import { featureIcons } from "../../../theme/icons";
 import { openGuideFromAnyTab } from "../../../navigation/tripRouting";
 import { styles } from "./ItineraryResultScreen.styles";
@@ -140,17 +138,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
   const hydratedTripIdRef = useRef<string | null>(null);
-  const [loadedTrip, setLoadedTrip] = useState<TripResponse | null>(null);
+  const [loadedTripState, setLoadedTrip] = useState<TripResponse | null>(null);
+  const loadedTrip = loadedTripState?.trip_id === tripId ? loadedTripState : null;
   const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
   const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
   const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
   const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const [tripStatusError, setTripStatusError] = useState<string | null>(null);
-  /** Review/alert APIs unreachable: their sections show labeled demo data instead of disappearing. */
-  const [tripStatusDemo, setTripStatusDemo] = useState(false);
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
   const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
-  const [tripVersion, setTripVersion] = useState<number | null>(null);
+  const [tripVersionState, setTripVersion] = useState<{ tripId: string; version: number } | null>(null);
+  const tripVersion = tripVersionState?.tripId === tripId ? tripVersionState?.version ?? null : null;
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitle, setEditingTitle] = useState("");
   const [isSavingTitle, setIsSavingTitle] = useState(false);
@@ -166,8 +164,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
   const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  useEffect(() => {
+    if (!selectedScenario && tripId && itinerary && itinerary.trip_id === tripId) {
+      const { version } = itinerary;
+      setTripVersion((current) => ({ tripId, version: Math.max(current?.tripId === tripId ? current.version : 0, version) }));
+    }
+  }, [itinerary, selectedScenario, tripId]);
   const needsAcknowledgement = Boolean(itinerary?.has_high_findings ||
-    (!tripStatusDemo && tripReviews?.has_high_findings) || serverRequiresAcknowledgement);
+    tripReviews?.has_high_findings || serverRequiresAcknowledgement);
   const acknowledged = acknowledgedVersion === itinerary?.version;
 
   useEffect(() => {
@@ -227,7 +231,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           return;
         }
         setLoadedTrip(updatedTrip);
-        setTripVersion(updatedTrip.version);
+        setTripVersion({ tripId, version: updatedTrip.version });
         if (blockingHydration) {
           setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
         }
@@ -290,27 +294,21 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setTripReviews(null);
     setTripAlerts(null);
     setTripSummary(null);
-    setTripStatusDemo(false);
     const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
     const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
     const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
     let cancelled = false;
     void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
       if (cancelled) return;
-      const unreachable = (result: PromiseSettledResult<unknown>) => result.status === "rejected" && ["unavailable", "server"].includes(asApiClientError(result.reason).kind);
-      const useDemo = unreachable(review) || unreachable(alerts);
       if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
-      else if (unreachable(review)) setTripReviews(demoTripReviews(tripId, destinationId));
       if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
-      else if (unreachable(alerts)) setTripAlerts({ items: demoTripAlerts(tripId, destinationId) } as TripAlerts);
       if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
-      setTripStatusDemo(useDemo);
-      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected" && !unreachable(result));
+      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
       setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
       setTripStatusState("ready");
     });
     return () => { cancelled = true; };
-  }, [destinationId, selectedScenario, tripApi, tripId]);
+  }, [destinationId, selectedScenario, tripApi, tripId, itinerary?.version]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -553,7 +551,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
       setLoadedTrip(updatedTrip);
-      setTripVersion(updatedTrip.version);
+      setTripVersion({ tripId, version: updatedTrip.version });
       setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
       setConfirmConflict(false);
@@ -704,10 +702,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [tripId, tripApi, isDeletingPlan, draft.trip, draft.itinerary, updateDraft, navigation]);
 
   const handleResolveTripAlert = useCallback(async (alertId: string) => {
-    if (alertId.startsWith("demo-")) {
-      setTripAlerts((current) => current ? { items: current.items.map((item) => item.trip_alert_id === alertId ? { ...item, status: "resolved" } : item) } : current);
-      return;
-    }
     if (!tripId || !tripApi.resolveTripAlert || resolvingAlertId) return;
     setResolvingAlertId(alertId);
     try {
@@ -730,7 +724,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         slot_id: slotId
       });
       setCompletedSlotIds(response.completed_slot_ids);
-      setTripVersion(response.version);
+      setTripVersion({ tripId, version: response.version });
       if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
     } catch (error) {
       setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : "Chưa cập nhật được điểm đã đi. Hãy thử lại.");
@@ -777,7 +771,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         title: trimmed
       });
       setLoadedTrip(updatedTrip);
-      setTripVersion(updatedTrip.version);
+      setTripVersion({ tripId, version: updatedTrip.version });
       if (draftTrip?.trip_id === updatedTrip.trip_id) {
         updateDraft({
           trip: {
@@ -961,13 +955,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           <QuickAction Icon={featureIcons.assistant} label="Hỏi đáp có nguồn" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.assistant} label="Hỏi về chuyến đi" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
+          <QuickAction Icon={featureIcons.booking} label="Đặt chỗ giả lập" onPress={() => navigation.navigate("Booking", { tripId })} />
           <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
         </View>
       ) : null}
       {tripStatusState === "loading" ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}
       {tripStatusError ? <StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /> : null}
       {tripSummary?.is_stale ? <StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /> : null}
-      {tripStatusDemo ? <DemoBanner message="Kết quả kiểm tra và cảnh báo minh hoạ · chưa kết nối máy chủ" /> : null}
       {tripReviews ? <ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /> : null}
       {tripAlerts?.items.map((alert: TripAlert) => <TripAlertRow alert={alert} key={alert.trip_alert_id} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} />)}
       {/* Daily Weather Forecast Card & Routing Notices (Directly below map) */}

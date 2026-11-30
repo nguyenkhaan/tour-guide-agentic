@@ -19,6 +19,7 @@ type Props = {
   catalogApi: CatalogApi;
   busy: boolean;
   error?: string;
+  onSuggest: (statement: string) => void;
   onCancel: () => void;
   onSave: (body: CreateMemory, key: string) => void;
 };
@@ -38,7 +39,8 @@ const initialValues: Record<Kind, CreateMemory["value"]> = {
 const scopeLabels: Record<Scope, string> = { global: "Mọi chuyến đi", destination: "Theo điểm đến" };
 const sensitivityLabels = { normal: "Thông thường", sensitive: "Nhạy cảm" };
 
-export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave }: Props) {
+export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, onSuggest }: Props) {
+  const [statement, setStatement] = useState("");
   const [kind, setKind] = useState<Kind | null>(null);
   const [value, setValue] = useState<CreateMemory["value"] | null>(null);
   const [scope, setScope] = useState<Scope>("global");
@@ -93,6 +95,11 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave }: 
       </Pressable>
       <Text accessibilityRole="header" style={styles.cardTitle}>Thêm sở thích</Text>
     </View>
+    {!kind ? <>
+      <TextInput accessibilityLabel="Sở thích mới" placeholder="Mô tả sở thích để nhận đề xuất" style={styles.input}
+        editable={!busy} value={statement} onChangeText={setStatement} />
+      <AppButton label="Xem đề xuất" variant="outline" disabled={busy || !statement.trim()} onPress={() => onSuggest(statement.trim())} />
+    </> : null}
     <MemoryChoices label="Loại sở thích" labels={kindLabels} selected={kind} disabled={busy} onSelect={changeKind} />
     {kind === "visited_poi" ? <Text style={styles.meta}>Địa điểm đã ghé chỉ áp dụng cho điểm đến đã chọn.</Text>
       : kind ? <MemoryChoices label="Phạm vi" labels={scopeLabels} selected={scope} disabled={busy}

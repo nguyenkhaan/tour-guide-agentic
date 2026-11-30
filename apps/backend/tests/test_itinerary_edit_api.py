@@ -16,6 +16,7 @@ from src.agentic.tools.shared.privacy import (
     sanitize_replan_preferences,
 )
 from src.app import app
+from src.db import get_db
 from src.modules.trip import trip_dto
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
@@ -23,7 +24,7 @@ from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_itinerary_api import _profile, _result
 from tests.test_itinerary_validator import _make_weather
-from tests.test_planner_graph import _Travel
+from tests.test_planner_graph import _Travel, _Weather
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
 
 PLANNING = "src.modules.trip.trip_planning_service"
@@ -114,6 +115,9 @@ def saved_state():
 class ItineraryEditHttpTests(unittest.TestCase):
     def setUp(self):
         use_synthetic_auth(self)
+        database = patch.dict(app.dependency_overrides, {get_db: lambda: AsyncMock()})
+        database.start()
+        self.addCleanup(database.stop)
         self.client = TestClient(app, raise_server_exceptions=False)
 
     def test_edit_and_replan_require_authentication(self):
@@ -172,6 +176,12 @@ class ItineraryEditHttpTests(unittest.TestCase):
 
 class ItineraryEditServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        weather_patch = patch(
+            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+            new=_Weather.__call__,
+        )
+        weather_patch.start()
+        self.addCleanup(weather_patch.stop)
         self.log = []
         self.state = saved_state()
         self.original = copy.deepcopy(self.state)
@@ -519,6 +529,9 @@ class ItineraryReplanTests(unittest.IsolatedAsyncioTestCase):
 class UpdateSlotDtoAndHttpTests(unittest.TestCase):
     def setUp(self):
         use_synthetic_auth(self)
+        database = patch.dict(app.dependency_overrides, {get_db: lambda: AsyncMock()})
+        database.start()
+        self.addCleanup(database.stop)
         self.client = TestClient(app, raise_server_exceptions=False)
 
     def test_update_slot_dto_validates_fields_with_single_fault_isolation(self):

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.app import app
+from src.app import app, settings
 from src.db import get_db
 from tests.auth_helpers import make_access_token, use_synthetic_auth
 
@@ -23,6 +23,23 @@ def _unavailable_db(error: Exception) -> Callable[[], AsyncIterator[AsyncSession
 
 
 class AppTestCase(unittest.TestCase):
+    def test_memory_write_preflight_allows_contract_idempotency_header(self) -> None:
+        origin = (
+            next(value for value in settings.cors_allowed_origins if value != "*")
+            if "*" not in settings.cors_allowed_origins
+            else "http://localhost:8081"
+        )
+        response = TestClient(app).options(
+            "/api/memory/synthetic-memory",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "PUT",
+                "Access-Control-Request-Headers": "authorization,content-type,idempotency-key",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("idempotency-key", response.headers["access-control-allow-headers"].lower())
+
     def setUp(self) -> None:
         use_synthetic_auth(self)
         self.client = TestClient(app)

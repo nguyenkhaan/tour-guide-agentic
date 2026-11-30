@@ -12,6 +12,7 @@ from src.app import app
 from src.core.setting import get_settings
 from tests.auth_helpers import SYNTHETIC_ACCESS_MATERIAL, SYNTHETIC_REFRESH_MATERIAL, make_token
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+from tests.integration.test_trip_profile_api import extraction_for, fake_runtime
 
 
 class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
@@ -122,6 +123,119 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         )
         self.assertEqual(logout.status_code, 204, logout.text)
 
+    async def test_rc12_foundation_journey_and_stateless_logout(self) -> None:
+        registered = await self.register("foundation@example.test")
+        login = await self.client.post(
+            "/api/auth/login",
+            json={"email": registered["email"], "password": "synthetic-password-123"},
+        )
+        self.assertEqual(login.status_code, 200)
+        credentials = login.json()
+        headers = self.headers(credentials["access_token"])
+
+        async def request(method, path, expected=200, **kwargs):
+            response = await self.client.request(method, path, headers=headers, **kwargs)
+            self.assertEqual(response.status_code, expected, f"{method} {path}")
+            return response.json() if expected != 204 else None
+
+        identity = await request("GET", "/api/auth/session")
+        profile = await request("PATCH", "/api/profile", json={"display_name": "RC traveler"})
+        self.assertEqual(profile["display_name"], "RC traveler")
+        self.assertEqual((await request("GET", "/api/profile"))["display_name"], "RC traveler")
+        with patch(
+            "src.modules.trip_profile.trip_profile_service.create_agent_runtime",
+            side_effect=fake_runtime(extraction_for("plan", "da-lat")),
+        ):
+            trip = await request(
+                "POST",
+                "/api/trips",
+                201,
+                json={"destination_id": "da-lat", "request_text": "Synthetic foundation trip"},
+            )
+        trip_id = trip["trip_id"]
+        self.assertEqual((await request("GET", f"/api/trips/{trip_id}"))["trip_id"], trip_id)
+        self.assertIn(
+            trip_id, [item["trip_id"] for item in (await request("GET", "/api/trips"))["items"]]
+        )
+        session = await request(
+            "POST",
+            "/api/agent-sessions",
+            201,
+            json={"destination_id": "da-lat", "title": "RC foundation"},
+        )
+        session_id = session["agent_session_id"]
+        self.assertIn(
+            session_id,
+            [
+                item["agent_session_id"]
+                for item in (await request("GET", "/api/agent-sessions"))["items"]
+            ],
+        )
+        message_path = f"/api/agent-sessions/{session_id}/messages"
+        message = await request(
+            "POST", message_path, 201, json={"content": "Synthetic public question"}
+        )
+        self.assertIn(
+            message["message_id"],
+            [item["message_id"] for item in (await request("GET", message_path))["items"]],
+        )
+        refreshed = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": credentials["refresh_token"]}
+        )
+        self.assertEqual(refreshed.status_code, 200)
+        headers = self.headers(refreshed.json()["access_token"])
+        self.assertEqual(await request("GET", "/api/auth/session"), identity)
+        await request(
+            "POST", "/api/auth/logout", 204, json={"refresh_token": credentials["refresh_token"]}
+        )
+        # D-18 clears client credentials; issued JWTs remain valid until expiry/reset.
+        self.assertEqual(await request("GET", "/api/auth/session"), identity)
+        refreshed_after_logout = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": credentials["refresh_token"]}
+        )
+        self.assertEqual(refreshed_after_logout.status_code, 200)
+
+    async def test_rc12_password_reset_revokes_refresh_and_consumes_challenge(self) -> None:
+        registered = await self.register("reset-rc@example.test")
+        # Capture delivery at the mail boundary without sending email or logging its credential.
+        with patch("src.modules.auth.auth_router.PasswordResetMailer") as mailer:
+            requested = await self.client.post(
+                "/api/auth/password-reset/request", json={"email": registered["email"]}
+            )
+        self.assertEqual(requested.status_code, 204)
+        mailer.return_value.send.assert_called_once()
+        email, otp = mailer.return_value.send.call_args.args
+        verified = await self.client.post(
+            "/api/auth/password-reset/verify", json={"email": email, "otp": otp}
+        )
+        self.assertEqual(verified.status_code, 200)
+        body = {
+            "email": email,
+            "reset_token": verified.json()["reset_token"],
+            "password": "synthetic-replacement-password-123",
+        }
+        confirmed = await self.client.post("/api/auth/password-reset/confirm", json=body)
+        self.assertEqual(confirmed.status_code, 204)
+        replay = await self.client.post("/api/auth/password-reset/confirm", json=body)
+        self.assertEqual(replay.status_code, 401)
+        stale = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": registered["refresh_token"]}
+        )
+        self.assertEqual(stale.status_code, 401)
+        self.assertEqual(set(stale.json()), {"path", "timestamp", "detail"})
+        old_password = await self.client.post(
+            "/api/auth/login", json={"email": email, "password": "synthetic-password-123"}
+        )
+        self.assertEqual(old_password.status_code, 401)
+        fresh = await self.client.post(
+            "/api/auth/login", json={"email": email, "password": body["password"]}
+        )
+        self.assertEqual(fresh.status_code, 200)
+        fresh_refresh = await self.client.post(
+            "/api/auth/refresh", json={"refresh_token": fresh.json()["refresh_token"]}
+        )
+        self.assertEqual(fresh_refresh.status_code, 200)
+
     async def test_role_owner_expiry_and_inactive_refresh(self) -> None:
         user_a = await self.register("jwt-a@example.test")
         user_b = await self.register("jwt-b@example.test")
@@ -178,6 +292,9 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             json={"email": payload["email"], "password": "synthetic-password-123"},
         )
         self.assertEqual(locked.status_code, 429, locked.text)
+        for _ in range(4):
+            repeated = await self.client.post("/api/auth/login", json=payload)
+            self.assertEqual(repeated.status_code, 429, repeated.text)
         assert self.test_sessionmaker is not None
         async with self.test_sessionmaker() as db:
             resources = (
@@ -189,5 +306,18 @@ class AuthJwtApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                 .scalars()
                 .all()
             )
-        self.assertEqual(len(resources), 6)
+        self.assertEqual(len(resources), 10)
         self.assertTrue(all("@" not in resource for resource in resources))
+        async with self.test_sessionmaker() as db:
+            await db.execute(
+                text(
+                    "UPDATE audit_access_logs SET created_at = now() - interval '16 minutes' "
+                    "WHERE action = 'login' AND metadata->>'reason' IS DISTINCT FROM 'rate_limited'"
+                )
+            )
+            await db.commit()
+        unlocked = await self.client.post(
+            "/api/auth/login",
+            json={"email": payload["email"], "password": "synthetic-password-123"},
+        )
+        self.assertEqual(unlocked.status_code, 200, unlocked.text)

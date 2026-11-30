@@ -1056,6 +1056,12 @@ class ValidateItineraryCandidateToolTests(unittest.IsolatedAsyncioTestCase):
 
 class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
+        weather = patch(
+            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+            new=_FakeWeatherTool.__call__,
+        )
+        weather.start()
+        self.addCleanup(weather.stop)
         self.log: list[str] = []
         self.state = _two_day_state(completed_slot_ids=[])
         self.original = copy.deepcopy(self.state)
@@ -1261,6 +1267,9 @@ class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
 class CompletedSlotsLockingTests(unittest.TestCase):
     def setUp(self) -> None:
         use_synthetic_auth(self)
+        database = patch.dict(app.dependency_overrides, {get_db: lambda: AsyncMock()})
+        database.start()
+        self.addCleanup(database.stop)
         self.client = TestClient(app, raise_server_exceptions=False)
         self.trip_id = uuid4()
 

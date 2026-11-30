@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Button, Text } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -115,5 +115,28 @@ describe("AuthContext", () => {
 
     fireEvent.press(screen.getByText("logout"));
     await waitFor(() => expect(screen.getByTestId("temporary-selection")).toHaveTextContent("none"));
+  });
+
+  it("ignores an old refresh and logout completion after a new login", async () => {
+    const api = createApi();
+    let completeRefresh!: (value: Awaited<ReturnType<AuthApi["refresh"]>>) => void;
+    let completeLogout!: () => void;
+    api.refresh.mockImplementation(() => new Promise((resolve) => { completeRefresh = resolve; }));
+    api.logout.mockImplementation(() => new Promise((resolve) => { completeLogout = resolve; }));
+    api.login.mockResolvedValueOnce(tokens).mockResolvedValueOnce({ ...tokens, email: "second@example.test", expires_at: "2026-11-12T12:00:00Z" });
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+    fireEvent.press(screen.getByText("login"));
+    await waitFor(() => expect(screen.getByText(tokens.email)).toBeTruthy());
+    fireEvent.press(screen.getByText("refresh"));
+    fireEvent.press(screen.getByText("logout"));
+    await waitFor(() => expect(screen.getByText("anonymous")).toBeTruthy());
+    fireEvent.press(screen.getByText("login"));
+    await waitFor(() => expect(screen.getByText("second@example.test")).toBeTruthy());
+    await act(async () => {
+      completeRefresh({ access_token: "old_at", token_type: "bearer", expires_at: "2026-11-12T11:00:00Z" });
+      completeLogout();
+    });
+    expect(screen.getByText("second@example.test")).toBeTruthy();
+    expect(screen.getByText("2026-11-12T12:00:00Z")).toBeTruthy();
   });
 });

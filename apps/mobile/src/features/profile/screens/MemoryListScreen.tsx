@@ -18,6 +18,7 @@ import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { destinationLabel } from "../../guide/guideCatalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useMemorySuggestion } from "../components/MemorySuggestionDialog";
 import { CreateMemoryForm } from "../components/CreateMemoryForm";
 import { formatMemoryDate, memoryTitle, MemoryValueEditor, normalizeMemoryValue } from "../components/MemoryValueEditor";
 import { styles } from "./MemoryListScreen.styles";
@@ -45,16 +46,17 @@ function memoryError(error: unknown): string {
   return "Không thể hoàn tất thao tác. Hãy thử lại.";
 }
 
-export function MemoryListScreen({ navigation }: Props) {
+export function MemoryListScreen({ navigation, route }: Props) {
   const { identity, memoryApi, api } = useAuth();
   const focused = useIsFocused();
   return <AppScreen>
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="Trợ lý dùng để cá nhân hoá chuyến sau" title="Sở thích đã ghi nhớ" />
-    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} catalogApi={api} /> : null}
+    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} catalogApi={api} proposalIds={route.params?.proposalIds} /> : null}
   </AppScreen>;
 }
 
-function MemoryList({ api, catalogApi }: { api: MemoryApi; catalogApi: TourGuideApi }) {
+function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogApi: TourGuideApi; proposalIds?: string[] }) {
+  const { offer, dialog } = useMemorySuggestion();
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -120,6 +122,35 @@ function MemoryList({ api, catalogApi }: { api: MemoryApi; catalogApi: TourGuide
     void run((signal) => readPage(null, signal));
     return () => controller.abort();
   }, [readPage, run]);
+
+  const refreshAfterProposal = useCallback(() => {
+    void run((signal) => readPage(null, signal));
+  }, [run, readPage]);
+
+  useEffect(() => {
+    if (!proposalIds?.length) return;
+    let active = true;
+    void Promise.allSettled([...new Set(proposalIds)].map((id) => api.getMemoryProposal(id))).then((results) => {
+      if (!active) return;
+      const proposals = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+      if (results.some((result) => result.status === "rejected")) {
+        setNotice({ error: true, message: "Một số đề xuất không còn khả dụng hoặc chưa tải được." });
+      }
+      if (proposals.length) offer({ status: "proposed", proposals, message: "" }, refreshAfterProposal);
+    });
+    return () => { active = false; };
+  }, [api, offer, proposalIds, refreshAfterProposal]);
+
+  const suggest = (statement: string) => void run(async (signal) => {
+    try {
+      const result = await api.proposeMemory({ statement, scope: "global" });
+      if (signal.aborted) return;
+      setCreating(false);
+      offer(result, refreshAfterProposal);
+    } catch (error) {
+      if (!signal.aborted) setNotice({ message: memoryError(error), error: true });
+    }
+  });
 
   const mutate = async (action: (signal: AbortSignal) => Promise<void>, create = false) => {
     await run(async (signal) => {
@@ -249,7 +280,7 @@ function MemoryList({ api, catalogApi }: { api: MemoryApi; catalogApi: TourGuide
     {!loaded && busy ? <ScreenLoader label="Đang tải sở thích…" /> : null}
     {listError ? <RetryState title="Không tải được sở thích" message={listError}
       onRetry={busy ? undefined : () => void run((signal) => readPage(loaded ? nextCursor : null, signal))} /> : null}
-    {creating ? <CreateMemoryForm catalogApi={catalogApi} busy={busy} onSave={addItem} error={notice?.message}
+    {creating ? <CreateMemoryForm catalogApi={catalogApi} busy={busy} onSave={addItem} onSuggest={suggest} error={notice?.message}
       onCancel={() => { setCreating(false); setNotice(null); }} />
       : loaded ? <AppButton icon={Plus} label="Thêm sở thích" variant="soft" disabled={busy || Boolean(edit)}
         onPress={() => { setNotice(null); setOpenId(null); setCreating(true); }} /> : null}
@@ -260,6 +291,7 @@ function MemoryList({ api, catalogApi }: { api: MemoryApi; catalogApi: TourGuide
     {nextCursor && !listError && !creating ? <AppButton label="Xem thêm" variant="outline" disabled={busy}
       onPress={() => void run((signal) => readPage(nextCursor, signal))} /> : null}
 
+    {dialog}
     <ConfirmDialog Icon={Trash2} cancelLabel="Hủy" confirmLabel="Xóa" confirmVariant="danger"
       message="Sở thích này sẽ không còn được dùng cho chuyến đi mới." onCancel={() => setPendingDelete(null)}
       onConfirm={deleteItem} testID="memory-delete-confirm" title="Xóa sở thích?" tone="danger" visible={Boolean(pendingDelete)} />

@@ -1,0 +1,317 @@
+{
+  "checked_on": "2026-11-28",
+  "read_only": true,
+  "schemas": {
+    "shared": {
+      "tables": {
+        "audit_access_logs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 3
+        },
+        "poi_images": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 2
+        },
+        "users": {
+          "present": true,
+          "missing_columns": [
+            "password_reset_at"
+          ],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 2
+        },
+        "memory_items": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 3
+        },
+        "operator_proposals": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "password_reset_challenges": {
+          "present": false
+        },
+        "place_reviews": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 2
+        },
+        "system_configs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 0
+        },
+        "trace_events": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 4
+        },
+        "trip_states": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 4
+        },
+        "user_profiles": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 0
+        },
+        "user_sessions": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 3
+        },
+        "agent_sessions": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 5
+        },
+        "approval_records": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 4
+        },
+        "review_moderation_logs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "review_reports": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "trip_alerts": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 2
+        },
+        "trip_summaries": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 1
+        },
+        "messages": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "media_files": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        }
+      },
+      "applied_migrations": [
+        "0001_init",
+        "0002_supabase_rls_cron",
+        "0003_supabase_test_isolation",
+        "0004_empty_migration",
+        "0005_application_schema",
+        "0006_auth_conversation_hardening",
+        "0007_trip_state_checkpoint",
+        "0008_poi_images",
+        "0009_trip_scoped_agent_sessions",
+        "0010_agent_session_kind"
+      ]
+    },
+    "isolated": {
+      "tables": {
+        "audit_access_logs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 3
+        },
+        "poi_images": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 2
+        },
+        "users": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 0,
+          "index_count": 2
+        },
+        "memory_items": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 3
+        },
+        "operator_proposals": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "password_reset_challenges": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 0
+        },
+        "place_reviews": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 2
+        },
+        "system_configs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 0
+        },
+        "trace_events": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 4
+        },
+        "trip_states": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 4
+        },
+        "user_profiles": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 0
+        },
+        "user_sessions": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 3
+        },
+        "agent_sessions": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 5
+        },
+        "approval_records": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 4
+        },
+        "review_moderation_logs": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "review_reports": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "trip_alerts": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 2
+        },
+        "trip_summaries": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 1,
+          "index_count": 1
+        },
+        "messages": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        },
+        "media_files": {
+          "present": true,
+          "missing_columns": [],
+          "extra_columns": [],
+          "foreign_key_count": 2,
+          "index_count": 2
+        }
+      },
+      "applied_migrations": [
+        "0001_init",
+        "0002_supabase_rls_cron",
+        "0003_supabase_test_isolation",
+        "0004_empty_migration",
+        "0005_application_schema",
+        "0006_auth_conversation_hardening",
+        "0007_trip_state_checkpoint",
+        "0008_poi_images",
+        "0009_trip_scoped_agent_sessions",
+        "0010_agent_session_kind",
+        "0011_password_reset"
+      ]
+    }
+  }
+}

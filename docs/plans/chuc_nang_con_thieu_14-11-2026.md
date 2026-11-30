@@ -39,24 +39,24 @@ Registry mobile tại `apps/mobile/src/features/demo/demoSurfaces.ts` là nguồ
 | 2 | API | `GuideDetail` — Cẩm nang > Chi tiết địa điểm | `GET /api/destinations/{destination_id}/guide/{doc_id}` và `POST /api/narration` | VI/EN, short/detailed, tên riêng giữ dấu |
 | 3 | API | `GuideDetail` — Nguồn tham khảo | Guide detail `sources` và narration `citations` | Thiếu evidence không tự bịa nội dung |
 | 4 | Demo | `PrivacyDemo` — Hồ sơ > Quyền riêng tư | Chưa có contract vị trí được phê duyệt | Hiển thị trạng thái demo nhỏ |
-| 5 | Demo | `IncidentDemo` — Kế hoạch > Báo sự cố | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
-| 6 | Demo | `IncidentDemo` — Chi tiết sự cố | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
-| 7 | Demo | `IncidentDemo` — Phương án điều chỉnh | Chưa có mobile incident contract | Hiển thị trạng thái demo nhỏ |
-| 8 | Demo | `IncidentDemo` — Xác nhận điều chỉnh | Chưa có mobile incident contract | Không tự cập nhật lịch trình |
-| 9 | Demo | `IncidentDemo` — Tiếp tục sự cố | Chưa có mobile incident resume contract | Không tạo dữ liệu giả khi mở lại |
+| 5 | API | `IncidentReport` — Kế hoạch > Báo sự cố | `POST .../incident/report` | Chọn hoạt động chưa hoàn thành |
+| 6 | API | `IncidentReport` — Chi tiết sự cố | `IncidentDecisionResponse` | Hiển thị phạm vi ảnh hưởng |
+| 7 | API | `IncidentReport` — Phương án điều chỉnh | `IncidentDecisionResponse.options` | Hiển thị phương án hợp lệ từ API |
+| 8 | API | `IncidentReport` — Xác nhận điều chỉnh | `POST .../incident/choose` | Chỉ cập nhật sau khi máy chủ xác nhận |
+| 9 | API | `IncidentReport` — Tiếp tục sự cố | `POST .../incident/resume` | Khôi phục lựa chọn đang chờ từ máy chủ |
 | 10 | API | `ItineraryResult` — Kế hoạch > Lịch trình | `PATCH /api/trips/{trip_id}/itinerary`, `POST .../replan` | Conflict giữ màn hình hiện tại và yêu cầu tải lại |
 | 11 | Hidden | `Booking` — Ẩn mặc định | Backend mock booking đã có API `/api` theo D-25; mobile chưa tích hợp (PS2.3.6–PS2.3.7) | Không hiển thị flow booking |
 | 12 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Hiển thị riêng local/budget/safety reviewer |
 | 13 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Finding có ngày/slot để định vị |
 | 14 | API | `TripAlertRow` — Kế hoạch > Cảnh báo | `GET /api/trips/{trip_id}/alerts` | Cảnh báo nghiêm trọng vẫn giữ lại |
 | 15 | API | `ReviewSummary` — Kết quả kiểm tra | `GET /api/trips/{trip_id}/reviews` | Chưa hoàn thành/bất đồng không bị gộp |
-| 16 | Demo | `TraceDemo` — Hồ sơ > Trace viewer | Trace viewer mobile chưa có contract công khai | Hiển thị trạng thái demo nhỏ |
-| 17 | Demo | `MemoryDemo` — Sở thích đã ghi nhớ | Memory read/write/consent chưa có mobile contract | Không dùng memory giả cho trip |
-| 18 | Demo | `MemoryDemo` — Chi tiết sở thích | Memory metadata chưa có mobile contract | Hiển thị trạng thái demo nhỏ |
-| 19 | Demo | `MemoryDemo` — Sở thích đã ghi nhớ | Memory CRUD chưa có mobile contract | Không xóa dữ liệu backend |
-| 20 | Demo | `PrivacyDemo` — Quyền riêng tư | Memory consent chưa có mobile contract | Hiển thị trạng thái demo nhỏ |
+| 16 | API | `TraceSummary` — Hồ sơ > Tiến trình xử lý | `GET /api/trips/{trip_id}/traces` | Lọc run, phân trang, trạng thái trống/lỗi |
+| 17 | API | `MemoryList` — Sở thích đã ghi nhớ | Đọc danh sách có phân trang qua memory API | Hiển thị trạng thái lỗi và thử lại |
+| 18 | API | `MemoryList` — Chi tiết sở thích | Hiển thị nguồn, phạm vi và hạn dùng từ API | Không suy đoán metadata |
+| 19 | API | `MemoryList` — Sở thích đã ghi nhớ | Thêm qua đề xuất, sửa các trường được hỗ trợ và xóa qua API | Xác nhận trước khi lưu/xóa |
+| 20 | API | `MemoryList` — Sở thích đã ghi nhớ | Đồng thuận riêng khi lưu hoặc sửa thông tin nhạy cảm | Không mặc định đồng thuận |
 | 21 | Demo | `MemoryDemo` — Tạo chuyến > Sở thích | Memory apply chưa có mobile contract | Yêu cầu hiện tại không bị thay đổi ngầm |
-| 22 | Demo | `PrivacyDemo` — Hồ sơ > Quyền riêng tư | Chỉ các API hồ sơ/chuyến đã có; privacy aggregate chưa đủ | Nút chưa khả dụng không giả vờ hoạt động |
+| 22 | API (một phần) | `PrivacyCenter` — Hồ sơ > Quyền riêng tư | Xóa bộ nhớ thật sau xác nhận; xóa chuyến qua Kế hoạch; quyền vị trí và privacy aggregate còn thiếu | Báo lỗi từng phần và kiểm tra lại danh sách |
 | 23 | API | `ItineraryResult` — Kế hoạch > Lịch trình | `PATCH /api/trips/{trip_id}/completed-slots` | Optimistic update + expected version + conflict |
 | 24 | API | `TripAlertRow` — Kế hoạch > Cảnh báo | `GET .../alerts`, `POST .../alerts/{trip_alert_id}/resolve` | Resolve lỗi vẫn giữ alert và cho retry |
 | 25 | API | `ItineraryResult` — Tóm tắt chuyến đi | `GET /api/trips/{trip_id}/summary` | Hiển thị `is_stale`, không gọi summary giả |

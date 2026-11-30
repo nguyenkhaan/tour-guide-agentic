@@ -33,6 +33,10 @@ TEST_SCHEMA_MIGRATIONS: tuple[str, ...] = (
     "0005_application_schema",
     "0006_auth_conversation_hardening",
     "0007_trip_state_checkpoint",
+    "0008_poi_images",
+    "0009_trip_scoped_agent_sessions",
+    "0010_agent_session_kind",
+    "0011_password_reset",
 )
 
 P1_TABLES: tuple[str, ...] = ("trace_events", "approval_records", "memory_items", "trip_states")
@@ -65,6 +69,13 @@ PUBLIC_SCHEMA_HARDENING: tuple[str, ...] = (
     "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM app_test_role;",
     "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM app_test_role;",
     "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM app_test_role;",
+)
+
+# The isolated role exercises FastAPI writes without the production role's RLS bypass.
+TEST_SCHEMA_POLICIES: tuple[str, ...] = (
+    "DROP POLICY IF EXISTS test_backend_access ON integration_test.password_reset_challenges;",
+    "CREATE POLICY test_backend_access ON integration_test.password_reset_challenges "
+    "FOR ALL TO app_test_role USING (true) WITH CHECK (true);",
 )
 
 
@@ -283,6 +294,9 @@ async def setup_test_db(*, rotate_password: bool = False) -> int:
             # 3b. Keep public unwritable for the test role, including objects
             #     created later in public.
             for stmt in PUBLIC_SCHEMA_HARDENING:
+                await conn.execute(text(stmt))
+
+            for stmt in TEST_SCHEMA_POLICIES:
                 await conn.execute(text(stmt))
 
             # 4. Grant privileges on integration_test to app_test_role

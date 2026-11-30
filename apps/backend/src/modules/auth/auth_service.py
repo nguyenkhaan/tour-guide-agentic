@@ -197,7 +197,13 @@ class AuthService:
         return hmac.new(secret.encode(), email.encode(), hashlib.sha256).hexdigest()
 
     def _audit_login(
-        self, *, fingerprint: str, user_id: str | None, allowed: bool, now: datetime
+        self,
+        *,
+        fingerprint: str,
+        user_id: str | None,
+        allowed: bool,
+        now: datetime,
+        rate_limited: bool = False,
     ) -> None:
         self.db.add(
             AuditAccessLogModel(
@@ -208,7 +214,7 @@ class AuthService:
                 resource_type="auth_login",
                 resource_id=fingerprint,
                 outcome="allowed" if allowed else "denied",
-                metadata_json={},
+                metadata_json={"reason": "rate_limited"} if rate_limited else {},
                 created_at=now,
             )
         )
@@ -322,12 +328,17 @@ class AuthService:
                     AuditAccessLogModel.resource_type == "auth_login",
                     AuditAccessLogModel.resource_id == fingerprint,
                     AuditAccessLogModel.outcome == "denied",
+                    AuditAccessLogModel.metadata_json["reason"]
+                    .as_string()
+                    .is_distinct_from("rate_limited"),
                     AuditAccessLogModel.created_at >= now - LOGIN_FAILURE_WINDOW,
                 )
             )
         ).scalar_one()
         if failures >= LOGIN_MAX_FAILURES:
-            self._audit_login(fingerprint=fingerprint, user_id=None, allowed=False, now=now)
+            self._audit_login(
+                fingerprint=fingerprint, user_id=None, allowed=False, now=now, rate_limited=True
+            )
             await self.db.commit()
             raise HTTPException(status_code=429, detail="Too many login attempts")
         user = (

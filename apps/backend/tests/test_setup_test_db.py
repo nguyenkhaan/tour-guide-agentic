@@ -4,6 +4,7 @@ from pathlib import Path
 from scripts.setup_test_db import (
     PUBLIC_SCHEMA_HARDENING,
     TEST_SCHEMA_MIGRATIONS,
+    TEST_SCHEMA_POLICIES,
     TEST_SCHEMA_TABLES,
     derive_test_database_url,
     pending_test_schema_migrations,
@@ -18,6 +19,19 @@ SYNTHETIC_SHARED_TEST_URL = "postgresql://app_test_role.myproject:synthetic-shar
 
 
 class SetupTestDbTestCase(unittest.TestCase):
+    def test_reset_policy_only_grants_the_isolated_backend_role(self) -> None:
+        self.assertEqual(len(TEST_SCHEMA_POLICIES), 2)
+        self.assertTrue(
+            all(
+                "integration_test.password_reset_challenges" in stmt
+                for stmt in TEST_SCHEMA_POLICIES
+            )
+        )
+        self.assertIn("TO app_test_role USING (true) WITH CHECK (true)", TEST_SCHEMA_POLICIES[1])
+        self.assertFalse(
+            any("public." in stmt or "BYPASSRLS" in stmt for stmt in TEST_SCHEMA_POLICIES)
+        )
+
     def test_derive_test_database_url_pooler_mode(self) -> None:
         raw_url = "postgresql://postgres.myproject:mypassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
         test_url = derive_test_database_url(raw_url, "test_password_123")
@@ -58,6 +72,10 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "0005_application_schema",
                 "0006_auth_conversation_hardening",
                 "0007_trip_state_checkpoint",
+                "0008_poi_images",
+                "0009_trip_scoped_agent_sessions",
+                "0010_agent_session_kind",
+                "0011_password_reset",
             ),
         )
         for version in TEST_SCHEMA_MIGRATIONS:
@@ -80,13 +98,23 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "0005_application_schema",
                 "0006_auth_conversation_hardening",
                 "0007_trip_state_checkpoint",
+                "0008_poi_images",
+                "0009_trip_scoped_agent_sessions",
+                "0010_agent_session_kind",
+                "0011_password_reset",
             ],
         )
         self.assertEqual(
             pending_test_schema_migrations(
                 {"0001_init", "0005_application_schema", "0006_auth_conversation_hardening"}
             ),
-            ["0007_trip_state_checkpoint"],
+            [
+                "0007_trip_state_checkpoint",
+                "0008_poi_images",
+                "0009_trip_scoped_agent_sessions",
+                "0010_agent_session_kind",
+                "0011_password_reset",
+            ],
         )
         self.assertEqual(pending_test_schema_migrations(set(TEST_SCHEMA_MIGRATIONS)), [])
 

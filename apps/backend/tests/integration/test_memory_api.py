@@ -24,7 +24,7 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import PlannerAgent
-from src.agentic.workflows.planning_review.contract import PlanningReviewResult
+from src.agentic.workflows.planning_review.graph import PlanningReviewResult
 from src.app import app
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
@@ -419,10 +419,10 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         def review_factory(runtime, adapter):
             async def coordinate(draft):
                 return PlanningReviewResult(
-                    draft=draft.model_dump(exclude={"trip_profile"}),
+                    draft=draft,
                     validation=_validation(),
+                    review_results=(),
                     review_rounds_completed=0,
-                    review_complete=False,
                     requires_user_attention=True,
                     unresolved_high_findings=False,
                 )

@@ -153,7 +153,11 @@ Booking tools chuyển lỗi HTTP từ service thành `ToolError`: `401/403` →
 
 ## Approval gate cho mock booking
 
-1. UI hiển thị `hold_id`, dịch vụ, giá VND hiện tại, chính sách hủy, tổng chi dự kiến (itinerary + booking confirmed + hold đang xét) và ngân sách còn lại. Nếu giá đổi, gọi `POST /api/trips/{trip_id}/booking/refresh-hold` với `hold_id` để lấy lại `HoldBookingResponse` có giá/chính sách/tổng mới; người dùng phải xem và duyệt lại. Nếu vượt ngân sách, hiển thị cảnh báo trước khi duyệt.
+`GET /api/trips/{trip_id}/booking` trả `BookingHistoryResponse {trip_id, destination_id, items: BookingRecordResponse[]}` cho owner của trip còn hạn/chưa xóa; người khác nhận 404, thiếu JWT nhận 401. Các tổng chi/ngân sách được tính lại từ trip hiện tại. Phản hồi không chứa approval, idempotency key hoặc raw state. API đọc không gọi provider và không thay đổi schema.
+
+Màn hình booking mở từ lịch trình, tải lịch sử trước khi chọn chỗ. Giữ chỗ chưa phải đặt chỗ đã xác nhận. Dialog hiển thị giá, tổng chi và hành động; chỉ sau khi đồng ý mới xin approval. Khi kết quả confirm/cancel chưa rõ do mạng, retry giữ nguyên approval và idempotency key. Conflict làm mất hiệu lực thao tác đang chờ; phải tải báo giá/trạng thái và xác nhận lại, không tự chấp thuận giá mới.
+
+1. UI hiển thị dịch vụ, giá VND hiện tại, chính sách hủy, tổng chi dự kiến (itinerary + booking confirmed + hold đang xét) và ngân sách còn lại. Nếu giá đổi, gọi `POST /api/trips/{trip_id}/booking/refresh-hold` với `hold_id` để lấy lại `HoldBookingResponse` có giá/chính sách/tổng mới; người dùng phải xem và duyệt lại. Nếu vượt ngân sách, hiển thị cảnh báo trước khi duyệt.
 2. Người dùng bấm xác nhận rõ ràng. Khi `confirm`, request approval phải có `displayed_price_vnd` và `displayed_total_planned_cost_vnd` đúng với báo giá đã hiển thị. Server phát `approval_id` ngắn hạn, một lần, gắn `user_id`, `trip_id`, `destination_id`, `hold_id` (khi `confirm`) hoặc `booking_id` (khi `cancel`), giá và tổng chi đã thấy.
 3. Mock API chỉ nhận confirm/cancel khi approval còn hạn, cùng chủ sở hữu, đúng hành động, giá và tổng chi hiện tại. Lặp cùng `idempotency_key` trả cùng kết quả đã lưu trong trip state sau restart hoặc qua worker khác; lặp với khóa khác sau khi approval đã dùng trả `conflict`.
 4. Không nhận thông tin thẻ, không gọi OTA/thanh toán thật. Phản hồi mock phải được gắn nhãn rõ ràng trong UI và trace.

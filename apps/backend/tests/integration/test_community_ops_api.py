@@ -106,6 +106,276 @@ class CommunityOpsPostgresIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             "Authorization": f"Bearer {make_access_token(subject, ROLE_BY_USER.get(subject, 'user'))}"
         }
 
+    async def test_rc13_role_matrix_and_exact_audit_evidence(self) -> None:
+        await self.seed_role_users()
+        assert self.test_sessionmaker is not None
+
+        async def request(method, path, subject, status, body=None):
+            kwargs = {"headers": self.headers(subject)} if subject else {}
+            if body is not None:
+                kwargs["json"] = body
+            response = await self.client.request(method, path, **kwargs)
+            self.assertEqual(response.status_code, status, f"{subject} {method} {path}")
+            data = response.json()
+            if status >= 400:
+                self.assertTrue({"path", "timestamp", "detail"} <= data.keys())
+            return data
+
+        review_body = {
+            "destination_id": "da-lat",
+            "poi_id": "da-lat:poi:001",
+            "rating": 5,
+            "body": "Synthetic review",
+        }
+        proposal_body = {
+            "proposal_type": "poi_hours_update",
+            "destination_id": "da-lat",
+            "payload": {"poi_id": "da-lat:poi:001", "opening_hours": "Mo-Su 06:00-18:00"},
+            "rationale": "Synthetic proposal",
+        }
+        reviews = {}
+        proposals = {}
+        roles = ("user-a", "user-b", "operator-a", "admin-a")
+        for subject in roles:
+            city = "nha-trang" if subject == "user-b" else "da-lat"
+            poi = f"{city}:poi:001"
+            review = await request(
+                "POST",
+                "/api/reviews",
+                subject,
+                201,
+                {**review_body, "destination_id": city, "poi_id": poi},
+            )
+            rid = reviews[subject] = review["place_review_id"]
+            await request("PATCH", f"/api/reviews/{rid}", subject, 200, {"body": "Edited review"})
+            proposal = await request(
+                "POST",
+                "/api/operator/proposals",
+                subject,
+                201,
+                {
+                    **proposal_body,
+                    "destination_id": city,
+                    "payload": {**proposal_body["payload"], "poi_id": poi},
+                },
+            )
+            proposals[subject] = proposal["operator_proposal_id"]
+            mine = await request("GET", f"/api/reviews/me?destination_id={city}", subject, 200)
+            self.assertEqual([r["place_review_id"] for r in mine["items"]], [rid])
+
+        rid = reviews["user-a"]
+        pid = proposals["user-a"]
+        review_path = f"/api/reviews/{rid}"
+        mod_path = f"/api/moderation/reviews/{rid}"
+        proposal_path = f"/api/operator/proposals/{pid}/review"
+        config_path = "/api/admin/configs/ui_theme"
+        report_body = {"reason": "spam", "detail": "Synthetic report detail"}
+        config_body = {"value_json": {"theme": "dark"}, "description": "Synthetic configuration"}
+        reports = {}
+        for subject in ("user-b", "operator-a", "admin-a"):
+            report = await request("POST", f"{review_path}/reports", subject, 201, report_body)
+            reports[subject] = report["review_report_id"]
+        # The review owner can report a different user's review too.
+        await request(
+            "POST", f"/api/reviews/{reviews['user-b']}/reports", "user-a", 201, report_body
+        )
+        report_path = f"/api/moderation/reports/{reports['user-b']}"
+        anonymous_only = (
+            ("POST", "/api/reviews", review_body),
+            ("GET", "/api/reviews/me", None),
+            ("PATCH", review_path, {"body": "Forbidden edit"}),
+            ("POST", f"{review_path}/reports", report_body),
+            ("POST", "/api/operator/proposals", proposal_body),
+            ("GET", "/api/operator/proposals", None),
+        )
+        privileged = (
+            ("POST", mod_path, {"action": "approve", "reason": "Synthetic reason"}),
+            ("GET", f"{mod_path}/logs", None),
+            ("GET", "/api/moderation/reports", None),
+            ("PATCH", report_path, {"status": "rejected"}),
+            ("POST", proposal_path, {"action": "approved"}),
+        )
+        admin_only = (
+            ("GET", "/api/admin/configs", None),
+            ("PUT", config_path, config_body),
+            ("GET", "/api/admin/audit-logs", None),
+        )
+        for method, path, body in anonymous_only + privileged + admin_only:
+            await request(method, path, None, 401, body)
+        for method, path, body in privileged + admin_only:
+            await request(method, path, "user-a", 403, body)
+        for method, path, body in admin_only:
+            await request(method, path, "operator-a", 403, body)
+        for subject in roles[1:]:
+            await request("PATCH", review_path, subject, 403, {"body": "Forbidden edit"})
+
+        public_path = "/api/reviews/public?destination_id=da-lat&poi_id=da-lat:poi:001"
+        for subject in (None, *roles):
+            self.assertEqual((await request("GET", public_path, subject, 200))["items"], [])
+        for subject in ("user-a", "user-b"):
+            own = await request("GET", "/api/operator/proposals", subject, 200)
+            self.assertEqual(
+                [p["operator_proposal_id"] for p in own["items"]], [proposals[subject]]
+            )
+        self.assertEqual(
+            (await request("GET", "/api/reviews/me?destination_id=nha-trang", "user-a", 200))[
+                "items"
+            ],
+            [],
+        )
+        expected = []
+        for subject in ("operator-a", "admin-a"):
+            result = await request(
+                "GET",
+                "/api/operator/proposals?destination_id=nha-trang&status=pending",
+                subject,
+                200,
+            )
+            self.assertEqual(
+                [p["operator_proposal_id"] for p in result["items"]], [proposals["user-b"]]
+            )
+            expected.append(
+                (
+                    subject,
+                    None,
+                    "list_operator_proposals",
+                    "operator_proposals",
+                    None,
+                    {"destination_id": "nha-trang", "status_filter": "pending", "result_count": 1},
+                )
+            )
+            owner = "user-a" if subject == "operator-a" else "user-b"
+            city = "da-lat" if owner == "user-a" else "nha-trang"
+            review_id, proposal_id = reviews[owner], proposals[owner]
+            path = f"/api/moderation/reviews/{review_id}"
+            approved = await request(
+                "POST", path, subject, 200, {"action": "approve", "reason": "Synthetic reason"}
+            )
+            self.assertEqual(approved["status"], "public")
+            self.assertEqual(approved["body"], "Edited review")
+            expected.append(
+                (
+                    subject,
+                    owner,
+                    "moderate_review:approve",
+                    "place_reviews",
+                    review_id,
+                    {
+                        "destination_id": city,
+                        "previous_status": "pending",
+                        "new_status": "public",
+                        "has_reason": True,
+                    },
+                )
+            )
+            logs = await request("GET", f"{path}/logs", subject, 200)
+            self.assertEqual([log["moderator_user_id"] for log in logs["items"]], [subject])
+            expected.append(
+                (
+                    subject,
+                    owner,
+                    "list_review_moderation_logs",
+                    "review_moderation_logs",
+                    review_id,
+                    {"destination_id": city, "result_count": 1},
+                )
+            )
+            report_id = reports["user-b"] if subject == "operator-a" else reports["admin-a"]
+            reporter = "user-b" if subject == "operator-a" else "admin-a"
+            listing = await request(
+                "GET", f"/api/moderation/reports?status=open&place_review_id={rid}", subject, 200
+            )
+            self.assertIn(report_id, [r["review_report_id"] for r in listing["items"]])
+            expected.append(
+                (
+                    subject,
+                    None,
+                    "list_review_reports",
+                    "review_reports",
+                    rid,
+                    {"status_filter": "open", "result_count": 3 if subject == "operator-a" else 2},
+                )
+            )
+            await request(
+                "PATCH",
+                f"/api/moderation/reports/{report_id}",
+                subject,
+                200,
+                {"status": "rejected"},
+            )
+            expected.append(
+                (
+                    subject,
+                    reporter,
+                    "update_review_report_status",
+                    "review_reports",
+                    report_id,
+                    {"place_review_id": rid, "previous_status": "open", "new_status": "rejected"},
+                )
+            )
+            await request(
+                "POST",
+                f"/api/operator/proposals/{proposal_id}/review",
+                subject,
+                200,
+                {"action": "approved", "rationale": "Synthetic review rationale"},
+            )
+            expected.append(
+                (
+                    subject,
+                    owner,
+                    "review_operator_proposal:approved",
+                    "operator_proposals",
+                    proposal_id,
+                    {
+                        "destination_id": city,
+                        "proposal_type": "poi_hours_update",
+                        "decision": "approved",
+                        "has_review_rationale": True,
+                    },
+                )
+            )
+
+        for subject in (None, *roles):
+            public = await request("GET", public_path, subject, 200)
+            self.assertEqual([r["place_review_id"] for r in public["items"]], [rid])
+        self.assertEqual((await request("GET", "/api/admin/configs", "admin-a", 200))["items"], [])
+        await request("PUT", config_path, "admin-a", 200, config_body)
+        expected.append(
+            (
+                "admin-a",
+                None,
+                "upsert_system_config",
+                "system_configs",
+                "ui_theme",
+                {"config_key": "ui_theme", "created": True},
+            )
+        )
+        configs = await request("GET", "/api/admin/configs", "admin-a", 200)
+        self.assertEqual(len(configs["items"]), 1)
+        audit = await request(
+            "GET", "/api/admin/audit-logs?limit=1&actor_user_id=admin-a", "admin-a", 200
+        )
+        self.assertEqual(audit["total"], 7)
+        self.assertEqual(len(audit["items"]), 1)
+        async with self.test_sessionmaker() as session:
+            rows = (await session.execute(select(AuditAccessLogModel))).scalars().all()
+            self.assertTrue(all(row.outcome == "allowed" and row.created_at for row in rows))
+            self.assertCountEqual(
+                [
+                    (
+                        r.actor_user_id,
+                        r.subject_user_id,
+                        r.action,
+                        r.resource_type,
+                        r.resource_id,
+                        r.metadata_json,
+                    )
+                    for r in rows
+                ],
+                expected,
+            )
+
     async def test_reviews_reports_and_moderation_persisted_in_postgres(self) -> None:
         await self.seed_role_users()
         assert self.test_sessionmaker is not None

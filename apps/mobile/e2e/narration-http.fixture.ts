@@ -3,15 +3,16 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 
-export const test = base.extend<object, { narrationApi: string }>({
-  narrationApi: [async ({ browserName }, use) => {
+export const test = base.extend<object, { narrationApi: string; apiHostModule: string }>({
+  apiHostModule: ["tests.narration_http_server", { scope: "worker", option: true }],
+  narrationApi: [async ({ browserName, apiHostModule }, use) => {
     if (browserName !== "chromium") throw new Error("The UC-03 web integration suite targets Chromium");
     const port = await new Promise<number>((done, reject) => {
       const server = createServer(); server.once("error", reject);
       server.listen(0, "127.0.0.1", () => { const address = server.address(); if (!address || typeof address === "string") return reject(new Error("No test port")); server.close(() => done(address.port)); });
     });
     const live = process.env.NARRATION_E2E_LIVE === "1";
-    const child = spawn("uv", ["run", "--locked", "python", "-B", "-m", "tests.narration_http_server", "--port", String(port), ...(live ? ["--live"] : [])], {
+    const child = spawn("uv", ["run", "--locked", "python", "-B", "-m", apiHostModule, "--port", String(port), ...(live ? ["--live"] : [])], {
       cwd: resolve(process.cwd(), "../backend"), stdio: "ignore", windowsHide: true
     });
     const url = `http://127.0.0.1:${port}`;

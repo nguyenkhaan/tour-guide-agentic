@@ -79,17 +79,17 @@ def _owned_active_trip(user_id: str, trip_id: uuid.UUID) -> tuple[ColumnElement[
     )
 
 
-def encode_trip_cursor(updated_at: datetime, trip_id: uuid.UUID) -> str:
+def encode_trip_cursor(updated_at: datetime, trip_id: uuid.UUID, *, kind: str = "trips") -> str:
     ts = updated_at if updated_at.tzinfo is not None else updated_at.replace(tzinfo=UTC)
     raw = json.dumps(
-        {"k": "trips", "ts": ts.astimezone(UTC).isoformat(), "id": str(trip_id)},
+        {"k": kind, "ts": ts.astimezone(UTC).isoformat(), "id": str(trip_id)},
         separators=(",", ":"),
         sort_keys=True,
     ).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-def decode_trip_cursor(token: str) -> tuple[datetime, uuid.UUID]:
+def decode_trip_cursor(token: str, *, kind: str = "trips") -> tuple[datetime, uuid.UUID]:
     invalid = HTTPException(status_code=422, detail="Invalid pagination cursor")
     if not token or not token.isascii() or len(token) > 512 or len(token) % 4 == 1:
         raise invalid
@@ -98,7 +98,7 @@ def decode_trip_cursor(token: str) -> tuple[datetime, uuid.UUID]:
         payload = json.loads(
             base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
         )
-        if not isinstance(payload, dict) or payload.get("k") != "trips":
+        if not isinstance(payload, dict) or payload.get("k") != kind:
             raise ValueError("Cursor kind mismatch")
         ts_raw, id_raw = payload.get("ts"), payload.get("id")
         if not isinstance(ts_raw, str) or not isinstance(id_raw, str):
@@ -816,6 +816,8 @@ class TripService:
         trip_id: uuid.UUID,
         *,
         run_id: str | None = None,
+        limit: int = MAX_TRACE_EVENTS,
+        after: tuple[datetime, uuid.UUID] | None = None,
     ) -> Sequence[TraceEventModel]:
         trip = await self.get_trip(user_id, trip_id)
         statement = (
@@ -827,12 +829,47 @@ class TripService:
                 TraceEventModel.expires_at > func.now(),
             )
             .order_by(TraceEventModel.created_at, TraceEventModel.event_id)
-            .limit(MAX_TRACE_EVENTS)
+            .limit(limit)
             .execution_options(**FRESH_ROWS)
         )
         if run_id is not None:
             statement = statement.where(TraceEventModel.run_id == run_id)
+        if after is not None:
+            timestamp, event_id = after
+            statement = statement.where(
+                or_(
+                    TraceEventModel.created_at > timestamp,
+                    (TraceEventModel.created_at == timestamp)
+                    & (TraceEventModel.event_id > event_id),
+                )
+            )
         return (await self._session.scalars(statement)).all()
+
+    async def list_trace_page(
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        *,
+        run_id: uuid.UUID | None,
+        limit: int,
+        cursor: str | None,
+    ) -> tuple[Sequence[TraceEventModel], str | None]:
+        kind = f"trace:{trip_id}:{run_id or ''}"
+        after = decode_trip_cursor(cursor, kind=kind) if cursor is not None else None
+        rows = await self.list_trace_events(
+            user_id,
+            trip_id,
+            run_id=str(run_id) if run_id else None,
+            limit=limit + 1,
+            after=after,
+        )
+        page = rows[:limit]
+        next_cursor = (
+            encode_trip_cursor(page[-1].created_at, page[-1].event_id, kind=kind)
+            if len(rows) > limit
+            else None
+        )
+        return page, next_cursor
 
     # ------------------------------------------------------------------ alerts
 

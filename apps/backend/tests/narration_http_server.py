@@ -85,8 +85,8 @@ def create_test_app(*, live=False):
     app.add_middleware(
         CORSMiddleware,
         allow_origin_regex=r"http://(?:localhost|127\.0\.0\.1):\d+",
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
     state = {
         "case": "valid",
@@ -100,6 +100,7 @@ def create_test_app(*, live=False):
     app.state.integration_state = state
     prefix = "uc03-e2e-" + uuid4().hex
     owners = {"traveler@example.test": prefix + "-a", "other@example.test": prefix + "-b"}
+    state["owner_ids"] = tuple(owners.values())
 
     @asynccontextmanager
     async def lifespan(application):
