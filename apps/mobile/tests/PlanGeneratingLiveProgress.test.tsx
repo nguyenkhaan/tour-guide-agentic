@@ -5,6 +5,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type {
   ItineraryResponse,
   ItineraryRunStatusResponse,
+  ReplanItineraryRequest,
   TripApi,
   TripProfileResponse
 } from "../src/api/client/tourGuideApi";
@@ -87,14 +88,14 @@ function createRunTripApi(overrides: Partial<TripApi> = {}): TripApi {
   };
 }
 
-function renderLiveScreen(api: TripApi, pollIntervalMs = 15) {
+function renderLiveScreen(api: TripApi, pollIntervalMs = 15, params?: { mode: "replan"; tripId: string; replanRequest: ReplanItineraryRequest }) {
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
   const result = render(
     <AuthProvider tripApi={api}>
       <TripDraftProvider initialDraft={{ ...emptyDraft, trip }}>
         <PlanGeneratingScreen
           navigation={navigation as never}
-          route={{ key: "gen", name: "PlanGenerating" } as never}
+          route={{ key: "gen", name: "PlanGenerating", params } as never}
           pollIntervalMs={pollIntervalMs}
         />
       </TripDraftProvider>
@@ -104,6 +105,48 @@ function renderLiveScreen(api: TripApi, pollIntervalMs = 15) {
 }
 
 describe("PlanGeneratingScreen live polling progress", () => {
+  it("preserves selected replan options and resumes only GET after a network outage", async () => {
+    const request: ReplanItineraryRequest = { expected_version: 2, preferences: ["indoor", "reduce_travel"], target_days: [1, 2], must_include_poi_ids: ["da-lat:poi:002"] };
+    const getItineraryRunStatus = jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage"));
+    const startReplanRun = jest.fn().mockResolvedValue(makeRunStatus());
+    const api = createRunTripApi({ startReplanRun, getItineraryRunStatus });
+    const { navigation } = renderLiveScreen(api, 15, { mode: "replan", tripId: "trip-1", replanRequest: request });
+    await screen.findByText("Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.");
+    expect(startReplanRun).toHaveBeenCalledWith("trip-1", request);
+    getItineraryRunStatus.mockResolvedValueOnce(makeRunStatus({ status: "completed", result: completedItinerary }));
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(startReplanRun).toHaveBeenCalledTimes(1);
+    expect(api.startItineraryRun).not.toHaveBeenCalled();
+  });
+
+  it("continues the same server job after transient polling failures without another POST", async () => {
+    const getItineraryRunStatus = jest.fn()
+      .mockRejectedValueOnce(new ApiClientError("unavailable", "Synthetic network failure"))
+      .mockRejectedValueOnce(new ApiClientError("unavailable", "Synthetic timeout"))
+      .mockResolvedValueOnce(makeRunStatus({ status: "completed", result: completedItinerary }));
+    const api = createRunTripApi({ getItineraryRunStatus });
+    const { navigation } = renderLiveScreen(api);
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(api.startItineraryRun).toHaveBeenCalledTimes(1);
+    expect(getItineraryRunStatus).toHaveBeenCalledTimes(3);
+    expect(getItineraryRunStatus.mock.calls.every(([tripId, runId]) => tripId === "trip-1" && runId === "run-1")).toBe(true);
+  });
+
+  it("stops bounded polling retries instead of endlessly hiding an outage", async () => {
+    const getItineraryRunStatus = jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage"));
+    const api = createRunTripApi({ getItineraryRunStatus });
+    const { navigation } = renderLiveScreen(api);
+    await screen.findByText("Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.");
+    expect(getItineraryRunStatus).toHaveBeenCalledTimes(3);
+    expect(api.startItineraryRun).toHaveBeenCalledTimes(1);
+    getItineraryRunStatus.mockResolvedValueOnce(makeRunStatus({ status: "completed", result: completedItinerary }));
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(getItineraryRunStatus).toHaveBeenCalledTimes(4);
+    expect(api.startItineraryRun).toHaveBeenCalledTimes(1);
+  });
+
   it("exports clean Vietnamese step labels without internal node names", () => {
     expect(PLAN_GENERATING_STEP_LABELS).toEqual([
       { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },

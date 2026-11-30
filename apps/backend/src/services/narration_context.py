@@ -43,8 +43,6 @@ class NarrationResolution:
     clarification: str | None = None
     options: tuple[NarrationPoiOption, ...] = ()
     suggested_destination: str | None = None
-    edit_trip: bool = False
-    use_trip: bool = False
 
 
 def resolve_narration(
@@ -73,6 +71,7 @@ def resolve_narration(
             without_names,
         )
     )
+    turns = tuple(turn for turn in turns if turn.metadata.get("intent") != "trip")
     previous = turns[0] if turns else None
     preferred = (
         previous.metadata.get("language", request.preferred_language)
@@ -155,15 +154,22 @@ def resolve_narration(
         and bool(re.search(r"\b(no|it|its|dia diem nay|this place)\b", text))
         and not explicit
     )
-    trip_followup = request.intent == "trip" or bool(
-        previous
-        and previous.metadata.get("intent") == "trip"
-        and (follow_up or repeat_topic)
-        and request.intent == "auto"
+    outside_scope = bool(
+        re.search(
+            r"\b(lich trinh|chuyen di cua|ngay mai|ngay thu|ngay [1-9]|my trip|my itinerary|my schedule|tomorrow|day [1-9]|tiep theo toi|next stop|khach san cua toi|thoi tiet hom nay|du bao thoi tiet|weather today|current weather|doi lich|sua lich|huy lich|dat phong|book a hotel|book a room|replan|change my itinerary|cancel my trip)\b",
+            text,
+        )
     )
-    if ambiguous or (
-        follow_up and not ids and not trip_followup and not (repeat_topic and previous)
-    ):
+    if outside_scope:
+        return NarrationResolution(
+            question,
+            language,
+            (),
+            "Hỏi đáp có nguồn chỉ hỗ trợ kiến thức về địa điểm, không xử lý lịch trình, thời tiết hay đặt chỗ của chuyến đi."
+            if language == "vi"
+            else "This feature answers place knowledge questions only, not trip schedules, weather or bookings.",
+        )
+    if ambiguous or (follow_up and not ids and not (repeat_topic and previous)):
         candidates = ids or previous_ids or tuple(catalog)[:6]
         return NarrationResolution(
             question,
@@ -192,26 +198,9 @@ def resolve_narration(
         prior_budget = max(0, 465 - len(question))
         question = f"{question}. Context: {previous_question.strip()[:prior_budget]}"
         ids = ids or previous_ids
-    edit_trip = bool(
-        re.search(
-            r"\b(doi lich|sua lich|huy lich|dat phong|book|change my itinerary|cancel my trip|replan)\b",
-            text,
-        )
-    )
-    use_trip = trip_followup or (
-        request.intent == "auto"
-        and bool(
-            re.search(
-                r"\b(lich trinh|chuyen di cua|ngay mai|ngay thu|my trip|my itinerary|tomorrow|day [1-9])\b",
-                text,
-            )
-        )
-    )
     if ids:
         titles = ", ".join(str(catalog[key]["name_vi"]) for key in ids)
         contextual_question = f"{titles}: {question}"
         if len(contextual_question) <= 500:
             question = contextual_question
-    return NarrationResolution(
-        question[:500], language, ids, edit_trip=edit_trip, use_trip=use_trip
-    )
+    return NarrationResolution(question[:500], language, ids)

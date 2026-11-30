@@ -1,4 +1,5 @@
 from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -14,6 +15,19 @@ from src.shared.destination_dto import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+
+
+@lru_cache(maxsize=32)
+def _parsed_catalog_yaml(path: Path, modified_ns: int, changed_ns: int, size: int) -> Any:
+    # Cache only public repository data, never users, identities or provider results.
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _read_catalog_yaml(path: Path) -> Any:
+    stamp = path.stat()
+    return deepcopy(
+        _parsed_catalog_yaml(path.resolve(), stamp.st_mtime_ns, stamp.st_ctime_ns, stamp.st_size)
+    )
 
 
 class DestinationRegistry:
@@ -122,13 +136,11 @@ class DestinationRegistry:
         """Load and validate POI entries strictly belonging to ``destination_id``."""
         records: list[object] = []
         for path in self.poi_paths(destination_id):
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = _read_catalog_yaml(path)
             if not isinstance(document, dict) or not isinstance(document.get("pois"), list):
                 raise ValueError("Invalid POI dataset")
             records.extend(document["pois"])
-        source_document = yaml.safe_load(
-            self.data_path(destination_id, "sources_path").read_text(encoding="utf-8")
-        )
+        source_document = _read_catalog_yaml(self.data_path(destination_id, "sources_path"))
         source_rows = source_document.get("sources") if isinstance(source_document, dict) else None
         if not isinstance(source_rows, list):
             raise ValueError("Invalid source inventory")

@@ -1,5 +1,7 @@
 # UC-02 — Lịch trình nhiều ngày có Validator tất định
 
+Luồng lưu bản nháp phân biệt xung đột phiên bản với yêu cầu xác nhận cảnh báo reviewer mức `high`. Cảnh báo `high` cần người dùng chủ động đánh dấu đã đọc trước khi gửi `acknowledge_high_findings=true`; xác nhận chỉ áp dụng cho phiên bản đang hiển thị và được bỏ khi tải lại. Khi xung đột, giao diện có nút tải lại bản mới nhất; tải lại không tự động xác nhận hay ghi đè lịch trình.
+
 - **Đầu vào:** `TripProfile` hợp lệ từ UC-01 (`route = "plan"`, `destination_id` thuộc `da-lat` hoặc `nha-trang`).
 - **Đầu ra:** Đối tượng `Itinerary` lưu trong `trip_states.state_json.itinerary` kèm `validation_status` (`valid` | `invalid`), danh sách `violations[]` còn lại (nếu có) và chuỗi sự kiện trace cho từng vòng lập lịch.
 - **Skill bắt buộc:** `skills/itinerary-planning` (`version: "1.2.0"`) và `skills/itinerary-adjustment` (`version: "1.0.0"`).
@@ -70,3 +72,8 @@ Replan giữ chỗ nghỉ đã chọn và các slot hoàn tất/ngày không ch�
 - Kịch bản cố tình chèn `poi_id` của Nha Trang vào chuyến đi Đà Lạt để xác minh validator từ chối.
 
 API hiện có: `POST /api/trips/{trip_id}/itinerary` (D-21) nhận `expected_version`, chỉ chạy khi profile `route=plan`, trả lịch trình kèm kết quả validator và lưu vào `trip_states.state_json.itinerary`. Feature 3 và PS2.1.4 bổ sung `PATCH /api/trips/{trip_id}/itinerary` cho ghi chú, đổi POI cùng destination, đổi khung giờ, `add_slot`, và `remove_slot` (OCC + validator tất định), `POST /api/trips/{trip_id}/completed-slots` để cập nhật danh sách slot đã hoàn tất theo OCC, cùng `POST /api/trips/{trip_id}/itinerary/replan` hỗ trợ scoped replan (`target_days`, `must_include_poi_ids`, `must_exclude_poi_ids`) giữ nguyên các ngày không chỉnh và các slot đã hoàn tất; bản replan luôn là draft cần xác nhận lại. Màn hình replan cung cấp các section chọn nhanh cho thời tiết, không gian, nhịp độ và quãng đường di chuyển, sau đó mới đến ghi chú tùy chọn. Request dùng các mã preference đóng, còn ghi chú được sanitize trước khi vào planner. `gather_facts` ưu tiên `preferred_poi_ids`, tiêu chí dị ứng/ẩm thực đã đồng ý (`MemoryReader`) và hạ ưu tiên `visited_poi`, đồng thời truyền đầy đủ metadata POI bản `2026.11.14` (`visit_duration_range_minutes`, `opening_hours_scope`, `access_status`, `last_entry_time`, `mass_schedule`, `check_in_time`, `check_out_time`, `ticket_price_scope`). Fact snapshot được dùng lại khi reviewer repair; route matrix được index theo destination/data version và vẫn kiểm tra TTL/source mỗi lần đọc. Candidate không hợp lệ, version cũ, tool lỗi hoặc slot đã hoàn tất không được làm mất itinerary hiện tại. Đọc/sửa lịch trình và progress event thuộc PS2.1.4–PS2.1.6.
+
+
+### Giới hạn thực thi và phục hồi kết nối
+
+Gợi ý POI và planner/replan dùng ngân sách riêng theo ghi chú UC-02 ngày 28/11/2026 trong decisions.md: tối thiểu 60 giây/lần gọi và 4.096 output token, giữ cấu hình lớn hơn. Không áp dụng cho narration hoặc chatbot đồng hành. Lỗi GET trạng thái tạm thời không đồng nghĩa job thất bại: mobile retry có giới hạn, sau đó cho tiếp tục cùng run khi người dùng thử lại. Không tạo POST lập lịch lặp do lỗi polling. Lịch trình thiếu dữ kiện hoặc vi phạm validator vẫn cần người dùng xử lý; không biến dữ liệu chưa xác minh thành dữ liệu đúng.

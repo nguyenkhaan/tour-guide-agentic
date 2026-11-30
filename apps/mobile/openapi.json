@@ -798,9 +798,9 @@
           "source_type": {
             "default": "knowledge",
             "enum": [
-              "knowledge",
-              "trip_context"
+              "knowledge"
             ],
+            "pattern": "^knowledge$",
             "title": "Source Type",
             "type": "string"
           },
@@ -1029,7 +1029,6 @@
               "discriminator": {
                 "mapping": {
                   "open_itinerary_day": "#/components/schemas/OpenItineraryDay",
-                  "open_place_qa": "#/components/schemas/OpenPlaceQa",
                   "open_slot": "#/components/schemas/OpenSlot"
                 },
                 "propertyName": "type"
@@ -1040,9 +1039,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/OpenSlot"
-                },
-                {
-                  "$ref": "#/components/schemas/OpenPlaceQa"
                 }
               ]
             },
@@ -5070,8 +5066,7 @@
             "default": "auto",
             "enum": [
               "auto",
-              "knowledge",
-              "trip"
+              "knowledge"
             ],
             "title": "Intent",
             "type": "string"
@@ -5222,18 +5217,6 @@
             ],
             "title": "Status",
             "type": "string"
-          },
-          "suggested_action": {
-            "anyOf": [
-              {
-                "const": "edit_itinerary",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggested Action"
           },
           "suggested_destination_id": {
             "anyOf": [
@@ -5394,28 +5377,6 @@
           "day_number"
         ],
         "title": "OpenItineraryDay",
-        "type": "object"
-      },
-      "OpenPlaceQa": {
-        "additionalProperties": false,
-        "properties": {
-          "poi_id": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Poi Id",
-            "type": "string"
-          },
-          "type": {
-            "const": "open_place_qa",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "poi_id"
-        ],
-        "title": "OpenPlaceQa",
         "type": "object"
       },
       "OpenSlot": {
