@@ -30,6 +30,53 @@ it("requests native permission only on start, streams partials and never persist
   session.dispose(); expect(module.abort).toHaveBeenCalledTimes(1);
 });
 
+it.each([true, false])("allows a replacement capture after the disposed session ends (aborted error: %s)", async (hasAbortError) => {
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
+  const emit = (name: string, event?: unknown) => listeners.get(name)?.forEach((handler) => handler(event));
+  const module = {
+    isRecognitionAvailable: () => true,
+    requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
+    addListener: (name: string, handler: (event: unknown) => void) => {
+      const handlers = listeners.get(name) ?? new Set<(event: unknown) => void>();
+      listeners.set(name, handlers);
+      handlers.add(handler);
+      return { remove: () => handlers.delete(handler) };
+    },
+    start: jest.fn(),
+    abort: jest.fn(),
+  };
+  jest.mocked(requireOptionalNativeModule).mockReturnValue(module);
+  const firstEvents = callbacks();
+  const first = createVoiceSession(firstEvents);
+  await first.start("vi-VN");
+  first.dispose();
+
+  const replacementEvents = callbacks();
+  const replacement = createVoiceSession(replacementEvents);
+  const starting = replacement.start("en-US");
+  await Promise.resolve();
+  expect(module.start).toHaveBeenCalledTimes(1);
+  if (hasAbortError) emit("error", { error: "aborted" });
+  emit("result", { results: [{ transcript: "obsolete" }] });
+  emit("end");
+  await starting;
+  expect(module.start).toHaveBeenCalledTimes(2);
+  expect(firstEvents.onError).not.toHaveBeenCalled();
+  expect(firstEvents.onEnd).not.toHaveBeenCalled();
+  expect(replacementEvents.onError).not.toHaveBeenCalled();
+  expect(replacementEvents.onEnd).not.toHaveBeenCalled();
+  expect(replacementEvents.onText).not.toHaveBeenCalled();
+
+  emit("result", { results: [{ transcript: "Da Lat" }] });
+  expect(replacementEvents.onText).toHaveBeenCalledWith("Da Lat");
+  emit("error", { error: "no-speech" });
+  expect(replacementEvents.onError).toHaveBeenCalledWith("no-speech");
+  replacement.dispose();
+  emit("end");
+  expect(module.abort).toHaveBeenCalledTimes(1);
+  expect([...listeners.values()].every((handlers) => handlers.size === 0)).toBe(true);
+});
+
 it("reports a missing native module without crashing screen initialization", () => {
   jest.mocked(requireOptionalNativeModule).mockReturnValue(null);
   expect(() => createVoiceSession(callbacks())).toThrow("native-build-required");

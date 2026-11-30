@@ -124,7 +124,9 @@ export function NarrationPlayer({ answer, language, autoPlay = false }: {
     const voicesChanged = () => { void loadVoices().catch(() => undefined); };
     const browserSpeech = Platform.OS === "web" && typeof window !== "undefined" ? window.speechSynthesis : undefined;
     browserSpeech?.addEventListener?.("voiceschanged", voicesChanged);
-    if (autoPlay) void play(true);
+    if (autoPlay && AppState.currentState !== "background" && !(typeof document !== "undefined" && document.hidden)) {
+      void play(true);
+    }
     return () => {
       mounted.current = false; stop(); listener.remove(); blur?.();
       browserSpeech?.removeEventListener?.("voiceschanged", voicesChanged);

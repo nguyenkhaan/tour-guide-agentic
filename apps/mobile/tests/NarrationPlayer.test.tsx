@@ -7,12 +7,14 @@ import { narrationSpeechText, speechChunk } from "../src/features/guide/narratio
 
 jest.mock("expo-speech", () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn() }));
 const answer = "Ga Đà Lạt hoàn thành năm 1938. [da-lat:doc:ga:vi §Lịch sử]\n\nKiến trúc có ba mái nhọn. [1]";
+const originalAppState = AppState.currentState;
 beforeEach(() => {
+  AppState.currentState = "active";
   jest.clearAllMocks();
   jest.mocked(Speech.stop).mockResolvedValue(undefined);
   jest.mocked(Speech.getAvailableVoicesAsync).mockResolvedValue([{ identifier: "vi-one", name: "Giọng Việt", language: "vi-VN", quality: "Default" as Speech.VoiceQuality }, { identifier: "en-one", name: "English voice", language: "en-US", quality: "Default" as Speech.VoiceQuality }]);
 });
-afterEach(() => { cleanup(); jest.restoreAllMocks(); });
+afterEach(() => { cleanup(); jest.restoreAllMocks(); AppState.currentState = originalAppState; });
 const lastOptions = () => jest.mocked(Speech.speak).mock.calls.at(-1)![1]!;
 
 it("cleans citation markers and URLs only in the spoken copy", () => {
@@ -39,6 +41,30 @@ it("reads only the cleaned answer after generation and reports actual boundary p
   expect(lastOptions().language).toBe("vi-VN");
   act(() => { (lastOptions().onBoundary as (event: { charIndex: number }) => void)({ charIndex: 10 }); });
   expect(screen.getByLabelText("Tiến độ đọc nội dung").props.accessibilityValue.now).toBeGreaterThan(0);
+});
+
+it("does not autoplay when mounted in the background", async () => {
+  AppState.currentState = "background";
+  render(<NarrationPlayer answer={answer} language="vi" autoPlay />);
+  await act(async () => { await Promise.resolve(); });
+  expect(Speech.speak).not.toHaveBeenCalled();
+});
+
+it("does not autoplay when mounted in a hidden browser tab", async () => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { hidden: true, addEventListener: jest.fn(), removeEventListener: jest.fn() },
+  });
+  try {
+    render(<NarrationPlayer answer={answer} language="vi" autoPlay />);
+    await act(async () => { await Promise.resolve(); });
+    expect(Speech.speak).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
 });
 
 it("does not speak cached content until the user presses play", async () => {

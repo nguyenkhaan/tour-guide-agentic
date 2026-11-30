@@ -19,7 +19,7 @@ export function useVoiceInput({ value, onChange, maxLength, disabled = false, la
 }) {
   const navigation = useContext(NavigationContext);
   const [active, setActive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<{ draft: string; message: string } | null>(null);
   const session = useRef<VoiceSession | null>(null);
   const latest = useRef({ value, onChange, maxLength });
   latest.current = { value, onChange, maxLength };
@@ -47,6 +47,11 @@ export function useVoiceInput({ value, onChange, maxLength, disabled = false, la
     };
   }, [cancel, finish, navigation]);
   useEffect(() => { if (disabled) finish(); }, [disabled, finish]);
+  useEffect(() => {
+    setVoiceError((current) => current?.draft === value ? current : null);
+  }, [value]);
+
+  const showError = (message: string, draft = latest.current.value) => setVoiceError({ message, draft });
 
   const toggle = async () => {
     if (session.current) {
@@ -57,20 +62,22 @@ export function useVoiceInput({ value, onChange, maxLength, disabled = false, la
       return;
     }
     if (disabled) return;
-    setError(null);
+    setVoiceError(null);
     const prefix = latest.current.value;
-    if (prefix.length >= maxLength) { setError(`Ô nhập đã đạt giới hạn ${maxLength} ký tự.`); return; }
+    if (prefix.length >= maxLength) { showError(`Ô nhập đã đạt giới hạn ${maxLength} ký tự.`); return; }
     let current: VoiceSession | null = null;
     try {
       current = createVoiceSession({
         onText(text) {
           if (session.current !== current) return;
           const combined = `${prefix}${prefix && !/\s$/.test(prefix) && text ? " " : ""}${text}`;
-          latest.current.onChange(combined.slice(0, latest.current.maxLength));
-          if (combined.length >= latest.current.maxLength) { setError(`Đã đạt giới hạn ${latest.current.maxLength} ký tự.`); finish(); }
+          const limit = latest.current.maxLength;
+          const draft = combined.slice(0, limit);
+          latest.current.onChange(draft);
+          if (combined.length >= limit) { showError(`Đã đạt giới hạn ${limit} ký tự.`, draft); finish(); }
         },
         onEnd() { if (session.current === current) finish(); },
-        onError(code) { if (session.current === current) { if (code !== "aborted") setError(errorCopy(code)); finish(); } }
+        onError(code) { if (session.current === current) { if (code !== "aborted") showError(errorCopy(code)); finish(); } }
       });
       session.current = current;
       requesting.current = true;
@@ -80,9 +87,9 @@ export function useVoiceInput({ value, onChange, maxLength, disabled = false, la
       if (session.current === current) requesting.current = false;
     } catch (caught) {
       if (current && session.current !== current) return;
-      setError(errorCopy(caught instanceof Error ? caught.message : "unknown"));
+      showError(errorCopy(caught instanceof Error ? caught.message : "unknown"));
       finish();
     }
   };
-  return { active, error, toggle };
+  return { active, error: voiceError?.draft === value ? voiceError.message : null, toggle };
 }
