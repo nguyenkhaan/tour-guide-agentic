@@ -34,6 +34,7 @@ uv run --locked mypy --explicit-package-bases src
 echo "-> Backend Unit Tests (offline)..."
 uv run --locked python -m unittest tests.test_review_workflow
 uv run --locked python -m unittest tests.test_review_fact_guards
+uv run --locked python -m unittest tests.test_uc06_evidence
 uv run --locked python -m unittest tests.test_memory_dtos
 uv run --locked python -m unittest tests.test_memory_api
 uv run --locked python -m unittest tests.test_memory_proposals

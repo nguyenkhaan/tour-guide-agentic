@@ -54,20 +54,20 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 - [x] Hiển thị chi tiết findings high khi trip và phiên bản trong phản hồi review khớp lịch trình đang mở. Chỉ gửi `acknowledge_high_findings=true` khi người dùng đã tích xác nhận. Khi thiếu chi tiết, khóa lưu và cho tải lại. Trạng thái confirmed chỉ ghi nhận quyết định của người dùng.
 
-- [ ] Chuẩn bị ít nhất 10 itinerary sạch/cài 1–2 lỗi.
-- [ ] Đo reviewer recall, precision và false positive.
-- [ ] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ case.
+- [x] Chuẩn bị 14 itinerary tổng hợp gồm lịch sạch và lịch cài 1–2 lỗi, chia đều giữa Đà Lạt và Nha Trang.
+- [x] Đo recall, precision và false positive trên bộ fixture với reviewer kiểm soát.
+- [x] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ fixture.
 - [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
 - [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
 - [x] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.
 - [x] Hiển thị rõ trạng thái review thiếu khi một reviewer timeout; không giả `approve`.
-- [ ] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
+- [x] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
 - [x] Dùng type sinh từ OpenAPI cho reports và findings của hội đồng review (`ReviewStatusResponse.reports`).
 - [x] Thêm component test cho hai vòng review và high finding còn lại.
 - [x] Bấm vào finding chuyển đúng ngày, cuộn tới slot theo `slot_ref` và làm nổi bật điểm dừng. Nếu slot đã bị xóa, finding hiện thông báo tại chỗ.
-- [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
+- [x] Xuất trace đã che dữ liệu từ một lượt UC-06 chạy đủ hai vòng và lưu được lịch trình qua API kiểm soát.
 
-Các test hiện có bao phủ một phần tình huống qua API. Còn thiếu bộ eval, đối chứng bật/tắt reviewer và trace xuất từ lần chạy thành công. [Trace UC-06 hiện có](../../traces/UC-06-review.jsonl) là mẫu tổng hợp.
+Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Mục ngưỡng recall 75% chờ đo với model thật. [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 

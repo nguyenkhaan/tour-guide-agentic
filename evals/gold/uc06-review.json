@@ -1,0 +1,154 @@
+[
+  {
+    "case_id": "da-lat-clean",
+    "expected_findings": [],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-missing-price",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "cost_unverified",
+        "s2",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-missing-price-and-leg",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "cost_unverified",
+        "s1",
+        "medium"
+      ],
+      [
+        "local_expert",
+        "travel_time_unverified",
+        "s2",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-over-budget",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "budget_exceeded",
+        "s1",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-active-restriction",
+    "expected_findings": [
+      [
+        "safety_reviewer",
+        "active_restriction",
+        "s2",
+        "high"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-thunderstorm",
+    "expected_findings": [
+      [
+        "safety_reviewer",
+        "weather_hazard_thunderstorm",
+        "s1",
+        "high"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "da-lat-foreign-poi",
+    "expected_findings": [],
+    "cross_destination_rejected": true
+  },
+  {
+    "case_id": "nha-trang-clean",
+    "expected_findings": [],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-missing-price",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "cost_unverified",
+        "s2",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-missing-price-and-leg",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "cost_unverified",
+        "s1",
+        "medium"
+      ],
+      [
+        "local_expert",
+        "travel_time_unverified",
+        "s2",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-over-budget",
+    "expected_findings": [
+      [
+        "budget_checker",
+        "budget_exceeded",
+        "s1",
+        "medium"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-active-restriction",
+    "expected_findings": [
+      [
+        "safety_reviewer",
+        "active_restriction",
+        "s2",
+        "high"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-thunderstorm",
+    "expected_findings": [
+      [
+        "safety_reviewer",
+        "weather_hazard_thunderstorm",
+        "s1",
+        "high"
+      ]
+    ],
+    "cross_destination_rejected": false
+  },
+  {
+    "case_id": "nha-trang-foreign-poi",
+    "expected_findings": [],
+    "cross_destination_rejected": true
+  }
+]
