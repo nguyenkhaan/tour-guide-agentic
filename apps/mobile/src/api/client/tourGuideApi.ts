@@ -108,6 +108,9 @@ export type TripAlerts = components["schemas"]["TripAlertListResponse"];
 export type TripAlert = components["schemas"]["TripAlertResponse"];
 export type ResolveTripAlertRequest = components["schemas"]["ResolveTripAlertRequest"];
 export type TripSummary = components["schemas"]["TripSummaryResponse"];
+export type TraceSummaryResponse = components["schemas"]["TraceSummaryResponse"];
+export type TraceSummaryEvent = components["schemas"]["TraceSummaryEvent"];
+export type TraceSummaryQuery = NonNullable<paths["/api/trips/trace-summary"]["get"]["parameters"]["query"]>;
 type NarrationDefaults = "intent" | "poi_ids" | "preferred_language" | "language";
 export type NarrationRequest = Omit<components["schemas"]["NarrationRequest"], NarrationDefaults> & Partial<Pick<components["schemas"]["NarrationRequest"], NarrationDefaults>>;
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
@@ -124,6 +127,7 @@ export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
 export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
 
 export type TourGuideApi = {
+  getTraceSummary?: (query: TraceSummaryQuery) => Promise<TraceSummaryResponse>;
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTrip(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   getLiveness(): Promise<Liveness>;
@@ -197,6 +201,7 @@ export type TripApi = Pick<
   Partial<
     Pick<
       TourGuideApi,
+      | "getTraceSummary"
       | "getTrip"
       | "updateTripTitle"
       | "listTrips"
@@ -234,6 +239,11 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
   const intakeClient = createClient<paths>({ baseUrl: intakeTransport.baseUrl, fetch: intakeTransport.fetch });
 
   return {
+    async getTraceSummary(query: TraceSummaryQuery): Promise<TraceSummaryResponse> {
+      const response = await client.GET("/api/trips/trace-summary", { params: { query } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
     async createTrip(body) {
       const response = await intakeClient.POST("/api/trips", { body });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);

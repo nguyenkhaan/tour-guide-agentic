@@ -228,7 +228,7 @@ def build_planner_agent(
                     event_type="workflow_step",
                     started=started,
                     status="error",
-                    metadata={"action": "node", "code": error.code},
+                    metadata={"action": "node", "code": error.code, "round": running_round},
                 )
                 raise
             completed_round = (
@@ -243,7 +243,7 @@ def build_planner_agent(
                 event_type="workflow_step",
                 started=started,
                 status="success",
-                metadata={"action": "node", "round": state["round"]},
+                metadata={"action": "node", "round": completed_round},
             )
             return result
 

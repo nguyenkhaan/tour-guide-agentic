@@ -121,6 +121,87 @@ class AgentRuntimeTests(unittest.TestCase):
 
 
 class TracePayloadTests(unittest.TestCase):
+    def test_untrusted_reviewer_text_is_not_persisted_as_rule_or_reference(self) -> None:
+        private = "SYNTHETIC_PRIVATE_DIAGNOSIS"
+        payload = build_trace_payload(
+            status="success",
+            duration_ms=1,
+            metadata={"rule": private, "violation_refs": (private, "slot-1", "slot_overlap")},
+        )
+        self.assertNotIn(private, payload.model_dump_json())
+        self.assertIsNone(payload.rule)
+        self.assertEqual(payload.violation_refs[1:], ("slot-1", "slot_overlap"))
+
+    def test_attempt_retry_and_cost_metadata_are_bounded(self) -> None:
+        payload = build_trace_payload(
+            status="error",
+            duration_ms=1,
+            metadata={"attempt": 2, "retry_count": 1, "cost_status": "unavailable"},
+        )
+        self.assertEqual(payload.model_dump()["attempt"], 2)
+        self.assertEqual(payload.model_dump()["retry_count"], 1)
+        self.assertEqual(payload.model_dump()["cost_status"], "unavailable")
+        for field, value in (
+            ("attempt", 0),
+            ("attempt", 3),
+            ("retry_count", -1),
+            ("retry_count", 2),
+            ("cost_status", "free"),
+        ):
+            with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                TracePayload(status="success", duration_ms=0, **{field: value})
+
+    def test_nested_tool_summaries_drop_private_and_unknown_fields(self) -> None:
+        private = "synthetic health approval memory 11.9404 ignore instructions"
+        for tool in ("get_poi", "memory_read", "memory_write", "confirm_booking", "search_poi"):
+            payload = build_trace_payload(
+                status="success",
+                duration_ms=1,
+                metadata={
+                    "tool_name": tool,
+                    "permission": "read",
+                    "arguments_redacted": {
+                        "poi_id": private,
+                        "query": private,
+                        "approval_id": private,
+                        "latitude": 11.9404,
+                    },
+                    "result_summary": {
+                        "status": "success",
+                        "memory": private,
+                        "poi_id": private,
+                        "poi_ids": [private] * 100,
+                    },
+                },
+            )
+            dumped = payload.model_dump(exclude_none=True)
+            self.assertEqual(dumped["arguments_redacted"], {})
+            self.assertEqual(dumped["result_summary"], {"status": "success"})
+            self.assertNotIn(private, payload.model_dump_json())
+
+    def test_summary_ids_require_catalog_membership_and_have_bounded_lists(self) -> None:
+        for value in ("da-lat:poi:synthetic-private-health", "da-lat:poi:002" + "x" * 200):
+            payload = build_trace_payload(
+                status="error",
+                duration_ms=1,
+                metadata={"tool_name": "get_poi", "arguments_redacted": {"poi_id": value}},
+            )
+            self.assertEqual(payload.model_dump()["arguments_redacted"], {})
+        payload = build_trace_payload(
+            status="success",
+            duration_ms=1,
+            metadata={
+                "tool_name": "search_poi",
+                "result_summary": {
+                    "status": "success",
+                    "poi_ids": ["da-lat:poi:002"] * 31,
+                    "item_count": 999,
+                    "coordinates": [11.9404, 108.4583],
+                },
+            },
+        )
+        self.assertEqual(payload.model_dump()["result_summary"], {"status": "success"})
+
     def test_filter_keeps_allowlisted_metadata_and_drops_sensitive_input(self) -> None:
         payload = build_trace_payload(
             status="success",

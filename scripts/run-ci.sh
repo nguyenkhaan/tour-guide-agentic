@@ -32,6 +32,7 @@ uv run --locked ruff check .
 echo "-> Mypy Type Check..."
 uv run --locked mypy --explicit-package-bases src
 echo "-> Backend Unit Tests (offline)..."
+uv run --locked python -m unittest tests.test_trace_summary tests.test_agentic_pricing tests.test_trace_workflow_evidence
 uv run --locked python -m unittest tests.test_review_workflow
 uv run --locked python -m unittest tests.test_review_fact_guards
 uv run --locked python -m unittest tests.test_memory_dtos

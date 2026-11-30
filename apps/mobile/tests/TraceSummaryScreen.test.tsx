@@ -28,6 +28,21 @@ it("loads a trip's real trace and paginates without displaying raw ids", async (
   expect(screen.queryByText("Soạn lịch trình")).toBeNull();
 });
 
+it("keeps rich model metadata on both pages when loading more trace events", async () => {
+  const rich = { event_id: event.event_id, run_id: "run-1", trip_id: "trip-1", timestamp: event.created_at,
+    node: "draft_itinerary", event_type: "model_call" as const, status: "success" as const, input_tokens: 42 };
+  const listTripTraces = jest.fn()
+    .mockResolvedValueOnce({ items: [{ ...event, summary: rich }], next_cursor: "cursor" })
+    .mockResolvedValueOnce({ items: [{ ...event, event_id: "event-2", summary: { ...rich, event_id: "event-2", input_tokens: 7, attempt: 2, retry_count: 1 } }], next_cursor: null });
+  show({ listTripTraces }, "trip-1");
+  expect(await screen.findByText("Token đầu vào: 42")).toBeTruthy();
+  fireEvent.press(screen.getByText("Tải thêm tiến trình"));
+  expect(await screen.findByText("Token đầu vào: 7")).toBeTruthy();
+  expect(screen.getByText("Token đầu vào: 42")).toBeTruthy();
+  expect(screen.getByText("Lần thực hiện: 2 · Số lần thử lại: 1")).toBeTruthy();
+  expect(listTripTraces).toHaveBeenLastCalledWith("trip-1", { limit: 30, cursor: "cursor" });
+});
+
 it("selects a trip from profile, reports failure and retries to an empty state", async () => {
   const listTrips = jest.fn().mockResolvedValue({ items: [{ trip_id: "trip-1", title: "Chuyến thử" }] });
   const listTripTraces = jest.fn().mockRejectedValueOnce(new Error("private failure")).mockResolvedValueOnce({ items: [], next_cursor: null });

@@ -6,6 +6,7 @@ Inventory từng HTTP operation của working tree ngày 28/11/2026 (request/res
 
 | Endpoint/năng lực | Request → response DTO | Service/workflow → dữ liệu | Phase; hiện trạng | Bằng chứng bắt buộc |
 | --- | --- | --- | --- | --- |
+| `GET /api/trips/trace-summary` | destination + trip_id/run_id + technical? → `TraceSummaryResponse`/`TraceSummaryEvent` | request-scoped TripService → `trace_events`, active `trip_states`; technical read → `audit_access_logs` | PS3.1.6; đã đăng ký, OpenAPI/client và viewer thật | Owner/A-B/destination/run/expiry/deleted, admin/operator + audit, redaction/truncation, HTTP/UI và retention evidence |
 | `GET /api/health/liveness`, `GET /api/health/readiness` | không có → `LivenessResponse`/`ReadinessResponse` | health service; không có bảng | P1.1; đã đăng ký | HTTP, readiness failure, error envelope |
 | `GET /api/destinations` | không có → `DestinationCatalogResponse` | `DestinationRegistry`; manifest | P1.1; đã đăng ký | Catalog enabled, destination isolation |
 | `GET /api/destinations/{destination_id}/guide`, `GET /api/destinations/{destination_id}/guide/{doc_id}` | query `language`, `query`, `category`, `kind`, `limit`, `cursor` → `GuideListResponse`; `GuideEntryDetail` | guide service → `DestinationRegistry`, approved `rag_corpus`, POI/source/image catalog; read-only filesystem data, không có owner | UI/UX Guide phase; planned by D-25 | Approved-document filtering, destination/doc isolation, language availability, source/license, no filesystem leakage, 404/422/503, contract/E2E |

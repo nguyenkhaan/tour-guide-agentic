@@ -1,6 +1,8 @@
 # Khởi tạo chat model LangChain theo provider và model được chọn trong môi trường.
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
+from time import perf_counter
 from typing import Any, cast
 
 from langchain.chat_models import init_chat_model
@@ -19,6 +21,12 @@ STRICT_JSON_SCHEMA_PROVIDERS = frozenset({"openai", "openrouter"})
 MILLISECOND_TIMEOUT_PROVIDERS = frozenset({"openrouter"})
 RETRY_DELAY_SECONDS = 1.0
 
+AttemptObserver = Callable[[int, float, Any, BaseException | None], Awaitable[None]]
+# Request-local observer keeps the model/fake provider interface unchanged.
+model_attempt_observer: ContextVar[AttemptObserver | None] = ContextVar(
+    "model_attempt_observer", default=None
+)
+
 
 def with_transient_retry(
     runnable: Runnable[Any, Any],
@@ -32,14 +40,28 @@ def with_transient_retry(
     attempts = max_retries + 1
 
     async def invoke(value: Any) -> Any:
+        observer = model_attempt_observer.get()
         for attempt in range(1, attempts + 1):
+            started = perf_counter()
+            result: Any = None
+            failure: Exception | asyncio.CancelledError | None = None
             try:
                 async with asyncio.timeout(attempt_timeout_seconds):
-                    return await runnable.ainvoke(value)
-            except Exception as error:
-                if attempt >= attempts or not map_model_error(error).retryable:
-                    raise
-                await sleep(delay_seconds)
+                    result = await runnable.ainvoke(value)
+            except (Exception, asyncio.CancelledError) as error:
+                failure = error
+            # Observer failures must never trigger another provider request.
+            if observer is not None:
+                await observer(attempt, started, result, failure)
+            if failure is None:
+                return result
+            if (
+                isinstance(failure, asyncio.CancelledError)
+                or attempt >= attempts
+                or not map_model_error(failure).retryable
+            ):
+                raise failure
+            await sleep(delay_seconds)
         raise RuntimeError("unreachable")
 
     return cast(StructuredRunnable, RunnableLambda(invoke, name="transient_retry"))

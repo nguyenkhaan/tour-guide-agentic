@@ -1,13 +1,15 @@
-# Gọi structured model của runtime, validate output và ghi một model_call trace không chứa prompt.
+# Gọi structured model, validate output và ghi model_call cho từng attempt, không chứa prompt.
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Generic
+from typing import Any, Generic
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages.utils import count_tokens_approximately
 
 from src.agentic.model.contract import Output
+from src.agentic.model.factory import model_attempt_observer
 from src.agentic.model.structured_output import (
     StructuredOutputError,
     parse_structured_output,
@@ -16,6 +18,7 @@ from src.agentic.model.structured_output import (
 )
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.errors import map_model_error
+from src.agentic.tools.shared.contract import ToolError
 
 MODEL_CONFIG_VERSION = "1.0.0"
 
@@ -33,6 +36,7 @@ async def invoke_structured_model(
     *,
     node: str,
     operation: str = "generate",
+    round_number: int | None = None,
 ) -> StructuredModelCall[Output]:
     started = perf_counter()
     metadata: dict[str, object] = {
@@ -40,6 +44,7 @@ async def invoke_structured_model(
         "model": runtime.model_name,
         "model_config_version": MODEL_CONFIG_VERSION,
         "operation": operation,
+        "round": round_number,
         "prompt_chars": sum(len(str(message.content)) for message in messages),
         "prompt_tokens": count_tokens_approximately(list(messages), chars_per_token=2.5),
         "prompt_token_source": "estimated",
@@ -47,33 +52,61 @@ async def invoke_structured_model(
     limits = getattr(runtime.model, "call_limits", None)
     if callable(limits):
         metadata.update(limits())
-    try:
-        raw_result = await runtime.model.structured(schema).ainvoke(list(messages))
-        output = parse_structured_output(raw_result, schema)
-    except Exception as error:
-        safe_error = map_model_error(error)
+    recorded = False
+    output: Output | None = None
+    usage: dict[str, object] = {}
+
+    async def record_attempt(
+        attempt: int, attempt_started: float, raw_result: Any, error: BaseException | None
+    ) -> None:
+        nonlocal recorded, output, usage
+        recorded = True
+        usage = usage_metadata(raw_result)
+        parse_error: Exception | None = None
+        if error is None:
+            try:
+                output = parse_structured_output(raw_result, schema)
+            except Exception as caught:
+                parse_error = caught
+                error = caught
+        safe_error = None
+        if isinstance(error, Exception):
+            safe_error = map_model_error(error)
+        elif error is not None:
+            safe_error = ToolError("unavailable", "model")
         await runtime.trace.record(
             node=node,
             event_type="model_call",
-            started=started,
-            status="error",
+            started=attempt_started,
+            status="error" if error is not None else "success",
             metadata={
                 **metadata,
-                "code": safe_error.code,
-                "retryable": safe_error.retryable,
-                "token_source": "unavailable",
+                **usage,
+                **provider_metadata(raw_result, runtime.model_provider),
+                "attempt": attempt,
+                "retry_count": attempt - 1,
+                "code": safe_error.code if safe_error else None,
+                "retryable": safe_error.retryable if safe_error else None,
                 "rule": error.reason if isinstance(error, StructuredOutputError) else None,
             },
         )
-        raise safe_error from None
-    usage = usage_metadata(raw_result)
-    await runtime.trace.record(
-        node=node,
-        event_type="model_call",
-        started=started,
-        status="success",
-        metadata={**metadata, **usage, **provider_metadata(raw_result, runtime.model_provider)},
-    )
+        if parse_error is not None:
+            raise parse_error
+
+    observer_token = model_attempt_observer.set(record_attempt)
+    try:
+        raw_result = await runtime.model.structured(schema).ainvoke(list(messages))
+        if not recorded:
+            await record_attempt(1, started, raw_result, None)
+    except (Exception, asyncio.CancelledError) as error:
+        if not recorded:
+            await record_attempt(1, started, None, error)
+        if isinstance(error, asyncio.CancelledError):
+            raise
+        raise map_model_error(error) from None
+    finally:
+        model_attempt_observer.reset(observer_token)
+    assert output is not None
     return StructuredModelCall(output=output, usage=usage)
 
 

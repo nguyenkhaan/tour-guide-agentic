@@ -263,6 +263,9 @@ class NarrationGraph:
                 status="error",
                 metadata={
                     "tool_name": "retrieve_knowledge",
+                    "permission": "read",
+                    "arguments_redacted": {"poi_id": state["poi_id"]},
+                    "result_summary": {"status": "error"},
                     "code": error.code,
                     "retryable": error.retryable,
                 },
@@ -300,9 +303,16 @@ class NarrationGraph:
             node="narration_retrieve",
             event_type="tool_call",
             started=started,
-            status="success",
+            status="success" if result is not None else "error",
             metadata={
                 "tool_name": "retrieve_knowledge",
+                "permission": "read",
+                "arguments_redacted": {"poi_id": state["poi_id"]},
+                "result_summary": {
+                    "status": "success" if result is not None else "error",
+                    "item_count": len(hits),
+                },
+                "code": "invalid_data" if result is None else None,
                 "data_status": "hits" if hits else "no_evidence",
             },
         )
@@ -456,6 +466,7 @@ class NarrationGraph:
             metadata={
                 "rule": "narration_citations",
                 "decision": decision,
+                "code": "invalid_data" if not verified else None,
                 "citation_refs": tuple(citations),
             },
         )

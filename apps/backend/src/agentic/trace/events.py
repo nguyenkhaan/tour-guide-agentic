@@ -55,6 +55,9 @@ class TracePayload(BaseModel):
     retryable: bool | None = None
 
     tool_name: str | None = Field(default=None, min_length=1, max_length=64)
+    permission: Literal["read", "write", "unknown"] | None = None
+    arguments_redacted: dict[str, object] | None = Field(default=None, max_length=4)
+    result_summary: dict[str, object] | None = Field(default=None, max_length=4)
     skill_name: str | None = Field(default=None, min_length=1, max_length=128)
     skill_version: str | None = Field(default=None, min_length=1, max_length=32)
 
@@ -71,6 +74,8 @@ class TracePayload(BaseModel):
     operation: str | None = Field(default=None, min_length=1, max_length=64)
     timeout_ms: int | None = Field(default=None, ge=1)
     retry_limit: int | None = Field(default=None, ge=0, le=1)
+    attempt: int | None = Field(default=None, ge=1, le=2)
+    retry_count: int | None = Field(default=None, ge=0, le=1)
     output_token_limit: int | None = Field(default=None, ge=1)
     prompt_chars: int | None = Field(default=None, ge=0)
     prompt_tokens: int | None = Field(default=None, ge=0)
@@ -83,6 +88,7 @@ class TracePayload(BaseModel):
     token_source: Literal["provider", "estimated", "unavailable"] | None = None
 
     api_cost_usd: float | None = Field(default=None, ge=0)
+    cost_status: Literal["provider", "estimated", "unavailable"] | None = None
     billing_tier: str | None = Field(default=None, min_length=1, max_length=64)
     price_card_version: str | None = Field(
         default=None,

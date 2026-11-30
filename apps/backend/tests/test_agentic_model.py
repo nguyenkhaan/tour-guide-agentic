@@ -14,10 +14,15 @@ from pydantic import BaseModel
 from src.agentic.model import config as model_config
 from src.agentic.model.config import AgentModelConfig, get_agent_model_config
 from src.agentic.model.factory import LangChainModelFactory, with_transient_retry
-from src.agentic.model.structured_output import parse_structured_output, usage_metadata
+from src.agentic.model.structured_output import (
+    parse_structured_output,
+    provider_metadata,
+    usage_metadata,
+)
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.errors import map_model_error
+from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
@@ -202,6 +207,17 @@ class TransientRetryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class StructuredOutputTests(unittest.TestCase):
+    def test_cost_status_labels_only_valid_actual_provider_cost(self):
+        for cost in (None, True, -1, float("inf"), float("nan"), "0.125"):
+            with self.subTest(cost=cost):
+                result = {"raw": AIMessage(content="", response_metadata={"cost": cost})}
+                fields = provider_metadata(result, "openrouter")
+                self.assertEqual(fields["cost_status"], "unavailable")
+                self.assertNotIn("api_cost_usd", fields)
+        result = {"raw": AIMessage(content="", response_metadata={"cost": 0})}
+        self.assertEqual(provider_metadata(result, "openrouter")["cost_status"], "provider")
+        self.assertEqual(provider_metadata(result, "openai")["cost_status"], "unavailable")
+
     def test_parses_raw_result_and_provider_usage(self) -> None:
         raw = AIMessage(
             content="",
@@ -229,7 +245,7 @@ class _FakeModel:
         async def invoke(messages: list[BaseMessage]) -> Any:
             self.calls.append(messages)
             response = self._responses.pop(0)
-            if isinstance(response, Exception):
+            if isinstance(response, BaseException):
                 raise response
             return response
 
@@ -255,6 +271,152 @@ def _runtime(model: _FakeModel) -> tuple[AgentRuntime, list[TraceEvent]]:
         model_name="openrouter/free",
     )
     return runtime, events
+
+
+class ModelAttemptTraceTests(unittest.IsolatedAsyncioTestCase):
+    def _response(self, *, parsing_error=None, parsed=None):
+        return {
+            "raw": AIMessage(
+                content="private raw response",
+                usage_metadata={"input_tokens": 12, "output_tokens": 3, "total_tokens": 15},
+                response_metadata={"id": "request-1", "model": "resolved/model", "cost": 0.125},
+            ),
+            "parsed": {"ok": True} if parsed is None else parsed,
+            "parsing_error": parsing_error,
+        }
+
+    async def _call(self, responses, *, wrapped=True):
+        model = _FakeModel(responses)
+        runtime, events = _runtime(model)
+        if wrapped:
+            structured = model.structured
+            model.structured = lambda schema: with_transient_retry(
+                structured(schema), max_retries=1, delay_seconds=0
+            )
+        try:
+            result = await invoke_structured_model(runtime, _Decision, [], node="test_model")
+        except (ToolError, asyncio.CancelledError) as error:
+            result = error
+        return result, events, model
+
+    async def test_retry_records_each_physical_attempt_once(self):
+        for error in (TimeoutError(), _StatusError(429)):
+            with self.subTest(error=type(error).__name__):
+                result, events, model = await self._call([error, self._response()])
+                self.assertTrue(result.output.ok)
+                self.assertEqual(len(model.calls), 2)
+                self.assertEqual([e.payload.status for e in events], ["error", "success"])
+                self.assertEqual([e.payload.attempt for e in events], [1, 2])
+                self.assertEqual([e.payload.retry_count for e in events], [0, 1])
+                self.assertEqual(
+                    [e.payload.cost_status for e in events], ["unavailable", "provider"]
+                )
+                self.assertEqual(sum(e.payload.input_tokens or 0 for e in events), 12)
+                self.assertEqual(sum(e.payload.api_cost_usd or 0 for e in events), 0.125)
+                self.assertEqual(len({e.run_id for e in events}), 1)
+                self.assertTrue(all(e.event_type == "model_call" for e in events))
+                self.assertTrue(all(e.destination_id == "da-lat" for e in events))
+
+    async def test_parse_and_schema_failure_keep_usage_and_safe_provider_metadata(self):
+        for response in (
+            self._response(parsing_error=ValueError("private parse error")),
+            self._response(parsed={"ok": "invalid boolean"}),
+        ):
+            for wrapped in (True, False):
+                with self.subTest(response=response["parsing_error"], wrapped=wrapped):
+                    result, events, model = await self._call([response], wrapped=wrapped)
+                    self.assertIsInstance(result, ToolError)
+                    self.assertEqual(result.code, "invalid_data")
+                    self.assertEqual(len(model.calls), 1)
+                    self.assertEqual(len(events), 1)
+                    payload = events[0].payload
+                    self.assertEqual(payload.input_tokens, 12)
+                    self.assertEqual(payload.output_tokens, 3)
+                    self.assertEqual(payload.provider_request_id, "request-1")
+                    self.assertEqual(payload.resolved_model, "resolved/model")
+                    self.assertEqual(payload.api_cost_usd, 0.125)
+                    self.assertEqual(payload.cost_status, "provider")
+                    self.assertEqual(payload.attempt, 1)
+                    self.assertNotIn("private", events[0].model_dump_json())
+
+    async def test_exhaustion_and_cancellation_do_not_add_logical_call_event(self):
+        for errors, expected_calls in (
+            ([TimeoutError(), TimeoutError()], 2),
+            ([asyncio.CancelledError()], 1),
+            ([_StatusError(401)], 1),
+        ):
+            with self.subTest(error=type(errors[0]).__name__):
+                _, events, model = await self._call(errors)
+                self.assertEqual(len(model.calls), expected_calls)
+                self.assertEqual(len(events), expected_calls)
+                self.assertEqual(
+                    [e.payload.attempt for e in events], list(range(1, expected_calls + 1))
+                )
+                self.assertTrue(all(e.payload.token_source == "unavailable" for e in events))
+                self.assertTrue(all(e.payload.cost_status == "unavailable" for e in events))
+
+    async def test_fake_success_with_no_provider_cost_is_unavailable(self):
+        result, events, _ = await self._call([_Decision(ok=True)], wrapped=False)
+        self.assertTrue(result.output.ok)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].payload.cost_status, "unavailable")
+        self.assertIsNone(events[0].payload.api_cost_usd)
+        self.assertEqual(events[0].payload.retry_count, 0)
+
+    async def test_cancelling_running_attempt_records_once_and_propagates(self):
+        entered = asyncio.Event()
+        model = _FakeModel([])
+
+        async def hang(_):
+            entered.set()
+            await asyncio.Event().wait()
+
+        model.structured = lambda schema: with_transient_retry(
+            RunnableLambda(hang), max_retries=1, delay_seconds=0
+        )
+        runtime, events = _runtime(model)
+        task = asyncio.create_task(
+            invoke_structured_model(runtime, _Decision, [], node="cancel_test")
+        )
+        await asyncio.wait_for(entered.wait(), 2)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].payload.status, "error")
+        self.assertEqual(events[0].payload.attempt, 1)
+        self.assertEqual(events[0].payload.cost_status, "unavailable")
+
+    async def test_trace_failure_never_retries_successful_provider_attempt(self):
+        model = _FakeModel([self._response(), self._response()])
+        structured = model.structured
+        model.structured = lambda schema: with_transient_retry(
+            structured(schema), max_retries=1, delay_seconds=0
+        )
+        runtime, _ = _runtime(model)
+
+        async def fail_sink(_):
+            raise TimeoutError("synthetic sink failure")
+
+        runtime = AgentRuntime(
+            context=runtime.context,
+            model=model,
+            trace=TraceRecorder(runtime.context, fail_sink),
+            model_provider=runtime.model_provider,
+            model_name=runtime.model_name,
+        )
+        with self.assertRaises(ToolError):
+            await invoke_structured_model(runtime, _Decision, [], node="sink_test")
+        self.assertEqual(len(model.calls), 1)
+
+    async def test_concurrent_calls_keep_attempt_observers_isolated(self):
+        first, second = await asyncio.gather(
+            self._call([TimeoutError(), self._response()]),
+            self._call([self._response()]),
+        )
+        self.assertEqual([e.payload.attempt for e in first[1]], [1, 2])
+        self.assertEqual([e.payload.attempt for e in second[1]], [1])
+        self.assertNotEqual(first[1][0].run_id, second[1][0].run_id)
 
 
 class LangChainIntakeTests(unittest.IsolatedAsyncioTestCase):

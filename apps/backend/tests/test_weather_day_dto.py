@@ -380,7 +380,9 @@ class PlannerAndItineraryWeatherIntegrationTests(unittest.IsolatedAsyncioTestCas
                 )
 
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace(trace=AsyncMock())
+            ),
             patch(f"{SERVICE}.create_planner_agent", return_value=_Planner()),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
         ):

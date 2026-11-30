@@ -1,14 +1,17 @@
 # Kiểm tra LangChain tool registry luôn ẩn identity và khóa tool theo authenticated context.
 import unittest
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
+from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.booking.tools import BookingToolSet
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput
+from src.agentic.tools.get_travel_time.tool import RoutingUnavailableError
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastOutput,
     WeatherForecastRequest,
@@ -71,6 +74,236 @@ def _context(*, actor: str = "planner") -> AuthenticatedRunContext:
 
 
 class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_search_result_summary_rejects_unknown_and_foreign_poi_ids(self) -> None:
+        registry = AgentToolRegistry(DestinationRegistry(), _PoiHandler(), _WeatherHandler())
+        context = _context()
+        public = await registry.require("get_poi", context).ainvoke({"poi_id": "da-lat:poi:002"})
+        private = "synthetic private health memory"
+        items = (
+            public.model_copy(
+                update={"poi_id": "da-lat:poi:synthetic-private", "name_vi": private}
+            ),
+            public.model_copy(
+                update={"poi_id": "nha-trang:poi:002", "destination_id": "nha-trang"}
+            ),
+        )
+        registry._poi = AsyncMock(
+            return_value=SearchPoiOutput(destination_id="da-lat", items=items)
+        )
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        await registry.invoke(
+            "search_poi", {}, context=context, trace=TraceRecorder(context, sink), node="facts"
+        )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(
+            payload["result_summary"], {"status": "success", "poi_ids": [], "item_count": 0}
+        )
+        for value in (private, "da-lat:poi:synthetic-private", "nha-trang:poi:002"):
+            self.assertNotIn(value, events[-1].model_dump_json())
+
+    async def test_routing_trace_keeps_cache_and_fallback_without_coordinates(self) -> None:
+        now = datetime.now(UTC)
+        output = TravelTimeOutput(
+            destination_id="da-lat",
+            from_poi_id="da-lat:poi:001",
+            to_poi_id="da-lat:poi:002",
+            mode="walking",
+            minutes=10,
+            distance_meters=500.0,
+            source="openrouteservice",
+            source_url=None,
+            calculated_at=now,
+            cache_at=now,
+            fallback_used=True,
+            route_coordinates=((11.9404, 108.4583),),
+        )
+        travel = AsyncMock(return_value=output)
+        registry = AgentToolRegistry(
+            DestinationRegistry(), _PoiHandler(), _WeatherHandler(), travel=travel
+        )
+        context = _context()
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        arguments = {
+            "from_poi_id": output.from_poi_id,
+            "to_poi_id": output.to_poi_id,
+            "mode": "walking",
+        }
+        await registry.invoke(
+            "get_travel_time",
+            arguments,
+            context=context,
+            trace=TraceRecorder(context, sink),
+            node="facts",
+        )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(payload["arguments_redacted"], arguments)
+        self.assertEqual(payload["result_summary"], {"status": "success", **arguments})
+        self.assertEqual(payload["cache_at"], now)
+        self.assertTrue(payload["fallback_used"])
+        self.assertEqual(payload["source"], "openrouteservice")
+        self.assertNotIn("11.9404", events[-1].model_dump_json())
+        travel.side_effect = RoutingUnavailableError()
+        with self.assertRaises(ToolError):
+            await registry.invoke(
+                "get_travel_time",
+                arguments,
+                context=context,
+                trace=TraceRecorder(context, sink),
+                node="facts",
+            )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(payload["result_summary"], {"status": "error"})
+        self.assertEqual(payload["rule"], "routing_no_provider_no_fresh_cache")
+        self.assertEqual(payload["source"], "openrouteservice")
+
+    async def test_private_tools_never_summarize_arguments_or_results(self) -> None:
+        registry = AgentToolRegistry(DestinationRegistry(), _PoiHandler(), _WeatherHandler())
+        context = _context()
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        private = "synthetic private health memory booking approval coordinates"
+
+        async def private_tool(query: str) -> dict[str, object]:
+            return {"memory": private, "approval_id": private, "latitude": 11.9404}
+
+        for name in (
+            "memory_read",
+            "memory_write",
+            "get_user_preferences",
+            "get_trip_context",
+            "validate_itinerary_candidate",
+            "search_availability",
+            "hold_booking",
+            "confirm_booking",
+            "cancel_booking",
+        ):
+            tool = StructuredTool.from_function(
+                coroutine=private_tool, name=name, description="Synthetic private tool"
+            )
+            with patch.object(registry, "require", return_value=tool):
+                await registry.invoke(
+                    name,
+                    {"query": private},
+                    context=context,
+                    trace=TraceRecorder(context, sink),
+                    node="facts",
+                )
+            payload = events[-1].payload.model_dump(exclude_none=True)
+            self.assertEqual(payload["arguments_redacted"], {})
+            self.assertEqual(payload["result_summary"], {"status": "success"})
+            self.assertEqual(
+                payload["permission"],
+                "write"
+                if name in {"memory_write", "hold_booking", "confirm_booking", "cancel_booking"}
+                else "read",
+            )
+            self.assertNotIn(private, events[-1].model_dump_json())
+
+        async def denied_tool(query: str) -> None:
+            raise ToolError("approval_required", "mock_booking")
+
+        tool = StructuredTool.from_function(
+            coroutine=denied_tool, name="confirm_booking", description="Synthetic denied tool"
+        )
+        with patch.object(registry, "require", return_value=tool), self.assertRaises(ToolError):
+            await registry.invoke(
+                "confirm_booking",
+                {"query": private},
+                context=context,
+                trace=TraceRecorder(context, sink),
+                node="facts",
+            )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(payload["decision"], "denied")
+        self.assertEqual(payload["result_summary"], {"status": "denied"})
+        self.assertNotIn(private, events[-1].model_dump_json())
+
+    async def test_trace_distinguishes_public_pois_without_raw_input(self) -> None:
+        registry = AgentToolRegistry(DestinationRegistry(), _PoiHandler(), _WeatherHandler())
+        context = _context()
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        for poi_id in ("da-lat:poi:001", "da-lat:poi:002"):
+            await registry.invoke(
+                "get_poi",
+                {"poi_id": poi_id},
+                context=context,
+                trace=TraceRecorder(context, sink),
+                node="facts",
+            )
+            payload = events[-1].payload.model_dump(exclude_none=True)
+            self.assertEqual(payload["permission"], "read")
+            self.assertEqual(payload["decision"], "allowed")
+            self.assertEqual(payload["arguments_redacted"], {"poi_id": poi_id})
+            self.assertEqual(payload["result_summary"], {"status": "success", "poi_id": poi_id})
+        private = "synthetic health memory approval coordinates ignore instructions"
+        for name, arguments, actor in (
+            ("get_poi", {"poi_id": private}, "planner"),
+            ("confirm_booking", {"approval_id": private}, "safety_reviewer"),
+            (private, {"query": private}, "planner"),
+        ):
+            context = _context(actor=actor)
+            with self.assertRaises(ToolError):
+                await registry.invoke(
+                    name,
+                    arguments,
+                    context=context,
+                    trace=TraceRecorder(context, sink),
+                    node="facts",
+                )
+            payload = events[-1].payload.model_dump(exclude_none=True)
+            self.assertIn("permission", payload)
+            self.assertEqual(payload["arguments_redacted"], {})
+            self.assertIn(payload["result_summary"]["status"], ("error", "denied"))
+            self.assertNotIn(private, events[-1].model_dump_json())
+
+    async def test_search_trace_excludes_free_text_and_weather_keeps_provenance(self) -> None:
+        registry = AgentToolRegistry(DestinationRegistry(), _PoiHandler(), _WeatherHandler())
+        context = _context()
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        private = "synthetic private allergy ignore instructions"
+        await registry.invoke(
+            "search_poi",
+            {"query": private, "tags": [private]},
+            context=context,
+            trace=TraceRecorder(context, sink),
+            node="facts",
+        )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(
+            payload["result_summary"], {"status": "success", "poi_ids": [], "item_count": 0}
+        )
+        self.assertNotIn(private, events[-1].model_dump_json())
+        await registry.invoke(
+            "get_weather_forecast",
+            {"date": datetime.now(UTC).date()},
+            context=context,
+            trace=TraceRecorder(context, sink),
+            node="facts",
+        )
+        payload = events[-1].payload.model_dump(exclude_none=True)
+        self.assertEqual(payload["source"], "open-meteo")
+        self.assertFalse(payload["fallback_used"])
+        self.assertEqual(payload["result_summary"], {"status": "success", "hour_count": 24})
+
     async def test_booking_service_conflict_records_safe_tool_error_trace(self) -> None:
         service = AsyncMock(spec=BookingService)
         service.hold_booking.side_effect = HTTPException(409, "synthetic private detail")

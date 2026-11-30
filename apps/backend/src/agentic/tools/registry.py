@@ -56,6 +56,7 @@ from src.agentic.tools.search_poi.contract import (
 )
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import require_poi
 from src.agentic.tools.validate_itinerary_candidate.contract import (
     CandidateDayInput,
     CandidateValidationOutput,
@@ -63,6 +64,7 @@ from src.agentic.tools.validate_itinerary_candidate.contract import (
 )
 from src.agentic.tools.validate_itinerary_candidate.tool import ValidateItineraryCandidateTool
 from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.payload_filter import TOOL_PERMISSIONS
 from src.modules.memory.memory_service import MemoryService
 from src.services.destination_registry import DestinationRegistry
 
@@ -454,6 +456,14 @@ class AgentToolRegistry:
         parent_event_id: UUID | None = None,
     ) -> Any:
         started = perf_counter()
+        safe_name = name if name in TOOL_PERMISSIONS else "unknown_tool"
+        facts = {
+            "tool_name": safe_name,
+            "permission": TOOL_PERMISSIONS.get(name, "unknown"),
+            "arguments_redacted": {},
+            "result_summary": {"status": "denied"},
+            "decision": "denied",
+        }
         try:
             tool = self.require(name, context)
         except ToolError as error:
@@ -464,6 +474,7 @@ class AgentToolRegistry:
                 status="error",
                 parent_event_id=parent_event_id,
                 metadata={
+                    **facts,
                     "code": error.code,
                     "retryable": error.retryable,
                     "decision": "denied",
@@ -471,12 +482,65 @@ class AgentToolRegistry:
                 },
             )
             raise
+        return await self.invoke_bound(
+            tool,
+            arguments,
+            context=context,
+            trace=trace,
+            node=node,
+            destinations=self._destinations,
+            parent_event_id=parent_event_id,
+        )
+
+    @staticmethod
+    async def invoke_bound(
+        tool: StructuredTool,
+        arguments: dict[str, Any],
+        *,
+        context: AuthenticatedRunContext,
+        trace: TraceRecorder,
+        node: str,
+        destinations: DestinationRegistry,
+        parent_event_id: UUID | None = None,
+        round_number: int | None = None,
+    ) -> Any:
+        """Instrument a tool already bound to the authenticated actor's allowlist."""
+        name = tool.name
+        started = perf_counter()
+        facts: dict[str, object] = {
+            "tool_name": name if name in TOOL_PERMISSIONS else "unknown_tool",
+            "permission": TOOL_PERMISSIONS.get(name, "unknown"),
+            "round": round_number,
+        }
+        safe_arguments: dict[str, object] = {}
+        poi_keys = {
+            "get_poi": ("poi_id",),
+            "get_opening_hours": ("poi_id",),
+            "check_restricted_area": ("poi_id",),
+            "get_travel_time": ("from_poi_id", "to_poi_id"),
+        }.get(name, ())
+        for key in poi_keys:
+            value = arguments.get(key)
+            if isinstance(value, str) and len(value) <= 128 and context.destination_id is not None:
+                try:
+                    require_poi(destinations, context.destination_id, value)
+                except ToolError:
+                    continue
+                safe_arguments[key] = value
+        if name == "get_travel_time" and arguments.get("mode") in ("walking", "driving"):
+            safe_arguments["mode"] = arguments["mode"]
+        if name == "search_poi" and type(arguments.get("limit")) is int:
+            limit = arguments["limit"]
+            if 1 <= limit <= 30:
+                safe_arguments["limit"] = limit
+        facts.update(arguments_redacted=safe_arguments, decision="allowed")
         try:
             result = await tool.ainvoke(arguments)
-        except (ToolError, ValidationError) as caught:
+        except (ToolError, ValidationError, ValueError, TypeError) as caught:
             mapped_error = (
                 caught if isinstance(caught, ToolError) else ToolError("invalid_data", name)
             )
+            denied = mapped_error.code in ("permission_denied", "approval_required")
             if name == "memory_write" and mapped_error.code in (
                 "permission_denied",
                 "approval_required",
@@ -488,7 +552,7 @@ class AgentToolRegistry:
                     status="error",
                     parent_event_id=parent_event_id,
                     metadata={
-                        "tool_name": name,
+                        **facts,
                         "code": mapped_error.code,
                         "decision": "denied",
                         "rule": "memory_write_authorization",
@@ -498,10 +562,14 @@ class AgentToolRegistry:
                 node=node,
                 event_type="tool_call",
                 started=started,
-                status="error",
+                status="unavailable"
+                if round_number is not None and mapped_error.code in ("unavailable", "timeout")
+                else "error",
                 parent_event_id=parent_event_id,
                 metadata={
-                    "tool_name": name,
+                    **facts,
+                    "decision": "denied" if denied else "allowed",
+                    "result_summary": {"status": "denied" if denied else "error"},
                     "code": mapped_error.code,
                     "retryable": mapped_error.retryable,
                     "source": mapped_error.source,
@@ -518,6 +586,24 @@ class AgentToolRegistry:
                 },
             )
             raise mapped_error from None
+        summary: dict[str, object] = {"status": "success"}
+        if name in ("get_poi", "get_opening_hours", "check_restricted_area", "get_travel_time"):
+            summary.update(safe_arguments)
+        elif (
+            name == "search_poi"
+            and context.destination_id is not None
+            and not isinstance(result, dict)
+        ):
+            ids = []
+            for item in result.items[:30]:
+                try:
+                    require_poi(destinations, context.destination_id, item.poi_id)
+                except ToolError:
+                    continue
+                ids.append(item.poi_id)
+            summary.update(poi_ids=ids, item_count=len(ids))
+        elif name == "get_weather_forecast" and hasattr(result, "hours"):
+            summary["hour_count"] = len(result.hours)
         fetched_at = (
             getattr(result, "fetched_at", None)
             or getattr(result, "calculated_at", None)
@@ -531,7 +617,8 @@ class AgentToolRegistry:
             status="success",
             parent_event_id=parent_event_id,
             metadata={
-                "tool_name": name,
+                **facts,
+                "result_summary": summary,
                 "source": getattr(
                     result,
                     "source",
