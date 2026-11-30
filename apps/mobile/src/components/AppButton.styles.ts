@@ -21,6 +21,6 @@ export const styles = StyleSheet.create({
   content: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "center", maxWidth: "100%" },
   disabled: { opacity: 0.48 },
   fullWidth: { alignSelf: "stretch" },
-  label: { flexShrink: 1, fontSize: 16, fontWeight: "700", textAlign: "center" },
-  pressed: { opacity: 0.85 }
+  label: { flexShrink: 1, fontSize: tokens.type.body, fontWeight: "600", textAlign: "center" },
+  pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] }
 });

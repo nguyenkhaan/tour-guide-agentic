@@ -106,7 +106,7 @@ export const styles = StyleSheet.create({
   timeCol: {
     flex: 1
   },
-  sectionLabel: { color: tokens.color.text, fontSize: 16, fontWeight: "800" },
+  sectionLabel: { color: tokens.color.text, fontSize: tokens.type.body, fontWeight: "700" },
   preferenceSection: { gap: tokens.spacing.sm },
   preferenceHelper: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 },
   modeRow: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },

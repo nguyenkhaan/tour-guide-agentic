@@ -123,6 +123,9 @@ export type TourGuideApi = {
   getSession(): Promise<Session>;
   register(body: RegisterRequest): Promise<AuthTokens>;
   login(body: LoginRequest): Promise<AuthTokens>;
+  requestPasswordReset(body: components["schemas"]["PasswordResetRequest"]): Promise<void>;
+  verifyPasswordReset(body: components["schemas"]["PasswordResetVerifyRequest"]): Promise<components["schemas"]["PasswordResetVerifyResponse"]>;
+  confirmPasswordReset(body: components["schemas"]["PasswordResetConfirmRequest"]): Promise<void>;
   refresh(refreshToken: string): Promise<RefreshedAccessToken>;
   logout(refreshToken: string): Promise<void>;
   getDestinations(): Promise<DestinationCatalog>;
@@ -253,6 +256,19 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
     },
     async logout(refreshToken: string): Promise<void> {
       const response = await client.POST("/api/auth/logout", { body: { refresh_token: refreshToken } });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async requestPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/request", { body });
+      if (!response.response.ok) await throwForApiError(response.response, response.error);
+    },
+    async verifyPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/verify", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async confirmPasswordReset(body) {
+      const response = await client.POST("/api/auth/password-reset/confirm", { body });
       if (!response.response.ok) await throwForApiError(response.response, response.error);
     },
     async getDestinations(): Promise<DestinationCatalog> {

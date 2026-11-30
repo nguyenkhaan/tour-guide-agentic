@@ -9,18 +9,18 @@
 Người dùng bấm **Hỏi AI** trên màn hình lịch trình và vào một cuộc trò chuyện dùng suốt chuyến đi. Trợ lý hiểu chuyến đi của họ: hồ sơ, lịch trình đã lưu, các điểm đã đi, ngày giờ hiện tại ở điểm đến. Nhờ đó nó trả lời được những câu hỏi tự nhiên như:
 
 - "Tiếp theo tôi sẽ đi đâu?"
-- "Địa điểm tiếp theo có gì đặc sắc?"
+- "Thời gian di chuyển đến điểm tiếp theo?"
 - "Chiều nay mưa không, có nên đổi sang chỗ trong nhà?"
 
-Câu hỏi được mô hình tự hiểu dựa trên ngữ cảnh, không dựa vào danh sách từ khóa cứng. Mọi con số và sự kiện (giờ mở cửa, giá, đường đi, thời tiết, thông tin lịch sử) phải lấy từ tool và dữ liệu thật của server.
+Câu hỏi được mô hình tự hiểu dựa trên ngữ cảnh, không dựa vào danh sách từ khóa cứng. Mọi con số và sự kiện (giờ mở cửa, giá, đường đi, thời tiết) phải lấy từ tool và dữ liệu thật của server.
 
-**Khác với hỏi đáp địa điểm (UC-03, RAG):** UC-03 trả lời chi tiết về một địa điểm, kiểm chứng từng ý với corpus. Trợ lý hành trình là người đồng hành, xoay quanh *chuyến đi của người dùng*. Khi cần kiến thức về địa điểm, nó gọi tool tra cứu kho kiến thức như một nguồn.
+**Khác với hỏi đáp địa điểm (UC-03, RAG):** UC-03 trả lời chi tiết về một địa điểm, kiểm chứng từng ý với corpus. Trợ lý hành trình là người đồng hành, xoay quanh *chuyến đi của người dùng*. Companion không trả lời lịch sử/văn hóa/kiến trúc, không được gọi kho kiến thức và không đề xuất chuyển sang UC-03.
 
 ## 2. Mục tiêu, ngoài phạm vi, điều cấm
 
 **Mục tiêu**
 1. Mỗi chuyến đi có **một cuộc trò chuyện liên tục**. Bấm "Hỏi AI" là mở lại đúng cuộc đó.
-2. Agent tự chọn tool đọc dữ liệu (lịch trình, thời tiết, đường đi, POI, kho kiến thức) để trả lời.
+2. Agent tự chọn tool đọc dữ liệu (lịch trình, thời tiết, đường đi, thông tin vận hành POI) để trả lời.
 3. Người dùng thấy trợ lý **đang làm gì** qua các dòng trạng thái ngắn, kể cả khi đang **nén ngữ cảnh**.
 4. Người dùng **dừng** được lượt đang chạy bằng nút Dừng, đặt cùng vị trí với nút Gửi.
 5. Hội thoại dài không vượt giới hạn của mô hình nhờ compaction (D-13).
@@ -173,14 +173,13 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
    | `get_travel_time` | `checking_route` | openrouteservice; lỗi thì kết quả là `unverified` |
    | `get_poi` / `get_opening_hours` | `looking_up_place` (label = tên POI) | Từ catalog, có trạng thái xác minh |
    | `search_poi` | `searching_places` | Trong cùng `destination_id` |
-   | `retrieve_knowledge` | `looking_up_place` | Kho kiến thức RAG có trích nguồn (UC-03) |
 
    - Không có tool booking, ghi memory, ghi state hay `validate_itinerary_candidate`.
    - Server ép args `destination_id`/`trip_id` từ context, không lấy từ output của model.
    - Lỗi tool thì trả cho model một kết quả `{"status":"unavailable"}`, không bịa dữ liệu.
 5. **`finalize`**, phát stage `writing`:
-   - Kiểm tra `evidence_ids` có thật trong các kết quả tool của lượt này. Bỏ citation không hợp lệ. Model thấy đúng ID mà server lưu: `trip_evidence_ids` (`trip:itinerary`, `trip:profile`) trong payload, `evidence_id` dạng `<tool>:<vòng>` cho từng kết quả tool, và riêng `retrieve_knowledge` mỗi hit mang `evidence_id = knowledge:<chunk_id>`.
-   - Kiểm tra `actions` thuộc allowlist điều hướng: `open_itinerary_day {day_number}`, `open_slot {slot_id}`, `open_place_qa {poi_id}`. `slot_id`/`poi_id` phải thuộc trip/destination.
+   - Kiểm tra `evidence_ids` có thật trong các kết quả tool của lượt này. Bỏ citation không hợp lệ. Model thấy đúng ID mà server lưu: `trip_evidence_ids` (`trip:itinerary`, `trip:profile`) trong payload, `evidence_id` dạng `<tool>:<vòng>` cho từng kết quả tool.
+   - Kiểm tra `actions` thuộc allowlist điều hướng: `open_itinerary_day {day_number}`, `open_slot {slot_id}`. `slot_id` phải thuộc trip/destination.
    - Lưu tin nhắn assistant (nội dung, `citations_json`, `metadata_json`) và commit.
    - Hết 4 vòng tool mà chưa có câu trả lời thì yêu cầu model trả lời với những gì đã có và nói rõ phần nào còn thiếu.
    - Lỗi provider hoặc structured output không hợp lệ sau 1 lần thử lại thì run chuyển `failed` với `code` phù hợp.
@@ -227,7 +226,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 │  [Mở ngày 2]  [Hỏi về Hồ Xuân Hương]      │  chip action (điều hướng)
 │  Nguồn: Lịch trình đã lưu · Open-Meteo ›  │  nguồn thu gọn
 │                                           │
-│        Chỗ đó có gì đặc sắc? ▐█            │
+│        Đến điểm tiếp mất bao lâu? ▐█            │
 │  ◌ Đang nén ngữ cảnh…           (mờ 50%)   │  ┐
 │  ◌ Đang xem lịch trình…         (mờ 70%)   │  │ tối đa 3 dòng, dòng mới nhất ở dưới
 │  ● Đang tra cứu Hồ Xuân Hương…  (100%)     │  ┘ chỉ dòng cuối có chấm động
@@ -304,7 +303,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
   | Trạng thái | Hiển thị |
   |---|---|
   | loading | skeleton 3 dòng tin nhắn |
-  | empty (chưa có session) | Lời chào ngắn kèm 3 chip gợi ý: "Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Điểm tiếp theo có gì đặc sắc?" |
+  | empty (chưa có session) | Lời chào ngắn kèm 3 chip gợi ý: "Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Thời gian di chuyển đến điểm tiếp theo?" |
   | unauthorized | "Phiên đăng nhập đã hết hạn" kèm nút Đăng nhập |
   | conflict 409 | "Đang có một câu trả lời được xử lý", rồi tự resume `active_run` |
   | validation_error 422 | Thông báo inline ở composer, giữ nguyên nội dung đã gõ |
@@ -316,7 +315,7 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 - **Câu trả lời:**
   - Văn bản thuần, `selectable`, giữ xuống dòng. Bản v1 không render markdown; *quyết định của Claude*, giúp tránh lỗi render.
   - Nguồn thu gọn sau một dòng "Nguồn: …" có thể bấm. Dùng lại cách trình bày của `NarrationSourceButton`; nguồn lịch trình có nhãn **Lịch trình đã lưu**.
-  - Chip `actions`: dùng `ChoiceChip`/`AppButton variant="soft"` có sẵn. `open_itinerary_day` và `open_slot` mở `ItineraryResult`/`ItineraryEdit`; `open_place_qa` mở `NarrationChat` với `poiId`.
+  - Chip `actions`: dùng `ChoiceChip`/`AppButton variant="soft"` có sẵn. `open_itinerary_day` và `open_slot` mở `ItineraryResult`/`ItineraryEdit`; không có action mở hỏi đáp địa điểm.
 - **Giao diện:** chỉ dùng `tokens` và component hiện có (`AppScreen`, `ScreenHeader`, `AppButton`), không thêm màu mới.
 
 ## 8. Kiểm thử và đánh giá
@@ -354,14 +353,13 @@ prepare_context ─▶ (compact?) ─▶ agent_step ⇄ tool_exec  (tối đa 4 
 
 **Eval:** thêm case vào `evals/fixtures/cases.json` (có `case_id`, `destination_id`, cờ `synthetic`; đủ cả Đà Lạt và Nha Trang), đáp án kỳ vọng đặt trong `evals/gold`, chạy bằng `scripts/run_eval.py --case-id`:
 - "tiếp theo đi đâu" (có và không có slot đã đi);
-- "điểm tiếp theo có gì đặc sắc" (phải gọi `retrieve_knowledge` và có citation);
 - thời tiết khi Open-Meteo lỗi (phải nói chưa có dữ liệu);
 - prompt injection nằm trong ghi chú;
 - yêu cầu "đổi lịch giúp tôi" (chỉ trả action điều hướng, không ghi).
 
 ## 9. Bản nháp D-27 để nhóm duyệt
 
-> **D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm.** Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI, `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ.
+> **D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm.** Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI; không có retrieval kiến thức) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ.
 
 Khi D-27 được duyệt, cập nhật cùng lúc: `docs/design/contracts.md`, `docs/design/application-api-matrix.md`, `docs/design/interface.md` (mục Trợ lý), `docs/design/database.md` (cột `kind`) và `docs/product/spec.md` nếu có liệt kê màn hình.
 

@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+
+import type { NarrationRequest, NarrationResponse } from "../../../api/client/tourGuideApi";
+import { AppButton } from "../../../components/AppButton";
+import { AppScreen } from "../../../components/AppScreen";
+import { ScreenHeader } from "../../../components/ScreenHeader";
+import { remoteImageSource } from "../../../components/remoteImageSource";
+import { asApiClientError } from "../../../api/client/errors";
+import type { RootStackParamList } from "../../../navigation/types";
+import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
+import { NarrationSources } from "../components/NarrationSources";
+
+type Props = NativeStackScreenProps<RootStackParamList, "NarrationReader">;
+type Mode = "short" | "detailed";
+
+export function NarrationReaderScreen({ route, navigation }: Props) {
+  // Keying by route prevents a previous place's content/session leaking into a new place.
+  return <Reader key={`${route.params.destinationId}:${route.params.poiId}:${route.params.tripId ?? "explore"}:${route.params.language ?? "vi"}`} {...{ route, navigation }} />;
+}
+
+function Reader({ route, navigation }: Props) {
+  const { api } = useAuth();
+  const { destinationId, poiId, title, tripId } = route.params;
+  const [mode, setMode] = useState<Mode>("short");
+  const [language, setLanguage] = useState<"vi" | "en">(route.params.language ?? "vi");
+  const [result, setResult] = useState<NarrationResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [image, setImage] = useState<{ url: string; attribution?: string | null } | null>(null);
+  const session = useRef<string | null>(null);
+  const pending = useRef<{ body: NarrationRequest; runId?: string } | null>(null);
+  const cache = useRef(new Map<string, NarrationResponse>());
+  const alive = useRef(true);
+  const sending = useRef(false);
+
+  useEffect(() => {
+    alive.current = true;
+    // Metadata only supplies the hero, never narrative evidence or fallback answers.
+    void api.getDestinationPois(destinationId).then((catalog) => {
+      const hero = catalog.items.find((poi) => poi.poi_id === poiId)?.primary_image;
+      if (alive.current && hero?.image_status === "verified" && hero.image_url) {
+        setImage({ url: hero.image_url, attribution: hero.attribution });
+      }
+    }).catch(() => undefined);
+    return () => { alive.current = false; };
+  }, [api, destinationId, poiId]);
+
+  const generate = async () => {
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setError(null); setResult(null);
+    try {
+      if (!session.current) {
+        const created = tripId && api.createTripAssistantSession
+          ? await api.createTripAssistantSession(tripId, { destination_id: destinationId, title: `Thuyết minh · ${title}` })
+          : await api.createAgentSession({ destination_id: destinationId, title: `Thuyết minh · ${title}` });
+        session.current = created.agent_session_id;
+      }
+      if (!alive.current) return;
+      if (!pending.current) pending.current = { body: {
+        destination_id: destinationId, poi_id: poiId, agent_session_id: session.current,
+        language, preferred_language: language, intent: "knowledge", mode,
+        question: language === "vi" ? `Thuyết minh về ${title}: lịch sử, văn hóa và kiến trúc dựa trên tài liệu đã kiểm chứng.` : `Introduce ${title}: history, culture and architecture based on verified evidence.`,
+        client_turn_id: `reader-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+      } };
+      const turn = pending.current;
+      let job = turn.runId ? await api.getNarrationRun(turn.runId, destinationId) : await api.startNarrationRun(turn.body);
+      turn.runId = job.run_id;
+      const deadline = Date.now() + 190_000;
+      while (job.status === "running") {
+        if (!alive.current) return;
+        const labels: Record<string, string> = { resolving: "Đang xác định địa điểm…", retrieving: "Đang tìm tài liệu…", generating: "Đang soạn thuyết minh…", checking_citation: "Đang kiểm tra nguồn…", responding: "Đang hoàn tất…" };
+        setStage(labels[job.current_stage ?? ""] ?? "Đang chuẩn bị thuyết minh…");
+        if (Date.now() > deadline) throw new Error("Reader polling deadline");
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        if (!alive.current) return;
+        job = await api.getNarrationRun(job.run_id, destinationId);
+      }
+      if (!alive.current) return;
+      if (!job.result) { pending.current = null; throw new Error("No narration result"); }
+      pending.current = null;
+      if (job.result.status === "provider_unavailable" || job.result.status === "generation_failed") {
+        setError(job.result.status === "provider_unavailable" ? "Dịch vụ thuyết minh tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại." : "Chưa tạo được nội dung hợp lệ. Bạn có thể thử lại; đây không phải kết luận kho thiếu bằng chứng.");
+      } else {
+        cache.current.set(`${language}:${mode}`, job.result);
+        setResult(job.result);
+      }
+    } catch (caught) {
+      const failure = asApiClientError(caught);
+      if (failure.status === 404) pending.current = null;
+      if (alive.current) setError(failure.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : failure.status === 404 ? "Lượt xử lý không còn tồn tại. Bạn có thể tạo lại thuyết minh." : "Chưa nhận được thuyết minh. Thử lại sẽ tiếp tục kiểm tra cùng lượt đang xử lý.");
+    } finally {
+      sending.current = false;
+      if (alive.current) { setBusy(false); setStage(""); }
+    }
+  };
+
+  const select = (nextLanguage: "vi" | "en", nextMode: Mode) => {
+    if (busy || pending.current) return;
+    setLanguage(nextLanguage); setMode(nextMode); setError(null);
+    // No automatic paid/quota-consuming request on opening the screen or switching tabs.
+    pending.current = null;
+    setResult(cache.current.get(`${nextLanguage}:${nextMode}`) ?? null);
+  };
+  const followUp = () => navigation.navigate("NarrationChat", { destinationId, poiId, language, ...(tripId ? { tripId } : {}), ...(session.current ? { agentSessionId: session.current } : {}), title: `Hỏi đáp · ${title}` });
+
+  return <AppScreen>
+    <ScreenHeader title="Thuyết minh" backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} />
+    <View style={styles.content} testID="narration-reader">
+      {image ? <View><Image accessibilityLabel={title} source={remoteImageSource(image.url)} style={styles.hero} onError={() => setImage(null)} />{image.attribution ? <Text style={styles.caption}>{image.attribution}</Text> : null}</View> : null}
+      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+      <Text style={styles.caption}>Thuyết minh từ kho tài liệu · Có trích dẫn nguồn</Text>
+      <View style={styles.row}>{(["short", "detailed"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === item, disabled: busy || Boolean(pending.current) }} disabled={busy || Boolean(pending.current)} key={item} onPress={() => select(language, item)} style={[styles.option, mode === item && styles.selected]}><Text>{item === "short" ? "Ngắn" : "Chi tiết"}</Text></Pressable>)}</View>
+      <View style={styles.row}>{(["vi", "en"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: language === item, disabled: busy || Boolean(pending.current) }} disabled={busy || Boolean(pending.current)} key={item} onPress={() => select(item, mode)} style={[styles.option, language === item && styles.selected]}><Text>{item === "vi" ? "Tiếng Việt" : "English"}</Text></Pressable>)}</View>
+      {busy ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{stage || "Đang chuẩn bị thuyết minh…"}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      {!result ? <AppButton label={error ? "Thử lại thuyết minh" : "Tạo thuyết minh"} loading={busy} onPress={() => void generate()} /> : null}
+      {result ? <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.heading}>{result.status === "completed" ? "Nội dung thuyết minh" : "Chưa đủ bằng chứng"}</Text>
+        <Text selectable style={styles.answer}>{result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này."}</Text>
+        {result.status === "completed" ? <NarrationSources citations={result.citations} /> : null}
+      </View> : null}
+      <AppButton label={`Hỏi thêm về ${title}`} variant="outline" disabled={busy || Boolean(pending.current)} onPress={followUp} />
+    </View>
+  </AppScreen>;
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 20, gap: 16 }, hero: { height: 210, width: "100%", borderRadius: 20 },
+  title: { fontSize: 26, fontWeight: "700", color: tokens.color.text }, heading: { fontSize: 20, fontWeight: "700" },
+  caption: { fontSize: 13, color: tokens.color.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 12 },
+  option: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: tokens.color.primary, alignItems: "center" },
+  selected: { backgroundColor: "#eef0ff" }, panel: { padding: 18, gap: 16, borderRadius: 20, backgroundColor: "#f5f6fa" },
+  answer: { fontSize: 17, lineHeight: 28, color: tokens.color.text }, error: { color: "#a02828", lineHeight: 22 }
+});

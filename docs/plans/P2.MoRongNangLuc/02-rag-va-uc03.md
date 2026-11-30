@@ -77,9 +77,9 @@
 
 ## PS2.2.5 — Frontend: tích hợp giao diện thuyết minh với API thật
 
-- [x] D-26: thống nhất tab Trợ lý, POI, lịch trình và phiên cũ vào một composer; lịch sử là lối vào phụ, không tạo session rỗng khi chỉ mở màn hình.
+- [x] D-26 cập nhật 28/11: tab Hội thoại mở danh sách phiên, giữ composer UC-03 và chatbot đồng hành theo loại session; màn đọc Thuyết minh dùng cùng job API và nguồn kiểm chứng. Không tạo session rỗng khi chỉ mở màn hình.
 - [x] Theo ngôn ngữ câu hỏi, hỏi tiếp theo chủ đề, làm rõ khi mơ hồ và so sánh tối đa ba POI bằng retrieval từng POI; metadata không thay thế evidence.
-- [x] Job narration hiển thị stage thực; `client_turn_id` tránh chạy lại khi POST mất response, GET lỗi tiếp tục cùng job. Lịch trình chỉ đọc có nguồn riêng; sửa lịch mở thao tác chuyên biệt.
+- [x] Job narration hiển thị stage thực; `client_turn_id` tránh chạy lại khi POST mất response, GET lỗi tiếp tục cùng job. Không đọc dữ liệu lịch trình, không có lựa chọn trip hay chuyển sang chức năng khác.
 - [x] Lỗi generation/checker có trạng thái riêng, không hiển thị như thiếu bằng chứng; nguồn trong sheet và composer cố định dưới màn hình.
 - [x] Cho chọn POI thủ công khi vị trí bị từ chối hoặc POI chưa rõ. (`NarrationChatScreen`, phạm vi một POI/toàn điểm đến.)
 - [x] Chỉ lấy vị trí trong phiên sau khi giải thích mục đích và được người dùng cho phép; không ghi tọa độ chính xác vào memory hoặc trace. (Adapter `narrationLocation.ts` dùng Expo Location foreground, chỉ trả POI ID sau khi xếp hạng local.)

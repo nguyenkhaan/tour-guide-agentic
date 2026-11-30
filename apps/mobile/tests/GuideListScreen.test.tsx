@@ -96,3 +96,13 @@ it("falls back to catalog-only cards when the guide API fails", async () => {
   expect(screen.getByText(/Nội dung chi tiết chưa tải được/)).toBeTruthy();
   expect(screen.queryByTestId("demo-banner")).toBeNull();
 });
+
+it("keeps real catalog places visible when only one destination has guide articles", async () => {
+  clearGuideCatalogCache();
+  const listGuideEntries = jest.fn((destinationId: string) => destinationId === "da-lat" ? Promise.resolve(listResponse(destinationId, "Bài viết Đà Lạt")) : Promise.reject(new ApiClientError("server", "unavailable", 500)));
+  const getDestinationPois = jest.fn((destinationId: string) => Promise.resolve({ destination_id: destinationId, items: [{ poi_id: `${destinationId}-poi-1`, destination_id: destinationId, name_vi: `Địa điểm ${destinationId}`, name_en: "Place", category: "restaurant", primary_image: null }] }));
+  renderGuide({ listGuideEntries, getDestinationPois } as never);
+  expect(await screen.findByText("Bài viết Đà Lạt")).toBeTruthy();
+  expect(screen.getByText("Địa điểm nha-trang")).toBeTruthy();
+  expect(screen.getByText("Tải lại nội dung")).toBeTruthy();
+});

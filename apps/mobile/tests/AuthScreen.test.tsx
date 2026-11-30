@@ -4,6 +4,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AuthScreen } from "../src/features/auth/screens/AuthScreen";
+import { AuthNavigator } from "../src/features/auth/AuthNavigator";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",
@@ -27,6 +28,36 @@ function createApi(): jest.Mocked<AuthApi> {
 }
 
 describe("AuthScreen", () => {
+  it("recovers an account and returns to login", async () => {
+    const resetCredential = "synthetic-reset-token";
+    const api = {
+      ...createApi(),
+      requestPasswordReset: jest.fn().mockResolvedValue(undefined),
+      verifyPasswordReset: jest.fn().mockResolvedValue({ reset_token: resetCredential }),
+      confirmPasswordReset: jest.fn().mockResolvedValue(undefined)
+    };
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    fireEvent.press(screen.getByText("Quên mật khẩu?"));
+    fireEvent.changeText(await screen.findByLabelText("Email"), "TRAVELER@EXAMPLE.COM");
+    fireEvent.press(screen.getByText("Gửi mã xác minh"));
+    await screen.findByLabelText("Mã xác minh");
+    expect(api.requestPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com" });
+    fireEvent.changeText(screen.getByLabelText("Mã xác minh"), "123456");
+    fireEvent.press(screen.getByRole("button", { name: "Xác minh" }));
+    await screen.findByLabelText("Mật khẩu mới");
+    expect(api.verifyPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com", otp: "123456" });
+    fireEvent.changeText(screen.getByLabelText("Mật khẩu mới"), "new-test-password");
+    fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "other-password");
+    fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
+    expect(screen.getByText("Mật khẩu xác nhận chưa khớp.")).toBeTruthy();
+    expect(api.confirmPasswordReset).not.toHaveBeenCalled();
+    fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "new-test-password");
+    fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
+    await screen.findByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.");
+    expect(api.confirmPasswordReset).toHaveBeenCalledWith({
+      email: "traveler@example.com", reset_token: resetCredential, password: "new-test-password"
+    });
+  });
   it("validates login fields before calling the API", () => {
     const api = createApi();
     render(<AuthProvider api={api}><AuthScreen mode="login" onSwitchMode={jest.fn()} /></AuthProvider>);
