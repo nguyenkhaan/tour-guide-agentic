@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 import type { MemoryItem, MemoryProposalResult } from "../src/api/client/memoryApi";
 import { memoryProposal, memorySuggestion } from "../tests/fixtures/memorySuggestion";
+import { checkVoiceDraft, installVoiceFixture } from "./support/voiceInput";
 import { assertDomGeometry, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
 
 const TRIP = "trip-confirmed-1";
@@ -69,6 +70,7 @@ async function installCompanionApi(page: Page, suggestion: MemoryProposalResult 
 
 test.describe("trip companion chat (Mobile & Tablet)", () => {
   test("Hỏi AI opens the companion, shows compact thinking, answers, and stops", async ({ page }) => {
+    await installVoiceFixture(page);
     await installMockApi(page, createInitialState());
     await installCompanionApi(page);
     await loginThroughUi(page);
@@ -82,6 +84,7 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     const suggestion = page.getByRole("button", { name: "Tiếp theo tôi đi đâu?", exact: true });
     await expect(suggestion).toBeVisible();
 
+    await checkVoiceDraft(page, "Hỏi trợ lý về chuyến đi", "companion-send");
     const input = page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true });
     await input.fill("Tiếp theo tôi đi đâu?");
     await page.getByTestId("companion-send").click();
