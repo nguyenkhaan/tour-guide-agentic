@@ -203,11 +203,13 @@ it("retries initialization instead of sending a draft when saved history fails",
   api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
   show(api, { agentSessionId: session.agent_session_id, initialQuestion: "Lịch sử địa điểm?" });
   const retry = await screen.findByText("Thử kết nối lại");
+  expect(screen.getByTestId("voice-input-button").props.accessibilityState.disabled).toBe(true);
   expect(screen.getByTestId("narration-send").props.accessibilityState.disabled).toBe(true);
   fireEvent.press(retry);
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(api.startNarrationRun).not.toHaveBeenCalled();
   expect(api.listSessionMessages).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId("voice-input-button").props.accessibilityState.disabled).toBe(false);
   expect(screen.getByLabelText("Câu hỏi về địa điểm").props.value).toBe("Lịch sử địa điểm?");
 });
 

@@ -6,6 +6,6 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": ["**/*"],
-    "plugins": [["expo-location", {"locationWhenInUsePermission": "Cho phép dùng vị trí trong phiên để gợi ý địa điểm gần bạn. Bạn vẫn có thể chọn địa điểm thủ công."}]]
+    "plugins": [["expo-speech-recognition", {"microphonePermission": "Cho phép dùng micro khi bạn bấm nhập bằng giọng nói.", "speechRecognitionPermission": "Cho phép chuyển lời nói thành chữ trong ô nhập tin nhắn."}], ["expo-location", {"locationWhenInUsePermission": "Cho phép dùng vị trí trong phiên để gợi ý địa điểm gần bạn. Bạn vẫn có thể chọn địa điểm thủ công."}]]
   }
 }
