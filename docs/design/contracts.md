@@ -4,6 +4,16 @@
 
 ## Contract API nền
 
+### Trace summary — PS3.1.6
+
+Sau merge dev, `GET /api/trips/{trip_id}/traces` giữ contract phân trang `items`/`next_cursor` và các trường hiện có của `TraceSummaryItem`. Mỗi item bổ sung `summary?: TraceSummaryEvent | null`, dùng chung projection đã che với summary API để hiển thị tool/reviewer/retry/cache/token/chi phí trên mọi trang. Run ID cũ không hợp lệ không được đưa vào nested summary; node lạ được che và payload cũ không phải object được xem là thiếu metadata. Không trả payload thô. Viewer giữ chọn chuyến đi/lần chạy và tải thêm; truy vấn chỉ có run dùng summary API. Tổng chi phí lấy từ summary API, không suy tổng đầy đủ từ một trang.
+
+`GET /api/trips/trace-summary` nhận `destination_id` hợp lệ từ manifest, `trip_id?`, `run_id?` (ít nhất một), `technical=false`. Hai ID cùng xuất hiện được lọc đồng thời. Route tĩnh đứng trước `/{trip_id}`. Run chưa có trip nhưng có destination được truy vấn qua run_id. Thiếu ID/destination sai trả 422; thiếu JWT trả 401; user thường yêu cầu technical trả 403; trip/run không thuộc quyền hoặc đã xóa/hết hạn trả 404, không lộ existence. Trip hợp lệ chưa có event trả danh sách rỗng.
+
+`TraceSummaryResponse` gồm destination/trip/run, `items: TraceSummaryEvent[]`, `truncated`, `total_api_cost_usd?`, `cost_status=complete|incomplete|unavailable`. Mỗi item chỉ có correlation, timestamp, node/type/status, thời gian/mã lỗi, tool/skill/decision/round, attempt/retry, cache/fallback/data status và usage/cost có nguồn. Không có trường `payload`, owner, raw text, approval token hoặc tọa độ. Metadata cũ không hợp lệ được bỏ từng field và hiển thị unknown/unavailable. Khi bị cắt hoặc thiếu cost của một model attempt, tổng phí là null và trạng thái incomplete/unavailable.
+
+Owner được lấy từ JWT; `technical=true` chỉ dành cho admin/operator đã xác thực và phải ghi `audit_access_logs` trước response. Service nhận session của request, không tạo session global; technical không bỏ lọc destination/expiry/trip active. Error envelope theo D-17.
+
 ### Nguyên tắc bao phủ API application
 
 Sáu UC là contract chấm/eval cho workflow agentic, không phải danh sách endpoint đầy đủ. Mọi chức năng đã được phê duyệt mà mobile hoặc operator sử dụng đều phải có FastAPI route, request/response DTO, auth/permission, error envelope, OpenAPI, generated TypeScript client và contract test. Không cho mobile gọi trực tiếp Supabase, LangGraph, model provider, Gemini Embedding, Qdrant hoặc tool; không dùng fixture/eval runner thay endpoint thật.

@@ -40,7 +40,14 @@ class TraceRecorder:
         started_at: datetime | None = None,
     ) -> UUID:
         """Record one event; ``event_id``/``started_at`` let a parent span keep its start order."""
-        duration_ms = (perf_counter() - started) * 1000
+        payload = build_trace_payload(
+            status=status,
+            duration_ms=0,
+            metadata=metadata or {},
+        )
+        payload = payload.model_copy(
+            update={"duration_ms": max((perf_counter() - started) * 1000, 0.0)}
+        )
 
         event = TraceEvent(
             event_id=event_id or uuid4(),
@@ -52,11 +59,7 @@ class TraceRecorder:
             parent_event_id=parent_event_id,
             node=node,
             event_type=event_type,
-            payload=build_trace_payload(
-                status=status,
-                duration_ms=duration_ms,
-                metadata=metadata or {},
-            ),
+            payload=payload,
         )
 
         await self._sink(event)

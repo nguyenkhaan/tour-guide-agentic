@@ -956,7 +956,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           <QuickAction Icon={featureIcons.assistant} label="Hỏi về chuyến đi" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
           <QuickAction Icon={featureIcons.booking} label="Đặt chỗ giả lập" onPress={() => navigation.navigate("Booking", { tripId })} />
-          <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId })} />
+          <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} />
         </View>
       ) : null}
       {tripStatusState === "loading" ? <StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /> : null}

@@ -1056,12 +1056,12 @@ class ValidateItineraryCandidateToolTests(unittest.IsolatedAsyncioTestCase):
 
 class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        weather = patch(
-            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
-            new=_FakeWeatherTool.__call__,
+        self.enterContext(
+            patch(
+                "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+                new=_FakeWeatherTool.__call__,
+            )
         )
-        weather.start()
-        self.addCleanup(weather.stop)
         self.log: list[str] = []
         self.state = _two_day_state(completed_slot_ids=[])
         self.original = copy.deepcopy(self.state)

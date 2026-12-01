@@ -1,5 +1,6 @@
 """Mock booking backed by the owning trip's transactional PostgreSQL state."""
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from time import perf_counter
@@ -374,6 +375,7 @@ class BookingService:
     async def confirm_booking(
         self, user_id: str, trip_id: uuid.UUID, body: ConfirmBookingRequest
     ) -> BookingRecordResponse:
+        approval_context = None
         try:
             trip = await self._locked_trip(user_id, trip_id)
             state = self._state(trip)
@@ -384,6 +386,9 @@ class BookingService:
                 await self._session().rollback()
                 return cached
             hold = self._hold(state, body.hold_id)
+            approval_context = AuthenticatedRunContext(
+                user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+            )
             if hold["price_vnd"] != self._option(self._destination(trip)).price_vnd:
                 raise HTTPException(
                     409, "Price changed; POST /booking/refresh-hold and approve again"
@@ -400,6 +405,7 @@ class BookingService:
                 hold_id=body.hold_id,
                 commit=False,
             )
+            approval_context = None
             booking_id = body.hold_id.replace("hold:", "booking:", 1)
             if any(b.get("booking_id") == booking_id for b in state.bookings):
                 raise HTTPException(409, "Booking was already confirmed")
@@ -414,13 +420,16 @@ class BookingService:
             return await self._persist(
                 user_id, trip, state, booking, "confirm", body.idempotency_key, body.approval_id
             )
-        except Exception:
+        except Exception as exc:
             await self._session().rollback()
+            if approval_context and isinstance(exc, HTTPException) and exc.status_code == 409:
+                await self._record_approval_denial(approval_context, "confirm")
             raise
 
     async def cancel_booking(
         self, user_id: str, trip_id: uuid.UUID, body: CancelBookingRequest
     ) -> BookingRecordResponse:
+        approval_context = None
         try:
             trip = await self._locked_trip(user_id, trip_id)
             state = self._state(trip)
@@ -433,6 +442,9 @@ class BookingService:
             previous = self._booking(state, body.booking_id)
             if previous["status"] != "confirmed":
                 raise HTTPException(409, "Booking is no longer confirmed")
+            approval_context = AuthenticatedRunContext(
+                user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+            )
             if state.booking_approvals.get(str(body.approval_id)) != _planned_cost(state):
                 raise HTTPException(409, "Trip cost changed; review the booking and approve again")
             await self._trip_service().consume_approval(
@@ -444,6 +456,7 @@ class BookingService:
                 booking_id=body.booking_id,
                 commit=False,
             )
+            approval_context = None
             booking = {**previous, "status": "cancelled"}
             state = state.model_copy(
                 update={
@@ -456,9 +469,33 @@ class BookingService:
             return await self._persist(
                 user_id, trip, state, booking, "cancel", body.idempotency_key, body.approval_id
             )
+        except Exception as exc:
+            await self._session().rollback()
+            if approval_context and isinstance(exc, HTTPException) and exc.status_code == 409:
+                await self._record_approval_denial(approval_context, "cancel")
+            raise
+
+    async def _record_approval_denial(self, context: AuthenticatedRunContext, action: str) -> None:
+        # Persist the denial after rolling back the rejected booking transaction.
+        try:
+            await TraceRecorder(
+                context, DatabaseTraceSink(self._session(), context.user_id)
+            ).record(
+                node="approval",
+                event_type="guardrail",
+                started=perf_counter(),
+                status="error",
+                metadata={
+                    "action": action,
+                    "decision": "denied",
+                    "rule": "mock_booking",
+                    "code": "approval_required",
+                },
+            )
+            await self._session().commit()
         except Exception:
             await self._session().rollback()
-            raise
+            logging.getLogger(__name__).warning("Failed to record booking approval denial")
 
     async def _save(self, user_id: str, trip: TripStateModel, state: TripState) -> None:
         await self._trip_service().update_trip_state(

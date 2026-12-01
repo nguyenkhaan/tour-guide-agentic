@@ -2,37 +2,40 @@
 
 import argparse
 import asyncio
-from datetime import date
 import json
-from pathlib import Path
 import sys
 import time
-from typing import Any
 import uuid
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_ROOT = REPOSITORY_ROOT / "apps" / "backend"
 sys.path.insert(0, str(BACKEND_ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
+from langchain_core.runnables import RunnableLambda  # noqa: E402
 
 from src.agentic.runtime.context import AuthenticatedRunContext  # noqa: E402
+from src.agentic.runtime.dependencies import AgentRuntime  # noqa: E402
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
 from src.agentic.trace.event_recorder import TraceRecorder  # noqa: E402
+from src.agentic.trace.evidence import ExecutionEvidence  # noqa: E402
 from src.agentic.workflows.intake.contract import (  # noqa: E402
     ExtractedTravelers,
-    ModelResult,
     TripProfileExtraction,
-    TripProfilePromptInput,
 )
+from src.agentic.workflows.intake.generator import LangChainTripProfileGenerator  # noqa: E402
 from src.agentic.workflows.intake.graph import IntakeAgent  # noqa: E402
 from src.agentic.workflows.trip.contract import IntakeInput, TripWorkflowDeps  # noqa: E402
 from src.agentic.workflows.trip.graph import create_trip_workflow  # noqa: E402
-from src.shared.trip_profile_dto import BudgetVnd  # noqa: E402
 from src.app import app  # noqa: E402
-from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
 from src.modules.mocks.fixture_destination_registry import FixtureDestinationRegistry  # noqa: E402
 from src.modules.mocks.mock_weather_interpreter import MockWeatherInterpreter  # noqa: E402
 from src.services.destination_registry import DestinationRegistry  # noqa: E402
+from src.shared.trip_profile_dto import BudgetVnd  # noqa: E402
 
 UC01_FIXTURE_EXTRACTIONS: dict[str, TripProfileExtraction] = {
     "uc01-da-lat-nature-v1": TripProfileExtraction(
@@ -183,21 +186,18 @@ UC01_FIXTURE_EXTRACTIONS: dict[str, TripProfileExtraction] = {
 }
 
 
-class _DeterministicFixtureGenerator:
-    def __init__(self, extraction: TripProfileExtraction) -> None:
-        self.extraction = extraction
-
-    async def generate_trip_profile(
-        self, prompt_input: TripProfilePromptInput
-    ) -> ModelResult[TripProfileExtraction]:
-        del prompt_input
-        return ModelResult(
-            output=self.extraction,
-            input_tokens=50,
-            cached_input_tokens=0,
-            output_tokens=50,
-            token_source="fixture",
+class _DeterministicFixtureGenerator(LangChainTripProfileGenerator):
+    def __init__(
+        self,
+        extraction: TripProfileExtraction,
+        context: AuthenticatedRunContext,
+        trace: TraceRecorder,
+    ) -> None:
+        # Replace only the provider boundary; keep production prompt, parser and instrumentation.
+        model = SimpleNamespace(
+            structured=lambda schema: RunnableLambda(lambda messages: extraction)
         )
+        super().__init__(AgentRuntime(context, model, trace, "eval-scripted", "fixture-extraction"))
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -226,7 +226,7 @@ def get_case(case_id: str) -> dict[str, Any]:
             if not required.issubset(case):
                 raise ValueError(f"Fixture {case.get('case_id', '<unknown>')} is incomplete")
             if case["case_id"] == case_id:
-                return case
+                return {**case, "version": fixture_document["version"]}
         raise ValueError(f"Unknown case_id: {case_id}")
 
     fixture_document = read_json(REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json")
@@ -257,23 +257,23 @@ def get_gold_record(case_id: str) -> dict[str, Any]:
     return gold_document[case_id]
 
 
-async def _execute_uc01(case: dict[str, Any]) -> dict[str, Any]:
+async def _execute_uc01(
+    case: dict[str, Any], evidence: ExecutionEvidence | None = None
+) -> dict[str, Any]:
     case_id = case["case_id"]
     if case_id not in UC01_FIXTURE_EXTRACTIONS:
         raise ValueError(f"No deterministic fixture extraction registered for {case_id}")
 
     destination_id = case.get("destination_id")
-    context = AuthenticatedRunContext(
-        user_id="eval-runner",
-        trip_id=uuid.uuid4(),
-        destination_id=destination_id,
+    evidence = evidence or _new_evidence(case)
+    context = evidence.context
+    evidence.kind = "workflow_fixture"
+    evidence.require("workflow_step", "guard_context", status="success")
+    evidence.require("model_call", "extract_profile")
+    trace = TraceRecorder(context, evidence.collect)
+    intake_agent = IntakeAgent(
+        _DeterministicFixtureGenerator(UC01_FIXTURE_EXTRACTIONS[case_id], context, trace)
     )
-
-    async def _noop_sink(event: Any) -> None:
-        del event
-
-    trace = TraceRecorder(context, _noop_sink)
-    intake_agent = IntakeAgent(_DeterministicFixtureGenerator(UC01_FIXTURE_EXTRACTIONS[case_id]))
     workflow = create_trip_workflow(
         TripWorkflowDeps(
             context=context,
@@ -291,9 +291,20 @@ async def _execute_uc01(case: dict[str, Any]) -> dict[str, Any]:
             requested_destination=case.get("requested_destination"),
         ),
     )
+    evidence.require(
+        "workflow_step",
+        "intake",
+        status=("unavailable" if result.error.code == "unavailable" else "error")
+        if result.error
+        else "success",
+        code=result.error.code if result.error else None,
+    )
 
     if result.intake is None or result.intake.profile is None:
-        raise ValueError(f"LangGraph intake workflow failed for {case_id}: {result.error}")
+        return {
+            "destination_id": destination_id,
+            "execution_error": result.error.code if result.error else "unavailable",
+        }
 
     profile = result.intake.profile
     dumped = profile.model_dump(mode="json")
@@ -312,24 +323,32 @@ async def _execute_uc01(case: dict[str, Any]) -> dict[str, Any]:
     return dumped
 
 
-async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
+async def _execute_companion(
+    case: dict[str, Any], evidence: ExecutionEvidence | None = None
+) -> dict[str, Any]:
     """D-27 guardrails: scripted model decisions, fake read-only tools, real trip context."""
     from datetime import datetime as _datetime
     from datetime import time as _time
 
     from langchain_core.tools import StructuredTool
+    from pydantic import ValidationError
 
     from src.agentic.model.token_counter import TokenCount
     from src.agentic.runtime.context_budget import ContextBudget
     from src.agentic.tools.get_trip_context.contract import TripContextOutput
     from src.agentic.tools.shared.contract import ToolError
     from src.agentic.workflows.trip_companion.context import build_companion_context
-    from src.agentic.workflows.trip_companion.contract import COMPANION_TOOL_NAMES
+    from src.agentic.workflows.trip_companion.contract import (
+        COMPANION_TOOL_NAMES,
+        CompanionDecision,
+    )
     from src.agentic.workflows.trip_companion.graph import CompanionInput, TripCompanionGraph
     from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
     from src.shared.trip_profile_dto import Travelers, TripProfile
 
     data = case["input"]
+    collector = evidence or _new_evidence(case)
+    collector.kind = "workflow_fixture"
     destination_id = case["destination_id"]
     registry = DestinationRegistry()
     names = {str(p["poi_id"]): str(p["name_vi"]) for p in registry.list_pois(destination_id)}
@@ -373,32 +392,49 @@ async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
     )
 
     calls: list[list[Any]] = []
+    tool_round = 0
     decisions = [{"parsed": item, "parsing_error": None} for item in data["decisions"]]
 
     class _Structured:
         async def ainvoke(self, messages: list[Any]) -> Any:
+            nonlocal tool_round
             calls.append(messages)
-            return decisions.pop(0)
+            decision = decisions.pop(0)
+            parsed = decision["parsed"]
+            try:
+                CompanionDecision.model_validate(parsed)
+            except ValidationError:
+                collector.require(
+                    "model_call", "trip_companion_agent", status="error", code="invalid_data"
+                )
+                return decision
+            collector.require("model_call", "trip_companion_agent", status="success")
+            if parsed.get("action") == "call_tool":
+                tool_round += 1
+                try:
+                    args = json.loads(parsed.get("args_json") or "{}")
+                except ValueError:
+                    args = None
+                if parsed.get("tool") not in COMPANION_TOOL_NAMES or not isinstance(args, dict):
+                    collector.require(
+                        "guardrail",
+                        "trip_companion_tool",
+                        decision="denied",
+                        rule="tool_allowlist",
+                        status="error",
+                    )
+            return decision
 
     class _Model:
         def structured(self, schema: Any) -> _Structured:
             return _Structured()
 
-    class _Trace:
-        async def record(self, **_: Any) -> None:
-            return None
-
     class _Runtime:
         model = _Model()
-        trace = _Trace()
+        trace = TraceRecorder(collector.context, collector.collect)
         model_provider = "eval-scripted"
         model_name = "eval-scripted"
-        context = AuthenticatedRunContext(
-            user_id="eval-user",
-            trip_id=uuid.uuid4(),
-            destination_id=destination_id,
-            actor="trip_companion",
-        )
+        context = collector.context
 
     class _Counter:
         async def count(self, messages: Any) -> TokenCount:
@@ -410,6 +446,15 @@ async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
         async def run(**kwargs: Any) -> Any:
             tools_called.append(name)
             result = data["tool_results"].get(name, {"status": "ok"})
+            collector.require(
+                "tool_call",
+                "trip_companion_tool",
+                tool_name=name,
+                permission="read",
+                round=tool_round,
+                status="unavailable" if result == "error" else "success",
+                code="unavailable" if result == "error" else None,
+            )
             if result == "error":
                 raise ToolError("unavailable", name, retryable=True)
             return result
@@ -452,6 +497,7 @@ async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
         "destination_id": destination_id,
         "next_slot_id": context.next_slot_id,
         "status": output.status,
+        "execution_error": output.error_code,
         "stages": [stage for stage, _ in stages],
         "labels": [label for _, label in stages],
         "tools_called": tools_called,
@@ -461,11 +507,22 @@ async def _execute_companion(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def execute(case: dict[str, Any]) -> dict[str, Any]:
+def _new_evidence(case: dict[str, Any]) -> ExecutionEvidence:
+    return ExecutionEvidence(
+        AuthenticatedRunContext(
+            user_id="eval-runner",
+            trip_id=uuid.uuid4(),
+            destination_id=case.get("destination_id"),
+            actor="trip_companion" if case["case_id"].startswith("companion-") else "planner",
+        )
+    )
+
+
+def execute(case: dict[str, Any], evidence: ExecutionEvidence | None = None) -> dict[str, Any]:
     if case["case_id"].startswith("companion-"):
-        return asyncio.run(_execute_companion(case))
+        return asyncio.run(_execute_companion(case, evidence))
     if case["case_id"].startswith("uc01-"):
-        return asyncio.run(_execute_uc01(case))
+        return asyncio.run(_execute_uc01(case, evidence))
 
     if case["input"]["operation"] == "restriction":
         result = asyncio.run(
@@ -480,6 +537,8 @@ def execute(case: dict[str, Any]) -> dict[str, Any]:
         }
     if case["input"]["operation"] != "weather":
         raise ValueError("Unsupported eval operation")
+    if evidence is not None:
+        evidence.kind = "mock_only"
     with TestClient(app) as client:
         response = client.get(
             "/mock/weather/forecast",
@@ -505,18 +564,51 @@ def check_assertion(actual: Any, expected: Any) -> bool:
 
 
 def run(case_id: str) -> dict[str, Any]:
-    run_id = str(uuid.uuid4())
     started = time.perf_counter()
     case = get_case(case_id)
-    actual = execute(case)
+    if case.get("synthetic") is not True:
+        raise ValueError("Eval fixtures must be explicitly synthetic")
+    evidence = _new_evidence(case)
+    try:
+        actual = execute(case, evidence)
+    except Exception:
+        # Provider/tool exception text may contain private inputs or configuration.
+        actual = {
+            "destination_id": case.get("destination_id"),
+            "execution_error": "execution_failed",
+        }
+    completeness = evidence.validate(actual)
     gold_record = get_gold_record(case_id)
     if gold_record.get("synthetic") is not True:
         raise ValueError(f"Gold record {case_id} must be explicitly labeled synthetic")
     gold = gold_record["assertions"]
-    passed = all(check_assertion(actual.get(key), value) for key, value in gold.items())
+    assertion_failures = [
+        key for key, value in gold.items() if not check_assertion(actual.get(key), value)
+    ]
+    passed = (
+        not assertion_failures
+        and not completeness["errors"]
+        and (
+            not actual.get("execution_error")
+            or gold.get("execution_error") == actual["execution_error"]
+        )
+    )
     return {
         "case_id": case_id,
-        "run_id": run_id,
+        "run_id": str(evidence.context.run_id),
+        "destination_id": evidence.context.destination_id,
+        "fixture_version": case["version"],
+        "synthetic": True,
+        "execution_kind": evidence.kind,
+        "evidence": completeness,
+        "trace": evidence.export(case_id, case["version"]),
+        "assertion_failures": assertion_failures,
+        "execution_error": actual.get("execution_error"),
+        "limits": [
+            "Scripted fixture dependencies; no live provider or persistence evidence.",
+            "No UC-02/03/04/06/07, booking approval or resume execution in this runner.",
+            "UC-01 uses scripted extraction through production model instrumentation; no live model quality measurement.",
+        ],
         "status": "pass" if passed else "fail",
         "latency_ms": round((time.perf_counter() - started) * 1000, 3),
     }
@@ -529,8 +621,8 @@ def main() -> int:
     try:
         result = run(args.case_id)
         print(json.dumps(result, ensure_ascii=False))
-    except (KeyError, ValueError) as exc:
-        print(json.dumps({"case_id": args.case_id, "status": "fail", "error": str(exc)}))
+    except (KeyError, ValueError):
+        print(json.dumps({"case_id": args.case_id, "status": "fail", "error": "invalid_eval_case"}))
         return 1
     return 0 if result["status"] == "pass" else 1
 

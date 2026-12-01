@@ -428,12 +428,12 @@ class ValidateCandidateEdgeCaseTests(unittest.IsolatedAsyncioTestCase):
 
 class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        weather_patch = patch(
-            "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
-            new=_FakeWeatherTool.__call__,
+        self.enterContext(
+            patch(
+                "src.agentic.tools.get_weather_forecast.tool.WeatherForecastTool.__call__",
+                new=_FakeWeatherTool.__call__,
+            )
         )
-        weather_patch.start()
-        self.addCleanup(weather_patch.stop)
         self.log: list[str] = []
         self.state = _two_day_state(completed_slot_ids=[])
         self.original = copy.deepcopy(self.state)

@@ -1,7 +1,14 @@
+import asyncio
 import unittest
 from datetime import date, time
+from types import SimpleNamespace
 from uuid import uuid4
 
+from langgraph.errors import NodeCancelledError
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.contract import PlanningFacts, PlanningResult
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
@@ -133,6 +140,52 @@ class _Validator:
 
 
 class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_coordinator_traces_invalid_validation_and_revision_errors_safely(self) -> None:
+        context = AuthenticatedRunContext(
+            user_id="synthetic-owner", trip_id=uuid4(), destination_id="da-lat"
+        )
+        for error in (
+            ToolError("timeout", "planner"),
+            RuntimeError("synthetic-private-error"),
+            asyncio.CancelledError(),
+        ):
+            events = []
+
+            async def sink(event):
+                events.append(event)
+
+            class FailedPlanner:
+                async def revise_for_review_findings(self, *args, **kwargs):
+                    raise error
+
+            runtime = SimpleNamespace(trace=TraceRecorder(context, sink))
+            agent = PlanningReviewAgent(FailedPlanner(), _Reviewer(), _Validator(), runtime=runtime)
+            with self.assertRaises(
+                NodeCancelledError if isinstance(error, asyncio.CancelledError) else type(error)
+            ):
+                await agent.coordinate(_draft("slot-1"))
+            event = events[-1]
+            self.assertEqual((event.node, event.payload.status), ("revise", "error"))
+            self.assertEqual(
+                event.payload.code, "timeout" if isinstance(error, ToolError) else "unavailable"
+            )
+            self.assertNotIn("synthetic-private-error", event.model_dump_json())
+
+        class InvalidValidator:
+            def validate(self, itinerary):
+                return _validation().model_copy(update={"is_valid": False, "status": "invalid"})
+
+        events.clear()
+        reviewer = _Reviewer()
+        result = await PlanningReviewAgent(
+            _Planner(), reviewer, InvalidValidator(), runtime=runtime
+        ).coordinate(_draft("slot-1"))
+        self.assertTrue(result.requires_user_attention)
+        self.assertEqual(reviewer.calls, 0)
+        self.assertEqual(events[0].node, "validate")
+        self.assertEqual(events[0].payload.code, "invalid_data")
+        self.assertEqual(events[0].payload.status, "error")
+
     async def test_high_findings_after_second_round_require_attention(self) -> None:
         class HighReviewer:
             calls = 0
