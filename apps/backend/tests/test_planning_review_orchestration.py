@@ -121,9 +121,12 @@ class _SnapshotPlanner:
         self.facts = []
         self.feedback = []
 
-    async def plan(self, _profile, *, trip_id, feedback, previous_draft, facts=None):
+    async def plan(
+        self, _profile, *, trip_id, feedback, previous_draft, previous_itinerary=None, facts=None
+    ):
         self.facts.append(facts)
         self.feedback.append(feedback)
+        self.previous_itinerary = previous_itinerary
         return self.result
 
 
@@ -212,6 +215,7 @@ class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(planner.facts, [facts])
+        self.assertIs(planner.previous_itinerary, draft.itinerary)
 
     async def test_reviewer_repair_keeps_structured_replan_preferences(self) -> None:
         facts = PlanningFacts(skill_version="1.1.0")

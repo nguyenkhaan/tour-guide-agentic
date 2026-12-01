@@ -31,7 +31,9 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.services.destination_registry import DestinationRegistry
+from src.shared.review_dto import ReviewReportResponse
 from src.shared.trip_profile_dto import TripProfile
 
 START = date(2026, 12, 20)
@@ -268,6 +270,35 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
                 "end_time": "13:30",
                 "role": None,
             },
+        )
+
+    async def test_reviewer_repair_receives_slot_ids_from_reviewed_itinerary(self):
+        agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])
+        profile, trip_id = _profile(), uuid4()
+        original = await agent.plan(profile, trip_id=trip_id)
+        reviewed_slot = original.itinerary.days[0].slots[0]
+        adapter = PlannerReviewAdapter(agent, profile, trip_id)
+        review_draft = adapter.initial(original)
+        finding = ReviewReportResponse.model_validate(
+            {
+                "reviewer": "local_expert",
+                "verdict": "request_changes",
+                "findings": [
+                    {
+                        "slot_ref": reviewed_slot.slot_id,
+                        "severity": "medium",
+                        "rule": "opening_hours",
+                        "message": "Review the visit time.",
+                        "suggestion": "Adjust this stop.",
+                    }
+                ],
+            }
+        )
+        await adapter.revise_for_review_findings(review_draft, (finding,), next_review_round=2)
+        payload = json.loads(model.inputs[1][-1].content)
+        self.assertIn(reviewed_slot.slot_id, payload["feedback"][0])
+        self.assertEqual(
+            payload["previous_slots"][reviewed_slot.slot_id]["poi_id"], reviewed_slot.poi_id
         )
 
     async def test_stops_after_four_rounds_and_returns_best(self) -> None:

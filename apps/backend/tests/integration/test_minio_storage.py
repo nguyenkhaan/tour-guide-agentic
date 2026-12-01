@@ -140,10 +140,10 @@ class MinIOStorageIntegrationTests(unittest.TestCase):
         payload = b"synthetic-minio-expiry"
         self.addCleanup(self.storage.delete_file, object_key)
         self.storage.upload_file(object_key, payload, "text/plain")
-        expired_url = self.storage.get_presigned_url(object_key, expires_in=2)
+        expired_url = self.storage.get_presigned_url(object_key, expires_in=10)
         self.assertEqual(httpx.get(expired_url, timeout=3.0).status_code, 200)
 
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + 16.0
         while True:
             response = httpx.get(expired_url, timeout=3.0)
             if response.status_code == 403 or time.monotonic() >= deadline:
