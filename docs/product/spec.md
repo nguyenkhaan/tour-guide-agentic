@@ -75,6 +75,8 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Preview corpus UC-03 | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |
 | Smoke thuyết minh UC-03 | [Lệnh kiểm retrieval, generation và citation](../design/rag.md#câu-trả-lời) |
 | Kiểm truy xuất UC-03 | [Lệnh truy xuất thử từ backend](../design/rag.md#contract-một-đoạn-truy-xuất) |
+| Eval một case | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
+| Eval toàn bộ / theo UC / liệt kê suite | `apps/backend/.venv/bin/python scripts/run_eval.py --all` · `--uc <UC>` · `--list` ([hướng dẫn](../quality/eval-harness-guide.md)) |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
 | Lint mobile | `cd apps/mobile && bun run lint` (sửa: `bun run lint:fix`) |
 | Type check mobile | `cd apps/mobile && bun run typecheck` |

@@ -452,8 +452,8 @@ class TripProfileDtoTests(unittest.TestCase):
 
     def test_trip_request_fixtures_and_gold_constraints_are_isolated_and_valid(self) -> None:
         repo_root = Path(__file__).resolve().parents[3]
-        fixtures_path = repo_root / "evals" / "fixtures" / "trip_requests.json"
-        gold_path = repo_root / "evals" / "gold" / "trip_requests.json"
+        fixtures_path = repo_root / "evals" / "legacy" / "fixtures" / "trip_requests.json"
+        gold_path = repo_root / "evals" / "legacy" / "gold" / "trip_requests.json"
 
         fixtures_doc = json.loads(fixtures_path.read_text(encoding="utf-8"))
         gold_doc = json.loads(gold_path.read_text(encoding="utf-8"))

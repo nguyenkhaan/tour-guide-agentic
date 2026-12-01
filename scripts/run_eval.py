@@ -204,8 +204,8 @@ def read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-COMPANION_FIXTURES = REPOSITORY_ROOT / "evals" / "fixtures" / "companion-cases.json"
-COMPANION_GOLD = REPOSITORY_ROOT / "evals" / "gold" / "companion-cases.json"
+COMPANION_FIXTURES = REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "companion-cases.json"
+COMPANION_GOLD = REPOSITORY_ROOT / "evals" / "legacy" / "gold" / "companion-cases.json"
 
 
 def get_case(case_id: str) -> dict[str, Any]:
@@ -219,7 +219,7 @@ def get_case(case_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown case_id: {case_id}")
     if case_id.startswith("uc01-"):
         fixture_document = read_json(
-            REPOSITORY_ROOT / "evals" / "fixtures" / "uc01-trip-requests.json"
+            REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "uc01-trip-requests.json"
         )
         for case in fixture_document["cases"]:
             required = {"case_id", "destination_id", "input", "synthetic"}
@@ -229,7 +229,7 @@ def get_case(case_id: str) -> dict[str, Any]:
                 return {**case, "version": fixture_document["version"]}
         raise ValueError(f"Unknown case_id: {case_id}")
 
-    fixture_document = read_json(REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json")
+    fixture_document = read_json(REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "cases.json")
     for case in fixture_document["cases"]:
         required = {"case_id", "destination_id", "input", "expected", "version", "synthetic"}
         if not required.issubset(case):
@@ -246,12 +246,14 @@ def get_gold_record(case_id: str) -> dict[str, Any]:
             raise ValueError(f"Unknown gold case_id: {case_id}")
         return gold_document[case_id]
     if case_id.startswith("uc01-"):
-        gold_document = read_json(REPOSITORY_ROOT / "evals" / "gold" / "uc01-trip-requests.json")
+        gold_document = read_json(
+            REPOSITORY_ROOT / "evals" / "legacy" / "gold" / "uc01-trip-requests.json"
+        )
         if case_id not in gold_document:
             raise ValueError(f"Unknown gold case_id: {case_id}")
         return gold_document[case_id]
 
-    gold_document = read_json(REPOSITORY_ROOT / "evals" / "gold" / "cases.json")
+    gold_document = read_json(REPOSITORY_ROOT / "evals" / "legacy" / "gold" / "cases.json")
     if case_id not in gold_document:
         raise ValueError(f"Unknown gold case_id: {case_id}")
     return gold_document[case_id]
@@ -614,10 +616,81 @@ def run(case_id: str) -> dict[str, Any]:
     }
 
 
+def _run_suites(args: argparse.Namespace) -> int:
+    """Suite mode: --all / --uc / --suite / --list. See docs/quality/eval-harness-guide.md."""
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from datetime import UTC, datetime
+
+    from eval_harness.registry import load_suites, read_json, select_suites
+    from eval_harness.runner import (
+        build_report,
+        compare_with_baseline,
+        default_output_path,
+        format_summary,
+        run_suite,
+        write_report,
+    )
+
+    try:
+        specs = select_suites(load_suites(), args.suite, args.uc)
+    except ValueError as error:
+        print(f"invalid_eval_selection: {error}", file=sys.stderr)
+        return 2
+    if args.list:
+        for spec in specs:
+            print(
+                f"{spec.suite_id:<22}{spec.uc:<10}{spec.status:<9}modes={','.join(spec.modes):<14}"
+                f"fixture={spec.fixture.relative_to(REPOSITORY_ROOT)}"
+            )
+        return 0
+
+    started_at = datetime.now(UTC)
+    suites = [run_suite(spec, args.mode) for spec in specs]
+    report = build_report(suites, args.mode, started_at, args.label)
+    if args.baseline:
+        report["baseline"] = str(args.baseline)
+        report["baseline_comparison"] = compare_with_baseline(report, read_json(args.baseline))
+    output = None if args.no_write else (args.output or default_output_path(args.mode, started_at))
+    if output is not None:
+        write_report(report, output)
+    print(format_summary(report, output))
+    failed = report["summary"]["suites_failed"]
+    if args.strict:
+        failed += report["summary"]["suites_not_ready"]
+    return 1 if failed else 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run one synthetic QA eval case")
-    parser.add_argument("--case-id", required=True)
+    parser = argparse.ArgumentParser(description="Run synthetic eval cases or whole eval suites")
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--case-id", help="Run exactly one case and print its full JSON result")
+    selection.add_argument(
+        "--all", action="store_true", help="Run every suite in evals/suites.json"
+    )
+    selection.add_argument(
+        "--uc", action="append", help="Run suites of one UC, e.g. UC-01 (repeatable)"
+    )
+    selection.add_argument("--suite", action="append", help="Run one suite_id (repeatable)")
+    selection.add_argument("--list", action="store_true", help="List registered suites and exit")
+    parser.add_argument("--mode", choices=["offline", "live"], default="offline")
+    parser.add_argument(
+        "--output", type=Path, help="Result file (default evals/results/<time>-<mode>.json)"
+    )
+    parser.add_argument(
+        "--no-write", action="store_true", help="Print the summary without writing a file"
+    )
+    parser.add_argument(
+        "--baseline", type=Path, help="Earlier result file to compare metrics against"
+    )
+    parser.add_argument("--label", help="Free-text label stored in the result file")
+    parser.add_argument(
+        "--strict", action="store_true", help="Also fail when a selected suite is not ready"
+    )
     args = parser.parse_args()
+    if args.case_id is None:
+        return _run_suites(args)
     try:
         result = run(args.case_id)
         print(json.dumps(result, ensure_ascii=False))

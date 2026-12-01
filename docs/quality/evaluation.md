@@ -54,7 +54,9 @@ Case skill giả mạo có thể thêm nếu kịp. Với mỗi case lưu `case_
 
 ## Runner và regression
 
-Runner hiện có `scripts/run_eval.py --case-id` chạy fixture weather/restriction, UC-01 và Companion; kết quả chứa run_id dùng chung với graph, trace export cấu trúc, completeness, assertion failures và exit code. UC-01 dùng model boundary theo kịch bản qua generator/parser/instrumentation production; không phải đo chất lượng model thật. Bỏ required event hoặc metadata bắt buộc của model/tool làm case fail kể cả output khớp gold. Gold chỉ được runner đọc sau execution.
+Mọi bộ eval được đăng ký trong `evals/suites.json` (UC, fixture, gold, adapter, chế độ `offline`/`live`, số case tối thiểu và ngưỡng). `scripts/run_eval.py --all` (hoặc `--uc`, `--suite`) chạy các suite, chấm theo ngưỡng và ghi một file kết quả trong `evals/results/`; `--baseline` so sánh với lần chạy trước cho regression. Suite chưa có adapter được báo `not_ready`, không tính là đạt. Cách thêm suite: [hướng dẫn khung eval](eval-harness-guide.md).
+
+Chế độ một case `scripts/run_eval.py --case-id` chạy các fixture cũ trong `evals/legacy/` (weather/restriction, UC-01 và Companion); bộ này sẽ được làm lại và chỉ dùng để tham khảo; kết quả chứa run_id dùng chung với graph, trace export cấu trúc, completeness, assertion failures và exit code. UC-01 dùng model boundary theo kịch bản qua generator/parser/instrumentation production; không phải đo chất lượng model thật. Bỏ required event hoặc metadata bắt buộc của model/tool làm case fail kể cả output khớp gold. Gold chỉ được runner đọc sau execution.
 
 Case lỗi chủ đích chỉ pass khi gold ghi rõ đúng `execution_error`, mọi assertion khớp và trace đủ bằng chứng lỗi; lỗi không được dự kiến hoặc trace lỗi bị xóa vẫn fail. Không đổi gold để chấp nhận một failure bất ngờ.
 

@@ -30,7 +30,7 @@
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - **100% output** vượt qua kiểm tra Pydantic schema `TripProfileResponse`; số lần thử sửa lỗi schema tối đa không quá **2 lần**.
-- Trích xuất đúng ràng buộc cứng (`hard_constraints`, ngày, ngân sách, số khách) đạt **≥90%** trên bộ **≥15 yêu cầu chuyến đi** chuẩn (`evals/fixtures/uc01-trip-requests.json`).
+- Trích xuất đúng ràng buộc cứng (`hard_constraints`, ngày, ngân sách, số khách) đạt **≥90%** trên bộ **≥15 yêu cầu chuyến đi** chuẩn (bộ cũ để tham khảo: `evals/legacy/fixtures/uc01-trip-requests.json`; bộ mới thuộc suite `uc01-intake` trong `evals/suites.json`).
 - **100% ca mâu thuẫn** (sai lệch số ngày, vượt 6 khách) được chuyển sang `ask_user` để hỏi lại; mỗi lượt hỏi tối đa **3 câu**.
 - **100% điểm đến ngoài phạm vi** đi vào nhánh `unsupported` (`destination_id = null`) và được ghi vết quyết định rõ ràng trong `trace_events`.
 

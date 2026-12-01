@@ -21,9 +21,11 @@ class TripRequestFixtureTests(unittest.TestCase):
     def test_versioned_trip_requests_have_separate_gold_for_each_case(self) -> None:
         evals = REPOSITORY_ROOT / "evals"
         fixture = json.loads(
-            (evals / "fixtures/uc01-trip-requests.json").read_text(encoding="utf-8")
+            (evals / "legacy/fixtures/uc01-trip-requests.json").read_text(encoding="utf-8")
         )
-        gold = json.loads((evals / "gold/uc01-trip-requests.json").read_text(encoding="utf-8"))
+        gold = json.loads(
+            (evals / "legacy/gold/uc01-trip-requests.json").read_text(encoding="utf-8")
+        )
         cases = fixture["cases"]
         case_ids = {case["case_id"] for case in cases}
 
@@ -496,10 +498,12 @@ class EvalRunnerContractTests(unittest.TestCase):
 
     def test_all_public_fixture_records_are_explicitly_synthetic(self) -> None:
         fixture_document = json.loads(
-            (REPOSITORY_ROOT / "evals" / "fixtures" / "cases.json").read_text(encoding="utf-8")
+            (REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "cases.json").read_text(
+                encoding="utf-8"
+            )
         )
         destination_document = json.loads(
-            (REPOSITORY_ROOT / "evals" / "fixtures" / "destinations.json").read_text(
+            (REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "destinations.json").read_text(
                 encoding="utf-8"
             )
         )

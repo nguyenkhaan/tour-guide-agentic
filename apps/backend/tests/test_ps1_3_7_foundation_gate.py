@@ -187,12 +187,12 @@ class FoundationGateAC2LangGraphUC01Tests(unittest.IsolatedAsyncioTestCase):
         self.extractions = getattr(mod, "UC01_FIXTURE_EXTRACTIONS")
 
         self.fixtures = json.loads(
-            (REPOSITORY_ROOT / "evals" / "fixtures" / "uc01-trip-requests.json").read_text(
-                encoding="utf-8"
-            )
+            (
+                REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "uc01-trip-requests.json"
+            ).read_text(encoding="utf-8")
         )["cases"]
         self.gold = json.loads(
-            (REPOSITORY_ROOT / "evals" / "gold" / "uc01-trip-requests.json").read_text(
+            (REPOSITORY_ROOT / "evals" / "legacy" / "gold" / "uc01-trip-requests.json").read_text(
                 encoding="utf-8"
             )
         )
@@ -448,7 +448,9 @@ class FoundationGateAC5PrivacyRedactionTests(unittest.TestCase):
         self.assertNotIn("secret_key", dumped)
 
     def test_eval_fixtures_contain_only_synthetic_data(self) -> None:
-        fixtures_path = REPOSITORY_ROOT / "evals" / "fixtures" / "uc01-trip-requests.json"
+        fixtures_path = (
+            REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "uc01-trip-requests.json"
+        )
         doc = json.loads(fixtures_path.read_text(encoding="utf-8"))
         for case in doc["cases"]:
             self.assertTrue(case.get("synthetic") is True)

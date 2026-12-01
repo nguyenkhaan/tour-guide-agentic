@@ -75,6 +75,7 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 - [Kế hoạch đánh giá](quality/evaluation.md) — fixture, metric, baseline/regression và cổng theo địa điểm.
 - [Trace, audit và khả năng giải thích](quality/observability.md) — event, redaction, correlation ID và trace viewer.
+- [Hướng dẫn khung eval](quality/eval-harness-guide.md) — `evals/suites.json`, lệnh `run_eval.py --all/--uc/--suite`, file kết quả, regression và cách thêm suite cho từng UC.
 - [Kịch bản test memory CRUD UC-07](quality/uc07-memory-api-test-scenarios.md) — Swagger, consent, scope, owner, OCC, phân trang và expiry.
 - **Bộ Trace JSONL Mẫu Đã Che Dữ liệu Nhạy cảm:**
   - [Trace Harness Tổng hợp P1](traces/PS1.1.7-harness-synthetic.jsonl)
