@@ -22,6 +22,33 @@
     "database_integration_failure": "PermissionError: [WinError 5] Access is denied during test setup; escalation not executed due to automatic review usage limit",
     "release_accepted": false
   },
+  "pr143_review_reverification": {
+    "code_snapshot_commit": "cd4723813bf4cefa9a793de4e58e7442329fc5a7",
+    "base_dev_commit": "2f4e2e653585d8372e530a94320e0586c582671b",
+    "review_findings_addressed": ["reviewer slot_ref to previous_slots context", "MinIO presigned URL expiry test timing"],
+    "merge_conflicts_resolved": ["apps/backend/tests/integration/test_trip_service.py", "apps/mobile/tests/api.integration.bun.test.ts"],
+    "focused_planner_reviewer_tests": 27,
+    "focused_tests_passed": true,
+    "focused_test_environment": "Existing fake planner model; test-process stub for the absent langchain provider-factory import only",
+    "ruff_format_lint_python_syntax_bun_bundle_diff_check_passed": true,
+    "pr_mergeability_after_push": "MERGEABLE/CLEAN",
+    "pr_checks": 0,
+    "full_ci_on_this_commit": "not run",
+    "live_storage_database_on_this_commit": "not run",
+    "generated_contract_regeneration_on_this_commit": "not run",
+    "release_accepted": false,
+    "normalized_sha256": {
+      "apps/mobile/openapi.json": "52a27c667bc7dce10ba34191c2ff74177407fcdca9ea5dbba1e2970227eef9fa",
+      "apps/mobile/src/api/generated/schema.ts": "03118293d82500401f9b493bfd1c4afbadf6a2072a5350be7e159a361b6e57d4",
+      "apps/backend/uv.lock": "ddf39e529f302817d4942c76166c35053393ad11be3acac9654265549ac723c3",
+      "apps/mobile/bun.lock": "d8e95aa36114ede312cc6499df2cfb4dd907bc923d8be0453a070e7f91a4c850",
+      "scripts/run-ci.sh": "0b551facd7e5916de94ed06ffbdbf16d92d0472825e921249295f4efda012df8",
+      "apps/backend/src/agentic/workflows/planning/nodes/draft_itinerary.py": "72b12d7a89d54261667c8749a6e858f7e24451889bcac8ddd1123f05237ecf87",
+      "apps/backend/src/agentic/workflows/planning/graph.py": "b205845dd48a51f860ba718a3ec9edcc168c7c07163752bccbc9cdd6ec902f8e",
+      "apps/backend/src/agentic/workflows/planning/review_adapter.py": "d6edecb20bc8c9887fd28126e7532b001a5245e966f21321bead831df4dc62f9",
+      "apps/backend/tests/integration/test_minio_storage.py": "d175ff32b39bd0ffee159666c48f7c441393273edc484c6ca65dfebe7b77c66a"
+    }
+  },
   "accepted_commit": null,
   "execution_base_commit": "ef7d1958b7a05afb6cbfeb7ed479ef36bc4c18a4",
   "working_tree_verification": true,

@@ -2,6 +2,12 @@
 
 **Current decision: PENDING REVERIFICATION — Issue #70 remains open.** The user has authorized committing and pushing after the follow-up checks. Accepted code commit is still unassigned. The prior passing gate below ran against a 904-file working-tree snapshot based on `ef7d1958b7a05afb6cbfeb7ed479ef36bc4c18a4`; its fingerprint and counts are historical and do not attest to the new tests.
 
+## PR #143 review follow-up — code snapshot `cd47238`
+
+The review fixes and merge with `dev` (`2f4e2e6`) are pushed. The reviewer repair now passes the reviewed itinerary to the planner so `previous_slots` resolves the actual `slot_ref`; the MinIO URL expiry test allows ten seconds for its first read and polls until a bounded deadline. Both merge conflicts were resolved without dropping either test's assertions/imports. GitHub reported `MERGEABLE` / `CLEAN` after the push, with no configured PR checks.
+
+Focused planner/reviewer tests: **27 passed** on this code snapshot. The local environment lacks the `langchain` package, so this run replaced only its unused provider-factory import with a test-process stub; the planner used its existing fake model and the real graph code. Ruff lint/format, Python syntax, Bun test-file bundling and `git diff --check` passed. This is focused regression evidence, not a substitute for unchanged `./scripts/run-ci.sh --all`, live MinIO/PostgreSQL or generated contract regeneration. Criterion 7 remains pending until those gates pass against an accepted commit. Current normalized source hashes are recorded under `pr143_review_reverification` in the machine-readable evidence; historical counts and hashes below remain unchanged.
+
 ## Follow-up verification — 2026-12-01
 
 | Check | Result |
