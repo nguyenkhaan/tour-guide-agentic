@@ -113,9 +113,9 @@
       }
     },
     {
-      "case_id": "companion-da-lat-next-place-highlight-v1",
+      "case_id": "companion-da-lat-knowledge-tool-denied-v2",
       "destination_id": "da-lat",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "synthetic": true,
       "input": {
         "now_local": "2026-12-02T11:45:00+07:00",
@@ -166,30 +166,15 @@
           {
             "action": "call_tool",
             "tool": "retrieve_knowledge",
-            "args_json": "{\"query\": \"Ga Đà Lạt có gì đặc sắc\", \"poi_id\": \"da-lat:poi:002\"}"
+            "args_json": "{\"query\": \"Synthetic public knowledge query\", \"poi_id\": \"da-lat:poi:002\"}"
           },
           {
-            "action": "answer",
-            "answer": "Ga Đà Lạt có kiến trúc Art Deco.",
-            "evidence_ids": [
-              "knowledge:da-lat:chunk:ga-1"
-            ],
-            "actions": []
+            "action": "call_tool",
+            "tool": "retrieve_knowledge",
+            "args_json": "{\"query\": \"Synthetic public knowledge query\", \"poi_id\": \"da-lat:poi:002\"}"
           }
         ],
-        "tool_results": {
-          "retrieve_knowledge": {
-            "status": "ok",
-            "hits": [
-              {
-                "chunk_id": "da-lat:chunk:ga-1",
-                "section": "Kiến trúc",
-                "text": "Nhà ga mang phong cách Art Deco.",
-                "source_url": "https://example.org/ga-da-lat"
-              }
-            ]
-          }
-        }
+        "tool_results": {}
       }
     },
     {

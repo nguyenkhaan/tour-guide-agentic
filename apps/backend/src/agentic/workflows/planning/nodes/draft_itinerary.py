@@ -231,6 +231,7 @@ def create_draft_itinerary_node(runtime: AgentRuntime):
                     HumanMessage(content=build_planner_input(state)),
                 ],
                 node=NODE_NAME,
+                round_number=round_number,
             )
         except ToolError as error:
             if error.code != "invalid_data":

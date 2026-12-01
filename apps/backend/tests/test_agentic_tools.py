@@ -129,23 +129,27 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                     {item.poi_id for item in hotels_result.items},
                     {f"{destination_id}:poi:{i:03d}" for i in range(26, 41)},
                 )
-                catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
                 for hotel in hotels_result.items:
                     self.assertTrue(hotel.check_in_time)
                     self.assertTrue(hotel.check_out_time)
                     self.assertTrue(hotel.reception_hours)
+                    catalog_hotel = next(
+                        poi
+                        for poi in registry.list_pois(destination_id)
+                        if poi["poi_id"] == hotel.poi_id
+                    )
                     self.assertEqual(
                         hotel.price_status,
-                        catalog[hotel.poi_id]["price_status"]
-                        if catalog[hotel.poi_id].get("ticket_price_vnd") is not None
+                        "verified"
+                        if catalog_hotel["ticket_price_vnd"] is not None
+                        and catalog_hotel["price_status"] == "verified"
                         else "unverified",
                     )
                     self.assertEqual(
-                        hotel.opening_hours_status,
-                        catalog[hotel.poi_id]["opening_hours_status"]
-                        if catalog[hotel.poi_id].get("opening_hours")
-                        else "unverified",
+                        hotel.opening_hours_status, catalog_hotel["opening_hours_status"]
                     )
+                    if hotel.opening_hours_status == "verified":
+                        self.assertEqual(hotel.opening_hours, catalog_hotel["opening_hours"])
 
                 context = AuthenticatedRunContext(
                     user_id="user-1",
@@ -159,7 +163,12 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(hotel_detail.check_out_time)
                 self.assertTrue(hotel_detail.reception_hours)
                 self.assertEqual(
-                    hotel_detail.price_status, catalog[hotel_detail.poi_id]["price_status"]
+                    hotel_detail.price_status,
+                    next(
+                        hotel.price_status
+                        for hotel in hotels_result.items
+                        if hotel.poi_id == hotel_detail.poi_id
+                    ),
                 )
 
                 non_hotel_detail = await get_poi_tool.ainvoke(

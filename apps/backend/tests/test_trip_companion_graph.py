@@ -340,7 +340,12 @@ class TripCompanionGraphReviewFixTests(unittest.IsolatedAsyncioTestCase):
 
         tool_events = [e for e in runtime.trace.events if e["event_type"] == "tool_call"]
         self.assertEqual(len(tool_events), 1)
-        self.assertEqual(tool_events[0]["metadata"]["tool"], "get_poi")
+        metadata = tool_events[0]["metadata"]
+        self.assertEqual(metadata["tool_name"], "get_poi")
+        self.assertEqual(metadata["permission"], "read")
+        self.assertEqual(metadata["arguments_redacted"], {"poi_id": "da-lat:poi:002"})
+        self.assertEqual(metadata["result_summary"]["status"], "success")
+        self.assertEqual(metadata["round"], 1)
         self.assertEqual(tool_events[0]["status"], "success")
 
     async def test_cross_navigation_action_is_rejected(self) -> None:

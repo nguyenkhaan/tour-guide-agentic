@@ -231,7 +231,7 @@ class PoiImagesMigrationLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertIn("0009_trip_scoped_agent_sessions", db_state.applied)
 
         # Idempotent re-run applies nothing
-        self.assertEqual(await runner.upgrade(), [])
+        self.assertEqual(await runner.upgrade(target_version="0009_trip_scoped_agent_sessions"), [])
 
         # Downgrade the migrations in reverse order.
         rolled_back = await runner.downgrade(steps=len(expected))

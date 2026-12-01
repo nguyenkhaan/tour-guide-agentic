@@ -20,6 +20,7 @@ class TravelTimeWithoutKeyTests(unittest.IsolatedAsyncioTestCase):
             DestinationRegistry(),
             ProviderHttpClient(),
             key_provider=lambda: None,
+            google_key_provider=lambda: None,
             clock=lambda: datetime(2099, 1, 1, tzinfo=UTC),
         )
 

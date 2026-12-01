@@ -1,5 +1,9 @@
 """Bounded validate → review → revise → review coordination."""
 
+from asyncio import CancelledError
+from collections.abc import Awaitable, Callable
+from inspect import isawaitable
+from time import perf_counter
 from typing import Any, NotRequired, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -7,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.state.review import itinerary_slot_refs
+from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.contract import ReviewerError
 from src.agentic.workflows.review.graph import (
     ReviewAgent,
@@ -64,17 +69,20 @@ class PlanningReviewAgent:
         planner: PlannerRevision,
         reviewer: ReviewAgent,
         validator: ItineraryValidator | None = None,
+        *,
+        runtime: AgentRuntime | None = None,
     ) -> None:
         self._planner, self._reviewer, self._validator = (
             planner,
             reviewer,
             validator or ItineraryValidator(),
         )
+        self._runtime = runtime
         graph = StateGraph(_State)
-        graph.add_node("validate", self._validate)
-        graph.add_node("review", self._review)
-        graph.add_node("revise", self._revise)
-        graph.add_node("finish", self._finish)
+        graph.add_node("validate", self._instrument("validate", self._validate))
+        graph.add_node("review", self._instrument("review", self._review))
+        graph.add_node("revise", self._instrument("revise", self._revise))
+        graph.add_node("finish", self._instrument("finish", self._finish))
         graph.add_edge(START, "validate")
         graph.add_conditional_edges(
             "validate", self._after_validate, {"review": "review", "finish": "finish"}
@@ -85,6 +93,47 @@ class PlanningReviewAgent:
         graph.add_edge("revise", "validate")
         graph.add_edge("finish", END)
         self._graph = graph.compile()
+
+    def _instrument(
+        self,
+        name: str,
+        node: Callable[[_State], dict[str, object] | Awaitable[dict[str, object]]],
+    ) -> Any:
+        async def invoke(state: _State) -> dict[str, object]:
+            started = perf_counter()
+            metadata: dict[str, object] = {"operation": name, "round": state["review_round"]}
+            try:
+                pending = node(state)
+                update = await pending if isawaitable(pending) else pending
+            except (Exception, CancelledError) as exc:
+                if self._runtime is not None:
+                    await self._runtime.trace.record(
+                        node=name,
+                        event_type="validator_run" if name == "validate" else "workflow_step",
+                        started=started,
+                        status="error",
+                        metadata={
+                            **metadata,
+                            "code": exc.code if isinstance(exc, ToolError) else "unavailable",
+                        },
+                    )
+                raise
+            if self._runtime is not None:
+                metadata["round"] = update.get("review_round", state["review_round"])
+                validation = update.get("validation")
+                invalid = isinstance(validation, ValidationResult) and not validation.is_valid
+                if invalid:
+                    metadata["code"] = "invalid_data"
+                await self._runtime.trace.record(
+                    node=name,
+                    event_type="validator_run" if name == "validate" else "workflow_step",
+                    started=started,
+                    status="error" if invalid else "success",
+                    metadata=metadata,
+                )
+            return update
+
+        return invoke
 
     async def coordinate(self, draft: PlanningDraft) -> PlanningReviewResult:
         return (await self._graph.ainvoke({"current": draft, "review_round": 1, "results": ()}))[
@@ -187,4 +236,4 @@ class PlanningReviewAgent:
 def create_planning_review_agent(
     runtime: AgentRuntime, planner: PlannerRevision
 ) -> PlanningReviewAgent:
-    return PlanningReviewAgent(planner, create_review_agent(runtime))
+    return PlanningReviewAgent(planner, create_review_agent(runtime), runtime=runtime)

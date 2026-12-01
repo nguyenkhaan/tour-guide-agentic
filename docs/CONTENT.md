@@ -107,6 +107,8 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 - [Báo cáo PS1.1.8 — QA Fault Injection & Eval](reports/PS1.1.8-qa-data-fault-injection-eval.md)
 - [Báo cáo PS1.2.5 — Seed & Test Data](reports/PS1.2.5-seed-and-test-data.md)
 - [Báo cáo PS2.3.1 — State & Checkpoint Hardening](reports/PS2.3.1-state-checkpoint.md)
+- [Báo cáo PS3.1.6 — Trace/API/PostgreSQL/Playwright và ma trận AC](reports/PS3.1.6-acceptance.md)
+- [Bằng chứng workflow PS3.1.6](reports/PS3.1.6-workflow-evidence.md)
 
 ---
 

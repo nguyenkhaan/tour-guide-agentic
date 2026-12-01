@@ -7,6 +7,7 @@ from typing import Any, cast
 from pydantic import BaseModel, ValidationError
 
 from src.agentic.model.contract import Output
+from src.agentic.model.pricing import estimate_cost
 from src.agentic.tools.shared.contract import ToolError
 
 
@@ -85,8 +86,8 @@ def provider_metadata(result: dict[str, Any] | BaseModel, provider: str) -> dict
     raw = result.get("raw") if isinstance(result, dict) else None
     metadata = getattr(raw, "response_metadata", None)
     if not isinstance(metadata, Mapping):
-        return {}
-    fields: dict[str, object] = {}
+        return {"cost_status": "unavailable"}
+    fields: dict[str, object] = {"cost_status": "unavailable"}
     for target, value, limit in (
         ("resolved_model", metadata.get("model_name") or metadata.get("model"), 255),
         ("model_revision", metadata.get("system_fingerprint"), 128),
@@ -103,6 +104,16 @@ def provider_metadata(result: dict[str, Any] | BaseModel, provider: str) -> dict
         and cost >= 0
     ):
         fields["api_cost_usd"] = cost
+        fields["cost_status"] = "provider"
+    elif cost is None:
+        resolved_model = fields.get("resolved_model")
+        fields.update(
+            estimate_cost(
+                provider,
+                resolved_model if isinstance(resolved_model, str) else None,
+                usage_metadata(result),
+            )
+        )
     return fields
 
 
