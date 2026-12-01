@@ -92,7 +92,7 @@ function stepStatusLabel(status: ItineraryRunStepStatus["status"]): string {
 
 export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }: Props) {
   const { draft, updateDraft } = useTripDraft();
-  const { tripApi, readTripOnlyMemory, invalidateTripOnlyMemory, clearTripOnlyMemory } = useAuth();
+  const { tripApi, readTripOnlyMemory, invalidateTripOnlyMemory, acknowledgeTripOnlyRenewal } = useAuth();
   const mode = route?.params?.mode ?? "create";
   const isReplan = mode === "replan";
   const paramTripId = route?.params?.tripId;
@@ -144,21 +144,21 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     [clearPollTimer, pollIntervalMs]
   );
 
-  const generate = useCallback(async (withoutTripOnly = false) => {
+  const generate = useCallback(async (acknowledgedRenewal = false) => {
     if (!activeTripId) return;
     setError(null);
     setElapsed(0);
     setRunStatus(null);
     cancelled.current = false;
     const getRunStatus = tripApi.getItineraryRunStatus;
-    const resumeRunId = getRunStatus && !withoutTripOnly ? activeRunId.current : null;
+    const resumeRunId = getRunStatus && !acknowledgedRenewal ? activeRunId.current : null;
     clearPollTimer();
     const selection = readTripOnlyMemory(activeTripId);
-    if (!resumeRunId && selection.needsRenewal && !withoutTripOnly) {
+    if (!resumeRunId && selection.needsRenewal && !acknowledgedRenewal) {
       setError(tripOnlyUnavailable);
       return;
     }
-    const constraintIds = !resumeRunId && !withoutTripOnly ? selection.ids : [];
+    const constraintIds = !resumeRunId ? selection.ids : [];
     const tripOnlyArgs = constraintIds.length ? [constraintIds] as const : [] as const;
     const replanBody = replanRequest && (constraintIds.length
       ? { ...replanRequest, session_constraint_ids: constraintIds }
@@ -335,6 +335,10 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   }, [runStatus]);
 
   const currentRound = Math.max(1, Math.min(MAX_VALIDATION_ROUNDS, runStatus?.round ?? 1));
+  const hasActiveTripNotes = activeTripId ? readTripOnlyMemory(activeTripId).ids.length > 0 : false;
+  const continueLabel = isReplan
+    ? "Bỏ lưu ý hết hiệu lực"
+    : hasActiveTripNotes ? "Tiếp tục với lưu ý còn hiệu lực" : "Tiếp tục không dùng lưu ý tạm";
 
   return (
     <AppScreen scroll={false}>
@@ -343,11 +347,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         {error ? (
           error.tripOnlyUnavailable ? (
             <RetryState
-              actionLabel={isReplan ? "Bỏ lưu ý tạm" : "Tiếp tục không dùng lưu ý tạm"}
+              actionLabel={continueLabel}
               message={error.message}
               onRetry={() => {
                 if (!activeTripId) return;
-                clearTripOnlyMemory(activeTripId);
+                acknowledgeTripOnlyRenewal(activeTripId);
                 if (isReplan) navigation.goBack();
                 else void generate(true);
               }}

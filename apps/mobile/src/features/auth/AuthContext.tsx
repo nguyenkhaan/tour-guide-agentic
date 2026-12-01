@@ -17,6 +17,7 @@ export type AuthStatus = "anonymous" | "authenticated";
 export type AuthIdentity = Pick<AuthTokens, "email" | "display_name" | "role" | "status" | "expires_at">;
 
 type TripOnlyReceipt = Pick<TripOnlyMemory, "constraint_id" | "expires_at">;
+type TripOnlyState = { receipts: TripOnlyReceipt[]; needsRenewal: boolean };
 type TripOnlySelection = { ids: string[]; needsRenewal: boolean };
 
 type AuthContextValue = {
@@ -33,7 +34,7 @@ type AuthContextValue = {
   rememberTripOnlyMemory(receipt: TripOnlyMemory): boolean;
   readTripOnlyMemory(tripId: string): TripOnlySelection;
   invalidateTripOnlyMemory(tripId: string): void;
-  clearTripOnlyMemory(tripId: string): void;
+  acknowledgeTripOnlyRenewal(tripId: string): void;
   bookingApi: BookingApi;
 };
 
@@ -52,7 +53,7 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
   const [sessionVersion, setSessionVersion] = useState(0);
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
   // A null entry keeps the warning for a trip after its access token changes.
-  const [tripOnlyMemory, setTripOnlyMemory] = useState<Map<string, TripOnlyReceipt[] | null>>(() => new Map());
+  const [tripOnlyMemory, setTripOnlyMemory] = useState<Map<string, TripOnlyState>>(() => new Map());
   const authApi = useMemo(() => api ?? createTourGuideApi(), [api]);
 
   const clearTokens = useCallback(() => {
@@ -84,7 +85,7 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
       .then((response) => {
         if (sessionRef.current !== version) return false;
         if (response.access_token !== accessTokenRef.current) {
-          setTripOnlyMemory((current) => new Map(Array.from(current.keys(), (tripId) => [tripId, null])));
+          setTripOnlyMemory((current) => new Map(Array.from(current.keys(), (tripId) => [tripId, { receipts: [], needsRenewal: true }])));
         }
         accessTokenRef.current = response.access_token;
         setIdentity((current) => current && { ...current, expires_at: response.expires_at });
@@ -130,24 +131,36 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     identity,
     ...clients,
     rememberTripOnlyMemory: (receipt) => {
-      if (sessionRef.current !== sessionVersion || accessTokenRef.current !== accessToken || !(Date.parse(receipt.expires_at) > Date.now())) return false;
+      const now = Date.now();
+      if (sessionRef.current !== sessionVersion || accessTokenRef.current !== accessToken || !(Date.parse(receipt.expires_at) > now)) return false;
       setTripOnlyMemory((current) => {
-        const active = (current.get(receipt.trip_id) ?? []).filter((item) =>
-          item.constraint_id !== receipt.constraint_id && Date.parse(item.expires_at) > Date.now());
-        return new Map(current).set(receipt.trip_id, [...active, { constraint_id: receipt.constraint_id, expires_at: receipt.expires_at }]);
+        const previous = current.get(receipt.trip_id);
+        const receipts = previous?.receipts ?? [];
+        const active = receipts.filter((item) => Date.parse(item.expires_at) > now);
+        return new Map(current).set(receipt.trip_id, {
+          receipts: [...active.filter((item) => item.constraint_id !== receipt.constraint_id), { constraint_id: receipt.constraint_id, expires_at: receipt.expires_at }],
+          needsRenewal: Boolean(previous?.needsRenewal) || active.length < receipts.length
+        });
       });
       return true;
     },
     readTripOnlyMemory: (tripId) => {
-      const receipts = tripOnlyMemory.get(tripId);
-      const active = receipts?.filter((item) => Date.parse(item.expires_at) > Date.now()) ?? [];
-      return { ids: active.map((item) => item.constraint_id), needsRenewal: receipts === null || active.length < (receipts?.length ?? 0) };
+      const state = tripOnlyMemory.get(tripId);
+      if (!state) return { ids: [], needsRenewal: false };
+      const now = Date.now();
+      const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
+      return { ids: active.map((item) => item.constraint_id), needsRenewal: state.needsRenewal || active.length < state.receipts.length };
     },
     invalidateTripOnlyMemory: (tripId) => setTripOnlyMemory((current) =>
-      current.get(tripId) ? new Map(current).set(tripId, null) : current),
-    clearTripOnlyMemory: (tripId) => setTripOnlyMemory((current) => {
+      current.has(tripId) ? new Map(current).set(tripId, { receipts: [], needsRenewal: true }) : current),
+    acknowledgeTripOnlyRenewal: (tripId) => setTripOnlyMemory((current) => {
+      const state = current.get(tripId);
+      if (!state) return current;
+      const now = Date.now();
+      const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
       const next = new Map(current);
-      next.delete(tripId);
+      if (active.length) next.set(tripId, { receipts: active, needsRenewal: false });
+      else next.delete(tripId);
       return next;
     }),
     register: (body) => authenticate(() => authApi.register(body)),

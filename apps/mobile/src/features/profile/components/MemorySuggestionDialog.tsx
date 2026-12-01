@@ -32,7 +32,7 @@ export function useMemorySuggestion() {
     }
     const remaining = result.status === "proposed" ? result.proposals.filter(isCurrent) : [];
     const notice = result.status === "needs_clarification"
-      ? "Sở thích chưa đủ rõ để đề xuất lưu. Bạn có thể nêu lại cụ thể hơn."
+      ? result.message
       : result.status === "unavailable"
         ? "Chưa thể đưa ra đề xuất lưu sở thích lúc này."
         : remaining.length ? undefined : expiredMessage;

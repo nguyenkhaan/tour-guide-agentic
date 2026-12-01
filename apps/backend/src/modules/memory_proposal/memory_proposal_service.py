@@ -65,9 +65,54 @@ _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
 _TRIP_QUALIFIER = (
-    r"(?:(?:khi|luc) (?:(?:toi|minh) )?(?:di|den|o|du lich(?: o| tai)?)"
-    r"|(?:cho|trong) chuyen (?:di|den)|when visiting)"
+    r"(?:(?:khi|luc) (?:(?:toi|minh) )?(?:(?:di )?du lich(?: o| tai| den)?|di|den|o)"
+    r"|(?:cho|trong) chuyen (?:di|den)|when (?:visiting|(?:i|we) visit|in|travell?ing to))"
 )
+_DESTINATION_CUE = re.compile(rf"\b(?:{_TRIP_QUALIFIER}|o|tai|in)\s+(?=\S)")
+_PREFERENCE_SUBJECT = re.compile(rf"^{_SUBJECT}\s+")
+_PREFERENCE_VERB = re.compile(
+    r"^(?:(?:khong )?thich|prefer|like|love|dislike|(?:bi )?di ung|am allergic to|"
+    r"an chay|am vegetarian|eat vegetarian|can loi di khong co bac thang|need step-free access|"
+    r"da ghe|da den|visited)\b"
+)
+_PACE_INTENT = re.compile(r"\b(?:thich|muon|thuong|prefer|like|want)\b")
+_NON_DESTINATION = re.compile(
+    r"^(?:(?:cung|voi|with|by)\s|(?:(?:the )?(?:early |late )?"
+    r"(?:mornings?|afternoons?|evenings?|spring|summer|autumn|fall|winter)"
+    r"|(?:buoi )?(?:sang|trua|chieu|toi|dem)|(?:the )?weekends?|(?:cuoi |giua )?tuan"
+    r"|(?:every|all|any|this) (?:trip|destination)s?|moi (?:chuyen di|diem den)"
+    r"|advance|general|particular|(?:the )?same way|nha|nay|du lich)\b"
+    r"(?=\s*(?:$|[,)]|\b(?:at|in|o|tai|and|or|va|hoac|khi|when|before|after|truoc|sau)\b)))"
+)
+_PACE_PHRASES = {
+    "relaxed": (
+        "di cham",
+        "lich trinh nhe nhang",
+        "nhip di nhe nhang",
+        "relaxed pace",
+        "slow pace",
+    ),
+    "moderate": ("nhip do vua phai", "nhip di vua phai", "moderate pace"),
+    "packed": ("lich trinh day dac", "packed pace", "di nhieu diem"),
+}
+
+
+class _UnsupportedMemoryDestination(HTTPException):
+    def __init__(self) -> None:
+        super().__init__(422, "Please specify a supported destination for the preference")
+
+
+def _has_preference_intent(plain: str) -> bool:
+    if _REMEMBER.match(plain):
+        return True
+    subject = _PREFERENCE_SUBJECT.match(plain)
+    if subject is None:
+        return False
+    predicate = plain[subject.end() :]
+    return bool(_PREFERENCE_VERB.match(predicate)) or (
+        bool(_PACE_INTENT.search(predicate))
+        and any(phrase in predicate for phrases in _PACE_PHRASES.values() for phrase in phrases)
+    )
 
 
 @lru_cache(maxsize=1)
@@ -86,9 +131,27 @@ def _scoped_statement(source: str) -> tuple[str, str | None]:
     qualifier, names = _destination_qualifier()
     plain = _plain(statement)
     matches = list(qualifier.finditer(plain))
+    for cue in _DESTINATION_CUE.finditer(plain):
+        if any(match.start() <= cue.start() < match.end() for match in matches):
+            continue
+        before = plain[: cue.start()].rstrip(" ,")
+        after = plain[cue.end() :]
+        _, separator, following = after.partition(",")
+        if not (
+            _has_preference_intent(before)
+            or (separator and _has_preference_intent(following.lstrip()))
+        ):
+            continue
+        # In accentless Vietnamese, "tai" can be a food noun, e.g. "an tai heo".
+        if (
+            cue.group().strip() == "tai"
+            and re.search(r"\b(?:an|mon)$", before)
+            and not re.search(r"\btại\s", statement, re.IGNORECASE)
+        ):
+            continue
+        if not _NON_DESTINATION.match(after):
+            raise _UnsupportedMemoryDestination()
     if not matches:
-        if re.search(rf"\b{_TRIP_QUALIFIER}\s+\S", plain):
-            raise HTTPException(422, "Please specify a supported destination for the preference")
         return statement, None
     match = matches[0]
     suffix = plain[match.end() :]
@@ -126,7 +189,7 @@ def extract_memory_contents(
             raise HTTPException(422, "Preference destination differs from the selected destination")
         statement = _REMEMBER.sub("", scoped_text)
         plain = _plain(statement)
-        subject = re.match(r"^(?:toi|minh|gia dinh toi|gia dinh minh|i|we)\s+", plain)
+        subject = _PREFERENCE_SUBJECT.match(plain)
         kind: MemoryKind
         value: dict[str, object]
         scope, destination = body.scope, destination_id if body.scope == "destination" else None
@@ -135,17 +198,7 @@ def extract_memory_contents(
         allergy, food = _ALLERGY.match(statement), _FOOD.match(statement)
         pace_matches = {
             pace
-            for pace, phrases in {
-                "relaxed": (
-                    "di cham",
-                    "lich trinh nhe nhang",
-                    "nhip di nhe nhang",
-                    "relaxed pace",
-                    "slow pace",
-                ),
-                "moderate": ("nhip do vua phai", "nhip di vua phai", "moderate pace"),
-                "packed": ("lich trinh day dac", "packed pace", "di nhieu diem"),
-            }.items()
+            for pace, phrases in _PACE_PHRASES.items()
             if any(phrase in plain for phrase in phrases)
         }
         if subject and pace_matches:
@@ -156,7 +209,7 @@ def extract_memory_contents(
                 or "cham soc" in plain
             ):
                 return ()
-            if not re.search(r"\b(?:thich|muon|thuong|prefer|like|want)\b", plain):
+            if not _PACE_INTENT.search(plain):
                 continue
             kind, value = "pace", {"preferred_pace": next(iter(pace_matches))}
         elif allergy:
@@ -248,6 +301,7 @@ class PreparedMemoryInput:
     redacted: bool = False
     only_preferences: bool = False
     pace_hint: TripPace | None = None
+    unsupported_destination: bool = False
 
 
 def prepare_memory_input(
@@ -267,6 +321,7 @@ def prepare_memory_input(
     redacted = False
     health_redacted = False
     forced_private_redaction = False
+    unsupported_destination = False
     task_text = False
     paces: set[TripPace] = set()
     for part in parts:
@@ -277,6 +332,9 @@ def prepare_memory_input(
                 contents = extract_memory_contents(
                     CreateMemoryProposalRequest(statement=part), destination_id
                 )
+            except _UnsupportedMemoryDestination:
+                unsupported_destination = True
+                continue
             except (HTTPException, ValidationError):
                 clarification = True
         mobility = bool(
@@ -335,19 +393,21 @@ def prepare_memory_input(
             safe.append(filtered)
             redacted = redacted or filtered != part
     # Preserve ordinary input verbatim (including punctuation) for existing intake/RAG.
+    redacted = redacted or unsupported_destination
     if not redacted:
         safe_text = redact(statement) if redact else statement
-    elif redact and not health_redacted and not forced_private_redaction:
+    elif redact and not (health_redacted or forced_private_redaction or unsupported_destination):
         safe_text = redact(statement)
     else:
         safe_text = "\n".join(safe)
     return PreparedMemoryInput(
         safe_text,
         tuple(candidates[:5]),
-        clarification or len(candidates) > 5,
+        clarification or unsupported_destination or len(candidates) > 5,
         redacted,
         not task_text,
         next(iter(paces)) if len(paces) == 1 else None,
+        unsupported_destination,
     )
 
 
@@ -361,6 +421,7 @@ def combine_memory_inputs(*inputs: PreparedMemoryInput) -> PreparedMemoryInput:
         any(item.redacted for item in inputs),
         first.only_preferences,
         first.pace_hint,
+        any(item.unsupported_destination for item in inputs),
     )
 
 
@@ -634,6 +695,12 @@ class MemoryProposalService:
         trip_id: UUID | None = None,
     ) -> MemoryProposalResultResponse | None:
         """Optional response-only proposal. Never roll back a successful caller write."""
+        if prepared.unsupported_destination:
+            supported = ", ".join(city.name_vi for city in DestinationRegistry().catalog())
+            return MemoryProposalResultResponse(
+                status="needs_clarification",
+                message=f"Điểm đến trong sở thích chưa được hỗ trợ. Ứng dụng hỗ trợ {supported}. Chưa có sở thích nào được lưu từ nội dung này.",
+            )
         if not prepared.candidates:
             if prepared.needs_clarification:
                 return MemoryProposalResultResponse(

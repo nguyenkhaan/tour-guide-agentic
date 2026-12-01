@@ -28,6 +28,18 @@ afterEach(() => {
   onDone.mockClear();
 });
 
+it("explains why the destination is unsupported without offering to save or apply it", () => {
+  const fetchSpy = jest.spyOn(global, "fetch");
+  const message = "Điểm đến trong sở thích chưa được hỗ trợ. Ứng dụng hỗ trợ Đà Lạt, Nha Trang.";
+  const dialog = open({ status: "needs_clarification", proposals: [], message });
+  expect(dialog.getByText(message)).toBeTruthy();
+  expect(dialog.queryByRole("button", { name: "Lưu sở thích" })).toBeNull();
+  expect(dialog.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
+  fireEvent.press(dialog.getByRole("button", { name: "Tiếp tục" }));
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(fetchSpy).not.toHaveBeenCalled();
+});
+
 it("previews the original statement, scope and retention and saves one proposal at a time", async () => {
   const first = memoryProposal({ scope: "destination", destination_id: "da-lat" });
   const second = memoryProposal({ proposal_id: "second", source: "Tôi thích ăn mì" });

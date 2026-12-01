@@ -70,6 +70,21 @@ class PrepareMemoryInputTests(unittest.TestCase):
         self.assertEqual(prepared.safe_text, english)
         self.assertFalse(prepared.redacted)
 
+    def test_unsupported_destination_is_removed_from_intake_but_keeps_the_other_request(self):
+        instruction = "I prefer slow pace in Hue"
+        task = "Gợi ý điểm tham quan ở Đà Lạt"
+        prepared = prepare_memory_input(f"{instruction}. {task}", "da-lat")
+        self.assertEqual(prepared.safe_text, task)
+        self.assertFalse(prepared.only_preferences)
+        self.assertTrue(prepared.needs_clarification)
+        self.assertEqual(prepared.candidates, ())
+        self.assertIsNone(prepared.pace_hint)
+
+        ordinary_question = "What can I do when visiting Hue?"
+        prepared = prepare_memory_input(ordinary_question, "da-lat")
+        self.assertEqual(prepared.safe_text, ordinary_question)
+        self.assertFalse(prepared.needs_clarification)
+
     def test_unrecognized_health_requires_clarification_without_provider_input(self):
         for disclosure in ("Tôi có bệnh tim", "Tôi mắc vảy nến", "Tôi vảy nến"):
             with self.subTest(disclosure=disclosure):
@@ -140,6 +155,33 @@ class MemoryFlowServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.memory_suggestion.status, "needs_clarification")
         self.assertEqual(proposals.suggest_for_input.call_args.kwargs["trip_id"], result.trip_id)
         self.assertNotIn(HEALTH, str(db.added[0].state_json))
+
+    async def test_intake_reports_unsupported_destination_without_applying_the_pace(self):
+        db = RecordingSession()
+        suggestions = MemoryProposalService.__new__(MemoryProposalService)
+        suggestions.propose = AsyncMock()
+        service = TripProfileService(db, user=user(), memory_proposals=suggestions)
+        statement = "I prefer slow pace when visiting Hue"
+        with (
+            patch.object(service, "_direct_profile_events", return_value=[]),
+            patch.object(
+                service, "_intake", side_effect=AssertionError("no scoped preference in intake")
+            ),
+        ):
+            result = await service.create(
+                CreateTripProfileRequest(
+                    destination_id="da-lat",
+                    request_text=statement,
+                    profile_input=wizard_input().model_copy(update={"pace": None}),
+                ),
+                user().user_id,
+            )
+        suggestions.propose.assert_not_awaited()
+        self.assertIsNone(result.profile.pace)
+        self.assertEqual(result.memory_suggestion.status, "needs_clarification")
+        self.assertEqual(result.memory_suggestion.proposals, ())
+        self.assertIn("Điểm đến trong sở thích chưa được hỗ trợ", result.memory_suggestion.message)
+        self.assertNotIn(statement, str(db.added[0].state_json))
 
     async def test_trip_chat_pure_health_skips_model_and_stores_only_placeholder(self):
         db = _TripAssistantDb()

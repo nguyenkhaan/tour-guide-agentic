@@ -52,6 +52,9 @@ function renderWithTripOnly(api: TripApi, params?: RootStackParamList["PlanGener
         rememberTripOnlyMemory({ constraint_id: "temp-this", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
         rememberTripOnlyMemory({ constraint_id: "temp-other", trip_id: "other-trip", destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
       }} />
+      <AppButton label="Thêm lưu ý tạm mới" onPress={() => {
+        rememberTripOnlyMemory({ constraint_id: "temp-new", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(Date.now() + 60_000).toISOString(), storage: "session_only" });
+      }} />
       <AppButton label="Mở lập lịch" onPress={() => setPlanning(true)} />
     </>;
   }
@@ -75,17 +78,21 @@ describe("PlanGeneratingScreen", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("asks before continuing when the temporary receipt expired since selection", async () => {
+  it.each([
+    [false, "Tiếp tục không dùng lưu ý tạm"],
+    [true, "Tiếp tục với lưu ý còn hiệu lực"]
+  ])("asks before continuing after expiry with a new receipt present: %s", async (hasNewReceipt, actionLabel) => {
     const create = jest.fn().mockResolvedValue(itinerary);
     const { navigation, expiry } = renderWithTripOnly(tripApi(create));
     const now = jest.spyOn(Date, "now").mockReturnValue(expiry + 1);
     try {
+      if (hasNewReceipt) fireEvent.press(screen.getByRole("button", { name: "Thêm lưu ý tạm mới" }));
       fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
       await screen.findByText("Lưu ý tạm không còn khả dụng");
       expect(create).not.toHaveBeenCalled();
-      fireEvent.press(screen.getByRole("button", { name: "Tiếp tục không dùng lưu ý tạm" }));
+      fireEvent.press(screen.getByRole("button", { name: actionLabel }));
       await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
-      expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal));
+      expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal), ...(hasNewReceipt ? [["temp-new"]] : []));
     } finally {
       now.mockRestore();
     }

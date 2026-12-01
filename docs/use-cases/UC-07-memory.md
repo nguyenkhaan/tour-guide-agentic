@@ -34,6 +34,8 @@
 
 Đã có CRUD, proposal/get/decline/confirm/trip-only, memory context cho planner và tool đọc/ghi với quyền xác nhận server-side. Intake create/update và message thường/trip assistant trả `memory_suggestion` để người dùng chọn; không suy từ câu trả lời model và không tự lưu. Câu sức khỏe được tách cục bộ, không gửi provider hoặc lưu trong message/trip/trace trước consent; proposal giữ RAM tối đa 15 phút theo owner/access JWT. Contract ở [UC-07 trong contracts](../design/contracts.md#uc-07--contract-memory-ps314). Mobile đã nối lưu, bỏ qua và **Chỉ dùng cho chuyến này** trong intake và hội thoại. Lựa chọn dùng tạm giữ mã theo đúng chuyến và phiên đăng nhập. Khi mã hết hạn hoặc hồ sơ thay đổi, UI yêu cầu người dùng chọn lại hoặc xác nhận tiếp tục bỏ lưu ý tạm. Eval toàn UC thuộc PS3.1.5-05.
 
+Khi một mã dùng riêng cho chuyến hết hạn hoặc access JWT thay đổi, thêm lưu ý tạm mới vẫn giữ yêu cầu xác nhận cho chuyến đó. Khi người dùng xác nhận bỏ phần hết hiệu lực, các mã còn dùng được vẫn áp dụng. Sở thích gắn với điểm đến ngoài danh mục cần được làm rõ. API tạo đề xuất trả `422`, còn hội thoại và lập hồ sơ trả `needs_clarification` với thông báo và không áp dụng sở thích đó.
+
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - Áp dụng đúng **≥80% sở thích liên quan** còn hạn khi lập kế hoạch cho chuyến đi thứ hai của cùng người dùng.
