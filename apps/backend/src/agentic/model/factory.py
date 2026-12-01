@@ -52,7 +52,12 @@ def with_transient_retry(
                 failure = error
             # Observer failures must never trigger another provider request.
             if observer is not None:
-                await observer(attempt, started, result, failure)
+                try:
+                    await observer(attempt, started, result, failure)
+                except BaseException:
+                    if isinstance(failure, asyncio.CancelledError):
+                        raise failure
+                    raise
             if failure is None:
                 return result
             if (

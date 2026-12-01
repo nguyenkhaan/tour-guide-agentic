@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from src.agentic.trace.events import TraceErrorCode, TraceEventType, TraceStatus
-from src.agentic.trace.payload_filter import safe_trace_rule
+from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.models.trace_events import TraceEventModel
 from src.shared.destination_dto import DestinationId
 from src.shared.itinerary_dto import ItineraryDTO, SlotRole, ValidationResult
@@ -103,9 +103,13 @@ _TRACE_FIELD_ADAPTERS = {
 
 
 def project_trace_summary_event(row: TraceEventModel) -> TraceSummaryEvent:
+    try:
+        run_id = str(UUID(row.run_id))
+    except (TypeError, ValueError):
+        run_id = "unknown"
     public: dict[str, Any] = {
         "event_id": row.event_id,
-        "run_id": row.run_id,
+        "run_id": run_id,
         "trip_id": row.trip_id,
         "timestamp": row.created_at,
         "node": "unknown",
@@ -118,6 +122,10 @@ def project_trace_summary_event(row: TraceEventModel) -> TraceSummaryEvent:
             continue
         if key == "rule":
             value = safe_trace_rule(value)
+        if key == "node":
+            value = value if isinstance(value, str) and value in PUBLIC_TRACE_NODES else "unknown"
+        if key == "tool_name":
+            value = value if isinstance(value, str) and value in TOOL_PERMISSIONS else None
         try:
             public[key] = _TRACE_FIELD_ADAPTERS[key].validate_python(value)
         except ValidationError:

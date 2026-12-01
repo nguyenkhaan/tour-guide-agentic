@@ -202,6 +202,23 @@ class TracePayloadTests(unittest.TestCase):
         )
         self.assertEqual(payload.model_dump()["result_summary"], {"status": "success"})
 
+    def test_search_poi_validates_catalog_once_per_destination(self) -> None:
+        from unittest.mock import patch
+
+        from src.agentic.trace.payload_filter import read_pois
+
+        with patch("src.agentic.trace.payload_filter.read_pois", wraps=read_pois) as catalog:
+            payload = build_trace_payload(
+                status="success",
+                duration_ms=1,
+                metadata={
+                    "tool_name": "search_poi",
+                    "result_summary": {"status": "success", "poi_ids": ["da-lat:poi:002"] * 30},
+                },
+            )
+        self.assertEqual(catalog.call_count, 1)
+        self.assertEqual(payload.result_summary["item_count"], 30)
+
     def test_filter_keeps_allowlisted_metadata_and_drops_sensitive_input(self) -> None:
         payload = build_trace_payload(
             status="success",

@@ -15,6 +15,20 @@ function show(api: Partial<TripApi>, tripId?: string) {
   </AuthProvider>);
 }
 
+it("shows the timeline when optional cost requests fail and does not refetch cost on pagination", async () => {
+  const listTripTraces = jest.fn()
+    .mockResolvedValueOnce({ items: [event], next_cursor: "cursor" })
+    .mockResolvedValueOnce({ items: [{ ...event, event_id: "event-2" }], next_cursor: null });
+  const getTrip = jest.fn().mockRejectedValue(new Error("synthetic summary failure"));
+  const getTraceSummary = jest.fn();
+  show({ listTripTraces, getTrip, getTraceSummary }, "trip-1");
+  expect(await screen.findByText("Hoàn tất")).toBeTruthy();
+  fireEvent.press(screen.getByText("Tải thêm tiến trình"));
+  await waitFor(() => expect(listTripTraces).toHaveBeenCalledTimes(2));
+  expect(getTrip).toHaveBeenCalledTimes(1);
+  expect(getTraceSummary).not.toHaveBeenCalled();
+});
+
 it("loads a trip's real trace and paginates without displaying raw ids", async () => {
   const listTripTraces = jest.fn().mockResolvedValueOnce({ items: [event], next_cursor: "cursor" }).mockResolvedValueOnce({ items: [{ ...event, event_id: "event-2", run_id: "run-2", node: null, status: "unavailable" }], next_cursor: null });
   show({ listTripTraces }, "trip-1");

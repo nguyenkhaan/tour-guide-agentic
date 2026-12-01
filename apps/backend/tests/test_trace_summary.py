@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from src.app import app
 from src.modules.trip.trip_dependency import get_trip_service
-from src.modules.trip.trip_dto import TraceSummaryItem
+from src.modules.trip.trip_dto import TraceSummaryItem, project_trace_summary_event
 from src.modules.trip.trip_service import MAX_TRACE_EVENTS, TripService
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 
@@ -40,6 +40,15 @@ class TraceSummaryTests(unittest.IsolatedAsyncioTestCase):
         legacy = TraceSummaryItem.from_event(event)
         self.assertIsNone(legacy.run_id)
         self.assertIsNone(legacy.summary)
+
+    def test_legacy_summary_labels_share_paginated_redaction(self):
+        event = self.event(tool_name="private_marker", rule="private_marker")
+        event.node = "private_marker"
+        event.run_id = "private_marker"
+        summary = project_trace_summary_event(event).model_dump_json()
+        self.assertNotIn("private_marker", summary)
+        self.assertIn('"node":"unknown"', summary)
+        self.assertIn('"run_id":"unknown"', summary)
 
     def setUp(self):
         self.trip_id = uuid4()
@@ -90,6 +99,18 @@ class TraceSummaryTests(unittest.IsolatedAsyncioTestCase):
         sql = str(self.db.scalars.call_args.args[0])
         for field in ("user_id", "destination_id", "expires_at"):
             self.assertIn(field, sql)
+
+    async def test_legacy_run_id_is_redacted_in_summary_header(self):
+        row = self.event(tool_name="private_marker")
+        row.run_id = "private_marker"
+        result = MagicMock()
+        result.all.return_value = [row]
+        self.db.scalars = AsyncMock(return_value=result)
+        summary = await self.service.get_trace_summary(
+            "user-a", destination_id="da-lat", run_id="private_marker"
+        )
+        self.assertNotIn("private_marker", summary.model_dump_json())
+        self.assertEqual(summary.run_id, "unknown")
 
     async def test_requires_an_identifier(self):
         with self.assertRaises(HTTPException) as raised:

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from hashlib import sha256
 
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.tools.shared.poi_catalog import require_poi
+from src.agentic.tools.shared.poi_catalog import read_pois
 from src.agentic.trace.events import TracePayload, TraceStatus
 from src.services.destination_registry import DestinationRegistry
 
@@ -66,17 +66,28 @@ def _safe_reference(value: str) -> str:
     return "ref:" + sha256(value.encode("utf-8")).hexdigest()[:24]
 
 
-def _public_poi_id(value: object) -> bool:
+def _public_poi_id(
+    value: object, registry: DestinationRegistry, cache: dict[str, set[str]]
+) -> bool:
     if not isinstance(value, str) or len(value) > 128 or ":poi:" not in value:
         return False
     try:
-        require_poi(DestinationRegistry(), value.split(":", 1)[0], value)
+        destination = value.split(":", 1)[0]
+        if destination not in cache:
+            cache[destination] = {item.poi_id for item in read_pois(registry, destination)}
+        return value in cache[destination]
     except (ToolError, ValueError, OSError):
         return False
-    return True
 
 
-def _tool_summary(name: object, value: object, *, result: bool) -> dict[str, object]:
+def _tool_summary(
+    name: object,
+    value: object,
+    *,
+    result: bool,
+    registry: DestinationRegistry,
+    cache: dict[str, set[str]],
+) -> dict[str, object]:
     safe: dict[str, object] = {}
     if not isinstance(value, Mapping):
         return safe
@@ -90,14 +101,14 @@ def _tool_summary(name: object, value: object, *, result: bool) -> dict[str, obj
         if value.get("mode") in ("walking", "driving"):
             safe["mode"] = value["mode"]
     for key in keys:
-        if _public_poi_id(value.get(key)):
+        if _public_poi_id(value.get(key), registry, cache):
             safe[key] = value[key]
     if name == "search_poi":
         if not result and type(value.get("limit")) is int and 1 <= value["limit"] <= 30:
             safe["limit"] = value["limit"]
         ids = value.get("poi_ids")
         if result and isinstance(ids, (tuple, list)) and len(ids) <= 30:
-            public_ids = [poi_id for poi_id in ids if _public_poi_id(poi_id)]
+            public_ids = [poi_id for poi_id in ids if _public_poi_id(poi_id, registry, cache)]
             if len(public_ids) == len(ids):
                 safe["poi_ids"] = public_ids
                 safe["item_count"] = len(public_ids)
@@ -126,10 +137,18 @@ def build_trace_payload(
             safe_metadata[key] = tuple(
                 _safe_reference(value) for value in references if isinstance(value, str)
             )
+    poi_cache: dict[str, set[str]] = {}
+    registry: DestinationRegistry | None = None
     for key in ("arguments_redacted", "result_summary"):
         if key in safe_metadata:
+            if registry is None:
+                registry = DestinationRegistry()
             safe_metadata[key] = _tool_summary(
-                safe_metadata.get("tool_name"), safe_metadata[key], result=key == "result_summary"
+                safe_metadata.get("tool_name"),
+                safe_metadata[key],
+                result=key == "result_summary",
+                registry=registry,
+                cache=poi_cache,
             )
 
     return TracePayload.model_validate(

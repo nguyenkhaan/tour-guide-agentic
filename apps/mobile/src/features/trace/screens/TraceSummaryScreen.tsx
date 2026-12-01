@@ -43,18 +43,28 @@ function TraceTimeline({ api, tripId }: { api: TripApi; tripId: string }) {
 
   useEffect(() => {
     let active = true;
+    const loadCost = async () => {
+      if (!api.getTraceSummary || !api.getTrip) return;
+      try {
+        const trip = await api.getTrip(tripId);
+        if (!trip.destination_id) return;
+        const data = await api.getTraceSummary({ trip_id: tripId, destination_id: trip.destination_id });
+        if (active) setSummary(data);
+      } catch {
+        // Cost is optional; a failed summary request must not hide the timeline.
+      }
+    };
+    void loadCost();
+    return () => { active = false; };
+  }, [api, tripId]);
+
+  useEffect(() => {
+    let active = true;
     const load = async () => {
       setStatus("loading");
       try {
         if (!api.listTripTraces) throw new Error("unavailable");
         const page = await api.listTripTraces(tripId, { limit: 30, cursor: request.cursor });
-        if (api.getTraceSummary && api.getTrip) {
-          const trip = await api.getTrip(tripId);
-          if (trip.destination_id) {
-            const data = await api.getTraceSummary({ trip_id: tripId, destination_id: trip.destination_id });
-            if (active) setSummary(data);
-          }
-        }
         if (!active) return;
         setItems((previous) => request.cursor ? [...previous, ...page.items] : page.items);
         setNext(page.next_cursor ?? null);

@@ -147,6 +147,23 @@ class ModelErrorMappingTests(unittest.TestCase):
 
 
 class TransientRetryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancellation_survives_failing_trace_observer(self) -> None:
+        from src.agentic.model.factory import model_attempt_observer
+
+        async def cancelled(value: Any) -> Any:
+            raise asyncio.CancelledError()
+
+        async def broken_observer(*args: Any) -> None:
+            raise RuntimeError("synthetic trace sink failure")
+
+        token = model_attempt_observer.set(broken_observer)
+        try:
+            runnable = with_transient_retry(RunnableLambda(cancelled), max_retries=1)
+            with self.assertRaises(asyncio.CancelledError):
+                await runnable.ainvoke("input")
+        finally:
+            model_attempt_observer.reset(token)
+
     async def _run(self, errors: list[Exception], max_retries: int) -> tuple[int, Any]:
         calls = 0
 

@@ -58,3 +58,4 @@ Summary API trả tối đa 500 event gần nhất, sắp lại theo thời gian
 
 Eval xác nhận mọi case có `run_id` và `destination_id`, các tool lỗi có mã lỗi, mọi confirm/cancel có event approval, các vòng lặp không vượt giới hạn, không có dữ liệu chéo địa điểm và không có tọa độ chính xác trong file xuất. Nếu trace thiếu bước thiết yếu, case không được xem là có đủ bằng chứng dù UI trông đúng.
 
+Với trace cũ, cả API summary và API phân trang chỉ hiển thị node/tool trong allowlist và run_id đúng UUID; nhãn khác được che thành unknown/null. Timeline phân trang vẫn hiển thị khi request tổng chi phí phụ thất bại. duration_ms của event bao gồm bước lọc payload trước khi ghi.

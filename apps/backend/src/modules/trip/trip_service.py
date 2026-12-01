@@ -900,10 +900,16 @@ class TripService:
         model_events = [item for item in items if item.event_type == "model_call"]
         known_costs = [item.api_cost_usd for item in model_events if item.api_cost_usd is not None]
         complete = bool(model_events) and len(known_costs) == len(model_events) and not truncated
+        public_run_id = None
+        if run_id is not None:
+            try:
+                public_run_id = str(uuid.UUID(run_id))
+            except ValueError:
+                public_run_id = "unknown"
         return TraceSummaryResponse(
             destination_id=destination_id,
             trip_id=trip_id,
-            run_id=run_id,
+            run_id=public_run_id,
             items=items,
             truncated=truncated,
             total_api_cost_usd=sum(known_costs) if complete else None,
