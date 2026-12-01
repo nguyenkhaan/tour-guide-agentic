@@ -101,6 +101,12 @@ class MemoryProposalApiTests(unittest.TestCase):
         self.assertEqual(proposal["source"], "Tôi thích lịch trình nhẹ nhàng")
         self.assertEqual(self.db.saved, [])
         self.assertEqual(self.client.get("/api/memory", headers=self.headers).json()["items"], [])
+        path = f"/api/memory/proposals/{proposal['proposal_id']}"
+        retrieved = self.client.get(path, headers=self.headers)
+        self.assertEqual(retrieved.status_code, 200, retrieved.text)
+        self.assertEqual(retrieved.json(), proposal)
+        self.assertEqual(self.db.saved, [])
+        self.assertEqual(self.client.get(path).status_code, 401)
         confirmed = self.confirm(proposal["proposal_id"])
         self.assertEqual(confirmed.status_code, 201, confirmed.text)
         row = confirmed.json()

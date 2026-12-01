@@ -175,7 +175,7 @@ Schema thực thi cho cảnh báo đã được duyệt: `area_kind=active_restr
 
 ### D-12 — kiểm tra candidate PS3.2.3
 
-`./scripts/run-ci.sh --all` hiện kiểm Bun 1.3.14 (D-16), generated artifacts khớp HEAD, chạy database integration qua runner bắt buộc và Playwright controlled HTTP/PostgreSQL. Skip/expected failure/empty suite hoặc failed attempt chặn gate. Lượt live narration được tách khỏi controlled suite bằng tên test; live provider quality/eval không được suy ra từ controlled PASS. Thay đổi này không đổi ngưỡng nghiệm thu. Evidence và giới hạn chạy thực tế ở `../reports/PS3.2.3-release-candidate.md`; chưa chứng nhận full CI trên candidate sạch.
+`./scripts/run-ci.sh --all` hiện kiểm Bun 1.3.14 (D-16), generated artifacts khớp HEAD, chạy database integration qua runner bắt buộc và Playwright controlled HTTP/PostgreSQL. Database suite gồm ca planning dùng model thật: môi trường chạy cần bật opt-in hiện có `RUN_LIVE_LLM_TESTS=1` và có cấu hình `AGENT_*`, MinIO cùng schema test sẵn sàng. Skip/expected failure/empty suite hoặc failed attempt chặn gate. Lượt live narration được tách khỏi controlled suite bằng tên test; live provider quality/eval không được suy ra từ controlled PASS. Thay đổi này không đổi ngưỡng nghiệm thu. Evidence và giới hạn chạy thực tế ở `../reports/PS3.2.3-release-candidate.md`; chỉ chứng nhận candidate có kết quả chạy và fingerprint tương ứng.
 
 ## D-13 — compaction có thể triển khai lại
 

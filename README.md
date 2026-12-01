@@ -128,7 +128,7 @@ bun run start
 ./scripts/run-ci.sh --all
 ```
 
-`--all` yêu cầu Bun 1.3.14 và hai generated artifacts khớp HEAD; chạy thêm Playwright với provider được kiểm soát. Integration hoặc E2E bị skip, expected failure hay không chạy test sẽ chặn gate. Live provider eval và kiểm tra build thiết bị vẫn cần evidence riêng; xem `docs/reports/PS3.2.3-release-candidate.md`.
+`--all` yêu cầu Bun 1.3.14 và hai generated artifacts khớp HEAD; chạy thêm Playwright với provider được kiểm soát. Database suite có ca planning dùng model thật: bật `RUN_LIVE_LLM_TESTS=1` trong môi trường chạy, với cấu hình `AGENT_*` hiện có. MinIO và schema `integration_test` phải sẵn sàng. Integration hoặc E2E bị skip, expected failure hay không chạy test sẽ chặn gate. Live provider eval và kiểm tra build thiết bị vẫn cần evidence riêng; xem `docs/reports/PS3.2.3-release-candidate.md`.
 
 ### Kích hoạt Git Pre-push Hook
 ```bash
@@ -262,7 +262,7 @@ apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-timeo
 │   └── ps1.2.5-seed.yaml     # Dữ liệu hạt giống đối chiếu nguồn cho demo
 ├── docs/
 │   ├── CONTENT.md            # Mục lục và lộ trình đọc tài liệu
-│   ├── DATABASE.txt          # Lược đồ tổng thể 18 bảng của toàn bộ ứng dụng
+│   ├── DATABASE.txt          # Lược đồ 20 bảng (18 baseline + hai phần mở rộng)
 │   ├── requirement.md        # Đề bài môn học gốc (chỉ đọc)
 │   ├── product/              # Ý tưởng, quyết định kỹ thuật (D-01..D-19), đặc tả và phân công
 │   ├── design/               # Thiết kế kiến trúc, CSDL, contracts, giao diện, RAG và an toàn

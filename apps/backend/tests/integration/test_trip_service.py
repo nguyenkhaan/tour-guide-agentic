@@ -93,7 +93,8 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         fetched = await self.service_call("get_trip", self.user_a, draft.trip_id)
         self.assertEqual(fetched.state_json, {"profile": {"route": "plan"}})
-        listed = await self.service_call("list_trips", self.user_a, limit=10)
+        listed, cursor = await self.service_call("list_trips", self.user_a, limit=10)
+        self.assertIsNone(cursor)
         self.assertEqual([trip.trip_id for trip in listed], [draft.trip_id])
 
         approval = await self.service_call(
@@ -107,7 +108,15 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         )
         await self.insert_trace(draft.trip_id, self.user_a, "run-crud")
 
-        await self.service_call("delete_trip", self.user_a, draft.trip_id)
+        path = f"/api/trips/{draft.trip_id}"
+        async with self.client() as client:
+            for headers, expected in (({}, 401), (self.bearer(self.user_b), 404)):
+                denied = await client.delete(path, headers=headers)
+                self.assertEqual(denied.status_code, expected, denied.text)
+                self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            deleted = await client.delete(path, headers=self.bearer(self.user_a))
+            self.assertEqual(deleted.status_code, 204, deleted.text)
+            self.assertEqual(deleted.content, b"")
         await self.assert_http_error(404, "get_trip", self.user_a, draft.trip_id)
         rows = (
             await self.execute(
@@ -203,7 +212,7 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         )
         await self.insert_trace(trip.trip_id, self.user_a, "run-iso")
 
-        self.assertEqual(await self.service_call("list_trips", self.user_b, limit=10), [])
+        self.assertEqual(await self.service_call("list_trips", self.user_b, limit=10), ([], None))
         for method, kwargs in (
             ("get_trip", {}),
             ("update_trip_state", {"expected_version": 1, "state_json": {"stolen": True}}),
@@ -252,7 +261,7 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual([item["trip_id"] for item in own.json()["items"]], [str(trip.trip_id)])
         self.assertNotIn("user_id", own.text)
         self.assertNotIn("state_json", own.text)
-        self.assertEqual(other.json(), {"items": []})
+        self.assertEqual(other.json(), {"items": [], "next_cursor": None})
         self.assertEqual(foreign.status_code, 404)
         self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
         self.assertEqual(anonymous.status_code, 401)
@@ -512,11 +521,34 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             "fk_trip_alerts_trip_owner",
         )
 
-        resolved = await self.service_call(
-            "resolve_alert", self.user_a, trip.trip_id, alert.trip_alert_id, status="resolved"
+        path = f"/api/trips/{trip.trip_id}/alerts"
+        resolve_path = f"{path}/{alert.trip_alert_id}/resolve"
+        async with self.client() as client:
+            for headers, expected in (({}, 401), (self.bearer(self.user_b), 404)):
+                for denied in (
+                    await client.get(path, headers=headers),
+                    await client.post(resolve_path, json={"status": "resolved"}, headers=headers),
+                ):
+                    self.assertEqual(denied.status_code, expected, denied.text)
+                    self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            headers = self.bearer(self.user_a)
+            listed = await client.get(path, headers=headers, params={"status": "open"})
+            self.assertEqual(listed.status_code, 200, listed.text)
+            self.assertEqual(
+                [item["trip_alert_id"] for item in listed.json()["items"]],
+                [str(alert.trip_alert_id)],
+            )
+            resolved = await client.post(resolve_path, json={"status": "resolved"}, headers=headers)
+            self.assertEqual(resolved.status_code, 200, resolved.text)
+            self.assertEqual(resolved.json()["status"], "resolved")
+            self.assertIsNotNone(resolved.json()["resolved_at"])
+            empty = await client.get(path, headers=headers, params={"status": "open"})
+            self.assertEqual(empty.status_code, 200, empty.text)
+            self.assertEqual(empty.json()["items"], [])
+        persisted = await self.service_call(
+            "list_alerts", self.user_a, trip.trip_id, status="resolved"
         )
-        self.assertEqual(resolved.status, "resolved")
-        self.assertIsNotNone(resolved.resolved_at)
+        self.assertEqual([item.trip_alert_id for item in persisted], [alert.trip_alert_id])
         await self.assert_http_error(
             404,
             "resolve_alert",

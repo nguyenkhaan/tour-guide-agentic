@@ -1,6 +1,8 @@
 # PS3.2.3 — Schema coverage
 
-Inventory of all 18 baseline tables in `docs/DATABASE.txt` plus the two later additions. Model files below are relative to `apps/backend/src/models/`; test files are relative to `apps/backend/tests/`. The test column identifies existing coverage and does not assert that every test has passed for this release.
+Inventory of all 18 baseline tables in `docs/DATABASE.txt` plus the two later additions. Model files below are relative to `apps/backend/src/models/`; test files are relative to `apps/backend/tests/`. The test column identifies coverage; executed results belong to the release evidence.
+
+Read-only verification on 2026-12-01 finds **20/20 tables**, no missing/extra columns and no type/nullability mismatch: [current catalog](PS3.2.3-schema-detail-2026-12-01.json). All 15 default text pairs match the individually reviewed equivalent pairs from 2026-11-29. [Migration 0011 evidence](PS3.2.3-shared-0011-2026-12-01.json) confirms the public ledger, reset table, revocation column and RLS. [Permission/retention evidence](PS3.2.3-shared-permissions-retention-2026-12-01.json) confirms no effective Data API table/column privileges on any of the 20 tables, no PUBLIC table grants, the exact 0006 purge body and the active approved daily cron. Media is not purged automatically. These checks changed no shared schema or user rows.
 
 | Table | Phase owner | Migration (creation) | Model file | API or internal purpose | Permission / isolation evidence to run |
 | --- | --- | --- | --- | --- | --- |
@@ -25,6 +27,6 @@ Inventory of all 18 baseline tables in `docs/DATABASE.txt` plus the two later ad
 | poi_images | D-20 extension | 0008 | poi_images.py | `/api/destinations/{destination_id}/pois` (verified public metadata) | test_destination_pois_api.py; test_poi_images_migration.py |
 | password_reset_challenges | D-28 extension | 0011 | password_reset_challenges.py | Internal single-use challenge; `/api/auth/password-reset/*` | test_auth_jwt_flow.py; integration/test_auth_jwt_api.py |
 
-Hardening migrations 0006/0007 and session migrations 0009/0010 extend the baseline tables. Migration 0011 remains subject to team review before public deployment. Isolated integration schema tests must exercise all applicable owner/destination filters, and the public schema must be checked read-only. A table inventory alone cannot satisfy the release gate.
+Hardening migrations 0006/0007 and session migrations 0009/0010 extend the baseline tables. Migration 0011 is now observed in shared public; D-28 still requires team review for deployment actions. Isolated integration tests exercise owner/destination filters and disposable migration lifecycle separately. A table inventory alone cannot satisfy the release gate.
 
-Follow-up 2026-11-29: [detailed public metadata](PS3.2.3-schema-detail.json) records 19/20 ORM tables, the missing 0011 table/column, matching types/nullability for all present columns, and actual PK/FK/unique/check/index/RLS definitions. Fifteen SQL-default text differences were reviewed as equivalent casts or expiry intervals; reasons are recorded in `default_semantic_review`. Constraint/index/role-permission semantics remain separate review work. No public schema changes or user-row reads were performed.
+Historical snapshot 2026-11-29: [public metadata](PS3.2.3-schema-detail.json) recorded 19/20 ORM tables before 0011 appeared. The dated 2026-12-01 snapshots supersede that deployment status; the earlier artifact remains historical evidence.

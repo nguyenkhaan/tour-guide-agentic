@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 import { createMemoryApi } from "../src/api/client/memoryApi";
@@ -11,6 +13,32 @@ let port: number;
 let baseUrl: string;
 let backend: ChildProcess | undefined;
 let backendOutput = "";
+
+test("generated checker ignores line endings but rejects content drift and missing files", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tour-guide-contract-"));
+  const checker = await Bun.file(resolve(import.meta.dir, "../scripts/check-generated.ts")).text();
+  try {
+    await Bun.write(join(directory, "check-generated.ts"), checker);
+    await Bun.write(join(directory, "package.json"), JSON.stringify({ scripts: { "api:generate": "bun generate.ts" } }));
+    for (const [before, after, expected] of [
+      ["synthetic\r\n", "synthetic\n", 0],
+      ["synthetic\n", "synthetic\r\n", 0],
+      ["synthetic\n", "changed\n", 1],
+      [null, "synthetic\n", 1],
+    ] as const) {
+      for (const file of ["openapi.json", "src/api/generated/schema.ts"]) {
+        const path = join(directory, file);
+        if (before === null) await rm(path, { force: true });
+        else await Bun.write(path, before);
+      }
+      await Bun.write(join(directory, "generate.ts"), `await Bun.write("openapi.json", ${JSON.stringify(after)}); await Bun.write("src/api/generated/schema.ts", ${JSON.stringify(after)});`);
+      const child = Bun.spawn([process.execPath, "check-generated.ts"], { cwd: directory, stdout: "ignore", stderr: "ignore" });
+      expect(await child.exited).toBe(expected);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("memory generated client requires authentication on real FastAPI routes", async () => {
   const api = createMemoryApi({ baseUrl });

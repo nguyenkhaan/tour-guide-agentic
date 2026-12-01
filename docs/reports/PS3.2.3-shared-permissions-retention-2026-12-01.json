@@ -1,0 +1,38 @@
+{
+  "checked_at": "2026-11-30T18:05:24.455264+00:00",
+  "read_only": true,
+  "tables_checked": [
+    "agent_sessions",
+    "approval_records",
+    "audit_access_logs",
+    "media_files",
+    "memory_items",
+    "messages",
+    "operator_proposals",
+    "password_reset_challenges",
+    "place_reviews",
+    "poi_images",
+    "review_moderation_logs",
+    "review_reports",
+    "system_configs",
+    "trace_events",
+    "trip_alerts",
+    "trip_states",
+    "trip_summaries",
+    "user_profiles",
+    "user_sessions",
+    "users"
+  ],
+  "effective_data_api_table_privileges": [],
+  "effective_data_api_column_privileges": [],
+  "public_table_privileges": [],
+  "retention_function_matches_0006": true,
+  "approved_cron_job": [
+    {
+      "schedule_matches": true,
+      "command_matches": true,
+      "active": true
+    }
+  ],
+  "no_media_ttl_added": true
+}

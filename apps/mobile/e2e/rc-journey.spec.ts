@@ -76,6 +76,16 @@ test("six UCs stay linked on one user across both cities, pending resume and con
     expect(trip.destination_id).toBe(destination);
     if (destination === "nha-trang") expect(trip.memory_context.applied_memory_count).toBeGreaterThan(0);
 
+    if (destination === "da-lat") {
+      const trace = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/trips/${trip.trip_id}/traces`);
+      await page.getByText("Tiến trình xử lý", { exact: true }).filter({ visible: true }).click();
+      const traceResponse = await trace;
+      expect(traceResponse.status()).toBe(200);
+      expect((await traceResponse.json()).items.length).toBeGreaterThan(0);
+      await expect(page.getByTestId("trace-summary-screen")).toBeVisible();
+      await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+    }
+
     await page.getByTestId("timeline-slot-card").filter({ visible: true }).first().getByTestId(/^slot-card-detail-press-/).click();
     await page.getByTestId("poi-ask-btn").click();
     await narrate(page, "Giới thiệu địa điểm này", "vi");
@@ -123,6 +133,88 @@ test("six UCs stay linked on one user across both cities, pending resume and con
   const state = await (await page.request.get(narrationApi + "/__test__/release-state")).json();
   expect(state.trips.filter((trip: { trip_id: string }) => tripIds.includes(trip.trip_id))).toHaveLength(2);
   expect(state.trips.every((trip: { pending_decision: boolean }) => !trip.pending_decision)).toBe(true);
+
+  await page.getByRole("tab", { name: "Kế hoạch", exact: true }).click();
+  await page.getByRole("button", { name: "Về danh sách kế hoạch", exact: true }).click();
+  for (const tripId of tripIds) await expect(page.getByTestId(`plan-card-${tripId}`)).toBeVisible();
+  await page.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
+  await page.getByText("Đăng xuất", { exact: true }).click();
+  await page.getByTestId("email-input").fill("other@example.test");
+  await page.getByTestId("password-input").fill("synthetic-password-123");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByTestId("home-start-trip")).toBeVisible();
+  await page.getByRole("tab", { name: "Kế hoạch", exact: true }).click();
+  await expect(page.getByTestId("plans-empty-state")).toBeVisible();
+  for (const tripId of tripIds) await expect(page.getByTestId(`plan-card-${tripId}`)).toHaveCount(0);
+  await page.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
+  await page.getByText("Sở thích đã ghi nhớ", { exact: true }).click();
+  await expect(page.getByText("Chưa ghi nhớ sở thích nào", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+  await page.getByText("Tiến trình xử lý (trace)", { exact: true }).click();
+  await expect(page.getByText("Chưa có chuyến đi", { exact: true })).toBeVisible();
+});
+
+test("companion and guide use real HTTP and PostgreSQL with persisted replies, cancel and provider failure", async ({ page, narrationApi }, testInfo) => {
+  test.setTimeout(240_000);
+  const info = await (await page.request.get(narrationApi + "/__test__/release-info")).json();
+  await createTrip(page, "Đà Lạt", info.trip_date);
+  const before = await (await page.request.get(narrationApi + "/__test__/release-state")).json();
+  await page.getByTestId("trip-assistant-entry").filter({ visible: true }).click();
+  const input = page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true });
+  await expect(input).toBeVisible();
+  const terminal = (status: string) => page.waitForResponse(async (response) => {
+    if (response.request().method() !== "GET" || !/\/companion\/runs\/[^/]+$/.test(new URL(response.url()).pathname)) return false;
+    return (await response.json()).status === status;
+  });
+  const completed = terminal("completed");
+  await input.fill("Tiếp theo tôi đi đâu?");
+  await page.getByTestId("companion-send").click();
+  const answer = (await (await completed).json()).assistant_message.content;
+  await expect(page.getByText(answer, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+  const restored = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/companion"));
+  await page.getByTestId("trip-assistant-entry").filter({ visible: true }).click();
+  const history = await (await restored).json();
+  expect(history.session.kind).toBe("trip_companion");
+  expect(history.messages.items.filter((message: { role: string }) => message.role === "assistant")).toHaveLength(1);
+  await expect(page.getByText(answer, { exact: true })).toBeVisible();
+
+  await page.request.post(narrationApi + "/__test__/release-case", { data: { case: "companion_wait" } });
+  await input.fill("Đọc lại lịch trình của tôi");
+  await page.getByTestId("companion-send").click();
+  const cancelled = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/cancel") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Dừng trả lời", exact: true }).click();
+  expect((await (await cancelled).json()).status).toBe("cancelled");
+  await expect(page.getByText("Đã dừng", { exact: true })).toBeVisible();
+
+  await page.request.post(narrationApi + "/__test__/release-case", { data: { case: "companion_timeout" } });
+  const failed = terminal("failed");
+  await input.fill("Hãy đọc thông tin chuyến đi");
+  await page.getByTestId("companion-send").click();
+  const failure = await (await failed).json();
+  expect(failure.error).toEqual({ code: "provider_unavailable", retryable: true });
+  expect(failure.assistant_message).toBeNull();
+  await expect(page.getByText("Trợ lý tạm thời gián đoạn. Bạn có thể gửi lại.", { exact: true })).toBeVisible();
+  await expect(page.getByText(answer, { exact: true })).toHaveCount(1);
+  const after = await (await page.request.get(narrationApi + "/__test__/release-state")).json();
+  expect(after.trips).toEqual(before.trips);
+  expect(after.memory_count).toBe(before.memory_count);
+  expect(after.booking_count).toBe(before.booking_count);
+  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+
+  const listed = page.waitForResponse((response) => /\/api\/destinations\/[^/]+\/guide$/.test(new URL(response.url()).pathname) && response.status() === 200);
+  await page.getByRole("tab", { name: "Cẩm nang", exact: true }).click();
+  expect((await (await listed).json()).items.length).toBeGreaterThan(0);
+  const detail = page.waitForResponse((response) => /\/api\/destinations\/[^/]+\/guide\/[^/]+$/.test(new URL(response.url()).pathname));
+  await page.getByTestId(/^guide-card-/).filter({ visible: true }).first().click();
+  const response = await detail;
+  expect(response.status()).toBe(200);
+  const entry = await response.json();
+  expect(entry.sections.length).toBeGreaterThan(0);
+  expect(entry.sources.length).toBeGreaterThan(0);
+  await expect(page.getByTestId("guide-detail-screen")).toBeVisible();
+  await expect(page.getByText(entry.title, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("companion-guide-real-http.png") });
 });
 
 test("database outage reaches memory UI without fake success, then recovers on retry", async ({ page, narrationApi }) => {

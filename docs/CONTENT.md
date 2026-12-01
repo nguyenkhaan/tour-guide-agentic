@@ -53,7 +53,7 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 - [Kiến trúc logic](design/architecture.md) — ranh giới mobile, FastAPI, workflow, database và dịch vụ ngoài.
 - [Thiết kế cơ sở dữ liệu](design/database.md) — schema các bảng lưu trữ, ràng buộc, index, RLS và chính sách dọn dẹp.
-- [Lược đồ tổng thể 18 bảng DBML](DATABASE.txt) — định nghĩa đầy đủ 18 bảng, enum, check constraint và foreign key.
+- [Lược đồ tổng thể 20 bảng DBML](DATABASE.txt) — 18 bảng baseline và hai phần mở rộng đã duyệt, cùng enum, check constraint và foreign key.
 - [Ma trận API application](design/application-api-matrix.md) — endpoint → DTO → service/workflow → bảng → phase → test; phân biệt route đã đăng ký, dự kiến và media unavailable.
 - [Contract dữ liệu, công cụ và booking](design/contracts.md) — cấu trúc dữ liệu, tool error và approval gate.
 - [Dữ liệu theo địa điểm và nguồn](design/data-and-sources.md) — manifest, namespace ID, nguồn, license và cổng thêm địa điểm.

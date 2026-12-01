@@ -1,10 +1,11 @@
 """Live MinIO and PostgreSQL integration tests for object storage and Media API."""
 
+import logging
 import os
+import time
 import unittest
 import uuid
 from dataclasses import replace
-from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 from uuid import UUID
@@ -60,6 +61,8 @@ class MinIOStorageIntegrationTests(unittest.TestCase):
     """Verifies S3StorageService directly against the live MinIO container."""
 
     def setUp(self) -> None:
+        # HTTPX INFO logs contain signed download URLs, which are bearer capabilities.
+        self.enterContext(patch.object(logging.getLogger("httpx"), "disabled", True))
         _require_live_minio()
         self.settings = get_settings()
         self.storage = S3StorageService(settings=self.settings)
@@ -131,11 +134,35 @@ class MinIOStorageIntegrationTests(unittest.TestCase):
         deleted_resp = httpx.get(presigned_url, timeout=5.0)
         self.assertEqual(deleted_resp.status_code, 404)
 
+    def test_presigned_url_expires_without_deleting_the_object(self) -> None:
+        self.storage.ensure_bucket_exists()
+        object_key = f"integration-test/{uuid.uuid4()}/expiry.txt"
+        payload = b"synthetic-minio-expiry"
+        self.addCleanup(self.storage.delete_file, object_key)
+        self.storage.upload_file(object_key, payload, "text/plain")
+        expired_url = self.storage.get_presigned_url(object_key, expires_in=2)
+        self.assertEqual(httpx.get(expired_url, timeout=3.0).status_code, 200)
+
+        deadline = time.monotonic() + 8.0
+        while True:
+            response = httpx.get(expired_url, timeout=3.0)
+            if response.status_code == 403 or time.monotonic() >= deadline:
+                break
+            self.assertEqual(response.status_code, 200)
+            time.sleep(0.2)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Request has expired", response.text)
+        fresh_url = self.storage.get_presigned_url(object_key, expires_in=300)
+        fresh = httpx.get(fresh_url, timeout=3.0)
+        self.assertEqual(fresh.status_code, 200)
+        self.assertEqual(fresh.content, payload)
+
 
 class MediaApiMinIOIntegrationTests(IsolatedSupabaseIntegrationTestCase):
     """End-to-end integration tests across FastAPI, PostgreSQL (integration_test), and live MinIO."""
 
     async def asyncSetUp(self) -> None:
+        self.enterContext(patch.object(logging.getLogger("httpx"), "disabled", True))
         _require_live_minio()
         await super().asyncSetUp()
         self.user_a = f"media-user-a-{uuid.uuid4().hex[:8]}"
@@ -237,12 +264,20 @@ class MediaApiMinIOIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(missing_get.status_code, 404)
         self.assertEqual(set(missing_get.json()), {"path", "timestamp", "detail"})
 
-        # Soft-deleted media in PostgreSQL returns 404 ErrorEnvelope even for owner
+        path = f"/api/media/{media_id}"
+        for headers, status in (({}, 401), (self._headers(self.user_b), 404)):
+            denied = await self.client.delete(path, headers=headers)
+            self.assertEqual(denied.status_code, status)
+            self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+        deleted = await self.client.delete(path, headers=self._headers(self.user_a))
+        self.assertEqual(deleted.status_code, 204)
         async with self.test_sessionmaker() as session:
             row = await session.get(MediaFileModel, media_id)
             assert row is not None
-            row.deleted_at = row.created_at + timedelta(seconds=1)
-            await session.commit()
+            self.assertIsNotNone(row.deleted_at)
+        async with httpx.AsyncClient() as http_client:
+            removed = await http_client.get(owner_body["url"], timeout=5.0)
+            self.assertEqual(removed.status_code, 404)
 
         deleted_get = await self.client.get(
             f"/api/media/{media_id}", headers=self._headers(self.user_a)

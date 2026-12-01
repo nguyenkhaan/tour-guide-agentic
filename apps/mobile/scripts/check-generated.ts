@@ -1,8 +1,8 @@
 const generatedFiles = ["openapi.json", "src/api/generated/schema.ts"];
 
-async function readGenerated(path: string): Promise<Uint8Array | null> {
+async function readGenerated(path: string): Promise<string | null> {
   const file = Bun.file(path);
-  return (await file.exists()) ? new Uint8Array(await file.arrayBuffer()) : null;
+  return (await file.exists()) ? (await file.text()).replace(/\r\n/g, "\n") : null;
 }
 
 const before = await Promise.all(generatedFiles.map(readGenerated));
@@ -19,12 +19,7 @@ const after = await Promise.all(generatedFiles.map(readGenerated));
 const drifted = generatedFiles.filter((_, index) => {
   const oldValue = before[index];
   const newValue = after[index];
-  return (
-    oldValue === null ||
-    newValue === null ||
-    oldValue.length !== newValue.length ||
-    oldValue.some((byte, position) => byte !== newValue[position])
-  );
+  return oldValue === null || newValue === null || oldValue !== newValue;
 });
 
 if (drifted.length > 0) {
