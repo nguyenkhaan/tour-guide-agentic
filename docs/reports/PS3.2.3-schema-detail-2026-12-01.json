@@ -1,0 +1,3975 @@
+{
+  "checked_at": "2026-12-01T00:46:46.774922+07:00",
+  "read_only": true,
+  "schema": "public",
+  "tables": {
+    "agent_sessions": {
+      "present": true,
+      "expected_columns": {
+        "agent_session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "kind": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'place_qa'"
+        },
+        "title": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "summary": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'active'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "archived_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "agent_session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "title": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "summary": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'active'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "archived_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "kind": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'place_qa'::character varying"
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "kind",
+        "status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "agent_session_id"
+        ],
+        "name": "agent_sessions_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_agent_sessions_trip_owner",
+          "constrained_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "trip_states",
+          "referred_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        },
+        {
+          "name": "fk_agent_sessions_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "agent_session_id",
+            "user_id"
+          ],
+          "name": "uq_agent_sessions_id_owner",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_agent_sessions_archived",
+          "sqltext": "(status::text = 'archived'::text) = (archived_at IS NOT NULL)",
+          "comment": null
+        },
+        {
+          "name": "ck_agent_sessions_companion_trip",
+          "sqltext": "kind::text <> 'trip_companion'::text OR trip_id IS NOT NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_agent_sessions_kind",
+          "sqltext": "kind::text = ANY (ARRAY['place_qa'::character varying, 'trip_companion'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_agent_sessions_status",
+          "sqltext": "status::text = ANY (ARRAY['active'::character varying, 'archived'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_agent_sessions_trip_destination",
+          "sqltext": "trip_id IS NULL OR destination_id IS NOT NULL",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_agent_sessions_user_destination_updated",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "destination_id",
+            "updated_at"
+          ],
+          "column_sorting": {
+            "updated_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_agent_sessions_user_trip_updated",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "trip_id",
+            "updated_at"
+          ],
+          "column_sorting": {
+            "updated_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_agent_sessions_user_updated",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "updated_at"
+          ],
+          "column_sorting": {
+            "updated_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_agent_sessions_id_owner",
+          "unique": true,
+          "column_names": [
+            "agent_session_id",
+            "user_id"
+          ],
+          "duplicates_constraint": "uq_agent_sessions_id_owner",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_agent_sessions_trip_companion_active",
+          "unique": true,
+          "column_names": [
+            "user_id",
+            "trip_id"
+          ],
+          "dialect_options": {
+            "postgresql_where": "(((kind)::text = 'trip_companion'::text) AND ((status)::text = 'active'::text))",
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "approval_records": {
+      "present": true,
+      "expected_columns": {
+        "approval_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "hold_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "booking_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "displayed_price_vnd": {
+          "type": "BIGINT",
+          "nullable": false,
+          "default": null
+        },
+        "idempotency_key": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now() + interval '10 minutes'"
+        },
+        "used_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "approval_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "hold_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "booking_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "displayed_price_vnd": {
+          "type": "BIGINT",
+          "nullable": false,
+          "default": null
+        },
+        "idempotency_key": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "(now() + '00:10:00'::interval)"
+        },
+        "used_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status",
+        "expires_at"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "approval_id"
+        ],
+        "name": "approval_records_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_approval_records_trip_owner",
+          "constrained_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "trip_states",
+          "referred_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        },
+        {
+          "name": "fk_approval_records_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "user_id",
+            "idempotency_key"
+          ],
+          "name": "uq_approval_idempotency",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_approval_action",
+          "sqltext": "action::text = ANY (ARRAY['confirm'::character varying, 'cancel'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_approval_price_non_negative",
+          "sqltext": "displayed_price_vnd >= 0",
+          "comment": null
+        },
+        {
+          "name": "ck_approval_records_lifetime",
+          "sqltext": "expires_at > created_at AND (used_at IS NULL OR used_at >= created_at AND used_at <= expires_at)",
+          "comment": null
+        },
+        {
+          "name": "ck_approval_records_used_at",
+          "sqltext": "(status::text = 'consumed'::text) = (used_at IS NOT NULL)",
+          "comment": null
+        },
+        {
+          "name": "ck_approval_status",
+          "sqltext": "status::text = ANY (ARRAY['pending'::character varying, 'consumed'::character varying, 'expired'::character varying, 'revoked'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_approval_target",
+          "sqltext": "action::text = 'confirm'::text AND hold_id IS NOT NULL OR action::text = 'cancel'::text AND (booking_id IS NOT NULL OR hold_id IS NOT NULL)",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_approval_records_expiry",
+          "unique": false,
+          "column_names": [
+            "expires_at",
+            "status"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_approval_records_trip",
+          "unique": false,
+          "column_names": [
+            "trip_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_approval_records_verify",
+          "unique": false,
+          "column_names": [
+            "approval_id",
+            "user_id",
+            "destination_id",
+            "status"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_approval_idempotency",
+          "unique": true,
+          "column_names": [
+            "user_id",
+            "idempotency_key"
+          ],
+          "duplicates_constraint": "uq_approval_idempotency",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "audit_access_logs": {
+      "present": true,
+      "expected_columns": {
+        "audit_access_log_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "subject_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "resource_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "resource_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "outcome": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "metadata": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "audit_access_log_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "actor_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "subject_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "resource_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "resource_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "outcome": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "metadata": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "audit_access_log_id"
+        ],
+        "name": "audit_access_logs_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_audit_access_logs_outcome",
+          "sqltext": "outcome::text = ANY (ARRAY['allowed'::character varying, 'denied'::character varying, 'error'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_audit_access_logs_actor_created",
+          "unique": false,
+          "column_names": [
+            "actor_user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_audit_access_logs_resource_created",
+          "unique": false,
+          "column_names": [
+            "resource_type",
+            "resource_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_audit_access_logs_subject_created",
+          "unique": false,
+          "column_names": [
+            "subject_user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "media_files": {
+      "present": true,
+      "expected_columns": {
+        "media_file_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "message_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "object_key": {
+          "type": "VARCHAR(500)",
+          "nullable": false,
+          "default": null
+        },
+        "original_filename": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "mime_type": {
+          "type": "VARCHAR(127)",
+          "nullable": false,
+          "default": null
+        },
+        "byte_size": {
+          "type": "BIGINT",
+          "nullable": false,
+          "default": null
+        },
+        "purpose": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "deleted_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "media_file_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "message_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "object_key": {
+          "type": "VARCHAR(500)",
+          "nullable": false,
+          "default": null
+        },
+        "original_filename": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "mime_type": {
+          "type": "VARCHAR(127)",
+          "nullable": false,
+          "default": null
+        },
+        "byte_size": {
+          "type": "BIGINT",
+          "nullable": false,
+          "default": null
+        },
+        "purpose": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "deleted_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "media_file_id"
+        ],
+        "name": "media_files_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_media_files_message",
+          "constrained_columns": [
+            "message_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "messages",
+          "referred_columns": [
+            "message_id"
+          ],
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "comment": null
+        },
+        {
+          "name": "fk_media_files_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "object_key"
+          ],
+          "name": "uq_media_files_object_key",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_media_files_byte_size",
+          "sqltext": "byte_size >= 0",
+          "comment": null
+        },
+        {
+          "name": "ck_media_files_deleted",
+          "sqltext": "deleted_at IS NULL OR deleted_at >= created_at",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_media_files_user_created",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_media_files_object_key",
+          "unique": true,
+          "column_names": [
+            "object_key"
+          ],
+          "duplicates_constraint": "uq_media_files_object_key",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "memory_items": {
+      "present": true,
+      "expected_columns": {
+        "memory_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "scope": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "kind": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "sensitivity": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'normal'"
+        },
+        "value": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "source": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "consent_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "memory_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "scope": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "kind": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "sensitivity": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'normal'::character varying"
+        },
+        "value": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "source": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "consent_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "sensitivity"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "memory_id"
+        ],
+        "name": "memory_items_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_memory_items_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_memory_kind",
+          "sqltext": "kind::text = ANY (ARRAY['dietary_allergy'::character varying, 'food_preference'::character varying, 'pace'::character varying, 'mobility'::character varying, 'visited_poi'::character varying, 'general_note'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_memory_scope",
+          "sqltext": "scope::text = 'global'::text AND destination_id IS NULL OR scope::text = 'destination'::text AND destination_id IS NOT NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_memory_sensitivity",
+          "sqltext": "sensitivity::text = 'normal'::text OR sensitivity::text = 'sensitive'::text AND consent_at IS NOT NULL",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_memory_items_active_lookup",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "scope",
+            "destination_id",
+            "expires_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_memory_items_expiry",
+          "unique": false,
+          "column_names": [
+            "expires_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_memory_items_user_kind",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "kind"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "messages": {
+      "present": true,
+      "expected_columns": {
+        "message_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "agent_session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "role": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "content": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "citations_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'[]'::jsonb"
+        },
+        "metadata_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "run_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "message_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "agent_session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "role": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "content": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "citations_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'[]'::jsonb"
+        },
+        "metadata_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "run_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "message_id"
+        ],
+        "name": "messages_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_messages_agent_session_owner",
+          "constrained_columns": [
+            "agent_session_id",
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "agent_sessions",
+          "referred_columns": [
+            "agent_session_id",
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        },
+        {
+          "name": "fk_messages_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_messages_role",
+          "sqltext": "role::text = ANY (ARRAY['user'::character varying, 'assistant'::character varying, 'system'::character varying, 'tool'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_messages_session_order",
+          "unique": false,
+          "column_names": [
+            "agent_session_id",
+            "created_at",
+            "message_id"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_messages_user_created",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "operator_proposals": {
+      "present": true,
+      "expected_columns": {
+        "operator_proposal_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "submitted_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "proposal_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "payload": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "rationale": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        "reviewed_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "reviewed_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "operator_proposal_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "submitted_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "proposal_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "payload": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "rationale": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'::character varying"
+        },
+        "reviewed_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "reviewed_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "operator_proposal_id"
+        ],
+        "name": "operator_proposals_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_operator_proposals_reviewer",
+          "constrained_columns": [
+            "reviewed_by_user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "fk_operator_proposals_submitter",
+          "constrained_columns": [
+            "submitted_by_user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_operator_proposals_status",
+          "sqltext": "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'withdrawn'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_operator_proposals_destination_created",
+          "unique": false,
+          "column_names": [
+            "destination_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_operator_proposals_status_created",
+          "unique": false,
+          "column_names": [
+            "status",
+            "created_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "password_reset_challenges": {
+      "present": true,
+      "expected_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "digest": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "requested_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "window_started_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "request_count": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "attempts": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "verified": {
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "digest": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "requested_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "window_started_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "request_count": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "attempts": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "verified": {
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "password_reset_challenges_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "password_reset_challenges_user_id_fkey",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [],
+      "indexes": []
+    },
+    "place_reviews": {
+      "present": true,
+      "expected_columns": {
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "poi_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "rating": {
+          "type": "SMALLINT",
+          "nullable": true,
+          "default": null
+        },
+        "body": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "poi_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "rating": {
+          "type": "SMALLINT",
+          "nullable": true,
+          "default": null
+        },
+        "body": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'pending'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "place_review_id"
+        ],
+        "name": "place_reviews_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_place_reviews_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_place_reviews_rating",
+          "sqltext": "rating IS NULL OR rating >= 1 AND rating <= 5",
+          "comment": null
+        },
+        {
+          "name": "ck_place_reviews_status",
+          "sqltext": "status::text = ANY (ARRAY['private'::character varying, 'pending'::character varying, 'public'::character varying, 'rejected'::character varying, 'hidden'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_place_reviews_public_lookup",
+          "unique": false,
+          "column_names": [
+            "destination_id",
+            "poi_id",
+            "status",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_place_reviews_user_created",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "poi_images": {
+      "present": true,
+      "expected_columns": {
+        "poi_image_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "poi_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "image_url": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "object_key": {
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "default": null
+        },
+        "caption_vi": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "caption_en": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "source_url": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "license": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "attribution": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "image_status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'unverified'"
+        },
+        "verified_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "is_primary": {
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "false"
+        },
+        "display_order": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "0"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        }
+      },
+      "actual_columns": {
+        "poi_image_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "poi_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "image_url": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "object_key": {
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "default": null
+        },
+        "caption_vi": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "caption_en": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "source_url": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "license": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "attribution": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "image_status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'unverified'::character varying"
+        },
+        "verified_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "is_primary": {
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "false"
+        },
+        "display_order": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "0"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "image_status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "poi_image_id"
+        ],
+        "name": "poi_images_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_poi_images_display_order",
+          "sqltext": "display_order >= 0",
+          "comment": null
+        },
+        {
+          "name": "ck_poi_images_status",
+          "sqltext": "image_status::text = ANY (ARRAY['verified'::character varying, 'unverified'::character varying, 'unavailable'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_poi_images_verified_requires_source",
+          "sqltext": "image_status::text <> 'verified'::text OR (image_url IS NOT NULL OR object_key IS NOT NULL) AND source_url IS NOT NULL AND license IS NOT NULL AND verified_at IS NOT NULL",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_poi_images_dest_poi",
+          "unique": false,
+          "column_names": [
+            "destination_id",
+            "poi_id",
+            "is_primary",
+            "display_order"
+          ],
+          "column_sorting": {
+            "is_primary": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_poi_images_primary_per_poi",
+          "unique": true,
+          "column_names": [
+            "destination_id",
+            "poi_id"
+          ],
+          "dialect_options": {
+            "postgresql_where": "(is_primary = true)",
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "review_moderation_logs": {
+      "present": true,
+      "expected_columns": {
+        "review_moderation_log_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "moderator_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "reason": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "review_moderation_log_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "moderator_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "action": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "reason": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "review_moderation_log_id"
+        ],
+        "name": "review_moderation_logs_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_review_moderation_logs_moderator",
+          "constrained_columns": [
+            "moderator_user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "fk_review_moderation_logs_review",
+          "constrained_columns": [
+            "place_review_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "place_reviews",
+          "referred_columns": [
+            "place_review_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_review_moderation_logs_action",
+          "sqltext": "action::text = ANY (ARRAY['approve'::character varying, 'reject'::character varying, 'hide'::character varying, 'restore'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_review_moderation_logs_moderator_created",
+          "unique": false,
+          "column_names": [
+            "moderator_user_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_review_moderation_logs_review_created",
+          "unique": false,
+          "column_names": [
+            "place_review_id",
+            "created_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "review_reports": {
+      "present": true,
+      "expected_columns": {
+        "review_report_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "reporter_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "reason": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "detail": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'open'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "resolved_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "review_report_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "place_review_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "reporter_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "reason": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "detail": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'open'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "resolved_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "review_report_id"
+        ],
+        "name": "review_reports_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_review_reports_reporter",
+          "constrained_columns": [
+            "reporter_user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        },
+        {
+          "name": "fk_review_reports_review",
+          "constrained_columns": [
+            "place_review_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "place_reviews",
+          "referred_columns": [
+            "place_review_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "place_review_id",
+            "reporter_user_id"
+          ],
+          "name": "uq_review_reports_review_reporter",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_review_reports_reason",
+          "sqltext": "reason::text = ANY (ARRAY['spam'::character varying, 'abuse'::character varying, 'irrelevant'::character varying, 'false_information'::character varying, 'other'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_review_reports_status",
+          "sqltext": "status::text = ANY (ARRAY['open'::character varying, 'reviewing'::character varying, 'resolved'::character varying, 'rejected'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_review_reports_status_created",
+          "unique": false,
+          "column_names": [
+            "status",
+            "created_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_review_reports_review_reporter",
+          "unique": true,
+          "column_names": [
+            "place_review_id",
+            "reporter_user_id"
+          ],
+          "duplicates_constraint": "uq_review_reports_review_reporter",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "system_configs": {
+      "present": true,
+      "expected_columns": {
+        "config_key": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "value_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "description": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "updated_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "config_key": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "value_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": null
+        },
+        "description": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "updated_by_user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "config_key"
+        ],
+        "name": "system_configs_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_system_configs_updater",
+          "constrained_columns": [
+            "updated_by_user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [],
+      "indexes": []
+    },
+    "trace_events": {
+      "present": true,
+      "expected_columns": {
+        "event_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "run_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "node": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "event_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "payload": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now() + interval '14 days'"
+        }
+      },
+      "actual_columns": {
+        "event_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "run_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": true,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "node": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "event_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "payload": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "(now() + '14 days'::interval)"
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "expires_at"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "event_id"
+        ],
+        "name": "trace_events_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_trace_events_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_trace_event_type",
+          "sqltext": "event_type::text = ANY (ARRAY['workflow_step'::character varying, 'model_call'::character varying, 'tool_call'::character varying, 'skill_call'::character varying, 'validator_run'::character varying, 'review_finding'::character varying, 'approval_decision'::character varying, 'checkpoint'::character varying, 'compaction'::character varying, 'guardrail'::character varying, 'error'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_trace_events_trip_owner",
+          "sqltext": "trip_id IS NULL OR user_id IS NOT NULL",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_trace_events_expiry",
+          "unique": false,
+          "column_names": [
+            "expires_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trace_events_run",
+          "unique": false,
+          "column_names": [
+            "run_id",
+            "created_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trace_events_trip",
+          "unique": false,
+          "column_names": [
+            "trip_id",
+            "created_at"
+          ],
+          "dialect_options": {
+            "postgresql_where": "(trip_id IS NOT NULL)",
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trace_events_user_dest",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "destination_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "trip_alerts": {
+      "present": true,
+      "expected_columns": {
+        "trip_alert_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "alert_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "severity": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "message": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "source_ref": {
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'open'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "resolved_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "trip_alert_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "alert_type": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "severity": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": null
+        },
+        "message": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "source_ref": {
+          "type": "VARCHAR(500)",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'open'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "resolved_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "trip_alert_id"
+        ],
+        "name": "trip_alerts_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_trip_alerts_trip_owner",
+          "constrained_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "trip_states",
+          "referred_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_trip_alerts_resolved",
+          "sqltext": "status::text = 'open'::text AND resolved_at IS NULL OR (status::text = ANY (ARRAY['resolved'::character varying, 'dismissed'::character varying]::text[])) AND resolved_at IS NOT NULL AND resolved_at >= created_at",
+          "comment": null
+        },
+        {
+          "name": "ck_trip_alerts_severity",
+          "sqltext": "severity::text = ANY (ARRAY['info'::character varying, 'warning'::character varying, 'critical'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_trip_alerts_status",
+          "sqltext": "status::text = ANY (ARRAY['open'::character varying, 'resolved'::character varying, 'dismissed'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_trip_alerts_owner_status",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "destination_id",
+            "status"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trip_alerts_trip_created",
+          "unique": false,
+          "column_names": [
+            "trip_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "trip_states": {
+      "present": true,
+      "expected_columns": {
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "requested_destination": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "title": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "start_date": {
+          "type": "DATE",
+          "nullable": true,
+          "default": null
+        },
+        "end_date": {
+          "type": "DATE",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'draft'"
+        },
+        "version": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "1"
+        },
+        "state_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now() + interval '30 days'"
+        }
+      },
+      "actual_columns": {
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": true,
+          "default": null
+        },
+        "requested_destination": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "title": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "start_date": {
+          "type": "DATE",
+          "nullable": true,
+          "default": null
+        },
+        "end_date": {
+          "type": "DATE",
+          "nullable": true,
+          "default": null
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'draft'::character varying"
+        },
+        "version": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "1"
+        },
+        "state_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": "(now() + '30 days'::interval)"
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status",
+        "expires_at"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "trip_id"
+        ],
+        "name": "trip_states_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_trip_states_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "name": "uq_trip_states_id_owner_destination",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_trip_dates",
+          "sqltext": "end_date IS NULL OR start_date IS NULL OR end_date >= start_date AND (end_date - start_date) <= 4",
+          "comment": null
+        },
+        {
+          "name": "ck_trip_destination_by_status",
+          "sqltext": "(status::text = ANY (ARRAY['draft'::character varying, 'cancelled'::character varying]::text[])) OR (status::text = ANY (ARRAY['planned'::character varying, 'in_progress'::character varying, 'completed'::character varying]::text[])) AND destination_id IS NOT NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_trip_status",
+          "sqltext": "status::text = ANY (ARRAY['draft'::character varying, 'planned'::character varying, 'in_progress'::character varying, 'completed'::character varying, 'cancelled'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_trip_version_positive",
+          "sqltext": "version >= 1",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_trip_states_expiry",
+          "unique": false,
+          "column_names": [
+            "expires_at",
+            "deleted_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trip_states_user_active",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "updated_at"
+          ],
+          "column_sorting": {
+            "updated_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_where": "(deleted_at IS NULL)",
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_trip_states_user_dest",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "destination_id"
+          ],
+          "dialect_options": {
+            "postgresql_where": "(deleted_at IS NULL)",
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_trip_states_id_owner_destination",
+          "unique": true,
+          "column_names": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "duplicates_constraint": "uq_trip_states_id_owner_destination",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "trip_summaries": {
+      "present": true,
+      "expected_columns": {
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "summary": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "generated_from_version": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "trip_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "destination_id": {
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "default": null
+        },
+        "summary": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "generated_from_version": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "trip_id"
+        ],
+        "name": "trip_summaries_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_trip_summaries_trip_owner",
+          "constrained_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "trip_states",
+          "referred_columns": [
+            "trip_id",
+            "user_id",
+            "destination_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_trip_summaries_version",
+          "sqltext": "generated_from_version >= 1",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_trip_summaries_owner_created",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "destination_id",
+            "created_at"
+          ],
+          "column_sorting": {
+            "created_at": [
+              "desc"
+            ]
+          },
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "user_profiles": {
+      "present": true,
+      "expected_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "display_name": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "preferences_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "default_budget_vnd": {
+          "type": "BIGINT",
+          "nullable": true,
+          "default": null
+        },
+        "locale": {
+          "type": "VARCHAR(16)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "display_name": {
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": null
+        },
+        "preferences_json": {
+          "type": "JSONB",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        "default_budget_vnd": {
+          "type": "BIGINT",
+          "nullable": true,
+          "default": null
+        },
+        "locale": {
+          "type": "VARCHAR(16)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "user_profiles_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_user_profiles_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [],
+      "checks": [
+        {
+          "name": "ck_user_profiles_budget",
+          "sqltext": "default_budget_vnd IS NULL OR default_budget_vnd >= 0",
+          "comment": null
+        }
+      ],
+      "indexes": []
+    },
+    "user_sessions": {
+      "present": true,
+      "expected_columns": {
+        "session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "refresh_token_hash": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "device_label": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "last_used_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "revoked_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "session_id": {
+          "type": "UUID",
+          "nullable": false,
+          "default": null
+        },
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "refresh_token_hash": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "device_label": {
+          "type": "VARCHAR(128)",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "last_used_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        },
+        "expires_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "revoked_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [],
+      "primary_key": {
+        "constrained_columns": [
+          "session_id"
+        ],
+        "name": "user_sessions_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [
+        {
+          "name": "fk_user_sessions_user",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "user_id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "refresh_token_hash"
+          ],
+          "name": "uq_user_sessions_refresh_token_hash",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_user_sessions_expiry",
+          "sqltext": "expires_at > created_at",
+          "comment": null
+        },
+        {
+          "name": "ck_user_sessions_last_used",
+          "sqltext": "last_used_at IS NULL OR last_used_at >= created_at",
+          "comment": null
+        },
+        {
+          "name": "ck_user_sessions_refresh_token_hash_length",
+          "sqltext": "char_length(refresh_token_hash) >= 32",
+          "comment": null
+        },
+        {
+          "name": "ck_user_sessions_revoked",
+          "sqltext": "revoked_at IS NULL OR revoked_at >= created_at",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_user_sessions_expiry",
+          "unique": false,
+          "column_names": [
+            "expires_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "idx_user_sessions_user_expiry",
+          "unique": false,
+          "column_names": [
+            "user_id",
+            "expires_at"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_user_sessions_refresh_token_hash",
+          "unique": true,
+          "column_names": [
+            "refresh_token_hash"
+          ],
+          "duplicates_constraint": "uq_user_sessions_refresh_token_hash",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    "users": {
+      "present": true,
+      "expected_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "email": {
+          "type": "VARCHAR(320)",
+          "nullable": false,
+          "default": null
+        },
+        "password_hash": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "role": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'user'"
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'active'"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "password_reset_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "actual_columns": {
+        "user_id": {
+          "type": "VARCHAR(128)",
+          "nullable": false,
+          "default": null
+        },
+        "email": {
+          "type": "VARCHAR(320)",
+          "nullable": false,
+          "default": null
+        },
+        "password_hash": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null
+        },
+        "role": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'user'::character varying"
+        },
+        "status": {
+          "type": "VARCHAR(32)",
+          "nullable": false,
+          "default": "'active'::character varying"
+        },
+        "created_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "updated_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": false,
+          "default": null
+        },
+        "password_reset_at": {
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "missing_columns": [],
+      "extra_columns": [],
+      "type_or_nullability_mismatches": [],
+      "default_text_differences_requiring_review": [
+        "status",
+        "role"
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "users_pkey",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      "foreign_keys": [],
+      "unique_constraints": [
+        {
+          "column_names": [
+            "email"
+          ],
+          "name": "uq_users_email",
+          "comment": null,
+          "dialect_options": {
+            "postgresql_include": [],
+            "postgresql_nulls_not_distinct": false
+          }
+        }
+      ],
+      "checks": [
+        {
+          "name": "ck_users_email_normalized",
+          "sqltext": "email::text = lower(btrim(email::text)) AND char_length(email::text) >= 3 AND POSITION(('@'::text) IN (email)) > 1",
+          "comment": null
+        },
+        {
+          "name": "ck_users_password_hash_length",
+          "sqltext": "char_length(password_hash) >= 32",
+          "comment": null
+        },
+        {
+          "name": "ck_users_role",
+          "sqltext": "role::text = ANY (ARRAY['user'::character varying, 'operator'::character varying, 'admin'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_users_status",
+          "sqltext": "status::text = ANY (ARRAY['active'::character varying, 'disabled'::character varying, 'banned'::character varying]::text[])",
+          "comment": null
+        },
+        {
+          "name": "ck_users_timestamps",
+          "sqltext": "updated_at >= created_at",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_users_email",
+          "unique": false,
+          "column_names": [
+            "email"
+          ],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_users_email",
+          "unique": true,
+          "column_names": [
+            "email"
+          ],
+          "duplicates_constraint": "uq_users_email",
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    }
+  },
+  "rls_flags": [
+    {
+      "relname": "password_reset_challenges",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "trip_summaries",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "place_reviews",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "review_reports",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "audit_access_logs",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "system_configs",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "trip_alerts",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "trace_events",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "poi_images",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "media_files",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "trip_states",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "memory_items",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "approval_records",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "agent_sessions",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "messages",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "review_moderation_logs",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "operator_proposals",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "users",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "user_sessions",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "relname": "user_profiles",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    }
+  ],
+  "policies": [],
+  "limits": "Defaults are compared as SQL text; casts/equivalent functions require review. Definitions are inventory evidence, not a certification of every approved permission or migration outcome. No user rows or configuration values queried.",
+  "default_semantic_review": {
+    "checked_on": "2026-11-29",
+    "items": {
+      "agent_sessions.kind": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "agent_sessions.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "approval_records.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "approval_records.expires_at": {
+        "equivalent": true,
+        "reason": "Same now()-relative interval: 10 minutes, 14 days or 30 days respectively; SQL notation differs."
+      },
+      "memory_items.sensitivity": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "operator_proposals.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "place_reviews.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "poi_images.image_status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "review_reports.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "trace_events.expires_at": {
+        "equivalent": true,
+        "reason": "Same now()-relative interval: 10 minutes, 14 days or 30 days respectively; SQL notation differs."
+      },
+      "trip_alerts.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "trip_states.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "trip_states.expires_at": {
+        "equivalent": true,
+        "reason": "Same now()-relative interval: 10 minutes, 14 days or 30 days respectively; SQL notation differs."
+      },
+      "users.role": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      },
+      "users.status": {
+        "equivalent": true,
+        "reason": "Same string literal; PostgreSQL reflects an explicit varchar cast."
+      }
+    },
+    "limits": "Column defaults reviewed; this does not certify every check/index/permission definition.",
+    "rechecked_on": "2026-12-01",
+    "recheck": "All 15 expected/actual SQL text pairs are identical to the individually reviewed 2026-11-29 pairs."
+  },
+  "model_constraint_review": {
+    "reviewed_on": "2026-12-01",
+    "counts": {
+      "primary_keys": 20,
+      "foreign_keys": 24,
+      "unique_constraints": 7,
+      "model_check_names": 47,
+      "model_index_names": 38
+    },
+    "missing": [],
+    "foreign_key_comparison": [
+      "ordered owner/destination columns",
+      "referenced table and ordered columns",
+      "ON DELETE action"
+    ],
+    "primary_unique_comparison": "Primary and unique key column sets match the ORM.",
+    "check_index_comparison": "Every named ORM check and index is present by name. Definitions are retained in each table inventory; name matching is not a proof of semantic equality. Migration replay and direct constraint tests provide separate behavioral evidence."
+  }
+}
