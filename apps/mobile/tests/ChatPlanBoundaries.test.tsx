@@ -109,7 +109,7 @@ it.each(["GuideList", "GuideDetail", "NarrationReader", "ItineraryResult"] as co
       case "GuideDetail":
         sourceScreen = <GuideDetailScreen route={{ key: source, name: source, params: { docId: guideEntry.doc_id, destinationId: "da-lat" } }}
           navigation={nav as unknown as ComponentProps<typeof GuideDetailScreen>["navigation"]} />;
-        launchLabel = "Đặt câu hỏi về địa điểm này";
+        launchLabel = "Đặt câu hỏi về địa điểm";
         break;
       case "NarrationReader":
         sourceScreen = <NarrationReaderScreen route={{ key: source, name: source, params: { poiId, destinationId: "da-lat", title: "Datanla" } }}
@@ -128,7 +128,7 @@ it.each(["GuideList", "GuideDetail", "NarrationReader", "ItineraryResult"] as co
     }
     const sourceView = mount(api, sourceScreen);
     if (source === "ItineraryResult") {
-      const [firstSlot] = await screen.findAllByRole("button", { name: /^Xem chi tiết / });
+      const [firstSlot] = await screen.findAllByTestId("timeline-slot-card");
       fireEvent.press(firstSlot);
     }
     if (source === "NarrationReader") {
@@ -159,7 +159,9 @@ it.each(["new", "resumed"] as const)("AgentSessions %s general chat sends auto i
   const nav = navigation();
   const sourceView = mount(api, <AgentSessionsScreen route={{ key: "sessions", name: "AgentSessions" }}
     navigation={nav as unknown as ComponentProps<typeof AgentSessionsScreen>["navigation"]} />);
-  fireEvent.press(await screen.findByText(kind === "new" ? "Cuộc trò chuyện mới" : session.title));
+  fireEvent.press(kind === "new"
+    ? await screen.findByRole("button", { name: "Cuộc trò chuyện mới" })
+    : await screen.findByText(session.title));
   const destination = kind === "new" ? nav.push : nav.navigate;
   expect(destination).toHaveBeenCalledWith("NarrationChat", expect.objectContaining({ chatIntent: "auto" }));
   const [, params] = destination.mock.lastCall as [string, ChatProps["route"]["params"]];

@@ -46,7 +46,7 @@ type ListControls = {
 };
 
 function destinationLabel(trip: PlanBoardCardData, name?: string): string {
-  return trip.requested_destination || name || catalogLabel(trip.destination_id);
+  return trip.requested_destination || name || (trip.destination_id ? catalogLabel(trip.destination_id) : "Chưa chọn điểm đến");
 }
 
 export function tripDisplayTitle(trip: PlanBoardCardData, name?: string): string {
@@ -92,7 +92,7 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
   const draft = isDraftPlan(trip);
   const neutralStatus = draft || trip.status === "cancelled";
   const status = list && draft ? "Bản nháp"
-    : list && trip.status === "planned" ? "Sắp khởi hành"
+    : list && !["in_progress", "completed", "cancelled"].includes(trip.status) ? "Sắp khởi hành"
     : tripStatusChip(trip.status, draft).label;
   const displayTitle = tripDisplayTitle(trip, destinationName);
   const destination = destinationLabel(trip, destinationName);

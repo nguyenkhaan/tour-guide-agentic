@@ -110,6 +110,7 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
   await expect(input).toHaveValue("Quota temporarily unavailable");
   await page.getByRole("button", { name: "Thử lại câu hỏi", exact: true }).click();
   await expect(page.getByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeVisible();
+  await page.getByTestId("narration-more").click();
   await page.getByTestId("assistant-history").click();
   await page.getByText(session.title, { exact: true }).click();
   const restoredAnswer = page.getByText("The station has three pointed roofs.", { exact: true }).filter({ visible: true });

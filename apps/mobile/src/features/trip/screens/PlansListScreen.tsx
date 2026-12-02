@@ -10,7 +10,7 @@ import {
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Check, ListFilter, Map as MapIcon, Plus, Trash2, X } from "lucide-react-native";
+import { ListFilter, Map as MapIcon, Plus, Trash2 } from "lucide-react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { TourGuideApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -605,4 +605,3 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     </AppScreen>
   );
 }
-
