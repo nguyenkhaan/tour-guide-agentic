@@ -132,7 +132,7 @@ export function TraceRunSummary({ navigation, route }: Props) {
   const current = result?.selection === selection ? result : undefined;
   const data = current?.data;
   return <AppScreen>
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Các bước trợ lý đã thực hiện" title="Tiến trình xử lý" />
+    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Các bước trợ lý đã làm" title="Minh bạch hệ thống" />
     <View style={styles.container} testID="trace-summary-screen" accessibilityLiveRegion="polite">
       {missing || current?.missing ? <EmptyState title="Chọn chuyến đi để xem tiến trình" message="Mở lịch trình của chuyến đi và chọn Tiến trình xử lý. Cần chuyến đi hoặc lần chạy cùng điểm đến đã xác định." />
         : current?.error ? <RetryState title="Chưa tải được tiến trình" message={errorMessages[current.error] ?? "Chưa kết nối được dịch vụ tiến trình. Vui lòng thử lại."} onRetry={() => setRetry((value) => value + 1)} />

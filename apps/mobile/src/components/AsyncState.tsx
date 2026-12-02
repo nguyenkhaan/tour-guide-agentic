@@ -1,5 +1,5 @@
-import { CloudOff, type LucideIcon } from "lucide-react-native";
-import { ActivityIndicator, Text, View } from "react-native";
+import { CloudOff, RefreshCw, type LucideIcon } from "lucide-react-native";
+import { Text, View } from "react-native";
 
 import { tokens } from "../theme/tokens";
 import { AppButton } from "./AppButton";
@@ -34,7 +34,6 @@ export function ScreenLoader({ label = "Đang tải…", Icon: _Icon }: ScreenLo
       <View style={[styles.skelBar, styles.skelBarSm]} />
       <View style={styles.skelLargeCard} />
       <View style={styles.loaderFooter}>
-        <ActivityIndicator color={tokens.color.green} size="small" />
         <Text style={styles.loaderCaption}>{label}</Text>
       </View>
     </View>
@@ -62,12 +61,12 @@ export function RetryState({ title, message, actionLabel = "Thử lại", onRetr
   return (
     <View accessibilityRole="alert" style={styles.container}>
       <View importantForAccessibility="no" style={[styles.heroCircle, { backgroundColor: palette.bg }]}>
-        <Icon color={palette.fg} size={42} strokeWidth={1.8} />
+        <Icon color={palette.fg} size={44} strokeWidth={1.9} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {actionLabel && onRetry ? (
-        <AppButton fullWidth={false} label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
+        <AppButton icon={RefreshCw} label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
       ) : null}
     </View>
   );

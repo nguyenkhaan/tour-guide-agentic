@@ -341,8 +341,8 @@ describe("ItineraryResultScreen", () => {
     const populatedItinerary = getItineraryFixture("valid", "da-lat");
     renderScreen(ItineraryResultScreen, tripApi(jest.fn()), { trip, itinerary: populatedItinerary });
 
-    expect(screen.getByText("Đà Lạt")).toBeTruthy();
-    expect(screen.getByText("Lịch trình")).toBeTruthy();
-    expect(screen.getByText("Bản đồ")).toBeTruthy();
+    expect(screen.getByText("Ngày 01 · Đà Lạt")).toBeTruthy();
+    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("open-trip-map")).toBeTruthy();
   });
 });

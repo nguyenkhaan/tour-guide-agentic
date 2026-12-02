@@ -194,10 +194,10 @@ it("loads and paginates authenticated memories with scope, sensitivity and expir
     .mockResolvedValueOnce(page([sensitive]));
   await mount();
   expect(await screen.findByText("Nhịp độ: Thư thả")).toBeTruthy();
-  expect(screen.getByText("Mọi chuyến đi · Hết hạn 17/02/2099")).toBeTruthy();
+  expect(screen.getByText("Mọi chuyến đi · hết hạn 17/02/2099")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "Xem thêm" }));
-  expect(await screen.findByText("Nhạy cảm")).toBeTruthy();
-  expect(screen.getByText("Đà Lạt · Hết hạn 17/02/2099")).toBeTruthy();
+  expect(await screen.findByText(/nhạy cảm$/)).toBeTruthy();
+  expect(screen.getByText("Đà Lạt · hết hạn 17/02/2099")).toBeTruthy();
   expect(new URL((fetchSpy.mock.calls[1][0] as Request).url).searchParams.get("cursor")).toBe("sample-cursor");
   for (const [request] of fetchSpy.mock.calls) {
     expect((request as Request).headers.get("Authorization")).toBe(`Bearer ${authTokens.access_token}`);
@@ -211,7 +211,7 @@ it("updates through the generated client and renders the server response", async
   await editPace();
   expect(await screen.findByText("Đã lưu thay đổi.")).toBeTruthy();
   expect(screen.getByText("Nhịp độ: Vừa phải")).toBeTruthy();
-  expect(screen.getByText("Mọi chuyến đi · Hết hạn 20/02/2099")).toBeTruthy();
+  expect(screen.getByText("Mọi chuyến đi · hết hạn 20/02/2099")).toBeTruthy();
   const request = fetchSpy.mock.calls[1][0] as Request;
   expect(request.method).toBe("PUT");
   expect(new URL(request.url).pathname).toBe("/api/memory/" + item.memory_id);

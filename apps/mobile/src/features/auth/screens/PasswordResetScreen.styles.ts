@@ -245,5 +245,14 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: 6
-  }
+  },
+  ivoryTitleBold: { fontFamily: tokens.font.extrabold },
+  resendRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", marginBottom: 26, marginTop: 12 },
+  resendLink: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.small },
+  resendLinkDisabled: { color: tokens.color.muted },
+  sectionTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title, letterSpacing: -0.2, marginBottom: 12 },
+  submitButton: { marginTop: 12 },
+  submitButtonIdle: { backgroundColor: tokens.color.disabled },
+  changeEmail: { alignItems: "center", alignSelf: "center", minHeight: 44, justifyContent: "center" },
+  changeEmailText: { color: tokens.color.muted, fontFamily: tokens.font.semibold, fontSize: 13 }
 });

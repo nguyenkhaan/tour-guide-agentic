@@ -11952,7 +11952,7 @@
                 }
               }
             },
-            "description": "Destination catalog or database is unavailable"
+            "description": "Destination catalog is unavailable"
           }
         },
         "summary": "Get Destination Pois",

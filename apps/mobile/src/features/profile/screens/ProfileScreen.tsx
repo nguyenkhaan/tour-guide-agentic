@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { LogOut, Mail, Plus, Settings, Tag, Trash2, UserRound, X } from "lucide-react-native";
+import { Activity, Globe, LogOut, Plus, Settings, Shield, Star, Tag, Trash2, Wallet, X } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { UserProfile } from "../../../api/client/tourGuideApi";
+import type { TourGuideApi, UserProfile } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
+import { IconBadge } from "../../../components/IconBadge";
+import { ListItem } from "../../../components/ListItem";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
@@ -20,12 +22,11 @@ import { useAuth } from "../../auth/AuthContext";
 import { DemoSurfaceCatalog } from "../../demo/components/DemoSurfaceCatalog";
 import { localeLabel, LOCALE_OPTIONS, preferenceGroupLabel, preferenceValueLabel } from "../profileCopy";
 import { preferenceStyles, styles } from "./ProfileScreen.styles";
-import { SettingsRow } from "../components/SettingsRow";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Profile">;
 
 export function ProfileScreen({ navigation }: Props) {
-  const { api, identity, logout } = useAuth();
+  const { api, identity, logout, memoryApi } = useAuth();
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "unauthorized">("loading");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [editing, setEditing] = useState(false);
@@ -45,6 +46,7 @@ export function ProfileScreen({ navigation }: Props) {
     catch (error) { setState(asApiClientError(error).kind === "unauthorized" ? "unauthorized" : "unavailable"); }
   }, [api]);
   useEffect(() => { void load(); }, [load]);
+  const stats = useProfileStats(state === "ready" ? api : null, memoryApi);
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "profile");
   const openEditor = () => {
     setDraftName(profile?.display_name ?? identity?.display_name ?? "");
@@ -96,54 +98,51 @@ export function ProfileScreen({ navigation }: Props) {
   const displayName = profile?.display_name || identity?.display_name || "Khách du lịch";
   const budget = profile?.default_budget_vnd;
 
-  return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={selectTab} />} scroll={false}>
-    <ScreenHeader title="Tài khoản" />
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {state === "loading" ? <ScreenLoader label="Đang tải hồ sơ…" /> : null}
-      {state === "unavailable" ? <RetryState title="Không thể tải hồ sơ" message="Dịch vụ tạm thời không khả dụng." onRetry={() => void load()} /> : null}
-      {state === "unauthorized" ? <RetryState title="Cần đăng nhập" message="Phiên đăng nhập đã hết hạn." actionLabel="Đăng xuất" onRetry={() => void logout()} /> : null}
-      {state === "ready" ? <>
-        <View style={styles.profileCard}>
-          <View style={styles.identityRow}>
-            <View style={styles.avatar}><Text style={styles.initial}>{initialOf(displayName)}</Text></View>
-            <View style={styles.identityCopy}>
-              <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
-              <View style={styles.factRow}><Mail color="rgba(255,255,255,0.72)" size={14} /><Text numberOfLines={1} style={styles.factText}>{identity?.email ?? "Email chưa khả dụng"}</Text></View>
-            </View>
+  return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={selectTab} />}>
+    <ScreenHeader
+      right={<Pressable accessibilityLabel="Thông tin cá nhân" accessibilityRole="button" disabled={state !== "ready"} hitSlop={4} onPress={openEditor} style={styles.iconButton}><Settings color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable>}
+      title="Hồ sơ"
+      variant="large"
+    />
+    {state === "loading" ? <ScreenLoader label="Đang tải hồ sơ…" /> : null}
+    {state === "unavailable" ? <RetryState title="Không thể tải hồ sơ" message="Dịch vụ tạm thời không khả dụng." onRetry={() => void load()} /> : null}
+    {state === "unauthorized" ? <RetryState title="Cần đăng nhập" message="Phiên đăng nhập đã hết hạn." actionLabel="Đăng xuất" onRetry={() => void logout()} /> : null}
+    {state === "ready" ? <>
+      <View style={styles.profileCard}>
+        <View style={styles.identityRow}>
+          <View style={styles.avatar}><Text style={styles.initial}>{initialOf(displayName)}</Text></View>
+          <View style={styles.identityCopy}>
+            <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
+            <Text numberOfLines={1} style={styles.email}>{identity?.email ?? "Email chưa khả dụng"}</Text>
           </View>
-          <View style={styles.facts}>
-            <View style={styles.factChip}><featureIcons.language color={tokens.color.lime} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{localeLabel(profile?.locale)}</Text></View>
-            <View style={styles.factChip}><featureIcons.budget color={tokens.color.lime} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{budget != null ? `${budget.toLocaleString("vi-VN")} ₫ / chuyến` : "Chưa đặt ngân sách"}</Text></View>
-          </View>
-          <AppButton label="Chỉnh sửa hồ sơ" onPress={openEditor} variant="lime" />
         </View>
+        <View style={styles.stats}>
+          <ProfileStat label="chuyến đi" value={stats.trips} />
+          <ProfileStat label="sở thích" value={stats.memories} />
+          <ProfileStat label="điểm đến" value={stats.destinations} />
+        </View>
+      </View>
 
-        <View style={styles.section}>
-          <SectionHeader Icon={Settings} title="Cài đặt tài khoản" />
-          <View style={styles.group}>
-            <SettingsRow Icon={UserRound} caption="Tên, ngôn ngữ, ngân sách và sở thích" label="Thông tin cá nhân" onPress={openEditor} />
-            <View style={styles.divider} />
-            <SettingsRow Icon={featureIcons.memory} caption="Những điều trợ lý ghi nhớ cho chuyến sau" label="Sở thích đã ghi nhớ" onPress={() => navigation.navigate("MemoryList")} tone="accent" />
-            <View style={styles.divider} />
-            <SettingsRow Icon={featureIcons.privacy} caption="Vị trí, đồng ý và xóa dữ liệu" label="Quyền riêng tư & dữ liệu" onPress={() => navigation.navigate("PrivacyCenter")} tone="success" />
-          </View>
-        </View>
+      <SectionHeader spaced title="Cá nhân hóa" />
+      <View style={styles.list}>
+        <ListItem caption="Điều trợ lý ghi nhớ cho chuyến sau" end="chevron" leading={<IconBadge Icon={Star} tone="lime" />} onPress={() => navigation.navigate("MemoryList")} title="Sở thích đã ghi nhớ" />
+        <ListItem caption={budget != null ? `${budget.toLocaleString("vi-VN")} ₫ / chuyến` : "Chưa đặt ngân sách"} end="chevron" leading={<IconBadge Icon={Wallet} tone="green" />} onPress={openEditor} title="Ngân sách mặc định" />
+        <ListItem accessibilityLabel={`Ngôn ngữ hiện tại: ${localeLabel(profile?.locale)}`} caption={localeLabel(profile?.locale)} end="chevron" leading={<IconBadge Icon={Globe} tone="sky" />} onPress={openEditor} title="Ngôn ngữ" />
+      </View>
 
-        <View style={styles.section}>
-          <SectionHeader Icon={featureIcons.review} title="Minh bạch hệ thống" />
-          <View style={styles.group}>
-            <SettingsRow Icon={featureIcons.trace} caption="Các bước trợ lý đã lập lịch, kiểm tra và cảnh báo" label="Tiến trình xử lý (trace)" onPress={() => navigation.navigate("TraceSummary")} tone="info" />
-          </View>
-          <DemoSurfaceCatalog onOpen={(surface) => {
-            if (surface === "MemoryList" || surface === "PrivacyCenter" || surface === "TraceSummary") navigation.navigate(surface);
-          }} />
-        </View>
+      <SectionHeader spaced title="Bảo mật & minh bạch" />
+      <View style={styles.list}>
+        <ListItem caption="Vị trí, đồng ý và dữ liệu" end="chevron" leading={<IconBadge Icon={Shield} tone="neutral" />} onPress={() => navigation.navigate("PrivacyCenter")} title="Quyền riêng tư" />
+        <ListItem caption="Các bước trợ lý đã thực hiện" end="chevron" leading={<IconBadge Icon={Activity} tone="neutral" />} onPress={() => navigation.navigate("TraceSummary")} title="Minh bạch hệ thống" />
+      </View>
 
-        <View style={styles.group}>
-          <SettingsRow Icon={LogOut} danger label="Đăng xuất" onPress={() => void logout()} />
-        </View>
-      </> : null}
-    </ScrollView>
+      <AppButton icon={LogOut} label="Đăng xuất" onPress={() => void logout()} style={styles.logout} variant="danger" />
+      <View style={styles.demoCatalog}>
+        <DemoSurfaceCatalog onOpen={(surface) => {
+          if (surface === "MemoryList" || surface === "PrivacyCenter" || surface === "TraceSummary") navigation.navigate(surface);
+        }} />
+      </View>
+    </> : null}
 
     <Modal animationType="fade" transparent visible={editing} onRequestClose={() => setEditing(false)}>
       <View style={styles.modalBackdrop}>
@@ -212,4 +211,61 @@ function parseBudget(value: string): { ok: true; value: number | null } | { ok: 
   const budget = Number(trimmed);
   if (!Number.isSafeInteger(budget) || budget < 0) return { ok: false, error: "Ngân sách cần là số nguyên không âm." };
   return { ok: true, value: budget };
+}
+
+type CountState = number | null;
+
+/** Two-digit mono stat (`04`); `—` when the count could not be loaded (never a guessed zero). */
+function ProfileStat({ label, value }: { label: string; value: CountState }) {
+  return <View style={styles.stat}>
+    <Text style={styles.statValue}>{value == null ? "—" : String(value).padStart(2, "0")}</Text>
+    <Text style={styles.statLabel}>{label}</Text>
+  </View>;
+}
+
+/** Counts for the profile card: trips, saved memories and distinct trip destinations. */
+function useProfileStats(
+  api: Pick<TourGuideApi, "listTrips"> | null,
+  memoryApi: { listMemory?: (query?: { cursor?: string }) => Promise<{ items: unknown[]; has_more: boolean; next_cursor?: string | null }> } | null | undefined
+) {
+  const [stats, setStats] = useState<{ trips: CountState; memories: CountState; destinations: CountState }>({ trips: null, memories: null, destinations: null });
+  useEffect(() => {
+    if (!api || typeof api.listTrips !== "function") return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const destinations = new Set<string>();
+        let trips = 0;
+        let cursor: string | undefined;
+        const seen = new Set<string>();
+        do {
+          const page = await api.listTrips(cursor ? { cursor } : undefined);
+          trips += page.items.length;
+          page.items.forEach((trip) => { if (trip.destination_id) destinations.add(trip.destination_id); });
+          cursor = page.next_cursor ?? undefined;
+          if (cursor && seen.has(cursor)) break;
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+        if (active) setStats((current) => ({ ...current, trips, destinations: destinations.size }));
+      } catch { /* counts stay unavailable */ }
+    })();
+    void (async () => {
+      if (typeof memoryApi?.listMemory !== "function") return;
+      try {
+        let count = 0;
+        let cursor: string | undefined;
+        const seen = new Set<string>();
+        do {
+          const page = await memoryApi.listMemory(cursor ? { cursor } : {});
+          count += page.items.length;
+          cursor = page.has_more ? page.next_cursor ?? undefined : undefined;
+          if (cursor && seen.has(cursor)) break;
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+        if (active) setStats((current) => ({ ...current, memories: count }));
+      } catch { /* count stays unavailable */ }
+    })();
+    return () => { active = false; };
+  }, [api, memoryApi]);
+  return stats;
 }

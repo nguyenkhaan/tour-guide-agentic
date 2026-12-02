@@ -39,145 +39,35 @@ export function TransitPill({
     effectiveDistanceM === null;
 
   const mode = slot.travel_mode || "car";
-  const renderIcon = () => {
-    switch (mode) {
-      case "walking":
-        return <Footprints size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
-      case "motorcycle":
-        return <Bike size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
-      case "car":
-      default:
-        return <Car size={14} color={isUnverified ? tokens.color.warningStrong : tokens.color.primary} />;
-    }
-  };
-
+  const iconColor = isUnverified ? tokens.color.clay : tokens.color.muted;
+  const Icon = mode === "walking" ? Footprints : mode === "motorcycle" ? Bike : Car;
+  const modeLabel = mode === "walking" ? "đi bộ" : mode === "motorcycle" ? "đi xe máy" : "đi xe";
   const formattedDistance =
     effectiveDistanceM !== null
       ? effectiveDistanceM >= 1000
-        ? `${Math.round((effectiveDistanceM / 1000) * 10) / 10} km`
+        ? `${(Math.round((effectiveDistanceM / 1000) * 10) / 10).toString().replace(".", ",")} km`
         : `${effectiveDistanceM} m`
       : null;
 
+  // `.transit`: mono uppercase line between two stops (`12 phút đi xe · 4,2 km`).
   return (
-    <View style={styles.outerContainer}>
-      <View style={styles.verticalLine} />
-
-      <View
-        style={[
-          styles.pillContainer,
-          isUnverified ? styles.pillUnverified : styles.pillVerified
-        ]}
-      >
-        {isTravelUnknown ? (
-          <View style={styles.unverifiedGroup}>
-            {renderIcon()}
-            <Text style={styles.unverifiedText}>{UNVERIFIED_TRAVEL_LABEL_VI}</Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.leftGroup}>
-              {renderIcon()}
-              <Text style={[styles.durationText, isUnverified && styles.textWarning]}>
-                {travelMinutesLabel}
-              </Text>
-            </View>
-
-            <Text style={styles.dot}>•</Text>
-
-            {isUnverified ? (
-              <View style={styles.unverifiedGroup}>
-                <AlertTriangle size={12} color={tokens.color.warningStrong} />
-                <Text style={styles.unverifiedText}>
-                  Khoảng cách/tuyến đường chưa xác minh
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.verifiedGroup}>
-                {formattedDistance ? (
-                  <Text style={styles.distanceText}>{formattedDistance}</Text>
-                ) : null}
-                {slot.route_verified_at ? (
-                  <Text style={styles.sourceText}>
-                    ({slot.route_source || "Nguồn chưa xác minh"} · {slot.route_verified_at})
-                  </Text>
-                ) : null}
-              </View>
-            )}
-          </>
-        )}
-      </View>
-
-      <View style={styles.verticalLine} />
+    <View style={styles.row} testID="transit-pill">
+      {isTravelUnknown ? <AlertTriangle size={16} color={tokens.color.clay} strokeWidth={1.9} /> : <Icon size={16} color={iconColor} strokeWidth={1.9} />}
+      {isTravelUnknown ? (
+        <Text style={[styles.text, styles.warn]}>{UNVERIFIED_TRAVEL_LABEL_VI}</Text>
+      ) : (
+        <Text style={[styles.text, isUnverified && styles.warn]}>
+          {`${travelMinutesLabel} ${modeLabel}`}
+          {isUnverified ? <>{" · "}<Text>Khoảng cách/tuyến đường chưa xác minh</Text></> : formattedDistance ? ` · ${formattedDistance}` : ""}
+          {!isUnverified && slot.route_verified_at ? ` · ${slot.route_source || "Nguồn chưa xác minh"}` : ""}
+        </Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outerContainer: {
-    alignItems: "center",
-    marginVertical: 4
-  },
-  verticalLine: {
-    width: 1.5,
-    height: 8,
-    backgroundColor: tokens.color.timelineDash
-  },
-  pillContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: tokens.radius.pill,
-    gap: 6,
-    maxWidth: "92%"
-  },
-  pillVerified: {
-    backgroundColor: tokens.color.sunk
-  },
-  pillUnverified: {
-    backgroundColor: tokens.color.claySoft
-  },
-  leftGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4
-  },
-  durationText: {
-    fontFamily: tokens.font.monoSemibold,
-    fontSize: 11,
-    color: tokens.color.ink
-  },
-  dot: {
-    fontSize: 11,
-    color: tokens.color.faint
-  },
-  verifiedGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 4
-  },
-  distanceText: {
-    fontFamily: tokens.font.monoMedium,
-    fontSize: 11,
-    color: tokens.color.muted
-  },
-  sourceText: {
-    fontFamily: tokens.font.monoMedium,
-    fontSize: 10,
-    color: tokens.color.muted
-  },
-  unverifiedGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4
-  },
-  unverifiedText: {
-    fontFamily: tokens.font.semibold,
-    fontSize: 11,
-    color: tokens.color.clayDark
-  },
-  textWarning: {
-    color: tokens.color.clayDark
-  }
+  row: { alignItems: "center", flexDirection: "row", gap: 8, marginBottom: 22, marginTop: 12 },
+  text: { color: tokens.color.muted, flexShrink: 1, fontFamily: tokens.font.monoSemibold, fontSize: 10.5, letterSpacing: 0.84, textTransform: "uppercase" },
+  warn: { color: tokens.color.clayDark }
 });

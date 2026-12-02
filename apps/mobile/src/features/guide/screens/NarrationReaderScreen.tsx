@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { NarrationRequest, NarrationResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { remoteImageSource } from "../../../components/remoteImageSource";
+import { Badge } from "../../../components/Badge";
+import { SectionHeader } from "../../../components/SectionHeader";
+import { SegmentedControl } from "../../../components/SegmentedControl";
 import { asApiClientError } from "../../../api/client/errors";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
-import { Headphones } from "lucide-react-native";
 import { NarrationPlayer } from "../components/NarrationPlayer";
 import { NarrationSources } from "../components/NarrationSources";
 
@@ -33,7 +34,6 @@ function Reader({ route, navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [image, setImage] = useState<{ url: string; attribution?: string | null } | null>(null);
   const session = useRef<string | null>(null);
   const pending = useRef<{ body: NarrationRequest; runId?: string } | null>(null);
   const cache = useRef(new Map<string, NarrationResponse>());
@@ -42,15 +42,8 @@ function Reader({ route, navigation }: Props) {
 
   useEffect(() => {
     alive.current = true;
-    // Metadata only supplies the hero, never narrative evidence or fallback answers.
-    void api.getDestinationPois(destinationId).then((catalog) => {
-      const hero = catalog.items.find((poi) => poi.poi_id === poiId)?.primary_image;
-      if (alive.current && hero?.image_status === "verified" && hero.image_url) {
-        setImage({ url: hero.image_url, attribution: hero.attribution });
-      }
-    }).catch(() => undefined);
     return () => { alive.current = false; };
-  }, [api, destinationId, poiId]);
+  }, []);
 
   const generate = async () => {
     if (sending.current) return;
@@ -112,37 +105,47 @@ function Reader({ route, navigation }: Props) {
   };
   const followUp = () => navigation.navigate("NarrationChat", { destinationId, poiId, language, ...(tripId ? { tripId } : {}), ...(session.current ? { agentSessionId: session.current } : {}), title: `Hỏi đáp · ${title}` });
 
-  return <AppScreen>
-    <ScreenHeader title="Thuyết minh" backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} />
+  const locked = busy || Boolean(pending.current);
+  const showPlayer = result?.status === "completed" && Boolean(result.answer) && result.language === language;
+  const destinationName = destinationId === "nha-trang" ? "Nha Trang" : destinationId === "da-lat" ? "Đà Lạt" : "Điểm đến";
+
+  // 27-thuyet-minh: segmented length, source + language badges, 17px reading text, ink player pinned at the bottom.
+  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} modeLabel={mode === "short" ? "Ngắn" : "Chi tiết"} /></View> : undefined}>
+    <ScreenHeader backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} subtitle={`Thuyết minh · ${destinationName}`} title={title} />
     <View style={styles.content} testID="narration-reader">
-      {image ? <View style={styles.heroWrap}><Image accessibilityLabel={title} source={remoteImageSource(image.url)} style={styles.hero} onError={() => setImage(null)} />{result?.status === "completed" ? <View style={styles.audioBadge}><Headphones size={19} color={tokens.color.primary} /><Text style={styles.badgeText}>Thuyết minh có giọng đọc</Text></View> : null}{image.attribution ? <Text style={styles.caption}>{image.attribution}</Text> : null}</View> : null}
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      <Text style={styles.caption}>Thuyết minh từ kho tài liệu · Có trích dẫn nguồn</Text>
-      <View style={styles.row}>{(["short", "detailed"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === item, disabled: busy || Boolean(pending.current) }} disabled={busy || Boolean(pending.current)} key={item} onPress={() => select(language, item)} style={[styles.option, mode === item && styles.selected]}><Text>{item === "short" ? "Ngắn" : "Chi tiết"}</Text></Pressable>)}</View>
-      <View style={styles.row}>{(["vi", "en"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: language === item, disabled: busy || Boolean(pending.current) }} disabled={busy || Boolean(pending.current)} key={item} onPress={() => select(item, mode)} style={[styles.option, language === item && styles.selected]}><Text>{item === "vi" ? "Tiếng Việt" : "English"}</Text></Pressable>)}</View>
+      <SegmentedControl disabled={locked} onChange={(next) => select(language, next)} options={[{ id: "short", label: "Ngắn" }, { id: "detailed", label: "Chi tiết" }]} value={mode} />
+      <View style={styles.badges}>
+        <Badge label="Có trích dẫn nguồn" tone="green" />
+        {(["vi", "en"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: language === item, disabled: locked }} disabled={locked} key={item} onPress={() => select(item, mode)} style={[styles.langBadge, language === item && styles.langBadgeOn]}><Text style={[styles.langText, language === item && styles.langTextOn]}>{item === "vi" ? "Tiếng Việt" : "English"}</Text></Pressable>)}
+      </View>
       {busy ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{stage || "Đang chuẩn bị thuyết minh…"}</Text> : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {!result ? <AppButton label={error ? "Thử lại thuyết minh" : "Tạo thuyết minh"} loading={busy} onPress={() => void generate()} /> : null}
-      {result?.status === "completed" && result.answer && result.language === language ? <NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} language={language} autoPlay={autoRead} /> : null}
       {result?.status === "completed" && result.language !== language ? <Text accessibilityRole="alert" style={styles.error}>Ngôn ngữ kết quả không khớp lựa chọn. App không tự đọc bằng ngôn ngữ khác; nội dung và nguồn vẫn hiển thị bên dưới.</Text> : null}
-      {result ? <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.heading}>{result.status === "completed" ? "Nội dung thuyết minh" : "Chưa đủ bằng chứng"}</Text>
+      {result ? <>
+        {result.status !== "completed" ? <Text accessibilityRole="header" style={styles.heading}>Chưa đủ bằng chứng</Text> : null}
         <Text selectable style={styles.answer}>{result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này."}</Text>
-        {result.status === "completed" ? <NarrationSources citations={result.citations} /> : null}
-      </View> : null}
-      <AppButton label={`Hỏi thêm về ${title}`} variant="outline" disabled={busy || Boolean(pending.current)} onPress={followUp} />
+        {result.status === "completed" && result.citations.length ? <>
+          <SectionHeader spaced title="Nguồn" />
+          <NarrationSources citations={result.citations} />
+        </> : null}
+      </> : null}
+      <AppButton label={`Hỏi thêm về ${title}`} variant="outline" disabled={locked} onPress={followUp} style={styles.followUp} />
     </View>
   </AppScreen>;
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 20, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 36 },
-  heroWrap: { position: "relative", gap: 8 }, hero: { aspectRatio: 1.75, width: "100%", borderRadius: 24 },
-  audioBadge: { position: "absolute", left: 14, top: 18, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: tokens.color.greenSoft, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, ...tokens.shadow.card },
-  badgeText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 12, fontWeight: "700" },
-  title: { fontFamily: tokens.font.extrabold, fontSize: 26, fontWeight: "800", color: tokens.color.text, letterSpacing: -0.4 }, heading: { fontFamily: tokens.font.bold, fontSize: 20, fontWeight: "700", color: tokens.color.text },
-  caption: { fontFamily: tokens.font.regular, fontSize: 13, color: tokens.color.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 12 },
-  option: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: tokens.color.borderSubtle, backgroundColor: tokens.color.surface, alignItems: "center" },
-  selected: { backgroundColor: tokens.color.greenSoft, borderColor: tokens.color.green }, panel: { padding: 20, gap: 16, borderRadius: 24, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.borderSubtle, ...tokens.shadow.card },
-  answer: { fontFamily: tokens.font.regular, fontSize: 17, lineHeight: 28, color: tokens.color.text }, error: { fontFamily: tokens.font.medium, color: tokens.color.danger, lineHeight: 22 }
+  content: { alignSelf: "center", maxWidth: 760, paddingBottom: 24, width: "100%" },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 14 },
+  langBadge: { backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, justifyContent: "center", minHeight: 26, paddingHorizontal: 10, paddingVertical: 5 },
+  langBadgeOn: { backgroundColor: tokens.color.ink },
+  langText: { color: tokens.color.muted, fontFamily: tokens.font.semibold, fontSize: 11.5 },
+  langTextOn: { color: tokens.color.white },
+  heading: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title, marginBottom: 8 },
+  answer: { color: tokens.color.ink, fontFamily: tokens.font.regular, fontSize: 17, letterSpacing: -0.1, lineHeight: 29.75 },
+  caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20, marginBottom: 10 },
+  error: { color: tokens.color.red, fontFamily: tokens.font.medium, lineHeight: 22, marginBottom: 10 },
+  followUp: { marginTop: 22 },
+  playerDock: { paddingBottom: 14, paddingHorizontal: 12, paddingTop: 6 }
 });

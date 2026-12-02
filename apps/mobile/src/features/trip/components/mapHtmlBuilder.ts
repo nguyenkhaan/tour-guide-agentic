@@ -286,10 +286,10 @@ export function buildGoogleMapHtml(
     .pin-teardrop {
       width: 30px;
       height: 30px;
-      border-radius: 50% 50% 50% 0;
-      background: #2563EB;
-      border: 2.5px solid #FFFFFF;
-      transform: rotate(-45deg);
+      border-radius: 8px;
+      background: #FFFFFF;
+      border: 1.5px solid #16201B;
+      transform: none;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -299,18 +299,21 @@ export function buildGoogleMapHtml(
       flex-shrink: 0;
     }
     .pin-teardrop.is-error {
-      background: #DC2626;
+      border-color: #D64545;
     }
     .pin-teardrop.is-selected {
-      background: #B22459;
-      transform: rotate(-45deg) scale(1.14);
-      box-shadow: 0 0 0 4px rgba(178, 36, 89, 0.28), 0 5px 14px rgba(17, 21, 39, 0.4);
+      background: #2F6B45;
+      border-color: #2F6B45;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 4px rgba(47, 107, 69, 0.22), 0 5px 14px rgba(22, 32, 27, 0.25);
     }
+    .pin-teardrop.is-selected .pin-num { color: #FFFFFF; }
     .pin-num {
-      transform: rotate(45deg);
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 800;
+      transform: none;
+      color: #16201B;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 600;
       line-height: 1;
     }
     .pin-label {
@@ -533,7 +536,7 @@ export function buildGoogleMapHtml(
           var isHighlighted = state.selectedPinId != null && (seg.fromPinId === state.selectedPinId || seg.toPinId === state.selectedPinId);
 
           svgMarkup.push('<path d="' + dAttr + '" stroke="#FFFFFF" stroke-width="' + (isHighlighted ? 8 : 6) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9" />');
-          svgMarkup.push('<path d="' + dAttr + '" stroke="' + (isHighlighted ? "#1D4ED8" : "#2563EB") + '" stroke-width="' + (isHighlighted ? 5 : 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" />');
+          svgMarkup.push('<path d="' + dAttr + '" stroke="#C45A32" stroke-dasharray="6 6" stroke-width="' + (isHighlighted ? 4 : 3) + '" stroke-linecap="round" stroke-linejoin="round" fill="none" />');
 
           var mid = midpointOnPoints(screenPts);
           overlaysHtml.push(
@@ -608,7 +611,7 @@ export function buildGoogleMapHtml(
           var polyline = new window.google.maps.Polyline({
             path: path,
             map: state.gMap,
-            strokeColor: isHighlighted ? "#1D4ED8" : "#2563EB",
+            strokeColor: "#C45A32",
             strokeOpacity: 0.96,
             strokeWeight: isHighlighted ? 5.5 : 4.5,
             icons: []
@@ -619,7 +622,7 @@ export function buildGoogleMapHtml(
         for (var i = 0; i < payload.pins.length; i++) {
           var pin = payload.pins[i];
           var isSelected = state.selectedPinId === pin.pinId;
-          var fillColor = isSelected ? "#B22459" : (pin.hasErrorViolation ? "#DC2626" : "#2563EB");
+          var fillColor = isSelected ? "#2F6B45" : (pin.hasErrorViolation ? "#D64545" : "#16201B");
           var marker = new window.google.maps.Marker({
             position: { lat: pin.lat, lng: pin.lon },
             map: state.gMap,

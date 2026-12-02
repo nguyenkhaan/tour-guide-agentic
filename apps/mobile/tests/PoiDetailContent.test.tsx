@@ -10,7 +10,7 @@ it("keeps missing facts compact instead of rendering a large warning panel", () 
     }
   } as GuideEntryDetail;
   render(<PoiDetailContent entry={entry} language="vi" />);
-  expect(within(screen.getByTestId("poi-fact-hours")).getByText("Chưa xác minh")).toBeTruthy();
-  expect(within(screen.getByTestId("poi-fact-price")).getByText("Chưa xác minh")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-hours")).getByText("chưa xác minh")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-price")).getByText("chưa xác minh")).toBeTruthy();
   expect(screen.queryByText("Có 5 lưu ý về lịch trình")).toBeNull();
 });

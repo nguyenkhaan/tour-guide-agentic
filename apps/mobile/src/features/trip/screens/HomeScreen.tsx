@@ -1,15 +1,18 @@
 import {
-  ArrowRight,
   ArrowUpRight,
+  Book,
+  Bookmark,
   CalendarCheck,
-  CalendarDays,
   ChevronRight,
   FilePen,
-  LayoutGrid,
+  Map,
   MapPin,
+  MessageSquare,
   Mic,
   Navigation,
   Sparkles,
+  Star,
+  Sun,
   type LucideIcon
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,9 +21,8 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
-import type { DestinationSummary, TripResponse } from "../../../api/client/tourGuideApi";
+import type { DestinationSummary, DestinationWeatherResponse, TripResponse } from "../../../api/client/tourGuideApi";
 import { ActionTile } from "../../../components/ActionTile";
-import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
@@ -29,11 +31,11 @@ import { ChoiceChip } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { VerifiedImage } from "../../../components/VerifiedImage";
+import { StopStrip, tripStopSummary } from "../../../components/trip/StopStrip";
 import { useDestinationCovers, type DestinationCover } from "../../../components/trip/useDestinationCovers";
 import { navigateFooterTab, startTripFlow } from "../../../navigation/footerNavigation";
 import { openTripFromAnyTab } from "../../../navigation/tripRouting";
 import type { RootStackParamList } from "../../../navigation/types";
-import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
@@ -67,7 +69,6 @@ function isDemoFallback(error: ApiClientError): boolean {
 }
 
 const destinationLabel = (destination: DestinationSummary) => destination.name_vi || destination.name_en;
-const formatDate = (date: string | null) => (date ? date.split("-").reverse().join("/") : "Chưa xác minh");
 
 type TripStatusMeta = { label: string; Icon: LucideIcon; tone: "success" | "info" | "neutral" };
 const tripStatusMeta = (status: TripResponse["status"]): TripStatusMeta =>
@@ -167,22 +168,40 @@ export function HomeScreen({ navigation }: Props) {
 
   const displayName = identity?.display_name?.trim() || "Khách du lịch";
   const initial = displayName.charAt(0).toLocaleUpperCase("vi");
+  const weatherDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
+  const weather = useTodayWeather(state === "ready" ? api : null, weatherDestination?.destination_id ?? null);
+  const openAssistant = (initialQuestion?: string) =>
+    navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", { screen: "NarrationChat", params: initialQuestion ? { initialQuestion } : {}, initial: false }));
+  const askWeather = () => {
+    if (priorityTrip?.destination_id) {
+      navigation.getParent()?.dispatch(TabActions.jumpTo("PlanTab", { screen: "TripCompanion", params: { tripId: priorityTrip.trip_id, destinationId: priorityTrip.destination_id }, initial: false }));
+      return;
+    }
+    openAssistant(`Thời tiết ${weatherDestination ? destinationLabel(weatherDestination) : "điểm đến"} hôm nay thế nào?`);
+  };
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="explore" onSelect={selectTab} />}>
-      <View style={styles.container} testID="home-screen">
+      <View testID="home-screen">
         <View style={styles.greetingRow}>
-          <View accessibilityLabel={`Ảnh đại diện ${displayName}`} style={styles.avatar}>
-            <Text style={styles.avatarText}>{initial}</Text>
+          <View style={styles.greetingLeft}>
+            <View accessibilityLabel={`Ảnh đại diện ${displayName}`} style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </View>
+            <View style={styles.greetingCopy}>
+              <Text numberOfLines={1} style={styles.greetingSubtitle}>Chào mừng trở lại</Text>
+              <Text accessibilityRole="header" numberOfLines={1} style={styles.greetingTitle}>{displayName}</Text>
+            </View>
           </View>
-          <View style={styles.greetingCopy}>
-            <Text numberOfLines={1} style={styles.greetingSubtitle}>
-              Chào mừng trở lại
-            </Text>
-            <Text accessibilityRole="header" numberOfLines={1} style={styles.greetingTitle}>
-              {displayName}
-            </Text>
-          </View>
+          {weather && weatherDestination ? (
+            <View accessibilityLabel={`Thời tiết ${destinationLabel(weatherDestination)} ${weather}`} style={styles.weatherChip} testID="home-weather">
+              <View style={styles.weatherIcon}><Sun color={tokens.color.ink} size={16} strokeWidth={1.9} /></View>
+              <View>
+                <MonoLabel style={styles.weatherPlace}>{destinationLabel(weatherDestination)}</MonoLabel>
+                <Text style={styles.weatherTemp}>{weather}</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
 
         <Text style={styles.displayHeadline}>
@@ -191,43 +210,34 @@ export function HomeScreen({ navigation }: Props) {
         </Text>
 
         <View style={styles.hero} testID="home-hero">
-          <View style={styles.heroPromptRow}>
+          <Pressable accessibilityLabel="Hỏi bất cứ điều gì về chuyến đi" accessibilityRole="button" onPress={() => openAssistant()} style={styles.heroPromptRow} testID="home-quick-assistant">
             <View importantForAccessibility="no" style={styles.heroSpark}>
-              <Sparkles color={tokens.color.ink} size={18} strokeWidth={2} />
+              <Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} />
             </View>
             <Text style={styles.heroPromptText}>Hỏi bất cứ điều gì về chuyến đi…</Text>
             <View importantForAccessibility="no" style={styles.heroMic}>
-              <Mic color={tokens.color.white} size={17} strokeWidth={1.9} />
+              <Mic color={tokens.color.white} size={16} strokeWidth={1.9} />
             </View>
-          </View>
+          </Pressable>
           <View style={styles.heroChipsRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => startTripFlow(navigation)}
-              style={({ pressed }) => [styles.heroChipLime, pressed && styles.heroChipPressed]}
-              testID="home-start-trip"
-            >
-              <CalendarDays color={tokens.color.ink} size={14} strokeWidth={2.1} />
-              <Text style={styles.heroChipLimeText}>Bắt đầu lập kế hoạch</Text>
+            <Pressable accessibilityRole="button" onPress={() => startTripFlow(navigation)} style={({ pressed }) => [styles.heroChipLime, pressed && styles.heroChipPressed]} testID="home-start-trip">
+              <Text style={styles.heroChipLimeText}>Lên kế hoạch</Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => selectTab("sessions")}
-              style={({ pressed }) => [styles.heroChipGhost, pressed && styles.heroChipPressed]}
-              testID="home-quick-assistant"
-            >
-              <featureIcons.conversations color={tokens.color.white} size={14} strokeWidth={2} />
-              <Text style={styles.heroChipGhostText}>Trò chuyện với trợ lý</Text>
+            <Pressable accessibilityRole="button" onPress={askWeather} style={({ pressed }) => [styles.heroChipGhost, pressed && styles.heroChipPressed]} testID="home-ask-weather">
+              <Text style={styles.heroChipGhostText}>Thời tiết</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => openAssistant(`Món nên thử ở ${weatherDestination ? destinationLabel(weatherDestination) : "điểm đến"}?`)} style={({ pressed }) => [styles.heroChipGhost, pressed && styles.heroChipPressed]} testID="home-ask-food">
+              <Text style={styles.heroChipGhostText}>Món nên thử</Text>
             </Pressable>
           </View>
         </View>
 
-        {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
+        {state === "demo" ? <View style={styles.bannerGap}><DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /></View> : null}
         {state === "loading" ? <ScreenLoader label="Đang chuẩn bị trang chủ…" /> : null}
 
         {state === "ready" ? (
-          <View style={styles.section}>
-            <SectionHeader actionLabel="Xem tất cả" onAction={() => selectTab("plan")} title="Chuyến đi của tôi" />
+          <View>
+            <SectionHeader actionLabel="Xem tất cả" onAction={() => selectTab("plan")} spaced title="Chuyến đi của tôi" />
             {priorityTrip ? (
               <PriorityTripCard
                 cover={covers[priorityTrip.destination_id ?? ""]}
@@ -238,8 +248,8 @@ export function HomeScreen({ navigation }: Props) {
             ) : (
               <View style={styles.emptyCard}>
                 <EmptyState
-                  Icon={featureIcons.itinerary}
-                  message="Chọn một điểm đến bên dưới hoặc nhấn “Bắt đầu lập kế hoạch” để tạo lịch trình đầu tiên."
+                  Icon={Map}
+                  message="Chọn một điểm đến bên dưới hoặc nhấn “Lên kế hoạch” để tạo lịch trình đầu tiên."
                   title="Chưa có chuyến đi đang hoạt động"
                   tone="primary"
                 />
@@ -260,7 +270,7 @@ export function HomeScreen({ navigation }: Props) {
         {state !== "loading" && state !== "ready" && state !== "demo" ? (
           <View style={styles.emptyCard}>
             <RetryState
-              actionLabel="Tải lại"
+              actionLabel="Thử kết nối lại"
               message={homeErrorMessage(state)}
               onRetry={retry}
               title={state === "unauthorized" ? "Cần đăng nhập lại" : "Chưa tải được trang chủ"}
@@ -268,84 +278,63 @@ export function HomeScreen({ navigation }: Props) {
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <SectionHeader Icon={LayoutGrid} title="Truy cập nhanh" />
-          <View style={styles.tileGrid}>
-            <ActionTile
-              Icon={featureIcons.itinerary}
-              caption="Lịch trình đã tạo"
-              label="Kế hoạch"
-              onPress={() => selectTab("plan")}
-              testID="home-quick-plans"
-              tone="green"
-            />
-            <ActionTile
-              Icon={featureIcons.guide}
-              caption="Tri thức địa điểm có nguồn"
-              label="Cẩm nang"
-              onPress={() => selectTab("guide")}
-              testID="home-quick-guide"
-              tone="sky"
-            />
-            <ActionTile
-              Icon={featureIcons.memory}
-              caption="Sở thích AI ghi nhớ"
-              label="Sở thích"
-              onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "MemoryList", initial: false }))}
-              testID="home-quick-preferences"
-              tone="lime"
-            />
-            <ActionTile
-              Icon={featureIcons.trace}
-              caption="Các bước xử lý của AI"
-              label="Minh bạch"
-              onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "TraceSummary", initial: false }))}
-              testID="home-quick-trace"
-              tone="clay"
-            />
-          </View>
+        <SectionHeader spaced title="Truy cập nhanh" />
+        <View style={styles.tileGrid}>
+          <ActionTile Icon={Map} caption="Lịch trình đã tạo" label="Kế hoạch" onPress={() => selectTab("plan")} testID="home-quick-plans" tone="green" />
+          <ActionTile Icon={Book} caption="Tri thức có nguồn" label="Cẩm nang" onPress={() => selectTab("guide")} testID="home-quick-guide" tone="sky" />
+          <ActionTile
+            Icon={Star}
+            caption="AI ghi nhớ"
+            label="Sở thích"
+            onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "MemoryList", initial: false }))}
+            testID="home-quick-preferences"
+            tone="lime"
+          />
+          <ActionTile Icon={MessageSquare} caption="Hỏi về điểm đến" label="Trợ lý" onPress={() => selectTab("sessions")} testID="home-quick-sessions" tone="clay" />
         </View>
 
         {state === "ready" ? (
-          <View style={styles.section}>
-            <SectionHeader title="Điểm đến" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <>
+            <SectionHeader actionLabel="Xem tất cả" onAction={() => selectTab("guide")} spaced title="Điểm đến" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow} style={styles.bleed}>
               <ChoiceChip label="Tất cả" onPress={() => setDestFilter("all")} selected={destFilter === "all"} />
               <ChoiceChip label="Cao nguyên" onPress={() => setDestFilter("highland")} selected={destFilter === "highland"} />
               <ChoiceChip label="Biển" onPress={() => setDestFilter("beach")} selected={destFilter === "beach"} />
             </ScrollView>
             {!filteredDestinations.length ? (
-              <EmptyState Icon={featureIcons.place} message="Danh sách điểm đến chưa khả dụng." title="Chưa có điểm đến" />
+              <EmptyState Icon={MapPin} message="Danh sách điểm đến chưa khả dụng." title="Chưa có điểm đến" />
             ) : (
-              <View style={styles.posterList}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterList} style={styles.bleed}>
                 {filteredDestinations.map((destination) => (
                   <DestinationPosterCard
                     cover={covers[destination.destination_id]}
                     hint={destination.name_en && destination.name_en !== destination.name_vi ? destination.name_en : "Điểm đến được hỗ trợ"}
                     key={destination.destination_id}
+                    kind={destinationKind(destination)}
                     name={destinationLabel(destination)}
                     onPress={() => startWithDestination(destination)}
                   />
                 ))}
-              </View>
+              </ScrollView>
             )}
-          </View>
+          </>
         ) : null}
 
         {state === "demo" ? (
-          <View style={styles.section} testID="home-demo-destinations">
-            <SectionHeader title="Điểm đến" />
-            <View style={styles.posterList}>
+          <View testID="home-demo-destinations">
+            <SectionHeader spaced title="Điểm đến" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterList} style={styles.bleed}>
               {HOME_DEMO_DESTINATIONS.map((destination) => (
                 <DestinationPosterCard
                   category={destination.category}
                   hint={destination.hint}
                   key={destination.key}
+                  kind={destination.key.includes("nha-trang") ? "Biển · đảo" : "Cao nguyên"}
                   name={destination.name}
                   onPress={() => startTripFlow(navigation)}
                 />
               ))}
-            </View>
+            </ScrollView>
           </View>
         ) : null}
       </View>
@@ -353,10 +342,37 @@ export function HomeScreen({ navigation }: Props) {
   );
 }
 
+function destinationKind(destination: DestinationSummary): string {
+  return matchesDestinationFilter(destination, "beach") ? "Biển · đảo" : matchesDestinationFilter(destination, "highland") ? "Cao nguyên" : "Điểm đến";
+}
+
+/** Today's verified forecast as `18°C`; null when the provider has no data (never a guess). */
+function useTodayWeather(api: { getDestinationWeather?: (destinationId: string, targetDate: string) => Promise<DestinationWeatherResponse> } | null, destinationId: string | null): string | null {
+  const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => {
+    setLabel(null);
+    const load = api?.getDestinationWeather;
+    if (!destinationId || typeof load !== "function") return undefined;
+    let active = true;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    void Promise.resolve()
+      .then(() => load.call(api, destinationId, today))
+      .then((response) => {
+        const day = response?.weather;
+        const temp = day?.temp_max_c ?? day?.temp_min_c;
+        if (active && day?.status === "available" && typeof temp === "number") setLabel(`${Math.round(temp)}°C`);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [api, destinationId]);
+  return label;
+}
+
 function StatusChip({ status }: { status: TripResponse["status"] }) {
   const meta = tripStatusMeta(status);
   const dotColor =
-    meta.tone === "success" ? tokens.color.green : meta.tone === "info" ? tokens.color.sky : tokens.color.muted;
+    meta.tone === "success" ? tokens.color.green : meta.tone === "info" ? tokens.color.green : tokens.color.muted;
   return (
     <View style={styles.statusChip}>
       <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
@@ -368,38 +384,34 @@ function StatusChip({ status }: { status: TripResponse["status"] }) {
 type TripCardProps = { trip: TripResponse; destinationName: string; cover?: DestinationCover; onPress: () => void };
 
 function PriorityTripCard({ trip, destinationName, cover, onPress }: TripCardProps) {
-  const isDraft = trip.status === "draft";
+  const summary = tripStopSummary(trip);
   return (
     <View style={styles.tripCard} testID="home-priority-trip">
-      <View style={styles.tripCoverWrap}>
-        <VerifiedImage aspectRatio={2.05} category={cover?.category} fallbackLabel={destinationName} image={cover?.image} />
-        <View style={styles.tripCoverTag}>
-          <StatusChip status={trip.status} />
+      <Pressable accessibilityLabel={`Mở ${trip.title ?? destinationName}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.pressed} testID="home-open-trip">
+        <View style={styles.tripCover}>
+          <VerifiedImage category={cover?.category} fallbackLabel={destinationName} fill image={cover?.image} />
+          <View style={styles.tripCoverTag}><StatusChip status={trip.status} /></View>
         </View>
-      </View>
-      <View style={styles.tripBody}>
-        <View style={styles.tripHeaderRow}>
-          <Text numberOfLines={2} style={styles.tripTitle}>
-            {trip.title ?? `Chuyến đi ${destinationName}`}
-          </Text>
-          <MonoLabel>{`${formatDate(trip.start_date)}`}</MonoLabel>
+        <View style={styles.tripBody}>
+          <View style={styles.tripHeaderRow}>
+            <Text numberOfLines={1} style={styles.tripTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
+            <MonoLabel>{formatDateRangeShort(trip.start_date, trip.end_date)}</MonoLabel>
+          </View>
+          <MonoLabel style={styles.tripMeta}>{summary ?? `${destinationName} · chưa có lịch trình`}</MonoLabel>
+          <StopStrip trip={trip} />
         </View>
-        <View style={styles.tripSubRow}>
-          <MapPin color={tokens.color.green} size={14} />
-          <MonoLabel color={tokens.color.ink2}>{destinationName}</MonoLabel>
-          <MonoLabel>{`· ${formatDate(trip.end_date)}`}</MonoLabel>
-        </View>
-        <AppButton
-          icon={isDraft ? FilePen : ArrowRight}
-          label={isDraft ? "Tiếp tục lập kế hoạch" : "Mở lịch trình"}
-          onPress={onPress}
-          size="sm"
-          testID="home-open-trip"
-          variant="primary"
-        />
-      </View>
+      </Pressable>
     </View>
   );
+}
+
+/** `12–14 Thg 12`, falling back to an explicit unverified label. */
+function formatDateRangeShort(start: string | null, end: string | null): string {
+  if (!start) return "Chưa xác minh";
+  const [, sm, sd] = start.split("-");
+  if (!end || end === start) return `${Number(sd)} Thg ${Number(sm)}`;
+  const [, em, ed] = end.split("-");
+  return sm === em ? `${Number(sd)}–${Number(ed)} Thg ${Number(sm)}` : `${Number(sd)} Thg ${Number(sm)} – ${Number(ed)} Thg ${Number(em)}`;
 }
 
 function CompactTripRow({ trip, destinationName, cover, onPress }: TripCardProps) {
@@ -412,23 +424,20 @@ function CompactTripRow({ trip, destinationName, cover, onPress }: TripCardProps
       testID={`home-trip-${trip.trip_id}`}
     >
       <View style={styles.thumb}>
-        <VerifiedImage aspectRatio={1} category={cover?.category} compact fallbackLabel={destinationName} image={cover?.image} />
+        <VerifiedImage category={cover?.category} compact fallbackLabel={destinationName} fill image={cover?.image} />
       </View>
       <View style={styles.rowCopy}>
-        <StatusChip status={trip.status} />
-        <Text numberOfLines={1} style={styles.rowTitle}>
-          {trip.title ?? `Chuyến đi ${destinationName}`}
-        </Text>
-        <MonoLabel>{`${formatDate(trip.start_date)} – ${formatDate(trip.end_date)}`}</MonoLabel>
+        <Text numberOfLines={1} style={styles.rowTitle}>{trip.title ?? `Chuyến đi ${destinationName}`}</Text>
+        <Text numberOfLines={1} style={styles.rowCaption}>{`${tripStatusMeta(trip.status).label} · ${formatDateRangeShort(trip.start_date, trip.end_date)}`}</Text>
       </View>
-      <ChevronRight color={tokens.color.faint} size={18} />
+      <ChevronRight color={tokens.color.faint} size={22} strokeWidth={1.9} />
     </Pressable>
   );
 }
 
-type DestinationPosterProps = { name: string; hint: string; cover?: DestinationCover; category?: string; onPress: () => void };
+type DestinationPosterProps = { name: string; hint: string; kind: string; cover?: DestinationCover; category?: string; onPress: () => void };
 
-function DestinationPosterCard({ name, hint, cover, category, onPress }: DestinationPosterProps) {
+function DestinationPosterCard({ name, hint, kind, cover, category, onPress }: DestinationPosterProps) {
   return (
     <Pressable
       accessibilityLabel={`Lập kế hoạch cho ${name}`}
@@ -436,20 +445,21 @@ function DestinationPosterCard({ name, hint, cover, category, onPress }: Destina
       onPress={onPress}
       style={({ pressed }) => [styles.posterCard, pressed && styles.pressed]}
     >
-      <View style={styles.posterImageWrap}>
-        <VerifiedImage aspectRatio={1.55} category={cover?.category ?? category} fallbackLabel={name} image={cover?.image} />
+      <VerifiedImage category={cover?.category ?? category} fallbackLabel={name} fill image={cover?.image} />
+      <View style={styles.posterTag}>
+        <MapPin color={tokens.color.ink} size={16} strokeWidth={1.9} />
+        <Text style={styles.posterTagText}>{kind}</Text>
+      </View>
+      <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.posterMark}>
+        <Bookmark color={tokens.color.ink} size={16} strokeWidth={1.9} />
       </View>
       <View style={styles.posterLabelCard}>
         <View style={styles.posterCopy}>
-          <Text numberOfLines={1} style={styles.posterTitle}>
-            {name}
-          </Text>
-          <Text numberOfLines={1} style={styles.posterSubtitle}>
-            {hint}
-          </Text>
+          <Text numberOfLines={1} style={styles.posterTitle}>{name}</Text>
+          <Text numberOfLines={1} style={styles.posterSubtitle}>{cover ? `${hint} · Có nguồn` : hint}</Text>
         </View>
         <View importantForAccessibility="no" style={styles.posterArrow}>
-          <ArrowUpRight color={tokens.color.white} size={16} strokeWidth={2.1} />
+          <ArrowUpRight color={tokens.color.white} size={16} strokeWidth={1.9} />
         </View>
       </View>
     </Pressable>

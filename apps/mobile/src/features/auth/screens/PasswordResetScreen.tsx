@@ -49,7 +49,7 @@ const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthStackParamList, "PasswordReset">) {
   const { api } = useAuth();
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [step, setStep] = useState<0 | 1>(0);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -91,42 +91,45 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
     }
   };
 
+  /** 04-xac-minh-mat-khau-moi: the code and the new password are entered together; verify, then reset. */
   const submit = async () => {
     if (step === 0) return sendCode();
     setError("");
-    if (step === 1 && !/^[0-9]{6}$/.test(otp)) {
+    if (!resetToken && !/^[0-9]{6}$/.test(otp)) {
       setError("Nhập đầy đủ 6 chữ số.");
       return;
     }
-    if (step === 2 && (password.length < 8 || password.length > 256 || !password.trim())) {
+    if (password.length < 8 || password.length > 256 || !password.trim()) {
       setError("Mật khẩu cần từ 8 đến 256 ký tự.");
       return;
     }
-    if (step === 2 && password !== confirmation) {
+    if (password !== confirmation) {
       setError("Mật khẩu xác nhận chưa khớp.");
       return;
     }
     setLoading(true);
+    let phase: "verify" | "confirm" = resetToken ? "confirm" : "verify";
     try {
-      if (step === 1) {
-        const response = await api.verifyPasswordReset({ email, otp });
-        setResetToken(response.reset_token);
+      let token = resetToken;
+      if (!token) {
+        token = (await api.verifyPasswordReset({ email, otp })).reset_token;
+        setResetToken(token);
         setOtp("");
-        setStep(2);
-      } else {
-        await api.confirmPasswordReset({ email, reset_token: resetToken, password });
-        setResetToken("");
-        setPassword("");
-        setConfirmation("");
-        navigation.reset({ index: 0, routes: [{ name: "Login", params: { passwordResetSuccess: true } }] });
+        phase = "confirm";
       }
+      await api.confirmPasswordReset({ email, reset_token: token, password });
+      setResetToken("");
+      setPassword("");
+      setConfirmation("");
+      navigation.reset({ index: 0, routes: [{ name: "Login", params: { passwordResetSuccess: true } }] });
     } catch (cause) {
       const unauthorized = asApiClientError(cause).kind === "unauthorized";
+      if (unauthorized && phase === "confirm") setResetToken("");
       setError(
         unauthorized
-          ? step === 1
+          ? phase === "verify"
             ? "Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới."
-            : "Phiên xác minh đã hết hạn. Hãy yêu cầu mã mới."
+            : "Phiên xác minh đã hết hạn. Hãy nhập mã mới."
           : "Không thể hoàn tất yêu cầu. Vui lòng thử lại."
       );
     } finally {
@@ -269,105 +272,96 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
     );
   }
 
+  const ready = (Boolean(resetToken) || otp.length === 6) && password.length >= 8 && confirmation.length > 0;
   return (
     <AppScreen style={styles.ivoryScreen}>
       <StatusBar style="dark" />
       <View style={styles.stepsHeader}>
         <BackButton label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
         <View style={styles.progressWrap}>
-          <StepProgressBar currentStep={step + 1} totalSteps={3} />
+          <StepProgressBar currentStep={2} totalSteps={3} />
         </View>
-        <MonoLabel color={tokens.color.ink}>{`${step + 1} / 3`}</MonoLabel>
+        <MonoLabel color={tokens.color.ink}>2 / 3</MonoLabel>
       </View>
 
-      <Text style={styles.ivoryEmailLine}>
-        {step === 1 ? `Mã đã gửi tới ${email}` : description}
-      </Text>
+      <Text style={styles.ivoryEmailLine}>Mã đã gửi tới {email}</Text>
       <Text accessibilityRole="header" style={styles.ivoryTitle}>
-        {title}
+        <Text style={styles.ivoryTitleBold}>Xác minh</Text> email
       </Text>
 
-      {step === 1 ? (
-        <View style={styles.formSection}>
-          <View style={styles.otpContainer}>
-            <View pointerEvents="none" style={styles.otpRow}>
-              {OTP_SLOTS.map((index) => {
-                const digit = otp[index] ?? "";
-                const active = index === Math.min(otp.length, 5);
-                return (
-                  <View key={index} style={[styles.otpCell, active && styles.otpCellActive]}>
-                    <Text style={styles.otpDigit}>{digit}</Text>
-                  </View>
-                );
-              })}
-            </View>
-            <TextInput
-              accessibilityLabel="Mã xác minh"
-              autoComplete="one-time-code"
-              caretHidden
-              editable={!loading}
-              keyboardType="number-pad"
-              maxLength={6}
-              onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, ""))}
-              style={styles.otpHiddenInput}
-              value={otp}
-            />
+      {resetToken ? <Text style={styles.resendNote}>Mã đã được xác minh. Hãy đặt mật khẩu mới.</Text> : (
+        <View style={styles.otpContainer}>
+          <View pointerEvents="none" style={styles.otpRow}>
+            {OTP_SLOTS.map((index) => {
+              const digit = otp[index] ?? "";
+              const active = index === Math.min(otp.length, 5);
+              return (
+                <View key={index} style={[styles.otpCell, active && styles.otpCellActive]}>
+                  <Text style={styles.otpDigit}>{digit}</Text>
+                </View>
+              );
+            })}
           </View>
-
-          <Text style={styles.resendNote}>{description}</Text>
-
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.ivoryError}>
-              {error}
-            </Text>
-          ) : null}
-
-          <AppButton disabled={loading} label={action} loading={loading} onPress={() => void submit()} variant="primary" />
-          <AppButton
-            disabled={loading || seconds > 0}
-            label={seconds > 0 ? `Gửi lại mã sau ${seconds}s` : "Gửi lại mã"}
-            onPress={() => void sendCode()}
-            variant="outline"
-          />
-          <AppButton disabled={loading} label="Thay đổi email" onPress={restart} variant="soft" />
-        </View>
-      ) : (
-        <View style={styles.formSection}>
-          <TextField
-            autoCapitalize="none"
-            autoComplete="new-password"
+          <TextInput
+            accessibilityLabel="Mã xác minh"
+            autoComplete="one-time-code"
+            caretHidden
             editable={!loading}
-            label="Mật khẩu mới"
-            leadingIcon={<LockKeyhole color={tokens.color.faint} size={18} strokeWidth={1.9} />}
-            maxLength={256}
-            onChangeText={setPassword}
-            placeholder="Ít nhất 8 ký tự"
-            secureTextEntry
-            value={password}
+            keyboardType="number-pad"
+            maxLength={6}
+            onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, ""))}
+            style={styles.otpHiddenInput}
+            value={otp}
           />
-          <TextField
-            autoCapitalize="none"
-            autoComplete="new-password"
-            editable={!loading}
-            label="Xác nhận mật khẩu"
-            leadingIcon={<LockKeyhole color={tokens.color.faint} size={18} strokeWidth={1.9} />}
-            maxLength={256}
-            onChangeText={setConfirmation}
-            placeholder="Nhập lại mật khẩu mới"
-            secureTextEntry
-            value={confirmation}
-          />
-
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.ivoryError}>
-              {error}
-            </Text>
-          ) : null}
-
-          <AppButton disabled={loading} label={action} loading={loading} onPress={() => void submit()} variant="primary" />
-          <AppButton disabled={loading} label="Yêu cầu mã mới" onPress={restart} variant="soft" />
         </View>
       )}
+
+      <View style={styles.resendRow}>
+        <Text style={styles.resendNote}>Chưa nhận được? </Text>
+        <Pressable accessibilityRole="button" disabled={loading || seconds > 0} hitSlop={8} onPress={() => void sendCode()}>
+          <Text style={[styles.resendLink, (loading || seconds > 0) && styles.resendLinkDisabled]}>Gửi lại mã</Text>
+        </Pressable>
+        {seconds > 0 ? <><Text style={styles.resendNote}> · </Text><MonoLabel>{`00:${String(seconds).padStart(2, "0")}`}</MonoLabel></> : null}
+      </View>
+
+      <Text style={styles.sectionTitle}>Đặt mật khẩu mới</Text>
+      <View style={styles.formSection}>
+        <TextField
+          autoCapitalize="none"
+          autoComplete="new-password"
+          editable={!loading}
+          hideLabel
+          label="Mật khẩu mới"
+          maxLength={256}
+          onChangeText={setPassword}
+          placeholder="Mật khẩu mới · ít nhất 8 ký tự"
+          secureTextEntry
+          value={password}
+        />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="new-password"
+          editable={!loading}
+          hideLabel
+          label="Xác nhận mật khẩu"
+          maxLength={256}
+          onChangeText={setConfirmation}
+          placeholder="Nhập lại mật khẩu mới"
+          secureTextEntry
+          value={confirmation}
+        />
+
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.ivoryError}>
+            {error}
+          </Text>
+        ) : null}
+
+        <AppButton label="Đổi mật khẩu" loading={loading} onPress={() => void submit()} style={[styles.submitButton, !ready && styles.submitButtonIdle]} variant="primary" />
+        <Pressable accessibilityRole="button" disabled={loading} hitSlop={8} onPress={restart} style={styles.changeEmail}>
+          <Text style={styles.changeEmailText}>Thay đổi email</Text>
+        </Pressable>
+      </View>
     </AppScreen>
   );
 }
