@@ -143,9 +143,9 @@ def create_test_app(*, live=False):
                     return AuthTokenResponse(
                         email=body.email,
                         display_name="Synthetic traveler",
-                        access_token=make_token(owner),
+                        access_token=make_token(owner, lifetime=timedelta(minutes=15)),
                         refresh_token=make_token(owner, token_type="refresh"),
-                        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+                        expires_at=datetime.now(UTC) + timedelta(minutes=15),
                     )
 
             application.dependency_overrides[get_db] = database
