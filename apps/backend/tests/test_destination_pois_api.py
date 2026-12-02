@@ -623,6 +623,43 @@ class DestinationPoisApiTests(unittest.TestCase):
         self.assertNotIn(db_url, response.text)
         self.assertEqual(session.executed_statements, [])
 
+    def test_current_dataset_photo_wins_over_an_older_database_photo(self) -> None:
+        self._override_session(
+            _InMemoryPoiImageSession(
+                [
+                    _make_poi_image_row(
+                        destination_id=destination_id,
+                        poi_id=f"{destination_id}:poi:001",
+                        image_status=PoiImageStatus.VERIFIED.value,
+                        image_url="https://images.example/old-import.jpg",
+                        source_url="https://images.example/old-source",
+                        license_name="CC BY-SA 4.0",
+                        verified_at=datetime(2026, 11, 13, tzinfo=UTC),
+                        is_primary=True,
+                        display_order=0,
+                    )
+                    for destination_id in ("da-lat", "nha-trang")
+                ]
+            )
+        )
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination_id=destination_id):
+                response = self.client.get(f"/api/destinations/{destination_id}/pois")
+                self.assertEqual(response.status_code, 200)
+                poi = next(
+                    item
+                    for item in response.json()["items"]
+                    if item["poi_id"] == f"{destination_id}:poi:001"
+                )
+                primary = next(image for image in poi["images"] if image["is_primary"])
+                source = next(
+                    item for item in poi["source_urls"] if item["source_id"] == primary["source_id"]
+                )
+                self.assertEqual(poi["primary_image"]["image_url"], primary["url"])
+                self.assertEqual(poi["primary_image"]["source_url"], source["url"])
+                self.assertEqual(poi["primary_image"]["license"], source["license"])
+                self.assertEqual(poi["primary_image"]["image_status"], "verified")
+
     def test_destination_isolation_never_leaks_other_destination_pois_or_images(
         self,
     ) -> None:

@@ -21,7 +21,4 @@ export const styles = StyleSheet.create({
   body: { color: tokens.color.ink2, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
   more: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 6, minHeight: 34 },
   moreText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13 },
-  bleed: { marginHorizontal: -20 },
-  galleryRow: { gap: 12, paddingHorizontal: 20 },
-  galleryItem: { borderRadius: 22, height: 120, overflow: "hidden", width: 160 }
 });

@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronUp, Clock, Play, Ticket, Timer, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
 import { Badge } from "../../../components/Badge";
@@ -16,7 +16,7 @@ import { styles } from "./PoiDetailContent.styles";
 type Props = {
   entry: GuideEntryDetail;
   language: GuideLanguage;
-  /** Catalog POI (`GET /destinations/{id}/pois`): preferred source for facts and the licensed primary image. */
+  /** Catalog POI (`GET /destinations/{id}/pois`): preferred source for facts and fallback image. */
   catalogPoi?: DestinationPoiSummary | null;
   /** Category when the entry carries no POI (e.g. labeled demo content). */
   category?: string | null;
@@ -41,7 +41,8 @@ const COLLAPSE_AT = 420;
 /** 25-chi-tiet-dia-diem: full-bleed photo, ivory sheet with a floating lime play button. */
 export function PoiDetailContent({ entry, language, catalogPoi = null, category = null, showCorpus = true, onBack, heroRight, topInset = 0, onPlay, children, footer }: Props) {
   const poi = catalogPoi ?? entry.poi ?? null;
-  const images = uniqueImages([catalogPoi?.primary_image, entry.poi?.primary_image, ...(entry.images ?? [])]);
+  const guideImages = uniqueImages([entry.poi?.primary_image, ...(entry.images ?? [])]);
+  const images = guideImages.length ? guideImages : uniqueImages([catalogPoi?.primary_image]);
   const name = poi ? (language === "en" ? poi.name_en : poi.name_vi) : entry.title;
   const categoryMeta = poiCategoryMeta(poi?.category ?? category);
   const [failedUrls, setFailedUrls] = useState<string[]>([]);
@@ -74,12 +75,6 @@ export function PoiDetailContent({ entry, language, catalogPoi = null, category 
         {hero?.attribution || hero?.license ? <Text numberOfLines={1} style={styles.credit}>Ảnh: © {hero.attribution ?? hero.license}</Text> : null}
         {children}
       </View>
-      {images.filter((image) => image !== hero && !failedUrls.includes(image.image_url ?? "")).length > 0 ? <>
-        <SectionHeader spaced title="Hình ảnh địa điểm" />
-        <ScrollView horizontal contentContainerStyle={styles.galleryRow} showsHorizontalScrollIndicator={false} style={styles.bleed}>
-          {images.filter((image) => image !== hero && !failedUrls.includes(image.image_url ?? "")).slice(0, 5).map((image, index) => <View key={image.poi_image_id ?? `${image.image_url}-${index}`} style={styles.galleryItem}><VerifiedImage category={poi?.category ?? category} compact fallbackLabel={name} fill image={image} /></View>)}
-        </ScrollView>
-      </> : null}
       {showCorpus ? entry.sections.map((section, index) => <CorpusSection content={section.content} heading={section.heading} key={`${section.heading}-${index}`} />) : null}
       {showCorpus && !entry.sections.length ? <View style={styles.notice}><StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /></View> : null}
       {footer}
