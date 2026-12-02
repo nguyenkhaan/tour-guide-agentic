@@ -57,6 +57,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Chuẩn bị 14 itinerary tổng hợp gồm lịch sạch và lịch cài 1–2 lỗi, chia đều giữa Đà Lạt và Nha Trang.
 - [x] Đo recall, precision và false positive trên bộ fixture với reviewer kiểm soát.
 - [x] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ fixture.
+- [x] Xuất bảng so sánh live theo điểm đến và tổng hợp trên 6 cặp yêu cầu, gồm 5 cặp hoàn chỉnh (6.1.3).
 - [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
 - [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
 - [x] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.

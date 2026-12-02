@@ -1,6 +1,6 @@
 # Bằng chứng kiểm thử UC-06
 
-## Bộ fixture và phép đo
+## Bộ fixture và phép đo kiểm soát
 
 Bộ v1 có 14 lịch trình tổng hợp, gồm 7 ca tại Đà Lạt và 7 ca tại Nha Trang. Mỗi địa điểm có lịch sạch, ca thiếu giá, ca thiếu giá cùng chặng chưa xác minh, ca vượt ngân sách, ca có vùng hạn chế active, ca có dông và ca chứa POI của địa điểm khác. Runner nạp gold sau khi workflow chạy xong. Bản ghi dùng lịch, giá, thời tiết và routing từ fixture. [Đầu vào](../../evals/fixtures/uc06-review-controlled.json) · [Gold](../../evals/gold/uc06-review-controlled.json)
 
@@ -13,6 +13,30 @@ Reviewer kiểm soát `scripted-required-findings-v1` phản hồi theo facts đ
 | Tổng | 14 | 12/12 | 12/12 | 0 | 10/14 → 10/14 | 6/14 → 10/14 |
 
 Hai lượt A/B bắt đầu từ cùng lịch trình và dùng cùng validator. Lượt bật review chạy coordinator và sửa theo giá hay thời lượng chặng có sẵn trong fixture. Cả hai lượt đều loại bốn ca vượt ngân sách hoặc sai điểm đến. Review giúp bốn lịch trình hết cảnh báo về dữ kiện giá hoặc chặng di chuyển. Báo cáo JSON giữ kết quả từng ca và từng điểm đến. Ngưỡng recall 75% cho model thật vẫn cần đo riêng. [Kết quả JSON](PS3.1.3-uc06-evidence.json)
+
+## So sánh live có và không có reviewer
+
+Lượt chạy `uc06-review-comparison` ngày **02/12/2026** dùng `openai/gpt-oss-20b` qua OpenRouter, commit `12ea687`, fixture v1.0.0 và data version `2026.11.20` ở cả hai điểm đến. Mỗi yêu cầu tổng hợp tạo hai lịch độc lập, dùng cùng cấu hình model và quy tắc validator UC-02. Kết quả từng ca được lưu cục bộ tại `evals/results/uc06-review-comparison-live.json`. [Fixture của suite](../../evals/fixtures/uc06-review-comparison.json)
+
+**Qua validator** gồm trạng thái `valid` và `warning`. Cột **Hết cảnh báo** chỉ tính `valid`. Số vi phạm trung bình tính cả lỗi và cảnh báo còn lại. Tỷ lệ và trung bình của hai nhánh dùng cùng mẫu số là số cặp hoàn chỉnh.
+
+| Điểm đến | Cặp hoàn chỉnh / đã chạy | Qua validator, tắt reviewer | Qua validator, bật reviewer | Chênh lệch | Hết cảnh báo, tắt → bật | Vi phạm TB, tắt → bật |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Đà Lạt | 2/3 | 0/2 (0%) | 2/2 (100%) | +100 điểm % | 0/2 → 1/2 | 3,00 → 0,50 |
+| Nha Trang | 3/3 | 1/3 (33,3%) | 1/3 (33,3%) | 0 điểm % | 0/3 → 0/3 | 3,33 → 3,67 |
+| **Tổng** | **5/6** | **1/5 (20%)** | **3/5 (60%)** | **+40 điểm %** | **0/5 → 1/5** | **3,20 → 2,40** |
+
+| Điểm đến | Thời gian trung bình mỗi nhánh (giây), tắt → bật | Token trung bình mỗi nhánh, tắt → bật |
+| --- | ---: | ---: |
+| Đà Lạt | 46,8 → 84,9 | 18.167,5 → 49.889,5 |
+| Nha Trang | 40,4 → 121,9 | 12.585,7 → 58.956,3 |
+| **Tổng** | **42,9 → 107,1** | **14.818,4 → 55.329,6** |
+
+- Ca ngân sách thấp ở Đà Lạt chuyển từ `invalid` sang `valid`, với số vi phạm giảm từ 2 xuống 0.
+- Ca mưa lớn ở Nha Trang chuyển từ `warning` sang `invalid`. Ca thường ở Nha Trang chuyển theo chiều ngược lại, từ `invalid` sang `warning`, nên tỷ lệ qua validator ở điểm đến này giữ nguyên.
+- Ca mưa lớn ở Đà Lạt thiếu cả ba reviewer với mã `invalid_data`. Ca này nằm ngoài mẫu số. Kết quả chỉ ghi mã lỗi của reviewer nên nguyên nhân cụ thể vẫn chưa xác định.
+
+Các số liệu mô tả một lượt chạy với fixture tổng hợp và hai lần lập lịch độc lập cho mỗi ca. Việc kiểm chứng ngưỡng recall 75% thuộc suite `uc06-review`.
 
 ## Kiểm thử API kiểm soát
 
