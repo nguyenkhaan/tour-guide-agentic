@@ -51,6 +51,7 @@ export interface MapPinViewModel {
   verifiedAtLabelVi: string;
   hasErrorViolation: boolean;
   hasWarningViolation: boolean;
+  restrictionNoticeVi: string | null;
   imageUrl?: string | null;
 }
 
@@ -329,6 +330,11 @@ export function buildMapViewModel(
       const hasWarningViolation = slotViolations.some(
         (v: AnyViolation) => v.severity === "warning"
       );
+      const restrictionNoticeVi = slotViolations.some((v) => v.rule === "restricted_area_active")
+        ? "Khu vực đang hạn chế"
+        : slotViolations.some((v) => v.rule === "restricted_area_unknown")
+          ? "Chưa rõ tình trạng khu vực"
+          : null;
 
       const prevSlot = index > 0 ? processedSlots[index - 1].slot : null;
       const slotRouteMode = resolveRouteMode(slot);
@@ -399,7 +405,7 @@ export function buildMapViewModel(
         costLabelVi: isCostUnverified ? "Chưa xác minh giá" : formatVnd(costVnd),
         isCostUnverified,
         openingHoursLabelVi: isHoursUnverified
-          ? "Chưa xác minh"
+          ? "Giờ mở cửa chưa xác minh"
           : slot.opening_hours || poi.opening_hours || "Chưa xác minh",
         isHoursUnverified,
         sourceLabelVi: poi.source_url || slot.cost_source || "data/destinations",
@@ -407,6 +413,7 @@ export function buildMapViewModel(
         verifiedAtLabelVi: poi.verified_at || "Chưa xác minh",
         hasErrorViolation,
         hasWarningViolation,
+        restrictionNoticeVi,
         imageUrl: isPoiImageVerified(poi) ? poi.imageUrl : null
       };
     }

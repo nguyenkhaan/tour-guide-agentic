@@ -179,7 +179,7 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
         <Text numberOfLines={2} style={styles.summary}>{session.summary ?? (session.kind === "trip_companion" ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.")}</Text>
         <View style={styles.metaRow}>
           {hasPlace ? <View style={styles.chip}><MapPin color={tokens.color.primary} size={13} /><Text numberOfLines={1} style={styles.chipText}>{session.trip_id ? `Chuyến đi · ${destinationLabel(session.destination_id)}` : destinationLabel(session.destination_id)}</Text></View> : null}
-          <View style={styles.chip}><Text numberOfLines={1} style={styles.chipText}>{session.kind === "trip_companion" ? "Trợ lý hành trình" : "Hỏi đáp địa điểm"}</Text></View>
+          <View style={styles.chip}><Text numberOfLines={1} style={styles.chipText}>{session.kind === "trip_companion" ? "Trợ lý hành trình" : session.trip_id ? "Hỏi đáp có nguồn" : "Hỏi đáp địa điểm"}</Text></View>
           <View style={styles.meta}><Clock color={tokens.color.muted} size={13} /><Text style={styles.metaText}>{relativeDate(session.updated_at)}</Text></View>
         </View>
       </View>

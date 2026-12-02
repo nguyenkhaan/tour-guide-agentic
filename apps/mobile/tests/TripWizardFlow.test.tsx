@@ -68,7 +68,7 @@ function fakeTripApi(overrides: Partial<TripApi> = {}): TripApi {
 }
 
 function navigationMock() {
-  return { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+  return { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), canGoBack: jest.fn().mockReturnValue(true) };
 }
 
 function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initialDraft: TripDraft = draft) {
@@ -84,6 +84,25 @@ function renderScreen(Screen: React.ComponentType<any>, tripApi: TripApi, initia
 }
 
 describe("trip wizard wired to the intake API", () => {
+  it("returns to destination selection when TripBasic is the stack root", () => {
+    const navigation = renderScreen(TripBasicScreen, fakeTripApi());
+    navigation.canGoBack.mockReturnValue(false);
+
+    fireEvent.press(screen.getByRole("button", { name: "Quay lại" }));
+
+    expect(navigation.replace).toHaveBeenCalledWith("CreateTrip");
+    expect(navigation.goBack).not.toHaveBeenCalled();
+  });
+
+  it("returns to the previous screen when TripBasic has navigation history", () => {
+    const navigation = renderScreen(TripBasicScreen, fakeTripApi());
+
+    fireEvent.press(screen.getByRole("button", { name: "Quay lại" }));
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
   it("skips TripSuggestions and routes directly to PlanGenerating when route === 'plan' and questions are empty", async () => {
     const api = fakeTripApi({ createTripProfile: jest.fn().mockResolvedValue(ready) });
     const navigation = renderScreen(TripBasicScreen, api);

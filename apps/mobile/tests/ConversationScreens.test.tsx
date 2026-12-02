@@ -41,6 +41,7 @@ describe("AgentSessionsScreen", () => {
   it("opens the exact trip assistant session rather than the save-only composer", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "trip-session-1", title: "Trợ lý Đà Lạt", destination_id: "da-lat", trip_id: "trip-1", status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
     const navigation = renderList(api);
+    expect(await screen.findByText("Hỏi đáp có nguồn")).toBeTruthy();
     fireEvent.press(await screen.findByText("Trợ lý Đà Lạt"));
     expect(navigation.navigate).toHaveBeenCalledWith("TripAssistant", { tripId: "trip-1", destinationId: "da-lat", agentSessionId: "trip-session-1" });
   });
