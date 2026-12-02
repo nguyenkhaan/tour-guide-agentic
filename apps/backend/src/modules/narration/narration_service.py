@@ -71,6 +71,7 @@ class NarrationRun:
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
 PlanProgressSink = Callable[[PlanProgressDTO], Awaitable[None]]
+_PLAN_APPROVAL_INTERRUPTED = "plan_approval_interrupted"
 
 
 def _general_chat(body: NarrationRequest) -> bool:
@@ -401,6 +402,8 @@ class NarrationService:
 
         clarification = resolution.clarification
         if clarification:
+            if body.agent_session_id is not None and trip_id is None:
+                await self._interrupt_plan_approval(body, subject, general_chat=general_chat)
             return NarrationResponse(
                 run_id=context.run_id,
                 destination_id=body.destination_id,
@@ -483,15 +486,34 @@ class NarrationService:
             raise
         return result
 
-    async def _latest_assistant_message(
-        self, session_id: UUID, subject: str
-    ) -> MessageModel | None:
+    async def _interrupt_plan_approval(
+        self, body: NarrationRequest, subject: str, *, general_chat: bool
+    ) -> None:
+        session_id = body.agent_session_id
+        assert session_id is not None
+        await self._session(
+            session_id, subject, body.destination_id, for_update=True, general_chat=general_chat
+        )
+        row, state = await self._latest_plan_state(session_id, subject)
+        if (
+            row is not None
+            and state is not None
+            and state.proposal is not None
+            and state.proposal.status in {"awaiting_approval", "approved"}
+            and state.expires_at > datetime.now(UTC)
+            and not row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
+        ):
+            row.metadata_json = {**row.metadata_json, _PLAN_APPROVAL_INTERRUPTED: True}
+            await self._db.commit()
+        else:
+            await self._db.rollback()
+
+    async def _latest_message(self, session_id: UUID, subject: str) -> MessageModel | None:
         return await self._db.scalar(
             select(MessageModel)
             .where(
                 MessageModel.agent_session_id == session_id,
                 MessageModel.user_id == subject,
-                MessageModel.role == "assistant",
             )
             .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
             .limit(1)
@@ -585,23 +607,28 @@ class NarrationService:
             and (state.proposal is None or state.proposal.status == "awaiting_approval")
             else None
         )
-        if action is not None and (body.action is not None or previous is not None):
-            proposal = previous.proposal if previous else None
-            if (
-                row is None
-                or state is None
-                or proposal is None
-                or (body.proposal_id is not None and body.proposal_id != proposal.proposal_id)
-            ):
-                await self._db.rollback()
-                return reply(
-                    "This proposal is no longer active."
-                    if english
-                    else "Đề xuất này không còn hiệu lực."
-                )
+        if action is not None:
             if body.action is None:
-                latest_assistant = await self._latest_assistant_message(session_id, subject)
-                if latest_assistant is None or latest_assistant.message_id != row.message_id:
+                candidate = state.proposal if state and state.expires_at > now else None
+                if (
+                    row is None
+                    or candidate is None
+                    or (
+                        candidate.status != "awaiting_approval"
+                        and not (action == "approve_plan" and candidate.status == "approved")
+                    )
+                ):
+                    await self._db.rollback()
+                    return None
+                latest = await self._latest_message(session_id, subject)
+                if (
+                    latest is None
+                    or latest.message_id != row.message_id
+                    or row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
+                ):
+                    if candidate.status == "approved":
+                        await self._db.rollback()
+                        return None
                     result = reply(
                         "There is a pending plan proposal earlier in this conversation. "
                         "Please use the Approve or Cancel button on that proposal card."
@@ -615,6 +642,19 @@ class NarrationService:
                     )
                     await self._db.commit()
                     return result
+            proposal = previous.proposal if previous else None
+            if (
+                row is None
+                or state is None
+                or proposal is None
+                or (body.proposal_id is not None and body.proposal_id != proposal.proposal_id)
+            ):
+                await self._db.rollback()
+                return reply(
+                    "This proposal is no longer active."
+                    if english
+                    else "Đề xuất này không còn hiệu lực."
+                )
             resolved = proposal.model_copy(
                 update={"status": "approved" if action == "approve_plan" else "cancelled"}
             )

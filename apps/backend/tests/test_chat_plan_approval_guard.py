@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
+from src.modules.memory_proposal.memory_proposal_service import PRIVATE_INPUT_PLACEHOLDER
 from src.modules.narration import narration_service
 from src.modules.narration.narration_dto import (
     NarrationRequest,
@@ -20,6 +21,7 @@ from src.services.destination_registry import DestinationRegistry
 
 VI_APPROVE = "\u0111\u1ed3ng \u00fd"
 VI_CANCEL = "hu\u1ef7"
+MEMORY_ONLY_QUESTION = "T\u00f4i b\u1ecb d\u1ecb \u1ee9ng v\u1edbi \u0111\u1eadu ph\u1ed9ng"
 
 
 def pending_plan_state(now: datetime) -> ChatPlanState:
@@ -76,6 +78,24 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
     def assistant_message(self, metadata: dict) -> MessageModel:
         return MessageModel(message_id=uuid4(), role="assistant", metadata_json=metadata)
 
+    def request(
+        self,
+        question: str,
+        *,
+        language: Literal["en", "vi"] = "en",
+        action: Literal["approve_plan", "cancel_plan"] | None = None,
+        intent: Literal["auto", "knowledge"] = "auto",
+    ) -> NarrationRequest:
+        return NarrationRequest(
+            agent_session_id=self.session.agent_session_id,
+            destination_id="da-lat",
+            intent=intent,
+            question=question,
+            language=language,
+            action=action,
+            proposal_id=self.proposal.proposal_id if action else None,
+        )
+
     async def turn(
         self,
         question: str,
@@ -83,17 +103,13 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         language: Literal["en", "vi"] = "en",
         action: Literal["approve_plan", "cancel_plan"] | None = None,
     ) -> NarrationResponse:
-        request = NarrationRequest(
-            agent_session_id=self.session.agent_session_id,
-            destination_id="da-lat",
-            intent="auto",
-            question=question,
-            language=language,
-            action=action,
-            proposal_id=self.proposal.proposal_id if action else None,
-        )
         response = await self.service._plan_turn(
-            request, self.subject, question, DestinationRegistry(), None, None
+            self.request(question, language=language, action=action),
+            self.subject,
+            question,
+            DestinationRegistry(),
+            None,
+            None,
         )
         assert response is not None
         self.session_lookup.assert_awaited_with(
@@ -126,7 +142,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
     async def test_non_adjacent_text_saves_reminder_without_reactivating_proposal(self) -> None:
         for question, language, context in (
             ("ok", "en", {"intent": "knowledge"}),
-            (VI_APPROVE, "vi", {"memory_only": True}),
+            (VI_APPROVE, "vi", {"intent": "knowledge"}),
             (VI_CANCEL, "vi", {"intent": "knowledge"}),
         ):
             with self.subTest(question=question):
@@ -153,6 +169,80 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual(self.session.destination_id, "nha-trang")
         self.db.commit.assert_awaited()
+        self.create_plans.assert_not_awaited()
+
+    async def test_knowledge_clarification_interrupts_without_saving_history(self) -> None:
+        recent_rows = Mock()
+        recent_rows.scalars.return_value.all.return_value = []
+        self.db.execute.return_value = recent_rows
+        self.db.scalar.side_effect = [self.proposal_row]
+        clarification = await self.service.narrate(
+            self.request("What should I see in Nha Trang?", intent="knowledge"), self.subject
+        )
+        self.assertEqual(clarification.status, "needs_clarification")
+        self.assertEqual(clarification.suggested_destination_id, "nha-trang")
+        self.session_lookup.assert_awaited_with(
+            self.session.agent_session_id,
+            self.subject,
+            "da-lat",
+            for_update=True,
+            general_chat=False,
+        )
+        self.assertEqual(self.session.destination_id, "nha-trang")
+        self.assertEqual(self.session.updated_at, self.now)
+        self.db.add_all.assert_not_called()
+        self.db.commit.assert_awaited_once()
+        self.assertEqual(
+            self.proposal_row.metadata_json["plan_chat_state"], self.state.model_dump(mode="json")
+        )
+
+        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+        self.assertEqual((await self.turn("ok")).status, "needs_clarification")
+        self.create_plans.assert_not_awaited()
+
+    async def test_latest_memory_only_user_row_interrupts_approval(self) -> None:
+        memory = await self.service.narrate(self.request(MEMORY_ONLY_QUESTION), self.subject)
+        self.assertIsNone(memory.answer)
+        (user_message,) = self.db.add_all.call_args.args[0]
+        self.assertEqual(user_message.role, "user")
+        self.assertEqual(user_message.content, PRIVATE_INPUT_PLACEHOLDER)
+        self.assertTrue(user_message.metadata_json["memory_only"])
+
+        self.db.scalar.side_effect = [self.proposal_row, user_message]
+        self.assertEqual((await self.turn("ok")).status, "needs_clarification")
+        self.create_plans.assert_not_awaited()
+
+    async def test_late_approval_of_still_adjacent_consumed_proposal_is_inactive(self) -> None:
+        approved = self.proposal.model_copy(update={"status": "approved"})
+        self.service._resolve_proposal(self.proposal_row, self.state, approved)
+        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+
+        result = await self.turn("ok")
+
+        self.assertEqual(result.answer, "This proposal is no longer active.")
+        self.assertEqual(result.created_plans, ())
+        self.db.rollback.assert_awaited_once()
+        self.db.add_all.assert_not_called()
+        self.create_plans.assert_not_awaited()
+
+    async def test_unrelated_acknowledgments_fall_through_to_narration(self) -> None:
+        intake_row = self.assistant_message(
+            {
+                "plan_chat_state": self.state.model_copy(update={"proposal": None}).model_dump(
+                    mode="json"
+                )
+            }
+        )
+        approved = self.proposal.model_copy(update={"status": "approved"})
+        self.service._resolve_proposal(self.proposal_row, self.state, approved)
+        for rows in ([None], [intake_row], [self.proposal_row, self.assistant_message({})]):
+            with self.subTest(rows=rows):
+                self.db.scalar.side_effect = rows
+                response = await self.service._plan_turn(
+                    self.request("ok"), self.subject, "ok", DestinationRegistry(), None, None
+                )
+                self.assertIsNone(response)
+        self.db.add_all.assert_not_called()
         self.create_plans.assert_not_awaited()
 
     async def test_explicit_approval_does_not_need_adjacent_assistant_lookup(self) -> None:

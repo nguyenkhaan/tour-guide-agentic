@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
+from src.modules.memory_proposal.memory_proposal_service import PRIVATE_INPUT_PLACEHOLDER
 from src.modules.narration.narration_dto import (
     NarrationResponse,
     NarrationRunResponse,
@@ -19,7 +20,12 @@ from src.modules.narration.narration_dto import (
 )
 from src.modules.narration.narration_service import NarrationService
 from tests.narration_http_server import create_test_app
-from tests.test_chat_plan_approval_guard import VI_APPROVE, VI_CANCEL, pending_plan_state
+from tests.test_chat_plan_approval_guard import (
+    MEMORY_ONLY_QUESTION,
+    VI_APPROVE,
+    VI_CANCEL,
+    pending_plan_state,
+)
 from tests.test_planner_graph import _agent, _draft, _valid_day
 
 SYNC_PATH = "/api/narration"
@@ -233,6 +239,57 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("plan_proposal", row.metadata_json)
             self.assertNotIn("plan_chat_state", row.metadata_json)
 
+    async def assert_knowledge_clarification_interrupts_approval(self, path: str) -> None:
+        message_id, proposal = await self.seed_proposal()
+        clarification = await self.turn(path, "What should I see in Nha Trang?", intent="knowledge")
+        self.assertEqual(clarification.status, "needs_clarification")
+        self.assertEqual(clarification.suggested_destination_id, "nha-trang")
+        self.assertIsNotNone(clarification.answer)
+        self.assertIsNone(clarification.plan_proposal)
+        async with self.factory() as db:
+            session = await db.get(AgentSessionModel, self.session_id)
+            assert session is not None
+            self.assertEqual(session.destination_id, DESTINATION)
+            messages = await db.scalars(
+                select(MessageModel.message_id).where(
+                    MessageModel.agent_session_id == self.session_id,
+                    MessageModel.user_id == self.owner_id,
+                )
+            )
+            self.assertEqual(messages.all(), [message_id])
+        await self.assert_blocked(await self.turn(path, "ok"), message_id)
+        await self.assert_blocked(await self.turn(path, "ok"), message_id)
+        resolved = await self.turn(
+            path, "Use proposal card", action="approve_plan", proposal_id=str(proposal.proposal_id)
+        )
+        await self.assert_draft(resolved, proposal)
+        await self.assert_proposal_status(message_id, "approved")
+
+    async def assert_memory_turn_interrupts_approval(self, path: str) -> None:
+        message_id, proposal = await self.seed_proposal()
+        memory = await self.turn(path, MEMORY_ONLY_QUESTION)
+        self.assertEqual(memory.status, "completed")
+        self.assertIsNone(memory.answer)
+        self.assertIsNone(memory.plan_proposal)
+        async with self.factory() as db:
+            rows = await db.scalars(
+                select(MessageModel).where(
+                    MessageModel.agent_session_id == self.session_id,
+                    MessageModel.user_id == self.owner_id,
+                    MessageModel.message_id != message_id,
+                )
+            )
+            row = rows.one()
+            self.assertEqual(row.role, "user")
+            self.assertEqual(row.content, PRIVATE_INPUT_PLACEHOLDER)
+            self.assertTrue(row.metadata_json["memory_only"])
+            self.assertNotIn(MEMORY_ONLY_QUESTION, str(row.metadata_json))
+        await self.assert_blocked(await self.turn(path, "ok"), message_id)
+        resolved = await self.turn(
+            path, "Use proposal card", action="cancel_plan", proposal_id=str(proposal.proposal_id)
+        )
+        await self.assert_cancelled(resolved, proposal, message_id)
+
     async def assert_explicit_recovery(
         self,
         path: str,
@@ -270,6 +327,18 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_stale_cancel(self) -> None:
         await self.assert_mixed_turn_guard(RUNS_PATH, VI_CANCEL)
+
+    async def test_sync_knowledge_clarification_breaks_targetless_adjacency(self) -> None:
+        await self.assert_knowledge_clarification_interrupts_approval(SYNC_PATH)
+
+    async def test_async_knowledge_clarification_breaks_targetless_adjacency(self) -> None:
+        await self.assert_knowledge_clarification_interrupts_approval(RUNS_PATH)
+
+    async def test_sync_memory_only_turn_breaks_targetless_adjacency(self) -> None:
+        await self.assert_memory_turn_interrupts_approval(SYNC_PATH)
+
+    async def test_async_memory_only_turn_breaks_targetless_adjacency(self) -> None:
+        await self.assert_memory_turn_interrupts_approval(RUNS_PATH)
 
     async def test_sync_explicit_approval_after_knowledge(self) -> None:
         await self.assert_explicit_recovery(SYNC_PATH, "approve_plan", after_reminder=False)
@@ -339,6 +408,15 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         await self.assert_cancelled(result, proposal, message_id)
 
     async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
+        await self.assert_approval_race(SYNC_PATH, explicit=True)
+
+    async def test_concurrent_targetless_approvals_serialize_on_postgresql_row_lock(self) -> None:
+        await self.assert_approval_race(SYNC_PATH, explicit=False)
+
+    async def test_mixed_sync_async_targetless_approval_race_reaches_postgresql(self) -> None:
+        await self.assert_approval_race(RUNS_PATH, explicit=False)
+
+    async def assert_approval_race(self, competing_path: str, *, explicit: bool) -> None:
         message_id, proposal = await self.seed_proposal()
         lock_read = asyncio.Event()
         release = asyncio.Event()
@@ -358,9 +436,11 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                 await release.wait()
             return state
 
-        async def approve() -> NarrationResponse:
+        async def approve(path: str) -> NarrationResponse:
+            if not explicit:
+                return await self.turn(path, "ok")
             return await self.turn(
-                SYNC_PATH,
+                path,
                 "Approve this plan",
                 action="approve_plan",
                 proposal_id=str(proposal.proposal_id),
@@ -371,10 +451,10 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(NarrationService, "_latest_plan_state", hold_first_state_read),
         ):
             async with asyncio.timeout(30), asyncio.TaskGroup() as requests:
-                winner = requests.create_task(approve())
+                winner = requests.create_task(approve(SYNC_PATH))
                 await lock_read.wait()
                 winner_pid = await backend_pids.get()
-                loser = requests.create_task(approve())
+                loser = requests.create_task(approve(competing_path))
                 try:
                     loser_pid = await backend_pids.get()
                     self.assertNotEqual(winner_pid, loser_pid)
