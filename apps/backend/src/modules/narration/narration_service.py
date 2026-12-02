@@ -872,6 +872,12 @@ class NarrationService:
         total: int,
         language: Literal["vi", "en"],
     ) -> str:
+        if not cards and not validation_failed:
+            return (
+                f"Could not create {total}/{total} draft plans. Please try again later."
+                if language == "en"
+                else f"Không thể tạo {total}/{total} kế hoạch nháp. Vui lòng thử lại sau."
+            )
         attention = sum(card.requires_user_attention is True for card in cards)
         reviewed = len(cards) - attention
         failed = total - len(cards)

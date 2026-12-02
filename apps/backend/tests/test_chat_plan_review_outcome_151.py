@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -5,7 +6,8 @@ from typing import Literal
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
 
-from fastapi import HTTPException
+import httpx
+from fastapi import FastAPI, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.tools.shared.contract import ToolError
@@ -13,22 +15,27 @@ from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtr
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewResult
 from src.agentic.workflows.review.graph import ReviewWorkflowResult
+from src.db import get_db
+from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.modules.narration.narration_dto import (
     NarrationRequest,
     NarrationResponse,
+    NarrationRunResponse,
     PlanBoardCardDTO,
     PlanProposalDTO,
     PlanProposalSpecDTO,
 )
-from src.modules.narration.narration_service import NarrationService
+from src.modules.narration.narration_router import router
+from src.modules.narration.narration_service import NARRATION_RUNS, NarrationService
 from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
 from src.modules.trip.trip_service import TripService
-from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import CreateItineraryRequest, ItineraryResponse, ValidationStatus
 from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse
 from src.shared.trip_profile_dto import TripProfile
 from src.shared.trip_state_dto import TripState
 from tests.test_itinerary_api import _profile, _result
+
+NarrationEntrypoint = Literal["/api/narration", "/api/narration/runs"]
 
 
 def _planning(trip_id: UUID, status: ValidationStatus) -> PlanningResult:
@@ -206,10 +213,12 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def _approve(
-        self, language: Literal["en", "vi"], *outcomes: ItineraryResponse | Exception
+        self,
+        language: Literal["en", "vi"],
+        *outcomes: ItineraryResponse | Exception,
+        entrypoint: NarrationEntrypoint | None = None,
     ) -> tuple[NarrationResponse, list[int]]:
         database = AsyncMock(spec=AsyncSession)
-        service = NarrationService(database)
         now = datetime.now(UTC)
         start = now.date() + timedelta(days=14)
         proposal = PlanProposalDTO(
@@ -244,15 +253,40 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
             expires_at=now + timedelta(minutes=15),
         )
         progress = AsyncMock()
+        pending_outcomes = iter(outcomes)
+        actual_timeout = asyncio.timeout
+        plan_deadline: asyncio.Timeout | None = None
+
+        def capture_plan_deadline(delay: float | None) -> asyncio.Timeout:
+            nonlocal plan_deadline
+            deadline = actual_timeout(delay)
+            if delay == 600:
+                plan_deadline = deadline
+            return deadline
+
+        async def draft_outcome(*args: object, **kwargs: object) -> ItineraryResponse:
+            outcome = next(pending_outcomes)
+            if isinstance(outcome, TimeoutError):
+                assert plan_deadline is not None
+                loop = asyncio.get_running_loop()
+                plan_deadline.reschedule(loop.time())
+                return await loop.create_future()
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
         with (
-            patch.object(service, "_session", return_value=SimpleNamespace(trip_id=None)),
+            patch.object(NarrationService, "_session", return_value=SimpleNamespace(trip_id=None)),
             patch.object(
-                service,
+                NarrationService,
                 "_latest_plan_state",
                 return_value=(SimpleNamespace(message_id=uuid4(), metadata_json={}), state),
             ),
-            patch.object(service, "_save_messages") as save_messages,
-            patch.object(TripPlanningService, "create_draft_plan_for_chat", side_effect=outcomes),
+            patch.object(NarrationService, "_save_messages") as save_messages,
+            patch.object(asyncio, "timeout", new=capture_plan_deadline),
+            patch.object(
+                TripPlanningService, "create_draft_plan_for_chat", side_effect=draft_outcome
+            ) as create_draft,
             patch.object(
                 TripService,
                 "get_trip",
@@ -261,17 +295,66 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 ),
             ) as read_draft,
         ):
-            response = await service._plan_turn(
-                body, "user-a", body.question, DestinationRegistry(), None, progress
-            )
-        assert response is not None
-        self.assertIs(save_messages.call_args.args[3], response)
+            if entrypoint is None:
+                response = await NarrationService(database).narrate(
+                    body, "user-a", on_plan_progress=progress
+                )
+                self.assertEqual(database.rollback.await_count, progress.await_count)
+            else:
+                response = await self._approve_over_http(body, database, entrypoint)
+        if any(isinstance(outcome, TimeoutError) for outcome in outcomes):
+            assert plan_deadline is not None
+            self.assertTrue(plan_deadline.expired())
+        create_draft.assert_awaited()
+        save_messages.assert_called_once()
+        self.assertEqual(save_messages.call_args.args[3], response)
         self.assertEqual(
             [call.args for call in read_draft.await_args_list],
             [("user-a", card.trip_id) for card in response.created_plans],
         )
-        self.assertEqual(database.rollback.await_count, progress.await_count)
         return response, [call.args[0].plan_index for call in progress.await_args_list]
+
+    async def _approve_over_http(
+        self, body: NarrationRequest, database: AsyncMock, entrypoint: NarrationEntrypoint
+    ) -> NarrationResponse:
+        app = FastAPI()
+        app.include_router(router)
+        app.dependency_overrides[get_db] = lambda: database
+        app.dependency_overrides[auth_middleware] = lambda: AuthenticatedUser(
+            user_id="user-a", role="user", jti="synthetic-session"
+        )
+        database.__aenter__.return_value = database
+
+        with (
+            patch.dict(NARRATION_RUNS, {}, clear=True),
+            patch(
+                "src.modules.narration.narration_service.get_sessionmaker",
+                return_value=lambda: database,
+            ),
+        ):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                posted = await client.post(entrypoint, json=body.model_dump(mode="json"))
+                if entrypoint == "/api/narration":
+                    self.assertEqual(posted.status_code, 200)
+                    return NarrationResponse.model_validate(posted.json())
+
+                self.assertEqual(posted.status_code, 202)
+                started = NarrationRunResponse.model_validate(posted.json())
+                task = NARRATION_RUNS[started.run_id].task
+                assert task is not None
+                await task
+                polled = await client.get(
+                    f"/api/narration/runs/{started.run_id}",
+                    params={"destination_id": body.destination_id},
+                )
+                self.assertEqual(polled.status_code, 200)
+                run = NarrationRunResponse.model_validate(polled.json())
+                self.assertEqual(run.status, "failed")
+                self.assertEqual(run.created_plans, ())
+                assert run.result is not None
+                return run.result
 
     async def test_fully_reviewed_valid_and_warning_drafts_have_normal_completion(self) -> None:
         for language, status, answer in (
@@ -316,9 +399,13 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                         )
 
     async def test_invalid_draft_has_no_card_and_explains_validation_failure(self) -> None:
-        for language, explanation in (
-            ("en", "did not pass validation"),
-            ("vi", "kh\u00f4ng v\u01b0\u1ee3t qua"),
+        for language, answer in (
+            ("en", "Could not create 1/1 draft plans. 1 draft did not pass validation."),
+            (
+                "vi",
+                "Không thể tạo 1/1 kế hoạch nháp. "
+                "1 kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ.",
+            ),
         ):
             for invalid in (HTTPException(422), self._itinerary(status="invalid")):
                 with self.subTest(language=language, invalid_type=type(invalid).__name__):
@@ -326,7 +413,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(attempted, [1])
                     self.assertEqual(response.status, "generation_failed")
                     self.assertEqual(response.created_plans, ())
-                    self.assertIn(explanation, response.answer)
+                    self.assertEqual(response.answer, answer)
 
     async def test_validation_failure_does_not_discard_or_skip_another_draft(self) -> None:
         valid = self._itinerary()
@@ -369,6 +456,75 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([card.trip_id for card in response.created_plans], [valid.trip_id])
                 self.assertIn("Could not create 2/3 draft plans", response.answer)
                 self.assertNotIn("validation", response.answer)
+
+    async def _assert_zero_card_failure(
+        self,
+        language: Literal["en", "vi"],
+        entrypoint: NarrationEntrypoint | None = None,
+    ) -> None:
+        for error in (
+            HTTPException(503),
+            ToolError("unavailable", "model"),
+            ValueError("Synthetic planner failure"),
+            TimeoutError(),
+        ):
+            with self.subTest(language=language, entrypoint=entrypoint, error=type(error).__name__):
+                response, attempted = await self._approve(language, error, entrypoint=entrypoint)
+                self.assertEqual(response.status, "generation_failed")
+                self.assertEqual(response.created_plans, ())
+                self.assertEqual(response.language, language)
+                if entrypoint is None:
+                    self.assertEqual(attempted, [1])
+                self.assertEqual(
+                    response.answer,
+                    "Could not create 1/1 draft plans. Please try again later."
+                    if language == "en"
+                    else "Không thể tạo 1/1 kế hoạch nháp. Vui lòng thử lại sau.",
+                )
+
+    async def test_zero_card_outage_and_timeout_explain_failure_in_english(self) -> None:
+        await self._assert_zero_card_failure("en")
+
+    async def test_zero_card_outage_and_timeout_explain_failure_in_vietnamese(self) -> None:
+        await self._assert_zero_card_failure("vi")
+
+    async def test_both_http_entrypoints_explain_zero_card_failure_in_english(self) -> None:
+        for entrypoint in ("/api/narration", "/api/narration/runs"):
+            await self._assert_zero_card_failure("en", entrypoint)
+
+    async def test_both_http_entrypoints_explain_zero_card_failure_in_vietnamese(self) -> None:
+        for entrypoint in ("/api/narration", "/api/narration/runs"):
+            await self._assert_zero_card_failure("vi", entrypoint)
+
+    async def test_zero_card_validation_copy_is_preserved_for_all_entrypoints(self) -> None:
+        for language in ("en", "vi"):
+            for entrypoint in (None, "/api/narration", "/api/narration/runs"):
+                for error in (HTTPException(422), HTTPException(503), TimeoutError()):
+                    with self.subTest(
+                        language=language, entrypoint=entrypoint, error=type(error).__name__
+                    ):
+                        response, _ = await self._approve(
+                            language, HTTPException(422), error, entrypoint=entrypoint
+                        )
+                        count = (
+                            2
+                            if isinstance(error, HTTPException) and error.status_code == 422
+                            else 1
+                        )
+                        self.assertEqual(response.status, "generation_failed")
+                        self.assertEqual(response.created_plans, ())
+                        if language == "en":
+                            draft_label = "draft" if count == 1 else "drafts"
+                            answer = (
+                                "Could not create 2/2 draft plans. "
+                                f"{count} {draft_label} did not pass validation."
+                            )
+                        else:
+                            answer = (
+                                "Không thể tạo 2/2 kế hoạch nháp. "
+                                f"{count} kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ."
+                            )
+                        self.assertEqual(response.answer, answer)
 
     def test_card_defaults_accept_old_history_and_new_fields_round_trip(self) -> None:
         legacy = PlanBoardCardDTO.model_validate(
