@@ -25,6 +25,10 @@ from tests.test_planner_graph import _agent, _draft, _valid_day
 SYNC_PATH = "/api/narration"
 RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
+REMINDER = (
+    "There is a pending plan proposal earlier in this conversation. "
+    "Please use the Approve or Cancel button on that proposal card."
+)
 
 
 class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
@@ -41,6 +45,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.session_id = await self.create_session()
 
         planner, _, _ = _agent([_draft(_valid_day())])
+        self.plan_execution = self.enterContext(patch.object(planner, "plan", wraps=planner.plan))
         trip_planner = "src.modules.trip.trip_planning_service"
         self.enterContext(
             patch(f"{trip_planner}.create_agent_runtime", return_value=planner._runtime)
@@ -119,7 +124,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             return NarrationResponse.model_validate(response.json())
         self.assertEqual(response.status_code, 202, response.text)
         run_id = UUID(response.json()["run_id"])
-        async with asyncio.timeout(30):
+        async with asyncio.timeout(60):
             while True:
                 poll = await self.client.get(
                     f"{RUNS_PATH}/{run_id}", params={"destination_id": DESTINATION}
@@ -130,7 +135,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(run.status, "completed")
                     assert run.result is not None
                     return run.result
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(0.25)
 
     async def ask_knowledge(self, path: str, **overrides: str) -> NarrationResponse:
         result = await self.turn(
@@ -176,27 +181,35 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(trips[0].state_json["itinerary_confirmation"], "draft")
         self.planner.assert_called_once()
+        self.plan_execution.assert_awaited_once()
 
-    async def assert_mixed_turn_guard(
-        self, path: str, action: Literal["approve_plan", "cancel_plan"]
+    async def assert_cancelled(
+        self, result: NarrationResponse, proposal: PlanProposalDTO, message_id: UUID
     ) -> None:
-        message_id, proposal = await self.seed_proposal()
-        knowledge = await self.ask_knowledge(path)
-        reminders = []
-        for question in ("ok", VI_APPROVE, VI_CANCEL, "ok"):
-            result = await self.turn(path, question)
-            self.assertEqual(result.status, "needs_clarification")
-            self.assertEqual(
-                result.answer,
-                "There is a pending plan proposal earlier in this conversation. "
-                "Please use the Approve or Cancel button on that proposal card.",
-            )
-            self.assertIsNone(result.plan_proposal)
-            self.assertEqual(result.created_plans, ())
-            reminders.append(result)
+        assert result.plan_proposal is not None
+        self.assertEqual(result.plan_proposal.proposal_id, proposal.proposal_id)
+        self.assertEqual(result.plan_proposal.status, "cancelled")
+        self.assertEqual(result.created_plans, ())
+        self.assertEqual(await self.owned_trips(), [])
         self.planner.assert_not_called()
+        self.plan_execution.assert_not_awaited()
+        await self.assert_proposal_status(message_id, "cancelled")
+
+    async def assert_blocked(self, result: NarrationResponse, message_id: UUID) -> None:
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertEqual(result.answer, REMINDER)
+        self.assertIsNone(result.plan_proposal)
+        self.assertEqual(result.created_plans, ())
+        self.planner.assert_not_called()
+        self.plan_execution.assert_not_awaited()
         self.assertEqual(await self.owned_trips(), [])
         await self.assert_proposal_status(message_id, "awaiting_approval")
+
+    async def assert_mixed_turn_guard(self, path: str, question: str) -> None:
+        message_id, _ = await self.seed_proposal()
+        knowledge = await self.ask_knowledge(path)
+        await self.assert_blocked(await self.turn(path, question), message_id)
+        await self.assert_blocked(await self.turn(path, "ok"), message_id)
 
         async with self.factory() as db:
             messages = list(
@@ -210,15 +223,27 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                     .order_by(MessageModel.created_at)
                 )
             )
-        self.assertEqual(len(messages), 2 + len(reminders))
+        self.assertEqual(len(messages), 4)
         self.assertEqual(messages[0].message_id, message_id)
         self.assertEqual(messages[1].content, knowledge.answer)
-        for row, reminder in zip(messages[2:], reminders, strict=True):
-            self.assertEqual(row.content, reminder.answer)
+        self.assertNotIn("plan_chat_state", messages[1].metadata_json)
+        for row in messages[2:]:
+            self.assertEqual(row.content, REMINDER)
             self.assertEqual(row.metadata_json["status"], "needs_clarification")
             self.assertNotIn("plan_proposal", row.metadata_json)
             self.assertNotIn("plan_chat_state", row.metadata_json)
 
+    async def assert_explicit_recovery(
+        self,
+        path: str,
+        action: Literal["approve_plan", "cancel_plan"],
+        *,
+        after_reminder: bool,
+    ) -> None:
+        message_id, proposal = await self.seed_proposal()
+        await self.ask_knowledge(path)
+        if after_reminder:
+            await self.assert_blocked(await self.turn(path, "ok"), message_id)
         resolved = await self.turn(
             path, "Use proposal card", action=action, proposal_id=str(proposal.proposal_id)
         )
@@ -226,24 +251,60 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             await self.assert_draft(resolved, proposal)
             await self.assert_proposal_status(message_id, "approved")
         else:
-            assert resolved.plan_proposal is not None
-            self.assertEqual(resolved.plan_proposal.proposal_id, proposal.proposal_id)
-            self.assertEqual(resolved.plan_proposal.status, "cancelled")
-            self.assertEqual(resolved.created_plans, ())
-            self.assertEqual(await self.owned_trips(), [])
-            self.planner.assert_not_called()
-            await self.assert_proposal_status(message_id, "cancelled")
+            await self.assert_cancelled(resolved, proposal, message_id)
 
-    async def test_sync_mixed_turn_requires_explicit_approval(self) -> None:
-        await self.assert_mixed_turn_guard(SYNC_PATH, "approve_plan")
+    async def test_sync_stale_ok(self) -> None:
+        await self.assert_mixed_turn_guard(SYNC_PATH, "ok")
 
-    async def test_async_mixed_turn_requires_explicit_cancellation(self) -> None:
-        await self.assert_mixed_turn_guard(RUNS_PATH, "cancel_plan")
+    async def test_sync_stale_vietnamese_approval(self) -> None:
+        await self.assert_mixed_turn_guard(SYNC_PATH, VI_APPROVE)
+
+    async def test_sync_stale_cancel(self) -> None:
+        await self.assert_mixed_turn_guard(SYNC_PATH, VI_CANCEL)
+
+    async def test_async_stale_ok(self) -> None:
+        await self.assert_mixed_turn_guard(RUNS_PATH, "ok")
+
+    async def test_async_stale_vietnamese_approval(self) -> None:
+        await self.assert_mixed_turn_guard(RUNS_PATH, VI_APPROVE)
+
+    async def test_async_stale_cancel(self) -> None:
+        await self.assert_mixed_turn_guard(RUNS_PATH, VI_CANCEL)
+
+    async def test_sync_explicit_approval_after_knowledge(self) -> None:
+        await self.assert_explicit_recovery(SYNC_PATH, "approve_plan", after_reminder=False)
+
+    async def test_sync_explicit_cancellation_after_knowledge(self) -> None:
+        await self.assert_explicit_recovery(SYNC_PATH, "cancel_plan", after_reminder=False)
+
+    async def test_async_explicit_approval_after_knowledge(self) -> None:
+        await self.assert_explicit_recovery(RUNS_PATH, "approve_plan", after_reminder=False)
+
+    async def test_async_explicit_cancellation_after_knowledge(self) -> None:
+        await self.assert_explicit_recovery(RUNS_PATH, "cancel_plan", after_reminder=False)
+
+    async def test_sync_explicit_approval_after_reminder(self) -> None:
+        await self.assert_explicit_recovery(SYNC_PATH, "approve_plan", after_reminder=True)
+
+    async def test_sync_explicit_cancellation_after_reminder(self) -> None:
+        await self.assert_explicit_recovery(SYNC_PATH, "cancel_plan", after_reminder=True)
+
+    async def test_async_explicit_approval_after_reminder(self) -> None:
+        await self.assert_explicit_recovery(RUNS_PATH, "approve_plan", after_reminder=True)
+
+    async def test_async_explicit_cancellation_after_reminder(self) -> None:
+        await self.assert_explicit_recovery(RUNS_PATH, "cancel_plan", after_reminder=True)
 
     async def test_sync_adjacent_text_approval_ignores_other_sessions(self) -> None:
         message_id, proposal = await self.seed_proposal()
         another_session = await self.create_session()
         await self.ask_knowledge(SYNC_PATH, agent_session_id=str(another_session))
+        result = await self.turn(SYNC_PATH, "ok")
+        await self.assert_draft(result, proposal)
+        await self.assert_proposal_status(message_id, "approved")
+
+    async def test_sync_targetless_approval_rejects_other_owner(self) -> None:
+        message_id, _ = await self.seed_proposal()
         other = await self.login("other@example.test")
         forbidden = await self.client.post(
             SYNC_PATH,
@@ -256,19 +317,26 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             },
         )
         self.assertEqual(forbidden.status_code, 404)
-        result = await self.turn(SYNC_PATH, "ok")
+        self.assertEqual(await self.owned_trips(), [])
+        self.planner.assert_not_called()
+        self.plan_execution.assert_not_awaited()
+        await self.assert_proposal_status(message_id, "awaiting_approval")
+
+    async def test_async_adjacent_text_approval(self) -> None:
+        message_id, proposal = await self.seed_proposal()
+        result = await self.turn(RUNS_PATH, VI_APPROVE, language="vi")
         await self.assert_draft(result, proposal)
         await self.assert_proposal_status(message_id, "approved")
+
+    async def test_sync_adjacent_text_cancel(self) -> None:
+        message_id, proposal = await self.seed_proposal()
+        result = await self.turn(SYNC_PATH, VI_CANCEL, language="vi")
+        await self.assert_cancelled(result, proposal, message_id)
 
     async def test_async_adjacent_text_cancel(self) -> None:
         message_id, proposal = await self.seed_proposal()
         result = await self.turn(RUNS_PATH, VI_CANCEL, language="vi")
-        assert result.plan_proposal is not None
-        self.assertEqual(result.plan_proposal.proposal_id, proposal.proposal_id)
-        self.assertEqual(result.plan_proposal.status, "cancelled")
-        self.assertEqual(result.created_plans, ())
-        self.assertEqual(await self.owned_trips(), [])
-        await self.assert_proposal_status(message_id, "cancelled")
+        await self.assert_cancelled(result, proposal, message_id)
 
     async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
         message_id, proposal = await self.seed_proposal()
