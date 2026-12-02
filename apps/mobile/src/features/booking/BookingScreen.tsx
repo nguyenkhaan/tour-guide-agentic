@@ -178,10 +178,16 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: tokens.spacing.md, paddingBottom: tokens.spacing.xl },
-  card: { gap: tokens.spacing.sm, padding: tokens.spacing.md, borderWidth: 1, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, backgroundColor: tokens.color.surface },
-  title: { color: tokens.color.text, fontSize: tokens.type.body, fontWeight: "700" },
-  body: { color: tokens.color.textSecondary, fontSize: tokens.type.supporting },
-  price: { color: tokens.color.primary, fontSize: tokens.type.body, fontWeight: "700" },
-  error: { color: tokens.color.danger, fontSize: tokens.type.supporting }
+  content: { gap: 14, paddingBottom: tokens.spacing.xl },
+  card: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    gap: 10,
+    padding: 18,
+    ...tokens.shadow.card
+  },
+  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17 },
+  body: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 20 },
+  price: { color: tokens.color.ink, fontFamily: tokens.font.monoSemibold, fontSize: 20 },
+  error: { color: tokens.color.redDark, fontFamily: tokens.font.semibold, fontSize: 13.5, lineHeight: 20 }
 });

@@ -137,12 +137,12 @@ function Reader({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 20, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 36 },
-  heroWrap: { position: "relative" }, hero: { aspectRatio: 1.75, width: "100%", borderRadius: 24 },
-  audioBadge: { position: "absolute", left: 14, top: 18, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#f3f4ff", padding: 12, borderRadius: 18 },
-  badgeText: { color: tokens.color.primary, fontSize: 12, fontWeight: "600" },
-  title: { fontSize: 26, fontWeight: "700", color: tokens.color.text }, heading: { fontSize: 20, fontWeight: "700" },
-  caption: { fontSize: 13, color: tokens.color.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 12 },
-  option: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: tokens.color.primary, alignItems: "center" },
-  selected: { backgroundColor: "#eef0ff" }, panel: { padding: 18, gap: 16, borderRadius: 24, backgroundColor: "#f5f6fa" },
-  answer: { fontSize: 17, lineHeight: 28, color: tokens.color.text }, error: { color: "#a02828", lineHeight: 22 }
+  heroWrap: { position: "relative", gap: 8 }, hero: { aspectRatio: 1.75, width: "100%", borderRadius: 24 },
+  audioBadge: { position: "absolute", left: 14, top: 18, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: tokens.color.greenSoft, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, ...tokens.shadow.card },
+  badgeText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 12, fontWeight: "700" },
+  title: { fontFamily: tokens.font.extrabold, fontSize: 26, fontWeight: "800", color: tokens.color.text, letterSpacing: -0.4 }, heading: { fontFamily: tokens.font.bold, fontSize: 20, fontWeight: "700", color: tokens.color.text },
+  caption: { fontFamily: tokens.font.regular, fontSize: 13, color: tokens.color.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 12 },
+  option: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: tokens.color.borderSubtle, backgroundColor: tokens.color.surface, alignItems: "center" },
+  selected: { backgroundColor: tokens.color.greenSoft, borderColor: tokens.color.green }, panel: { padding: 20, gap: 16, borderRadius: 24, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.borderSubtle, ...tokens.shadow.card },
+  answer: { fontFamily: tokens.font.regular, fontSize: 17, lineHeight: 28, color: tokens.color.text }, error: { fontFamily: tokens.font.medium, color: tokens.color.danger, lineHeight: 22 }
 });

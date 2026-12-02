@@ -108,14 +108,14 @@ export function ProfileScreen({ navigation }: Props) {
             <View style={styles.avatar}><Text style={styles.initial}>{initialOf(displayName)}</Text></View>
             <View style={styles.identityCopy}>
               <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
-              <View style={styles.factRow}><Mail color={tokens.color.muted} size={14} /><Text numberOfLines={1} style={styles.factText}>{identity?.email ?? "Email chưa khả dụng"}</Text></View>
+              <View style={styles.factRow}><Mail color="rgba(255,255,255,0.72)" size={14} /><Text numberOfLines={1} style={styles.factText}>{identity?.email ?? "Email chưa khả dụng"}</Text></View>
             </View>
           </View>
           <View style={styles.facts}>
-            <View style={styles.factChip}><featureIcons.language color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{localeLabel(profile?.locale)}</Text></View>
-            <View style={styles.factChip}><featureIcons.budget color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{budget != null ? `${budget.toLocaleString("vi-VN")} ₫ / chuyến` : "Chưa đặt ngân sách"}</Text></View>
+            <View style={styles.factChip}><featureIcons.language color={tokens.color.lime} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{localeLabel(profile?.locale)}</Text></View>
+            <View style={styles.factChip}><featureIcons.budget color={tokens.color.lime} size={14} /><Text numberOfLines={1} style={styles.factChipText}>{budget != null ? `${budget.toLocaleString("vi-VN")} ₫ / chuyến` : "Chưa đặt ngân sách"}</Text></View>
           </View>
-          <AppButton label="Chỉnh sửa hồ sơ" onPress={openEditor} variant="outline" />
+          <AppButton label="Chỉnh sửa hồ sơ" onPress={openEditor} variant="lime" />
         </View>
 
         <View style={styles.section}>

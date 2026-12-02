@@ -104,16 +104,10 @@ export function CostSummaryCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: tokens.color.white,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: tokens.color.borderStrong,
-    shadowColor: tokens.color.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    padding: 18,
+    ...tokens.shadow.card
   },
   statsGrid: {
     flexDirection: "row",
@@ -126,18 +120,19 @@ const styles = StyleSheet.create({
     gap: 4
   },
   statValue: {
+    fontFamily: tokens.font.bold,
     fontSize: 16,
-    fontWeight: "700",
-    color: tokens.color.textStrong
+    color: tokens.color.ink
   },
   statLabel: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
     color: tokens.color.muted
   },
   divider: {
     height: 1,
-    backgroundColor: tokens.color.surfaceMuted,
-    marginVertical: 12
+    backgroundColor: tokens.color.line,
+    marginVertical: 14
   },
   budgetRow: {
     flexDirection: "row",
@@ -147,56 +142,53 @@ const styles = StyleSheet.create({
     gap: 8
   },
   costTitle: {
+    fontFamily: tokens.font.medium,
     fontSize: 14,
-    color: tokens.color.textTertiary,
-    fontWeight: "500"
+    color: tokens.color.muted
   },
   costAmount: {
+    fontFamily: tokens.font.monoSemibold,
     fontSize: 16,
-    fontWeight: "800",
-    color: tokens.color.primary
+    color: tokens.color.green
   },
   budgetLimitRow: {
     marginTop: 4
   },
   budgetLimitText: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
     color: tokens.color.muted
   },
   incompleteWarningBadge: {
-    marginTop: 10,
+    marginTop: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8
+    backgroundColor: tokens.color.claySoft,
+    borderRadius: tokens.radius.alert,
+    paddingHorizontal: 14,
+    paddingVertical: 10
   },
   incompleteWarningText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.color.warningText,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5,
+    color: tokens.color.clayDark,
     lineHeight: 18
   },
   budgetOkBadge: {
-    marginTop: 8,
+    marginTop: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: tokens.color.successSurface,
-    borderColor: tokens.color.successBorder,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6
+    backgroundColor: tokens.color.greenSoft,
+    borderRadius: tokens.radius.alert,
+    paddingHorizontal: 12,
+    paddingVertical: 8
   },
   budgetOkText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.color.success
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5,
+    color: tokens.color.greenDark
   }
 });

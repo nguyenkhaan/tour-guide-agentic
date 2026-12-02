@@ -12,14 +12,51 @@ export function TravelerCounter({ label, value, onChange, min = 0, max }: Travel
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.controls}>
-        <CounterButton disabled={value <= min} icon={<Minus color={tokens.color.primary} size={18} />} label={`Giảm ${label}`} onPress={() => onChange(value - 1)} />
-        <Text accessibilityLabel={`${label}: ${value}`} style={styles.value}>{value}</Text>
-        <CounterButton disabled={value >= max} icon={<Plus color={tokens.color.primary} size={18} />} label={`Tăng ${label}`} onPress={() => onChange(value + 1)} />
+        <CounterButton
+          disabled={value <= min}
+          icon={<Minus color={tokens.color.ink} size={17} strokeWidth={2.2} />}
+          label={`Giảm ${label}`}
+          onPress={() => onChange(value - 1)}
+        />
+        <Text accessibilityLabel={`${label}: ${value}`} style={styles.value}>
+          {value}
+        </Text>
+        <CounterButton
+          disabled={value >= max}
+          filled
+          icon={<Plus color={tokens.color.white} size={17} strokeWidth={2.2} />}
+          label={`Tăng ${label}`}
+          onPress={() => onChange(value + 1)}
+        />
       </View>
     </View>
   );
 }
 
-function CounterButton({ disabled, icon, label, onPress }: { disabled: boolean; icon: ReactNode; label: string; onPress: () => void }) {
-  return <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled && styles.buttonDisabled]}>{icon}</Pressable>;
+function CounterButton({
+  disabled,
+  filled,
+  icon,
+  label,
+  onPress
+}: {
+  disabled: boolean;
+  filled?: boolean;
+  icon: ReactNode;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={6}
+      onPress={onPress}
+      style={[styles.button, filled ? styles.buttonFilled : styles.buttonOutline, disabled && styles.buttonDisabled]}
+    >
+      {icon}
+    </Pressable>
+  );
 }

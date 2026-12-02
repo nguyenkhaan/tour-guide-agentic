@@ -3,17 +3,61 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  card: { borderColor: tokens.color.border, borderRadius: tokens.radius.lg, borderWidth: 1, flexDirection: "row", gap: tokens.spacing.sm, padding: tokens.spacing.md },
-  cardBody: { flex: 1, gap: tokens.spacing.xxs },
-  cardEyebrow: { color: tokens.color.muted, flex: 1, fontSize: 12, fontWeight: "600" },
-  cardPressed: { opacity: 0.82 },
-  cardSelected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primary, borderWidth: 2 },
-  cardTopLine: { alignItems: "center", flexDirection: "row", gap: 4 },
-  destinationArt: { borderRadius: tokens.radius.md, overflow: "hidden", width: 88 },
-  destinationArtBeach: { backgroundColor: tokens.color.destinationBeach },
-  destinationArtText: { color: tokens.color.white, fontSize: 18, fontWeight: "800" },
-  destinationDescription: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 },
-  destinationName: { color: tokens.color.text, fontSize: 17, fontWeight: "700" },
-  rating: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xxs },
-  ratingLabel: { color: tokens.color.warning, fontSize: 13, fontWeight: "700" }
+  card: {
+    alignItems: "center",
+    flexBasis: "46%",
+    flexGrow: 1,
+    maxWidth: "48%",
+    paddingVertical: 6
+  },
+  cardPressed: { opacity: 0.85 },
+  checkBadge: {
+    alignItems: "center",
+    backgroundColor: tokens.color.lime,
+    borderColor: tokens.color.bg,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 2,
+    bottom: 2,
+    height: 32,
+    justifyContent: "center",
+    position: "absolute",
+    right: 2,
+    width: 32
+  },
+  circlePhoto: {
+    borderRadius: tokens.radius.pill,
+    height: 128,
+    overflow: "hidden",
+    width: 128
+  },
+  circleRing: {
+    alignItems: "center",
+    borderColor: "transparent",
+    borderRadius: tokens.radius.pill,
+    borderWidth: 3,
+    justifyContent: "center",
+    padding: 4
+  },
+  circleRingSelected: {
+    borderColor: tokens.color.ink
+  },
+  circleWrap: {
+    marginBottom: 10,
+    position: "relative"
+  },
+  destinationDescription: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 10.5,
+    letterSpacing: 1,
+    marginTop: 3,
+    textAlign: "center",
+    textTransform: "uppercase"
+  },
+  destinationName: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 16,
+    textAlign: "center"
+  }
 });

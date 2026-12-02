@@ -4,16 +4,12 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   action: {
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.sm,
+    gap: 10,
+    marginTop: tokens.spacing.xs,
     paddingBottom: tokens.spacing.md
   },
-  addInterestBtn: {
-    marginBottom: 2
-  },
-  addInterestField: {
-    flex: 1
-  },
+  addInterestBtn: { marginBottom: 4 },
+  addInterestField: { flex: 1 },
   addInterestRow: {
     alignItems: "flex-end",
     flexDirection: "row",
@@ -21,153 +17,162 @@ export const styles = StyleSheet.create({
   },
   changeDestBtn: {
     alignItems: "center",
+    backgroundColor: tokens.color.sunk,
+    borderRadius: tokens.radius.pill,
     justifyContent: "center",
-    minHeight: tokens.size.touchTarget,
-    paddingHorizontal: tokens.spacing.xs
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 6
   },
   changeDestText: {
-    color: tokens.color.primary,
-    fontSize: 13,
-    fontWeight: "700"
+    color: tokens.color.ink,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12
   },
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: tokens.spacing.sm
+    gap: 8
   },
   content: {
     flex: 1,
-    gap: tokens.spacing.md
+    gap: 16
   },
   dateInput: {
     alignItems: "flex-end",
     flexDirection: "row",
-    gap: tokens.spacing.sm
-  },
-  destinationBadge: {
-    alignItems: "center",
-    backgroundColor: tokens.color.primarySoft,
-    borderRadius: tokens.radius.pill,
-    flexDirection: "row",
-    gap: 5,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: 4
-  },
-  destinationBadgeText: {
-    color: tokens.color.primary,
-    fontSize: 12,
-    fontWeight: "700"
+    gap: 10
   },
   destinationCard: {
-    backgroundColor: tokens.color.subtle,
-    borderColor: tokens.color.border,
-    borderRadius: tokens.radius.lg,
-    borderWidth: 1,
-    gap: tokens.spacing.xs,
-    padding: tokens.spacing.md
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    flexDirection: "row",
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    ...tokens.shadow.card
+  },
+  destinationCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0
   },
   destinationDetail: {
     color: tokens.color.muted,
-    fontSize: 13
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small
   },
   destinationName: {
-    color: tokens.color.text,
-    fontSize: tokens.type.heading,
-    fontWeight: "800"
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 17
   },
-  destinationTopRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between"
+  divider: {
+    backgroundColor: tokens.color.line,
+    height: 1
   },
   errorBanner: {
-    backgroundColor: tokens.color.dangerSurface,
-    borderColor: tokens.color.dangerBorder,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    padding: tokens.spacing.sm
+    backgroundColor: tokens.color.redSoft,
+    borderRadius: tokens.radius.alert,
+    padding: 14
   },
   errorBannerText: {
-    color: tokens.color.danger,
+    color: tokens.color.redDark,
+    fontFamily: tokens.font.medium,
     fontSize: 13
   },
-  fieldContent: {
-    flex: 1
+  fieldContent: { flex: 1 },
+  heroHeadline: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.display,
+    letterSpacing: -0.6,
+    lineHeight: 36
   },
-  header: {
-    alignItems: "center",
-    flexDirection: "row",
-    marginHorizontal: -tokens.spacing.sm,
-    marginTop: -tokens.spacing.sm
+  heroHeadlineBold: {
+    fontFamily: tokens.font.extrabold
   },
-  headerSpacer: {
-    width: tokens.size.touchTarget
+  pillStack: {
+    gap: 8
   },
-  helper: {
-    color: tokens.color.muted,
-    fontSize: 13
-  },
-  navTitle: {
-    color: tokens.color.text,
-    flex: 1,
-    fontSize: tokens.type.heading,
-    fontWeight: "600",
-    textAlign: "center"
+  progressWrap: {
+    marginBottom: 14
   },
   sectionCard: {
-    backgroundColor: tokens.color.surface,
-    borderColor: tokens.color.border,
-    borderRadius: tokens.radius.lg,
-    borderWidth: 1,
-    gap: tokens.spacing.sm,
-    padding: tokens.spacing.md
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    gap: 12,
+    padding: 18,
+    ...tokens.shadow.card
   },
   sectionHeaderRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: tokens.spacing.xs
+    gap: 10
   },
   sectionTitle: {
-    color: tokens.color.text,
-    fontSize: tokens.type.title,
-    fontWeight: "800"
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.title
   },
-  stack: {
-    gap: tokens.spacing.sm
+  segBar: {
+    backgroundColor: tokens.color.sunk,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    padding: 4
   },
+  segItem: {
+    alignItems: "center",
+    borderRadius: tokens.radius.pill,
+    flex: 1,
+    flexDirection: "row",
+    gap: 5,
+    justifyContent: "center",
+    minHeight: 40,
+    paddingHorizontal: 8,
+    paddingVertical: 8
+  },
+  segItemActive: {
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
+  },
+  segText: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5
+  },
+  segTextActive: {
+    color: tokens.color.ink
+  },
+  stack: { gap: 10 },
   subSectionLabel: {
-    color: tokens.color.text,
-    fontSize: 14,
-    fontWeight: "700",
-    marginTop: tokens.spacing.xs
+    color: tokens.color.ink,
+    fontFamily: tokens.font.semibold,
+    fontSize: 13.5,
+    marginTop: 4
   },
   subSectionRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: tokens.spacing.xs,
-    marginTop: tokens.spacing.xs
+    gap: 6,
+    marginTop: 4
   },
   subtitle: {
     color: tokens.color.muted,
-    fontSize: 14,
-    lineHeight: 20
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.supporting,
+    lineHeight: 21,
+    marginTop: -8
   },
   successBanner: {
-    backgroundColor: tokens.color.successSurface,
-    borderColor: tokens.color.successBorder,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    padding: tokens.spacing.sm
+    backgroundColor: tokens.color.greenSoft,
+    borderRadius: tokens.radius.alert,
+    padding: 14
   },
   successBannerText: {
-    color: tokens.color.success,
-    fontSize: 13,
-    fontWeight: "600"
-  },
-  title: {
-    color: tokens.color.text,
-    fontSize: tokens.type.display,
-    fontWeight: "800",
-    marginTop: tokens.spacing.sm
+    color: tokens.color.greenDark,
+    fontFamily: tokens.font.semibold,
+    fontSize: 13
   }
 });

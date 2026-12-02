@@ -1,4 +1,4 @@
-import { CircleCheck, MapPin } from "lucide-react-native";
+import { Check } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import type { components } from "../../api/generated/schema";
@@ -23,20 +23,32 @@ export function DestinationCard({ destination, selected, onPress, cover }: Desti
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
-      <View style={styles.destinationArt}>
-        <VerifiedImage aspectRatio={1} category={cover?.category ?? "sightseeing"} compact fallbackLabel={destination.name_vi} image={cover?.image} />
-      </View>
-      <View style={styles.cardBody}>
-        <View style={styles.cardTopLine}>
-          <MapPin color={tokens.color.primary} size={13} />
-          <Text style={styles.cardEyebrow}>Điểm đến được hỗ trợ</Text>
-          {selected ? <CircleCheck color={tokens.color.primary} size={18} /> : null}
+      <View style={styles.circleWrap}>
+        <View style={[styles.circleRing, selected && styles.circleRingSelected]}>
+          <View style={styles.circlePhoto}>
+            <VerifiedImage
+              aspectRatio={1}
+              category={cover?.category ?? "sightseeing"}
+              compact
+              fallbackLabel={destination.name_vi}
+              image={cover?.image}
+            />
+          </View>
         </View>
-        <Text style={styles.destinationName}>{destination.name_vi}</Text>
-        {destination.name_en !== destination.name_vi ? <Text style={styles.destinationDescription}>{destination.name_en}</Text> : null}
+        {selected ? (
+          <View importantForAccessibility="no" style={styles.checkBadge}>
+            <Check color={tokens.color.ink} size={16} strokeWidth={2.5} />
+          </View>
+        ) : null}
       </View>
+      <Text style={styles.destinationName}>{destination.name_vi}</Text>
+      {destination.name_en !== destination.name_vi ? (
+        <Text style={styles.destinationDescription}>{destination.name_en}</Text>
+      ) : (
+        <Text style={styles.destinationDescription}>ĐƯỢC HỖ TRỢ</Text>
+      )}
     </Pressable>
   );
 }

@@ -58,11 +58,41 @@ describe("AuthScreen", () => {
       email: "traveler@example.com", reset_token: resetCredential, password: "new-test-password"
     });
   });
+
+  it("renders the 01-dang-nhap layout and routes switch/forgot actions", () => {
+    const api = createApi();
+    const onSwitchMode = jest.fn();
+    const onForgotPassword = jest.fn();
+    render(
+      <AuthProvider api={api}>
+        <AuthScreen
+          mode="login"
+          onForgotPassword={onForgotPassword}
+          onSwitchMode={onSwitchMode}
+          passwordResetSuccess
+        />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("Tour Guide")).toBeTruthy();
+    expect(screen.getByText("Langbiang · Đà Lạt")).toBeTruthy();
+    expect(screen.getByText(/Hành trình của bạn/)).toBeTruthy();
+    expect(screen.getByText("bắt đầu từ đây")).toBeTruthy();
+    expect(screen.getByText("Tiếp tục hành trình Đà Lạt, Nha Trang")).toBeTruthy();
+    expect(screen.getByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.")).toBeTruthy();
+
+    fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
+    expect(onSwitchMode).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(screen.getByText("Quên mật khẩu?"));
+    expect(onForgotPassword).toHaveBeenCalledTimes(1);
+  });
+
   it("validates login fields before calling the API", () => {
     const api = createApi();
     render(<AuthProvider api={api}><AuthScreen mode="login" onSwitchMode={jest.fn()} /></AuthProvider>);
 
-    fireEvent.press(screen.getByText("Đăng nhập"));
+    fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" }));
 
     expect(screen.getByText("Nhập email hợp lệ.")).toBeTruthy();
     expect(screen.getByText("Mật khẩu cần ít nhất 8 ký tự.")).toBeTruthy();
@@ -75,7 +105,7 @@ describe("AuthScreen", () => {
 
     fireEvent.changeText(screen.getByTestId("email-input"), " TRAVELER@EXAMPLE.COM ");
     fireEvent.changeText(screen.getByTestId("password-input"), "safe-password");
-    fireEvent.press(screen.getByText("Đăng nhập"));
+    fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" }));
 
     await waitFor(() => expect(api.login).toHaveBeenCalledWith({ email: "traveler@example.com", password: "safe-password" }));
   });

@@ -74,16 +74,16 @@ function RuleRow({ group, onSelectSlot }: { group: RuleGroup; onSelectSlot?: (sl
 }
 
 const styles = StyleSheet.create({
-  container: { borderRadius: tokens.radius.md, gap: tokens.spacing.xs, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm },
-  danger: { backgroundColor: tokens.color.dangerSurfacePale },
-  warning: { backgroundColor: tokens.color.warningSurface },
+  container: { borderRadius: tokens.radius.alert, gap: tokens.spacing.xs, paddingHorizontal: 16, paddingVertical: 14 },
+  danger: { backgroundColor: tokens.color.redSoft },
+  warning: { backgroundColor: tokens.color.claySoft },
   header: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 40 },
-  headerTitle: { flex: 1, fontSize: 14, fontWeight: "800" },
+  headerTitle: { flex: 1, fontFamily: tokens.font.bold, fontSize: 14 },
   rotated: { transform: [{ rotate: "180deg" }] },
   list: { gap: 2 },
   row: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 44, paddingVertical: tokens.spacing.xs },
   rowCopy: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 13, fontWeight: "700" },
-  count: { color: tokens.color.muted, fontWeight: "600" },
-  hint: { color: tokens.color.textSecondary, fontSize: 12, marginTop: 1 }
+  rowTitle: { fontFamily: tokens.font.bold, fontSize: 13 },
+  count: { color: tokens.color.muted, fontFamily: tokens.font.semibold },
+  hint: { color: tokens.color.ink2, fontFamily: tokens.font.regular, fontSize: 12, marginTop: 1 }
 });

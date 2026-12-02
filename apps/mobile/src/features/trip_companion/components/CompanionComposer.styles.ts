@@ -14,7 +14,7 @@ export const styles = StyleSheet.create({
     paddingTop: tokens.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: tokens.color.borderSubtle,
-    backgroundColor: tokens.color.surface
+    backgroundColor: tokens.color.bg
   },
   row: { flexDirection: "row", alignItems: "flex-end", gap: tokens.spacing.sm },
   input: {
@@ -22,22 +22,24 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: INPUT_MIN_HEIGHT,
     maxHeight: INPUT_MAX_HEIGHT,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: tokens.color.borderSubtle,
-    backgroundColor: tokens.color.subtle,
+    backgroundColor: tokens.color.surface,
     color: tokens.color.text,
+    fontFamily: tokens.font.regular,
     fontSize: 15,
-    lineHeight: INPUT_LINE_HEIGHT
+    lineHeight: INPUT_LINE_HEIGHT,
+    ...tokens.shadow.card
   },
   button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  send: { backgroundColor: tokens.color.primary },
+  send: { backgroundColor: tokens.color.ink },
   sendDisabled: { backgroundColor: tokens.color.borderStrong },
-  stop: { backgroundColor: tokens.color.textStrong },
-  stopping: { backgroundColor: tokens.color.textStrong, opacity: 0.6 },
+  stop: { backgroundColor: tokens.color.clay },
+  stopping: { backgroundColor: tokens.color.clay, opacity: 0.6 },
   pressed: { opacity: 0.85 },
-  counter: { alignSelf: "flex-end", fontSize: 12, color: tokens.color.muted, paddingRight: 52 }
+  counter: { alignSelf: "flex-end", fontFamily: tokens.font.monoMedium, fontSize: 12, color: tokens.color.muted, paddingRight: 52 }
 });

@@ -3,35 +3,265 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  container: { gap: tokens.spacing.lg, paddingBottom: tokens.spacing.xl, paddingTop: tokens.spacing.sm },
-  greetingRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  avatar: { alignItems: "center", backgroundColor: tokens.color.avatarSurface, borderRadius: tokens.radius.pill, height: 44, justifyContent: "center", width: 44 },
-  avatarText: { color: tokens.color.primary, fontSize: tokens.type.title, fontWeight: "700" },
-  greetingCopy: { flex: 1, minWidth: 0 },
-  greetingTitle: { color: tokens.color.text, fontSize: tokens.type.heading, fontWeight: "700" },
-  greetingSubtitle: { color: tokens.color.muted, fontSize: 13, marginTop: 2 },
-  hero: { backgroundColor: tokens.color.primary, borderRadius: tokens.radius.xl, gap: tokens.spacing.sm, overflow: "hidden", padding: tokens.spacing.lg },
-  heroHeading: { alignItems: "center", flexDirection: "row", gap: 12 },
-  heroIcon: { alignItems: "center", backgroundColor: tokens.color.white, borderRadius: tokens.radius.md, height: 48, justifyContent: "center", width: 48 },
-  heroTitle: { color: tokens.color.white, flex: 1, fontSize: tokens.type.display, fontWeight: "700", lineHeight: 32 },
-  heroSubtitle: { color: tokens.color.infoSurfaceBright, fontSize: tokens.type.supporting, lineHeight: 22 },
-  heroButton: { backgroundColor: tokens.color.white, borderColor: tokens.color.white, marginTop: tokens.spacing.xs },
-  section: { gap: tokens.spacing.sm },
-  emptyCard: { backgroundColor: tokens.color.surfaceCool, borderRadius: tokens.radius.lg },
-  tileGrid: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  tripCard: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, overflow: "hidden", padding: tokens.spacing.sm },
-  tripBody: { gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.xs, paddingTop: tokens.spacing.md },
-  tripTitle: { color: tokens.color.text, fontSize: tokens.type.title, fontWeight: "700" },
-  statusChip: { alignItems: "center", alignSelf: "flex-start", borderRadius: tokens.radius.pill, flexDirection: "row", gap: tokens.spacing.xs, paddingHorizontal: tokens.spacing.sm, paddingVertical: 4 },
-  statusSuccess: { backgroundColor: tokens.color.successSurface },
-  statusInfo: { backgroundColor: tokens.color.infoSurface },
-  statusNeutral: { backgroundColor: tokens.color.surfaceMuted },
-  statusText: { fontSize: 12, fontWeight: "800" },
-  metaRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xs, minWidth: 0 },
-  metaText: { color: tokens.color.muted, flexShrink: 1, fontSize: 13 },
-  rowCard: { alignItems: "center", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexDirection: "row", gap: 12, padding: 12 },
-  pressed: { backgroundColor: tokens.color.subtle },
-  thumb: { width: 72 },
-  rowCopy: { flex: 1, gap: tokens.spacing.xs, minWidth: 0 },
-  rowTitle: { color: tokens.color.text, fontSize: tokens.type.body, fontWeight: "700" }
+  avatar: {
+    alignItems: "center",
+    backgroundColor: tokens.color.green,
+    borderRadius: tokens.radius.pill,
+    height: 44,
+    justifyContent: "center",
+    width: 44
+  },
+  avatarText: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.bold,
+    fontSize: 16
+  },
+  container: {
+    gap: 20,
+    paddingBottom: tokens.spacing.xl,
+    paddingTop: 6
+  },
+  displayHeadline: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.display,
+    letterSpacing: -0.6,
+    lineHeight: 36
+  },
+  displayHeadlineBold: {
+    fontFamily: tokens.font.extrabold
+  },
+  emptyCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    ...tokens.shadow.card
+  },
+  filterRow: {
+    gap: 8,
+    paddingVertical: 2
+  },
+  greetingCopy: {
+    flex: 1,
+    minWidth: 0
+  },
+  greetingRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12
+  },
+  greetingSubtitle: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small
+  },
+  greetingTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.body
+  },
+  hero: {
+    backgroundColor: tokens.color.ink,
+    borderRadius: tokens.radius.xl,
+    gap: 14,
+    padding: 16,
+    ...tokens.shadow.card
+  },
+  heroChipGhost: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 7
+  },
+  heroChipGhostText: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5
+  },
+  heroChipLime: {
+    alignItems: "center",
+    backgroundColor: tokens.color.lime,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 7
+  },
+  heroChipLimeText: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 12.5
+  },
+  heroChipPressed: { opacity: 0.85 },
+  heroChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8
+  },
+  heroMic: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderRadius: tokens.radius.pill,
+    height: 38,
+    justifyContent: "center",
+    width: 38
+  },
+  heroPromptRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12
+  },
+  heroPromptText: {
+    color: "rgba(255,255,255,0.78)",
+    flex: 1,
+    fontFamily: tokens.font.regular,
+    fontSize: 14.5
+  },
+  heroSpark: {
+    alignItems: "center",
+    backgroundColor: tokens.color.lime,
+    borderRadius: tokens.radius.pill,
+    height: 38,
+    justifyContent: "center",
+    width: 38
+  },
+  posterArrow: {
+    alignItems: "center",
+    backgroundColor: tokens.color.ink,
+    borderRadius: tokens.radius.pill,
+    height: 38,
+    justifyContent: "center",
+    width: 38
+  },
+  posterCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.photo,
+    overflow: "hidden",
+    ...tokens.shadow.card
+  },
+  posterCopy: {
+    flex: 1,
+    minWidth: 0
+  },
+  posterImageWrap: {
+    width: "100%"
+  },
+  posterLabelCard: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
+  posterList: {
+    gap: 12
+  },
+  posterSubtitle: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small,
+    marginTop: 2
+  },
+  posterTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 17
+  },
+  pressed: { opacity: 0.88 },
+  rowCard: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    flexDirection: "row",
+    gap: 14,
+    padding: 14,
+    ...tokens.shadow.card
+  },
+  rowCopy: {
+    flex: 1,
+    gap: 4,
+    minWidth: 0
+  },
+  rowTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.body
+  },
+  section: {
+    gap: 12
+  },
+  statusChip: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    ...tokens.shadow.card
+  },
+  statusDot: {
+    borderRadius: 4,
+    height: 7,
+    width: 7
+  },
+  statusText: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.semibold,
+    fontSize: 11.5
+  },
+  thumb: {
+    borderRadius: tokens.radius.icon,
+    overflow: "hidden",
+    width: 64
+  },
+  tileGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12
+  },
+  tripBody: {
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 16
+  },
+  tripCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    overflow: "hidden",
+    ...tokens.shadow.card
+  },
+  tripCoverTag: {
+    left: 12,
+    position: "absolute",
+    top: 12
+  },
+  tripCoverWrap: {
+    position: "relative",
+    width: "100%"
+  },
+  tripHeaderRow: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "space-between"
+  },
+  tripSubRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6
+  },
+  tripTitle: {
+    color: tokens.color.ink,
+    flex: 1,
+    fontFamily: tokens.font.bold,
+    fontSize: 19,
+    letterSpacing: -0.2
+  }
 });

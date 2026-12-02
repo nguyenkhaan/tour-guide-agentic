@@ -34,12 +34,14 @@ import { TripSuggestionsScreen } from "./src/features/trip/screens/TripSuggestio
 import type { RootStackParamList } from "./src/navigation/types";
 import { navigateFooterTab, startTripFlow } from "./src/navigation/footerNavigation";
 import { createIndependentTabs } from "./src/navigation/IndependentTabs";
+import { useAppFonts } from "./src/theme/fonts";
 import { theme } from "./src/theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createIndependentTabs();
 
 export default function App() {
+  useAppFonts();
   return (
     <ErrorBoundary>
       <SafeAreaProvider>

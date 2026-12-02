@@ -153,13 +153,13 @@ export function NarrationPlayer({ answer, language, autoPlay = false }: {
       <View accessibilityRole="progressbar" accessibilityLabel="Tiến độ đọc nội dung" accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.track}><View style={[styles.progress, { width: `${progress}%` }]} /></View>
       <Text style={styles.progressLabel}>{progress === 100 ? "Đã đọc xong" : `Đã đọc ${progress}% nội dung`}</Text>
       <View style={styles.controls}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} onPress={() => void play(true)} style={styles.replay}><RotateCcw size={20} color={tokens.color.primary} /><Text style={styles.link}>Nghe lại</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} onPress={() => void play(true)} style={styles.replay}><RotateCcw size={20} color={tokens.color.white} /><Text style={styles.replayText}>Nghe lại</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={playing ? "Tạm dừng thuyết minh" : "Nghe thuyết minh"} disabled={!text} onPress={() => playing ? pause() : void play()} style={styles.play}>
-          {playing ? <Pause size={20} color={tokens.color.white} /> : <Play size={20} color={tokens.color.white} />}<Text style={styles.playText}>{playing ? "Tạm dừng" : position > 0 && progress < 100 ? "Tiếp tục" : "Nghe thuyết minh"}</Text>
+          {playing ? <Pause size={20} color={tokens.color.ink} /> : <Play size={20} color={tokens.color.ink} />}<Text style={styles.playText}>{playing ? "Tạm dừng" : position > 0 && progress < 100 ? "Tiếp tục" : "Nghe thuyết minh"}</Text>
         </Pressable>
       </View>
-      <Text style={styles.caption}>Tốc độ {rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x · Chỉ đọc nội dung, không đọc trích dẫn và nguồn.</Text>
-      {readingVoice ? <Text style={styles.caption}>Giọng đọc: {readingVoice.name} · {readingVoice.language}</Text> : null}
+      <Text style={styles.playerCaption}>Tốc độ {rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x · Chỉ đọc nội dung, không đọc trích dẫn và nguồn.</Text>
+      {readingVoice ? <Text style={styles.playerCaption}>Giọng đọc: {readingVoice.name} · {readingVoice.language}</Text> : null}
     </View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
   </View>;
@@ -167,22 +167,24 @@ export function NarrationPlayer({ answer, language, autoPlay = false }: {
 
 const styles = StyleSheet.create({
   section: { gap: 16 }, headingRow: { flexDirection: "row", gap: 10, alignItems: "center" },
-  heading: { fontSize: 23, fontWeight: "700", color: tokens.color.text },
-  settingsButton: { minHeight: 48, borderWidth: 1, borderColor: tokens.color.primary, borderRadius: 26, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", padding: 12 },
-  settings: { gap: 12, padding: 16, borderRadius: 20, backgroundColor: tokens.color.subtle },
+  heading: { fontFamily: tokens.font.bold, fontSize: 22, fontWeight: "700", color: tokens.color.text },
+  settingsButton: { minHeight: 48, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.borderSubtle, borderRadius: 26, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", padding: 12, ...tokens.shadow.card },
+  settings: { gap: 12, padding: 16, borderRadius: 22, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.borderSubtle },
   rates: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  rate: { paddingHorizontal: 15, minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: tokens.color.borderSubtle, borderRadius: 24 },
-  voice: { padding: 12, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: tokens.color.borderSubtle },
-  selected: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primary },
-  player: { backgroundColor: "#f1f3ff", borderRadius: 24, padding: 20, gap: 18 },
-  track: { height: 9, backgroundColor: "#dfe3ed", borderRadius: 8, overflow: "hidden" },
-  progress: { height: 9, backgroundColor: tokens.color.primary, borderRadius: 8 },
-  progressLabel: { textAlign: "center", color: tokens.color.primary, fontSize: 14 },
+  rate: { paddingHorizontal: 15, minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: tokens.color.borderSubtle, borderRadius: 24, backgroundColor: tokens.color.bg },
+  voice: { padding: 12, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: tokens.color.borderSubtle, backgroundColor: tokens.color.bg },
+  selected: { backgroundColor: tokens.color.greenSoft, borderColor: tokens.color.green },
+  player: { backgroundColor: tokens.color.ink, borderRadius: 28, padding: 20, gap: 16, ...tokens.shadow.floating },
+  track: { height: 8, backgroundColor: "rgba(255,255,255,0.22)", borderRadius: 8, overflow: "hidden" },
+  progress: { height: 8, backgroundColor: tokens.color.lime, borderRadius: 8 },
+  progressLabel: { textAlign: "center", color: tokens.color.white, fontFamily: tokens.font.monoMedium, fontSize: 13 },
   controls: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12 },
-  play: { flexDirection: "row", gap: 8, minHeight: 48, backgroundColor: tokens.color.primary, borderRadius: 26, paddingHorizontal: 18, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
-  playText: { color: tokens.color.white, fontSize: 15, fontWeight: "700" },
-  replay: { flexDirection: "row", gap: 7, padding: 12, minHeight: 48, borderWidth: 1, borderColor: tokens.color.primary, borderRadius: 26, alignItems: "center" },
-  link: { color: tokens.color.primary, fontWeight: "600", fontSize: 14 },
-  caption: { color: tokens.color.muted, fontSize: 13, lineHeight: 20 },
-  error: { color: "#a02828", fontSize: 14, lineHeight: 22 }
+  play: { flexDirection: "row", gap: 8, minHeight: 48, backgroundColor: tokens.color.lime, borderRadius: 26, paddingHorizontal: 20, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+  playText: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 15, fontWeight: "700" },
+  replay: { flexDirection: "row", gap: 7, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48, borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", borderRadius: 26, alignItems: "center" },
+  replayText: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontWeight: "600", fontSize: 14 },
+  link: { color: tokens.color.green, fontFamily: tokens.font.semibold, fontWeight: "600", fontSize: 14 },
+  caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
+  playerCaption: { color: "rgba(255,255,255,0.72)", fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
+  error: { color: tokens.color.danger, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 22 }
 });

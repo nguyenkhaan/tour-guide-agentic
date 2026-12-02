@@ -1,14 +1,17 @@
 import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { labelStyles, styles, variantStyles } from "./AppButton.styles";
+import { labelStyles, sizeLabelStyles, sizeStyles, styles, variantStyles } from "./AppButton.styles";
+import { tokens } from "../theme/tokens";
 
-type ButtonVariant = "primary" | "outline" | "soft" | "danger";
+export type ButtonVariant = "primary" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger";
+export type ButtonSize = "md" | "sm";
 
 type AppButtonProps = {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -16,20 +19,30 @@ type AppButtonProps = {
   testID?: string;
   /** Optional leading icon that restates the label (e.g. Sparkles for an AI action). */
   icon?: LucideIcon;
+  /** Optional trailing icon (e.g. ArrowRight for forward CTA). */
+  trailingIcon?: LucideIcon;
 };
+
+const solidVariants = new Set<ButtonVariant>(["primary", "lime", "green"]);
 
 export function AppButton({
   label,
   onPress,
   variant = "primary",
+  size = "md",
   disabled = false,
   loading = false,
   fullWidth = true,
   style,
   testID,
-  icon: Icon
+  icon: Icon,
+  trailingIcon: TrailingIcon
 }: AppButtonProps) {
   const inactive = disabled || loading;
+  const isSolid = solidVariants.has(variant);
+  const iconColor = inactive && isSolid ? tokens.color.white : labelStyles[variant].color;
+  const iconSize = size === "sm" ? 16 : 18;
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -38,17 +51,39 @@ export function AppButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        sizeStyles[size],
         variantStyles[variant],
         fullWidth && styles.fullWidth,
-        inactive && styles.disabled,
+        inactive && (isSolid ? styles.solidDisabled : styles.disabled),
         pressed && !inactive && styles.pressed,
         style
       ]}
       testID={testID}
     >
       <View style={styles.content}>
-        {loading ? <ActivityIndicator color={labelStyles[variant].color} /> : Icon ? <Icon color={labelStyles[variant].color} size={18} strokeWidth={2.2} /> : null}
-        <Text numberOfLines={2} style={[styles.label, labelStyles[variant]]}>{label}</Text>
+        {loading ? (
+          <ActivityIndicator color={iconColor} />
+        ) : Icon ? (
+          <View importantForAccessibility="no">
+            <Icon color={iconColor} size={iconSize} strokeWidth={2.1} />
+          </View>
+        ) : null}
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.label,
+            sizeLabelStyles[size],
+            labelStyles[variant],
+            inactive && isSolid && styles.solidDisabledLabel
+          ]}
+        >
+          {label}
+        </Text>
+        {!loading && TrailingIcon ? (
+          <View importantForAccessibility="no">
+            <TrailingIcon color={iconColor} size={iconSize} strokeWidth={2.1} />
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

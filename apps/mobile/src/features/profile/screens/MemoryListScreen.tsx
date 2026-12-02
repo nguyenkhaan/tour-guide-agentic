@@ -232,15 +232,15 @@ function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogA
     const sensitive = item.sensitivity === "sensitive";
     const expiry = formatMemoryDate(item.expires_at);
     const scope = item.scope === "global" ? "Mọi chuyến đi" : destinationLabel(item.destination_id ?? "");
-    return <View key={item.memory_id} style={styles.card} testID={"memory-" + item.memory_id}>
+    return <View key={item.memory_id} style={[styles.card, sensitive && styles.cardSensitive]} testID={"memory-" + item.memory_id}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy || creating }}
         disabled={busy || creating} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }} style={styles.cardMain}>
-        <IconBadge Icon={kindIcons[item.kind]} size="sm" tone={sensitive ? "warning" : "accent"} />
+        <IconBadge Icon={kindIcons[item.kind]} size="sm" tone={sensitive ? "danger" : "accent"} />
         <View style={styles.cardCopy}>
           <Text style={styles.cardTitle}>{memoryTitle(item.value)}</Text>
           <View style={styles.metaRow}>
             {sensitive ? <View style={styles.sensitive}>
-              <ShieldAlert color={tokens.color.warningText} size={12} />
+              <ShieldAlert color={tokens.color.redDark} size={12} />
               <Text style={styles.sensitiveText}>Nhạy cảm</Text>
             </View> : <Text style={styles.meta}>Thông thường</Text>}
             <Text style={styles.meta}>{scope} · Hết hạn {expiry}</Text>

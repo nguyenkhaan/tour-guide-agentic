@@ -58,10 +58,10 @@ describe("ThinkingSteps", () => {
     const lines = screen.getAllByTestId("thinking-step");
     const textStyle = (index: number) => Object.assign({}, ...[within(lines[index]).getByText(/…$/).props.style].flat(3));
     expect(textStyle(0).fontSize).toBe(12);
-    // muted (#687087, 4.9:1) for finished steps, mutedDark (#475569) for the current one;
+    // muted (#6B716C, 4.9:1 on white) for finished steps, mutedDark (#2C3631) for the current one;
     // no opacity fade, which would push 12px text below 4.5:1.
-    expect(textStyle(0).color).toBe("#687087");
-    expect(textStyle(1).color).toBe("#475569");
+    expect(textStyle(0).color).toBe("#6B716C");
+    expect(textStyle(1).color).toBe("#2C3631");
     lines.forEach((line) => expect(Object.assign({}, ...[line.props.style].flat(3)).opacity).toBeUndefined());
   });
 
