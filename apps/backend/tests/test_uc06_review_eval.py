@@ -3,21 +3,39 @@ import sys
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from eval_harness.adapters import uc06_review as review_eval  # noqa: E402
 from eval_harness.adapters import uc06_review_comparison as comparison  # noqa: E402
 from eval_harness.adapters.uc06_review import Uc06ReviewAdapter  # noqa: E402
 from eval_harness.adapters.uc06_review_comparison import Uc06ReviewComparisonAdapter  # noqa: E402
 from eval_harness.contract import CaseExecution, CaseResult, SuiteSpec  # noqa: E402
+
+from src.agentic.runtime.context import AuthenticatedRunContext  # noqa: E402
+from src.agentic.skills.registry import SkillRegistry  # noqa: E402
+from src.agentic.skills.runner import SkillRunner  # noqa: E402
+from src.agentic.state.planning import PlanningState  # noqa: E402
+from src.agentic.tools.search_poi.contract import PoiSummary  # noqa: E402
+from src.agentic.workflows.planning.contract import PlanningResult  # noqa: E402
+from src.agentic.workflows.planning.graph import PlannerAgent  # noqa: E402
+from src.agentic.workflows.planning.nodes.gather_facts import create_gather_facts_node  # noqa: E402
+from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node  # noqa: E402
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter  # noqa: E402
+from src.agentic.workflows.planning_review.graph import PlanningReviewAgent  # noqa: E402
 from src.agentic.workflows.review.contract import ReviewerError, ReviewRequest, ReviewWorkflowResult  # noqa: E402
-from src.shared.itinerary_dto import DayPlanDTO, Violation  # noqa: E402
+from src.agentic.workflows.review.graph import ReviewAgent  # noqa: E402
+from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, ValidationResult, Violation  # noqa: E402
+from src.shared.trip_profile_dto import TripProfile  # noqa: E402
 from tests.test_itinerary_api import _result  # noqa: E402
 from tests.test_itinerary_validator import _make_slot  # noqa: E402
+from tests.test_uc06_evidence import ControlledReviewerModel, make_runtime  # noqa: E402
 
 FIXTURE = ROOT / "evals" / "fixtures" / "uc06-review.json"
 GOLD = ROOT / "evals" / "gold" / "uc06-review.json"
@@ -70,17 +88,17 @@ def report(reviewer: str, findings: list[dict[str, str]]) -> dict[str, object]:
 
 
 class Uc06ReviewEvalTests(unittest.TestCase):
-    def test_fixture_gold_pair_has_thirteen_synthetic_cases_and_scoped_slots(self) -> None:
+    def test_fixture_gold_pair_has_synthetic_cases_and_scoped_slots(self) -> None:
         cases = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
         gold = json.loads(GOLD.read_text(encoding="utf-8"))
         ids = [case["case_id"] for case in cases]
 
-        self.assertEqual(len(cases), 13)
+        self.assertEqual(len(cases), 16)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), set(gold))
         self.assertTrue(all(case["synthetic"] and case["version"] == "1.0.0" for case in cases))
         self.assertEqual(sum(case["destination_id"] == "da-lat" for case in cases), 6)
-        self.assertEqual(sum(case["destination_id"] == "nha-trang" for case in cases), 7)
+        self.assertEqual(sum(case["destination_id"] == "nha-trang" for case in cases), 10)
         for case in cases:
             refs = {
                 slot["slot_id"]
@@ -127,7 +145,41 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         self.assertEqual(
             gold["uc06-clean-da-lat-v1"]["expected"]["permission_probe_denied_count"], 15
         )
-        self.assertFalse(any(case["case_type"] == "restricted_area" for case in cases))
+        self.assertEqual(
+            {case["case_id"] for case in cases if case["case_type"] == "restricted_area"},
+            {f"uc06-restriction-{scenario}-v1" for scenario in ("inside", "outside", "expired")},
+        )
+
+    def test_restriction_gold_enforces_high_and_request_changes(self) -> None:
+        adapter = make_adapter()
+        case = next(
+            item for item in adapter.load_cases() if item["case_id"] == "uc06-restriction-inside-v1"
+        )
+        gold = adapter.load_gold(case["case_id"])
+        finding = {"rule": "active_restriction", "slot_ref": "day1-slot1", "severity": "high"}
+        for verdict, value, expected_failure in (
+            ("approve", finding, "reviewer_verdict_incorrect"),
+            ("request_changes", {**finding, "severity": "medium"}, "gold_findings_missed"),
+            ("request_changes", {**finding, "slot_ref": "wrong-slot"}, "gold_findings_missed"),
+        ):
+            with self.subTest(verdict=verdict, finding=value):
+                failures, _ = adapter.score_case(
+                    case,
+                    CaseExecution(
+                        actual={
+                            "execution_status": "completed",
+                            "successful_write_tool_count": 0,
+                            "reports": [
+                                report("local_expert", []),
+                                report("budget_checker", []),
+                                {**report("safety_reviewer", [value]), "verdict": verdict},
+                            ],
+                        },
+                        latency_ms=1.0,
+                    ),
+                    gold,
+                )
+                self.assertIn(expected_failure, failures)
 
     def test_empty_finding_denominators_remain_null(self) -> None:
         eval_adapter = make_adapter()
@@ -614,6 +666,101 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         summary = adapter.summarize([result])
         self.assertEqual(summary["incomplete_pair_count"], 1)
         self.assertIsNone(summary["validator_pass_rate_with_review"])
+
+
+class Uc06RestrictionEvalTests(unittest.IsolatedAsyncioTestCase):
+    async def test_planner_filters_and_validator_blocks_only_active_geofence(self) -> None:
+        cases = [
+            case for case in make_adapter().load_cases() if case["case_type"] == "restricted_area"
+        ]
+        for case in cases:
+            case_id = case["case_id"]
+            inside = case_id == "uc06-restriction-inside-v1"
+            itinerary = ItineraryDTO.model_validate(case["input"]["itinerary"])
+            day = itinerary.days[0]
+            slot = day.slots[0]
+            trip_id = uuid4()
+            destination_id = case["destination_id"]
+            context = AuthenticatedRunContext(
+                user_id="synthetic-uc06-eval", trip_id=trip_id, destination_id=destination_id
+            )
+            runtime = make_runtime(context, AsyncMock(), ControlledReviewerModel())
+            profile = TripProfile.model_validate(
+                {
+                    "destination_id": destination_id,
+                    "start_date": day.date,
+                    "end_date": day.date,
+                    "travelers": {"adults": 2},
+                    "budget_vnd": {"total": 5_000_000},
+                    "preferred_poi_ids": [slot.poi_id],
+                    "lodging": {"mode": "none"},
+                    "route": "plan",
+                }
+            )
+            state: PlanningState = {
+                "profile": profile,
+                "trip_id": trip_id,
+                "round": 1,
+                "feedback": [],
+                "itinerary": itinerary,
+            }
+            with self.subTest(case_id=case_id), TemporaryDirectory() as directory:
+                registry = review_eval._RestrictionFixtureRegistry(
+                    Path(directory), destination_id, case["input"]["restriction_scenario"]
+                )
+                tools = review_eval._review_tools(case, registry)
+                skills = SkillRunner(context, SkillRegistry(), runtime.trace)
+                gathered = await create_gather_facts_node(runtime, tools, skills, registry)(state)
+                candidates = cast(tuple[PoiSummary, ...], gathered["candidates"])
+                self.assertEqual(slot.poi_id not in {poi.poi_id for poi in candidates}, inside)
+
+                result = await create_validate_draft_node(registry)(state)
+                validation = result["validation"]
+                assert isinstance(validation, ValidationResult)
+                matches = [v for v in validation.violations if v.rule == "restricted_area_active"]
+                self.assertEqual(
+                    [(v.severity, v.slot_ref) for v in matches],
+                    [("error", slot.slot_id)] if inside else [],
+                )
+                self.assertEqual(validation.is_valid, not inside)
+
+                if inside:
+                    planner = cast(PlannerAgent, SimpleNamespace())
+                    revision = PlannerReviewAdapter(planner, profile, trip_id)
+                    planning = PlanningResult(
+                        itinerary=itinerary,
+                        validation=validation,
+                        planner_rounds=1,
+                        weather_status={},
+                        skill_version="synthetic",
+                    )
+                    reviewer = cast(ReviewAgent, SimpleNamespace(review=AsyncMock()))
+                    outcome = await PlanningReviewAgent(revision, reviewer).coordinate(
+                        revision.initial(planning)
+                    )
+                    self.assertEqual(outcome.validation, validation)
+                    self.assertEqual(outcome.review_rounds_completed, 0)
+                    self.assertTrue(outcome.requires_user_attention)
+                    cast(AsyncMock, reviewer.review).assert_not_awaited()
+
+    async def test_controlled_review_graph_passes_restriction_eval_cases(self) -> None:
+        adapter = make_adapter()
+        cases = [case for case in adapter.load_cases() if case["case_type"] == "restricted_area"]
+
+        def build_runtime(*, context, trace_sink, **_kwargs):
+            return make_runtime(context, trace_sink, ControlledReviewerModel())
+
+        with patch.object(review_eval, "create_agent_runtime", side_effect=build_runtime):
+            for case in cases:
+                with self.subTest(case_id=case["case_id"]):
+                    execution = await adapter._run_case(case)
+                    failures, scores = adapter.score_case(
+                        case, execution, adapter.load_gold(case["case_id"])
+                    )
+                    self.assertEqual(failures, [])
+                    self.assertEqual(scores["false_positive_count"], 0)
+                    inside = case["case_id"] == "uc06-restriction-inside-v1"
+                    self.assertEqual(scores["matched_error_count"], int(inside))
 
 
 if __name__ == "__main__":

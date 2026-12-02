@@ -262,5 +262,36 @@
       ],
       "blocked": false
     }
+  },
+  "uc06-restriction-inside-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rule": "active_restriction",
+          "severity": "high"
+        }
+      ],
+      "verdicts": {
+        "safety_reviewer": "request_changes"
+      }
+    }
+  },
+  "uc06-restriction-outside-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": []
+    }
+  },
+  "uc06-restriction-expired-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": []
+    }
   }
 }

@@ -10,7 +10,11 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.workflows.review.validation import required_fact_findings, validate_fact_verdict
+from src.agentic.workflows.review.validation import (
+    RequiredFinding,
+    required_fact_findings,
+    validate_fact_verdict,
+)
 from src.modules.trip.trip_dto import ConfirmItineraryRequest
 from src.modules.trip.trip_service import TripService
 from src.shared.review_dto import ReviewerName, ReviewReportResponse
@@ -181,6 +185,10 @@ class FactGuardTests(unittest.TestCase):
             },
         )
         self.assertEqual(required, ())
+        claimed = RequiredFinding("active_restriction", "s1", high=True)
+        with self.assertRaises(ToolError):
+            validate_fact_verdict(report("safety_reviewer", (claimed,)), required)
+        validate_fact_verdict(report("safety_reviewer"), required)
 
     def test_mobility_confirmation_requires_uncertainty_not_diagnosis(self):
         required = required_fact_findings(

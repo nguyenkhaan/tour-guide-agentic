@@ -10,6 +10,7 @@ from src.shared.itinerary_dto import SlotDTO
 from src.shared.review_dto import ReviewReportResponse
 
 TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
+ACTIVE_RESTRICTION_RULE = "active_restriction"
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ def required_fact_findings(
             if restriction.get("status") == "active" or any(
                 area.get("status") == "active" for area in restriction.get("matched_areas", [])
             ):
-                required.append(RequiredFinding("active_restriction", ref, True))
+                required.append(RequiredFinding(ACTIVE_RESTRICTION_RULE, ref, True))
             if travelers.get("mobility_requires_confirmation"):
                 required.append(RequiredFinding("mobility_unverified", ref))
             day, raw_slot = slots[ref]
@@ -64,6 +65,15 @@ def required_fact_findings(
 def validate_fact_verdict(
     report: ReviewReportResponse, required: tuple[RequiredFinding, ...]
 ) -> None:
+    if report.reviewer == "safety_reviewer":
+        restricted_slots = {
+            item.slot_ref for item in required if item.rule == ACTIVE_RESTRICTION_RULE
+        }
+        if any(
+            finding.rule == ACTIVE_RESTRICTION_RULE and finding.slot_ref not in restricted_slots
+            for finding in report.findings
+        ):
+            raise ToolError("invalid_data", "review_fact_evidence")
     for expected in required:
         if report.verdict != "request_changes" or not any(
             finding.rule == expected.rule

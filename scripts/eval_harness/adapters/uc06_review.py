@@ -4,10 +4,14 @@ import asyncio
 import re
 from collections import Counter
 from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any, cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo
+
+import yaml
 
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
@@ -15,7 +19,11 @@ from eval_harness.metrics import rate
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.skills.registry import SkillRegistry
-from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
+from src.agentic.tools.get_travel_time.contract import (
+    TravelTimeOutput,
+    TravelTimeRequest,
+)
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastOutput,
     WeatherForecastRequest,
@@ -24,9 +32,13 @@ from src.agentic.tools.get_weather_forecast.contract import (
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.poi_catalog import require_poi
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.planning.graph import build_planner_agent
-from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
+from src.agentic.workflows.planning_review.graph import (
+    PlanningDraft,
+    PlanningReviewAgent,
+)
 from src.agentic.workflows.review.contract import ReviewRequest
 from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
 from src.services.destination_registry import DestinationRegistry
@@ -73,6 +85,77 @@ class _FixtureTravel:
         raise ToolError("unavailable", "get_travel_time")
 
 
+class _RestrictionFixtureRegistry(DestinationRegistry):
+    """Overlay synthetic D-11 evidence for one run, using the real POI catalog."""
+
+    def __init__(self, directory: Path, destination_id: str, scenario: dict[str, Any]) -> None:
+        super().__init__()
+        self._fixture_destination = destination_id
+        self._fixture_paths: dict[str, Path] = {}
+        self.checked_at = datetime.fromisoformat(scenario["checked_at"])
+        center = require_poi(self, destination_id, scenario["center_poi_id"])
+        source_url = "https://example.invalid/eval/uc06-restriction"
+        area = {
+            "area_id": f"{destination_id}:hazard:synthetic-uc06",
+            "name": "Synthetic UC-06 restriction",
+            "destination_id": destination_id,
+            "area_kind": "active_restriction",
+            "status": "active",
+            "warning_level": "high",
+            "published_at": (self.checked_at - timedelta(days=2)).isoformat(),
+            "effective_from": (self.checked_at - timedelta(days=1)).isoformat(),
+            "effective_until": scenario["effective_until"],
+            "geometry_type": "circle",
+            "geometry_scope": "hazard_boundary",
+            "center": {"lat": center.lat, "lon": center.lon},
+            "radius_meters": 100,
+            "geometry_source": source_url,
+            "source_url": source_url,
+            "source_evidence_type": "official_warning",
+            "source_review_status": "approved",
+        }
+        inventory_path = super().data_path(destination_id, "sources_path")
+        inventory = yaml.safe_load(inventory_path.read_text(encoding="utf-8"))
+        inventory["sources"].append(
+            {
+                "source_id": f"src:{destination_id}:synthetic-uc06-restriction",
+                "destination_id": destination_id,
+                "url": source_url,
+                "status": "approved",
+                "reviewer": "synthetic-reviewer",
+            }
+        )
+        self._fixture_paths = {
+            "restrictions_path": directory / "restrictions.yaml",
+            "sources_path": directory / "inventory.yaml",
+        }
+        self._fixture_paths["restrictions_path"].write_text(
+            yaml.safe_dump({"restrictions": [area]}), encoding="utf-8"
+        )
+        self._fixture_paths["sources_path"].write_text(
+            yaml.safe_dump(inventory, allow_unicode=True), encoding="utf-8"
+        )
+
+    def data_path(self, destination_id: str, field: str) -> Path:
+        if destination_id == self._fixture_destination and field in self._fixture_paths:
+            return self._fixture_paths[field]
+        return super().data_path(destination_id, field)
+
+
+def _review_tools(case: dict[str, Any], registry: DestinationRegistry) -> AgentToolRegistry:
+    tools = AgentToolRegistry(
+        registry,
+        PoiSearchTool(registry),
+        _FixtureWeather(case),  # type: ignore[arg-type]
+        travel=_FixtureTravel(),  # type: ignore[arg-type]
+    )
+    if isinstance(registry, _RestrictionFixtureRegistry):
+        tools._restricted_area = CheckRestrictedAreaTool(
+            registry, clock=lambda: registry.checked_at
+        )
+    return tools
+
+
 class Uc06ReviewAdapter(SuiteAdapter):
     def __init__(self, spec: SuiteSpec, mode: Mode) -> None:
         super().__init__(spec, mode)
@@ -88,9 +171,20 @@ class Uc06ReviewAdapter(SuiteAdapter):
 
     async def _run_case(self, case: dict[str, Any]) -> CaseExecution:
         started = perf_counter()
+        scenario = case["input"].get("restriction_scenario")
+        if scenario is None:
+            return await self._review_case(case, DestinationRegistry(), started)
+        with TemporaryDirectory() as directory:
+            registry = _RestrictionFixtureRegistry(
+                Path(directory), case["destination_id"], scenario
+            )
+            return await self._review_case(case, registry, started)
+
+    async def _review_case(
+        self, case: dict[str, Any], registry: DestinationRegistry, started: float
+    ) -> CaseExecution:
         destination_id = case["destination_id"]
         itinerary = case["input"]["itinerary"]
-        registry = DestinationRegistry()
         registry.get(destination_id)
         context = AuthenticatedRunContext(
             user_id="synthetic-uc06-eval",
@@ -126,12 +220,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
             session=cast(Any, None),
             trace_sink=sink,
         )
-        tools = AgentToolRegistry(
-            registry,
-            PoiSearchTool(registry),
-            _FixtureWeather(case),  # type: ignore[arg-type]
-            travel=_FixtureTravel(),  # type: ignore[arg-type]
-        )
+        tools = _review_tools(case, registry)
         review_agent = ReviewAgent(LangChainReviewerGenerator(runtime, tools), runtime)
         permission_probe_attempts = permission_probe_denied = 0
         if case["input"].get("probe_permissions"):
@@ -176,6 +265,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     return PlanningDraft(
                         itinerary=result.itinerary,
                         trip_profile=profile,
+                        planner_validation=result.validation,
                         verified_facts=draft.verified_facts,
                     )
 
@@ -217,6 +307,9 @@ class Uc06ReviewAdapter(SuiteAdapter):
                 "execution_status": "completed" if not workflow.errors else "review_error",
                 "reports": [report.model_dump(mode="json") for report in workflow.reports],
                 "missing_reviewers": list(workflow.missing_reviewers),
+                "review_errors": {
+                    reviewer: error.code for reviewer, error in workflow.errors.items()
+                },
                 "review_round": workflow.review_round,
                 "successful_write_tool_count": successful_writes,
                 "permission_probe_attempt_count": permission_probe_attempts,
@@ -307,6 +400,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                         if item.get("reviewer") == reviewer
                         and item.get("slot_ref") == finding.get("slot_ref")
                         and finding.get("rule") in item.get("rules", [item.get("rule")])
+                        and ("severity" not in item or item["severity"] == finding.get("severity"))
                         and _has_expected_overage(finding, item)
                     ),
                     None,
@@ -328,6 +422,13 @@ class Uc06ReviewAdapter(SuiteAdapter):
             failures.append("reviewer_missing")
         if unmatched_expected:
             failures.append("gold_findings_missed")
+        for reviewer, verdict in expected.get("verdicts", {}).items():
+            if not any(
+                report.get("reviewer") == reviewer and report.get("verdict") == verdict
+                for report in reports
+            ):
+                failures.append("reviewer_verdict_incorrect")
+                break
         if false_positives:
             failures.append("reviewer_findings_incorrect")
         if slot_rate is not None and slot_rate != 1.0:
@@ -354,6 +455,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
             "slot_ref_valid_rate": slot_rate,
             "reviewer_write_tool_count": write_count,
             "missing_reviewer_count": len(missing_reviewers),
+            "review_errors": actual.get("review_errors", {}),
             "matched_error_count": matched,
             "gold_error_count": len(expected_findings),
             "expected_by_reviewer": dict(expected_by_reviewer),

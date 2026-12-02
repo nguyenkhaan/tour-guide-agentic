@@ -54,7 +54,12 @@ class _State(TypedDict):
 _ROLE_INSTRUCTIONS: dict[ReviewerName, str] = {
     "local_expert": "Check local plausibility and travel facts only when source-backed facts support them.",
     "budget_checker": "Check total cost and missing prices. A null price is unverified, never zero.",
-    "safety_reviewer": "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts.",
+    "safety_reviewer": (
+        "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts. "
+        "Use active_restriction only when required_fact_findings lists it for that slot. "
+        "A restriction status of unknown means no active restriction was verified. Keep that uncertainty "
+        "and only add a finding if separate evidence supports a specific concern for the slot."
+    ),
 }
 
 

@@ -118,11 +118,11 @@ restrictions:
   - area_id: "nha-trang:hazard:vinh-nha-trang"
     destination_id: "nha-trang"
     area_kind: "candidate_hazard_fixture"
-    name: "Bãi biển Trần Phú – Phạm Văn Đồng — cảnh báo khi biển động"
+    name: "Bãi biển Trần Phú — cảnh báo khi biển động"
     type: "rough_sea_risk"
     status: "unknown"
     warning_level: null
-    published_at: "2025-11-06T18:23:00+07:00"
+    published_at: null
     effective_from: null
     effective_until: null
     location_source_url: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang"
@@ -134,12 +134,12 @@ restrictions:
       lat: 12.2388
       lon: 109.1967
     radius_meters: null
-    source_url: "https://www.sggp.org.vn/khanh-hoa-bat-chap-mua-bao-mot-so-nguoi-van-tam-bien-post822137.html"
-    source_publisher: "Báo Sài Gòn Giải Phóng"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài nêu cảnh báo khẩn của Ban Quản lý vịnh, đề nghị không tắm và vui chơi trên biển trong mưa bão."
+    source_url: "https://nhatrang.khanhhoa.gov.vn/tin-bai/thong-bao/thong-bao-ve-viec-canh-bao-nguy-hiem-va-nghiem-cam-tam-bien-trong-dieu-kien-song-lon-2790"
+    source_publisher: "UBND phường Nha Trang"
+    source_evidence_type: "official_warning"
+    warning_description: "Thông báo nêu cảnh báo tắm biển và vui chơi dưới nước dọc đường Trần Phú khi có sóng lớn, gió mạnh."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
-    source_license: "Báo Sài Gòn Giải Phóng; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
+    source_license: "Cổng thông tin UBND phường Nha Trang. Chỉ lưu liên kết và diễn giải dữ kiện công khai. Quyền tái sử dụng nội dung chưa được xác minh."
     source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Phạm vi bài phản ánh là bãi biển dọc Trần Phú – Phạm Văn Đồng. Wikipedia cung cấp bối cảnh vịnh, không xác định ranh giới từng bãi tắm. Tọa độ center là landmark_pin mốc vịnh/bờ biển Nha Trang từ Wikipedia tham khảo, không phải ranh giới toàn bộ bãi biển. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    verified_at: "2026-12-02"
+    note: "Cổng thông tin hiển thị ngày đăng 20/11/2026 và giờ 10:47:47, chưa ghi múi giờ. Thông báo chưa nêu tọa độ ranh giới vùng nước hoặc thời điểm bắt đầu và kết thúc hiệu lực cụ thể. Mốc địa danh dùng để đối chiếu POI nha-trang:poi:011. Cần xác minh vị trí hoạt động dưới nước và khoảng hiệu lực trước khi áp dụng cảnh báo theo slot."

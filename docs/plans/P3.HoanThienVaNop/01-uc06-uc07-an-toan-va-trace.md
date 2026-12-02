@@ -58,6 +58,8 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Đo recall, precision và false positive trên bộ fixture với reviewer kiểm soát.
 - [x] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ fixture.
 - [x] Xuất bảng so sánh live theo điểm đến và tổng hợp trên 6 cặp yêu cầu, gồm 5 cặp hoàn chỉnh (6.1.3).
+- [ ] Chuẩn bị bản ghi vùng hạn chế đầu tiên theo D-11 (6.2.1). Đã ghi nguồn chính thức cho bãi biển Trần Phú và POI đối chiếu `nha-trang:poi:011`. Còn chờ ranh giới vùng nước, khoảng hiệu lực và duyệt nguồn.
+- [x] Kiểm thử geofence giả lập (6.2.2). Planner lọc POI, validator chặn slot trong vùng đang hiệu lực và dừng trước review. Eval riêng kiểm cả ba ca (trong vùng, ngoài vùng, hết hiệu lực) và đạt 3/3 trong một lượt live với `openai/gpt-oss-20b` qua OpenRouter.
 - [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
 - [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
 - [x] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.

@@ -32,7 +32,7 @@ Travel matrix gồm `destination_id`, cặp `from_poi_id`/`to_poi_id`, mode, `tr
 | `nha-trang` | `nha-trang:hazard:hon-chong` | Bãi biển khu vực Hòn Chồng — sóng lớn & dòng chảy | `drowning_risk` | <https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng> | Báo Khánh Hòa (`baokhanhhoa.vn`) — cảnh báo dòng RIP và sóng lớn |
 | `nha-trang` | `nha-trang:hazard:deo-ru-ri` | Khu vực đường đèo Rù Rì cũ — nguy cơ sạt lở | `landslide_risk` | <https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_R%C3%B9_R%C3%AC> | Báo Khánh Hòa (`baokhanhhoa.vn`) — kế hoạch di dời hộ dân ven đèo cũ |
 | `nha-trang` | `nha-trang:hazard:song-cai` | Ven sông Cái Nha Trang — nguy cơ ngập lụt | `flood_risk` | <https://vi.wikipedia.org/wiki/S%C3%B4ng_C%C3%A1i_Nha_Trang> | HTV (`htv.vn`) — cảnh báo lũ trên sông Cái Nha Trang |
-| `nha-trang` | `nha-trang:hazard:vinh-nha-trang` | Bãi biển Trần Phú – Phạm Văn Đồng — biển động | `rough_sea_risk` | <https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang> | Báo SGGP (`sggp.org.vn`) — cảnh báo không tắm biển khi mưa bão |
+| `nha-trang` | `nha-trang:hazard:vinh-nha-trang` | Bãi biển Trần Phú — biển động | `rough_sea_risk` | <https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang> | [UBND phường Nha Trang](https://nhatrang.khanhhoa.gov.vn/tin-bai/thong-bao/thong-bao-ve-viec-canh-bao-nguy-hiem-va-nghiem-cam-tam-bien-trong-dieu-kien-song-lon-2790) — cảnh báo hoạt động dưới nước ngày 20/11/2026. Còn thiếu ranh giới vùng nước và mốc hiệu lực. |
 
 ---
 

@@ -1085,6 +1085,19 @@ sources:
   - source_evidence_type
   notes: Thông tin cảnh báo không tắm biển, vui chơi trên biển khi mưa bão tại khu
     vực Trần Phú – Phạm Văn Đồng ngày 06-11-2025.
+- source_id: src:nha-trang:gov:tran-phu-songs-lon-20261120
+  destination_id: nha-trang
+  url: https://nhatrang.khanhhoa.gov.vn/tin-bai/thong-bao/thong-bao-ve-viec-canh-bao-nguy-hiem-va-nghiem-cam-tam-bien-trong-dieu-kien-song-lon-2790
+  publisher: UBND phường Nha Trang
+  data_type: hazard_restriction
+  license: Chỉ lưu liên kết và diễn giải dữ kiện công khai. Quyền tái sử dụng nội dung chưa được xác minh.
+  retrieved_at: '2026-12-02'
+  collector: codex
+  status: needs_review
+  extracted_fields:
+  - warning_description
+  - source_evidence_type
+  notes: Thông báo đăng ngày 20-11-2026, cảnh báo hoạt động dưới nước dọc Trần Phú khi biển động. Cần bản đồ vùng nước và mốc hiệu lực để kiểm tra geofence theo D-11.
 - source_id: src:nha-trang:wiki:deo-ru-ri
   destination_id: nha-trang
   url: https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_R%C3%B9_R%C3%AC
