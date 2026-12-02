@@ -236,6 +236,7 @@ type MockApiState = {
   updateProfileCalls: number;
   deletedTripIds: string[];
   patchRequests: Array<Record<string, unknown>>;
+  excludedMemoryIds: string[];
   replanRunStarted: boolean;
   runPollCount: number;
   replanPollCount: number;
@@ -304,6 +305,7 @@ function createInitialState(requireClarificationOnCreate = false): MockApiState 
     updateProfileCalls: 0,
     deletedTripIds: [],
     patchRequests: [],
+    excludedMemoryIds: [],
     replanRunStarted: false,
     runPollCount: 0,
     replanPollCount: 0
@@ -482,6 +484,8 @@ async function installMockApi(page: Page, state: MockApiState) {
     }
     const patchProfileMatch = pathname.match(/^\/api\/trips\/([^/]+)\/profile$/);
     if (patchProfileMatch && method === "PATCH") {
+      const trip = state.trips.find((item) => item.trip_id === patchProfileMatch[1]);
+      if (trip) trip.version = 2;
       return json({
         trip_id: patchProfileMatch[1],
         run_id: "run-intake-ready",
@@ -508,9 +512,18 @@ async function installMockApi(page: Page, state: MockApiState) {
         clarification_questions: []
       });
     }
+    const planningMemoriesMatch = pathname.match(/^\/api\/trips\/([^/]+)\/planning-memories$/);
+    if (planningMemoriesMatch && method === "GET") {
+      const trip = state.trips.find((item) => item.trip_id === planningMemoriesMatch[1]);
+      if (!trip) return json({ detail: "Trip not found" }, 404);
+      return json({ trip_id: trip.trip_id, trip_version: trip.version, destination_id: trip.destination_id,
+        trip_pace: "relaxed", candidates: [{ memory_id: "e2e-memory-food", kind: "food_preference", label: "Ăn chay", status: "eligible", scope: "global", sensitivity: "normal" }],
+        applied: [], overridden: [], unavailable_applied_count: 0 });
+    }
     const startRunMatch = pathname.match(/^\/api\/trips\/([^/]+)\/itinerary\/runs$/);
     if (startRunMatch && method === "POST") {
       state.runPollCount = 0;
+      state.excludedMemoryIds = req.postDataJSON().excluded_memory_ids ?? [];
       return json(
         {
           run_id: "run-create-1",
@@ -664,6 +677,7 @@ async function assertDomGeometry(page: Page) {
 }
 
 async function loginThroughUi(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-11-16T12:00:00+07:00"));
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByTestId("email-input").fill("traveler.e2e@example.com");
   await page.getByTestId("password-input").fill("safe-password-123");
@@ -829,7 +843,7 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await expect(saveDefaultsBtn).toHaveCount(0);
 
     // 2. Submit TripBasic -> route === "ask_user" -> TripSuggestionsScreen
-    await page.getByRole("button", { name: "Tạo lịch trình với AI" }).click();
+    await page.getByRole("button", { name: "Tiếp tục lập lịch trình" }).click();
     await expect(page.getByText("Ngân sách dự kiến cho chuyến đi là bao nhiêu?")).toBeVisible();
     await expect(page.getByText("3.000.000 VNĐ")).toBeVisible();
     await expect(page.getByTestId("clarification-custom-input-q-budget")).toHaveCount(0);
@@ -848,9 +862,15 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
       });
     }
 
-    // Submit clarification -> PlanGeneratingScreen
+    // Submit clarification -> summary -> explicitly start planning.
     await page.getByRole("button", { name: "Gửi câu trả lời" }).click();
+    const foodMemory = page.getByRole("checkbox", { name: "Ăn chay" });
+    await expect(foodMemory).toBeChecked();
+    await foodMemory.click();
+    await expect(foodMemory).not.toBeChecked();
+    await page.getByRole("button", { name: "Tạo lịch trình với AI" }).click();
     await expect(page.getByTestId("generating-round-badge")).toBeVisible();
+    expect(state.excludedMemoryIds).toEqual(["e2e-memory-food"]);
     const bodyTextGenerating = await page.locator("body").innerText();
     expect(bodyTextGenerating.toLowerCase()).not.toContain("validator");
     expect(bodyTextGenerating.toLowerCase()).not.toContain("planner");
@@ -998,7 +1018,7 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await expect.poll(() => state.deletedTripIds.length).toBeGreaterThanOrEqual(2);
   });
 
-  test("skips TripSuggestions directly to PlanGenerating when route === 'plan' and questions are empty", async ({
+  test("skips clarification and opens the summary when the profile is ready", async ({
     page
   }) => {
     const state = createInitialState(false);
@@ -1020,6 +1040,8 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
       .and(page.getByLabel("Chọn ngày kết thúc"));
     await endCard.getByLabel("22/11/2026").click();
 
+    await page.getByRole("button", { name: "Tiếp tục lập lịch trình" }).click();
+    await expect(page.getByRole("checkbox", { name: "Ăn chay" })).toBeChecked();
     await page.getByRole("button", { name: "Tạo lịch trình với AI" }).click();
     await expect(page.getByTestId("generating-round-badge")).toBeVisible();
     await expect(page.getByText("Làm rõ chuyến đi")).toHaveCount(0);

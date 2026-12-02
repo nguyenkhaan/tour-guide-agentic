@@ -18,8 +18,16 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
 from src.db import get_sessionmaker
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
+from src.modules.memory.memory_service import MemoryService
+from src.modules.memory_proposal.memory_proposal_service import (
+    PRIVATE_INPUT_PLACEHOLDER,
+    MemoryProposalService,
+    PreparedMemoryInput,
+    prepare_memory_input,
+)
 from src.modules.narration.narration_dependency import NarrationConfigurationError, narration_graph
 from src.modules.narration.narration_dto import (
     NarrationProgress,
@@ -42,25 +50,37 @@ class NarrationRun:
     client_turn_id: str | None
     touched: float = field(default_factory=monotonic)
     task: asyncio.Task | None = None
+    proposer_jti: str | None = None
 
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
 
 
+def _public_question(body: NarrationRequest) -> tuple[PreparedMemoryInput, str | None]:
+    prepared = prepare_memory_input(body.question, body.destination_id)
+    if body.question == PRIVATE_INPUT_PLACEHOLDER or (
+        prepared.only_preferences and (prepared.candidates or prepared.needs_clarification)
+    ):
+        return prepared, None
+    return prepared, public_query(prepared.safe_text)
+
+
 class NarrationService:
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, *, user: AuthenticatedUser | None = None) -> None:
         self._db = db
+        self._user = user
 
     async def start_run(self, body: NarrationRequest, subject: str) -> NarrationRunResponse:
         try:
             DestinationRegistry().get(body.destination_id)
-            public_query(body.question)
+            prepared, question = _public_question(body)
         except (ValueError, ToolError):
             raise HTTPException(422, "Invalid narration input") from None
         scope = body.poi_ids or ((body.poi_id,) if body.poi_id else ())
         if any(not poi.startswith(f"{body.destination_id}:poi:") for poi in scope):
             raise HTTPException(422, "POI does not belong to the destination")
-        await self._session(body.agent_session_id, subject, body.destination_id)
+        session = await self._session(body.agent_session_id, subject, body.destination_id)
+        trip_id = session.trip_id if session is not None else None
         await self._db.rollback()
         now = monotonic()
         for key, record in list(NARRATION_RUNS.items()):
@@ -76,7 +96,7 @@ class NarrationService:
             ):
                 if previous.fingerprint != fingerprint:
                     raise HTTPException(409, "Turn identifier already used for another question")
-                return previous.response
+                return self._run_view(previous)
         active = [
             record for record in NARRATION_RUNS.values() if record.response.status == "running"
         ]
@@ -113,8 +133,20 @@ class NarrationService:
             body.client_turn_id,
         )
         NARRATION_RUNS[run_id] = record
-        record.task = asyncio.create_task(self._execute_run(record, body))
-        return record.response
+        safe_body = body.model_copy(
+            update={"question": question or prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER}
+        )
+        record.task = asyncio.create_task(self._execute_run(record, safe_body))
+        if (
+            self._user
+            and self._user.user_id == subject
+            and (prepared.candidates or prepared.needs_clarification)
+        ):
+            suggestions = MemoryProposalService(MemoryService(self._db))
+            suggestion = await suggestions.suggest_for_input(self._user, prepared, trip_id=trip_id)
+            record.proposer_jti = self._user.jti
+            record.response = record.response.model_copy(update={"memory_suggestion": suggestion})
+        return self._run_view(record)
 
     async def get_run(self, run_id: UUID, subject: str, destination: str) -> NarrationRunResponse:
         record = NARRATION_RUNS.get(run_id)
@@ -126,7 +158,23 @@ class NarrationService:
         ):
             raise HTTPException(404, "Narration run not found or expired")
         await self._session(record.session_id, subject, destination)
-        return record.response
+        return self._run_view(record)
+
+    def _run_view(self, record: NarrationRun) -> NarrationRunResponse:
+        response = record.response
+        suggestion = response.memory_suggestion
+        if suggestion is not None:
+            now = datetime.now(UTC)
+            if any(item.confirmation_expires_at <= now for item in suggestion.proposals):
+                record.response = response.model_copy(update={"memory_suggestion": None})
+                return record.response
+            if (
+                self._user is None
+                or self._user.user_id != record.owner
+                or self._user.jti != record.proposer_jti
+            ):
+                return response.model_copy(update={"memory_suggestion": None})
+        return response
 
     @staticmethod
     async def _execute_run(record: NarrationRun, body: NarrationRequest) -> None:
@@ -171,11 +219,35 @@ class NarrationService:
         destinations = DestinationRegistry()
         try:
             destinations.get(body.destination_id)
-            question = public_query(body.question)
+            prepared, question = _public_question(body)
         except (ToolError, ValueError):
             raise HTTPException(422, "Invalid or private narration input") from None
         if body.poi_id is not None and not body.poi_id.startswith(f"{body.destination_id}:poi:"):
             raise HTTPException(422, "POI does not belong to the destination")
+        if question is None:
+            result = NarrationResponse(
+                run_id=uuid4(),
+                destination_id=body.destination_id,
+                language=body.preferred_language if body.language == "auto" else body.language,
+                status="completed",
+                answer=None,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(),
+            )
+            session = await self._session(
+                body.agent_session_id, subject, body.destination_id, for_update=True
+            )
+            if session is not None:
+                safe_text = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
+                self._save_messages(session, subject, safe_text, result, {"memory_only": True})
+                try:
+                    await self._db.commit()
+                except Exception:
+                    await self._db.rollback()
+                    raise
+            return result
         session = await self._session(body.agent_session_id, subject, body.destination_id)
         turns = (
             await self._recent_turns(body.agent_session_id, subject, body.destination_id)
@@ -307,7 +379,8 @@ class NarrationService:
         return tuple(
             NarrationTurn(row.content, row.metadata_json or {})
             for row in rows.scalars().all()
-            if (row.metadata_json or {}).get("intent") != "trip"
+            if not (row.metadata_json or {}).get("memory_only")
+            and (row.metadata_json or {}).get("intent") != "trip"
         )
 
     async def _session(
@@ -343,23 +416,24 @@ class NarrationService:
         result: NarrationResponse,
         context_metadata: dict | None = None,
     ) -> None:
-        assert result.answer is not None
         now = datetime.now(UTC)
         session.destination_id = result.destination_id
-        session.updated_at = now + timedelta(microseconds=1)
-        self._db.add_all(
-            [
-                MessageModel(
-                    message_id=uuid4(),
-                    agent_session_id=session.agent_session_id,
-                    user_id=subject,
-                    role="user",
-                    content=question,
-                    citations_json=[],
-                    metadata_json={"language": result.language, **(context_metadata or {})},
-                    run_id=str(result.run_id),
-                    created_at=now,
-                ),
+        session.updated_at = now if result.answer is None else now + timedelta(microseconds=1)
+        messages = [
+            MessageModel(
+                message_id=uuid4(),
+                agent_session_id=session.agent_session_id,
+                user_id=subject,
+                role="user",
+                content=question,
+                citations_json=[],
+                metadata_json={"language": result.language, **(context_metadata or {})},
+                run_id=str(result.run_id),
+                created_at=now,
+            )
+        ]
+        if result.answer is not None:
+            messages.append(
                 MessageModel(
                     message_id=uuid4(),
                     agent_session_id=session.agent_session_id,
@@ -376,6 +450,6 @@ class NarrationService:
                     },
                     run_id=str(result.run_id),
                     created_at=session.updated_at,
-                ),
-            ]
-        )
+                )
+            )
+        self._db.add_all(messages)

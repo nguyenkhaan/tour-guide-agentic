@@ -17,6 +17,7 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { useTripDraft } from "../TripDraftContext";
 import { useTripSuggestions } from "../useTripSuggestions";
 import { styles } from "./TripSuggestionsScreen.styles";
@@ -31,7 +32,8 @@ function errorMessage(error: ApiClientError): string {
 
 export function TripSuggestionsScreen({ navigation }: Props) {
   const { draft, updateDraft, dirty } = useTripDraft();
-  const { tripApi } = useAuth();
+  const { tripApi, readTripOnlyMemory, invalidateTripOnlyMemory } = useAuth();
+  const memorySuggestion = useMemorySuggestion();
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [customSelected, setCustomSelected] = useState<Record<string, boolean>>({});
@@ -39,6 +41,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   const [submitError, setSubmitError] = useState<ApiClientError | null>(null);
   const submitLock = useRef(false);
   const trip = draft.trip;
+  const tripOnlyMemory = trip ? readTripOnlyMemory(trip.trip_id) : undefined;
   const latestTrip = useRef(trip);
   latestTrip.current = trip;
   const ready = trip?.profile.route === "plan";
@@ -80,7 +83,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
 
   const showSummary = () => {
     setLeaving(true);
-    navigation.navigate("PlanGenerating");
+    navigation.navigate("TripProfileSummary");
   };
 
   const submitAnswer = async () => {
@@ -100,8 +103,9 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         ...(clarification_answers.length ? { clarification_answers } : {}),
         ...(selected.length ? { selected_poi_ids: selected.map((item) => item.poi_id) } : {})
       };
-      const updated = await tripApi.updateTripProfile(trip.trip_id, payload);
+      const { memory_suggestion, ...updated } = await tripApi.updateTripProfile(trip.trip_id, payload);
       if (latestTrip.current?.trip_id !== trip.trip_id || latestTrip.current.version !== trip.version) return;
+      if (JSON.stringify(trip.profile) !== JSON.stringify(updated.profile)) invalidateTripOnlyMemory(trip.trip_id);
       const finished =
         updated.profile.route === "plan" && (updated.clarification_questions?.length ?? 0) === 0;
       if (finished) setLeaving(true);
@@ -114,7 +118,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         additionalAnswer: "",
         clarificationAnswers: {}
       });
-      if (finished) navigation.navigate("PlanGenerating");
+      memorySuggestion.offer(memory_suggestion, finished ? () => navigation.navigate("TripProfileSummary") : undefined);
     } catch (caught) {
       if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
     } finally {
@@ -124,6 +128,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   };
 
   return <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
+    {memorySuggestion.dialog}
     <ScreenHeader onBack={() => navigation.goBack()} subtitle="AI hỏi thêm để lịch trình sát ý bạn" title="Làm rõ chuyến đi" />
     <View style={styles.content}>
       <StepProgressBar currentStep={2} label="Làm rõ thông tin còn thiếu" />
@@ -213,10 +218,12 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         </> : null}
         {!disabledDestination ? <>
           <View style={styles.questionTitle}><MessageCircleQuestion color={tokens.color.muted} size={20} /><Text style={styles.sectionTitle}>{ready ? "Bổ sung mong muốn" : "Ghi chú thêm (tuỳ chọn)"}</Text></View>
+          {tripOnlyMemory && (tripOnlyMemory.needsRenewal || (!ready && tripOnlyMemory.ids.length > 0))
+            ? <Text style={styles.notice}>Nếu muốn dùng lưu ý tạm cho hồ sơ sau khi bổ sung, hãy nêu lại lưu ý cùng câu trả lời.</Text> : null}
           <TextField label="Câu trả lời của bạn" multiline editable={!submitting} onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })} placeholder="Nhập câu trả lời hoặc mong muốn khác…" value={draft.additionalAnswer} />
           {submitError ? <RetryState title="Chưa gửi được câu trả lời" message={errorMessage(submitError)} onRetry={canRetry(submitError) ? () => { void submitAnswer(); } : undefined} /> : null}
           <AppButton disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
-          {ready ? <AppButton label="Tiếp tục tạo lịch trình" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
+          {ready ? <AppButton label="Xem tổng quan hồ sơ" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
         </> : null}
       </>}
       <View style={styles.action}>

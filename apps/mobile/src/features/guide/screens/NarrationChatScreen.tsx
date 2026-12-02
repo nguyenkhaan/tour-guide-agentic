@@ -15,6 +15,8 @@ import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
 import { nearbyPoiIds } from "../narrationLocation";
 import { styles } from "./NarrationChatScreen.styles";
@@ -53,6 +55,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
   onNew?: (destinationId?: string, initialQuestion?: string) => void; footer?: ReactNode;
 }) {
   const { api } = useAuth();
+  const { offer, dialog } = useMemorySuggestion();
+  const { messages: decisions, record } = useMemoryDecisionMessages();
   const [destinations, setDestinations] = useState<DestinationCatalog["items"]>([]);
   const [destination, setDestination] = useState(options.destinationId ?? "");
   const [session, setSession] = useState<AgentSession | null>(null);
@@ -86,6 +90,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
   const sending = useRef(false);
   const locationEpoch = useRef(0);
   const activeRun = useRef<{ id: string; destination: string } | null>(null);
+  const offeredRun = useRef<string | null>(null);
   const pendingRequest = useRef<NarrationRequest | null>(null);
   const transcript = useRef<ComponentRef<typeof ScrollView>>(null);
   const followBottom = useRef(true);
@@ -175,6 +180,10 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
       activeRun.current = { id: run.run_id, destination: submitted.destination_id };
       const deadline = Date.now() + 195_000;
       while (alive.current) {
+        if (run.memory_suggestion && offeredRun.current !== run.run_id) {
+          offeredRun.current = run.run_id;
+          offer(run.memory_suggestion, undefined, record(current.agent_session_id));
+        }
         setStage(run.current_stage ?? null);
         if (run.status !== "running") break;
         if (Date.now() > deadline) throw new Error("Polling deadline exceeded");
@@ -209,14 +218,15 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, foote
   const locked = busy || Boolean(pendingRequest.current);
   const voice = useVoiceInput({ value: question, onChange: setQuestion, maxLength: 500, disabled: locked || loading || initializationFailed || archived, language: language === "en" ? "en-US" : language === "vi" ? "vi-VN" : preferredLanguage.current === "en" ? "en-US" : "vi-VN" });
   const renderMessage = (message: Message) => <View key={message.message_id} style={message.role === "user" ? styles.user : styles.assistant}><Text style={styles.caption}>{message.role === "user" ? "Bạn" : "Trợ lý"}</Text><Text selectable style={styles.answer}>{message.content}</Text>{message.role === "assistant" ? <NarrationSourceButton citations={narrationCitations(message.citations_json)} /> : null}</View>;
-  return <AppScreen scroll={false} footer={footer}><KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.chatLayout}>
+  return <AppScreen scroll={false} footer={footer}>{dialog}<KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.chatLayout}>
     <ScreenHeader title="Hỏi đáp địa điểm" subtitle="Khám phá địa điểm với nguồn đã kiểm chứng" onBack={onBack} right={<View style={styles.headerActions}>{onHistory ? <Pressable accessibilityRole="button" accessibilityLabel="Hội thoại" testID="assistant-history" onPress={onHistory} style={styles.headerAction}><History size={22} color={tokens.color.primary} /></Pressable> : null}{onNew ? <Pressable accessibilityRole="button" accessibilityLabel="Mới" accessibilityState={{ disabled: locked }} disabled={locked} onPress={() => onNew(destination)} style={styles.headerAction}><SquarePen size={22} color={locked ? tokens.color.muted : tokens.color.primary} /></Pressable> : null}</View>} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Đổi ngữ cảnh: ${contextLabel}`} disabled={locked} onPress={() => setSheet("scope")} style={styles.context}><Text style={styles.contextText}>{contextLabel}</Text><Text style={styles.link}>Đổi</Text></Pressable>
     <ScrollView ref={transcript} style={styles.fill} contentContainerStyle={styles.transcript} keyboardShouldPersistTaps="handled" onScroll={(event) => { const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }} scrollEventThrottle={100} onContentSizeChange={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: true }); }}>
       {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" /> : null}
       {!loading && !initializationFailed && !messages.length && !lastTurn ? <View style={styles.welcome}><Text style={styles.title}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.caption}>Hỏi về lịch sử, văn hóa, kiến trúc hoặc so sánh các địa điểm. Không cần tạo chuyến đi để hỏi.</Text><View style={styles.row}><AppButton label="Tôi đang ở đây" fullWidth={false} variant="soft" disabled={!pois.length || busy} onPress={() => { setSheet("scope"); setConsent(true); }} /><AppButton label="Tìm địa điểm" fullWidth={false} variant="outline" onPress={() => setSheet("scope")} /></View></View> : null}
       {!archived && selected.length && !locked ? <View style={styles.row}>{["Giới thiệu nhanh", "Lịch sử", "Kiến trúc"].map((label) => <AppButton key={label} fullWidth={false} label={label} variant="soft" onPress={() => { const titles = selected.map((item) => item.name_vi).join(" và "); const text = label === "Giới thiệu nhanh" ? `Giới thiệu ${titles}` : `${label} của ${titles} có gì nổi bật?`; setQuestion(text); void send(text, poiIds, label === "Giới thiệu nhanh" ? "short" : mode); }} />)}</View> : null}
-      {messages.map(renderMessage)}
+      {[...messages, ...decisions.filter((item) => item.agent_session_id === session?.agent_session_id)]
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(renderMessage)}
       {!locked && !archived && messages.some((message) => message.role === "assistant" && narrationCitations(message.citations_json).length) ? <AppButton label="Chi tiết hơn" variant="soft" fullWidth={false} onPress={() => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); }} /> : null}
       {pendingQuestion && busy ? <View style={styles.user}><Text style={styles.answer}>{pendingQuestion}</Text></View> : null}
       {lastTurn?.result.answer ? <><View style={styles.user}><Text style={styles.answer}>{lastTurn.question}</Text></View><View style={styles.assistant}><Text selectable style={styles.answer}>{lastTurn.result.answer}</Text><NarrationSourceButton citations={narrationCitations(lastTurn.result.citations)} /></View></> : null}

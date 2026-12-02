@@ -1354,6 +1354,14 @@
       "CreateItineraryRequest": {
         "additionalProperties": false,
         "properties": {
+          "excluded_memory_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Excluded Memory Ids",
+            "type": "array"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -4024,6 +4032,16 @@
             "title": "Planner Rounds",
             "type": "integer"
           },
+          "planning_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "requires_user_attention": {
             "default": true,
             "title": "Requires User Attention",
@@ -5368,6 +5386,16 @@
             "title": "Destination Id",
             "type": "string"
           },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "progress": {
             "default": [],
             "items": {
@@ -5838,6 +5866,14 @@
         "additionalProperties": false,
         "description": "Owner-visible application summary; contains no raw memory or health data.",
         "properties": {
+          "applied_memories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanningMemoryReference"
+            },
+            "title": "Applied Memories",
+            "type": "array"
+          },
           "applied_memory_count": {
             "default": 0,
             "minimum": 0.0,
@@ -5901,6 +5937,14 @@
             ],
             "title": "Max Walking Distance M Per Day"
           },
+          "overridden_memories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanningMemoryReference"
+            },
+            "title": "Overridden Memories",
+            "type": "array"
+          },
           "pace_source": {
             "default": "unset",
             "enum": [
@@ -5911,6 +5955,18 @@
             ],
             "title": "Pace Source",
             "type": "string"
+          },
+          "remembered_walking_limit_m_per_day": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remembered Walking Limit M Per Day"
           },
           "requires_preference_confirmation": {
             "default": false,
@@ -5925,6 +5981,171 @@
           }
         },
         "title": "PlannerMemoryContext",
+        "type": "object"
+      },
+      "PlanningMemoryCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "kind": {
+            "enum": [
+              "dietary_allergy",
+              "food_preference",
+              "pace",
+              "mobility",
+              "visited_poi",
+              "general_note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "memory_id": {
+            "format": "uuid",
+            "title": "Memory Id",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "destination"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sensitivity": {
+            "enum": [
+              "normal",
+              "sensitive"
+            ],
+            "title": "Sensitivity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "trip_override",
+              "trip_preference",
+              "destination_preference",
+              "needs_confirmation",
+              "unverified"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id",
+          "kind",
+          "scope",
+          "sensitivity",
+          "label",
+          "status"
+        ],
+        "title": "PlanningMemoryCandidate",
+        "type": "object"
+      },
+      "PlanningMemoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "kind": {
+            "enum": [
+              "dietary_allergy",
+              "food_preference",
+              "pace",
+              "mobility",
+              "visited_poi",
+              "general_note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "memory_id": {
+            "format": "uuid",
+            "title": "Memory Id",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "destination"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sensitivity": {
+            "enum": [
+              "normal",
+              "sensitive"
+            ],
+            "title": "Sensitivity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id",
+          "kind",
+          "scope",
+          "sensitivity",
+          "label"
+        ],
+        "title": "PlanningMemoryItem",
+        "type": "object"
+      },
+      "PlanningMemoryReference": {
+        "additionalProperties": false,
+        "description": "Revision of a saved memory used by the planner, without its private contents.",
+        "properties": {
+          "memory_id": {
+            "format": "uuid",
+            "title": "Memory Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id",
+          "updated_at"
+        ],
+        "title": "PlanningMemoryReference",
         "type": "object"
       },
       "ReadinessResponse": {
@@ -7959,6 +8180,81 @@
         "title": "TripOnlyMemoryResponse",
         "type": "object"
       },
+      "TripPlanningMemoriesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanningMemoryItem"
+            },
+            "title": "Applied",
+            "type": "array"
+          },
+          "candidates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanningMemoryCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "overridden": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanningMemoryItem"
+            },
+            "title": "Overridden",
+            "type": "array"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "trip_pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "moderate",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Pace"
+          },
+          "trip_version": {
+            "minimum": 1.0,
+            "title": "Trip Version",
+            "type": "integer"
+          },
+          "unavailable_applied_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Unavailable Applied Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "trip_version"
+        ],
+        "title": "TripPlanningMemoriesResponse",
+        "type": "object"
+      },
       "TripProfile": {
         "additionalProperties": false,
         "properties": {
@@ -8423,6 +8719,16 @@
             ],
             "title": "Itinerary Confirmation"
           },
+          "memory_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannerMemoryContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "planner_rounds": {
             "anyOf": [
               {
@@ -8433,6 +8739,16 @@
               }
             ],
             "title": "Planner Rounds"
+          },
+          "planning_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "profile": {
             "anyOf": [
@@ -18277,6 +18593,94 @@
           }
         ],
         "summary": "Cancel Itinerary Run",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/planning-memories": {
+      "get": {
+        "operationId": "get_trip_planning_memories_api_trips__trip_id__planning_memories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlanningMemoriesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State changed, profile not ready, destination missing or request conflicts"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip Planning Memories",
         "tags": [
           "trips"
         ]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +11,8 @@ import { RetryState } from "../../../components/AsyncState";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { CompanionComposer } from "../components/CompanionComposer";
 import { CompanionMessage } from "../components/CompanionMessage";
 import { ThinkingSteps } from "../components/ThinkingSteps";
@@ -61,6 +63,8 @@ function tripSubtitle(title: string | null | undefined, start: string | null | u
 export function TripCompanionScreen({ route, navigation }: Props) {
   const { tripId } = route.params;
   const { api, logout } = useAuth();
+  const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
+  const { messages: decisions, record } = useMemoryDecisionMessages();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -71,7 +75,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
-  const [memoryHint, setMemoryHint] = useState<{ tripId: string; proposalIds: string[] } | null>(null);
+  const offeredRun = useRef<string | null>(null);
   const [subtitle, setSubtitle] = useState<string | undefined>();
   const list = useRef<FlatList<Message>>(null);
   const nearBottom = useRef(true);
@@ -169,7 +173,6 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     if (!text || phase !== "idle" || sending.current !== null) return;
     const now = new Date().toISOString();
     setNotice(null);
-    setMemoryHint(null);
     if (fromDraft) setDraft("");
     setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
     nearBottom.current = true;
@@ -182,11 +185,15 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   };
 
   useEffect(() => {
-    if (run?.trip_id === tripId && run.memory_suggestion?.status === "proposed") {
-      const proposalIds = run.memory_suggestion.proposals.map((item) => item.proposal_id);
-      if (proposalIds.length) setMemoryHint({ tripId, proposalIds });
-    }
-  }, [run, tripId]);
+    offeredRun.current = null;
+    resetSuggestion();
+  }, [tripId, resetSuggestion]);
+
+  useEffect(() => {
+    if (!focused || run?.trip_id !== tripId || !run.memory_suggestion || offeredRun.current === run.run_id) return;
+    offeredRun.current = run.run_id;
+    offer(run.memory_suggestion, undefined, record(run.user_message.agent_session_id));
+  }, [focused, offer, record, run, tripId]);
 
   const onAction = (action: CompanionAction) => {
     if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
@@ -212,9 +219,11 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const running = phase !== "idle";
   const data = useMemo(() => {
     // Once the server accepted the turn, its stored user message replaces the optimistic one.
-    if (run && running) return upsert(messages, [run.user_message]);
-    return pending ? [pending, ...messages] : messages;
-  }, [messages, pending, run, running]);
+    const sessionId = run?.user_message.agent_session_id ?? messages[0]?.agent_session_id;
+    const conversation = upsert(messages, decisions.filter((item) => item.agent_session_id === sessionId));
+    if (run && running) return upsert(conversation, [run.user_message]);
+    return pending ? [pending, ...conversation] : conversation;
+  }, [decisions, messages, pending, run, running]);
 
   const newest = data[0];
   const interruptedId = !running && !pending && newest?.role === "user" &&
@@ -278,6 +287,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   }
 
   return <AppScreen edges={["top"]} scroll={false}>
+    {focused ? dialog : null}
     <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       <ScreenHeader onBack={() => navigation.goBack()} subtitle={subtitle} title="Trợ lý hành trình" />
       <View style={styles.fill}>{body}</View>
@@ -286,10 +296,6 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         {notice.openTrip ? <AppButton fullWidth={false} label="Mở lịch trình" onPress={() => navigation.navigate("ItineraryResult", { tripId })} variant="outline" /> : null}
         {notice.login ? <AppButton fullWidth={false} label="Đăng nhập" onPress={() => void logout()} variant="outline" /> : null}
       </View> : null}
-      {memoryHint?.tripId === tripId ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemoryList", { proposalIds: memoryHint.proposalIds })} style={styles.hint}>
-        <Text style={styles.hintText}>Đã ghi nhận đề xuất lưu sở thích ·</Text>
-        <Text style={styles.hintLink}>Xem</Text>
-      </Pressable> : null}
       {loadState === "ready" ? <CompanionComposer
         bottomInset={keyboardOpen ? COMPOSER_GAP : insets.bottom}
         onChangeText={setDraft}

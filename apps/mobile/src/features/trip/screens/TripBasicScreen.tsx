@@ -17,6 +17,7 @@ import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { useTripDraft, type TripDraft } from "../TripDraftContext";
 import {
   buildProfilePreferencesPatch,
@@ -76,6 +77,7 @@ function areDefaultsEqual(a: ProfileTravelDefaults, b: ProfileTravelDefaults): b
 export function TripBasicScreen({ navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
   const { api, tripApi } = useAuth();
+  const memorySuggestion = useMemorySuggestion();
 
   const [newInterest, setNewInterest] = useState("");
   const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(null);
@@ -183,7 +185,7 @@ export function TripBasicScreen({ navigation }: Props) {
   const routeAfterProfile = (trip: NonNullable<TripDraft["trip"]>) => {
     const hasQuestions = (trip.clarification_questions?.length ?? 0) > 0;
     if (trip.profile.route === "plan" && !hasQuestions) {
-      navigation.navigate("PlanGenerating");
+      navigation.navigate("TripProfileSummary");
       return;
     }
     navigation.navigate("TripSuggestions");
@@ -200,18 +202,19 @@ export function TripBasicScreen({ navigation }: Props) {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const trip = await tripApi.createTripProfile(request);
+      const { memory_suggestion, ...trip } = await tripApi.createTripProfile(request);
       if (!mountedRef.current) return;
       updateDraft({
         trip,
         submittedRequest: requestKey,
         itinerary: null,
+        planningMemorySelection: null,
         tripSuggestions: null,
         selectedSuggestionIds: [],
         clarificationAnswers: {},
         additionalAnswer: ""
       });
-      routeAfterProfile(trip);
+      memorySuggestion.offer(memory_suggestion, () => routeAfterProfile(trip));
     } catch (caught) {
       if (!mountedRef.current) return;
       const err = asApiClientError(caught);
@@ -227,7 +230,12 @@ export function TripBasicScreen({ navigation }: Props) {
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
-      <ScreenHeader onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace("CreateTrip")} subtitle="Bước 1 · Thông tin chuyến đi" title="Thiết lập chuyến đi" />
+      {memorySuggestion.dialog}
+      <ScreenHeader
+        onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace("CreateTrip")}
+        subtitle="Bước 1 · Thông tin chuyến đi"
+        title="Thiết lập chuyến đi"
+      />
 
       <View style={styles.content}>
         <Text style={styles.subtitle}>
@@ -490,7 +498,7 @@ export function TripBasicScreen({ navigation }: Props) {
           <AppButton
             disabled={!canSubmit}
             icon={Sparkles}
-            label="Tạo lịch trình với AI"
+            label="Tiếp tục lập lịch trình"
             loading={submitting}
             onPress={() => void submitProfile()}
             testID="trip-create-ai-btn"

@@ -1,9 +1,11 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
-import type { ItineraryResponse, TripApi, TripProfileResponse } from "../src/api/client/tourGuideApi";
-import { AuthProvider } from "../src/features/auth/AuthContext";
+import type { ItineraryResponse, TripApi, TripPlanningMemories, TripProfileResponse } from "../src/api/client/tourGuideApi";
+import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
+import { AppButton } from "../src/components/AppButton";
+import type { RootStackParamList } from "../src/navigation/types";
 import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { getItineraryFixture } from "../src/features/trip/fixtures/itineraryFixtures";
 import { PlanGeneratingScreen } from "../src/features/trip/screens/PlanGeneratingScreen";
@@ -19,6 +21,12 @@ const itinerary = {
   planner_rounds: 2,
   itinerary: { destination_id: "da-lat", days: [] }
 } as unknown as ItineraryResponse;
+const savedPace = { memory_id: "saved-pace", label: "Nhịp độ: Thong thả", kind: "pace", scope: "global", sensitivity: "normal" } as const;
+const food = { memory_id: "food", label: "Ăn chay", kind: "food_preference", scope: "destination", destination_id: "da-lat", sensitivity: "normal" } as const;
+
+function planningMemories(overrides: Partial<TripPlanningMemories> = {}): TripPlanningMemories {
+  return { trip_id: trip.trip_id, trip_version: trip.version, destination_id: "da-lat", candidates: [], applied: [], overridden: [], unavailable_applied_count: 0, ...overrides };
+}
 
 function tripApi(createItinerary: TripApi["createItinerary"]): TripApi {
   return { getDestinations: jest.fn(), createTripProfile: jest.fn(), updateTripProfile: jest.fn(), createTripSuggestions: jest.fn(), createItinerary };
@@ -39,7 +47,96 @@ function renderWith(Screen: React.ComponentType<any>, api: TripApi, draft: Parti
   );
 }
 
+function renderWithTripOnly(api: TripApi, params?: RootStackParamList["PlanGenerating"]) {
+  const navigation = { replace: jest.fn(), goBack: jest.fn() };
+  const expiry = Date.now() + 60_000;
+  function Flow() {
+    const { rememberTripOnlyMemory } = useAuth();
+    const [planning, setPlanning] = React.useState(false);
+    return planning ? <PlanGeneratingScreen navigation={navigation as never} route={{ key: "plan", name: "PlanGenerating", params }} pollIntervalMs={10} /> : <>
+      <AppButton label="Nhận mã tạm" onPress={() => {
+        rememberTripOnlyMemory({ constraint_id: "temp-this", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
+        rememberTripOnlyMemory({ constraint_id: "temp-other", trip_id: "other-trip", destination_id: "da-lat", expires_at: new Date(expiry).toISOString(), storage: "session_only" });
+      }} />
+      <AppButton label="Thêm lưu ý tạm mới" onPress={() => {
+        rememberTripOnlyMemory({ constraint_id: "temp-new", trip_id: trip.trip_id, destination_id: "da-lat", expires_at: new Date(Date.now() + 60_000).toISOString(), storage: "session_only" });
+      }} />
+      <AppButton label="Mở lập lịch" onPress={() => setPlanning(true)} />
+    </>;
+  }
+  render(<AuthProvider tripApi={api}><TripDraftProvider initialDraft={{ ...emptyDraft, trip }}><Flow /></TripDraftProvider></AuthProvider>);
+  fireEvent.press(screen.getByRole("button", { name: "Nhận mã tạm" }));
+  return { navigation, expiry };
+}
+
 describe("PlanGeneratingScreen", () => {
+  it.each(["sync", "runs"])("passes only this trip's receipt when replanning via %s", async (transport) => {
+    const replanRequest = { expected_version: trip.version };
+    const create = jest.fn();
+    const replan = jest.fn().mockResolvedValue(transport === "runs" ? { status: "completed", result: itinerary } : itinerary);
+    const api = { ...tripApi(create), ...(transport === "runs" ? { startReplanRun: replan } : { replanItinerary: replan }) };
+    const { navigation } = renderWithTripOnly(api, { mode: "replan", tripId: trip.trip_id, replanRequest });
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: trip.trip_id }));
+    expect(replan.mock.calls[0].slice(0, 2)).toEqual([trip.trip_id, { ...replanRequest, session_constraint_ids: ["temp-this"] }]);
+    expect(replanRequest).toEqual({ expected_version: trip.version });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [false, "Tiếp tục không dùng lưu ý tạm"],
+    [true, "Tiếp tục với lưu ý còn hiệu lực"]
+  ])("asks before continuing after expiry with a new receipt present: %s", async (hasNewReceipt, actionLabel) => {
+    const create = jest.fn().mockResolvedValue(itinerary);
+    const { navigation, expiry } = renderWithTripOnly(tripApi(create));
+    const now = jest.spyOn(Date, "now").mockReturnValue(expiry + 1);
+    try {
+      if (hasNewReceipt) fireEvent.press(screen.getByRole("button", { name: "Thêm lưu ý tạm mới" }));
+      fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+      await screen.findByText("Lưu ý tạm không còn khả dụng");
+      expect(create).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByRole("button", { name: actionLabel }));
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+      expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal), ...(hasNewReceipt ? [["temp-new"]] : []));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("resumes the existing run when the temporary receipt expires during a polling outage", async () => {
+    const create = jest.fn();
+    const startItineraryRun = jest.fn().mockResolvedValue({ run_id: "run-1", status: "running" });
+    const getItineraryRunStatus = jest.fn().mockRejectedValue(new ApiClientError("unavailable", "offline"));
+    const { navigation, expiry } = renderWithTripOnly({
+      ...tripApi(create), startItineraryRun, getItineraryRunStatus
+    });
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+    const retry = await screen.findByRole("button", { name: "Thử lại" });
+    expect(startItineraryRun).toHaveBeenCalledWith(trip.trip_id, trip.version, ["temp-this"]);
+    const now = jest.spyOn(Date, "now").mockReturnValue(expiry + 1);
+    try {
+      getItineraryRunStatus.mockResolvedValueOnce({ run_id: "run-1", status: "completed", result: itinerary });
+      fireEvent.press(retry);
+
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: trip.trip_id }));
+      expect(getItineraryRunStatus).toHaveBeenLastCalledWith(trip.trip_id, "run-1");
+      expect(startItineraryRun).toHaveBeenCalledTimes(1);
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("stops after a server rejects the temporary receipt and lets the user decide", async () => {
+    const create = jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Trip-only constraint not found or expired", 404));
+    renderWithTripOnly(tripApi(create));
+    fireEvent.press(screen.getByRole("button", { name: "Mở lập lịch" }));
+    expect(await screen.findByText("Lưu ý tạm không còn khả dụng")).toBeTruthy();
+    expect(create).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal), ["temp-this"]);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("calls createItinerary once with the trip version and opens the result", async () => {
     const createItinerary = jest.fn().mockResolvedValue(itinerary);
     const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), { trip });
@@ -47,6 +144,27 @@ describe("PlanGeneratingScreen", () => {
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
     expect(createItinerary).toHaveBeenCalledTimes(1);
     expect(createItinerary).toHaveBeenCalledWith("trip-1", 2, expect.any(AbortSignal));
+  });
+
+  it.each(["trip-1", "another-trip"])("scopes synchronous exclusions to %s", async (tripId) => {
+    const createItinerary = jest.fn().mockResolvedValue(itinerary);
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(createItinerary), {
+      trip, planningMemorySelection: { tripId, excludedIds: [savedPace.memory_id] }
+    });
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: trip.trip_id }));
+    const excludedArgs = tripId === trip.trip_id ? [undefined, [savedPace.memory_id]] : [];
+    expect(createItinerary).toHaveBeenCalledWith(trip.trip_id, trip.version, expect.any(AbortSignal), ...excludedArgs);
+  });
+
+  it("returns to the summary when the backend rejects stale memory selections", async () => {
+    const create = jest.fn().mockRejectedValue(new ApiClientError("conflict", "Planning memories changed; refresh the selection", 409));
+    const { navigation } = renderScreen(PlanGeneratingScreen, tripApi(create), {
+      trip, planningMemorySelection: { tripId: trip.trip_id, excludedIds: [savedPace.memory_id] }
+    });
+    fireEvent.press(await screen.findByRole("button", { name: "Xem lại sở thích" }));
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("on 409 sends the user back to the profile instead of retrying the stale version", async () => {
@@ -144,6 +262,69 @@ describe("planner run in flight", () => {
 
     const button = screen.getByRole("button", { name: "Đang tạo lịch trình…" });
     expect(button.props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("shows current-trip overrides before planning and separates applied items after a saved plan", async () => {
+    const getTripPlanningMemories = jest.fn().mockResolvedValue(planningMemories({
+      trip_version: itinerary.version, trip_pace: "packed",
+      candidates: [{ ...savedPace, status: "trip_override" }, { ...food, status: "eligible" }],
+      applied: [food], overridden: [savedPace], unavailable_applied_count: 1
+    }));
+    renderScreen(TripProfileSummaryScreen, { ...tripApi(jest.fn()), getTripPlanningMemories }, {
+      trip: { ...trip, version: itinerary.version }, itinerary
+    });
+    const choices = within(await screen.findByTestId("planning-memory-choices"));
+    expect(await choices.findByText("Ưu tiên nhịp độ của chuyến: Nhanh · Check-in.")).toBeTruthy();
+    expect(choices.queryByRole("checkbox", { name: savedPace.label })).toBeNull();
+    expect(choices.getByRole("checkbox", { name: food.label, checked: true })).toBeTruthy();
+
+    const applied = within(screen.getByTestId("planning-memory-applied"));
+    expect(applied.getByText(food.label)).toBeTruthy();
+    expect(applied.getByText(savedPace.label)).toBeTruthy();
+    expect(applied.getByText("Sở thích được thay bằng lựa chọn của chuyến")).toBeTruthy();
+    expect(applied.getByText("Không còn xem được chi tiết của 1 sở thích đã dùng.")).toBeTruthy();
+  });
+
+  it("retries a planning-memory read and handles an empty list", async () => {
+    const getTripPlanningMemories = jest.fn().mockRejectedValueOnce(new ApiClientError("unavailable", "offline"))
+      .mockResolvedValueOnce(planningMemories());
+    renderScreen(TripProfileSummaryScreen, { ...tripApi(jest.fn()), getTripPlanningMemories }, { trip });
+    expect(await screen.findByText("Chưa tải được danh sách sở thích.")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Tải lại sở thích" }));
+    expect(await screen.findByText("Chưa có sở thích đã lưu phù hợp với chuyến này.")).toBeTruthy();
+    expect(getTripPlanningMemories).toHaveBeenCalledTimes(2);
+  });
+
+  it("summary displays the saved planning profile and the pace applied by memory", () => {
+    const profile: TripProfileResponse["profile"] = {
+      route: "plan", destination_id: "da-lat", start_date: "2026-11-26", end_date: "2026-11-27",
+      travelers: { adults: 2, children: [7], child_heights_cm: [120] },
+      budget_vnd: { total: 1000000, includes: ["stay", "tickets"] },
+      language: "en", transport: "walking", interests: ["photography"],
+      lodging: { mode: "auto", drop_off_or_checkin_before_sightseeing: true }, hard_constraints: ["Không leo dốc"]
+    };
+    const finished = {
+      ...itinerary,
+      planning_profile: profile,
+      memory_context: {
+        effective_pace: "relaxed", pace_source: "memory", max_activity_minutes_per_day: 360,
+        applied_memory_count: 1, excluded_candidate_count: 0, deprioritized_candidate_count: 0,
+        applied_memories: [{ memory_id: "memory-pace", updated_at: "2026-11-20T00:00:00Z" }], overridden_memories: [],
+        session_constraint_count: 0, requires_preference_confirmation: false, has_unverified_constraints: false
+      }
+    } satisfies ItineraryResponse;
+    renderScreen(TripProfileSummaryScreen, tripApi(jest.fn()), {
+      trip: { ...trip, version: finished.version, profile: { ...profile, transport: "car" } },
+      itinerary: finished
+    });
+    expect(screen.getByText("Thong thả · Từ sở thích đã ghi nhớ")).toBeTruthy();
+    expect(screen.getByText("Đi bộ")).toBeTruthy();
+    expect(screen.getByText("Lưu trú, Vé tham quan")).toBeTruthy();
+    expect(screen.getByText("Tiếng Anh")).toBeTruthy();
+    expect(screen.getByText("120 cm")).toBeTruthy();
+    expect(screen.getByText("Nhiếp ảnh")).toBeTruthy();
+    expect(screen.getByText("Không leo dốc")).toBeTruthy();
+    expect(screen.getByText("360 phút")).toBeTruthy();
   });
 
   it("summary offers the finished itinerary", () => {

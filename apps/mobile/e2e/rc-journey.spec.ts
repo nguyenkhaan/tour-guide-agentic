@@ -118,11 +118,11 @@ test("six UCs stay linked on one user across both cities, pending resume and con
       await page.getByRole("button", { name: "Thêm sở thích", exact: true }).click();
       await page.getByLabel("Sở thích mới").fill("Tôi thích lịch trình nhẹ nhàng");
       await page.getByRole("button", { name: "Xem đề xuất", exact: true }).click();
-      await expect(page.getByTestId("memory-suggestion")).toBeVisible();
+      await expect(page.getByTestId("memory-suggestion-dialog")).toBeVisible();
       expect((await (await page.request.get(narrationApi + "/__test__/release-state")).json()).memory_count).toBe(before.memory_count);
       await page.getByRole("button", { name: "Lưu sở thích", exact: true }).click();
-      await page.getByRole("button", { name: "Xác nhận lưu", exact: true }).click();
-      await expect(page.getByTestId(/^memory-(?!suggestion|list-screen)/).first()).toBeVisible();
+      await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+      await expect(page.getByTestId(/^memory-[0-9a-f]{8}-/).first()).toBeVisible();
       expect((await (await page.request.get(narrationApi + "/__test__/release-state")).json()).memory_count).toBe(before.memory_count + 1);
       await page.getByRole("button", { name: "Quay lại", exact: true }).click();
     }
@@ -223,12 +223,12 @@ test("database outage reaches memory UI without fake success, then recovers on r
   await expect(page.getByText("Sở thích đã ghi nhớ", { exact: true })).toBeVisible();
   await page.request.post(narrationApi + "/__test__/release-case", { data: { case: "database_unavailable" } });
   await page.getByText("Sở thích đã ghi nhớ", { exact: true }).click();
-  await expect(page.getByText("Chưa tải được sở thích", { exact: true })).toBeVisible();
+  await expect(page.getByText("Không tải được sở thích", { exact: true })).toBeVisible();
   await expect(page.getByText("Chưa ghi nhớ sở thích nào", { exact: true })).toHaveCount(0);
   await page.request.post(narrationApi + "/__test__/release-case", { data: { case: "valid" } });
   await page.getByRole("button", { name: "Thử lại", exact: true }).click();
   await expect(page.getByTestId("memory-list-screen")).toBeVisible();
-  await expect(page.getByText("Chưa tải được sở thích", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Không tải được sở thích", { exact: true })).toHaveCount(0);
 });
 
 test("model timeout keeps the trip without a phantom itinerary and retry reuses it", async ({ page, narrationApi }) => {

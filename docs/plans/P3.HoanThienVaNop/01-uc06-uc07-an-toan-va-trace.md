@@ -90,17 +90,20 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 ## PS3.1.5 — Frontend: tích hợp memory/privacy UC-07 với API thật
 
-- [ ] Tạo màn hình xem/sửa/xóa memory và trạng thái sensitivity/expiry.
-- [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
-- [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
-- [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
-- [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
-- [ ] Thêm component test xem/sửa/xóa, từ chối consent và empty state.
-- [ ] Chuẩn bị case chuyến hai, sở thích global Đà Lạt→Nha Trang, memory chỉ thuộc một địa điểm, xóa memory, A/B, hết hạn, từ chối consent và vị trí.
-- [ ] Đo tỷ lệ dùng đúng sở thích và xác nhận đạt ít nhất 80%.
-- [ ] Xác nhận số lần đọc/ghi dữ liệu khác owner thành công bằng 0.
-- [ ] Chạy scanner xác nhận memory và trace không có tọa độ chính xác.
-- [ ] Xuất một trace UC-07 thành công đã che dữ liệu vào `docs/traces/`.
+- [x] Nối màn hình xem/sửa/xóa memory với API xác thực, hiển thị phạm vi, độ nhạy cảm và hạn lưu từ backend.
+- [x] PS3.1.5-02: Tạo memory trực tiếp từ Hồ sơ, chọn loại/phạm vi, xin đồng thuận cho mục nhạy cảm và xử lý mục mâu thuẫn.
+- [x] PS3.1.5-03: Hiển thị đề nghị lưu sở thích trong hội thoại và lúc lập chuyến kèm câu gốc, phạm vi, thời hạn. Người dùng chọn lưu hoặc bỏ qua, xác nhận riêng với mục nhạy cảm và chọn mục cần thay thế khi có mâu thuẫn.
+- [x] PS3.1.5-04: Nối **Chỉ dùng cho chuyến này** với `apply-to-trip`. Mobile chỉ giữ mã ràng buộc tạm trong phiên đăng nhập và gửi mã của đúng chuyến khi tạo hoặc tối ưu lịch trình.
+- [x] PS3.1.5-05: Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
+- [x] Dùng generated `MemoryItem` type. Kiểm tra log và cache trình duyệt sau khi từ chối hoặc dùng tạm mục nhạy cảm.
+- [x] Thêm component test xem/sửa/xóa, từ chối consent khi sửa mục nhạy cảm và empty state.
+- [x] Chuẩn bị case chuyến hai, sở thích global Đà Lạt→Nha Trang, memory chỉ thuộc một địa điểm, xóa memory, A/B, hết hạn, từ chối consent và vị trí.
+- [x] Đo tỷ lệ dùng đúng sở thích trong bộ eval cô lập. Đà Lạt đạt 5/5 và Nha Trang đạt 2/2.
+- [x] Xác nhận 0/4 thao tác API lấy hoặc sửa dữ liệu khác chủ sở hữu thành công. Planner của B không dùng memory của A. Memory riêng Đà Lạt không áp dụng ở Nha Trang.
+- [x] Quét 4 bản ghi memory và 77 event trace trong schema test. Tìm thấy 0 tọa độ chính xác.
+- [x] Xuất [trace UC-07 đã che dữ liệu](../../traces/UC-07-memory.jsonl) cho hai lượt lập chuyến ở Đà Lạt và Nha Trang.
+
+Bộ eval dùng bảy kịch bản với FastAPI, planner và PostgreSQL schema `integration_test`. Model và dữ liệu POI dùng fixture tổng hợp. Playwright dùng HTTP mô phỏng ở kích thước Mobile và Tablet. Test tổng trên Android với model thật sẽ chạy riêng.
 
 ## PS3.1.6 — Backend/Frontend: hoàn thiện observability và trace viewer
 

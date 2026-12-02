@@ -51,7 +51,18 @@ export type CompletedSlotsResponse = components["schemas"]["CompletedSlotsRespon
 export type CreateTripSuggestionsRequest = components["schemas"]["CreateTripSuggestionsRequest"];
 export type TripSuggestionsResponse = components["schemas"]["TripSuggestionsResponse"];
 export type ItineraryResponse = components["schemas"]["ItineraryResponse"];
+export type TripPlanningMemories = components["schemas"]["TripPlanningMemoriesResponse"];
+type CreateItineraryRequest = components["schemas"]["CreateItineraryRequest"];
 type SessionConstraintIds = Readonly<NonNullable<components["schemas"]["CreateItineraryRequest"]["session_constraint_ids"]>>;
+type ExcludedMemoryIds = Readonly<NonNullable<CreateItineraryRequest["excluded_memory_ids"]>>;
+
+function itineraryRequest(expectedVersion: number, sessionConstraintIds?: SessionConstraintIds, excludedMemoryIds?: ExcludedMemoryIds): CreateItineraryRequest {
+  return {
+    expected_version: expectedVersion,
+    ...(sessionConstraintIds?.length ? { session_constraint_ids: [...sessionConstraintIds] } : {}),
+    ...(excludedMemoryIds?.length ? { excluded_memory_ids: [...excludedMemoryIds] } : {})
+  };
+}
 type GeneratedItineraryRunStatusResponse = components["schemas"]["ItineraryRunStatusResponse"];
 export type ItineraryRunStatusResponse = Omit<
   GeneratedItineraryRunStatusResponse,
@@ -152,12 +163,13 @@ export type TourGuideApi = {
   createTripProfile(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTripProfile(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   createTripSuggestions(tripId: string, expectedVersion: number, signal?: AbortSignal): Promise<TripSuggestionsResponse>;
-  createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal, sessionConstraintIds?: SessionConstraintIds): Promise<ItineraryResponse>;
+  createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal, sessionConstraintIds?: SessionConstraintIds, excludedMemoryIds?: ExcludedMemoryIds): Promise<ItineraryResponse>;
   patchItinerary?: (tripId: string, body: PatchItineraryRequest) => Promise<PatchItineraryResponse>;
   replanItinerary?: (tripId: string, body: ReplanItineraryRequest, signal?: AbortSignal) => Promise<ItineraryResponse>;
   confirmItinerary?: (tripId: string, expectedVersion: number, acknowledgeHighFindings?: boolean) => Promise<TripResponse>;
   updateCompletedSlots?: (tripId: string, body: UpdateCompletedSlotsRequest) => Promise<CompletedSlotsResponse>;
   getTripReviews?: (tripId: string) => Promise<TripReviews>;
+  getTripPlanningMemories?: (tripId: string, signal?: AbortSignal) => Promise<TripPlanningMemories>;
   listTripTraces?: (tripId: string, query?: ListTraceQuery) => Promise<TracePage>;
   reportIncident?: (tripId: string, body: ReportIncidentRequest) => Promise<IncidentDecision>;
   resumeIncident?: (tripId: string) => Promise<IncidentDecision>;
@@ -165,7 +177,7 @@ export type TourGuideApi = {
   getTripAlerts?: (tripId: string, status?: "open" | "resolved" | "dismissed") => Promise<TripAlerts>;
   resolveTripAlert?: (tripId: string, tripAlertId: string, body: ResolveTripAlertRequest) => Promise<TripAlert>;
   getTripSummary?: (tripId: string) => Promise<TripSummary>;
-  startItineraryRun(tripId: string, expectedVersion: number, sessionConstraintIds?: SessionConstraintIds): Promise<ItineraryRunStatusResponse>;
+  startItineraryRun(tripId: string, expectedVersion: number, sessionConstraintIds?: SessionConstraintIds, excludedMemoryIds?: ExcludedMemoryIds): Promise<ItineraryRunStatusResponse>;
   startReplanRun?: (tripId: string, body: ReplanItineraryRequest) => Promise<ItineraryRunStatusResponse>;
   getItineraryRunStatus(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
   cancelItineraryRun(tripId: string, runId: string): Promise<ItineraryRunStatusResponse>;
@@ -219,6 +231,7 @@ export type TripApi = Pick<
       | "confirmItinerary"
       | "updateCompletedSlots"
       | "getTripReviews"
+      | "getTripPlanningMemories"
       | "listTripTraces"
       | "reportIncident"
       | "resumeIncident"
@@ -394,10 +407,10 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripSuggestionsResponse;
     },
-    async createItinerary(tripId: string, expectedVersion: number, signal?: AbortSignal, sessionConstraintIds?: SessionConstraintIds): Promise<ItineraryResponse> {
+    async createItinerary(tripId, expectedVersion, signal, sessionConstraintIds, excludedMemoryIds) {
       const response = await agentClient.POST("/api/trips/{trip_id}/itinerary", {
         params: { path: { trip_id: tripId } },
-        body: { expected_version: expectedVersion, ...(sessionConstraintIds?.length ? { session_constraint_ids: [...sessionConstraintIds] } : {}) },
+        body: itineraryRequest(expectedVersion, sessionConstraintIds, excludedMemoryIds),
         signal
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
@@ -450,6 +463,14 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripReviews;
     },
+    async getTripPlanningMemories(tripId, signal) {
+      const response = await client.GET("/api/trips/{trip_id}/planning-memories", {
+        params: { path: { trip_id: tripId } },
+        signal
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
     async reportIncident(tripId, body) {
       const response = await agentClient.POST("/api/trips/{trip_id}/incident/report", { params: { path: { trip_id: tripId } }, body });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
@@ -487,10 +508,10 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as TripSummary;
     },
-    async startItineraryRun(tripId: string, expectedVersion: number, sessionConstraintIds?: SessionConstraintIds): Promise<ItineraryRunStatusResponse> {
+    async startItineraryRun(tripId, expectedVersion, sessionConstraintIds, excludedMemoryIds) {
       const response = await client.POST("/api/trips/{trip_id}/itinerary/runs", {
         params: { path: { trip_id: tripId } },
-        body: { expected_version: expectedVersion, ...(sessionConstraintIds?.length ? { session_constraint_ids: [...sessionConstraintIds] } : {}) }
+        body: itineraryRequest(expectedVersion, sessionConstraintIds, excludedMemoryIds)
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as ItineraryRunStatusResponse;

@@ -43,6 +43,7 @@ from src.shared.itinerary_dto import (
     ItineraryResponse,
     ItineraryRunStatusResponse,
 )
+from src.shared.memory_dto import TripPlanningMemoriesResponse
 from src.shared.review_dto import ReviewStatusResponse
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -106,6 +107,18 @@ async def get_trip(
     trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
+
+
+@router.get(
+    "/{trip_id}/planning-memories",
+    response_model=TripPlanningMemoriesResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def get_trip_planning_memories(
+    trip_id: UUID, current_user: CurrentUser, service: TripPlanningServiceDep, response: Response
+) -> TripPlanningMemoriesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.get_planning_memories(current_user.user_id, trip_id)
 
 
 @router.get(

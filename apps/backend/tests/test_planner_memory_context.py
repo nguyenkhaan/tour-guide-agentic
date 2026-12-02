@@ -3,11 +3,12 @@
 import asyncio
 import json
 import unittest
-from datetime import date, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
+from fastapi import HTTPException
 from langchain_core.runnables import RunnableLambda
 from pydantic import HttpUrl
 
@@ -34,7 +35,11 @@ from src.agentic.workflows.planning.contract import PlanningFacts
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning.nodes.draft_itinerary import build_planner_input
 from src.agentic.workflows.planning.nodes.enrich_slots import invoke_tool as enrich_tool
-from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
+from src.modules.trip.trip_planning_service import (
+    TripPlanningService,
+    _build_itinerary_response,
+    _build_stored_state,
+)
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
 from src.shared.itinerary_dto import (
@@ -45,6 +50,7 @@ from src.shared.itinerary_dto import (
     ValidationSummary,
 )
 from src.shared.trip_profile_dto import BudgetVnd, Travelers, TripProfile
+from src.shared.trip_state_dto import TripState
 from tests.test_planner_graph import _Travel, _Weather
 
 DAY = date(2026, 11, 20)
@@ -156,13 +162,49 @@ class PlannerMemoryPolicyTests(unittest.TestCase):
         self.assertEqual(policy.summary.applied_memory_count, 1)
 
     def test_current_trip_wins_without_updating_memory_and_requests_confirmation(self) -> None:
-        snapshot = _snapshot(_memory())
+        remembered = _memory(updated_at=datetime(2026, 11, 20, tzinfo=UTC))
+        snapshot = _snapshot(remembered)
         policy = PlannerMemoryPolicy(_profile(pace="packed"), snapshot)
         self.assertEqual(policy.effective_profile.pace, "packed")
         self.assertEqual(policy.summary.pace_source, "trip")
         self.assertEqual(policy.summary.max_activity_minutes_per_day, 600)
         self.assertTrue(policy.summary.requires_preference_confirmation)
+        self.assertEqual(policy.preview_status(remembered), "trip_override")
+        self.assertEqual(policy.summary.applied_memories, ())
+        self.assertEqual(policy.summary.overridden_memories[0].memory_id, remembered.memory_id)
         self.assertEqual(snapshot.active_memories[0].value["preferred_pace"], "relaxed")
+
+    def test_only_applied_saved_revisions_are_reported_and_facts_can_be_reused(self) -> None:
+        now = datetime.now(UTC)
+        liked = _memory(
+            "food_preference",
+            {"preference": "like", "cuisine_or_dish": "vegetarian"},
+            updated_at=now,
+        )
+        unmatched = _memory(
+            "food_preference", {"preference": "like", "cuisine_or_dish": "tofu"}, updated_at=now
+        )
+        allergy = _memory(
+            "dietary_allergy", {"item": "peanut"}, sensitivity="sensitive", updated_at=now
+        )
+        temporary = _memory(updated_at=now)
+        snapshot = UserPreferenceSnapshot(
+            active_memories=(liked, unmatched, allergy),
+            trip_only_constraints=(temporary,),
+            session_expires_at=now + timedelta(minutes=1),
+        )
+        policy = PlannerMemoryPolicy(_profile(), snapshot)
+        self.assertEqual(
+            policy.rank_candidates((_poi(1, "peanut"), _poi(3, "vegetarian"))),
+            (_poi(3, "vegetarian"),),
+        )
+        self.assertEqual(policy.summary.session_constraint_count, 1)
+        self.assertEqual(policy.summary.applied_memory_count, 2)
+        expected = {liked.memory_id, allergy.memory_id}
+        self.assertEqual({ref.memory_id for ref in policy.summary.applied_memories}, expected)
+        reused = PlannerMemoryPolicy(_profile(), snapshot)
+        reused.rank_candidates(policy.candidate_facts or ())
+        self.assertEqual({ref.memory_id for ref in reused.summary.applied_memories}, expected)
 
     def test_destination_default_wins_and_cross_destination_memory_is_ignored(self) -> None:
         global_item = _memory(value={"preferred_pace": "packed"})
@@ -490,10 +532,35 @@ class PlannerMemoryWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(packed.memory_context.effective_pace, "packed")
         self.assertIsNone(planning_memory_policy.get())
         response = _build_itinerary_response(
-            trip_id=uuid4(), run_id=uuid4(), version=2, plan_status="draft", planning=relaxed
+            trip_id=uuid4(),
+            run_id=uuid4(),
+            version=2,
+            plan_status="draft",
+            planning=relaxed,
+            profile=_profile(),
         )
         assert response.memory_context is not None
         self.assertEqual(response.memory_context.pace_source, "memory")
+        assert response.planning_profile is not None
+        assert response.planning_profile.lodging is not None
+        self.assertEqual(response.planning_profile.lodging.mode, "none")
+        self.assertEqual(response.planning_profile.transport, "car")
+        self.assertEqual(response.planning_profile.pace, "relaxed")
+        state = TripState(profile=_profile())
+        stored = _build_stored_state(state, relaxed, uuid4())
+        assert stored.itinerary is not None
+        self.assertEqual(stored.itinerary["planning_profile"]["pace"], "relaxed")
+        temporary = relaxed.model_copy(
+            update={
+                "memory_context": relaxed.memory_context.model_copy(
+                    update={"pace_source": "session", "session_constraint_count": 1}
+                )
+            }
+        )
+        stored = _build_stored_state(state, temporary, uuid4())
+        assert stored.itinerary is not None
+        self.assertIsNone(stored.itinerary["planning_profile"]["pace"])
+        self.assertIsNone(stored.itinerary["memory_context"]["effective_pace"])
         self.assertNotIn("private source", response.model_dump_json())
         self.assertNotIn("private source", "".join(event.model_dump_json() for event in events))
         self.assertTrue(
@@ -515,3 +582,36 @@ class PlannerMemoryWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(await service._read_user_preferences(context), snapshot)
         db.rollback.assert_awaited_once()
+
+    async def test_opt_out_removes_preferences_and_derived_facts_for_this_request(self) -> None:
+        pace = _memory()
+        food = _memory("food_preference", {"preference": "like", "cuisine_or_dish": "vegetarian"})
+        visited = _memory(
+            "visited_poi",
+            {"poi_id": "da-lat:poi:003"},
+            scope="destination",
+            destination_id="da-lat",
+        )
+        snapshot = UserPreferenceSnapshot(
+            active_memories=(pace, food, visited),
+            dietary_tags=("vegetarian",),
+            visited_poi_ids=("da-lat:poi:003",),
+        )
+        reader = AsyncMock()
+        reader.read_user_preferences.return_value = snapshot
+        service = TripPlanningService(AsyncMock(), memory_reader=reader)
+        context = AuthenticatedRunContext(
+            user_id="synthetic-owner", destination_id="da-lat", trip_id=uuid4()
+        )
+        selected = await service._read_user_preferences(
+            context, excluded_memory_ids=(pace.memory_id, food.memory_id, visited.memory_id)
+        )
+        assert selected is not None
+        self.assertEqual(selected.active_memories, ())
+        self.assertEqual(selected.dietary_tags, ())
+        self.assertEqual(selected.visited_poi_ids, ())
+        self.assertIsNone(PlannerMemoryPolicy(_profile(), selected).effective_profile.pace)
+        self.assertEqual(await service._read_user_preferences(context), snapshot)
+        with self.assertRaises(HTTPException) as raised:
+            await service._read_user_preferences(context, excluded_memory_ids=(uuid4(),))
+        self.assertEqual(raised.exception.status_code, 409)

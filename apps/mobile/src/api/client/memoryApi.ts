@@ -30,22 +30,22 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async confirmMemoryProposal(proposalId: string, body: ConfirmMemoryProposal = { consent_to_sensitive_storage: false }): Promise<MemoryItem> {
-      const result = await client.POST("/api/memory/proposals/{proposal_id}/confirm", { params: { path: { proposal_id: proposalId } }, body });
+    async confirmMemoryProposal(proposalId: string, body: ConfirmMemoryProposal = { consent_to_sensitive_storage: false }, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.POST("/api/memory/proposals/{proposal_id}/confirm", { params: { path: { proposal_id: proposalId } }, body, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async applyMemoryToTrip(proposalId: string, body: ApplyMemoryToTrip): Promise<TripOnlyMemory> {
-      const result = await client.POST("/api/memory/proposals/{proposal_id}/apply-to-trip", { params: { path: { proposal_id: proposalId } }, body });
+    async applyMemoryToTrip(proposalId: string, body: ApplyMemoryToTrip, signal?: AbortSignal): Promise<TripOnlyMemory> {
+      const result = await client.POST("/api/memory/proposals/{proposal_id}/apply-to-trip", { params: { path: { proposal_id: proposalId } }, body, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async declineMemoryProposal(proposalId: string): Promise<void> {
-      const result = await client.DELETE("/api/memory/proposals/{proposal_id}", { params: { path: { proposal_id: proposalId } } });
+    async declineMemoryProposal(proposalId: string, signal?: AbortSignal): Promise<void> {
+      const result = await client.DELETE("/api/memory/proposals/{proposal_id}", { params: { path: { proposal_id: proposalId } }, signal });
       if (!result.response.ok) await throwForApiError(result.response, result.error);
     },
-    async listMemory(query: MemoryQuery = {}): Promise<MemoryPage> {
-      const result = await client.GET("/api/memory", { params: { query } });
+    async listMemory(query: MemoryQuery = {}, signal?: AbortSignal): Promise<MemoryPage> {
+      const result = await client.GET("/api/memory", { params: { query }, signal });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
@@ -54,18 +54,18 @@ export function createMemoryApi(options: HttpClientOptions = {}) {
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async createMemory(body: CreateMemory, idempotencyKey: string): Promise<MemoryItem> {
-      const result = await client.POST("/api/memory", { body, params: { header: { "Idempotency-Key": idempotencyKey } } });
+    async createMemory(body: CreateMemory, idempotencyKey: string, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.POST("/api/memory", { body, signal, params: { header: { "Idempotency-Key": idempotencyKey } } });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async updateMemory(memoryId: string, body: UpdateMemory, idempotencyKey: string): Promise<MemoryItem> {
-      const result = await client.PUT("/api/memory/{memory_id}", { body, params: { path: { memory_id: memoryId }, header: { "Idempotency-Key": idempotencyKey } } });
+    async updateMemory(memoryId: string, body: UpdateMemory, idempotencyKey: string, signal?: AbortSignal): Promise<MemoryItem> {
+      const result = await client.PUT("/api/memory/{memory_id}", { body, signal, params: { path: { memory_id: memoryId }, header: { "Idempotency-Key": idempotencyKey } } });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },
-    async deleteMemory(memoryId: string): Promise<void> {
-      const result = await client.DELETE("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } } });
+    async deleteMemory(memoryId: string, signal?: AbortSignal): Promise<void> {
+      const result = await client.DELETE("/api/memory/{memory_id}", { params: { path: { memory_id: memoryId } }, signal });
       if (!result.response.ok) await throwForApiError(result.response, result.error);
     }
   };

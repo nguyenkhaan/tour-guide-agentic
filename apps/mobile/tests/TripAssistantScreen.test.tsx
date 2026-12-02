@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripAssistantScreen } from "../src/features/conversation/screens/TripAssistantScreen";
+import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
-afterEach(cleanup);
+afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 function fixture() {
   const session = { agent_session_id: "older-session", destination_id: "da-lat", trip_id: "trip-1", status: "active", updated_at: "2026-11-22T00:00:00Z" };
@@ -49,4 +50,27 @@ it("does not read history when the selected session belongs to a different trip"
   expect(await screen.findByText(/Chưa kết nối được dịch vụ trả lời/)).toBeTruthy();
   expect(api.listSessionMessages).not.toHaveBeenCalled();
   expect(api.startNarrationRun).not.toHaveBeenCalled();
+});
+
+it("shows an assistant-turn proposal even when the provider cannot answer the rest of the message", async () => {
+  const proposal = memoryProposal({ trip_id: "trip-1", trip_version: 3, available_actions: ["save", "trip_only", "discard"] });
+  const api = fixture();
+  api.startNarrationRun.mockResolvedValue({
+    run_id: "job-1", destination_id: "da-lat", status: "failed",
+    result: { status: "provider_unavailable", language: "vi", answer: null },
+    memory_suggestion: memorySuggestion(proposal)
+  });
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response("{}", { status: 201, headers: { "content-type": "application/json" } }));
+  show(api, "older-session");
+  await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
+  fireEvent.changeText(screen.getByLabelText("Câu hỏi về địa điểm"), proposal.source);
+  fireEvent.press(screen.getByTestId("narration-send"));
+  expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
+  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  await screen.findByText("Đã lưu sở thích.");
+  const decisions = fetchSpy.mock.calls.map(([request]) => request as Request)
+    .filter((request) => new URL(request.url).pathname === `/api/memory/proposals/${proposal.proposal_id}/confirm`);
+  expect(decisions.map((request) => request.method)).toEqual(["POST"]);
+  expect(await decisions[0].json()).toEqual({ consent_to_sensitive_storage: false });
+  expect(api.sendTripAssistantMessage).not.toHaveBeenCalled();
 });

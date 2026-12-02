@@ -820,8 +820,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const backToPlans = () => navigation.navigate("PlansList");
   /** Rebuild the in-memory draft from the saved trip so profile/planner screens act on this trip. */
   const hydrateDraftFromLoadedTrip = () => {
-    if (!loadedTrip || draft.trip?.trip_id === loadedTrip.trip_id) return;
+    if (!loadedTrip) return;
+    const matchingPlan = draft.itinerary?.trip_id === loadedTrip.trip_id &&
+      draft.itinerary.version === loadedTrip.version ? draft.itinerary : null;
+    if (draft.trip?.trip_id === loadedTrip.trip_id && draft.trip.version > loadedTrip.version) return;
     updateDraft({
+      ...(draft.trip?.trip_id !== loadedTrip.trip_id ? {
+        additionalAnswer: "", clarificationAnswers: {}, selectedSuggestionIds: [],
+        planningMemorySelection: null, submittedRequest: null, tripSuggestions: null
+      } : {}),
+      itinerary: matchingPlan?.planning_profile ? matchingPlan : tripResponseToItineraryResponse(loadedTrip) ?? matchingPlan,
       trip: {
         trip_id: loadedTrip.trip_id,
         destination_id: loadedTrip.destination_id,
@@ -859,7 +867,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     const resumeTrip = loadedTrip ?? null;
     const resumePlanning = () => {
       hydrateDraftFromLoadedTrip();
-      if (tripId) navigation.navigate("PlanGenerating", { mode: "create", tripId });
+      if (tripId) navigation.navigate("TripProfileSummary");
     };
     const destinationName = resumeTrip?.destination_id === "nha-trang" ? "Nha Trang" : resumeTrip?.destination_id === "da-lat" ? "Đà Lạt" : null;
     return (
@@ -868,7 +876,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         <View style={styles.emptyWrapper} testID="itinerary-continue-planning">
           <EmptyState
             Icon={FilePen}
-            actionLabel={tripId ? "Tạo lịch trình với AI" : "Về danh sách kế hoạch"}
+            actionLabel={tripId ? "Tiếp tục lập lịch trình" : "Về danh sách kế hoạch"}
             message="Chuyến đi này mới có thông tin cơ bản. Tiếp tục để AI tạo lịch trình chi tiết."
             onRetry={tripId ? resumePlanning : backToPlans}
             title="Tiếp tục lập kế hoạch"

@@ -28,7 +28,7 @@ export type RootStackParamList = {
     | {
         mode?: "create" | "replan";
         tripId?: string;
-        replanRequest?: ReplanItineraryRequest;
+        replanRequest?: Omit<ReplanItineraryRequest, "session_constraint_ids">;
       }
     | undefined;
   ItineraryResult:

@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, m
 
 from src.agentic.tools.retrieve_knowledge.contract import PoiId
 from src.shared.destination_dto import DestinationId
+from src.shared.memory_dto import MemoryProposalResultResponse
 
 Language = Literal["vi", "en"]
 NarrationMode = Literal["short", "detailed"]
@@ -81,3 +82,4 @@ class NarrationRunResponse(BaseModel):
     current_stage: NarrationStage | None = None
     progress: tuple[NarrationProgress, ...] = ()
     result: NarrationResponse | None = None
+    memory_suggestion: MemoryProposalResultResponse | None = None

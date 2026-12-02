@@ -186,7 +186,9 @@ class PlannerAgent:
             skill_version=state["skill_version"],
             memory_context=memory_policy.summary,
             facts=PlanningFacts(
-                candidates=state.get("candidates") or (),
+                candidates=memory_policy.candidate_facts
+                if memory_policy.candidate_facts is not None
+                else state.get("candidates") or (),
                 opening_hours_by_poi=state.get("opening_hours_by_poi") or {},
                 weather=state.get("weather") or {},
                 weather_status=state.get("weather_status") or {},

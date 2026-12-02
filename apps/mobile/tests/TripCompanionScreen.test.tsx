@@ -5,6 +5,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { CompanionRun, Message, TripCompanion } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripCompanionScreen } from "../src/features/trip_companion/screens/TripCompanionScreen";
+import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("react-native-safe-area-context", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -177,20 +178,26 @@ it("401 while sending offers login", async () => {
   expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
 });
 
-it("memory hint disappears on the next question", async () => {
-  const proposed = { status: "proposed", message: "Lưu sở thích?", proposals: [{ proposal_id: "proposal-1" }] };
-  const { navigation } = show(makeApi({
-    startCompanionRun: jest.fn().mockResolvedValue(companionRun("running", { memory_suggestion: proposed } as never))
-  }));
+it("offers the memory proposal once even when polls return it again", async () => {
+  const proposal = memoryProposal({ trip_id: "t1" });
+  const suggestion = memorySuggestion(proposal);
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, active_run: companionRun("running", { memory_suggestion: suggestion }) }),
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("completed", { memory_suggestion: suggestion }))
+  });
 
-  await send("Tôi thích ăn chay");
-  expect(await screen.findByText("Đã ghi nhận đề xuất lưu sở thích ·")).toBeTruthy();
-  fireEvent.press(screen.getByText("Xem"));
-  expect(navigation.navigate).toHaveBeenCalledWith("MemoryList", { proposalIds: ["proposal-1"] });
+  show(api);
+  expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" })); });
+  expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
   await act(async () => { jest.advanceTimersByTime(600); });
-  await send("Câu tiếp theo");
-
-  expect(screen.queryByText("Đã ghi nhận đề xuất lưu sở thích ·")).toBeNull();
+  expect(screen.getByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+  expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
+  expect(screen.getByText("Đã bỏ qua đề xuất lưu sở thích.")).toBeTruthy();
+  const decisions = fetchSpy.mock.calls.flatMap(([input]) => input instanceof Request ? [input] : [])
+    .filter((request) => new URL(request.url).pathname === `/api/memory/proposals/${proposal.proposal_id}`);
+  expect(decisions.map((request) => request.method)).toEqual(["DELETE"]);
 });
 
 it("only the newest unanswered turn offers resend", async () => {

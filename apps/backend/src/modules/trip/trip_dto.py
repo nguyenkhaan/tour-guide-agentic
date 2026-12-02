@@ -17,8 +17,8 @@ from src.agentic.trace.events import TraceErrorCode, TraceEventType, TraceStatus
 from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.models.trace_events import TraceEventModel
 from src.shared.destination_dto import DestinationId
-from src.shared.itinerary_dto import ItineraryDTO, SlotRole, ValidationResult
-from src.shared.trip_profile_dto import LodgingMode, validate_non_blank
+from src.shared.itinerary_dto import ItineraryDTO, PlannerMemoryContext, SlotRole, ValidationResult
+from src.shared.trip_profile_dto import LodgingMode, TripProfile, validate_non_blank
 
 TraceLabel = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[\w./:-]+$")]
 
@@ -496,6 +496,8 @@ class TripResponse(BaseModel):
     profile: dict[str, Any] | None = None
     itinerary: ItineraryDTO | None = None
     validation: ValidationResult | None = None
+    planning_profile: TripProfile | None = None
+    memory_context: PlannerMemoryContext | None = None
     planner_rounds: int | None = None
     weather_status: dict[str, Literal["available", "unavailable"]] | None = None
     itinerary_confirmation: Literal["draft", "confirmed"] | None = None
@@ -569,6 +571,16 @@ class TripResponse(BaseModel):
             except ValidationError:
                 validation_dto = None
 
+        planning_profile = memory_context = None
+        if isinstance(itin_node, dict) and itinerary_dto is not None:
+            try:
+                planning_profile = TripProfile.model_validate(itin_node["planning_profile"])
+            except (KeyError, ValidationError):
+                pass
+            try:
+                memory_context = PlannerMemoryContext.model_validate(itin_node["memory_context"])
+            except (KeyError, ValidationError):
+                pass
         if not isinstance(data, dict):
             existing_profile = getattr(data, "profile", None)
             existing_itinerary = getattr(data, "itinerary", None)
@@ -588,6 +600,8 @@ class TripResponse(BaseModel):
                 "created_at": getattr(data, "created_at", None),
                 "updated_at": getattr(data, "updated_at", None),
                 "expires_at": getattr(data, "expires_at", None),
+                "planning_profile": planning_profile,
+                "memory_context": memory_context,
                 "profile": profile_val if existing_profile is None else existing_profile,
                 "itinerary": (itinerary_dto if existing_itinerary is None else existing_itinerary),
                 "validation": (
@@ -612,6 +626,8 @@ class TripResponse(BaseModel):
             }
         else:
             copied = dict(data)
+            copied.setdefault("planning_profile", planning_profile)
+            copied.setdefault("memory_context", memory_context)
             copied.setdefault("profile", profile_val)
             copied.setdefault("itinerary", itinerary_dto)
             copied.setdefault("validation", validation_dto)

@@ -32,14 +32,27 @@ function createApi(): jest.Mocked<AuthApi> {
 
 function Consumer() {
   const auth = useAuth();
+  const temporary = auth.readTripOnlyMemory("trip-1");
+  const remember = (constraintId: string, ttlMs: number, tripId = "trip-1") => auth.rememberTripOnlyMemory({
+    constraint_id: constraintId, trip_id: tripId, destination_id: "da-lat",
+    expires_at: new Date(Date.now() + ttlMs).toISOString(), storage: "session_only"
+  });
   return (
     <>
       <Text>{auth.authStatus}</Text>
       <Text>{auth.identity?.email ?? "no-identity"}</Text>
       <Text>{auth.identity?.expires_at ?? "no-expiry"}</Text>
+      <Text testID="temporary-selection">{temporary.ids.join(",") || "none"}</Text>
+      <Text testID="temporary-renewal">{temporary.needsRenewal ? "renew" : "ready"}</Text>
+      <Text testID="other-renewal">{auth.readTripOnlyMemory("trip-2").needsRenewal ? "renew" : "ready"}</Text>
       <Button title="login" onPress={() => void auth.login({ email: "traveler@example.com", password: "safe-password" })} />
       <Button title="refresh" onPress={() => void auth.refreshAccessToken()} />
       <Button title="logout" onPress={() => void auth.logout().catch(() => undefined)} />
+      <Button title="remember" onPress={() => remember("temporary", 60_000)} />
+      <Button title="remember allergy" onPress={() => remember("allergy", 10_000)} />
+      <Button title="remember pace" onPress={() => remember("pace", 60_000)} />
+      <Button title="remember other trip" onPress={() => remember("other", 60_000, "trip-2")} />
+      <Button title="continue without expired constraints" onPress={() => auth.acknowledgeTripOnlyRenewal("trip-1")} />
     </>
   );
 }
@@ -92,6 +105,55 @@ describe("AuthContext", () => {
     fireEvent.press(screen.getByText("logout"));
 
     await waitFor(() => expect(screen.getByText("anonymous")).toBeTruthy());
+  });
+
+  it("requires renewal after token rotation even when a new temporary constraint is added", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+    fireEvent.press(screen.getByText("login"));
+    await screen.findByText("authenticated");
+    fireEvent.press(screen.getByText("remember"));
+    expect(screen.getByTestId("temporary-selection")).toHaveTextContent("temporary");
+
+    fireEvent.press(screen.getByText("refresh"));
+    await waitFor(() => expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("renew"));
+    expect(screen.getByTestId("temporary-selection")).toHaveTextContent("none");
+    fireEvent.press(screen.getByText("remember pace"));
+    expect(screen.getByTestId("temporary-selection")).toHaveTextContent(/^pace$/);
+    expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("renew");
+
+    fireEvent.press(screen.getByText("logout"));
+    await waitFor(() => expect(screen.getByTestId("temporary-selection")).toHaveTextContent("none"));
+    expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("ready");
+  });
+
+  it("keeps partial expiry pending for the affected trip until the user explicitly continues", async () => {
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      render(<AuthProvider api={createApi()}><Consumer /></AuthProvider>);
+      fireEvent.press(screen.getByText("login"));
+      await screen.findByText("authenticated");
+      fireEvent.press(screen.getByText("remember allergy"));
+      fireEvent.press(screen.getByText("remember"));
+      expect(screen.getByTestId("temporary-selection")).toHaveTextContent(/^allergy,temporary$/);
+
+      clock.mockReturnValue(now + 10_000);
+      fireEvent.press(screen.getByText("remember other trip"));
+      expect(screen.getByTestId("temporary-selection")).toHaveTextContent(/^temporary$/);
+      expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("renew");
+
+      fireEvent.press(screen.getByText("remember pace"));
+      expect(screen.getByTestId("temporary-selection")).toHaveTextContent(/^temporary,pace$/);
+      expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("renew");
+      expect(screen.getByTestId("other-renewal")).toHaveTextContent("ready");
+
+      fireEvent.press(screen.getByText("continue without expired constraints"));
+      expect(screen.getByTestId("temporary-selection")).toHaveTextContent(/^temporary,pace$/);
+      expect(screen.getByTestId("temporary-renewal")).toHaveTextContent("ready");
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("ignores an old refresh and logout completion after a new login", async () => {
