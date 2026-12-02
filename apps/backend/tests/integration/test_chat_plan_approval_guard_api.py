@@ -160,10 +160,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         async with self.factory() as db:
             return list(
                 await db.scalars(
-                    select(TripStateModel).where(
-                        TripStateModel.user_id == self.owner_id,
-                        TripStateModel.destination_id == DESTINATION,
-                    )
+                    select(TripStateModel).where(TripStateModel.user_id == self.owner_id)
                 )
             )
 
@@ -185,6 +182,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             [(trip.trip_id, trip.status) for trip in trips],
             [(result.created_plans[0].trip_id, "draft")],
         )
+        self.assertEqual(trips[0].destination_id, DESTINATION)
         self.assertEqual(trips[0].state_json["itinerary_confirmation"], "draft")
         self.planner.assert_called_once()
         self.plan_execution.assert_awaited_once()
@@ -203,6 +201,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def assert_blocked(self, result: NarrationResponse, message_id: UUID) -> None:
         self.assertEqual(result.status, "needs_clarification")
+        self.assertEqual(result.destination_id, DESTINATION)
         self.assertEqual(result.answer, REMINDER)
         self.assertIsNone(result.plan_proposal)
         self.assertEqual(result.created_plans, ())
@@ -259,6 +258,10 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(messages.all(), [message_id])
         await self.assert_blocked(await self.turn(path, "ok"), message_id)
         await self.assert_blocked(await self.turn(path, "ok"), message_id)
+        async with self.factory() as db:
+            session = await db.get(AgentSessionModel, self.session_id)
+            assert session is not None
+            self.assertEqual(session.destination_id, DESTINATION)
         resolved = await self.turn(
             path, "Use proposal card", action="approve_plan", proposal_id=str(proposal.proposal_id)
         )
@@ -415,6 +418,33 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_mixed_sync_async_targetless_approval_race_reaches_postgresql(self) -> None:
         await self.assert_approval_race(RUNS_PATH, explicit=False)
+
+    async def test_sync_acknowledgments_without_adjacent_proposal_reach_narration(self) -> None:
+        await self.assert_unrelated_acknowledgments_reach_narration(SYNC_PATH)
+
+    async def test_async_acknowledgments_without_adjacent_proposal_reach_narration(self) -> None:
+        await self.assert_unrelated_acknowledgments_reach_narration(RUNS_PATH)
+
+    async def assert_unrelated_acknowledgments_reach_narration(self, path: str) -> None:
+        async def assert_narrates_acknowledgment() -> None:
+            knowledge = await self.ask_knowledge(path)
+            acknowledgment = await self.turn(path, "ok", poi_id="da-lat:poi:002")
+            self.assertEqual(acknowledgment.status, "completed")
+            self.assertEqual(acknowledgment.answer, knowledge.answer)
+            self.assertTrue(acknowledgment.citations)
+            self.assertIsNone(acknowledgment.plan_proposal)
+            self.assertEqual(acknowledgment.created_plans, ())
+
+        await assert_narrates_acknowledgment()
+        message_id, proposal = await self.seed_proposal()
+        cancelled = await self.turn(
+            path, "Use proposal card", action="cancel_plan", proposal_id=str(proposal.proposal_id)
+        )
+        await self.assert_cancelled(cancelled, proposal, message_id)
+        await assert_narrates_acknowledgment()
+        await self.assert_proposal_status(message_id, "cancelled")
+        self.assertEqual(await self.owned_trips(), [])
+        self.plan_execution.assert_not_awaited()
 
     async def assert_approval_race(self, competing_path: str, *, explicit: bool) -> None:
         message_id, proposal = await self.seed_proposal()
