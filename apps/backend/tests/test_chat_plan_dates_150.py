@@ -242,6 +242,46 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(resolved[0].spec)
                 self.assertFalse(resolved[1].profile.missing_info)
 
+    async def test_traveling_together_before_first_destination_still_asks_for_second_dates(
+        self,
+    ) -> None:
+        complete_except_dates = tuple(
+            plan.model_copy(
+                update={
+                    "travelers": ExtractedTravelers(adults=2),
+                    "budget_vnd": BudgetVnd(total=5_000_000),
+                    "lodging": LodgingPreference(mode="auto"),
+                }
+            )
+            for plan in self.destinations
+        )
+        intake, resolved = await run_plan_chat(
+            self.runtime(*complete_except_dates),
+            self.registry,
+            "Tạo hai kế hoạch: gia đình đi cùng từ 20/12/2026 đến 22/12/2026 ở Đà Lạt; "
+            "Nha Trang chưa biết ngày. Mỗi chuyến 2 người, ngân sách 5 triệu, chỗ ở auto.",
+            None,
+            "vi",
+            read_preferences,
+        )
+
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
+        self.assertFalse(resolved[0].profile.missing_info)
+        self.assertEqual(set(resolved[1].profile.missing_info), {"dates"})
+        self.assertRegex(" ".join(resolved[1].questions).casefold(), r"ngày|thời gian")
+        self.assertIsNone(resolved[1].spec)
+
+    async def test_same_dates_in_second_clause_reuse_the_first_range(self) -> None:
+        intake = await extract_plans(
+            self.runtime(*self.destinations),
+            self.registry,
+            "Create two plans: Đà Lạt from 20/12/2026 to 22/12/2026 "
+            "and Nha Trang on the same dates",
+            None,
+        )
+
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _FIRST))
+
     async def test_shared_default_preserves_separately_resolved_relative_exception(self) -> None:
         weekend = (date(2026, 12, 5), date(2026, 12, 6))
         first, second = self.destinations
