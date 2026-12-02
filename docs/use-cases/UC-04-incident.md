@@ -25,6 +25,7 @@
      5. `open_issues_next_steps` (Vấn đề đang mở và bước tiếp theo)
         *(Kèm theo `trip_id`, `destination_id`, `state_version` và `preserved_references`).*
 4. **Sinh 1–3 Phương án Thay thế & Tạm dừng Chờ Người dùng (Interrupt):**
+   - Thử tối đa ba hướng: thay hoạt động, dời trong cùng ngày, hoặc giảm hoạt động/nghỉ; chỉ giữ các lịch khác nhau và hợp lệ. Khi chỉ tìm được một phương án, giao diện thông báo rõ.
    - Tìm kiếm POI thay thế trong **cùng `destination_id`** (ví dụ: chuyển từ hoạt động ngoài trời sang bảo tàng/dinh thự trong nhà khi mưa lớn), chạy lại validator tất định của UC-02 cho từng phương án.
    - Lưu danh sách phương án vào `state_json.pending_decision` (`decision_id`, `incident_type`, `scope`, `affected_slot_ids`, `options[]`), tăng `version`, commit transaction và **đóng `AsyncSession`** trong lúc chờ người dùng lựa chọn.
 5. **Khôi phục Phiên (Resume) & Cập nhật Nguyên tử (Atomic Commit):**

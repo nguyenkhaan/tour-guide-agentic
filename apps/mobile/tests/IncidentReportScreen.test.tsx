@@ -15,6 +15,22 @@ const trip = { trip_id: "trip-1", version: 4, destination_id: "da-lat", itinerar
 const pending = { trip_id: "trip-1", state_version: 6, status: "awaiting_user", decision_id: "decision-1", incident_type: "heavy_rain", affected_slot_ids: ["s2"], options: [{ option_id: "option-1", itinerary, validation: { is_valid: true }, cost_delta_vnd: null, requires_booking_change: false }] } as unknown as IncidentDecision;
 const empty: IncidentDecision = { trip_id: "trip-1", state_version: 4, status: "no_pending" };
 
+it("explains when only one option is available", async () => {
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(pending) });
+  expect(await screen.findByText("Hiện chỉ tìm được 1 phương án phù hợp.")).toBeTruthy();
+});
+
+it("lets the user select the second resumed option", async () => {
+  const options = pending.options!;
+  const chooseIncident = jest.fn().mockResolvedValue({ ...trip, version: 7 });
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue({ ...pending, options: [options[0], { ...options[0], option_id: "option-2" }] }), chooseIncident });
+  fireEvent.press(await screen.findByTestId("incident-option-option-2"));
+  expect(screen.getByText("Có 2 phương án phù hợp để so sánh.")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("incident-next-confirm"));
+  fireEvent.press(screen.getByTestId("incident-confirm"));
+  await waitFor(() => expect(chooseIncident).toHaveBeenCalledWith("trip-1", { decision_id: "decision-1", option_id: "option-2", expected_version: 6 }));
+});
+
 function show(api: Partial<TripApi>) {
   const updateDraft = jest.fn();
   (useAuth as jest.Mock).mockReturnValue({ tripApi: api, identity: { email: "user@example.test" } });

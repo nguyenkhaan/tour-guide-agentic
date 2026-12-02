@@ -282,13 +282,41 @@ class IncidentService:
         deps = self._deps(user_id, trip_id, destination, events)
 
         async def generate(pending_version: int) -> PendingDecision:
-            option = await self._generate_option(deps, events, old, body, protected, days, replan)
+            options: list[dict[str, Any]] = []
+            signatures: set[tuple[Any, ...]] = set()
+            failure: ToolError | None = None
+            for strategy in (
+                "Replace the affected activity with a suitable alternative.",
+                "Reschedule the affected activity within the same day if feasible.",
+                "Reduce activities or leave time for rest if feasible.",
+            ):
+                attempt_events: list[TraceEvent] = []
+                try:
+                    option = await self._generate_option(
+                        deps, attempt_events, old, body, protected, days, replan, strategy
+                    )
+                except ToolError as error:
+                    failure = error
+                    continue
+                finally:
+                    events.extend(attempt_events)
+                itinerary = ItineraryDTO.model_validate(option["itinerary"])
+                signature = tuple(
+                    (day.day_number, slot.poi_id, slot.start_time, slot.end_time)
+                    for day in itinerary.days
+                    for slot in day.slots
+                )
+                if signature not in signatures:
+                    signatures.add(signature)
+                    options.append(option)
+            if not options:
+                raise failure or ToolError("invalid_data", "incident_validator")
             return PendingDecision(
                 decision_id=str(uuid4()),
                 incident_type=body.incident_type,
                 scope="affected_days",
                 affected_slot_ids=body.affected_slot_ids,
-                options=[option],
+                options=options,
                 created_at=datetime.now(UTC),
                 state_version=pending_version,
             )
@@ -316,6 +344,7 @@ class IncidentService:
         protected: set[str],
         days: set[int],
         replan: _PreparedReplanContext,
+        strategy: str,
     ) -> dict[str, Any]:
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
@@ -333,6 +362,7 @@ class IncidentService:
             "fatigue": "Fatigue: reduce walking and activity duration, with rest breaks.",
             "other": "Replace affected activities with feasible alternatives.",
         }[body.incident_type]
+        feedback += " " + strategy
         affected = [slot for slot in _slots(old).values() if slot.slot_id in body.affected_slot_ids]
         feedback += " Affected slots: " + ", ".join(
             f"{slot.slot_id} ({slot.poi_id})" for slot in affected

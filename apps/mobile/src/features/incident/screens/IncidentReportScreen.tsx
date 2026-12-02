@@ -214,6 +214,8 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
     </> : null}
     {step === 3 ? <>
       {!options.length ? <StatusRow label="Chưa có phương án hợp lệ. Tải lại để kiểm tra tiến trình." variant="muted" /> : null}
+      {options.length === 1 ? <StatusRow label="Hiện chỉ tìm được 1 phương án phù hợp." variant="info" /> : null}
+      {options.length > 1 ? <StatusRow label={`Có ${options.length} phương án phù hợp để so sánh.`} variant="info" /> : null}
       {options.map((item, index) => <OptionCard active={optionId === item.option_id} index={index} key={item.option_id} onPress={() => setOptionId(item.option_id)} option={item} />)}
       <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowRight} label="Tiếp tục" onPress={() => setStep(4)} testID="incident-next-confirm" />
       <AppButton label="Tiếp tục sau" onPress={onBack} variant="outline" />

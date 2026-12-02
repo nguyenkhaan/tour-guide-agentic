@@ -83,6 +83,37 @@ def planner(context, draft, sink, *, weather=None):
 
 
 class IncidentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_distinct_options_are_saved_and_resumed(self):
+        repo, old, morning, _, replacement, stop = await self.fixture("da-lat")
+        service = self.service(repo)
+        drafts = [
+            _draft([morning, stop(replacement, (11, 0), (12, 0))]),
+            _draft([morning, stop(replacement, (13, 0), (14, 0))]),
+            _draft([morning, stop(replacement, (13, 0), (14, 0))]),
+        ]
+
+        def runtime(**kwargs):
+            return planner(kwargs["context"], drafts.pop(0), kwargs["trace_sink"])
+
+        with (
+            patch("src.modules.trip.incident_service.create_agent_runtime", side_effect=runtime),
+            patch(
+                "src.modules.trip.incident_service.create_planner_agent", side_effect=lambda x: x
+            ),
+        ):
+            pending = await service.report(
+                "owner",
+                repo.trip.trip_id,
+                ReportIncidentRequest(
+                    expected_version=1,
+                    incident_type="poi_closed",
+                    affected_slot_ids=[old.days[0].slots[1].slot_id],
+                ),
+            )
+        self.assertEqual(len(pending.options), 2)
+        self.assertEqual(await service.pending("owner", repo.trip.trip_id), pending)
+        self.assertEqual(repo.state.itinerary["itinerary"], old.model_dump(mode="json"))
+
     async def fixture(self, city, *, start=START):
         trip_id = uuid4()
         profile = _profile(start=start).model_copy(update={"destination_id": city})
