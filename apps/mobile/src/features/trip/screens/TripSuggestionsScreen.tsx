@@ -1,20 +1,23 @@
-import { Bot, MessageCircleQuestion } from "lucide-react-native";
+import { MessageCircleQuestion, Sparkles } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+
 import { asApiClientError, type ApiClientError } from "../../../api/client/errors";
+import type { ClarificationQuestion } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { Badge } from "../../../components/Badge";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StepProgressBar } from "../../../components/StepProgressBar";
-import { TripSuggestionCard } from "../../../components/trip/TripSuggestionCard";
 import { TripRequestState } from "../../../components/trip/TripRequestState";
-import type { ClarificationQuestion } from "../../../api/client/tourGuideApi";
-import type { RootStackParamList } from "../../../navigation/types";
+import { TripSuggestionCard } from "../../../components/trip/TripSuggestionCard";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
+import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
@@ -23,6 +26,7 @@ import { useTripSuggestions } from "../useTripSuggestions";
 import { styles } from "./TripSuggestionsScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripSuggestions">;
+
 function errorMessage(error: ApiClientError): string {
   if (error.kind === "conflict") return "Hồ sơ đã thay đổi. Hãy kiểm tra hoặc tạo lại hồ sơ; không gửi lại với version cũ.";
   if (error.kind === "unauthorized") return "Phiên đăng nhập không còn hợp lệ. Nội dung đang nhập vẫn được giữ trong phiên ứng dụng.";
@@ -49,28 +53,33 @@ export function TripSuggestionsScreen({ navigation }: Props) {
   const disabledDestination = response?.status === "temporarily_unavailable";
   const questions: ClarificationQuestion[] = (trip?.clarification_questions ?? [])
     .slice(0, 3)
-    .map((question, index) => typeof question === "string"
-      ? {
-          question_id: `legacy:${index}`,
-          field: "legacy",
-          prompt: question,
-          answer_type: "text",
-          required: false,
-          suggested_options: [],
-          allow_custom_input: true
-        }
-      : question);
+    .map((question, index) =>
+      typeof question === "string"
+        ? {
+            question_id: `legacy:${index}`,
+            field: "legacy",
+            prompt: question,
+            answer_type: "text",
+            required: false,
+            suggested_options: [],
+            allow_custom_input: true
+          }
+        : question
+    );
   const selected = response?.items.filter((item) => draft.selectedSuggestionIds.includes(item.poi_id)) ?? [];
   const conflict = submitError?.kind === "conflict" || suggestionsError?.kind === "conflict";
-  const hasChanges = Boolean(draft.additionalAnswer.trim()) || Object.values(draft.clarificationAnswers).some((value) => value.trim().length > 0) || selected.length > 0;
+  const hasChanges =
+    Boolean(draft.additionalAnswer.trim()) ||
+    Object.values(draft.clarificationAnswers).some((value) => value.trim().length > 0) ||
+    selected.length > 0;
   const invalidQuestion = questions.find((question) => {
     const value = draft.clarificationAnswers[question.question_id]?.trim() ?? "";
     if (!question.required && !value) return false;
     if (!value) return true;
     const enforceIntegerBounds =
       question.field === "child_height_cm" ||
-      question.min_value !== undefined && question.min_value !== null ||
-      question.max_value !== undefined && question.max_value !== null;
+      (question.min_value !== undefined && question.min_value !== null) ||
+      (question.max_value !== undefined && question.max_value !== null);
     if (question.answer_type === "integer" && enforceIntegerBounds) {
       const number = Number(value);
       return !Number.isInteger(number) || number < (question.min_value ?? 30) || number > (question.max_value ?? 250);
@@ -106,8 +115,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
       const { memory_suggestion, ...updated } = await tripApi.updateTripProfile(trip.trip_id, payload);
       if (latestTrip.current?.trip_id !== trip.trip_id || latestTrip.current.version !== trip.version) return;
       if (JSON.stringify(trip.profile) !== JSON.stringify(updated.profile)) invalidateTripOnlyMemory(trip.trip_id);
-      const finished =
-        updated.profile.route === "plan" && (updated.clarification_questions?.length ?? 0) === 0;
+      const finished = updated.profile.route === "plan" && (updated.clarification_questions?.length ?? 0) === 0;
       if (finished) setLeaving(true);
       setCustomSelected({});
       updateDraft({
@@ -120,116 +128,247 @@ export function TripSuggestionsScreen({ navigation }: Props) {
       });
       memorySuggestion.offer(memory_suggestion, finished ? () => navigation.navigate("TripProfileSummary") : undefined);
     } catch (caught) {
-      if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
+      if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) {
+        setSubmitError(asApiClientError(caught));
+      }
     } finally {
       submitLock.current = false;
       setSubmitting(false);
     }
   };
 
-  return <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
-    {memorySuggestion.dialog}
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle="AI hỏi thêm để lịch trình sát ý bạn" title="Làm rõ chuyến đi" />
-    <View style={styles.content}>
-      <StepProgressBar currentStep={2} label="Làm rõ thông tin còn thiếu" />
-      <View style={styles.aiHeader}><Bot color={tokens.color.primary} size={28} /><Text style={styles.aiName}>TourGuide AI</Text></View>
-      <TripRequestState />
-      {!trip ? <EmptyState title="Chưa có hồ sơ chuyến đi" message="Hoàn thành thông tin chuyến đi trước khi yêu cầu AI hỗ trợ." /> : unsupported ? <EmptyState title="Điểm đến chưa được hỗ trợ" message={`${trip.profile.requested_destination ?? "Điểm đến này"} chưa được hỗ trợ. Hãy chọn lại điểm đến.`} /> : <>
-        <Text style={styles.notice}>{ready ? "Chọn địa điểm bạn muốn cân nhắc hoặc bổ sung mong muốn." : "Chọn gợi ý nhanh hoặc nhập câu trả lời để AI hoàn thiện lịch trình."}</Text>
-        <View style={styles.options}>{questions.map((question: ClarificationQuestion) => {
-          const value = draft.clarificationAnswers[question.question_id] ?? "";
-          const suggestedOptions = question.suggested_options ?? [];
-          const allowCustom = question.allow_custom_input ?? true;
-          const isCustomActive = Boolean(customSelected[question.question_id]) || suggestedOptions.length === 0;
-          const error = invalidQuestion?.question_id === question.question_id
-            ? (question.field === "child_height_cm" || question.min_value != null || question.max_value != null)
-              ? `Nhập số từ ${question.min_value ?? 30} đến ${question.max_value ?? 250} cm`
-              : "Vui lòng trả lời câu hỏi này"
-            : undefined;
-          return <View key={question.question_id} style={styles.message}>
-            <Text style={styles.messageTitle}>{question.prompt}</Text>
-            {suggestedOptions.length > 0 ? (
-              <View style={styles.chipsRow}>
-                {suggestedOptions.map((option) => (
-                  <ChoiceChip
-                    key={option}
-                    label={option}
-                    onPress={() => {
-                      setCustomSelected((prev) => ({ ...prev, [question.question_id]: false }));
-                      updateDraft({
-                        clarificationAnswers: {
-                          ...draft.clarificationAnswers,
-                          [question.question_id]: option
+  return (
+    <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
+      {memorySuggestion.dialog}
+      <ScreenHeader
+        onBack={() => navigation.goBack()}
+        right={<MonoLabel color={tokens.color.ink}>3 / 4</MonoLabel>}
+        subtitle="AI hỏi thêm để lịch trình sát ý bạn"
+        title="Làm rõ chuyến đi"
+      />
+      <View style={styles.content}>
+        <StepProgressBar currentStep={3} totalSteps={4} />
+        <View style={styles.aiHeader}>
+          <View importantForAccessibility="no" style={styles.aiBadge}>
+            <Sparkles color={tokens.color.ink} size={16} strokeWidth={2.1} />
+          </View>
+          <View style={styles.aiCopy}>
+            <Text style={styles.aiName}>TourGuide AI</Text>
+            <Text style={styles.aiHint}>AI hỏi thêm để lịch trình sát ý bạn</Text>
+          </View>
+        </View>
+        <TripRequestState />
+        {!trip ? (
+          <EmptyState
+            message="Hoàn thành thông tin chuyến đi trước khi yêu cầu AI hỗ trợ."
+            title="Chưa có hồ sơ chuyến đi"
+          />
+        ) : unsupported ? (
+          <EmptyState
+            message={`${trip.profile.requested_destination ?? "Điểm đến này"} chưa được hỗ trợ. Hãy chọn lại điểm đến.`}
+            title="Điểm đến chưa được hỗ trợ"
+          />
+        ) : (
+          <>
+            <Text style={styles.notice}>
+              {ready
+                ? "Chọn địa điểm bạn muốn cân nhắc hoặc bổ sung mong muốn."
+                : "Chọn gợi ý nhanh hoặc nhập câu trả lời để AI hoàn thiện lịch trình."}
+            </Text>
+            <View style={styles.options}>
+              {questions.map((question: ClarificationQuestion) => {
+                const value = draft.clarificationAnswers[question.question_id] ?? "";
+                const suggestedOptions = question.suggested_options ?? [];
+                const allowCustom = question.allow_custom_input ?? true;
+                const isCustomActive = Boolean(customSelected[question.question_id]) || suggestedOptions.length === 0;
+                const error =
+                  invalidQuestion?.question_id === question.question_id
+                    ? question.field === "child_height_cm" || question.min_value != null || question.max_value != null
+                      ? `Nhập số từ ${question.min_value ?? 30} đến ${question.max_value ?? 250} cm`
+                      : "Vui lòng trả lời câu hỏi này"
+                    : undefined;
+                return (
+                  <View key={question.question_id} style={styles.message}>
+                    {question.required ? <Badge label="Câu trả lời bắt buộc" tone="red" /> : null}
+                    <Text style={styles.messageTitle}>{question.prompt}</Text>
+                    {suggestedOptions.length > 0 ? (
+                      <View style={styles.chipsRow}>
+                        {suggestedOptions.map((option) => (
+                          <ChoiceChip
+                            key={option}
+                            label={option}
+                            onPress={() => {
+                              setCustomSelected((prev) => ({ ...prev, [question.question_id]: false }));
+                              updateDraft({
+                                clarificationAnswers: {
+                                  ...draft.clarificationAnswers,
+                                  [question.question_id]: option
+                                }
+                              });
+                            }}
+                            selected={!isCustomActive && value === option}
+                          />
+                        ))}
+                        {allowCustom ? (
+                          <ChoiceChip
+                            label="Tự nhập câu trả lời"
+                            onPress={() => {
+                              setCustomSelected((prev) => ({ ...prev, [question.question_id]: true }));
+                              if (suggestedOptions.includes(value)) {
+                                updateDraft({
+                                  clarificationAnswers: {
+                                    ...draft.clarificationAnswers,
+                                    [question.question_id]: ""
+                                  }
+                                });
+                              }
+                            }}
+                            selected={Boolean(customSelected[question.question_id])}
+                            testID={`clarification-custom-option-${question.question_id}`}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {isCustomActive ? (
+                      <TextField
+                        editable={!submitting}
+                        error={error}
+                        keyboardType={
+                          question.field === "child_height_cm" || question.min_value != null ? "number-pad" : "default"
                         }
-                      });
-                    }}
-                    selected={!isCustomActive && value === option}
-                  />
-                ))}
-                {allowCustom ? (
-                  <ChoiceChip
-                    label="Tự nhập câu trả lời"
-                    onPress={() => {
-                      setCustomSelected((prev) => ({ ...prev, [question.question_id]: true }));
-                      if (suggestedOptions.includes(value)) {
-                        updateDraft({
-                          clarificationAnswers: {
-                            ...draft.clarificationAnswers,
-                            [question.question_id]: ""
-                          }
-                        });
-                      }
-                    }}
-                    selected={Boolean(customSelected[question.question_id])}
-                    testID={`clarification-custom-option-${question.question_id}`}
+                        label={question.required ? "Câu trả lời bắt buộc" : "Câu trả lời (tuỳ chọn)"}
+                        onChangeText={(next) =>
+                          updateDraft({ clarificationAnswers: { ...draft.clarificationAnswers, [question.question_id]: next } })
+                        }
+                        placeholder="Nhập câu trả lời của bạn…"
+                        testID={`clarification-custom-input-${question.question_id}`}
+                        value={value}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+            {ready && !dirty ? (
+              <>
+                <Text style={styles.sectionTitle}>Gợi ý địa điểm cho bạn</Text>
+                {loading ? <ScreenLoader label="Đang tìm gợi ý phù hợp…" /> : null}
+                {suggestionsError ? (
+                  <RetryState
+                    message={errorMessage(suggestionsError)}
+                    onRetry={canRetry(suggestionsError) ? retry : undefined}
+                    title="Chưa tải được gợi ý"
                   />
                 ) : null}
-              </View>
+                {!loading && !suggestionsError && response ? (
+                  <>
+                    {response.status === "available" ? (
+                      <>
+                        <Text style={styles.notice}>{response.message}</Text>
+                        <View style={styles.options}>
+                          {response.items.map((item) => (
+                            <TripSuggestionCard
+                              disabled={submitting}
+                              key={item.poi_id}
+                              onPress={() =>
+                                updateDraft({
+                                  selectedSuggestionIds: draft.selectedSuggestionIds.includes(item.poi_id)
+                                    ? draft.selectedSuggestionIds.filter((id) => id !== item.poi_id)
+                                    : [...draft.selectedSuggestionIds, item.poi_id]
+                                })
+                              }
+                              selected={draft.selectedSuggestionIds.includes(item.poi_id)}
+                              suggestion={item}
+                            />
+                          ))}
+                        </View>
+                      </>
+                    ) : (
+                      <EmptyState
+                        message={response.message}
+                        title={
+                          response.status === "none"
+                            ? "Chưa có gợi ý phù hợp"
+                            : disabledDestination
+                              ? "Điểm đến đang tạm tắt"
+                              : "Cần kiểm tra thêm ràng buộc"
+                        }
+                      />
+                    )}
+                    {response.status === "needs_clarification" && questions.length === 0 ? (
+                      <Text style={styles.notice}>
+                        Hồ sơ đã đủ dữ kiện nhưng có ràng buộc dịch vụ gợi ý chưa hỗ trợ. Bạn có thể quay lại chỉnh sửa hoặc tạo lịch trình.
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </>
             ) : null}
-            {isCustomActive ? (
-              <TextField
-                editable={!submitting}
-                error={error}
-                keyboardType={
-                  question.field === "child_height_cm" || question.min_value != null
-                    ? "number-pad"
-                    : "default"
-                }
-                label={question.required ? "Câu trả lời bắt buộc" : "Câu trả lời (tuỳ chọn)"}
-                onChangeText={(next) => updateDraft({ clarificationAnswers: { ...draft.clarificationAnswers, [question.question_id]: next } })}
-                placeholder="Nhập câu trả lời của bạn…"
-                testID={`clarification-custom-input-${question.question_id}`}
-                value={value}
-              />
+            {!disabledDestination ? (
+              <>
+                <View style={styles.questionTitle}>
+                  <MessageCircleQuestion color={tokens.color.muted} size={20} />
+                  <Text style={styles.sectionTitle}>{ready ? "Bổ sung mong muốn" : "Ghi chú thêm (tuỳ chọn)"}</Text>
+                </View>
+                {tripOnlyMemory && (tripOnlyMemory.needsRenewal || (!ready && tripOnlyMemory.ids.length > 0)) ? (
+                  <Text style={styles.notice}>
+                    Nếu muốn dùng lưu ý tạm cho hồ sơ sau khi bổ sung, hãy nêu lại lưu ý cùng câu trả lời.
+                  </Text>
+                ) : null}
+                <TextField
+                  editable={!submitting}
+                  label="Câu trả lời của bạn"
+                  multiline
+                  onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })}
+                  placeholder="Nhập câu trả lời hoặc mong muốn khác…"
+                  value={draft.additionalAnswer}
+                />
+                {submitError ? (
+                  <RetryState
+                    message={errorMessage(submitError)}
+                    onRetry={
+                      canRetry(submitError)
+                        ? () => {
+                            void submitAnswer();
+                          }
+                        : undefined
+                    }
+                    title="Chưa gửi được câu trả lời"
+                  />
+                ) : null}
+                <AppButton
+                  disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty}
+                  label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"}
+                  loading={submitting}
+                  onPress={() => {
+                    void submitAnswer();
+                  }}
+                  variant="primary"
+                />
+                {ready ? (
+                  <AppButton
+                    disabled={submitting || hasChanges || conflict || dirty}
+                    label="Xem tổng quan hồ sơ"
+                    onPress={showSummary}
+                    variant="outline"
+                  />
+                ) : null}
+              </>
             ) : null}
-          </View>;
-        })}</View>
-        {ready && !dirty ? <>
-          <Text style={styles.sectionTitle}>Gợi ý địa điểm cho bạn</Text>
-          {loading ? <ScreenLoader label="Đang tìm gợi ý phù hợp…" /> : null}
-          {suggestionsError ? <RetryState title="Chưa tải được gợi ý" message={errorMessage(suggestionsError)} onRetry={canRetry(suggestionsError) ? retry : undefined} /> : null}
-          {!loading && !suggestionsError && response ? <>
-            {response.status === "available" ? <>
-              <Text style={styles.notice}>{response.message}</Text>
-              <View style={styles.options}>{response.items.map((item) => <TripSuggestionCard key={item.poi_id} suggestion={item} disabled={submitting} selected={draft.selectedSuggestionIds.includes(item.poi_id)} onPress={() => updateDraft({ selectedSuggestionIds: draft.selectedSuggestionIds.includes(item.poi_id) ? draft.selectedSuggestionIds.filter((id) => id !== item.poi_id) : [...draft.selectedSuggestionIds, item.poi_id] })} />)}</View>
-            </> : <EmptyState title={response.status === "none" ? "Chưa có gợi ý phù hợp" : disabledDestination ? "Điểm đến đang tạm tắt" : "Cần kiểm tra thêm ràng buộc"} message={response.message} />}
-            {response.status === "needs_clarification" && questions.length === 0 ? <Text style={styles.notice}>Hồ sơ đã đủ dữ kiện nhưng có ràng buộc dịch vụ gợi ý chưa hỗ trợ. Bạn có thể quay lại chỉnh sửa hoặc tạo lịch trình.</Text> : null}
-          </> : null}
-        </> : null}
-        {!disabledDestination ? <>
-          <View style={styles.questionTitle}><MessageCircleQuestion color={tokens.color.muted} size={20} /><Text style={styles.sectionTitle}>{ready ? "Bổ sung mong muốn" : "Ghi chú thêm (tuỳ chọn)"}</Text></View>
-          {tripOnlyMemory && (tripOnlyMemory.needsRenewal || (!ready && tripOnlyMemory.ids.length > 0))
-            ? <Text style={styles.notice}>Nếu muốn dùng lưu ý tạm cho hồ sơ sau khi bổ sung, hãy nêu lại lưu ý cùng câu trả lời.</Text> : null}
-          <TextField label="Câu trả lời của bạn" multiline editable={!submitting} onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })} placeholder="Nhập câu trả lời hoặc mong muốn khác…" value={draft.additionalAnswer} />
-          {submitError ? <RetryState title="Chưa gửi được câu trả lời" message={errorMessage(submitError)} onRetry={canRetry(submitError) ? () => { void submitAnswer(); } : undefined} /> : null}
-          <AppButton disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
-          {ready ? <AppButton label="Xem tổng quan hồ sơ" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
-        </> : null}
-      </>}
-      <View style={styles.action}>
-        {unsupported || disabledDestination || !trip ? <AppButton label="Chọn lại điểm đến" onPress={() => navigation.navigate("CreateTrip")} /> : null}
-        <AppButton disabled={submitting} label="Quay lại chỉnh sửa" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
+          </>
+        )}
+        <View style={styles.action}>
+          {unsupported || disabledDestination || !trip ? (
+            <AppButton label="Chọn lại điểm đến" onPress={() => navigation.navigate("CreateTrip")} variant="primary" />
+          ) : null}
+          <AppButton
+            disabled={submitting}
+            label="Quay lại chỉnh sửa"
+            onPress={() => navigation.navigate("TripBasic")}
+            variant="outline"
+          />
+        </View>
       </View>
-    </View>
-  </AppScreen>;
+    </AppScreen>
+  );
 }

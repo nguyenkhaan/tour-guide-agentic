@@ -146,10 +146,24 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
     </View> : null}
     {step === 1 ? <>
       <View style={styles.grid}>
-        {incidentTypes.map((item) => <Pressable accessibilityLabel={item.label} accessibilityRole="radio" accessibilityState={{ checked: type === item.id }} key={item.id} onPress={() => setType(item.id)} style={[styles.typeTile, type === item.id && styles.typeTileActive]} testID={"incident-type-" + item.id}>
-          <IconBadge Icon={item.Icon} tone={type === item.id ? "primary" : "neutral"} />
-          <Text style={styles.typeLabel}>{item.label}</Text><Text style={styles.typeCaption}>{item.caption}</Text>
-        </Pressable>)}
+        {incidentTypes.map((item) => {
+          const active = type === item.id;
+          return (
+            <Pressable
+              accessibilityLabel={item.label}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              key={item.id}
+              onPress={() => setType(item.id)}
+              style={[styles.typeTile, active && styles.typeTileActive]}
+              testID={"incident-type-" + item.id}
+            >
+              <IconBadge Icon={item.Icon} tone={active ? "lime" : "neutral"} />
+              <Text style={[styles.typeLabel, active && styles.typeLabelActive]}>{item.label}</Text>
+              <Text style={[styles.typeCaption, active && styles.typeCaptionActive]}>{item.caption}</Text>
+            </Pressable>
+          );
+        })}
       </View>
       <AppButton disabled={!type} icon={ArrowRight} label="Xem phần bị ảnh hưởng" onPress={() => setStep(2)} testID="incident-next-impact" />
     </> : null}

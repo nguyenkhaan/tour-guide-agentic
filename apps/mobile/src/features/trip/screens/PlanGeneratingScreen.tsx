@@ -1,16 +1,14 @@
-import { ArrowLeft, Bot, CalendarRange, CheckCircle2, CircleAlert, Lightbulb, Route, Search, ShieldCheck, X, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError } from "../../../api/client/errors";
-import type {
-  ItineraryRunStatusResponse,
-  ItineraryRunStepStatus
-} from "../../../api/client/tourGuideApi";
+import type { ItineraryRunStatusResponse, ItineraryRunStepStatus } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState } from "../../../components/AsyncState";
+import { MonoLabel } from "../../../components/MonoLabel";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
@@ -43,10 +41,8 @@ function isTripOnlyError(detail: string | null | undefined): boolean {
 }
 
 const DESTINATION_TIPS: Record<string, string> = {
-  "da-lat":
-    "Đà Lạt buổi tối thường se lạnh (15-18°C), hãy chuẩn bị áo khoác ấm và ô nhỏ khi tham quan ngoài trời.",
-  "nha-trang":
-    "Nha Trang nhiều nắng biển, hãy mang theo kem chống nắng, kính râm và bổ sung nước thường xuyên."
+  "da-lat": "Đà Lạt buổi tối thường se lạnh (15-18°C), hãy chuẩn bị áo khoác ấm và ô nhỏ khi tham quan ngoài trời.",
+  "nha-trang": "Nha Trang nhiều nắng biển, hãy mang theo kem chống nắng, kính râm và bổ sung nước thường xuyên."
 };
 
 const MAX_VALIDATION_ROUNDS = 4;
@@ -80,7 +76,7 @@ function formatElapsed(seconds: number): string {
 function stepStatusLabel(status: ItineraryRunStepStatus["status"]): string {
   switch (status) {
     case "running":
-      return "Đang xử lý";
+      return "Đang chạy";
     case "completed":
       return "Hoàn tất";
     case "failed":
@@ -114,13 +110,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const memorySelection = !isReplan && pendingMemorySelection?.tripId === activeTripId ? pendingMemorySelection : null;
 
   const destinationId = draft.destination?.destination_id || trip?.destination_id || "da-lat";
-  const destinationName =
-    draft.destination?.name_vi || (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
+  const destinationName = draft.destination?.name_vi || (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
 
-  const destinationTip = useMemo(
-    () => DESTINATION_TIPS[destinationId] || DESTINATION_TIPS["da-lat"],
-    [destinationId]
-  );
+  const destinationTip = useMemo(() => DESTINATION_TIPS[destinationId] || DESTINATION_TIPS["da-lat"], [destinationId]);
 
   const clearPollTimer = useCallback(() => {
     if (pollTimer.current) {
@@ -146,162 +138,171 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     [clearPollTimer, pollIntervalMs]
   );
 
-  const generate = useCallback(async (acknowledgedRenewal = false) => {
-    if (!activeTripId) return;
-    setError(null);
-    setElapsed(0);
-    setRunStatus(null);
-    cancelled.current = false;
-    const getRunStatus = tripApi.getItineraryRunStatus;
-    const resumeRunId = getRunStatus && !acknowledgedRenewal ? activeRunId.current : null;
-    clearPollTimer();
-    const selection = readTripOnlyMemory(activeTripId);
-    if (!resumeRunId && selection.needsRenewal && !acknowledgedRenewal) {
-      setError(tripOnlyUnavailable);
-      return;
-    }
-    const constraintIds = !resumeRunId ? selection.ids : [];
-    const excludedIds = memorySelection?.excludedIds;
-    const planningArgs = excludedIds?.length
-      ? [constraintIds.length ? constraintIds : undefined, excludedIds] as const
-      : constraintIds.length ? [constraintIds] as const : [] as const;
-    const replanBody = replanRequest && (constraintIds.length
-      ? { ...replanRequest, session_constraint_ids: constraintIds }
-      : replanRequest);
-    const handleRunError = (caught: unknown) => {
-      if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
-        setError({ message: "Danh sách sở thích đã thay đổi. Hãy xem lại lựa chọn trước khi tạo lịch trình.", planningMemoriesChanged: true });
-      } else if (caught instanceof ApiClientError && (
-        (constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message)
-      )) {
-        invalidateTripOnlyMemory(activeTripId);
+  const generate = useCallback(
+    async (acknowledgedRenewal = false) => {
+      if (!activeTripId) return;
+      setError(null);
+      setElapsed(0);
+      setRunStatus(null);
+      cancelled.current = false;
+      const getRunStatus = tripApi.getItineraryRunStatus;
+      const resumeRunId = getRunStatus && !acknowledgedRenewal ? activeRunId.current : null;
+      clearPollTimer();
+      const selection = readTripOnlyMemory(activeTripId);
+      if (!resumeRunId && selection.needsRenewal && !acknowledgedRenewal) {
         setError(tripOnlyUnavailable);
-      } else {
-        setError({ message: errorMessage(caught, isReplan), conflict: caught instanceof ApiClientError && caught.kind === "conflict" });
+        return;
       }
-    };
-    updateDraft({ planningTripId: activeTripId });
+      const constraintIds = !resumeRunId ? selection.ids : [];
+      const excludedIds = memorySelection?.excludedIds;
+      const planningArgs = excludedIds?.length
+        ? ([constraintIds.length ? constraintIds : undefined, excludedIds] as const)
+        : constraintIds.length
+          ? ([constraintIds] as const)
+          : ([] as const);
+      const replanBody = replanRequest && (constraintIds.length ? { ...replanRequest, session_constraint_ids: constraintIds } : replanRequest);
+      const handleRunError = (caught: unknown) => {
+        if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
+          setError({ message: "Danh sách sở thích đã thay đổi. Hãy xem lại lựa chọn trước khi tạo lịch trình.", planningMemoriesChanged: true });
+        } else if (caught instanceof ApiClientError && ((constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message))) {
+          invalidateTripOnlyMemory(activeTripId);
+          setError(tripOnlyUnavailable);
+        } else {
+          setError({ message: errorMessage(caught, isReplan), conflict: caught instanceof ApiClientError && caught.kind === "conflict" });
+        }
+      };
+      updateDraft({ planningTripId: activeTripId });
 
-    const canStartRun = isReplan
-      ? Boolean(tripApi.startReplanRun && replanBody)
-      : Boolean(tripApi.startItineraryRun && trip);
+      const canStartRun = isReplan ? Boolean(tripApi.startReplanRun && replanBody) : Boolean(tripApi.startItineraryRun && trip);
 
-    if (resumeRunId || canStartRun) {
-      try {
-        let currentRun = resumeRunId && getRunStatus
-          ? await getRunStatus(activeTripId, resumeRunId)
-          : isReplan
-            ? await tripApi.startReplanRun!(activeTripId, replanBody!)
-            : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...planningArgs);
-        if (!mounted.current || cancelled.current) return;
-        activeRunId.current = currentRun.run_id;
-        setRunStatus(currentRun);
-
-        while (currentRun.status === "running") {
-          if (!getRunStatus) throw new Error("Itinerary run polling is unavailable");
-          await sleepPollInterval();
+      if (resumeRunId || canStartRun) {
+        try {
+          let currentRun =
+            resumeRunId && getRunStatus
+              ? await getRunStatus(activeTripId, resumeRunId)
+              : isReplan
+                ? await tripApi.startReplanRun!(activeTripId, replanBody!)
+                : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...planningArgs);
           if (!mounted.current || cancelled.current) return;
-          // A transient GET failure does not mean the server job failed. Retry
-          // only this read; never submit a second planning POST here.
-          for (let attempt = 0; ; attempt++) {
-            try {
-              currentRun = await getRunStatus(activeTripId, currentRun.run_id);
-              break;
-            } catch (failure) {
-              if (!(failure instanceof ApiClientError) || failure.kind !== "unavailable" || attempt >= 2) throw failure;
-              await sleepPollInterval();
-              if (!mounted.current || cancelled.current) return;
-            }
-          }
-          if (!mounted.current || cancelled.current) return;
+          activeRunId.current = currentRun.run_id;
           setRunStatus(currentRun);
-        }
 
-        if (currentRun.status === "needs_clarification") {
-          activeRunId.current = null;
-          const questions = currentRun.clarification_questions ?? [];
-          updateDraft({
-            planningTripId: null,
-            trip: trip
-              ? {
-                  ...trip,
-                  version: currentRun.trip_version ?? trip.version,
-                  status: "clarifying",
-                  profile: { ...trip.profile, route: "ask_user" },
-                  clarification_questions: questions
-                }
-              : trip
-          });
-          if (mounted.current && !cancelled.current) {
-            navigation.replace("TripSuggestions");
+          while (currentRun.status === "running") {
+            if (!getRunStatus) throw new Error("Itinerary run polling is unavailable");
+            await sleepPollInterval();
+            if (!mounted.current || cancelled.current) return;
+            for (let attempt = 0; ; attempt++) {
+              try {
+                currentRun = await getRunStatus(activeTripId, currentRun.run_id);
+                break;
+              } catch (failure) {
+                if (!(failure instanceof ApiClientError) || failure.kind !== "unavailable" || attempt >= 2) throw failure;
+                await sleepPollInterval();
+                if (!mounted.current || cancelled.current) return;
+              }
+            }
+            if (!mounted.current || cancelled.current) return;
+            setRunStatus(currentRun);
           }
-          return;
-        }
 
-        if (currentRun.status === "completed") {
-          activeRunId.current = null;
-          const nextItinerary = currentRun.result ?? null;
-          updateDraft({
-            itinerary: nextItinerary,
-            planningTripId: null,
-            ...(nextItinerary && memorySelection ? { planningMemorySelection: null } : {}),
-            trip:
-              trip && nextItinerary
-                ? { ...trip, version: nextItinerary.version }
+          if (currentRun.status === "needs_clarification") {
+            activeRunId.current = null;
+            const questions = currentRun.clarification_questions ?? [];
+            updateDraft({
+              planningTripId: null,
+              trip: trip
+                ? {
+                    ...trip,
+                    version: currentRun.trip_version ?? trip.version,
+                    status: "clarifying",
+                    profile: { ...trip.profile, route: "ask_user" },
+                    clarification_questions: questions
+                  }
                 : trip
-          });
-          if (mounted.current && !cancelled.current) {
-            navigation.replace("ItineraryResult", { tripId: activeTripId });
+            });
+            if (mounted.current && !cancelled.current) {
+              navigation.replace("TripSuggestions");
+            }
+            return;
           }
-          return;
-        }
 
-        if (currentRun.status === "failed") {
+          if (currentRun.status === "completed") {
+            activeRunId.current = null;
+            const nextItinerary = currentRun.result ?? null;
+            updateDraft({
+              itinerary: nextItinerary,
+              planningTripId: null,
+              ...(nextItinerary && memorySelection ? { planningMemorySelection: null } : {}),
+              trip: trip && nextItinerary ? { ...trip, version: nextItinerary.version } : trip
+            });
+            if (mounted.current && !cancelled.current) {
+              navigation.replace("ItineraryResult", { tripId: activeTripId });
+            }
+            return;
+          }
+
+          if (currentRun.status === "failed") {
+            activeRunId.current = null;
+            updateDraft({ planningTripId: null });
+            if (isTripOnlyError(currentRun.error_detail)) {
+              invalidateTripOnlyMemory(activeTripId);
+              setError(tripOnlyUnavailable);
+            } else {
+              setError({ message: currentRun.error_detail || (isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.") });
+            }
+            return;
+          }
+
           activeRunId.current = null;
           updateDraft({ planningTripId: null });
-          if (isTripOnlyError(currentRun.error_detail)) {
-            invalidateTripOnlyMemory(activeTripId);
-            setError(tripOnlyUnavailable);
-          } else {
-            setError({ message: currentRun.error_detail || (isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.") });
+        } catch (caught) {
+          if (!(caught instanceof ApiClientError) || caught.kind !== "unavailable") activeRunId.current = null;
+          updateDraft({ planningTripId: null });
+          if (!mounted.current || cancelled.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) {
+            return;
           }
-          return;
+          handleRunError(caught);
         }
-
-        activeRunId.current = null;
-        updateDraft({ planningTripId: null });
-      } catch (caught) {
-        if (!(caught instanceof ApiClientError) || caught.kind !== "unavailable") activeRunId.current = null;
-        updateDraft({ planningTripId: null });
-        if (!mounted.current || cancelled.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) {
-          return;
-        }
-        handleRunError(caught);
+        return;
       }
-      return;
-    }
 
-    const controller = new AbortController();
-    inFlight.current = controller;
-    try {
-      const itinerary = isReplan && tripApi.replanItinerary && replanBody
-        ? await tripApi.replanItinerary(activeTripId, replanBody, controller.signal)
-        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal, ...planningArgs);
-      updateDraft({
-        itinerary,
-        planningTripId: null,
-        ...(memorySelection ? { planningMemorySelection: null } : {}),
-        trip: trip ? { ...trip, version: itinerary.version } : trip
-      });
-      if (mounted.current) navigation.replace("ItineraryResult", { tripId: activeTripId });
-    } catch (caught) {
-      updateDraft({ planningTripId: null });
-      if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
-      handleRunError(caught);
-    } finally {
-      if (inFlight.current === controller) inFlight.current = null;
-    }
-  }, [activeTripId, clearPollTimer, invalidateTripOnlyMemory, isReplan, memorySelection, navigation, readTripOnlyMemory, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
+      const controller = new AbortController();
+      inFlight.current = controller;
+      try {
+        const itinerary =
+          isReplan && tripApi.replanItinerary && replanBody
+            ? await tripApi.replanItinerary(activeTripId, replanBody, controller.signal)
+            : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal, ...planningArgs);
+        updateDraft({
+          itinerary,
+          planningTripId: null,
+          ...(memorySelection ? { planningMemorySelection: null } : {}),
+          trip: trip ? { ...trip, version: itinerary.version } : trip
+        });
+        if (mounted.current) navigation.replace("ItineraryResult", { tripId: activeTripId });
+      } catch (caught) {
+        updateDraft({ planningTripId: null });
+        if (!mounted.current || (caught instanceof ApiClientError && caught.kind === "cancelled")) return;
+        handleRunError(caught);
+      } finally {
+        if (inFlight.current === controller) inFlight.current = null;
+      }
+    },
+    [
+      activeTripId,
+      clearPollTimer,
+      invalidateTripOnlyMemory,
+      isReplan,
+      memorySelection,
+      navigation,
+      readTripOnlyMemory,
+      replanRequest,
+      sleepPollInterval,
+      trip,
+      tripApi,
+      updateDraft
+    ]
+  );
 
   const cancelPlanning = () => {
     cancelled.current = true;
@@ -347,12 +348,26 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const hasActiveTripNotes = activeTripId ? readTripOnlyMemory(activeTripId).ids.length > 0 : false;
   const continueLabel = isReplan
     ? "Bỏ lưu ý hết hiệu lực"
-    : hasActiveTripNotes ? "Tiếp tục với lưu ý còn hiệu lực" : "Tiếp tục không dùng lưu ý tạm";
+    : hasActiveTripNotes
+      ? "Tiếp tục với lưu ý còn hiệu lực"
+      : "Tiếp tục không dùng lưu ý tạm";
 
   return (
     <AppScreen scroll={false}>
-      <View style={styles.content}>
-        <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.topBar}>
+          <Pressable accessibilityLabel="Quay lại" accessibilityRole="button" hitSlop={8} onPress={() => navigation.goBack()} style={styles.roundBtn}>
+            <ArrowLeft color={tokens.color.ink} size={20} />
+          </Pressable>
+          <View style={styles.topTitleWrap}>
+            <MonoLabel>{destinationName}</MonoLabel>
+            <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
+          </View>
+          <View importantForAccessibility="no" style={styles.roundBtn}>
+            <Sparkles color={tokens.color.green} size={18} />
+          </View>
+        </View>
+
         {error ? (
           error.tripOnlyUnavailable ? (
             <RetryState
@@ -367,12 +382,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
               title="Lưu ý tạm không còn khả dụng"
             />
           ) : error.planningMemoriesChanged ? (
-            <RetryState
-              actionLabel="Xem lại sở thích"
-              message={error.message}
-              onRetry={() => navigation.goBack()}
-              title="Sở thích cần được tải lại"
-            />
+            <RetryState actionLabel="Xem lại sở thích" message={error.message} onRetry={() => navigation.goBack()} title="Sở thích cần được tải lại" />
           ) : error.conflict ? (
             <RetryState
               actionLabel={isReplan ? "Quay lại lịch trình" : "Tạo lại hồ sơ"}
@@ -388,35 +398,37 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
               title={isReplan ? "Chưa tối ưu được lịch trình" : "Chưa tạo được lịch trình"}
             />
           ) : (
-            <RetryState
-              message={error.message}
-              onRetry={() => void generate()}
-              title={isReplan ? "Chưa tối ưu được lịch trình" : "Chưa tạo được lịch trình"}
-            />
+            <RetryState message={error.message} onRetry={() => void generate()} title={isReplan ? "Chưa tối ưu được lịch trình" : "Chưa tạo được lịch trình"} />
           )
         ) : (
           <>
-            <View style={styles.progressCard}>
-              <Bot color={tokens.color.primary} size={36} />
-              <ActivityIndicator color={tokens.color.primary} size="large" />
+            <View style={styles.heroCenter}>
               <View style={styles.roundBadge} testID="generating-round-badge">
+                <View style={styles.roundDot} />
                 <Text style={styles.roundBadgeText}>
                   Vòng {currentRound}/{MAX_VALIDATION_ROUNDS}
                 </Text>
               </View>
-              <Text style={styles.stageText}>Đã chờ {formatElapsed(elapsed)}</Text>
-            </View>
 
-            <Text style={styles.title}>
-              {isReplan
-                ? `AI đang tối ưu lại lịch trình ${destinationName}`
-                : `AI đang xây dựng chuyến đi ${destinationName} cho bạn`}
-            </Text>
-            <Text style={styles.subtitle}>
-              {isReplan
-                ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
-                : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa. Có thể mất vài phút."}
-            </Text>
+              <View importantForAccessibility="no" style={styles.ringOuter}>
+                <View style={styles.ringMiddle}>
+                  <View style={styles.ringInner}>
+                    <Sparkles color={tokens.color.lime} size={28} strokeWidth={2} />
+                  </View>
+                </View>
+                <View style={styles.ringAccentDot} />
+              </View>
+
+              <Text style={styles.title}>
+                {isReplan ? `AI đang tối ưu lại lịch trình ${destinationName}` : `AI đang xây dựng chuyến đi ${destinationName} cho bạn`}
+              </Text>
+              <Text style={styles.stageText}>Đã chờ {formatElapsed(elapsed)}</Text>
+              <Text style={styles.subtitle}>
+                {isReplan
+                  ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
+                  : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa."}
+              </Text>
+            </View>
 
             <View style={styles.stageList}>
               {PLAN_GENERATING_STEP_LABELS.map(({ step, label }) => {
@@ -424,15 +436,25 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                 const StepIcon = STEP_ICONS[step];
                 return (
                   <View key={step} style={styles.stageRow} testID={`generating-step-${step}`}>
-                    {status === "completed" ? (
-                      <CheckCircle2 color={tokens.color.success} size={16} />
-                    ) : status === "failed" ? (
-                      <CircleAlert color={tokens.color.danger} size={16} />
-                    ) : status === "running" ? (
-                      <ActivityIndicator color={tokens.color.primary} size="small" />
-                    ) : (
-                      <StepIcon color={tokens.color.muted} size={16} />
-                    )}
+                    <View
+                      importantForAccessibility="no"
+                      style={[
+                        styles.stepCircle,
+                        status === "completed" && styles.stepCircleDone,
+                        status === "running" && styles.stepCircleRunning,
+                        status === "failed" && styles.stepCircleFailed
+                      ]}
+                    >
+                      {status === "completed" ? (
+                        <Check color={tokens.color.lime} size={13} strokeWidth={2.5} />
+                      ) : status === "running" ? (
+                        <RefreshCw color={tokens.color.ink} size={12} strokeWidth={2.4} />
+                      ) : status === "failed" ? (
+                        <CircleAlert color={tokens.color.white} size={13} />
+                      ) : (
+                        <StepIcon color={tokens.color.faint} size={12} />
+                      )}
+                    </View>
                     <Text
                       style={[
                         styles.stageLabel,
@@ -443,29 +465,28 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                     >
                       {label}
                     </Text>
-                    <Text style={styles.stageStatusPill}>{stepStatusLabel(status)}</Text>
+                    {status === "running" ? <ActivityIndicator color={tokens.color.green} size="small" /> : null}
+                    <Text style={[styles.stageStatusPill, status === "running" && styles.stageStatusRunning]}>{stepStatusLabel(status)}</Text>
                   </View>
                 );
               })}
             </View>
 
             <View style={styles.destinationCard}>
-              <View style={styles.tipHeader}><Lightbulb color={tokens.color.warningText} size={18} /><Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text></View>
+              <View style={styles.tipHeader}>
+                <Lightbulb color={tokens.color.limeInk} size={17} />
+                <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
+              </View>
               <Text style={styles.destinationTip}>{destinationTip}</Text>
             </View>
           </>
         )}
 
         <View style={styles.action}>
-          <AppButton
-            icon={ArrowLeft}
-            label={isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"}
-            onPress={() => navigation.goBack()}
-            variant="outline"
-          />
+          <AppButton icon={ArrowLeft} label={isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"} onPress={() => navigation.goBack()} variant="outline" />
           {error ? null : <AppButton icon={X} label="Hủy" onPress={cancelPlanning} variant="soft" />}
         </View>
-      </View>
+      </ScrollView>
     </AppScreen>
   );
 }

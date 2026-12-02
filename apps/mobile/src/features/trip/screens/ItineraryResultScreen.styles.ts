@@ -4,15 +4,13 @@ import { tokens } from "../../../theme/tokens";
 export const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: tokens.color.surfaceAlt
+    backgroundColor: tokens.color.bg
   },
   topNav: {
-    backgroundColor: tokens.color.white,
+    backgroundColor: tokens.color.bg,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.color.borderLight,
     gap: 10
   },
   navHeaderRow: {
@@ -26,8 +24,9 @@ export const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 8,
-    backgroundColor: tokens.color.surfaceMuted
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
   },
   navTitles: {
     flex: 1,
@@ -50,8 +49,6 @@ export const styles = StyleSheet.create({
   titleEditRowMobile: {
     width: "100%"
   },
-  // Full-size touch target (web ignores hitSlop); negative margins keep it from
-  // pushing the title row taller than the 28px visual circle inside it.
   titleIconHit: {
     alignItems: "center",
     justifyContent: "center",
@@ -66,16 +63,16 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: tokens.radius.pill,
-    backgroundColor: tokens.color.subtle
+    backgroundColor: tokens.color.sunk
   },
   titleIconButtonPressed: {
-    backgroundColor: tokens.color.primarySoft
+    backgroundColor: tokens.color.greenSoft
   },
   titleSaveButton: {
-    backgroundColor: tokens.color.primary
+    backgroundColor: tokens.color.green
   },
   titleSaveButtonPressed: {
-    backgroundColor: tokens.color.primaryPressed
+    backgroundColor: tokens.color.greenDark
   },
   titleEditActions: {
     flexDirection: "row",
@@ -88,18 +85,18 @@ export const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: tokens.spacing.sm,
     paddingVertical: tokens.spacing.xs,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    borderColor: tokens.color.primary,
-    backgroundColor: tokens.color.surface,
-    color: tokens.color.textStrong,
-    fontSize: 18,
-    fontWeight: "800"
+    borderRadius: tokens.radius.md,
+    borderWidth: 1.5,
+    borderColor: tokens.color.ink,
+    backgroundColor: tokens.color.card,
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 18
   },
   titleEditError: {
-    color: tokens.color.danger,
+    color: tokens.color.red,
+    fontFamily: tokens.font.semibold,
     fontSize: 12,
-    fontWeight: "600",
     marginTop: 2
   },
   headerSubtitleRow: {
@@ -109,9 +106,11 @@ export const styles = StyleSheet.create({
     gap: 6
   },
   destinationSubtitle: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.color.textSecondary
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: tokens.color.muted
   },
   navSpacer: {
     width: 44,
@@ -124,19 +123,18 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: tokens.color.primarySoft,
-    borderWidth: 1,
-    borderColor: tokens.color.border
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
   },
   headerEditButtonText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 13,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.ink
   },
   headerEditButtonCompact: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     gap: 4
   },
   tabletDayTabsBar: {
@@ -144,18 +142,19 @@ export const styles = StyleSheet.create({
     paddingTop: 10
   },
   destinationTitle: {
+    fontFamily: tokens.font.bold,
     fontSize: 18,
-    fontWeight: "800",
-    color: tokens.color.textStrong,
+    color: tokens.color.ink,
     flexShrink: 1
   },
   dateSubtitle: {
-    fontSize: 12,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 11,
     color: tokens.color.muted,
     marginTop: 1
   },
   compactDateSubtitle: {
-    fontSize: 11
+    fontSize: 10.5
   },
   scrollBody: {
     flex: 1
@@ -166,11 +165,12 @@ export const styles = StyleSheet.create({
     gap: 14
   },
   saveSection: {
-    gap: 8,
+    gap: 10,
     paddingVertical: 8
   },
   saveNotice: {
     color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
     fontSize: 13,
     lineHeight: 19
   },
@@ -185,9 +185,9 @@ export const styles = StyleSheet.create({
     gap: 10
   },
   sectionHeading: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.bold,
+    fontSize: 17,
+    color: tokens.color.ink
   },
   addSlotDayButton: {
     minHeight: 44,
@@ -195,16 +195,15 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: tokens.color.primarySoft,
-    borderWidth: 1,
-    borderColor: tokens.color.border
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
   },
   addSlotDayButtonText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.primary
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5,
+    color: tokens.color.ink
   },
   tabletSplitContainer: {
     flex: 1,
@@ -234,34 +233,36 @@ export const styles = StyleSheet.create({
     alignItems: "center"
   },
   timelineRailDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: tokens.color.primary,
-    marginTop: 20
-  },
-  timelineRailDotSelected: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: tokens.color.accentStrong
+    borderWidth: 2,
+    borderColor: tokens.color.ink,
+    backgroundColor: tokens.color.bg,
+    marginTop: 20
+  },
+  timelineRailDotSelected: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderColor: tokens.color.green,
+    backgroundColor: tokens.color.green
   },
   timelineRailLine: {
     flex: 1,
-    width: 2,
-    backgroundColor: tokens.color.border,
+    width: 1.5,
+    backgroundColor: tokens.color.timelineDash,
     marginTop: 4
   },
   timelineCardWrapper: {
     flex: 1
   },
   dayOverviewCard: {
-    backgroundColor: tokens.color.white,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    gap: 6
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    padding: 16,
+    gap: 8,
+    ...tokens.shadow.card
   },
   dayOverviewTitleRow: {
     flexDirection: "row",
@@ -269,9 +270,9 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between"
   },
   dayThemeText: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.extrabold,
+    fontSize: 17,
+    color: tokens.color.ink
   },
   dayMetricsRow: {
     flexDirection: "row",
@@ -280,7 +281,8 @@ export const styles = StyleSheet.create({
     gap: 10
   },
   dayMetricItem: {
-    fontSize: 12,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 11.5,
     color: tokens.color.muted
   },
   slotsList: {
@@ -291,52 +293,64 @@ export const styles = StyleSheet.create({
     paddingBottom: 12
   },
   deletePlanButton: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.dangerBorder,
-    backgroundColor: tokens.color.dangerSurface,
+    minHeight: 50,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.redSoft,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 12
   },
   deletePlanButtonText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 14,
-    fontWeight: "700",
-    color: tokens.color.dangerStrong
+    color: tokens.color.red
   },
   statePad: { paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm },
-  quickActions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  quickAction: { alignItems: "center", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexGrow: 1, gap: tokens.spacing.xs, minHeight: 84, minWidth: "45%", padding: tokens.spacing.sm },
-  quickActionPressed: { backgroundColor: tokens.color.subtle },
-  quickActionIcon: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.md, height: 40, justifyContent: "center", width: 40 },
-  quickActionIconDanger: { backgroundColor: tokens.color.dangerSurface },
-  quickActionText: { color: tokens.color.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
-  quickActionDescription: { color: tokens.color.muted, fontSize: 11, textAlign: "center" },
+  quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  quickAction: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    flexGrow: 1,
+    gap: tokens.spacing.xs,
+    minHeight: 92,
+    minWidth: "45%",
+    padding: 14,
+    ...tokens.shadow.card
+  },
+  quickActionPressed: { backgroundColor: tokens.color.sunk },
+  quickActionIcon: {
+    alignItems: "center",
+    backgroundColor: tokens.color.limeSoft,
+    borderRadius: tokens.radius.iconSm,
+    height: 40,
+    justifyContent: "center",
+    width: 40
+  },
+  quickActionIconDanger: { backgroundColor: tokens.color.redSoft },
+  quickActionText: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 13, textAlign: "center" },
+  quickActionDescription: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 11.5, textAlign: "center" },
   assistantButton: {
     alignItems: "center",
     alignSelf: "flex-end",
-    backgroundColor: tokens.color.primary,
+    backgroundColor: tokens.color.lime,
     borderRadius: tokens.radius.pill,
-    elevation: 4,
     flexDirection: "row",
     gap: 6,
-    minHeight: 48,
+    minHeight: 46,
     minWidth: 44,
     marginHorizontal: 16,
     marginVertical: 8,
-    paddingHorizontal: 14,
-    shadowColor: tokens.color.shadow,
-    shadowOpacity: 0.16,
-    shadowRadius: 6
+    paddingHorizontal: 18,
+    ...tokens.shadow.floating
   },
-  assistantButtonText: { color: tokens.color.white, fontSize: 13, fontWeight: "800" },
+  assistantButtonText: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 13.5 },
   confirmModalOverlay: {
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "rgba(17, 21, 39, 0.72)",
+    backgroundColor: tokens.color.backdrop,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
@@ -354,34 +368,33 @@ export const styles = StyleSheet.create({
   confirmModalCard: {
     width: "100%",
     maxWidth: 400,
-    backgroundColor: tokens.color.white,
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: tokens.color.bg,
+    borderRadius: tokens.radius.photo,
+    padding: 22,
     gap: 12,
     zIndex: 2,
     elevation: 25
   },
   confirmModalTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.extrabold,
+    fontSize: 18,
+    color: tokens.color.ink
   },
   confirmModalMessage: {
+    fontFamily: tokens.font.regular,
     fontSize: 14,
-    color: tokens.color.textSecondary,
+    color: tokens.color.muted,
     lineHeight: 20
   },
   deleteErrorBanner: {
-    backgroundColor: tokens.color.dangerSurface,
-    borderWidth: 1,
-    borderColor: tokens.color.dangerBorder,
-    borderRadius: 10,
-    padding: 10
+    backgroundColor: tokens.color.redSoft,
+    borderRadius: 14,
+    padding: 12
   },
   deleteErrorText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 13,
-    fontWeight: "600",
-    color: tokens.color.dangerStrong,
+    color: tokens.color.redDark,
     lineHeight: 18
   },
   confirmModalActions: {
@@ -391,35 +404,35 @@ export const styles = StyleSheet.create({
   },
   confirmCancelBtn: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.borderStrong,
-    backgroundColor: tokens.color.white,
+    minHeight: 48,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.5,
+    borderColor: tokens.color.line,
+    backgroundColor: tokens.color.card,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 12
+    paddingHorizontal: 14
   },
   confirmCancelBtnText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 14,
-    fontWeight: "700",
-    color: tokens.color.textGray
+    color: tokens.color.ink
   },
   confirmDeleteBtn: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: tokens.color.dangerStrong,
+    minHeight: 48,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.red,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 12
+    paddingHorizontal: 14
   },
   confirmDeleteBtnDisabled: {
     opacity: 0.65
   },
   confirmDeleteBtnText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 14,
-    fontWeight: "700",
     color: tokens.color.white
   },
   emptyWrapper: {

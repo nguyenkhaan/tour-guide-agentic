@@ -3,24 +3,60 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const variantStyles = StyleSheet.create({
-  primary: { backgroundColor: tokens.color.primary, borderColor: tokens.color.primary },
-  outline: { backgroundColor: tokens.color.white, borderColor: tokens.color.primary },
-  soft: { backgroundColor: tokens.color.primarySoft, borderColor: tokens.color.primarySoft },
-  danger: { backgroundColor: tokens.color.danger, borderColor: tokens.color.danger }
+  primary: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
+  lime: { backgroundColor: tokens.color.lime, borderColor: tokens.color.lime },
+  green: { backgroundColor: tokens.color.green, borderColor: tokens.color.green },
+  outline: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1.5 },
+  soft: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
+  ghost: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
+  danger: { backgroundColor: tokens.color.redSoft, borderColor: tokens.color.redSoft }
 });
 
 export const labelStyles = StyleSheet.create({
   primary: { color: tokens.color.white },
-  outline: { color: tokens.color.primary },
-  soft: { color: tokens.color.primary },
-  danger: { color: tokens.color.white }
+  lime: { color: tokens.color.ink },
+  green: { color: tokens.color.white },
+  outline: { color: tokens.color.ink },
+  soft: { color: tokens.color.ink },
+  ghost: { color: tokens.color.ink },
+  danger: { color: tokens.color.red }
+});
+
+export const sizeStyles = StyleSheet.create({
+  md: { minHeight: 54, paddingHorizontal: tokens.spacing.lg },
+  sm: { minHeight: 42, paddingHorizontal: 18 }
+});
+
+export const sizeLabelStyles = StyleSheet.create({
+  md: { fontSize: tokens.type.body },
+  sm: { fontSize: 13.5 }
 });
 
 export const styles = StyleSheet.create({
-  button: { alignItems: "center", borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: tokens.size.touchTarget, paddingHorizontal: tokens.spacing.lg },
-  content: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "center", maxWidth: "100%" },
+  button: {
+    alignItems: "center",
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    justifyContent: "center"
+  },
+  content: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.sm,
+    justifyContent: "center",
+    maxWidth: "100%"
+  },
   disabled: { opacity: 0.48 },
+  solidDisabled: {
+    backgroundColor: tokens.color.disabled,
+    borderColor: tokens.color.disabled
+  },
+  solidDisabledLabel: { color: tokens.color.white },
   fullWidth: { alignSelf: "stretch" },
-  label: { flexShrink: 1, fontSize: tokens.type.body, fontWeight: "600", textAlign: "center" },
-  pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] }
+  label: {
+    flexShrink: 1,
+    fontFamily: tokens.font.semibold,
+    textAlign: "center"
+  },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] }
 });

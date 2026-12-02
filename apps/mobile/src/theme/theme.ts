@@ -7,11 +7,11 @@ export const theme = {
     ...DefaultTheme,
     colors: {
       ...DefaultTheme.colors,
-      background: tokens.color.background,
-      card: tokens.color.surface,
-      border: tokens.color.border,
-      primary: tokens.color.primary,
-      text: tokens.color.text
+      background: tokens.color.bg,
+      card: tokens.color.card,
+      border: tokens.color.line,
+      primary: tokens.color.green,
+      text: tokens.color.ink
     }
   }
 };

@@ -10,11 +10,11 @@ export type FooterTab = "explore" | "sessions" | "guide" | "plan" | "profile";
 
 type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) => void };
 
-const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string }> = [
+const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string; center?: boolean }> = [
   { id: "explore", Icon: featureIcons.explore, label: "Khám phá" },
   { id: "sessions", Icon: featureIcons.conversations, label: "Hội thoại" },
+  { id: "plan", Icon: featureIcons.itinerary, label: "Kế hoạch", center: true },
   { id: "guide", Icon: featureIcons.guide, label: "Cẩm nang" },
-  { id: "plan", Icon: featureIcons.itinerary, label: "Kế hoạch" },
   { id: "profile", Icon: UserRound, label: "Hồ sơ" }
 ];
 
@@ -25,6 +25,29 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
       {nativeGlass ? <GlassView colorScheme="light" glassEffectStyle="regular" pointerEvents="none" style={styles.glass} /> : null}
       {tabs.map((tab) => {
         const active = tab.id === activeTab;
+        if (tab.center) {
+          return (
+            <Pressable
+              accessibilityLabel={tab.label}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              key={tab.id}
+              onPress={() => onSelect?.(tab.id)}
+              style={({ pressed }) => [styles.tab, styles.centerTab, pressed && styles.tabPressed]}
+              testID={`bottom-tab-${tab.id}`}
+            >
+              <View style={[styles.centerFab, active && styles.centerFabActive]}>
+                <tab.Icon
+                  color={active ? tokens.color.white : tokens.color.lime}
+                  size={24}
+                  strokeWidth={2}
+                />
+              </View>
+              <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
+            </Pressable>
+          );
+        }
+
         return (
           <Pressable
             accessibilityLabel={tab.label}
@@ -32,13 +55,18 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
             accessibilityState={{ selected: active }}
             key={tab.id}
             onPress={() => onSelect?.(tab.id)}
-            style={({ pressed }) => [styles.tab, active && styles.tabActive, pressed && styles.tabPressed]}
+            style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
             testID={`bottom-tab-${tab.id}`}
           >
-            <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
-              <tab.Icon color={active ? tokens.color.primary : tokens.color.muted} size={22} strokeWidth={active ? 2.25 : 1.8} />
+            <View style={styles.iconWrap}>
+              <tab.Icon
+                color={active ? tokens.color.ink : tokens.color.faint}
+                size={21}
+                strokeWidth={active ? 2.1 : 1.8}
+              />
             </View>
             <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
+            <View style={[styles.activeBar, active && styles.activeBarOn]} />
           </Pressable>
         );
       })}

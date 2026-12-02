@@ -332,27 +332,22 @@ const CHECK_SIZE = 30;
 const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
-    backgroundColor: tokens.color.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: tokens.color.borderStrong,
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    borderLeftWidth: 4,
+    borderLeftColor: tokens.color.green,
     overflow: "hidden",
-    shadowColor: tokens.color.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1
+    ...tokens.shadow.card
   },
   cardSelected: {
-    borderColor: tokens.color.accentStrong,
-    borderWidth: 2,
-    backgroundColor: tokens.color.surfacePinkSoft,
-    shadowColor: tokens.color.accentStrong,
-    shadowOpacity: 0.1,
-    elevation: 3
+    borderColor: tokens.color.ink,
+    borderWidth: 1.5,
+    borderLeftWidth: 4,
+    borderLeftColor: tokens.color.clay,
+    backgroundColor: tokens.color.card
   },
   cardErrorBorder: {
-    borderColor: tokens.color.dangerBorder
+    borderLeftColor: tokens.color.clay
   },
   rail: {
     width: RAIL_WIDTH,
@@ -360,36 +355,36 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingTop: 14,
     paddingBottom: 12,
-    backgroundColor: tokens.color.subtle,
+    backgroundColor: tokens.color.bg,
     borderRightWidth: 1,
-    borderRightColor: tokens.color.borderSubtle
+    borderRightColor: tokens.color.line
   },
   railSelected: {
-    backgroundColor: tokens.color.surfacePink
+    backgroundColor: tokens.color.claySoft
   },
   railStart: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 12.5,
+    color: tokens.color.ink
   },
   railLine: {
     flex: 1,
     minHeight: 18,
-    width: 2,
+    width: 1.5,
     borderRadius: 1,
-    backgroundColor: tokens.color.border
+    backgroundColor: tokens.color.timelineDash
   },
   railEnd: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 12,
     color: tokens.color.muted
   },
   main: {
     flex: 1,
     minWidth: 0,
-    paddingTop: 12,
-    paddingHorizontal: 12,
-    paddingBottom: 6,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 8,
     gap: 8
   },
   summaryPress: {
@@ -404,27 +399,27 @@ const styles = StyleSheet.create({
     gap: 8
   },
   orderBadge: {
-    backgroundColor: tokens.color.primary,
+    backgroundColor: tokens.color.ink,
     borderRadius: 8,
     paddingHorizontal: 7,
     paddingVertical: 2,
     marginTop: 1
   },
   orderBadgeSelected: {
-    backgroundColor: tokens.color.accentStrong
+    backgroundColor: tokens.color.green
   },
   orderText: {
-    color: tokens.color.white,
-    fontSize: 12,
-    fontWeight: "800"
+    color: tokens.color.lime,
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 11.5
   },
   poiTitle: {
     flex: 1,
     minWidth: 0,
+    fontFamily: tokens.font.bold,
     fontSize: 16,
     lineHeight: 21,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    color: tokens.color.ink
   },
   poiTitleCompleted: {
     color: tokens.color.muted
@@ -438,33 +433,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: tokens.color.primarySoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6
+    backgroundColor: tokens.color.greenSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: tokens.radius.pill
   },
   tagText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 11,
-    fontWeight: "600",
-    color: tokens.color.primary
+    color: tokens.color.greenDark
   },
   roleTag: {
-    backgroundColor: tokens.color.borderIndigo
+    backgroundColor: tokens.color.limeSoft
   },
   roleTagText: {
-    color: tokens.color.violet
+    color: tokens.color.limeInk
   },
   envOutdoor: {
-    backgroundColor: tokens.color.warningSurfaceDeep
+    backgroundColor: tokens.color.claySoft
   },
   envIndoor: {
-    backgroundColor: tokens.color.primarySoft
+    backgroundColor: tokens.color.sunk
   },
   textOutdoor: {
-    color: tokens.color.warningText
+    color: tokens.color.clayDark
   },
   textIndoor: {
-    color: tokens.color.violet
+    color: tokens.color.ink2
   },
   factRow: {
     flexDirection: "row",
@@ -475,40 +470,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: tokens.color.surfaceSoft,
-    borderWidth: 1,
-    borderColor: tokens.color.borderSubtle,
+    backgroundColor: tokens.color.sunk,
     borderRadius: tokens.radius.pill,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     maxWidth: "100%"
   },
   factUnverified: {
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft
+    backgroundColor: tokens.color.claySoft
   },
   factText: {
     flexShrink: 1,
+    fontFamily: tokens.font.semibold,
     fontSize: 12,
-    fontWeight: "600",
-    color: tokens.color.textGray
+    color: tokens.color.ink2
   },
   factTextUnverified: {
-    color: tokens.color.warningText
+    color: tokens.color.clayDark
   },
   noteBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: tokens.color.surfaceSoft,
+    backgroundColor: tokens.color.bg,
     padding: 8,
-    borderRadius: 8
+    borderRadius: 10
   },
   noteText: {
     flex: 1,
+    fontFamily: tokens.font.regular,
     fontSize: 12,
-    color: tokens.color.textSecondary,
-    fontStyle: "italic"
+    color: tokens.color.muted
   },
   sourceRow: {
     flexDirection: "row",
@@ -518,7 +510,8 @@ const styles = StyleSheet.create({
   },
   sourceText: {
     flexShrink: 1,
-    fontSize: 11,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 10.5,
     color: tokens.color.muted
   },
   checkHit: {
@@ -534,29 +527,26 @@ const styles = StyleSheet.create({
     width: CHECK_SIZE,
     height: CHECK_SIZE,
     borderRadius: CHECK_SIZE / 2,
-    borderWidth: 2,
-    borderColor: tokens.color.borderStrong,
-    backgroundColor: tokens.color.white,
+    borderWidth: 1.8,
+    borderColor: tokens.color.faint,
+    backgroundColor: tokens.color.card,
     alignItems: "center",
     justifyContent: "center"
   },
   checkCircleOn: {
-    backgroundColor: tokens.color.success,
-    borderColor: tokens.color.success
+    backgroundColor: tokens.color.green,
+    borderColor: tokens.color.green
   },
   inlineViolationBox: {
-    borderRadius: 8,
-    padding: 8,
-    gap: 4,
-    borderWidth: 1
+    borderRadius: 12,
+    padding: 10,
+    gap: 4
   },
   inlineViolationError: {
-    backgroundColor: tokens.color.dangerSurface,
-    borderColor: tokens.color.dangerBorderSoft
+    backgroundColor: tokens.color.redSoft
   },
   inlineViolationWarning: {
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft
+    backgroundColor: tokens.color.claySoft
   },
   inlineViolationHeader: {
     flexDirection: "row",
@@ -564,18 +554,19 @@ const styles = StyleSheet.create({
     gap: 4
   },
   inlineViolationTitle: {
-    fontSize: 12,
-    fontWeight: "700"
+    fontFamily: tokens.font.bold,
+    fontSize: 12
   },
   textError: {
-    color: tokens.color.dangerStrong
+    color: tokens.color.redDark
   },
   textWarning: {
-    color: tokens.color.warningText
+    color: tokens.color.clayDark
   },
   inlineViolationMessage: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
-    color: tokens.color.textGray,
+    color: tokens.color.ink2,
     lineHeight: 16
   },
   actionsRow: {
@@ -587,15 +578,15 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: tokens.radius.pill,
     alignItems: "center",
     justifyContent: "center"
   },
   iconButtonPressed: {
-    backgroundColor: tokens.color.primarySoft
+    backgroundColor: tokens.color.sunk
   },
   iconButtonMapActive: {
-    backgroundColor: tokens.color.surfacePink
+    backgroundColor: tokens.color.claySoft
   },
   detailButton: {
     minHeight: 44,
@@ -606,8 +597,8 @@ const styles = StyleSheet.create({
     paddingLeft: 8
   },
   detailButtonText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 13,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.green
   }
 });

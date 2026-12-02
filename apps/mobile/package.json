@@ -23,9 +23,12 @@
     "test:e2e:narration": "bun scripts/run-narration-integration.ts"
   },
   "dependencies": {
+    "@expo-google-fonts/be-vietnam-pro": "^0.4.1",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@react-navigation/native": "^7.1.17",
     "@react-navigation/native-stack": "^7.3.26",
     "expo": "^58.0.0",
+    "expo-font": "~58.0.11",
     "expo-glass-effect": "~58.0.5",
     "expo-location": "58.0.22",
     "expo-speech": "58.0.4",

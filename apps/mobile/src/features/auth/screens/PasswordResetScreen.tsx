@@ -1,22 +1,51 @@
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { ChevronLeft, KeyRound, LockKeyhole, Mail } from "lucide-react-native";
+import { ChevronLeft, Info, LockKeyhole, Mail, MapPin } from "lucide-react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import xuanHuongReset from "../../../../assets/auth/xuan-huong-reset.jpg";
 import { asApiClientError } from "../../../api/client/errors";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { TextField } from "../../../components/FormControls";
+import { BackButton, TextField } from "../../../components/FormControls";
+import { FrostedSurface } from "../../../components/FrostedSurface";
+import { MonoLabel } from "../../../components/MonoLabel";
+import { StepProgressBar } from "../../../components/StepProgressBar";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../AuthContext";
 import type { AuthStackParamList } from "../AuthNavigator";
-import { styles } from "./AuthScreen.styles";
+import { styles } from "./PasswordResetScreen.styles";
 
 const steps = [
-  { title: "Quên mật khẩu?", description: "Nhập email đã đăng ký để nhận mã xác minh.", Icon: Mail, action: "Gửi mã xác minh" },
-  { title: "Xác minh email", description: "Nếu email đã được đăng ký, bạn sẽ nhận được mã gồm 6 chữ số. Kiểm tra cả thư rác.", Icon: KeyRound, action: "Xác minh" },
-  { title: "Đặt mật khẩu mới", description: "Tạo mật khẩu ít nhất 8 ký tự để bảo vệ tài khoản.", Icon: LockKeyhole, action: "Đổi mật khẩu" }
+  {
+    title: "Khôi phục tài khoản",
+    description: "Nhập email đã đăng ký để nhận mã xác minh.",
+    action: "Gửi mã xác minh"
+  },
+  {
+    title: "Xác minh email",
+    description: "Nếu email đã được đăng ký, bạn sẽ nhận được mã gồm 6 chữ số. Kiểm tra cả thư rác.",
+    action: "Xác minh"
+  },
+  {
+    title: "Đặt mật khẩu mới",
+    description: "Tạo mật khẩu ít nhất 8 ký tự để bảo vệ tài khoản.",
+    action: "Đổi mật khẩu"
+  }
 ] as const;
+
+const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthStackParamList, "PasswordReset">) {
   const { api } = useAuth();
@@ -30,7 +59,7 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
   const [loading, setLoading] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [seconds, setSeconds] = useState(0);
-  const { title, description, Icon, action } = steps[step];
+  const { title, description, action } = steps[step];
 
   useEffect(() => {
     if (!resendAt) return;
@@ -93,9 +122,13 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
       }
     } catch (cause) {
       const unauthorized = asApiClientError(cause).kind === "unauthorized";
-      setError(unauthorized
-        ? step === 1 ? "Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới." : "Phiên xác minh đã hết hạn. Hãy yêu cầu mã mới."
-        : "Không thể hoàn tất yêu cầu. Vui lòng thử lại.");
+      setError(
+        unauthorized
+          ? step === 1
+            ? "Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới."
+            : "Phiên xác minh đã hết hạn. Hãy yêu cầu mã mới."
+          : "Không thể hoàn tất yêu cầu. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }
@@ -110,36 +143,231 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
     setStep(0);
   };
 
+  if (step === 0) {
+    return (
+      <View style={styles.glassRoot}>
+        <StatusBar style="light" />
+        <Image
+          accessible={false}
+          resizeMode="cover"
+          source={xuanHuongReset}
+          style={styles.backgroundImage}
+        />
+        <View pointerEvents="none" style={styles.scrim} />
+
+        <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={styles.keyboard}
+          >
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.glassColumn}>
+                <View style={styles.topBar}>
+                  <View style={styles.brandLockup}>
+                    <View importantForAccessibility="no" style={styles.brandBadge}>
+                      <MapPin color={tokens.color.ink} size={16} strokeWidth={2} />
+                    </View>
+                    <Text style={styles.brandLabel}>Tour Guide</Text>
+                  </View>
+
+                  <FrostedSurface intensity="pill" style={styles.locationPill}>
+                    <MapPin color={tokens.color.white} size={14} strokeWidth={2} />
+                    <Text style={styles.locationText}>Hồ Xuân Hương · Đà Lạt</Text>
+                  </FrostedSurface>
+                </View>
+
+                <View style={styles.glassHeroWrap}>
+                  <Pressable
+                    accessibilityLabel="Quay lại đăng nhập"
+                    accessibilityRole="button"
+                    disabled={loading}
+                    hitSlop={8}
+                    onPress={() => navigation.goBack()}
+                    style={styles.glassBackWrap}
+                  >
+                    <FrostedSurface intensity="pill" style={styles.glassBackBtn}>
+                      <ChevronLeft color={tokens.color.white} size={22} strokeWidth={2} />
+                    </FrostedSurface>
+                  </Pressable>
+                  <Text style={styles.glassHeroTitle}>
+                    Quên{"\n"}
+                    <Text style={styles.glassHeroTitleBold}>mật khẩu?</Text>
+                  </Text>
+                </View>
+
+                <FrostedSurface intensity="card" style={styles.glassCard}>
+                  <View importantForAccessibility="no" style={styles.cardIcon}>
+                    <LockKeyhole color={tokens.color.ink} size={20} strokeWidth={2} />
+                  </View>
+                  <Text accessibilityRole="header" style={styles.glassCardTitle}>
+                    {title}
+                  </Text>
+                  <Text style={styles.glassCardSubtitle}>{description}</Text>
+
+                  <TextField
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    autoCorrect={false}
+                    editable={!loading}
+                    hideLabel
+                    keyboardType="email-address"
+                    label="Email"
+                    leadingIcon={
+                      <Mail
+                        color={email ? tokens.color.ink : tokens.color.faint}
+                        size={18}
+                        strokeWidth={1.9}
+                      />
+                    }
+                    onChangeText={setEmail}
+                    placeholder="ban@email.com"
+                    surface="glass"
+                    value={email}
+                  />
+
+                  {error ? (
+                    <View accessibilityRole="alert" style={styles.errorBanner}>
+                      <Text style={styles.errorBannerText}>{error}</Text>
+                    </View>
+                  ) : null}
+
+                  <AppButton
+                    disabled={loading}
+                    label={action}
+                    loading={loading}
+                    onPress={() => void submit()}
+                    style={styles.glassSubmit}
+                    variant="lime"
+                  />
+
+                  <View style={styles.infoNoteRow}>
+                    <Info color="rgba(255,255,255,0.9)" size={16} strokeWidth={1.9} />
+                    <Text style={styles.infoNoteText}>
+                      Nếu email đã được đăng ký, bạn sẽ nhận được mã gồm 6 chữ số. Kiểm tra cả thư rác.
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={loading}
+                    hitSlop={8}
+                    onPress={() => navigation.goBack()}
+                    style={styles.backLoginWrap}
+                  >
+                    <Text style={styles.backLoginLink}>Quay lại đăng nhập</Text>
+                  </Pressable>
+                </FrostedSurface>
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
-    <AppScreen style={styles.content}>
-      <View style={styles.registerNav}>
-        <Pressable accessibilityLabel="Quay lại đăng nhập" accessibilityRole="button" hitSlop={8} disabled={loading} onPress={() => navigation.goBack()}>
-          <ChevronLeft color={tokens.color.mutedDark} size={25} />
-        </Pressable>
-        <Text style={styles.registerNavTitle}>Khôi phục tài khoản</Text>
-        <View style={styles.navSpacer} />
-      </View>
-      <View style={styles.form}>
-        <View style={styles.registerIcon}><Icon color={tokens.color.primary} size={25} /></View>
-        <View style={styles.heading}>
-          <Text style={styles.forgotText}>Bước {step + 1}/3</Text>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{description}</Text>
+    <AppScreen style={styles.ivoryScreen}>
+      <StatusBar style="dark" />
+      <View style={styles.stepsHeader}>
+        <BackButton label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
+        <View style={styles.progressWrap}>
+          <StepProgressBar currentStep={step + 1} totalSteps={3} />
         </View>
-        {step === 0 ? <TextField autoCapitalize="none" autoComplete="email" autoCorrect={false} editable={!loading} keyboardType="email-address" label="Email" leadingIcon={<Mail color={tokens.color.mutedStrong} size={21} />} onChangeText={setEmail} placeholder="ban@example.com" value={email} /> : null}
-        {step === 1 ? <>
-          <Text style={styles.forgotText}>{email}</Text>
-          <TextField autoComplete="one-time-code" editable={!loading} keyboardType="number-pad" label="Mã xác minh" maxLength={6} onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, ""))} placeholder="000000" value={otp} />
-        </> : null}
-        {step === 2 ? <>
-          <TextField autoCapitalize="none" autoComplete="new-password" editable={!loading} label="Mật khẩu mới" maxLength={256} onChangeText={setPassword} placeholder="Ít nhất 8 ký tự" secureTextEntry value={password} />
-          <TextField autoCapitalize="none" autoComplete="new-password" editable={!loading} label="Xác nhận mật khẩu" maxLength={256} onChangeText={setConfirmation} placeholder="Nhập lại mật khẩu mới" secureTextEntry value={confirmation} />
-        </> : null}
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <AppButton disabled={loading} label={action} loading={loading} onPress={() => void submit()} />
-        {step === 1 ? <AppButton disabled={loading || seconds > 0} label={seconds > 0 ? `Gửi lại mã sau ${seconds}s` : "Gửi lại mã"} onPress={() => void sendCode()} variant="soft" /> : null}
-        {step !== 0 ? <AppButton disabled={loading} label={step === 1 ? "Thay đổi email" : "Yêu cầu mã mới"} onPress={restart} variant="soft" /> : null}
+        <MonoLabel color={tokens.color.ink}>{`${step + 1} / 3`}</MonoLabel>
       </View>
+
+      <Text style={styles.ivoryEmailLine}>
+        {step === 1 ? `Mã đã gửi tới ${email}` : description}
+      </Text>
+      <Text accessibilityRole="header" style={styles.ivoryTitle}>
+        {title}
+      </Text>
+
+      {step === 1 ? (
+        <View style={styles.formSection}>
+          <View style={styles.otpContainer}>
+            <View pointerEvents="none" style={styles.otpRow}>
+              {OTP_SLOTS.map((index) => {
+                const digit = otp[index] ?? "";
+                const active = index === Math.min(otp.length, 5);
+                return (
+                  <View key={index} style={[styles.otpCell, active && styles.otpCellActive]}>
+                    <Text style={styles.otpDigit}>{digit}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            <TextInput
+              accessibilityLabel="Mã xác minh"
+              autoComplete="one-time-code"
+              caretHidden
+              editable={!loading}
+              keyboardType="number-pad"
+              maxLength={6}
+              onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, ""))}
+              style={styles.otpHiddenInput}
+              value={otp}
+            />
+          </View>
+
+          <Text style={styles.resendNote}>{description}</Text>
+
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.ivoryError}>
+              {error}
+            </Text>
+          ) : null}
+
+          <AppButton disabled={loading} label={action} loading={loading} onPress={() => void submit()} variant="primary" />
+          <AppButton
+            disabled={loading || seconds > 0}
+            label={seconds > 0 ? `Gửi lại mã sau ${seconds}s` : "Gửi lại mã"}
+            onPress={() => void sendCode()}
+            variant="outline"
+          />
+          <AppButton disabled={loading} label="Thay đổi email" onPress={restart} variant="soft" />
+        </View>
+      ) : (
+        <View style={styles.formSection}>
+          <TextField
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            label="Mật khẩu mới"
+            leadingIcon={<LockKeyhole color={tokens.color.faint} size={18} strokeWidth={1.9} />}
+            maxLength={256}
+            onChangeText={setPassword}
+            placeholder="Ít nhất 8 ký tự"
+            secureTextEntry
+            value={password}
+          />
+          <TextField
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            label="Xác nhận mật khẩu"
+            leadingIcon={<LockKeyhole color={tokens.color.faint} size={18} strokeWidth={1.9} />}
+            maxLength={256}
+            onChangeText={setConfirmation}
+            placeholder="Nhập lại mật khẩu mới"
+            secureTextEntry
+            value={confirmation}
+          />
+
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.ivoryError}>
+              {error}
+            </Text>
+          ) : null}
+
+          <AppButton disabled={loading} label={action} loading={loading} onPress={() => void submit()} variant="primary" />
+          <AppButton disabled={loading} label="Yêu cầu mã mới" onPress={restart} variant="soft" />
+        </View>
+      )}
     </AppScreen>
   );
 }

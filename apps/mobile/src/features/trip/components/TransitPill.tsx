@@ -118,27 +118,24 @@ const styles = StyleSheet.create({
     marginVertical: 4
   },
   verticalLine: {
-    width: 2,
-    height: 10,
-    backgroundColor: tokens.color.borderStrong
+    width: 1.5,
+    height: 8,
+    backgroundColor: tokens.color.timelineDash
   },
   pillContainer: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
     gap: 6,
     maxWidth: "92%"
   },
   pillVerified: {
-    backgroundColor: tokens.color.primarySoft,
-    borderColor: tokens.color.border
+    backgroundColor: tokens.color.sunk
   },
   pillUnverified: {
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft
+    backgroundColor: tokens.color.claySoft
   },
   leftGroup: {
     flexDirection: "row",
@@ -146,13 +143,13 @@ const styles = StyleSheet.create({
     gap: 4
   },
   durationText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.textDark
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 11,
+    color: tokens.color.ink
   },
   dot: {
-    fontSize: 12,
-    color: tokens.color.mutedStrong
+    fontSize: 11,
+    color: tokens.color.faint
   },
   verifiedGroup: {
     flexDirection: "row",
@@ -161,11 +158,12 @@ const styles = StyleSheet.create({
     gap: 4
   },
   distanceText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: tokens.color.textTertiary
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 11,
+    color: tokens.color.muted
   },
   sourceText: {
+    fontFamily: tokens.font.monoMedium,
     fontSize: 10,
     color: tokens.color.muted
   },
@@ -175,11 +173,11 @@ const styles = StyleSheet.create({
     gap: 4
   },
   unverifiedText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 11,
-    fontWeight: "600",
-    color: tokens.color.warningText
+    color: tokens.color.clayDark
   },
   textWarning: {
-    color: tokens.color.warningText
+    color: tokens.color.clayDark
   }
 });

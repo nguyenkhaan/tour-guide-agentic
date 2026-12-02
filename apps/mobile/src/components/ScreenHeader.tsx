@@ -18,8 +18,8 @@ export function ScreenHeader({ title, subtitle, onBack, backLabel = "Quay lại"
   return (
     <View style={styles.row}>
       {onBack ? (
-        <Pressable accessibilityLabel={backLabel} accessibilityRole="button" hitSlop={12} onPress={onBack} style={styles.back}>
-          <ArrowLeft color={tokens.color.text} size={22} />
+        <Pressable accessibilityLabel={backLabel} accessibilityRole="button" hitSlop={8} onPress={onBack} style={styles.back}>
+          <ArrowLeft color={tokens.color.ink} size={20} strokeWidth={1.9} />
         </Pressable>
       ) : null}
       <View style={styles.copy}>

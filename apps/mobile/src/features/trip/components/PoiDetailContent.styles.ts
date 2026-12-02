@@ -3,23 +3,74 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  container: { gap: tokens.spacing.lg },
-  hero: { gap: tokens.spacing.sm },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  chip: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, flexDirection: "row", flexShrink: 1, gap: tokens.spacing.xs, maxWidth: "100%", minHeight: 28, paddingHorizontal: tokens.spacing.sm },
-  chipText: { color: tokens.color.primary, flexShrink: 1, fontSize: 12, fontWeight: "800" },
-  title: { color: tokens.color.text, fontSize: 24, fontWeight: "800", lineHeight: 30 },
-  caption: { color: tokens.color.muted, fontSize: 13, lineHeight: 18 },
-  facts: { backgroundColor: tokens.color.surfaceCool, borderRadius: tokens.radius.lg, gap: tokens.spacing.md, padding: tokens.spacing.md },
-  factRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
+  container: { gap: 18 },
+  hero: { gap: 10 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    alignItems: "center",
+    backgroundColor: tokens.color.greenSoft,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    flexShrink: 1,
+    gap: 6,
+    maxWidth: "100%",
+    minHeight: 30,
+    paddingHorizontal: 12
+  },
+  chipText: {
+    color: tokens.color.greenDark,
+    flexShrink: 1,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12
+  },
+  title: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: 24,
+    letterSpacing: -0.4,
+    lineHeight: 30
+  },
+  caption: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: 13,
+    lineHeight: 19
+  },
+  facts: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    gap: 14,
+    padding: 18,
+    ...tokens.shadow.card
+  },
+  factRow: { alignItems: "center", flexDirection: "row", gap: 12 },
   factCopy: { flex: 1, gap: 2, minWidth: 0 },
-  factLabel: { color: tokens.color.muted, fontSize: 12, fontWeight: "700" },
-  factValue: { color: tokens.color.text, fontSize: 14, fontWeight: "700", lineHeight: 20 },
-  factUnverified: { color: tokens.color.warningText, fontWeight: "600" },
-  section: { gap: tokens.spacing.sm },
-  body: { color: tokens.color.textSecondary, fontSize: 14, lineHeight: 22 },
-  more: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: tokens.spacing.xs, minHeight: 32 },
-  moreText: { color: tokens.color.primary, fontSize: 13, fontWeight: "800" },
-  galleryRow: { gap: tokens.spacing.sm, paddingRight: tokens.spacing.md },
-  galleryItem: { width: 160 }
+  factLabel: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    textTransform: "uppercase"
+  },
+  factValue: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.semibold,
+    fontSize: 14.5,
+    lineHeight: 20
+  },
+  factUnverified: {
+    color: tokens.color.clayDark,
+    fontFamily: tokens.font.semibold
+  },
+  section: { gap: 8 },
+  body: {
+    color: tokens.color.ink2,
+    fontFamily: tokens.font.regular,
+    fontSize: 15,
+    lineHeight: 23
+  },
+  more: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 6, minHeight: 34 },
+  moreText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13 },
+  galleryRow: { gap: 10, paddingRight: 16 },
+  galleryItem: { borderRadius: tokens.radius.xl, overflow: "hidden", width: 160 }
 });
