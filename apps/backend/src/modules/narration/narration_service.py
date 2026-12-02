@@ -73,6 +73,41 @@ NARRATION_RUNS: dict[UUID, NarrationRun] = {}
 PlanProgressSink = Callable[[PlanProgressDTO], Awaitable[None]]
 _PLAN_APPROVAL_INTERRUPTED = "plan_approval_interrupted"
 
+_BUDGET_INCLUDE_LABELS: dict[str, tuple[str, str]] = {
+    "stay": ("Lưu trú", "Lodging"),
+    "food": ("Ăn uống", "Food"),
+    "tickets": ("Vé tham quan", "Tickets"),
+    "transport": ("Di chuyển", "Transport"),
+}
+_PACE_LABELS: dict[str, tuple[str, str]] = {
+    "relaxed": ("Thong thả", "Relaxed"),
+    "moderate": ("Cân bằng", "Moderate"),
+    "packed": ("Nhanh · Check-in", "Packed"),
+}
+_TRANSPORT_LABELS: dict[str, tuple[str, str]] = {
+    "motorbike": ("Xe máy", "Motorbike"),
+    "car": ("Xe ô tô / Taxi", "Car / Taxi"),
+    "bus": ("Xe khách", "Bus"),
+    "walking": ("Đi bộ", "Walking"),
+}
+_INTEREST_LABELS: dict[str, tuple[str, str]] = {
+    "history": ("Văn hóa - Lịch sử", "History & Culture"),
+    "food": ("Ẩm thực", "Food"),
+    "nature": ("Thiên nhiên", "Nature"),
+    "craft": ("Thủ công", "Crafts"),
+    "nightlife": ("Về đêm", "Nightlife"),
+    "beach": ("Biển", "Beach"),
+    "photography": ("Nhiếp ảnh", "Photography"),
+    "cafe": ("Cà phê", "Cafe"),
+    "wellness": ("Nghỉ dưỡng", "Wellness"),
+    "family": ("Gia đình", "Family"),
+}
+_LODGING_LABELS: dict[str, tuple[str, str]] = {
+    "auto": ("Tự động chọn", "Choose automatically"),
+    "none": ("Không cần lưu trú", "No lodging"),
+    "selected": ("Đã chọn chỗ ở", "Selected lodging"),
+}
+
 
 def _general_chat(body: NarrationRequest) -> bool:
     return bool(
@@ -89,6 +124,11 @@ def _public_question(body: NarrationRequest) -> tuple[PreparedMemoryInput, str |
     return prepared, public_query(prepared.safe_text)
 
 
+def _localize_token(token: str, table: dict[str, tuple[str, str]], english: bool) -> str:
+    labels = table.get(token)
+    return labels[int(english)] if labels else token
+
+
 def _proposal_summary(
     proposal: PlanProposalDTO, language: Literal["vi", "en"], destinations: DestinationRegistry
 ) -> str:
@@ -99,11 +139,10 @@ def _proposal_summary(
             row["poi_id"]: row["name_en" if english else "name_vi"]
             for row in destinations.list_pois(plan.destination_id)
         }
-        lodging = {
-            "auto": "Choose automatically" if english else "Tự động chọn",
-            "none": "No lodging" if english else "Không cần lưu trú",
-            "selected": poi_names.get(plan.accommodation_poi_id),
-        }.get(plan.lodging_mode or "none")
+        lodging_mode = plan.lodging_mode if plan.lodging_mode is not None else "none"
+        lodging = _localize_token(lodging_mode, _LODGING_LABELS, english)
+        if lodging_mode == "selected":
+            lodging = poi_names.get(plan.accommodation_poi_id) or lodging
         lines = [
             f"{plan.plan_index}. {plan.title or plan.destination_name}"
             + (f" ({plan.destination_name})" if plan.title else ""),
@@ -123,10 +162,29 @@ def _proposal_summary(
                 ("Heights" if english else "Chiều cao"),
                 ", ".join(f"{height} cm" for height in plan.child_heights_cm if height is not None),
             ),
-            (("Budget includes" if english else "Ngân sách gồm"), ", ".join(plan.budget_includes)),
-            (("Pace" if english else "Nhịp độ"), plan.pace),
-            (("Transport" if english else "Di chuyển"), plan.transport),
-            (("Interests" if english else "Sở thích"), ", ".join(plan.interests)),
+            (
+                ("Budget includes" if english else "Ngân sách gồm"),
+                ", ".join(
+                    _localize_token(token, _BUDGET_INCLUDE_LABELS, english)
+                    for token in plan.budget_includes
+                ),
+            ),
+            (
+                ("Pace" if english else "Nhịp độ"),
+                _localize_token(plan.pace, _PACE_LABELS, english) if plan.pace else None,
+            ),
+            (
+                ("Transport" if english else "Di chuyển"),
+                _localize_token(plan.transport, _TRANSPORT_LABELS, english)
+                if plan.transport
+                else None,
+            ),
+            (
+                ("Interests" if english else "Sở thích"),
+                ", ".join(
+                    _localize_token(token, _INTEREST_LABELS, english) for token in plan.interests
+                ),
+            ),
             (
                 ("Requested places" if english else "Điểm muốn ghé"),
                 ", ".join(
