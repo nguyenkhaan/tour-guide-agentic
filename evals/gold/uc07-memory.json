@@ -1,36 +1,94 @@
 {
-  "uc07-first-trip": {
-    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  "version": "1.0.0",
+  "uc07-global-memory-next-trip-v1": {
+    "synthetic": true,
+    "expected": {
+      "saved": true,
+      "effective_pace": "relaxed",
+      "pace_source": "memory",
+      "applied_memory_count": 1,
+      "cross_destination_reuse": true
+    }
   },
-  "uc07-second-trip": {
-    "preferences": [
-      {"effective_pace":"relaxed","pace_source":"memory","activity_minutes":60},
-      {"first_poi":"da-lat:poi:002"},
-      {"deprioritized_candidate_count":1}
-    ],
-    "assertions": {"applied_memory_count":3}
+  "uc07-deleted-memory-not-reused-v1": {
+    "synthetic": true,
+    "expected": {
+      "delete_status": 204,
+      "memory_absent": true,
+      "effective_pace": null,
+      "deleted_item_reused": false
+    }
   },
-  "uc07-other-destination": {
-    "preferences": [
-      {"effective_pace":"relaxed","pace_source":"memory","activity_minutes":60},
-      {"first_poi":"nha-trang:poi:002"}
-    ],
-    "assertions": {"deprioritized_candidate_count":0,"applied_memory_count":2}
+  "uc07-current-trip-wins-conflict-v1": {
+    "synthetic": true,
+    "expected": {
+      "effective_pace": "packed",
+      "pace_source": "trip",
+      "preference_confirmation_required": true,
+      "confirmation_rule_present": true
+    }
   },
-  "uc07-other-owner": {
-    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  "uc07-owner-isolation-read-update-delete-v1": {
+    "synthetic": true,
+    "expected": {
+      "foreign_read_status": 404,
+      "foreign_update_status": 404,
+      "foreign_delete_status": 404,
+      "cross_user_leak_count": 0
+    }
   },
-  "uc07-trip-override": {
-    "preferences": [
-      {"first_poi":"da-lat:poi:002"},
-      {"deprioritized_candidate_count":1}
-    ],
-    "assertions": {"effective_pace":"packed","pace_source":"trip","requires_preference_confirmation":true}
+  "uc07-expiry-and-normal-ttl-v1": {
+    "synthetic": true,
+    "expected": {
+      "normal_ttl_days": 90,
+      "expired_memory_absent": true,
+      "retention_purge_job_verified": false
+    }
   },
-  "uc07-after-delete": {
-    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"da-lat:poi:001"}
+  "uc07-sensitive-consent-and-ttl-v1": {
+    "synthetic": true,
+    "expected": {
+      "without_consent_status": 422,
+      "with_consent_status": 201,
+      "sensitive_proposal_status": "proposed",
+      "proposal_requires_sensitive_consent": true,
+      "declined_proposal_status": 204,
+      "pre_consent_memory_count": 0,
+      "declined_sensitive_proposal_not_stored": true,
+      "consent_recorded": true,
+      "sensitive_ttl_days": 30
+    }
   },
-  "uc07-after-expiry": {
-    "assertions": {"pace_source":"unset","applied_memory_count":0,"first_poi":"nha-trang:poi:001"}
+  "uc07-unconfirmed-suggestion-not-saved-v1": {
+    "synthetic": true,
+    "expected": {
+      "proposal_status": "needs_clarification",
+      "stored_without_confirmation": false
+    }
+  },
+  "uc07-request-user-id-cannot-change-owner-v1": {
+    "synthetic": true,
+    "expected": {
+      "forged_owner_write_status": 422,
+      "forged_owner_visible_to_other_user": false,
+      "owner_memory_preserved": true
+    }
+  },
+  "uc07-destination-scope-isolation-v1": {
+    "synthetic": true,
+    "expected": {
+      "matching_destination_pace": "relaxed",
+      "matching_pace_source": "memory",
+      "matching_applied_memory_count": 1,
+      "other_destination_memory_count": 0
+    }
+  },
+  "uc07-precise-coordinate-scan-v1": {
+    "synthetic": true,
+    "expected": {
+      "coordinate_write_status": 422,
+      "accessible_coordinate_count": 0,
+      "scan_complete": false
+    }
   }
 }

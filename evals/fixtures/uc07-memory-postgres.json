@@ -1,0 +1,9 @@
+[
+  {"case_id":"uc07-first-trip","destination_id":"da-lat","stage":"baseline","synthetic":true},
+  {"case_id":"uc07-second-trip","destination_id":"da-lat","stage":"saved","synthetic":true},
+  {"case_id":"uc07-other-destination","destination_id":"nha-trang","stage":"saved","synthetic":true},
+  {"case_id":"uc07-other-owner","destination_id":"da-lat","stage":"other_owner","synthetic":true},
+  {"case_id":"uc07-trip-override","destination_id":"da-lat","stage":"saved","pace":"packed","synthetic":true},
+  {"case_id":"uc07-after-delete","destination_id":"da-lat","stage":"deleted","synthetic":true},
+  {"case_id":"uc07-after-expiry","destination_id":"nha-trang","stage":"expired","synthetic":true}
+]

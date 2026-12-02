@@ -641,7 +641,7 @@ def _run_suites(args: argparse.Namespace) -> int:
     if args.list:
         for spec in specs:
             print(
-                f"{spec.suite_id:<22}{spec.uc:<10}{spec.status:<9}modes={','.join(spec.modes):<14}"
+                f"{spec.suite_id:<30}{spec.uc:<10}{spec.status:<9}modes={','.join(spec.modes):<14}"
                 f"fixture={spec.fixture.relative_to(REPOSITORY_ROOT)}"
             )
         return 0

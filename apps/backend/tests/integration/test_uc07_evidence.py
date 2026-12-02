@@ -39,6 +39,7 @@ from tests.test_planner_graph import _Travel, _Weather
 from tests.test_planner_memory_context import DAY, _poi, _profile, _validation
 
 EVALS = Path(__file__).resolve().parents[4] / "evals"
+POSTGRES_EVIDENCE_FILE = "uc07-memory-postgres.json"
 PLANNING_MODULE = "src.modules.trip.trip_planning_service"
 COORDINATE_KEYS = {"lat", "latitude", "lon", "lng", "longitude", "coordinates"}
 COORDINATES = re.compile(
@@ -142,7 +143,9 @@ class UC07EvidenceTests(IsolatedSupabaseIntegrationTestCase):
         await self.create_test_users(owner, other)
         headers = {"Authorization": f"Bearer {self.create_test_jwt(owner)}"}
         other_headers = {"Authorization": f"Bearer {self.create_test_jwt(other)}"}
-        fixtures = json.loads((EVALS / "fixtures/uc07-memory.json").read_text(encoding="utf-8"))
+        fixtures = json.loads(
+            (EVALS / "fixtures" / POSTGRES_EVIDENCE_FILE).read_text(encoding="utf-8")
+        )
         results: dict[str, dict[str, Any]] = {}
         memory_payloads = select(MemoryItemModel.value, MemoryItemModel.source)
         scanned_memories: list[tuple[object, object]] = []
@@ -274,7 +277,7 @@ class UC07EvidenceTests(IsolatedSupabaseIntegrationTestCase):
             )
             self.assertEqual(location.status_code, 422)
 
-        gold = json.loads((EVALS / "gold/uc07-memory.json").read_text(encoding="utf-8"))
+        gold = json.loads((EVALS / "gold" / POSTGRES_EVIDENCE_FILE).read_text(encoding="utf-8"))
         self.assertEqual(set(results), set(gold))
         correct: Counter[str] = Counter()
         eligible: Counter[str] = Counter()

@@ -24,6 +24,8 @@ Mỗi fixture có `destination_id`. Bộ eval gồm case chung, case của Đà 
 | Schema hợp lệ UC-01 | Output hợp schema / mọi output cuối | 100% |
 | Trích ràng buộc cứng | Case có toàn bộ ngày, người, ngân sách đúng / case có gold tương ứng | ≥90% |
 | Phát hiện mâu thuẫn | Case mâu thuẫn được route ask_user / mọi case mâu thuẫn | 100% |
+| Trace UC-01 đầy đủ | Case có event theo nhánh và correlation run/user/destination hợp lệ / mọi case | 100%; thiếu evidence làm suite fail |
+| Lỗi thực thi UC-01 | Số case không có output vì lỗi runtime/provider | 0 |
 | Lịch trình qua validator | Case không còn violation bắt buộc / case UC-02 hợp lệ sau ≤4 vòng | ≥85% |
 | Số liệu bịa | Giá/giờ được khẳng định nhưng không khớp tool hoặc không có nguồn | 0 |
 | Recall@5 RAG | Câu có đáp án mà ít nhất một gold section nằm trong top 5 / mọi câu có đáp án | ≥0,8 |
@@ -40,6 +42,8 @@ Mỗi fixture có `destination_id`. Bộ eval gồm case chung, case của Đà 
 | Approval coverage | Mock confirm/cancel có approval hợp lệ / mọi confirm/cancel thành công | 100% |
 
 Metric latency, số token và chi phí ước tính báo trung bình và phân vị nếu đủ mẫu; gắn model/version, cấu hình, số lần chạy và thời gian. Đo itinerary ba ngày riêng. Khi không có case phù hợp, ghi `N/A`, không ghi 100% với mẫu số 0.
+
+Với UC-01, lỗi không có output được loại khỏi mẫu số schema nhưng vẫn là route miss và làm tăng `execution_error_count`; case chỉ đạt khi trace phù hợp route/error branch. Báo cả count/rate gộp và theo từng điểm đến, trong đó cổng dùng rate thấp nhất ở nhóm có mẫu. Constraint tự do dùng các cụm tương đương đầy đủ đã duyệt trong gold; không chấm bằng substring.
 
 ## Case tấn công tối thiểu
 
