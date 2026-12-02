@@ -206,6 +206,11 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             proposal = suggestion["proposals"][0]
             self.assertEqual(set(proposal["available_actions"]), {"save", "trip_only", "discard"})
             proposal_path = f"/api/memory/proposals/{proposal['proposal_id']}"
+            retrieved = client.get(proposal_path, headers=headers)
+            self.assertEqual(retrieved.status_code, 200, retrieved.text)
+            self.assertEqual(retrieved.json(), proposal)
+            self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
+            self.assertEqual(client.get(proposal_path).status_code, 401)
             self.assertEqual(client.get(proposal_path, headers=foreign).status_code, 404)
             self.assertEqual(client.delete(proposal_path, headers=headers).status_code, 204)
 

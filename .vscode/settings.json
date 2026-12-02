@@ -19,5 +19,6 @@
   ],
   "terminal.integrated.env.windows": {
     "PYTHONPATH": "${workspaceFolder}/apps/backend"
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

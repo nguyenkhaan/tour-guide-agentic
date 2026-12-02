@@ -1,5 +1,31 @@
 ﻿# Issue #70 checklist
 
+## Follow-up release gate — 2026-12-01
+
+- [x] Add five omitted unit modules; CI inventory now covers 93/93 modules.
+- [x] Add Memory Proposal owner GET happy-path and no-write assertions in unit and PostgreSQL integration tests; 26 unit tests pass.
+- [x] Add destinations, POIs, weather and route-paths integration tests; two controlled-provider tests pass.
+- [ ] Verify Memory Proposal and POI catalog against isolated PostgreSQL; connection setup denied and escalated retry unavailable due to automatic review usage limit.
+- [x] Replay offline CI with the workspace UV cache and Bun 1.3.14; exit 0, 1,068 backend unit tests and 511 Jest tests in 63 suites pass; Ruff, mypy, mobile types/lint/contract pass.
+- [ ] Rerun full CI successfully; initial attempt exited 2 at the UV cache lock after secret scan passed. Database integration remains blocked.
+- [ ] Commit and push the accepted release candidate, update final evidence, create PR and close Issue #70 after acceptance.
+
+The earlier passing snapshot below is historical. The current decision is `PENDING_REVERIFICATION` in `docs/reports/PS3.2.3-release-evidence.json`.
+
+## Prior execution — 2026-12-01
+
+- [x] DEC-01 duplicate import, LF/CRLF-aware checker and Bun 1.3.14; Ruff format/lint PASS (400 files), mypy PASS (263 source files), generated contract matches HEAD.
+- [x] DEC-02 shared 0011 present; 20/20 tables, columns/types/nullability/default review, owner/destination keys, Data API privileges and exact approved retention/cron verified read-only.
+- [x] DEC-03 strict backend integration 132/132 PASS, including live planner, live storage and disposable migration lifecycle; offline 1,039 PASS.
+- [x] DEC-04 all 97 API operations have executed passing HTTP evidence; 93 occur in backend integration. Real companion/Guide/suggestions/replan/cancel/refresh-hold/media evidence, role matrix and exact persisted audit mapped.
+- [x] DEC-05 full controlled Playwright 38/38 and separate live narration 2/2 PASS; Jest 511/63 suites and Bun integration 7/7 PASS; seven dependency faults covered.
+- [x] Checkpoint: read-only diff/caller review complete; no actionable introduced regression found. Privacy, source hash and evidence consistency checks passed.
+- [ ] DEC-06 accepted candidate commit and final evidence/checklist identity ? deferred by the user. The unchanged --all command passed; PS3.2.3 remains 12/13 checked because the user explicitly chose to retain the working tree without committing.
+
+Final evidence: `docs/reports/PS3.2.3-release-candidate.md`, `PS3.2.3-release-evidence.json`, API runtime/inventory, fault/permission/audit ledger and dated shared metadata/live traces. Full gate log: `tasks/issue70-ci-accepted-candidate-2026-12-01.log` (exit 0, 132 integration in 931.010s); live narration 55.5s. The frozen 904-file source fingerprint is recorded in evidence. Failed/superseded attempts remain documented and are not counted as final passes. No provider/model/threshold/public schema/retention change was made. Unrelated workspace edits remain excluded from the candidate.
+
+## Historical execution
+
 - [x] RC-01 fetch and compare dev (0 ahead/0 behind, 6db8f7f)
 - [x] RC-01 working-tree baseline: backend 1,060/1,060 with no skips, Jest 463/463, generated parity/types/lint/secret scan pass. Clean candidate/full integration gate remains RC-16.
 - [x] RC-02a auth session isolation (54 mobile tests, typecheck/lint pass; backend auth integration 3/3)
@@ -37,7 +63,7 @@
 - [x] RC-16 strict offline backend baseline: 1,060/1,060 across 91 modules in 515.929s, zero failure/error/skip/expected failure; first failed broad run and its fixture fixes documented
 - [ ] RC-16 clean candidate full run, complete per-operation fault/role ledger, mandatory quality/eval matrix and device build
 
-Fresh execution details and blockers: `docs/reports/PS3.2.3-release-candidate.md`. Historical checked parent items remain historical evidence unless the report records a fresh run. Full CI is not certified: local Bun 1.3.14 and live storage now work; generated artifacts differ from HEAD; shared 0011, media TTL, complete API ledger and final release evidence remain unresolved.
+Historical execution notes only: the current release report above supersedes earlier blockers and counts. Aggregate quality metrics and native-device/build evidence belong to PS3.2.4/PS3.2.5.
 
 
 - [ ] RC-14a.1 compare baseline constraints/indexes/RLS/effective Data API privileges against disposable migration replay.

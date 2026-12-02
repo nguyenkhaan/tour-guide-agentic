@@ -1,4 +1,27 @@
+## Final gate snapshot ? 2026-12-01
+
+The unchanged --all gate passed on the frozen 904-file source: 1,039 offline, 132 backend integration, 511 Jest, 7 Bun integration and 38 controlled Playwright. Separate live narration passed 2/2. All approved evidence gaps are filled; accepted commit identity is deferred by the user?s explicit request to keep the working tree uncommitted. See `docs/reports/PS3.2.3-release-candidate.md` and the exact 13-item phase checklist.
+
 ﻿# PS3.2.3 — Release candidate #70
+
+## Execution refresh — 2026-12-01
+
+User authorized implementation of issue #70, prioritizing existing bugs; ask before adding missing scope. Preserve pre-existing edits. Baseline HEAD: `ef7d195`.
+
+| Task | Dependencies / scope | Acceptance and verification |
+| --- | --- | --- |
+| DEC-01 tooling (S) | None; models export, contract checker, attributes | Duplicate import removed; LF/CRLF normalize without hiding content drift; Ruff and contract checks pass with existing Bun 1.3.14. |
+| DEC-02 shared schema (S) | None; existing 0011 pair and schema evidence | Read-only verify public ledger/table/column/privileges; isolated lifecycle passes. If missing, prepare concrete rollout review and ask for D-28 approval before writes. |
+| DEC-03 integration defects (M per defect) | DEC-01; affected service and regression tests | Strict full DB suite runs serially; reproduce failures before fixes; preserve ownership, rollback and no-skip gates. |
+| Checkpoint 1 | DEC-01–03 | Fresh Ruff/types/integration evidence; infrastructure failures recorded separately. |
+| DEC-04 API/permission/audit (M) | DEC-03; existing tests and operation ledger | Link current operations to executed tests; add only confirmed missing assertions within approved scope; distinguish static links from runtime calls. |
+| DEC-05 provider/browser (M per defect) | DEC-03; existing host and E2E specs | Complete controlled mobile/tablet Playwright; seven dependency faults, safe UI, retry/resume without duplicate effects. |
+| Checkpoint 2 | DEC-04–05 | Read-only review-agent pass over complete diff and affected callers; repair confirmed regressions. |
+| DEC-06 release evidence (M) | All; report/JSON and phase checklist | Unmodified `./scripts/run-ci.sh --all` passes using Bun 1.3.14; tested HEAD plus file hashes recorded; tick only evidenced criteria. Working-tree run is not clean-commit acceptance. |
+
+Risks: DB/browser suites share isolated truncating setup and must run sequentially. D-28 requires team review for shared rollout. Do not commit existing edits without authorization. No new provider/schema/retention/dependency/product scope is authorized.
+
+## Historical baseline
 
 Baseline 2026-11-28: dev = origin/dev 6db8f7f; working tree includes pre-existing auth, mobile and generated changes. Preserve them. Prior targeted audit: 119 backend tests passed, 74 OpenAPI paths and matching generated hashes; release E2E not established.
 

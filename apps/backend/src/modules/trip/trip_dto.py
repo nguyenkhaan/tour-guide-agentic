@@ -1,15 +1,137 @@
 import math
 from datetime import date, datetime, time
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from src.agentic.trace.events import TraceErrorCode, TraceEventType, TraceStatus
+from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.models.trace_events import TraceEventModel
 from src.shared.destination_dto import DestinationId
 from src.shared.itinerary_dto import ItineraryDTO, PlannerMemoryContext, SlotRole, ValidationResult
 from src.shared.trip_profile_dto import LodgingMode, TripProfile, validate_non_blank
+
+TraceLabel = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[\w./:-]+$")]
+
+
+class TraceSummaryEvent(BaseModel):
+    """Explicit public projection; never expose the persisted payload dictionary."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    event_id: UUID
+    parent_event_id: UUID | None = None
+    run_id: str
+    trip_id: UUID | None
+    timestamp: datetime
+    node: TraceLabel
+    event_type: TraceEventType
+    status: Literal["success", "error", "unavailable", "unknown"] = "unknown"
+    duration_ms: float | None = Field(default=None, ge=0)
+    code: TraceErrorCode | None = None
+    tool_name: TraceLabel | None = None
+    skill_name: TraceLabel | None = None
+    skill_version: TraceLabel | None = None
+    decision: TraceLabel | None = None
+    rule: TraceLabel | None = None
+    action: Literal["confirm", "cancel", "confirmed", "cancelled"] | None = None
+    round: int | None = Field(default=None, ge=0, le=4, strict=True)
+    attempt: int | None = Field(default=None, ge=1, le=2, strict=True)
+    retry_count: int | None = Field(default=None, ge=0, le=1, strict=True)
+    cache_at: datetime | None = None
+    fallback_used: bool | None = Field(default=None, strict=True)
+    data_status: (
+        Literal[
+            "available",
+            "unavailable",
+            "verified",
+            "unverified",
+            "anomalous",
+            "cached",
+            "fresh",
+            "unknown",
+            "summary_stored",
+            "summary_from_checkpoint",
+        ]
+        | None
+    ) = None
+    provider: TraceLabel | None = None
+    model: TraceLabel | None = None
+    resolved_model: TraceLabel | None = None
+    input_tokens: int | None = Field(default=None, ge=0, strict=True)
+    cached_input_tokens: int | None = Field(default=None, ge=0, strict=True)
+    output_tokens: int | None = Field(default=None, ge=0, strict=True)
+    token_source: Literal["provider", "estimated", "unavailable"] | None = None
+    api_cost_usd: float | None = Field(default=None, ge=0)
+    cost_status: Literal["provider", "estimated", "unavailable"] | None = None
+    billing_tier: Literal["paid", "free"] | None = None
+    price_card_version: TraceLabel | None = None
+    state_version: int | None = Field(default=None, ge=1, strict=True)
+
+
+class TraceSummaryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    destination_id: DestinationId
+    trip_id: UUID | None
+    run_id: str | None
+    items: list[TraceSummaryEvent]
+    truncated: bool
+    total_api_cost_usd: float | None = Field(default=None, ge=0)
+    cost_status: Literal["complete", "incomplete", "unavailable"]
+
+
+_TRACE_FIELD_ADAPTERS = {
+    name: TypeAdapter(
+        cast(
+            Any,
+            Annotated[field.annotation, *field.metadata] if field.metadata else field.annotation,
+        ),
+        config={"allow_inf_nan": False},
+    )
+    for name, field in TraceSummaryEvent.model_fields.items()
+}
+
+
+def project_trace_summary_event(row: TraceEventModel) -> TraceSummaryEvent:
+    try:
+        run_id = str(UUID(row.run_id))
+    except (TypeError, ValueError):
+        run_id = "unknown"
+    public: dict[str, Any] = {
+        "event_id": row.event_id,
+        "run_id": run_id,
+        "trip_id": row.trip_id,
+        "timestamp": row.created_at,
+        "node": "unknown",
+        "event_type": row.event_type,
+    }
+    # Validate fields independently so malformed legacy metadata cannot hide the whole run.
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    for key, value in {**payload, "node": row.node}.items():
+        if key not in _TRACE_FIELD_ADAPTERS or key in public and key != "node":
+            continue
+        if key == "rule":
+            value = safe_trace_rule(value)
+        if key == "node":
+            value = value if isinstance(value, str) and value in PUBLIC_TRACE_NODES else "unknown"
+        if key == "tool_name":
+            value = value if isinstance(value, str) and value in TOOL_PERMISSIONS else None
+        try:
+            public[key] = _TRACE_FIELD_ADAPTERS[key].validate_python(value)
+        except ValidationError:
+            continue
+    return TraceSummaryEvent.model_validate(public)
+
 
 TripStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 ReplanPreference = Literal[
@@ -33,6 +155,14 @@ MAX_TRIP_LIST_LIMIT = 50
 PUBLIC_TRACE_NODES = frozenset(
     {
         "guard_context",
+        "validate",
+        "review",
+        "revise",
+        "finish",
+        "planner",
+        "memory_read",
+        "memory_write",
+        "confirmed_save",
         "intake",
         "intake_input",
         "extract_profile",
@@ -91,6 +221,7 @@ class TraceSummaryItem(BaseModel):
     duration_ms: float | None = Field(ge=0, allow_inf_nan=False)
     code: TraceErrorCode | None
     created_at: datetime
+    summary: TraceSummaryEvent | None = None
 
     @classmethod
     def from_event(cls, event: TraceEventModel) -> "TraceSummaryItem":
@@ -124,6 +255,16 @@ class TraceSummaryItem(BaseModel):
                 else None,
                 "code": code if isinstance(code, str) and code in PUBLIC_TRACE_CODES else None,
                 "created_at": event.created_at,
+                "summary": project_trace_summary_event(event).model_copy(
+                    update={
+                        "node": event.node if event.node in PUBLIC_TRACE_NODES else "unknown",
+                        "duration_ms": duration
+                        if duration is not None and duration >= 0 and math.isfinite(duration)
+                        else None,
+                    }
+                )
+                if run_id is not None
+                else None,
             }
         )
 

@@ -288,7 +288,8 @@ class TripProfileApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                 .scalars()
                 .all()
             )
-            self.assertTrue(any(event.payload.get("code") == "timeout" for event in events))
+            self.assertEqual(len(weather_http.calls), 1)
+            self.assertTrue(any(event.payload.get("code") == "unavailable" for event in events))
 
     async def test_plan_ask_user_and_unsupported_commit_matching_state_and_traces(self) -> None:
         for route, expected_status in (

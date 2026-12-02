@@ -45,4 +45,5 @@ async def companion_graph(
         tools,
         LangChainModelFactory(config).token_counter(),
         build_context_budget(config),
+        destinations,
     )

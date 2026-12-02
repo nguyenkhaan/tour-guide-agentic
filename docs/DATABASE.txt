@@ -1,7 +1,9 @@
 // Schema application 20 bảng, đồng bộ docs/design/database.md và D-18/D-19/D-28.
 // Trạng thái repo: 0001 tạo trip_states, memory_items, approval_records,
 // trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden; 0008 tạo poi_images;
-// 0009/0010 bổ sung session; 0011 tạo password_reset_challenges (chờ review triển khai).
+// 0009/0010 bổ sung session; 0011 tạo password_reset_challenges.
+// Kiểm chỉ đọc 01/12/2026 xác nhận shared đã có 0011, bảng reset và users.password_reset_at;
+// xem docs/reports/PS3.2.3-shared-0011-2026-12-01.json. Không thay yêu cầu review D-28.
 // Tất cả 20 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
 // 18/18 bảng trên shared Supabase (xem docs/reports/PS1.3.1-supabase-verification-2026-11-12.md).
 // Điều này không chứng minh API/E2E theo phase đã hoàn thành. Không tạo bảng trùng.

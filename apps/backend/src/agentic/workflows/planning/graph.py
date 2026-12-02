@@ -43,6 +43,7 @@ from src.agentic.workflows.planning.nodes.validate_draft import create_validate_
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import (
     DayPlanDTO,
+    ItineraryDTO,
     ItineraryProgressEvent,
     ProgressStage,
     ProgressStatus,
@@ -109,6 +110,7 @@ class PlannerAgent:
         progress_callback: ProgressCallback | None = None,
         feedback: list[str] | None = None,
         previous_draft: PlannerDraft | None = None,
+        previous_itinerary: ItineraryDTO | None = None,
         facts: PlanningFacts | None = None,
         user_preferences: UserPreferenceSnapshot | None = None,
         target_days: tuple[int, ...] = (),
@@ -133,6 +135,8 @@ class PlannerAgent:
                 "feedback": feedback or [],
                 "draft": previous_draft,
             }
+            if previous_itinerary is not None:
+                initial_state["itinerary"] = previous_itinerary
             if user_preferences is not None:
                 initial_state["user_preferences"] = public_preferences(user_preferences)
             if target_days:
@@ -230,7 +234,7 @@ def build_planner_agent(
                     event_type="workflow_step",
                     started=started,
                     status="error",
-                    metadata={"action": "node", "code": error.code},
+                    metadata={"action": "node", "code": error.code, "round": running_round},
                 )
                 raise
             completed_round = (
@@ -245,7 +249,7 @@ def build_planner_agent(
                 event_type="workflow_step",
                 started=started,
                 status="success",
-                metadata={"action": "node", "round": state["round"]},
+                metadata={"action": "node", "round": completed_round},
             )
             return result
 

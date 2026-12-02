@@ -108,16 +108,18 @@ Bộ eval dùng bảy kịch bản với FastAPI, planner và PostgreSQL schema 
 ## PS3.1.6 — Backend/Frontend: hoàn thiện observability và trace viewer
 
 - [ ] Bảo đảm mỗi run có event node, skill, violation, reviewer, approval, guardrail, checkpoint và lỗi; mỗi tool event có tên, quyền, tham số/kết quả đã che và thời gian; model usage có token và chi phí ước tính.
-- [ ] Bảo đảm mọi event của trip có `destination_id` và trace query có thể lọc theo trường này.
-- [ ] Cho backend tra trace theo `run_id` hoặc `trip_id`, luôn lọc đúng owner/quyền kỹ thuật.
-- [ ] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.
-- [ ] Hiển thị retry, fallback, cache status và lỗi bằng ngôn ngữ dễ hiểu.
-- [ ] Thêm test trace thiếu bước bắt buộc làm eval case không đạt bằng chứng.
+- [x] Bảo đảm mọi event của trip có `destination_id` và trace query có thể lọc theo trường này.
+- [x] Cho backend tra trace theo `run_id` hoặc `trip_id`, luôn lọc đúng owner/quyền kỹ thuật.
+- [x] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.
+- [x] Hiển thị retry, fallback, cache status và lỗi bằng ngôn ngữ dễ hiểu.
+- [x] Thêm test trace thiếu bước bắt buộc làm eval case không đạt bằng chứng.
 - [x] Kiểm job xóa trace sau 14 ngày.
-- [ ] Tạo endpoint trace summary theo `run_id/trip_id`, kiểm owner hoặc technical role trước khi trả dữ liệu.
-- [ ] Định nghĩa trace summary response DTO chỉ chứa dữ liệu đã che; phát OpenAPI trước khi frontend tích hợp.
-- [ ] Trace service truy vấn bằng session của request và ánh xạ `TraceEventModel` sang response DTO đã che dữ liệu.
-- [ ] Hoàn thành trace summary endpoint và OpenAPI trước khi frontend tích hợp node/tool/reviewer/error view.
+- [x] Tạo endpoint trace summary theo `run_id/trip_id`, kiểm owner hoặc technical role trước khi trả dữ liệu.
+- [x] Định nghĩa trace summary response DTO chỉ chứa dữ liệu đã che; phát OpenAPI trước khi frontend tích hợp.
+- [x] Trace service truy vấn bằng session của request và ánh xạ `TraceEventModel` sang response DTO đã che dữ liệu.
+- [x] Hoàn thành trace summary endpoint và OpenAPI trước khi frontend tích hợp node/tool/reviewer/error view.
+
+Bằng chứng ngày 30/11/2026: [ma trận 11 AC và kiểm chứng API/PostgreSQL/Playwright](../../reports/PS3.1.6-acceptance.md). Mục instrumentation toàn bộ run còn mở vì full incident/apply UC-04 và eval coverage các workflow còn thiếu; không dùng boundary tests thay Definition of Done của UC.
 
 ## PS3.1.7 — API Integration: nối review, memory và trace với mobile
 

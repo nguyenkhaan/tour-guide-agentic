@@ -42,7 +42,7 @@
 | Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
 | --- | --- | --- | --- |
 | `users` | P1.3; `0005/0006`, D-28 `0011` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
-| `password_reset_challenges` | D-28; `0011` chờ review | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
+| `password_reset_challenges` | D-28; `0011` hiện diện trên shared, kiểm chỉ đọc 01/12/2026 | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
 | `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
 | `agent_sessions` | P1.3; `0005/0009/0010` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
@@ -952,7 +952,7 @@ Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý t�
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ toàn bộ **20 bảng** (`18` bảng application từ `0001`/`0005`, `poi_images` từ `0008` và `password_reset_challenges` từ `0011` đang chờ review) trong `docs/DATABASE.txt` sang 20 Declarative Models trong `apps/backend/src/models/`:
+Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ toàn bộ **20 bảng** (`18` bảng application từ `0001`/`0005`, `poi_images` từ `0008` và `password_reset_challenges` từ `0011`) trong `docs/DATABASE.txt` sang 20 Declarative Models trong `apps/backend/src/models/`. [Kiểm chỉ đọc ngày 01/12/2026](../reports/PS3.2.3-shared-0011-2026-12-01.json) xác nhận shared đã có ledger 0011, bảng reset và cột `users.password_reset_at`; RLS bật, không có quyền bảng cho các Data API role. Đây là quan sát trạng thái, không phải thao tác triển khai hoặc thay thế yêu cầu review D-28.
 
 | SQLAlchemy Model | Tệp mã nguồn | Tên bảng | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |

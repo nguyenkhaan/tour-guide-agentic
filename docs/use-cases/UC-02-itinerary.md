@@ -45,6 +45,8 @@ Luồng lưu bản nháp phân biệt xung đột phiên bản với yêu cầu 
 ## 3. Điều kiện chấp nhận (Acceptance Criteria)
 
 Lưu trú dùng `TripProfile.lodging` với ba chế độ `none`, `auto`, `selected`, chỉ chọn cơ sở từ danh mục của điểm đến hiện tại.
+Prompt planner nêu rõ `none` loại các slot vòng đời lưu trú cả khi sửa nháp. Khi sửa lỗi giờ mở cửa, toàn bộ lượt ghé (kể cả bữa ăn) phải nằm trong một khoảng mở cửa; đổi giờ hoặc chọn POI khác, không chỉ kéo giờ kết thúc sớm hơn.
+Trong vòng repair, `slot_ref` của validator được ánh xạ về POI/ngày/giờ/role thực tế qua `previous_slots`; không suy ra từ chỉ số của draft vì backend có thể đã loại stop không hợp lệ. Ánh xạ này không gửi tọa độ, ghi chú hay định danh owner cho model.
 Chuyến nhiều ngày chưa chọn chỗ nghỉ được hỏi xác nhận bằng câu hỏi `accommodation` trước khi chạy planner bất đồng bộ; câu trả lời được xử lý tất định và đồng bộ `trip_version`.
 Khi chưa có lựa chọn, planner đồng bộ và validator mặc định `auto` cho chuyến nhiều ngày, `none` cho chuyến một ngày.
 Các slot lưu trú có `slot_role` cho nhận phòng, gửi hành lý, xuất phát, về chỗ nghỉ và trả phòng; thời lượng này không cộng vào giới hạn giờ hoạt động D-07.

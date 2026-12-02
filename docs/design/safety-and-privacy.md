@@ -46,7 +46,7 @@ Trước khi `DatabaseTraceSink` (`apps/backend/src/agentic/trace/database_sink.
 1. **Không lưu văn bản thô (Zero Raw Prompts/PII):** Không lưu câu chat nguyên văn của người dùng, họ tên, email, số điện thoại hay tình trạng sức khỏe chi tiết vào `trace_events.payload`.
 2. **Không lưu Tọa độ Chính xác:** Mọi tham số vị trí trong trace chỉ được biểu diễn ở mức `destination_id` (`"da-lat"`, `"nha-trang"`) hoặc định danh địa điểm công khai (`poi_id`).
 3. **Không lưu Secret & Token Thô:** Không bao giờ ghi `JWT`, `refresh_token`, `API_KEY` hay `approval_id` đầy đủ vào log/trace (chỉ ghi mã tham chiếu rút gọn `approval_ref` hoặc trạng thái quyết định).
-4. **Quyền Truy cập Trace:** Mọi sự kiện `trace_events` gắn với một chuyến đi đều bắt buộc có `user_id IS NOT NULL` (ràng buộc `ck_trace_events_trip_owner` trong migration `0007`). Người dùng chỉ xem được tiến trình của chính chuyến đi thuộc sở hữu của mình; các tệp trace xuất ra trong `docs/traces/*.jsonl` phục vụ báo cáo đều là dữ liệu đã che mờ hoàn toàn và gắn cờ `synthetic: true`.
+4. **Quyền Truy cập Trace:** Mọi sự kiện `trace_events` gắn với một chuyến đi đều bắt buộc có `user_id IS NOT NULL` (ràng buộc `ck_trace_events_trip_owner` trong migration `0007`). Mặc định người dùng chỉ xem tiến trình của chính mình. Bổ sung PS3.1.6 ngày 30/11/2026 cho phép admin/operator dùng `technical=true` để đọc summary khác owner, lấy role từ JWT, ghi audit trước response và vẫn lọc destination/expiry/trip active. Không trả payload thô kể cả cho technical role. Các tệp trace xuất ra trong `docs/traces/*.jsonl` phục vụ báo cáo đều là dữ liệu đã che mờ hoàn toàn và gắn cờ `synthetic: true`.
 
 ---
 
@@ -66,6 +66,8 @@ Trước khi `DatabaseTraceSink` (`apps/backend/src/agentic/trace/database_sink.
 ---
 
 ## 5. Xử lý Tình huống Khẩn cấp & Giới hạn Phạm vi Giải pháp (Solution Boundaries)
+
+Trace PS3.1.6 áp dụng allowlist cả tên field lẫn nội dung rule nghiệp vụ. Không lưu nguyên văn rule/reference do model sinh; rule lạ bị bỏ, reference tự do được pseudonymize theo [quy ước observability](../quality/observability.md). Projection summary áp dụng lại rule allowlist cho dữ liệu cũ; không trả payload/nội dung memory/approval token dù có trong bản ghi legacy. Test persistence chạy trong `integration_test`; kiểm `pg_cron` của shared DB chỉ dùng transaction READ ONLY.
 
 1. **Phản hồi Tình huống Khẩn cấp (Emergency Queries):**
    - Trợ lý chỉ cung cấp số điện thoại khẩn cấp chính thức đã kiểm chứng (`113` Công an, `114` Cứu hỏa, `115` Cấp cứu y tế và đường dây nóng hỗ trợ du khách địa phương tại Lâm Đồng / Khánh Hòa) và khuyến nghị du khách liên hệ ngay cơ quan chức năng.

@@ -11,12 +11,15 @@ Covers:
 """
 
 import asyncio
+import json
 import socket
 import time as time_module
 from datetime import date, time, timedelta
+from types import SimpleNamespace
 from typing import Any, Literal
+from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from langchain_core.messages import AIMessage
@@ -32,12 +35,15 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftDay,
     PlannerDraftStop,
 )
+from src.agentic.workflows.planning.graph import get_planner_resources
 from src.app import app
 from src.core.setting import AGENT_API_KEY
 from src.models.trace_events import TraceEventModel
 from src.models.trip_states import TripStateModel
 from src.modules.trip.trip_service import TripService
+from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+from tests.test_review_fact_guards import report
 
 TripLifecycleStatus = Literal["draft", "planned", "in_progress", "completed", "cancelled"]
 
@@ -98,15 +104,58 @@ class ScriptedPlannerModel:
 
     def structured(self, schema: type[Any]) -> StructuredRunnable:
         async def invoke(_messages: Any) -> dict[str, Any]:
+            if schema is ReviewReportResponse:
+                reviewer = next(
+                    name
+                    for name in REVIEWER_NAMES
+                    if f"Your role is {name}" in _messages[0].content
+                )
+                facts = json.loads(_messages[1].content)["verified_facts"]
+                requirements = [
+                    SimpleNamespace(**item) for item in facts.get("required_fact_findings", [])
+                ]
+                travel = facts.get("required_travel_findings", {})
+                requirements.extend(
+                    SimpleNamespace(slot_ref=ref, rule=travel["rule"], high=False)
+                    for ref in travel.get("slot_refs", [])
+                )
+                return {
+                    "raw": AIMessage(content=""),
+                    "parsed": report(reviewer, requirements),
+                    "parsing_error": None,
+                }
+            if schema is not PlannerDraft:
+                raise AssertionError(f"Unexpected structured schema: {schema}")
             if not self.drafts:
                 raise RuntimeError("No more scripted drafts")
-            item = self.drafts.pop(0)
+            # Reviewer feedback can request the final draft again after validator repair.
+            item = self.drafts.pop(0) if len(self.drafts) > 1 else self.drafts[0]
             self.call_count += 1
             if isinstance(item, Exception):
                 raise item
             return {"raw": AIMessage(content=""), "parsed": item, "parsing_error": None}
 
         return RunnableLambda(invoke)  # type: ignore[return-value]
+
+
+class ScriptedPlannerModelTests(IsolatedAsyncioTestCase):
+    async def test_review_uses_requested_schema_without_consuming_planner_drafts(self):
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        draft = _draft_with_z_times()
+        model = ScriptedPlannerModel([draft])
+        messages = [
+            SystemMessage(content="Your role is local_expert"),
+            HumanMessage(content='{"verified_facts": {}}'),
+        ]
+        result = await model.structured(ReviewReportResponse).ainvoke(messages)
+        self.assertIsInstance(result["parsed"], ReviewReportResponse)
+        self.assertEqual(model.drafts, [draft])
+        self.assertEqual(model.call_count, 0)
+        for _ in range(2):
+            result = await model.structured(PlannerDraft).ainvoke(messages)
+            self.assertEqual(result["parsed"], draft)
+        self.assertEqual(model.call_count, 2)
 
 
 def _ready_profile(
@@ -153,7 +202,8 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         status: TripLifecycleStatus = "draft",
     ) -> TripStateModel:
         assert self.test_sessionmaker is not None
-        prof = profile or _ready_profile(destination_id)
+        prof = dict(profile or _ready_profile(destination_id))
+        prof.setdefault("lodging", {"mode": "none"})
         async with self.test_sessionmaker() as session:
             service = TripService(session)
             trip = await service.create_trip(
@@ -220,6 +270,157 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(slot["start_time"], "09:00:00")
             self.assertEqual(slot["note"], "Bring water")
 
+    async def test_title_and_completed_slots_enforce_owner_and_version_over_http(self) -> None:
+        from tests.test_itinerary_edit_api import saved_state
+
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as session:
+            trip = await TripService(session).create_trip(
+                self.user_a, destination_id="da-lat", status="planned", state_json=saved_state()
+            )
+        root = f"/api/trips/{trip.trip_id}"
+        version = trip.version
+        for method, suffix, payload in (
+            ("PATCH", "", {"title": "Updated trip"}),
+            ("POST", "/completed-slots", {"slot_id": "d1-s1", "completed": True}),
+        ):
+            body = {**payload, "expected_version": version}
+            for headers, status in (({}, 401), (self.bearer(self.user_b), 404)):
+                denied = await self.client.request(
+                    method, root + suffix, headers=headers, json=body
+                )
+                self.assertEqual(denied.status_code, status)
+                self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            changed = await self.client.request(
+                method, root + suffix, headers=self.bearer(self.user_a), json=body
+            )
+            self.assertEqual(changed.status_code, 200)
+            self.assertEqual(changed.json()["version"], version + 1)
+            stale = await self.client.request(
+                method, root + suffix, headers=self.bearer(self.user_a), json=body
+            )
+            self.assertEqual(stale.status_code, 409)
+            version += 1
+        async with self.test_sessionmaker() as session:
+            persisted = await TripService(session).get_trip(self.user_a, trip.trip_id)
+            self.assertEqual(persisted.title, "Updated trip")
+            self.assertEqual(persisted.version, version)
+            self.assertEqual(persisted.state_json["completed_slot_ids"], ["d1-s1"])
+            self.assertEqual(persisted.state_json["itinerary"], trip.state_json["itinerary"])
+
+    async def test_replan_sync_async_and_cancel_use_real_graph_and_postgres(self) -> None:
+        from src.modules.trip.trip_planning_service import ItineraryRunStore
+        from tests.integration.test_rc_linked_api import (
+            ControlledPlanningModel,
+            unavailable_provider,
+        )
+
+        day = date.today() + timedelta(days=2)
+        trip = await self._seed_trip(self.user_a, profile=_ready_profile("da-lat", day, day))
+        other = await self._seed_trip(
+            self.user_a, "nha-trang", profile=_ready_profile("nha-trang", day, day)
+        )
+        root = f"/api/trips/{trip.trip_id}/itinerary"
+        headers = self.bearer(self.user_a)
+        model = ControlledPlanningModel("da-lat")
+        store = ItineraryRunStore()
+        module = "src.modules.trip.trip_planning_service"
+        self.enterContext(patch(f"{module}._DEFAULT_RUN_STORE", store))
+        self.enterContext(patch(f"{module}.get_sessionmaker", return_value=self.test_sessionmaker))
+        self.enterContext(patch(f"{module}.create_agent_runtime", side_effect=model.runtime))
+        self.enterContext(patch.object(ProviderHttpClient, "request", unavailable_provider))
+        get_planner_resources.cache_clear()
+
+        async def cleanup_runs():
+            tasks = [r.task for r in store._runs.values() if r.task and not r.task.done()]
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        self.addAsyncCleanup(cleanup_runs)
+
+        async def persisted():
+            assert self.test_sessionmaker is not None
+            async with self.test_sessionmaker() as session:
+                row = await TripService(session).get_trip(self.user_a, trip.trip_id)
+                return row.version, row.state_json
+
+        created = await self.client.post(
+            root, headers=headers, json={"expected_version": trip.version}
+        )
+        self.assertEqual(created.status_code, 200)
+        version = created.json()["version"]
+        for suffix in ("/replan", "/replan/runs"):
+            body = {"expected_version": version, "preferences": ["indoor"]}
+            for denied_headers, status in (({}, 401), (self.bearer(self.user_b), 404)):
+                denied = await self.client.post(root + suffix, headers=denied_headers, json=body)
+                self.assertEqual(denied.status_code, status)
+                self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            stale = await self.client.post(
+                root + suffix, headers=headers, json={**body, "expected_version": version - 1}
+            )
+            self.assertEqual(stale.status_code, 409)
+            self.assertEqual((await persisted())[0], version)
+            started = await self.client.post(root + suffix, headers=headers, json=body)
+            self.assertEqual(started.status_code, 202 if suffix.endswith("/runs") else 200)
+            result = started.json()
+            if suffix.endswith("/runs"):
+                async with asyncio.timeout(45):
+                    while result["status"] == "running":
+                        await asyncio.sleep(0.1)
+                        polled = await self.client.get(
+                            root + "/runs/" + result["run_id"], headers=headers
+                        )
+                        self.assertEqual(polled.status_code, 200)
+                        result = polled.json()
+                self.assertEqual(result["status"], "completed")
+                result = result["result"]
+            self.assertEqual(result["destination_id"], "da-lat")
+            self.assertTrue(result["review_complete"])
+            self.assertEqual(result["version"], version + 1)
+            version += 1
+            self.assertEqual((await persisted())[0], version)
+
+        entered = asyncio.Event()
+        never_release = asyncio.Event()
+        structured = model.structured
+
+        def waiting_model(schema):
+            async def wait(_messages):
+                entered.set()
+                await never_release.wait()
+                raise AssertionError("Cancelled planner must not finish")
+
+            return RunnableLambda(wait) if schema is PlannerDraft else structured(schema)
+
+        self.enterContext(patch.object(model, "structured", waiting_model))
+        for suffix in ("/runs", "/replan/runs"):
+            before = await persisted()
+            entered.clear()
+            body = {"expected_version": version}
+            if suffix == "/replan/runs":
+                body["preferences"] = ["indoor"]
+            started = await self.client.post(root + suffix, headers=headers, json=body)
+            self.assertEqual(started.status_code, 202)
+            await asyncio.wait_for(entered.wait(), 20)
+            run_id = started.json()["run_id"]
+            path = root + "/runs/" + run_id
+            for denied_headers, status in (({}, 401), (self.bearer(self.user_b), 404)):
+                denied = await self.client.post(path + "/cancel", headers=denied_headers)
+                self.assertEqual(denied.status_code, status)
+            foreign_path = f"/api/trips/{other.trip_id}/itinerary/runs/{run_id}/cancel"
+            self.assertEqual(
+                (await self.client.post(foreign_path, headers=headers)).status_code, 404
+            )
+            cancelled = await self.client.post(path + "/cancel", headers=headers)
+            self.assertEqual(cancelled.status_code, 200)
+            self.assertEqual(cancelled.json()["status"], "cancelled")
+            self.assertIsNone(cancelled.json()["result"])
+            record = store.get_owned(self.user_a, trip.trip_id, UUID(run_id))
+            assert record.task is not None
+            await record.task
+            self.assertEqual(await persisted(), before)
+
     # ------------------------------------------------------------------
     # AC-4: Contract, Version Increment, Optimistic Locking, Isolation
     # ------------------------------------------------------------------
@@ -230,7 +431,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -257,16 +458,24 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             "validation_status",
             "planner_rounds",
             "weather_status",
+            "daily_weather",
             "itinerary",
             "validation",
+            "review_round",
+            "review_complete",
+            "requires_user_attention",
+            "has_high_findings",
+            "memory_context",
         }
         self.assertEqual(set(data.keys()), expected_keys)
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
         self.assertEqual(data["version"], trip.version + 1)
-        self.assertEqual(data["status"], "planned")
+        self.assertEqual(data["status"], "draft")
         self.assertIn(data["validation_status"], ("valid", "warning"))
         self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertTrue(data["review_complete"])
+        self.assertIn(data["review_round"], (1, 2))
 
         # Check PostgreSQL persistence of state_json and status
         assert self.test_sessionmaker is not None
@@ -276,7 +485,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             assert persisted is not None
             self.assertEqual(persisted.version, trip.version + 1)
-            self.assertEqual(persisted.status, "planned")
+            self.assertEqual(persisted.status, "draft")
             self.assertIn("itinerary", persisted.state_json)
             self.assertIn("validation", persisted.state_json["itinerary"])
 
@@ -363,7 +572,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -396,7 +605,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -457,7 +666,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -498,7 +707,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -517,7 +726,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
-        self.assertEqual(data["status"], "planned")
+        self.assertEqual(data["status"], "draft")
         self.assertTrue(data["validation"]["is_valid"])
         self.assertIn(data["validation_status"], ("valid", "warning"))
         self.assertGreaterEqual(data["planner_rounds"], 1)
@@ -532,8 +741,23 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             assert persisted is not None
             self.assertEqual(persisted.version, trip.version + 1)
-            self.assertEqual(persisted.status, "planned")
+            self.assertEqual(persisted.status, "draft")
             self.assertIn("itinerary", persisted.state_json)
+
+        confirmed = await self.client.post(
+            f"/api/trips/{trip.trip_id}/itinerary/confirm",
+            headers=self.bearer(self.user_a),
+            json={"expected_version": data["version"], "acknowledge_high_findings": True},
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual(confirmed.json()["status"], "planned")
+        self.assertEqual(confirmed.json()["version"], data["version"] + 1)
+        async with self.test_sessionmaker() as session:
+            persisted = await session.scalar(
+                select(TripStateModel).where(TripStateModel.trip_id == trip.trip_id)
+            )
+            self.assertIsNotNone(persisted)
+            self.assertEqual(persisted.status, "planned")
 
     async def test_ac5_real_e2e_itinerary_planning_without_mocks(self) -> None:
         """Optional live test: real request against live OpenRouter model & real DB (opt-in)."""
@@ -558,7 +782,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
-        self.assertEqual(data["status"], "planned")
+        self.assertEqual(data["status"], "draft")
         self.assertTrue(data["validation"]["is_valid"])
         self.assertIn(data["validation_status"], ("valid", "warning"))
         self.assertGreaterEqual(data["planner_rounds"], 1)
@@ -573,7 +797,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             assert persisted is not None
             self.assertEqual(persisted.version, trip.version + 1)
-            self.assertEqual(persisted.status, "planned")
+            self.assertEqual(persisted.status, "draft")
             self.assertIn("itinerary", persisted.state_json)
 
     # ------------------------------------------------------------------
@@ -646,7 +870,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         start_time = time_module.monotonic()
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -666,10 +890,12 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
-        self.assertEqual(data["status"], "planned", f"Scenario A expected planned, got: {data}")
+        self.assertEqual(data["status"], "draft", f"Scenario A expected draft, got: {data}")
         self.assertTrue(data["validation"]["is_valid"])
         self.assertIn(data["validation_status"], ("valid", "warning"))
-        self.assertEqual(data["planner_rounds"], 2)
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertGreaterEqual(scripted.call_count, 2)
         self.assertEqual(len(data["itinerary"]["days"]), 5)
 
         for day in data["itinerary"]["days"]:
@@ -687,6 +913,8 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
     async def test_ac6_scenario_b_near_term_da_lat_trip_with_weather(self) -> None:
         """Scenario B: Near-term Da Lat trip repairing from rain-risk conflict with weather forecast."""
+        get_planner_resources.cache_clear()
+        weather_dates: set[str] = set()
         today = date.today()
         start = today + timedelta(days=1)
         end = today + timedelta(days=3)
@@ -709,6 +937,8 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         ) -> dict[str, Any]:
             params = kwargs.get("params", {})
             req_date_str = params.get("start_date") or start.isoformat()
+            if source == "open-meteo":
+                weather_dates.add(req_date_str)
             is_rainy = req_date_str == start.isoformat()
             return {
                 "timezone": "Asia/Ho_Chi_Minh",
@@ -770,7 +1000,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             patch.object(ProviderHttpClient, "request", new=mock_http_request),
             patch(
                 "src.modules.trip.trip_planning_service.create_agent_runtime",
-                side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+                side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                     context=context,
                     model=scripted,  # type: ignore[arg-type]
                     trace=TraceRecorder(context, trace_sink),
@@ -791,14 +1021,17 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "da-lat")
-        self.assertEqual(data["status"], "planned", f"Scenario B expected planned, got: {data}")
+        self.assertEqual(data["status"], "draft", f"Scenario B expected draft, got: {data}")
         self.assertTrue(data["validation"]["is_valid"])
         self.assertIn(data["validation_status"], ("valid", "warning"))
-        self.assertEqual(data["planner_rounds"], 2)
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertGreaterEqual(scripted.call_count, 2)
         self.assertEqual(len(data["itinerary"]["days"]), 3)
 
         # Weather forecast check for near-term dates
         weather_status = data.get("weather_status", {})
+        self.assertIn(start.isoformat(), weather_dates)
         self.assertEqual(weather_status.get(start.isoformat()), "available")
         has_available = any(st == "available" for st in weather_status.values())
         self.assertTrue(
@@ -877,7 +1110,7 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         start_time = time_module.monotonic()
         with patch(
             "src.modules.trip.trip_planning_service.create_agent_runtime",
-            side_effect=lambda *, context, session, trace_sink: AgentRuntime(
+            side_effect=lambda *, context, session, trace_sink, purpose="default": AgentRuntime(
                 context=context,
                 model=scripted,  # type: ignore[arg-type]
                 trace=TraceRecorder(context, trace_sink),
@@ -897,10 +1130,12 @@ class ItineraryApiIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         self.assertEqual(data["trip_id"], str(trip.trip_id))
         self.assertEqual(data["destination_id"], "nha-trang")
-        self.assertEqual(data["status"], "planned", f"Scenario C expected planned, got: {data}")
+        self.assertEqual(data["status"], "draft", f"Scenario C expected draft, got: {data}")
         self.assertTrue(data["validation"]["is_valid"])
         self.assertIn(data["validation_status"], ("valid", "warning"))
-        self.assertEqual(data["planner_rounds"], 2)
+        self.assertGreaterEqual(data["planner_rounds"], 1)
+        self.assertLessEqual(data["planner_rounds"], 4)
+        self.assertGreaterEqual(scripted.call_count, 2)
         self.assertEqual(len(data["itinerary"]["days"]), 3)
 
         for day in data["itinerary"]["days"]:

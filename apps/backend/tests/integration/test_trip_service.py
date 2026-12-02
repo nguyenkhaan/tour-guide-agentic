@@ -6,8 +6,10 @@ summary snapshots from a stale version and the retention procedure.
 """
 
 import asyncio
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from time import perf_counter
 from typing import Any
 
 import httpx
@@ -15,6 +17,9 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.event_recorder import TraceRecorder
 from src.app import app
 from src.modules.trip.trip_service import TripService
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
@@ -76,6 +81,198 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
     # ------------------------------------------------------------------ state CRUD
 
+    async def test_trace_summary_filters_mixed_rows_and_authorizes_technical_reads(self) -> None:
+        for destination in ("da-lat", "nha-trang"):
+            trip = await self.planned_trip(self.user_a, destination)
+            run = uuid.uuid4().hex
+            good_id = uuid.uuid4()
+            for event_id, owner, dest, event_run, ttl in (
+                (good_id, self.user_a, destination, run, 1),
+                (uuid.uuid4(), self.user_b, destination, run, 1),
+                (
+                    uuid.uuid4(),
+                    self.user_a,
+                    "nha-trang" if destination == "da-lat" else "da-lat",
+                    run,
+                    1,
+                ),
+                (uuid.uuid4(), self.user_a, destination, run, -1),
+                (uuid.uuid4(), self.user_a, destination, "other-run", 1),
+            ):
+                await self.execute(
+                    "INSERT INTO trace_events(event_id,run_id,trip_id,user_id,destination_id,node,event_type,payload,expires_at) "
+                    "VALUES(:id,:run,:trip,:owner,:dest,'get_poi','tool_call',CAST(:payload AS jsonb),"
+                    "now()+:ttl*interval '1 day')",
+                    {
+                        "id": event_id,
+                        "run": event_run,
+                        "trip": trip.trip_id,
+                        "owner": owner,
+                        "dest": dest,
+                        "ttl": ttl,
+                        "payload": json.dumps(
+                            {
+                                "status": "success",
+                                "duration_ms": 1,
+                                "raw_prompt": "private",
+                                "rule": "private_diagnosis",
+                            }
+                        ),
+                    },
+                )
+            async with self.client() as client:
+                query = {"destination_id": destination, "trip_id": str(trip.trip_id), "run_id": run}
+                own = await client.get(
+                    "/api/trips/trace-summary", params=query, headers=self.bearer(self.user_a)
+                )
+                self.assertEqual(own.status_code, 200, own.text)
+                self.assertEqual([r["event_id"] for r in own.json()["items"]], [str(good_id)])
+                self.assertNotIn("private", own.text)
+                denied = await client.get(
+                    "/api/trips/trace-summary", params=query, headers=self.bearer(self.user_b)
+                )
+                self.assertEqual(denied.status_code, 404)
+                denied = await client.get(
+                    "/api/trips/trace-summary",
+                    params={**query, "technical": "true"},
+                    headers=self.bearer(self.user_b),
+                )
+                self.assertEqual(denied.status_code, 403)
+                for role in ("operator", "admin"):
+                    privileged = await client.get(
+                        "/api/trips/trace-summary",
+                        params={**query, "technical": "true"},
+                        headers={
+                            "Authorization": f"Bearer {self.create_test_jwt(self.user_b, role)}"
+                        },
+                    )
+                    self.assertEqual(privileged.status_code, 200, privileged.text)
+                    self.assertEqual(
+                        [r["event_id"] for r in privileged.json()["items"]], [str(good_id)]
+                    )
+                audit = (
+                    await self.execute(
+                        "SELECT count(*) FROM audit_access_logs WHERE action='read_trace_summary' "
+                        "AND actor_user_id=:actor AND subject_user_id=:subject AND resource_id=:run",
+                        {"actor": self.user_b, "subject": self.user_a, "run": run},
+                    )
+                ).scalar_one()
+                self.assertEqual(audit, 2)
+            await self.service_call("delete_trip", self.user_a, trip.trip_id)
+            await self.assert_http_error(
+                404, "get_trace_summary", self.user_a, destination_id=destination, run_id=run
+            )
+
+    async def test_trace_summary_run_without_trip_and_unknown_run(self) -> None:
+        run = uuid.uuid4().hex
+        await self.execute(
+            "INSERT INTO trace_events(run_id,user_id,destination_id,node,event_type,payload) "
+            "VALUES(:run,:owner,'da-lat','extract_profile','error',CAST(:payload AS jsonb))",
+            {
+                "run": run,
+                "owner": self.user_a,
+                "payload": json.dumps({"status": "error", "duration_ms": 1, "code": "timeout"}),
+            },
+        )
+        result = await self.service_call(
+            "get_trace_summary", self.user_a, destination_id="da-lat", run_id=run
+        )
+        self.assertEqual(result.items[0].code, "timeout")
+        self.assertIsNone(result.items[0].trip_id)
+        await self.assert_http_error(
+            404, "get_trace_summary", self.user_b, destination_id="da-lat", run_id=run
+        )
+        await self.assert_http_error(
+            404, "get_trace_summary", self.user_a, destination_id="nha-trang", run_id=run
+        )
+
+    async def test_recorder_persists_redacted_tool_metadata_with_fourteen_day_ttl(self) -> None:
+        assert self.test_sessionmaker is not None
+        private = "SYNTHETIC_PRIVATE_HEALTH_AND_APPROVAL_CONTENT"
+        for destination in ("da-lat", "nha-trang"):
+            trip = await self.planned_trip(self.user_a, destination)
+            context = AuthenticatedRunContext(
+                user_id=self.user_a, trip_id=trip.trip_id, destination_id=destination
+            )
+            poi = f"{destination}:poi:001"
+            async with self.test_sessionmaker() as session:
+                recorder = TraceRecorder(context, DatabaseTraceSink(session, self.user_a))
+                event_id = await recorder.record(
+                    node="get_poi",
+                    event_type="tool_call",
+                    status="success",
+                    started=perf_counter(),
+                    metadata={
+                        "tool_name": "get_poi",
+                        "permission": "read",
+                        "raw_prompt": private,
+                        "rule": private,
+                        "violation_refs": (private,),
+                        "arguments_redacted": {
+                            "poi_id": poi,
+                            "query": private,
+                            "approval_id": private,
+                        },
+                        "result_summary": {"status": "success", "poi_id": poi, "memory": private},
+                    },
+                )
+                await session.commit()
+            payload, ttl = (
+                await self.execute(
+                    "SELECT payload, expires_at-created_at FROM trace_events WHERE event_id=:id",
+                    {"id": event_id},
+                )
+            ).one()
+            self.assertEqual(ttl, timedelta(days=14))
+            self.assertNotIn(private, json.dumps(payload))
+            self.assertEqual(payload["arguments_redacted"], {"poi_id": poi})
+            self.assertEqual(payload["result_summary"], {"status": "success", "poi_id": poi})
+            async with self.client() as client:
+                response = await client.get(
+                    "/api/trips/trace-summary",
+                    headers=self.bearer(self.user_a),
+                    params={
+                        "destination_id": destination,
+                        "trip_id": str(trip.trip_id),
+                        "run_id": str(context.run_id),
+                    },
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["items"][0]["event_id"], str(event_id))
+            for field in ("payload", "arguments_redacted", "result_summary", "user_id", private):
+                self.assertNotIn(field, response.text)
+
+    async def test_trace_retention_boundary_uses_fixed_clock(self) -> None:
+        trip = await self.planned_trip(self.user_a)
+        at = datetime.now(UTC)
+        for name, offset in (("expired", -1), ("boundary", 0), ("live", 1)):
+            await self.execute(
+                "INSERT INTO trace_events(run_id,trip_id,user_id,destination_id,node,event_type,created_at,expires_at) "
+                "VALUES(:run,:trip,:owner,'da-lat','test_node','checkpoint',:created,:expiry)",
+                {
+                    "run": name,
+                    "trip": trip.trip_id,
+                    "owner": self.user_a,
+                    "created": at - timedelta(days=14),
+                    "expiry": at + timedelta(microseconds=offset),
+                },
+            )
+        purged = (
+            await self.execute("SELECT purged_traces FROM purge_expired_records(:at)", {"at": at})
+        ).scalar_one()
+        self.assertEqual(purged, 1)
+        remaining = (
+            (await self.execute("SELECT run_id FROM trace_events ORDER BY run_id")).scalars().all()
+        )
+        self.assertEqual(remaining, ["boundary", "live"])
+        purged = (
+            await self.execute(
+                "SELECT purged_traces FROM purge_expired_records(:at)",
+                {"at": at + timedelta(microseconds=1)},
+            )
+        ).scalar_one()
+        self.assertEqual(purged, 1)
+
     async def test_create_read_update_delete_trip_state(self) -> None:
         draft = await self.service_call("create_trip", self.user_a)
         self.assertEqual((draft.status, draft.version, draft.destination_id), ("draft", 1, None))
@@ -93,8 +290,9 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
         fetched = await self.service_call("get_trip", self.user_a, draft.trip_id)
         self.assertEqual(fetched.state_json, {"profile": {"route": "plan"}})
-        listed = await self.service_call("list_trips", self.user_a, limit=10)
+        listed, cursor = await self.service_call("list_trips", self.user_a, limit=10)
         self.assertEqual([trip.trip_id for trip in listed], [draft.trip_id])
+        self.assertIsNone(cursor)
 
         approval = await self.service_call(
             "create_approval",
@@ -107,7 +305,15 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         )
         await self.insert_trace(draft.trip_id, self.user_a, "run-crud")
 
-        await self.service_call("delete_trip", self.user_a, draft.trip_id)
+        path = f"/api/trips/{draft.trip_id}"
+        async with self.client() as client:
+            for headers, expected in (({}, 401), (self.bearer(self.user_b), 404)):
+                denied = await client.delete(path, headers=headers)
+                self.assertEqual(denied.status_code, expected, denied.text)
+                self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            deleted = await client.delete(path, headers=self.bearer(self.user_a))
+            self.assertEqual(deleted.status_code, 204, deleted.text)
+            self.assertEqual(deleted.content, b"")
         await self.assert_http_error(404, "get_trip", self.user_a, draft.trip_id)
         rows = (
             await self.execute(
@@ -203,7 +409,7 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         )
         await self.insert_trace(trip.trip_id, self.user_a, "run-iso")
 
-        self.assertEqual(await self.service_call("list_trips", self.user_b, limit=10), [])
+        self.assertEqual(await self.service_call("list_trips", self.user_b, limit=10), ([], None))
         for method, kwargs in (
             ("get_trip", {}),
             ("update_trip_state", {"expected_version": 1, "state_json": {"stolen": True}}),
@@ -252,7 +458,7 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual([item["trip_id"] for item in own.json()["items"]], [str(trip.trip_id)])
         self.assertNotIn("user_id", own.text)
         self.assertNotIn("state_json", own.text)
-        self.assertEqual(other.json(), {"items": []})
+        self.assertEqual(other.json(), {"items": [], "next_cursor": None})
         self.assertEqual(foreign.status_code, 404)
         self.assertEqual(set(foreign.json()), {"path", "timestamp", "detail"})
         self.assertEqual(anonymous.status_code, 401)
@@ -302,6 +508,7 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
                     "duration_ms",
                     "code",
                     "created_at",
+                    "summary",
                 },
             )
             self.assertEqual(first_page["items"][0]["event_id"], str(ids[0]))
@@ -512,11 +719,34 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             "fk_trip_alerts_trip_owner",
         )
 
-        resolved = await self.service_call(
-            "resolve_alert", self.user_a, trip.trip_id, alert.trip_alert_id, status="resolved"
+        path = f"/api/trips/{trip.trip_id}/alerts"
+        resolve_path = f"{path}/{alert.trip_alert_id}/resolve"
+        async with self.client() as client:
+            for headers, expected in (({}, 401), (self.bearer(self.user_b), 404)):
+                for denied in (
+                    await client.get(path, headers=headers),
+                    await client.post(resolve_path, json={"status": "resolved"}, headers=headers),
+                ):
+                    self.assertEqual(denied.status_code, expected, denied.text)
+                    self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+            headers = self.bearer(self.user_a)
+            listed = await client.get(path, headers=headers, params={"status": "open"})
+            self.assertEqual(listed.status_code, 200, listed.text)
+            self.assertEqual(
+                [item["trip_alert_id"] for item in listed.json()["items"]],
+                [str(alert.trip_alert_id)],
+            )
+            resolved = await client.post(resolve_path, json={"status": "resolved"}, headers=headers)
+            self.assertEqual(resolved.status_code, 200, resolved.text)
+            self.assertEqual(resolved.json()["status"], "resolved")
+            self.assertIsNotNone(resolved.json()["resolved_at"])
+            empty = await client.get(path, headers=headers, params={"status": "open"})
+            self.assertEqual(empty.status_code, 200, empty.text)
+            self.assertEqual(empty.json()["items"], [])
+        persisted = await self.service_call(
+            "list_alerts", self.user_a, trip.trip_id, status="resolved"
         )
-        self.assertEqual(resolved.status, "resolved")
-        self.assertIsNotNone(resolved.resolved_at)
+        self.assertEqual([item.trip_alert_id for item in persisted], [alert.trip_alert_id])
         await self.assert_http_error(
             404,
             "resolve_alert",

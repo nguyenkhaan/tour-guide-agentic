@@ -54,6 +54,14 @@ Case skill giả mạo có thể thêm nếu kịp. Với mỗi case lưu `case_
 
 ## Runner và regression
 
+Mọi bộ eval được đăng ký trong `evals/suites.json` (UC, fixture, gold, adapter, chế độ `offline`/`live`, số case tối thiểu và ngưỡng). `scripts/run_eval.py --all` (hoặc `--uc`, `--suite`) chạy các suite, chấm theo ngưỡng và ghi một file kết quả trong `evals/results/`; `--baseline` so sánh với lần chạy trước cho regression. Suite chưa có adapter được báo `not_ready`, không tính là đạt. Cách thêm suite: [hướng dẫn khung eval](eval-harness-guide.md).
+
+Chế độ một case `scripts/run_eval.py --case-id` chạy các fixture cũ trong `evals/legacy/` (weather/restriction, UC-01 và Companion); bộ này sẽ được làm lại và chỉ dùng để tham khảo; kết quả chứa run_id dùng chung với graph, trace export cấu trúc, completeness, assertion failures và exit code. UC-01 dùng model boundary theo kịch bản qua generator/parser/instrumentation production; không phải đo chất lượng model thật. Bỏ required event hoặc metadata bắt buộc của model/tool làm case fail kể cả output khớp gold. Gold chỉ được runner đọc sau execution.
+
+Case lỗi chủ đích chỉ pass khi gold ghi rõ đúng `execution_error`, mọi assertion khớp và trace đủ bằng chứng lỗi; lỗi không được dự kiến hoặc trace lỗi bị xóa vẫn fail. Không đổi gold để chấp nhận một failure bất ngờ.
+
+Kết quả kiểm chứng PS3.1.6 ngày 30/11/2026: [25/25 fixture pass](../reports/PS3.1.6-eval-results.json). Theo quyền cập nhật fixture/gold người dùng cấp ngày 30/11, case `companion-da-lat-next-place-highlight-v1` trái quyết định phân định UC-03/Companion ngày 29/11 đã được thay bằng `companion-da-lat-knowledge-tool-denied-v2`, version 2.0.0. Case mới buộc hai lần đề nghị tool bị cấm đều bị schema chặn, không retrieval/citation/action, có model error evidence; bỏ một event lỗi làm case fail. Không mở tool allowlist. Không so sánh v1/v2 như cùng fixture hoặc xem đổi gold là cải thiện chất lượng model. [Báo cáo nghiệm thu](../reports/PS3.1.6-acceptance.md) phân biệt workflow boundary tests với eval nghiệp vụ. Runner chưa có execution/gold cho UC-02/03/04/06/07 và booking/resume; các boundary tests của chúng không thay thế các metric hoặc số case tối thiểu phía trên.
+
 Nhóm phải định nghĩa **một lệnh từ root repo** chạy toàn bộ eval, tự khởi động mock weather/booking, bơm lỗi theo fixture và xuất JSON/CSV có cấu trúc cùng trace. Lệnh thực tế ở [spec](../product/spec.md) giữ `N/A` đến khi có mã nguồn/manifest; không đưa lệnh ví dụ chưa chạy được làm hướng dẫn.
 
 Chạy toàn bộ ít nhất hai lần: baseline và sau cải tiến. Cùng bộ case, phiên bản dữ liệu/model và manifest của từng địa điểm được ghi rõ. Báo cáo delta từng metric theo địa điểm và tổng hợp, số case, lý do thay đổi và ít nhất ba lỗi retrieval UC-03. Nếu thay fixture, đánh dấu thay đổi và không so sánh trực tiếp như cùng tập. Gold answers nằm ngoài quyền của agent; runner chỉ gửi input và so output với gold sau khi run kết thúc.

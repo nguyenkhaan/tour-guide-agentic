@@ -61,14 +61,18 @@ Tour Guide Agent: a mobile travel assistant (Expo/React Native) backed by a Fast
 │   ├── traces/               # redacted example traces only
 │   └── superpowers/          # design specs and implementation plans for agent work
 ├── evals/
+│   ├── suites.json           # registered eval suites per UC with thresholds
 │   ├── fixtures/             # eval inputs (case_id, destination_id, synthetic flag)
-│   └── gold/                 # expected answers, read only by the eval runner
+│   ├── gold/                 # expected answers, read only by the eval runner after execution
+│   ├── results/              # run reports; only results/baselines/ is committed
+│   └── legacy/               # old fixtures/gold kept for reference and `--case-id`; to be rewritten
 ├── mocks/                    # README only; mock services live in apps/backend/src/modules/mocks/
 ├── scripts/
 │   ├── check-secrets.sh      # secret/credential scan (git index + working tree)
 │   ├── run-ci.sh             # CI pipeline: secrets → backend → mobile (`--all` adds integration tests)
 │   ├── run-dev.sh            # starts backend API and Expo bundler together
-│   ├── run_eval.py           # minimal eval runner (`--case-id`)
+│   ├── run_eval.py           # eval runner (`--case-id`, `--all`, `--uc`, `--suite`, `--list`)
+│   ├── eval_harness/         # suite registry, adapters, scoring and result reports
 │   └── validate_sources.py   # source inventory validator
 └── skills/
     └── itinerary-planning/   # reviewed, allowlisted declarative skill (SKILL.md + contract.json)
@@ -121,6 +125,7 @@ D-12 in `docs/product/decisions.md` is the command source of truth. Run from the
 | | CI plus database integration tests | `./scripts/run-ci.sh --all` |
 | | Start backend and Expo together | `./scripts/run-dev.sh` |
 | | Run one eval case | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
+| | Run all eval suites / one UC (guide: `docs/quality/eval-harness-guide.md`) | `apps/backend/.venv/bin/python scripts/run_eval.py --all` · `--uc <UC>` |
 | Backend | Install | `cd apps/backend && uv sync --locked` |
 | | Format check / lint / types | `uv run --locked ruff format --check .` · `uv run --locked ruff check .` · `uv run --locked mypy --explicit-package-bases src` |
 | | Unit tests | `uv run --locked python -m unittest discover -s tests -v` (CI runs the explicit list in `scripts/run-ci.sh`) |

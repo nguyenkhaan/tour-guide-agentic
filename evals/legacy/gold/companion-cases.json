@@ -32,26 +32,18 @@
       ]
     }
   },
-  "companion-da-lat-next-place-highlight-v1": {
-    "version": "1.0.0",
+  "companion-da-lat-knowledge-tool-denied-v2": {
+    "version": "2.0.0",
     "synthetic": true,
     "assertions": {
       "next_slot_id": "d2-13",
-      "tools_called": [
-        "retrieve_knowledge"
-      ],
-      "stages": [
-        "looking_up_place",
-        "writing"
-      ],
-      "labels": [
-        "Ga Đà Lạt",
-        null
-      ],
-      "status": "completed",
-      "citation_types": [
-        "knowledge"
-      ]
+      "tools_called": [],
+      "stages": [],
+      "labels": [],
+      "status": "failed",
+      "execution_error": "generation_failed",
+      "citation_types": [],
+      "actions": []
     }
   },
   "companion-da-lat-weather-unavailable-v1": {

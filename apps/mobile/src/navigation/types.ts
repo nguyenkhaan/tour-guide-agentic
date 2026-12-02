@@ -48,7 +48,7 @@ export type RootStackParamList = {
   Profile: undefined;
   PrivacyCenter: undefined;
   MemoryList: { proposalIds: string[] } | undefined;
-  TraceSummary: { tripId?: string } | undefined;
+  TraceSummary: { tripId?: string; destinationId?: string; runId?: string } | undefined;
   IncidentReport: { tripId?: string; destinationId?: string } | undefined;
   Booking: { tripId: string };
   AgentSessions: undefined;

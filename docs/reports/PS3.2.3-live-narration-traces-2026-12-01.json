@@ -1,0 +1,164 @@
+{
+  "checked_at": "2026-12-01T09:07:05.739879+07:00",
+  "accepted_commit": null,
+  "source_tree_sha256": "7a4808bb504558c9e3c655f6eb9ba285b063452eb849443c6d81917bacb35a2b",
+  "tests_passed": 2,
+  "duration": "55.5s",
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "records": [
+    {
+      "project": "mobile",
+      "mode": "live",
+      "database": "isolated_postgresql",
+      "results": [
+        {
+          "language": "en",
+          "status": "completed",
+          "citations": 1
+        },
+        {
+          "language": "vi",
+          "status": "completed",
+          "citations": 1
+        }
+      ],
+      "trace": [
+        {
+          "run_id": "6820d458-8e95-48f4-890a-b95f73395aad",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "6820d458-8e95-48f4-890a-b95f73395aad",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "6820d458-8e95-48f4-890a-b95f73395aad",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "6820d458-8e95-48f4-890a-b95f73395aad",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "06eabedf-ae9a-4824-8c77-c499ed09930e",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "06eabedf-ae9a-4824-8c77-c499ed09930e",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "06eabedf-ae9a-4824-8c77-c499ed09930e",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "06eabedf-ae9a-4824-8c77-c499ed09930e",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success",
+          "code": null
+        }
+      ]
+    },
+    {
+      "project": "tablet",
+      "mode": "live",
+      "database": "isolated_postgresql",
+      "results": [
+        {
+          "language": "en",
+          "status": "completed",
+          "citations": 1
+        },
+        {
+          "language": "vi",
+          "status": "completed",
+          "citations": 1
+        }
+      ],
+      "trace": [
+        {
+          "run_id": "1e7e3bcd-bb41-48e2-8975-9213cf0077dd",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "1e7e3bcd-bb41-48e2-8975-9213cf0077dd",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "1e7e3bcd-bb41-48e2-8975-9213cf0077dd",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "1e7e3bcd-bb41-48e2-8975-9213cf0077dd",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "dbc153f0-1e3e-4629-a3bd-b196f442a8ce",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "dbc153f0-1e3e-4629-a3bd-b196f442a8ce",
+          "destination_id": "da-lat",
+          "node": "narration_check",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "dbc153f0-1e3e-4629-a3bd-b196f442a8ce",
+          "destination_id": "da-lat",
+          "node": "narration_generate",
+          "status": "success",
+          "code": null
+        },
+        {
+          "run_id": "dbc153f0-1e3e-4629-a3bd-b196f442a8ce",
+          "destination_id": "da-lat",
+          "node": "narration_retrieve",
+          "status": "success",
+          "code": null
+        }
+      ]
+    }
+  ],
+  "limits": "Only synthetic run IDs, destination, public node/status/code and citation counts; no prompt, answer text, credentials, URLs, provider/model values or user identity."
+}

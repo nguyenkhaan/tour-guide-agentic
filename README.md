@@ -128,7 +128,7 @@ bun run start
 ./scripts/run-ci.sh --all
 ```
 
-`--all` yêu cầu Bun 1.3.14 và hai generated artifacts khớp HEAD; chạy thêm Playwright với provider được kiểm soát. Integration hoặc E2E bị skip, expected failure hay không chạy test sẽ chặn gate. Live provider eval và kiểm tra build thiết bị vẫn cần evidence riêng; xem `docs/reports/PS3.2.3-release-candidate.md`.
+`--all` yêu cầu Bun 1.3.14 và hai generated artifacts khớp HEAD; chạy thêm Playwright với provider được kiểm soát. Database suite có ca planning dùng model thật: bật `RUN_LIVE_LLM_TESTS=1` trong môi trường chạy, với cấu hình `AGENT_*` hiện có. MinIO và schema `integration_test` phải sẵn sàng. Integration hoặc E2E bị skip, expected failure hay không chạy test sẽ chặn gate. Live provider eval và kiểm tra build thiết bị vẫn cần evidence riêng; xem `docs/reports/PS3.2.3-release-candidate.md`.
 
 ### Kích hoạt Git Pre-push Hook
 ```bash
@@ -168,6 +168,8 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | | Khởi động Expo bundler | `cd apps/mobile && bun run start` |
 | **Eval & Nguồn** | Chạy một eval case đơn lẻ | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
+| | Chạy toàn bộ eval, ghi kết quả vào `evals/results/` | `apps/backend/.venv/bin/python scripts/run_eval.py --all` |
+| | Chạy eval theo UC / liệt kê suite | `apps/backend/.venv/bin/python scripts/run_eval.py --uc UC-01` · `--list` |
 | | Kiểm tra tính hợp lệ của inventory nguồn | `apps/backend/.venv/bin/python scripts/validate_sources.py` |
 | **Toàn cục** | Chạy CI hermetic kiểm tra toàn bộ | `./scripts/run-ci.sh` |
 | | Chạy CI kèm integration và Playwright controlled, từ candidate có Bun 1.3.14 và generated artifacts khớp HEAD; skip làm gate thất bại | `./scripts/run-ci.sh --all` |
@@ -207,12 +209,16 @@ Theo yêu cầu đề bài và quyết định [D-06](docs/product/decisions.md#
 ## 8. Đánh giá Tự động (Evals) & Ngưỡng Chất lượng (Benchmark Metrics)
 
 Thư mục `evals/` chứa bộ dữ liệu kiểm thử đánh giá năng lực agentic:
-- `evals/fixtures/`: Chứa các ca kiểm thử đầu vào (`cases.json`, `destinations.json`, `trip_requests.json`, `uc01-trip-requests.json`) gắn nhãn `case_id`, `destination_id`, `version` và `synthetic: true`.
-- `evals/gold/`: Chứa đáp án chuẩn (`evals/gold/cases.json`) **chỉ được đọc bởi trình chấm `scripts/run_eval.py`**, tuyệt đối không bao giờ được nạp vào prompt hay tool của agent.
+- `evals/suites.json`: Danh sách bộ eval (suite) theo UC, gồm đường dẫn đề/đáp án, chế độ chạy, số case tối thiểu và ngưỡng đạt.
+- `evals/fixtures/`: Đề eval của các suite mới (đầu vào gắn `case_id`, `destination_id`, `version`, `synthetic: true`).
+- `evals/gold/`: Đáp án của các suite mới, **chỉ được đọc bởi trình chấm sau khi agent làm xong**, tuyệt đối không nạp vào prompt hay tool của agent.
+- `evals/results/`: Kết quả mỗi lần chạy; chỉ `evals/results/baselines/` được commit.
+- `evals/legacy/`: Đề và đáp án cũ (sẽ làm lại, chỉ để tham khảo). Vẫn được lệnh `--case-id`, một số test và mock backend (`legacy/fixtures/destinations.json`) dùng; xem [`evals/legacy/README.md`](evals/legacy/README.md).
 
-Chạy kiểm thử eval cho một case cụ thể:
+Chạy kiểm thử eval cho một case cụ thể, hoặc toàn bộ suite đã đăng ký trong `evals/suites.json` (xem [hướng dẫn khung eval](docs/quality/eval-harness-guide.md)):
 ```bash
-apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-timeout
+apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-success-v1
+apps/backend/.venv/bin/python scripts/run_eval.py --all
 ```
 
 ### Bảng Ngưỡng Đạt Chuẩn theo Use Case (`docs/quality/evaluation.md`)
@@ -262,7 +268,7 @@ apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-timeo
 │   └── ps1.2.5-seed.yaml     # Dữ liệu hạt giống đối chiếu nguồn cho demo
 ├── docs/
 │   ├── CONTENT.md            # Mục lục và lộ trình đọc tài liệu
-│   ├── DATABASE.txt          # Lược đồ tổng thể 18 bảng của toàn bộ ứng dụng
+│   ├── DATABASE.txt          # Lược đồ 20 bảng (18 baseline + hai phần mở rộng)
 │   ├── requirement.md        # Đề bài môn học gốc (chỉ đọc)
 │   ├── product/              # Ý tưởng, quyết định kỹ thuật (D-01..D-19), đặc tả và phân công
 │   ├── design/               # Thiết kế kiến trúc, CSDL, contracts, giao diện, RAG và an toàn
@@ -278,7 +284,8 @@ apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-timeo
 │   ├── check-secrets.sh      # Quét rò rỉ secret/credential trên git index và working tree
 │   ├── run-ci.sh             # Pipeline CI: secrets → backend → mobile (--all thêm integration tests)
 │   ├── run-dev.sh            # Khởi động đồng thời FastAPI backend và Expo bundler
-│   ├── run_eval.py           # Trình chạy kiểm thử đánh giá tự động (--case-id)
+│   ├── run_eval.py           # Trình chạy eval (--case-id, --all, --uc, --suite, --list)
+│   ├── eval_harness/         # Lõi khung eval: registry suite, adapter, chấm điểm, báo cáo
 │   └── validate_sources.py   # Trình kiểm tra tính toàn vẹn của data/sources/inventory.yaml
 └── skills/
     └── itinerary-planning/   # Skill khai báo có kiểm duyệt (SKILL.md + contract.json)

@@ -686,6 +686,11 @@ async function loginThroughUi(page: Page) {
 }
 
 test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
+  test.beforeEach(async ({ page }) => {
+    // Keep the calendar aligned with the fixed November scenario dates.
+    await page.clock.setFixedTime(new Date("2026-11-16T08:00:00Z"));
+  });
+
   test("keeps Hỏi AI clear of timeline cards and transit pills while scrolling", async ({
     page
   }, testInfo) => {

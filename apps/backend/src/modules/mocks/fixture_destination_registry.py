@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
-DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "evals" / "fixtures" / "destinations.json"
+DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "evals" / "legacy" / "fixtures" / "destinations.json"
 
 
 class FixtureDestinationRegistry:

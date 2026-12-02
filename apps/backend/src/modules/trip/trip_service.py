@@ -35,6 +35,7 @@ from src.agentic.workflows.trip.contract import (
 )
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.models.approval_records import ApprovalRecordModel
+from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.trace_events import TraceEventModel
 from src.models.trip_alerts import TripAlertModel
 from src.models.trip_states import TripStateModel
@@ -44,11 +45,15 @@ from src.modules.trip.trip_dto import (
     CompletedSlotsResponse,
     PatchItineraryRequest,
     PatchItineraryResponse,
+    TraceSummaryResponse,
     TripAlertClosingStatus,
     TripAlertSeverity,
     TripAlertStatus,
     TripStatus,
     UpdateCompletedSlotsRequest,
+)
+from src.modules.trip.trip_dto import (
+    project_trace_summary_event as _trace_summary_event,
 )
 from src.services.itinerary_validator import ItineraryValidator
 from src.services.poi_pricing import quote_ticket_price
@@ -809,6 +814,134 @@ class TripService:
         )
 
     # ------------------------------------------------------------------ traces
+
+    async def get_trace_summary(
+        self,
+        user_id: str,
+        *,
+        destination_id: str,
+        trip_id: uuid.UUID | None = None,
+        run_id: str | None = None,
+        technical: bool = False,
+        actor_role: str = "user",
+    ) -> TraceSummaryResponse:
+        if technical and actor_role not in {"admin", "operator"}:
+            raise HTTPException(status_code=403, detail="Technical trace access is forbidden")
+        if trip_id is None and run_id is None:
+            raise HTTPException(status_code=422, detail="Provide trip_id or run_id")
+        _ensure_supported_destination(destination_id)
+        if trip_id is not None:
+            if technical:
+                trip = await self._session.scalar(
+                    select(TripStateModel).where(
+                        TripStateModel.trip_id == trip_id,
+                        TripStateModel.destination_id == destination_id,
+                        TripStateModel.deleted_at.is_(None),
+                        TripStateModel.expires_at > func.now(),
+                    )
+                )
+            else:
+                trip = await self.get_trip(user_id, trip_id)
+            if trip is None or trip.destination_id != destination_id:
+                if technical:
+                    await self._audit_trace_access(
+                        user_id, None, destination_id, str(trip_id), "denied"
+                    )
+                raise HTTPException(status_code=404, detail="Trace not found")
+        active_trip = (
+            select(TripStateModel.trip_id)
+            .where(
+                TripStateModel.trip_id == TraceEventModel.trip_id,
+                TripStateModel.user_id == TraceEventModel.user_id,
+                TripStateModel.destination_id == destination_id,
+                TripStateModel.deleted_at.is_(None),
+                TripStateModel.expires_at > func.now(),
+            )
+            .exists()
+        )
+        statement = select(TraceEventModel).where(
+            TraceEventModel.destination_id == destination_id,
+            TraceEventModel.expires_at > func.now(),
+            or_(TraceEventModel.trip_id.is_(None), active_trip),
+        )
+        if not technical:
+            statement = statement.where(TraceEventModel.user_id == user_id)
+        else:
+            statement = statement.where(TraceEventModel.user_id.is_not(None))
+        if trip_id is not None:
+            statement = statement.where(TraceEventModel.trip_id == trip_id)
+        if run_id is not None:
+            statement = statement.where(TraceEventModel.run_id == run_id)
+        rows = list(
+            (
+                await self._session.scalars(
+                    statement.order_by(
+                        TraceEventModel.created_at.desc(), TraceEventModel.event_id.desc()
+                    )
+                    .limit(MAX_TRACE_EVENTS + 1)
+                    .execution_options(**FRESH_ROWS)
+                )
+            ).all()
+        )
+        if technical:
+            subjects = {row.user_id for row in rows} or {None}
+            for subject in subjects:
+                await self._audit_trace_access(
+                    user_id,
+                    subject,
+                    destination_id,
+                    run_id or str(trip_id),
+                    "denied" if run_id is not None and not rows else "allowed",
+                )
+        if run_id is not None and not rows:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        truncated = len(rows) > MAX_TRACE_EVENTS
+        items = [_trace_summary_event(row) for row in reversed(rows[:MAX_TRACE_EVENTS])]
+        model_events = [item for item in items if item.event_type == "model_call"]
+        known_costs = [item.api_cost_usd for item in model_events if item.api_cost_usd is not None]
+        complete = bool(model_events) and len(known_costs) == len(model_events) and not truncated
+        public_run_id = None
+        if run_id is not None:
+            try:
+                public_run_id = str(uuid.UUID(run_id))
+            except ValueError:
+                public_run_id = "unknown"
+        return TraceSummaryResponse(
+            destination_id=destination_id,
+            trip_id=trip_id,
+            run_id=public_run_id,
+            items=items,
+            truncated=truncated,
+            total_api_cost_usd=sum(known_costs) if complete else None,
+            cost_status="complete" if complete else "incomplete" if known_costs else "unavailable",
+        )
+
+    async def _audit_trace_access(
+        self,
+        actor: str,
+        subject: str | None,
+        destination_id: str,
+        resource_id: str,
+        outcome: str,
+    ) -> None:
+        self._session.add(
+            AuditAccessLogModel(
+                audit_access_log_id=uuid.uuid4(),
+                actor_user_id=actor,
+                subject_user_id=subject,
+                action="read_trace_summary",
+                resource_type="trace_events",
+                resource_id=resource_id,
+                outcome=outcome,
+                metadata_json={"destination_id": destination_id},
+                created_at=datetime.now(UTC),
+            )
+        )
+        try:
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
 
     async def list_trace_events(
         self,

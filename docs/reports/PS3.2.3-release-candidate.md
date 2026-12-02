@@ -1,96 +1,86 @@
-# PS3.2.3 / Issue #70 — Working-tree verification, 2026-11-29
+# PS3.2.3 / Issue #70 — Release evidence, 2026-12-01
 
-**Decision: NO-GO.** This report verifies changes on top of `6db8f7f7f24278e4f8afa4d6ca96336ec2a3140d`. Existing uncommitted work was preserved. It is not evidence for a clean release commit. Machine-readable versions, hashes, results and blockers are in [release-evidence.json](PS3.2.3-release-evidence.json).
+**Current decision: PENDING REVERIFICATION — Issue #70 remains open.** The user has authorized committing and pushing after the follow-up checks. Accepted code commit is still unassigned. The prior passing gate below ran against a 904-file working-tree snapshot based on `ef7d1958b7a05afb6cbfeb7ed479ef36bc4c18a4`; its fingerprint and counts are historical and do not attest to the new tests.
 
-## Initial execution — 2026-11-28
+## PR #143 review follow-up — code snapshot `cd47238`
 
-- Added a six-UC API journey using one real registration/JWT across both destinations: intake, planning with three reviewers, VI/EN corpus citations, incident report/resume/choose, explicit memory confirmation and another trip that applies the memory. Switching destination leaves the earlier itinerary intact. Controlled model/retrieval responses exercise real workflows, validation, HTTP routes and PostgreSQL; they do not measure live model quality or prove the complete mobile journey.
-- Added foundation HTTP coverage for registration/login/profile/conversation/messages/trips/refresh/logout. D-18 logout remains stateless: issued tokens remain valid. D-28 password reset rejects old refresh tokens, consumes the challenge, rejects the old password and permits a new login/refresh.
-- Reproduced password-reset insertion failure under the isolated DB role. Migration 0011 enables RLS, while test setup granted table privileges without a policy. Added an idempotent policy only for `app_test_role` on `integration_test.password_reset_challenges`. No production RLS, role permissions or public migration was changed.
-- Added migration lifecycle coverage in a disposable schema within a transaction that is rolled back. Replays application migrations, exercises 0011 down/re-up, preserves a synthetic user/trip, rejects downgrade after a password-reset marker and verifies the disposable schema is gone.
-- Added mandatory unittest and Playwright result checks. Skips, expected failures, empty selections and failed attempts cannot certify the respective gate. `run-ci.sh --all` now requires the pinned Bun and generated artifacts at HEAD, runs strict DB integration and runs the controlled Playwright suite. Live narration remains a separate gate.
-- Reproduced an eval runner bug where `status=fail` returned exit code 0. The runner now returns 1, with a regression test.
-- Corrected obsolete phase-plan wording that described implemented media endpoints as unavailable stubs. Live storage safety verification passed in the follow-up below; media has no approved TTL and must not be automatically purged.
+The review fixes and merge with `dev` (`2f4e2e6`) are pushed. The reviewer repair now passes the reviewed itinerary to the planner so `previous_slots` resolves the actual `slot_ref`; the MinIO URL expiry test allows ten seconds for its first read and polls until a bounded deadline. Both merge conflicts were resolved without dropping either test's assertions/imports. GitHub reported `MERGEABLE` / `CLEAN` after the push, with no configured PR checks.
 
-## Initial verification — 2026-11-28
+Focused planner/reviewer tests: **27 passed** on this code snapshot. The local environment lacks the `langchain` package, so this run replaced only its unused provider-factory import with a test-process stub; the planner used its existing fake model and the real graph code. Ruff lint/format, Python syntax, Bun test-file bundling and `git diff --check` passed. This is focused regression evidence, not a substitute for unchanged `./scripts/run-ci.sh --all`, live MinIO/PostgreSQL or generated contract regeneration. Criterion 7 remains pending until those gates pass against an accepted commit. Current normalized source hashes are recorded under `pr143_review_reverification` in the machine-readable evidence; historical counts and hashes below remain unchanged.
 
-| Check | Result | Limits |
+## Follow-up verification — 2026-12-01
+
+| Check | Result |
+| --- | --- |
+| CI unit module inventory | 93/93 module files listed; five missing modules added |
+| Targeted offline regression | 88 tests passed before the additional Memory Proposal unit assertions |
+| Memory Proposal owner GET | 26 unit tests passed after adding HTTP 200, response equality, no durable write and HTTP 401 assertions; PostgreSQL integration assertions added, execution blocked |
+| Destinations and POIs | Integration assertions added for both destinations, manifest/corpus parity and HTTP 404/422; PostgreSQL execution blocked |
+| Weather and route-paths | 2 ASGI integration tests passed with controlled provider responses; weather success/timeout/out-of-window and route geometry/timeout/cross-destination rejection |
+| Backend Ruff | Format check 401 files and lint passed |
+| Offline CI replay | PASS, exit 0, using the existing workspace UV cache and Bun 1.3.14; 1,068 backend unit tests, mypy 263 source files, mobile typecheck/lint/generated parity, 511 Jest tests in 63 suites |
+| Full CI | Exit 2: secret scan passed; UV cache lock failed with Windows access denied (os error 5) |
+| PostgreSQL integration attempt | Setup failed with `PermissionError: [WinError 5] Access is denied`; escalated retry was not executed because automatic approval review hit its usage limit |
+| Release commit, push, PR and issue closure | Pending fresh passing full CI and accepted commit identity |
+
+## Prior passing snapshot (historical)
+
+| Check | Executed result |
+| --- | --- |
+| Unchanged `./scripts/run-ci.sh --all` | PASS, exit 0; Bun 1.3.14, existing live planner opt-in enabled |
+| Secrets, Ruff, mypy | PASS; 400 Python files formatted, 263 source files typechecked |
+| Backend offline | 1039 PASS |
+| Backend integration | 132 PASS, 931.01s, zero skips/expected failures |
+| Mobile typecheck/lint/generated parity | PASS; generated artifact content matches HEAD |
+| Jest | 511 PASS / 63 suites |
+| Bun client/contract integration | 7 PASS, including LF/CRLF, actual drift and missing-file regression |
+| Controlled Playwright | 38 PASS; mobile 390×844 and tablet 768×1024, strict reporter, no skips/failed attempts |
+| Separate live narration Playwright | 2 PASS; actual embeddings/Qdrant/generation/checker/PostgreSQL, both VI/EN |
+| Live media | All 8 MinIO/PostgreSQL cases PASS inside the integration gate |
+
+Machine-readable versions, hashes and counts: [release evidence](PS3.2.3-release-evidence.json). Source fingerprint: `7a4808bb504558c9e3c655f6eb9ba285b063452eb849443c6d81917bacb35a2b`. API/build versions are `0.1.0` / `0.1.0`; per-destination manifests and lockfiles are hashed in that artifact. Private model/provider values are represented only by the unchanged configuration fingerprint; no provider/model, threshold, retry limit, public API/schema or retention policy was changed.
+
+## Fixed defects and approved missing evidence
+
+- Remove the duplicate model import; normalize generated-checker comparisons and declare LF attributes. The checker still rejects real content drift and missing artifacts.
+- Repair obsolete integration fixtures: planning-purpose argument, explicit fixture lodging choice, reviewer schema, current response fields, draft-to-confirm transition and cursor shape. Cold-cache weather tests assert the injected provider is called.
+- Fix fixed-calendar test time and hidden/retained navigation-stack selectors. The six-UC journey includes both destinations, memory applied to the next trip, incident resume and account A/B trip/memory/trace UI isolation.
+- Clarify lodging opt-out and both opening/closing bounds in planner repair instructions. A regression reproduced lost slot identity after an invalid stop is dropped: `previous_slots` now supplies only actual POI/day/time/role, without notes, coordinates or owner identity. The regression failed before the fix; 85 related planner/lodging/review/edit/memory tests then passed. The live gate returned HTTP 200, validation `warning`, 1 planner round(s), zero error violations.
+- User-approved evidence additions cover companion real graph/persistence/replay/cancel/provider failure, actual Guide corpus, suggestions real graph/PostgreSQL, refresh-hold HTTP, trip title/completed slots, sync/async replan/cancel, and media HTTP DELETE/URL expiry/rollback. No new product endpoint or schema was added.
+- Restore existing Docker/MinIO test storage after it stopped. Storage tests protect signed URLs from INFO logging; completed task logs are URL-redacted and HTTP observations retain only operation templates/statuses/test identities.
+
+## Shared Supabase and persisted audit
+
+Read-only [0011 verification](PS3.2.3-shared-0011-2026-12-01.json) confirms the migration ledger, reset table, revocation marker and RLS. [Catalog evidence](PS3.2.3-schema-detail-2026-12-01.json) finds 20/20 tables and matching columns/types/nullability, reviewed equivalent defaults, 20 primary keys, 24 foreign keys and 7 unique keys. All named model checks/indexes are present; name matching alone is not claimed as semantic equality.
+
+[Permissions/retention evidence](PS3.2.3-shared-permissions-retention-2026-12-01.json) finds no effective Data API table/column privileges, no PUBLIC table grants, the exact approved 0006 purge body and active daily cron. The integration suite separately compares the 18-table shared baseline against disposable migration replay and tests 0011 down/re-up, preserving rows and refusing unsafe reset rollback. No shared public migration or media purge was performed.
+
+[Fault/permission/audit ledger](PS3.2.3-fault-permission-audit-2026-12-01.md) maps all seven dependency faults and approved role operations to assertions. The community/operations integration compares persisted audit actor, subject, action, resource, metadata, outcome and timestamp; it also checks audit filtering/pagination. This does not claim denied requests create audit rows.
+
+## PS3.2.3 — all 13 criteria
+
+| # | Criterion | Evidence / result |
 | --- | --- | --- |
-| Backend format/lint/mypy | PASS: 396 Python files formatted; 263 source files typechecked | Working tree |
-| Mobile full Jest | PASS: 56 suites, 454 tests | Executed before correcting the reporter's async type signature; corrected reporter then passed all 7 focused tests |
-| Incident, Memory/Privacy, auth, trace focused Jest | PASS: 12 tests | Component coverage, not linked real-HTTP UI |
-| Setup, strict runner and eval regression | PASS: 28 tests | Offline |
-| Mobile TypeScript/lint | PASS | Working tree |
-| OpenAPI generation/drift | PASS | Generated files still differ from HEAD; no commit was made |
-| Bun generated-client HTTP integration | PASS: 6 tests | Local real FastAPI, authentication rejection/catalog/error mapping |
-| Web UI specs | PASS: 14 tests | UI response fixtures; not live backend evidence |
-| Controlled narration HTTP/PostgreSQL Playwright | PASS: 6 tests, mobile and tablet | VI/EN, citations/no-answer, Qdrant/Gemini/checker faults and ownership; provider boundaries controlled |
-| Linked six-UC API journey | PASS: 1 test, 259.565s | Both destinations on one registered user; complete UI linkage remains pending |
-| Foundation HTTP journey | PASS | D-18 logout semantics explicit |
-| Password-reset HTTP | PASS after isolated policy fix: 1 test, 8.604s | Shared schema has not received 0011 |
-| Disposable migration lifecycle | PASS: 1 test, 10.223s | Transactional lifecycle of application migrations and newest rollback; not a production deployment rehearsal or rollback of Supabase platform setup |
-| Targeted backend regression | PASS: 23 tests, 492.272s | Auth JWT/foundation/reset, incident, booking, community/operations and A/B trip/memory/trace; sequential isolated DB run |
-| Secret scan | PASS: 1,055 files plus Git index | Same filename/content patterns as `check-secrets.sh`, executed in batches; original per-file shell invocation interrupted, not reported as completed |
-| MinIO live storage (follow-up 2026-11-29) | PASS: 7 tests, 11.534s | Existing configured `tour-guide-minio` restarted; health, synthetic round-trip, owner boundary, compensation and deleted URL verified |
-| Full release CI | BLOCKED by candidate prerequisite | Local Bun 1.3.14 now verified; generated artifacts still differ from HEAD |
+| 1 | Generated contract committed, no drift | PASS: regeneration/parity and generated content at HEAD |
+| 2 | Six linked UCs on one identity | PASS: real HTTP/PostgreSQL two-city journey and controlled browser journey |
+| 3 | Both destinations, new trip on switch | PASS: separate trip IDs, destination-bound data and next-trip memory |
+| 4 | A/B trip, memory and trace | PASS: direct owner/destination denial and actual account-switch UI |
+| 5 | Seven dependency faults with safe UI | PASS: model, embeddings, Qdrant, database, weather, routing and mock booking; see fault ledger |
+| 6 | Changed-price consent, retry/resume, one effect | PASS: renewed price approval, separate cancel consent, rollback and lost-response replay |
+| 7 | API/data/build version and accepted commit | PENDING: historical versions/hashes recorded; fresh gate and accepted commit required |
+| 8 | Foundation identity lifecycle | PASS: register/login/profile/conversations/trips; stateless logout and reset refresh-revocation semantics |
+| 9 | Community/operations roles and audit | PASS: HTTP/PostgreSQL role matrix and exact persisted audit comparison |
+| 10 | All approved tables mapped | PASS: [20-table inventory](PS3.2.3-schema-coverage.md), 18 baseline plus two approved extensions |
+| 11 | Every approved operation linked | PASS: [97-operation inventory](PS3.2.3-api-coverage.md), [executed HTTP ledger](PS3.2.3-api-runtime-2026-12-01.json); unit/integration layers distinguished |
+| 12 | Shared schema/retention and isolated lifecycle | PASS: read-only shared metadata/permissions/retention plus disposable up/down/re-up |
+| 13 | Actual media binary safety | PASS: live round-trip, HTTP delete, owner isolation, URL expiry while object remains, compensation after database failure |
 
-The first Playwright run had 14 passing UI cases and six HTTP host startup failures. A separate lifespan probe reproduced `PermissionError` in the sandbox. A network-enabled rerun of those six cases passed; the original 20-test invocation must still be recorded as failed. Database suites must execute serially because their shared `integration_test` setup truncates tables.
+## Failed and superseded attempts
 
-The full offline backend baseline run was interrupted; subsequent code edits had invalidated its snapshot. No full backend pass is claimed. Earlier broad runs interrupted while diagnosing sandbox access are also not passes. Historical checklist ticks do not replace a fresh result.
+Earlier runs exposed obsolete fixtures, warm-cache interference, unavailable Docker storage and calendar/navigation selectors; none of their failures or skips were accepted. The first successful full gate (1,038 offline / 131 integration / 38 controlled browser) predates suggestions and slot-reference context. A later run stopped after a live planner FAIL before its suite finished; its final response body was not retained. Subsequent diagnostics and the failing slot-reference regression informed the repair-context fix. [Machine evidence](PS3.2.3-release-evidence.json) identifies the relevant historical logs and the final accepted run separately.
 
-## Shared schema findings
+## Limits and replay
 
-[Read-only snapshot](PS3.2.3-schema-snapshot.json) contains table presence, missing/extra column names, FK/index counts and migration ledger; no credentials or user rows. Shared `public` contains all 18 baseline tables and `poi_images`. It lacks `password_reset_challenges` and `users.password_reset_at`. Isolated schema contains the additional 0011 objects. Shared deployment therefore remains incompatible with the current password-reset model until team-reviewed 0011 is applied.
+Run the unchanged full command with Bun 1.3.14 first on PATH, `RUN_LIVE_LLM_TESTS=1`, existing `AGENT_*`, isolated test database and MinIO available. No skip/expected failure/empty suite is accepted. Live narration runs separately by selecting the existing `LIVE Gemini` tests; [redacted live traces](PS3.2.3-live-narration-traces-2026-12-01.json) retain both language results and retrieval/generation/checker nodes.
 
-This snapshot does not compare every column type/default, index definition, check expression or permission. Counts are inventory evidence, not parity certification. The isolated test role policy was applied only in `integration_test` and is unrelated to public migration approval.
-
-## Acceptance status and next deliverable
-
-| # | Acceptance | Status / remaining evidence |
-| --- | --- | --- |
-| 1 | OpenAPI/generated client | Working-tree parity passes; freeze/integrate artifacts into candidate and verify no HEAD diff |
-| 2 | Six linked UCs | API journey and controlled real-HTTP mobile/tablet journey pass |
-| 3 | Two destinations/switch | Same user completes both cities with distinct trips, pending incident resume and confirmed memory applied to the next trip |
-| 4 | A/B trip/memory/trace | Fresh direct HTTP isolation regression passes; connected account-switch UI evidence remains part of the complete journey gate |
-| 5 | Seven provider failures | Controlled UI/HTTP cases pass for model, embedding, Qdrant, DB, weather, routing and mock booking; exhaustive per-operation fault/trace ledger remains pending |
-| 6 | Changed-price/idempotency | 14 booking integration tests and mobile/tablet UI price reapproval, restoration, cancellation and lost-response replay pass |
-| 7 | Versions/release gate | Hash manifest and strict gates implemented; clean candidate full run, live eval and device build pending |
-| 8 | Foundation/revocation | HTTP slice passes with D-18/D-28 semantics; deployment blocked on shared 0011 |
-| 9 | Community/operations/audit | Fresh HTTP regression passes; full approved role/operation evidence ledger still required |
-| 10 | 18-table inventory | All baseline tables plus POI images present; detailed actual/ORM column types and nullability match for present columns. Fifteen SQL-default notation differences reviewed as equivalent; constraint/index/RLS permission semantics still require review |
-| 11 | API matrix | Every approved operation still needs evidence linkage; route existence is not E2E proof |
-| 12 | Shared/migration lifecycle | Read-only snapshot and disposable lifecycle pass; shared 0011 approval/deployment and complete parity pending |
-| 13 | Media/retention | Live storage safety suite passes 7/7. No approved media TTL; keep automatic purge disabled pending team decision |
-
-## Closure prerequisites
-
-1. Integrate the existing working-tree work into a reviewed candidate and use Bun 1.3.14. Do not force-stage or commit other contributors' changes.
-2. Obtain team review of the existing 0011 migration pair, deploy using the approved migration process and repeat read-only parity checks. Never downgrade shared public schema for testing.
-3. Keep the approved test storage available. Its live safety suite passed after restarting the existing configured local container; no new credentials, image or storage lifecycle policy were introduced. Media TTL still needs a team decision.
-4. Complete the UI/provider/API-ledger slices in `tasks/plan.md`, then run the strict full integration/Playwright gate, required live model eval and demo-device build on the same candidate.
-5. Update the version/hash evidence after the final source change. Close issue #70 only when all 13 criteria have supporting results.
-
-## Follow-up implementation — 2026-11-29
-
-No new SQL migration was created or applied. The existing 0011 pair is unchanged and remains a separate shared-deployment review item.
-
-- Initial asynchronous itinerary generation now runs the same planner/three-reviewer workflow as synchronous generation and persists its reports. Cancellation while review is waiting leaves no itinerary write.
-- Public POI catalogs are cached per registry/destination/data version, with file metadata invalidation and defensive copies. Regression tests cover changed source approval, changed dataset, nested mutation and destination isolation.
-- Review/alert API failures no longer turn into demo reports or invented warnings. A slow profile-default response no longer overwrites travel fields the user has edited.
-- CORS permits the contract's `Idempotency-Key` header for memory writes.
-- Booking UI uses generated types/client, explicit price/action dialogs, refreshed quotes after conflicts, exact approval/idempotency reuse after uncertain responses, separate cancellation approval and owner-scoped restoration. The additive GET booking-history contract exposes no approval, operation keys or raw state; existing trip JSON stores all data, so no migration is needed.
-- The real HTTP/PostgreSQL release UI harness joins all six UCs across both cities and injects model, DB, weather, routing and mock-booking faults. Licensed corpus/model/provider boundaries remain controlled; these tests do not certify live model quality. Faults with no fresh cache explicitly clear/disable test caches; ordinary valid cached data is not incorrectly reported as fabricated.
-
-Fresh follow-up results: 82 focused backend tests passed in 69.870s; booking integration 14/14 passed in 90.801s; full mobile Jest 463/463 passed across 57 suites in 54.317s. Backend format/lint/mypy passed (397 files/263 source files); generated contract parity and mobile lint/types passed. MinIO live safety passed 7/7. The standalone new mobile routing/booking E2E slice passed 3/3 in 1.2m. The final combined controlled Playwright suite passed **34/34 in 6.8m**, mobile and tablet, with the mandatory no-skip/no-failed-attempt reporter. The local generated-client HTTP suite passed 6/6 with clean process exit under Windows process permissions. Secret scan passed.
-
-[Detailed shared-schema snapshot](PS3.2.3-schema-detail.json) was captured read-only on 2026-11-29. Of 20 ORM tables, 19 are present; the only missing table is `password_reset_challenges` and the only missing column is `users.password_reset_at`. Present columns have no type/nullability mismatches. The artifact includes actual FK, PK, unique/check/index definitions and RLS flags (19 tables; no policies). All 15 SQL-default differences were reviewed as equivalent varchar casts or the same 10-minute/14-day/30-day intervals, with reasons recorded. This does not certify every constraint/index/role permission. No user rows/configuration values were queried.
-
-An earlier eight-case UI run had 7 passes and a tablet timeout during active source edits. Another had 6 passes with warm weather cache expectations that were wrong. Both runs remain failures; neither is used as a passing gate. Earlier interrupted broad backend runs are not passes either.
-
-The pinned local Bun 1.3.14 passes the runtime prerequisite. `scripts/run-ci.sh --all` still exits 1 with `Release integration requires generated API artifacts committed at HEAD.` No other contributors' changes were staged or committed to bypass this gate.
-
-The existing live narration Playwright suite also passed **2/2 in 56.7s**, mobile/tablet, using configured Gemini embeddings, Qdrant retrieval, live generation/checker and isolated PostgreSQL. This was a read-only public-place smoke test, with no corpus upload or provider change. It does not replace the full live quality/eval matrix for all graded use cases. After the combined run, a static label mapping was corrected to distinguish `held` from `cancelled`; all seven booking unit tests passed again.
-
-The final strict backend baseline passed **1,060/1,060 tests across 91 root modules in 515.929s**, with zero failures, errors, skips or expected failures. Integration modules were excluded from that offline selection. The first broad run failed with 8 failures/3 errors; fixes isolated HTTP-validation tests from DB configuration, stubbed weather in offline slot-edit tests, aligned hotel fixtures with reviewed data, made the unverified lodging fixture explicitly unverified and kept the TestClient event loop alive while background planner/reviewer jobs ran. The 20 affected tests passed before the complete successful rerun. Production validators/approval rules were not relaxed. Two existing test-library warnings (an unawaited AsyncMock and local Qdrant index support) remain non-fatal.
-
-The API inventory now covers **80 paths / 97 operations**, with 79 rows linking static HTTP test call sites, 12 rows recording explicit runtime evidence and six operations still without a direct ledger entry. Static references do not certify that every branch or permission scenario executed; RC-15 remains open. The working-tree fingerprint in the evidence manifest binds tracked/untracked non-ignored files, excluding the manifest itself; it is not a clean release commit.
+Controlled faults prove failure handling. A passing live smoke does not establish aggregate model quality or eliminate every stochastic model failure. The planner smoke covers explicit no-lodging planning. Full quality metrics and native-device/build acceptance remain PS3.2.4 and PS3.2.5 respectively. Source-changing work requires fresh evidence.

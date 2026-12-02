@@ -124,6 +124,8 @@ def create_validate_draft_node(
                     "operation": "itinerary_validator",
                     "rule": "itinerary_validator",
                     "decision": result.status,
+                    "round": state["round"],
+                    "code": "invalid_data" if result.status == "invalid" else None,
                     "violation_refs": tuple(v.rule for v in result.violations[:16]),
                 },
             )
