@@ -182,6 +182,11 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 
 `POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mobile bắt đầu lượt qua `POST /api/narration/runs` (202), đọc `NarrationRunResponse` qua `GET /api/narration/runs/{run_id}?destination_id=...`, bắt buộc JWT và owner/destination/session hợp lệ. Request hỗ trợ `language=auto|vi|en`, `preferred_language`, `poi_ids` tối đa ba, `intent=auto|knowledge` và `client_turn_id` để đọc lại cùng lượt khi response POST bị mất. Endpoint đồng bộ vẫn phục vụ caller cũ.
 
+Khi tạo kế hoạch từ chat, cả luồng đồng bộ và bất đồng bộ chỉ lưu bản nháp vượt qua validator, không thay đổi cơ chế dự phòng của biểu mẫu UC-02.
+`created_plans` phân biệt bản nháp đã được đánh giá đầy đủ và bản nháp cần xem xét qua các trường nullable `validation_status`, `review_complete`, `requires_user_attention` và `error_message`.
+Một đánh giá chỉ hoàn tất khi có báo cáo của đủ ba reviewer và không còn reviewer bị thiếu.
+Nếu có ít nhất một bản nháp được lưu thì kết quả là `completed`, với số lượng từng nhóm trong câu trả lời; nếu không lưu được bản nháp nào thì kết quả là `generation_failed`.
+
 `NarrationRunResponse.memory_suggestion` trả đề xuất UC-07 cho phiên đăng nhập đã gửi câu hỏi. Backend lọc phần riêng tư trước RAG và lịch sử. Lượt chỉ nêu sở thích xử lý cục bộ. Lưu memory thực hiện qua API xác nhận sau khi người dùng chọn.
 
 Job `running|completed|failed|cancelled` chỉ chứa stage thực tế và kết quả khi có. Kết quả `needs_clarification` có lựa chọn POI hoặc điểm đến. `generation_failed` biểu thị lỗi kỹ thuật. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Narration chỉ chấp nhận nguồn `knowledge` có URL công khai đã kiểm và dùng quyền chỉ đọc. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).

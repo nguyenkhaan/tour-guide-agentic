@@ -82,6 +82,9 @@ class PlanBoardCardDTO(BaseModel):
     created_at: datetime
     is_deleted: bool = False
     error_message: str | None = None
+    validation_status: Literal["valid", "warning", "invalid"] | None = None
+    review_complete: bool | None = None
+    requires_user_attention: bool | None = None
 
 
 class PlanProgressDTO(BaseModel):

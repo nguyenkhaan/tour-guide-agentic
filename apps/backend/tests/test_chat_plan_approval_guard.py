@@ -72,7 +72,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             patch.object(self.service, "_session", return_value=self.session)
         )
         self.create_plans = self.enterContext(
-            patch.object(self.service, "_create_chat_plans", return_value=())
+            patch.object(self.service, "_create_chat_plans", return_value=((), 0))
         )
 
     def assistant_message(self, metadata: dict) -> MessageModel:
