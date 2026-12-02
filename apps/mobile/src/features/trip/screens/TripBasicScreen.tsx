@@ -185,7 +185,7 @@ export function TripBasicScreen({ navigation }: Props) {
   const routeAfterProfile = (trip: NonNullable<TripDraft["trip"]>) => {
     const hasQuestions = (trip.clarification_questions?.length ?? 0) > 0;
     if (trip.profile.route === "plan" && !hasQuestions) {
-      navigation.navigate("PlanGenerating");
+      navigation.navigate("TripProfileSummary");
       return;
     }
     navigation.navigate("TripSuggestions");
@@ -208,6 +208,7 @@ export function TripBasicScreen({ navigation }: Props) {
         trip,
         submittedRequest: requestKey,
         itinerary: null,
+        planningMemorySelection: null,
         tripSuggestions: null,
         selectedSuggestionIds: [],
         clarificationAnswers: {},
@@ -493,7 +494,7 @@ export function TripBasicScreen({ navigation }: Props) {
           <AppButton
             disabled={!canSubmit}
             icon={Sparkles}
-            label="Tạo lịch trình với AI"
+            label="Tiếp tục lập lịch trình"
             loading={submitting}
             onPress={() => void submitProfile()}
             testID="trip-create-ai-btn"

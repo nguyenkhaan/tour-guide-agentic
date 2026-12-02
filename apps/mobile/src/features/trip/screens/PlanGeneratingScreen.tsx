@@ -31,7 +31,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating"> & {
   pollIntervalMs?: number;
 };
 
-type PlanError = { message: string; conflict?: boolean; tripOnlyUnavailable?: boolean };
+type PlanError = { message: string; conflict?: boolean; tripOnlyUnavailable?: boolean; planningMemoriesChanged?: boolean };
 
 const tripOnlyUnavailable: PlanError = {
   message: "Lưu ý tạm đã hết hạn hoặc không còn dùng được cho hồ sơ này. Hãy quay lại và nêu lại lưu ý nếu cần áp dụng.",
@@ -110,6 +110,8 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const pollWake = useRef<(() => void) | null>(null);
   const activeTripId = paramTripId ?? draft.trip?.trip_id;
   const trip = draft.trip?.trip_id === activeTripId ? draft.trip : null;
+  const pendingMemorySelection = draft.planningMemorySelection;
+  const memorySelection = !isReplan && pendingMemorySelection?.tripId === activeTripId ? pendingMemorySelection : null;
 
   const destinationId = draft.destination?.destination_id || trip?.destination_id || "da-lat";
   const destinationName =
@@ -159,12 +161,17 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
       return;
     }
     const constraintIds = !resumeRunId ? selection.ids : [];
-    const tripOnlyArgs = constraintIds.length ? [constraintIds] as const : [] as const;
+    const excludedIds = memorySelection?.excludedIds;
+    const planningArgs = excludedIds?.length
+      ? [constraintIds.length ? constraintIds : undefined, excludedIds] as const
+      : constraintIds.length ? [constraintIds] as const : [] as const;
     const replanBody = replanRequest && (constraintIds.length
       ? { ...replanRequest, session_constraint_ids: constraintIds }
       : replanRequest);
     const handleRunError = (caught: unknown) => {
-      if (caught instanceof ApiClientError && (
+      if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
+        setError({ message: "Danh sách sở thích đã thay đổi. Hãy xem lại lựa chọn trước khi tạo lịch trình.", planningMemoriesChanged: true });
+      } else if (caught instanceof ApiClientError && (
         (constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message)
       )) {
         invalidateTripOnlyMemory(activeTripId);
@@ -185,7 +192,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           ? await getRunStatus(activeTripId, resumeRunId)
           : isReplan
             ? await tripApi.startReplanRun!(activeTripId, replanBody!)
-            : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...tripOnlyArgs);
+            : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...planningArgs);
         if (!mounted.current || cancelled.current) return;
         activeRunId.current = currentRun.run_id;
         setRunStatus(currentRun);
@@ -237,6 +244,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           updateDraft({
             itinerary: nextItinerary,
             planningTripId: null,
+            ...(nextItinerary && memorySelection ? { planningMemorySelection: null } : {}),
             trip:
               trip && nextItinerary
                 ? { ...trip, version: nextItinerary.version }
@@ -278,10 +286,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     try {
       const itinerary = isReplan && tripApi.replanItinerary && replanBody
         ? await tripApi.replanItinerary(activeTripId, replanBody, controller.signal)
-        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal, ...tripOnlyArgs);
+        : await tripApi.createItinerary(activeTripId, trip?.version ?? 1, controller.signal, ...planningArgs);
       updateDraft({
         itinerary,
         planningTripId: null,
+        ...(memorySelection ? { planningMemorySelection: null } : {}),
         trip: trip ? { ...trip, version: itinerary.version } : trip
       });
       if (mounted.current) navigation.replace("ItineraryResult", { tripId: activeTripId });
@@ -292,7 +301,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
     }
-  }, [activeTripId, clearPollTimer, invalidateTripOnlyMemory, isReplan, navigation, readTripOnlyMemory, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
+  }, [activeTripId, clearPollTimer, invalidateTripOnlyMemory, isReplan, memorySelection, navigation, readTripOnlyMemory, replanRequest, sleepPollInterval, trip, tripApi, updateDraft]);
 
   const cancelPlanning = () => {
     cancelled.current = true;
@@ -356,6 +365,13 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                 else void generate(true);
               }}
               title="Lưu ý tạm không còn khả dụng"
+            />
+          ) : error.planningMemoriesChanged ? (
+            <RetryState
+              actionLabel="Xem lại sở thích"
+              message={error.message}
+              onRetry={() => navigation.goBack()}
+              title="Sở thích cần được tải lại"
             />
           ) : error.conflict ? (
             <RetryState

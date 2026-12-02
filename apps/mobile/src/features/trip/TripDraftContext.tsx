@@ -40,6 +40,7 @@ export type TripDraft = {
   itinerary: ItineraryResponse | null;
   /** Trip whose planner request is still running; blocks a second concurrent run. */
   planningTripId: string | null;
+  planningMemorySelection: { tripId: string; excludedIds: string[] } | null;
 };
 
 type TripDraftContextValue = {
@@ -76,7 +77,8 @@ export const emptyDraft: TripDraft = {
   trip: null,
   submittedRequest: null,
   itinerary: null,
-  planningTripId: null
+  planningTripId: null,
+  planningMemorySelection: null
 };
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);
@@ -161,7 +163,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
         setDraft({ ...emptyDraft, destination, ...defaults, interests: [...defaults.interests], customInterests: [...defaults.customInterests], childAges: resizeAges(defaults.childAges, defaults.children) });
       },
       updateDraft: (update) => {
-        if (Object.keys(update).some((key) => !["additionalAnswer", "clarificationAnswers", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId"].includes(key))) { revision.current += 1; setDirty(true); }
+        if (Object.keys(update).some((key) => !["additionalAnswer", "clarificationAnswers", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId", "planningMemorySelection"].includes(key))) { revision.current += 1; setDirty(true); }
         if (update.trip) setDirty(false);
         setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
       }

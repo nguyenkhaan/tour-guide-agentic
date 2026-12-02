@@ -38,6 +38,8 @@ Khi một mã dùng riêng cho chuyến hết hạn hoặc access JWT thay đổ
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
+- Ở **Tổng quan hồ sơ**, mục **Sở thích sẽ dùng cho chuyến này** ngay trên nút tạo lịch cho phép bỏ chọn từng mục cho lần lập lịch. Khi mở lại hồ sơ từ lịch trình, **Sở thích đã dùng** hiển thị kết quả thực tế và giải thích nếu nhịp độ của chuyến được ưu tiên hơn sở thích đã lưu.
+
 - Áp dụng đúng **≥80% sở thích liên quan** còn hạn khi lập kế hoạch cho chuyến đi thứ hai của cùng người dùng.
 - Các thao tác xem, sửa và xóa từng `memory_id` hoạt động tức thì; mục đã xóa hoặc hết hạn không bao giờ xuất hiện trong phiên mới.
 - **0 rò rỉ dữ liệu chéo giữa User A và User B:** Mọi nỗ lực đọc/sửa/xóa `memory_id` của người dùng khác hoặc chèn `user_id` giả vào request đều bị từ chối (`404 Not Found` / `422 Unprocessable Entity`).

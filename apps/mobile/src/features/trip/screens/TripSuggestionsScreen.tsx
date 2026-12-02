@@ -83,7 +83,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
 
   const showSummary = () => {
     setLeaving(true);
-    navigation.navigate("PlanGenerating");
+    navigation.navigate("TripProfileSummary");
   };
 
   const submitAnswer = async () => {
@@ -118,7 +118,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
         additionalAnswer: "",
         clarificationAnswers: {}
       });
-      memorySuggestion.offer(memory_suggestion, finished ? () => navigation.navigate("PlanGenerating") : undefined);
+      memorySuggestion.offer(memory_suggestion, finished ? () => navigation.navigate("TripProfileSummary") : undefined);
     } catch (caught) {
       if (latestTrip.current?.trip_id === trip.trip_id && latestTrip.current.version === trip.version) setSubmitError(asApiClientError(caught));
     } finally {
@@ -223,7 +223,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
           <TextField label="Câu trả lời của bạn" multiline editable={!submitting} onChangeText={(additionalAnswer) => updateDraft({ additionalAnswer })} placeholder="Nhập câu trả lời hoặc mong muốn khác…" value={draft.additionalAnswer} />
           {submitError ? <RetryState title="Chưa gửi được câu trả lời" message={errorMessage(submitError)} onRetry={canRetry(submitError) ? () => { void submitAnswer(); } : undefined} /> : null}
           <AppButton disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty} label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"} loading={submitting} onPress={() => { void submitAnswer(); }} />
-          {ready ? <AppButton label="Tiếp tục tạo lịch trình" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
+          {ready ? <AppButton label="Xem tổng quan hồ sơ" disabled={submitting || hasChanges || conflict || dirty} onPress={showSummary} /> : null}
         </> : null}
       </>}
       <View style={styles.action}>

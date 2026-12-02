@@ -27,7 +27,7 @@ export const demoSurfaces: readonly DemoSurface[] = [
   { id: 18, title: "Chi tiết phạm vi và hạn dùng memory", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
   { id: 19, title: "Thêm, sửa, xóa memory", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
   { id: 20, title: "Đồng thuận lưu thông tin nhạy cảm", surface: "MemoryList", source: "api", route: "Hồ sơ > Sở thích đã ghi nhớ", statusCopy: "Đã kết nối API" },
-  { id: 21, title: "Sở thích áp dụng cho chuyến mới", surface: "MemoryList", source: "hidden", route: "Kế hoạch > Lịch trình", statusCopy: "Đang kiểm chứng tích hợp" },
+  { id: 21, title: "Sở thích áp dụng cho chuyến mới", surface: "TripProfileSummary", source: "api", route: "Kế hoạch > Tổng quan hồ sơ", statusCopy: "Đã kết nối API" },
   { id: 22, title: "Quyền riêng tư và xóa bộ nhớ sở thích", surface: "PrivacyCenter", source: "api", route: "Hồ sơ > Quyền riêng tư & dữ liệu", statusCopy: "Đã kết nối API xóa bộ nhớ" },
   { id: 23, title: "Đánh dấu hoạt động đã hoàn thành", surface: "ItineraryResult", source: "api", route: "Kế hoạch > Lịch trình", statusCopy: "Đã kết nối API" },
   { id: 24, title: "Cảnh báo chuyến đi", surface: "TripAlertRow", source: "api", route: "Kế hoạch > Cảnh báo", statusCopy: "Đã kết nối API" },

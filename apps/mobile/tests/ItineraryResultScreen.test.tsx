@@ -654,9 +654,9 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
 
     await waitFor(() => expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-empty-1");
-    // A saved draft without itinerary resumes planning for that trip instead of a dead-end profile screen.
-    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
-    expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", { mode: "create", tripId: "trip-empty-1" });
+    // A saved draft resumes at the summary so the user can review the preferences first.
+    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
   });
 
   it("maps ApiClientError from initial getTrip hydration to RetryState", async () => {

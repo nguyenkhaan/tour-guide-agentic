@@ -1,6 +1,9 @@
 import { CalendarDays, CarFront, CheckCircle2, CircleAlert, Gauge, Heart, ListChecks, MapPin, MessageCircleQuestion, Pencil, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import type { TripPlanningMemories } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
@@ -9,6 +12,8 @@ import { StepProgressBar } from "../../../components/StepProgressBar";
 import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
+import { canTogglePlanningMemory, TripPlanningMemoryPanel } from "../components/TripPlanningMemoryPanel";
 import { useTripDraft } from "../TripDraftContext";
 import { TRANSPORT_OPTIONS } from "../tripRequest";
 import { styles } from "./TripProfileSummaryScreen.styles";
@@ -16,6 +21,7 @@ import { destinationLabel } from "../../guide/guideCatalog";
 import { lookupCatalogPoi } from "../data/poiCatalog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
+type PlanningMemoryLoad = { key: string; data?: TripPlanningMemories; errorKind?: ApiErrorKind };
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
 const UNVERIFIED = "Chưa xác minh";
 const interestLabels: Record<string, string> = { food: "Ẩm thực", nature: "Thiên nhiên", cafe: "Cà phê", history: "Văn hóa - Lịch sử", wellness: "Nghỉ dưỡng", beach: "Biển", craft: "Thủ công", nightlife: "Về đêm", photography: "Nhiếp ảnh", family: "Gia đình" };
@@ -27,7 +33,10 @@ function formatDate(value: string | null | undefined): string {
 }
 
 export function TripProfileSummaryScreen({ navigation }: Props) {
-  const { draft, dirty, error } = useTripDraft();
+  const { draft, dirty, error, updateDraft } = useTripDraft();
+  const { tripApi } = useAuth();
+  const [memoryLoad, setMemoryLoad] = useState<PlanningMemoryLoad>();
+  const [memoryRetry, setMemoryRetry] = useState(0);
   const trip = draft.trip;
   const plan = !dirty && trip && draft.itinerary?.trip_id === trip.trip_id && draft.itinerary.version === trip.version ? draft.itinerary : null;
   const profile = plan?.planning_profile ?? trip?.profile;
@@ -46,6 +55,53 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
     : "Chỗ nghỉ đã chọn từ danh mục";
   const ready = trip?.status === "ready_for_plan" && !dirty && !error && !draft.additionalAnswer.trim() && draft.selectedSuggestionIds.length === 0;
   const planning = Boolean(trip) && draft.planningTripId === trip?.trip_id;
+  const tripId = trip?.trip_id;
+  const tripVersion = trip?.version;
+  const getPlanningMemories = tripApi.getTripPlanningMemories;
+  const memoryKey = getPlanningMemories && tripId && (ready || plan) ? `${tripId}:${tripVersion}` : undefined;
+  const currentMemoryLoad = memoryLoad?.key === memoryKey ? memoryLoad : undefined;
+  const memoryData = currentMemoryLoad?.data;
+  const memoryError = currentMemoryLoad?.errorKind;
+  const memoryLoading = Boolean(memoryKey && !memoryData && !memoryError);
+  const memorySelection = draft.planningMemorySelection;
+  const excludedIds = memorySelection && memorySelection.tripId === tripId ? memorySelection.excludedIds : [];
+
+  useEffect(() => {
+    if (!memoryKey || !tripId || !getPlanningMemories) return;
+    let controller: AbortController | undefined;
+    const load = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      setMemoryLoad({ key: memoryKey });
+      void getPlanningMemories(tripId, request.signal).then((data) => {
+        if (request.signal.aborted) return;
+        setMemoryLoad(data.trip_id === tripId && data.trip_version === tripVersion
+          ? { key: memoryKey, data } : { key: memoryKey, errorKind: "conflict" });
+      }).catch((caught: unknown) => {
+        if (!request.signal.aborted) setMemoryLoad({ key: memoryKey, errorKind: asApiClientError(caught).kind });
+      });
+    };
+    load();
+    const unsubscribe = navigation.addListener?.("focus", load);
+    return () => { unsubscribe?.(); controller?.abort(); };
+  }, [getPlanningMemories, memoryKey, memoryRetry, navigation, tripId, tripVersion]);
+
+  const toggleMemory = (id: string) => {
+    if (!tripId) return;
+    const next = excludedIds.includes(id) ? excludedIds.filter((item) => item !== id) : [...excludedIds, id];
+    updateDraft({ planningMemorySelection: { tripId, excludedIds: next } });
+  };
+  const startPlanning = () => {
+    if (tripId && memoryData && excludedIds.length) {
+      const selectable = new Set(memoryData.candidates.filter(canTogglePlanningMemory).map((item) => item.memory_id));
+      updateDraft({ planningMemorySelection: { tripId, excludedIds: excludedIds.filter((id) => selectable.has(id)) } });
+    }
+    navigation.navigate("PlanGenerating");
+  };
+  const tripPace = memoryData?.trip_pace;
+  const memoryPanel = { data: memoryData, errorKind: memoryError, excludedIds, onToggle: toggleMemory, onRetry: () => setMemoryRetry((value) => value + 1) };
+  const cannotPlan = !ready || planning || memoryLoading || memoryError === "unauthorized" || memoryError === "conflict" || memoryError === "validation_error";
   const unsupported = trip?.status === "unsupported";
   const budgetTotal = profile?.budget_vnd?.total;
   const children = profile?.travelers?.children ?? [];
@@ -97,10 +153,12 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
             ...(context.has_unverified_constraints ? ["Có ràng buộc chưa xác minh"] : [])
           ].join(" · ")} />}
         </View>
+        {memoryKey && plan ? <TripPlanningMemoryPanel {...memoryPanel} mode="applied" tripPaceLabel={effectivePace ? paceLabels[effectivePace] : undefined} /> : null}
         <View style={ready ? styles.readyNotice : styles.pendingNotice}>{ready ? <CheckCircle2 color={tokens.color.success} size={20} /> : <CircleAlert color={tokens.color.warningText} size={20} />}<Text style={styles.noticeText}>{notice}</Text></View>
         <View style={styles.action}>
           {draft.itinerary ? <AppButton icon={CalendarDays} label="Xem lịch trình" onPress={() => navigation.navigate("ItineraryResult")} variant="soft" /> : null}
-          <AppButton disabled={!ready || planning} icon={Sparkles} label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"} onPress={() => navigation.navigate("PlanGenerating")} />
+          {memoryKey && ready ? <TripPlanningMemoryPanel {...memoryPanel} mode="choices" tripPaceLabel={tripPace ? paceLabels[tripPace] : undefined} /> : null}
+          <AppButton disabled={cannotPlan} icon={Sparkles} label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"} onPress={startPlanning} />
           {trip?.status === "clarifying" ? <AppButton icon={MessageCircleQuestion} label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" /> : null}
           <AppButton icon={Pencil} label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
         </View>

@@ -35,7 +35,7 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
     PlanningResult,
 )
-from src.agentic.workflows.planning.graph import PlannerAgent, create_planner_agent
+from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import (
     PlanningReviewResult,
@@ -140,7 +140,7 @@ class _ItineraryRunRecord:
         cls, *, run_id: uuid.UUID, trip_id: uuid.UUID, user_id: str, destination_id: str
     ) -> "_ItineraryRunRecord":
         now = datetime.now(UTC)
-        steps = {
+        steps: dict[RunStepName, ItineraryRunStepStatus] = {
             step: ItineraryRunStepStatus(step=step, status="pending", round=0, updated_at=now)
             for step in _RUN_STEP_ORDER
         }
@@ -843,26 +843,18 @@ class TripPlanningService:
             if isinstance(body, ReplanItineraryRequest):
                 assert trip_state.profile is not None
                 replan_feedback = sanitize_replan_feedback(body.preferences, body.instruction)
-                if isinstance(planner_agent, PlannerAgent):
-                    planning = await planner_agent.plan(
-                        trip_state.profile,
-                        trip_id=trip_id,
-                        feedback=replan_feedback,
-                        previous_draft=previous_draft,
-                        user_preferences=user_preferences,
-                        target_days=target_days,
-                        must_include_poi_ids=must_include_poi_ids,
-                        must_exclude_poi_ids=must_exclude_poi_ids,
-                        preserved_days=sanitized_preserved_days or None,
-                        locked_slots=sanitized_locked_slots or None,
-                    )
-                else:
-                    planning = await planner_agent.plan(
-                        trip_state.profile,
-                        trip_id=trip_id,
-                        feedback=replan_feedback,
-                        previous_draft=previous_draft,
-                    )
+                planning = await planner_agent.plan(
+                    trip_state.profile,
+                    trip_id=trip_id,
+                    feedback=replan_feedback,
+                    previous_draft=previous_draft,
+                    user_preferences=user_preferences,
+                    target_days=target_days,
+                    must_include_poi_ids=must_include_poi_ids,
+                    must_exclude_poi_ids=must_exclude_poi_ids,
+                    preserved_days=sanitized_preserved_days or None,
+                    locked_slots=sanitized_locked_slots or None,
+                )
             else:
                 result = await workflow.run(
                     "plan",
