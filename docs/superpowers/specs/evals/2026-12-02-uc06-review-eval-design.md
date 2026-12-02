@@ -49,7 +49,7 @@ Báo `validator_pass_rate_without_review`, `validator_pass_rate_with_review`, `m
 
 ## Chạy và bằng chứng
 
-Các lệnh dưới đây chạy từ `apps/backend` sau `uv sync --locked` **khi các suite đã được triển khai và đăng ký**. Hai suite đã được đăng ký ở mode live; chưa có kết quả chạy live.
+Các lệnh dưới đây chạy từ `apps/backend` sau `uv sync --locked` **khi các suite đã được triển khai và đăng ký**. Hai suite đã được đăng ký ở mode live. Trạng thái thực thi được ghi trong [bảng mức sẵn sàng](../../../quality/quality-ready.md).
 
 ```bash
 uv run --locked python ../../scripts/run_eval.py --list
