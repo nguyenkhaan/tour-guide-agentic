@@ -427,24 +427,39 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def assert_unrelated_acknowledgments_reach_narration(self, path: str) -> None:
         async def assert_narrates_acknowledgment() -> None:
-            knowledge = await self.ask_knowledge(path)
-            acknowledgment = await self.turn(path, "ok", poi_id="da-lat:poi:002")
+            knowledge = await self.turn(
+                path,
+                "When was Ga \u0110\u00e0 L\u1ea1t completed?",
+                intent="knowledge",
+                poi_ids=["da-lat:poi:002"],
+            )
+            self.assertEqual(knowledge.status, "completed")
+            self.assertTrue(knowledge.citations)
+            acknowledgment = await self.turn(path, "ok")
             self.assertEqual(acknowledgment.status, "completed")
             self.assertEqual(acknowledgment.answer, knowledge.answer)
             self.assertTrue(acknowledgment.citations)
+            self.assertNotEqual(acknowledgment.answer, "This proposal is no longer active.")
             self.assertIsNone(acknowledgment.plan_proposal)
             self.assertEqual(acknowledgment.created_plans, ())
 
         await assert_narrates_acknowledgment()
-        message_id, proposal = await self.seed_proposal()
-        cancelled = await self.turn(
-            path, "Use proposal card", action="cancel_plan", proposal_id=str(proposal.proposal_id)
-        )
-        await self.assert_cancelled(cancelled, proposal, message_id)
-        await assert_narrates_acknowledgment()
-        await self.assert_proposal_status(message_id, "cancelled")
         self.assertEqual(await self.owned_trips(), [])
         self.plan_execution.assert_not_awaited()
+
+        message_id, proposal = await self.seed_proposal()
+        approved = await self.turn(
+            path, "Use proposal card", action="approve_plan", proposal_id=str(proposal.proposal_id)
+        )
+        await self.assert_draft(approved, proposal)
+        await self.assert_proposal_status(message_id, "approved")
+        trip_ids = [trip.trip_id for trip in await self.owned_trips()]
+        planner_invocations = self.plan_execution.await_count
+
+        await assert_narrates_acknowledgment()
+        self.assertEqual([trip.trip_id for trip in await self.owned_trips()], trip_ids)
+        self.assertEqual(self.plan_execution.await_count, planner_invocations)
+        await self.assert_proposal_status(message_id, "approved")
 
     async def assert_approval_race(self, competing_path: str, *, explicit: bool) -> None:
         message_id, proposal = await self.seed_proposal()
