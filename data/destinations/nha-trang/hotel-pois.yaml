@@ -23,6 +23,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:bestprice-poi-026:image1
+    url: https://www.bestprice.vn/khach-san/novotel-nha-trang-141.html
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
   star_rating_status: verified
@@ -61,9 +64,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/22021b000001aywr4B19E_R_960_660_R5_D.jpg
+  - url: https://owa.bestprice.vn/images/hotels/large/novotel-hotel-nha-trang-6482d683647bc-848x477.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:026:tripcom
+    source_id: src:nha-trang:bestprice-poi-026:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -87,6 +90,9 @@ pois:
   - source_id: src:nha-trang:poi:027:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993638/sheraton-nha-trang/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:marriott-poi-027:image1
+    url: https://www.marriott.com/en-us/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/photos/
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -125,9 +131,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/22041800000147jp6D839_R_960_660_R5_D.jpg
+  - url: https://cache.marriott.com/is/image/marriotts7prod/nhasi-exterior-7572%3AWide-Ver?fit=constrain&wid=750
     is_primary: true
-    source_id: src:nha-trang:poi:027:tripcom
+    source_id: src:nha-trang:marriott-poi-027:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -148,6 +154,9 @@ pois:
   - source_id: src:nha-trang:poi:028:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8415297/citadines-bayfront-nha-trang/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:ivivu-poi-028:image1
+    url: https://www.ivivu.com/khach-san-nha-trang/khach-san-citadines-bayfront-nha-trang
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -186,9 +195,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc3u12000cjqp5om8211_Z_1280_853_R50_Q90.jpg
+  - url: https://cdn1.ivivu.com/iVivu/2019/02/15/16/khach-san-citadines-bayfront-nha-trang-6-800x450.png
     is_primary: true
-    source_id: src:nha-trang:poi:028:tripcom
+    source_id: src:nha-trang:ivivu-poi-028:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -212,6 +221,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:reserving-poi-029:image1
+    url: https://reserving.com/hotels/asia/vietnam/khanh-hoa/nha-trang/nha-trang-lodge-hotel
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
   star_rating_status: verified
@@ -250,9 +262,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc3h12000k18b4ct139B_R_960_660_R5_D.jpg
+  - url: https://y.cdrst.com/foto/hotel-sf/bb44839/granderesp/foto-hotel-bb43d8f.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:029:tripcom
+    source_id: src:nha-trang:reserving-poi-029:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -275,6 +287,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:chudu24-poi-030:image1
+    url: https://khachsan.chudu24.com/ks.350.khach-san-tran-vien-dong-nha-trang.html
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:nha-trang:tripcom:hotels-star3
   star_rating_status: unverified
@@ -313,9 +328,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc0s12000g9qtp462AAD_R_960_660_R5_D.jpg
+  - url: https://du-lich.chudu24.com/f/m/2306/26/khach-san-tran-vien-dong-nha-trang-10.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:030:tripcom
+    source_id: src:nha-trang:chudu24-poi-030:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -335,6 +350,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:chudu24-poi-031:image1
+    url: https://khachsan.chudu24.com/ks.12819.khach-san-florida-nha-trang.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:nha-trang:tripcom:hotels-star5
   star_rating_status: unverified
@@ -373,9 +391,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/2002170000011lgbo15C3_R_960_660_R5_D.jpg
+  - url: https://du-lich.chudu24.com/f/m/2303/06/khach-san-florida-nha-trang-26.jpeg
     is_primary: true
-    source_id: src:nha-trang:poi:031:tripcom
+    source_id: src:nha-trang:chudu24-poi-031:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -396,6 +414,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:chudu24-poi-032:image1
+    url: https://khachsan.chudu24.com/ks.2808.khach-san-ibis-styles-nha-trang.html
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
   star_rating_status: unverified
@@ -434,9 +455,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/220p0w000000kabpk7983_Z_1280_853_R50_Q90.jpg
+  - url: https://du-lich.chudu24.com/f/m/2105/24/khach-san-ibis-styles-nha-trang.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:032:tripcom
+    source_id: src:nha-trang:chudu24-poi-032:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -454,6 +475,9 @@ pois:
   - source_id: src:nha-trang:poi:033:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:tripcom-poi-033:image1
+    url: https://sg.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -492,9 +516,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0223k12000lpcckxwA017_Z_1280_853_R50_Q90.jpg
+  - url: https://ak-d.tripcdn.com/images/0581w12000ido5mzj4360_R_960_660_R5_D.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:033:tripcom
+    source_id: src:nha-trang:tripcom-poi-033:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -512,6 +536,9 @@ pois:
   - source_id: src:nha-trang:poi:034:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:mia-poi-034:image1
+    url: https://mia.vn/cam-nang-du-lich/the-summer-hotel-mang-nang-luong-he-den-gan-ben-ban-4451
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -550,9 +577,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1012000favn7mz628C_Z_1280_853_R50_Q90.jpg
+  - url: https://media.mia.vn/uploads/blog-du-lich/the-summer-hotel-mang-nang-luong-he-den-gan-ben-ban-01-1647771771.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:034:tripcom
+    source_id: src:nha-trang:mia-poi-034:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -576,6 +603,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:hotelscom-poi-035:image1
+    url: https://www.hotels.com/ho932589568/volga-nha-trang-hotel-nha-trang-vietnam/
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:nha-trang:tripcom:hotels-star4
   star_rating_status: unverified
@@ -614,9 +644,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc0g12000s2wskbvD18D_Z_1280_853_R50_Q90.jpg
+  - url: https://images.trvl-media.com/lodging/30000000/29120000/29112200/29112174/a0229ba7.jpg?impolicy=resizecrop&ra=fill&rh=575&rw=575
     is_primary: true
-    source_id: src:nha-trang:poi:035:tripcom
+    source_id: src:nha-trang:hotelscom-poi-035:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -634,6 +664,9 @@ pois:
   - source_id: src:nha-trang:poi:036:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:focusasiatravel-poi-036:image1
+    url: https://focusasiatravel.com/4-great-places-to-enjoy-mud-bath-in-nha-trang-vietnam/
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -672,9 +705,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0224d12000asau1p58E32_R_960_660_R5_D.jpg
+  - url: https://i0.wp.com/thebroadlife.com/wp-content/uploads/2019/09/galina-mudbath-spa-hotel-thebroadlife-travel-nhatrang.jpeg?ssl=1&w=1536
     is_primary: true
-    source_id: src:nha-trang:poi:036:tripcom
+    source_id: src:nha-trang:focusasiatravel-poi-036:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -696,6 +729,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:vinpearl-poi-037:image1
+    url: https://vinpearl.com/en/vinpearl-resort-nha-trang
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:nha-trang:tripcom:hotels-star5
   star_rating_status: unverified
@@ -734,9 +770,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0580712000cttmlys2C64_R_960_660_R5_D.jpg
+  - url: https://statics.vinpearl.com/Vinpearl-Resort-Nha-Trang-2_1763804009.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:037:tripcom
+    source_id: src:nha-trang:vinpearl-poi-037:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -758,6 +794,9 @@ pois:
   - source_id: src:nha-trang:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:chudu24-poi-038:image1
+    url: https://khachsan.chudu24.com/ks.1009.amiana-resort-nha-trang.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:nha-trang:tripcom:hotels-star5
   star_rating_status: unverified
@@ -796,9 +835,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0226k120008nfnt0t630B_Z_1280_853_R50_Q90.jpg
+  - url: https://du-lich.chudu24.com/f/m/2404/05/amiana-resort-nha-trang.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:038:tripcom
+    source_id: src:nha-trang:chudu24-poi-038:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -817,6 +856,9 @@ pois:
   - source_id: src:nha-trang:poi:039:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:baodautu-poi-039:image1
+    url: https://baodautu.vn/kdi-holdings-dong-hanh-dua-nha-trang-vuon-tam-diem-den-hang-dau-khu-vuc-d309738.html
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -855,9 +897,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc6h12000in38znv7F8A_R_960_660_R5_D.jpg
+  - url: https://media.baodautu.vn/Images/chicuong/2025/06/21/VEGA-1.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:039:tripcom
+    source_id: src:nha-trang:baodautu-poi-039:image1
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -876,6 +918,9 @@ pois:
   - source_id: src:nha-trang:poi:040:tripcom
     url: https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/
     license: All Rights Reserved (Proprietary)
+  - source_id: src:nha-trang:hotel84-poi-040:image1
+    url: https://hotel84.com/tintuc/review-six-senses-ninh-van-bay.html
+    license: CC BY-SA 4.0
   star_rating: null
   star_rating_source_id: null
   star_rating_status: unverified
@@ -914,9 +959,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0200u120008vobddl1A18_R_960_660_R5_D.jpg
+  - url: https://hotel84.com/userfiles/image/resorts/SixSenses/toan-canh-Six-Senses-Ninh-V.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:040:tripcom
+    source_id: src:nha-trang:hotel84-poi-040:image1
   avg_visit_minutes: null
   tags:
   - accommodation

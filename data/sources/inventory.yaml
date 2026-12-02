@@ -2137,20 +2137,6 @@ sources:
   extracted_fields:
   - avg_visit_minutes
   - name_vi
-- source_id: src:nha-trang:poi:001:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Po%20Nagar%20Cham%20Towers.jpeg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 3.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:002:institution-info
   destination_id: nha-trang
   url: https://baotanghdh.vn/
@@ -2232,20 +2218,6 @@ sources:
   extracted_fields:
   - name_vi
   - ticket_price_vnd
-- source_id: src:nha-trang:poi:004:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Hon%20Tam%20Resort%20-%20Nha%20Trang.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 4.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:005:tourism-portal
   destination_id: nha-trang
   url: https://dulichso.khanhhoa.gov.vn/article/hon-chong-hon-do-a0a
@@ -2273,20 +2245,6 @@ sources:
   extracted_fields:
   - name_vi
   - ticket_price_vnd
-- source_id: src:nha-trang:poi:005:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Hon%20Chong%20rocks%202011.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY 2.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:006:hours-prices
   destination_id: nha-trang
   url: https://www.vietnamairlines.com/la/en/plan-book/travel/travel-guide/nha-trang-monkey-island
@@ -2315,20 +2273,6 @@ sources:
   extracted_fields:
   - name_vi
   - ticket_price_vnd
-- source_id: src:nha-trang:poi:007:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Tri%20Nguyen%20Aquarium,%20Nha%20Trang%20Bay,%20Vietnam%20(1).jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY 3.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:008:fee-suspension-notice
   destination_id: nha-trang
   url: https://muavedulichnhatrang.com.vn/Uploads/VanBan/277-%20Th%C3%B4ng%20b%C3%A1o%20t%E1%BA%A1m%20d%E1%BB%ABng%20thu%20ph%C3%AD.signed.pdf
@@ -2370,20 +2314,6 @@ sources:
   reviewer: cloudian
   extracted_fields:
   - name_vi
-- source_id: src:nha-trang:poi:009:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Long%20Son%20Pagoda%201.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 4.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:010:tourism-portal
   destination_id: nha-trang
   url: https://dulichso.khanhhoa.gov.vn/article/thap-tram-huong-94a
@@ -2398,20 +2328,6 @@ sources:
   extracted_fields:
   - name_vi
   - ticket_price_note
-- source_id: src:nha-trang:poi:010:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Thap%20Tram%20Huong.JPG
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY 3.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:011:beach-management-rules
   destination_id: nha-trang
   url: https://nhatrang.khanhhoa.gov.vn/tin-bai/van-hoa-xa-hoi/phuong-nha-trang-ban-hanh-quy-che-quan-ly-cong-vien-bai-bien-duong-tran-phu-voi-10-nhom-hanh-vi-khong-duoc-thuc-hien-tai-day-2689
@@ -2424,20 +2340,6 @@ sources:
   notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
   reviewer: cloudian
   extracted_fields:
-  - name_vi
-- source_id: src:nha-trang:poi:011:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:B%C3%A3i%20t%E1%BA%AFm%20Tr%E1%BA%A7n%20Ph%C3%BA%20tr%C3%AAn%20b%E1%BB%9D%20bi%E1%BB%83n%20Nha%20Trang.jpeg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 2.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
   - name_vi
 - source_id: src:nha-trang:poi:012:visiting-hours
   destination_id: nha-trang
@@ -2453,20 +2355,6 @@ sources:
   extracted_fields:
   - mass_schedule
   - name_vi
-- source_id: src:nha-trang:poi:012:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Nha%20Trang%20Cathedral.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 3.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:013:railway-station-listing
   destination_id: nha-trang
   url: https://www.vietnamrailwaycorp.com/train-stations
@@ -2479,34 +2367,6 @@ sources:
   notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
   reviewer: cloudian
   extracted_fields:
-  - name_vi
-- source_id: src:nha-trang:poi:014:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Doc%20Let%20beach.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 4.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
-- source_id: src:nha-trang:poi:016:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Ninh%20Van%20Bay.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 4.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
   - name_vi
 - source_id: src:nha-trang:poi:018:tourism-portal-hours
   destination_id: nha-trang
@@ -2563,20 +2423,6 @@ sources:
   - name_vi
   - ticket_price_note
   - ticket_price_vnd
-- source_id: src:nha-trang:poi:019:image1
-  destination_id: nha-trang
-  url: https://commons.wikimedia.org/wiki/File:Entrance%20of%20Con%20S%E1%BA%BB%20Tre%20tourist%20attraction.jpg
-  publisher: Unreviewed source listed by POI data
-  data_type: poi_info
-  license: CC BY-SA 4.0
-  retrieved_at: '2026-11-14'
-  collector: nhanhoaitran
-  status: approved
-  notes: Imported from pois.yaml. Do not treat as verified evidence until manual review.
-  reviewer: cloudian
-  extracted_fields:
-  - image_url
-  - name_vi
 - source_id: src:nha-trang:poi:020:official-info-hours
   destination_id: nha-trang
   url: https://sailingclubnhatrang.com/
@@ -3102,10 +2948,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 1.223.519₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 3.670.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:027:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993638/sheraton-nha-trang/
@@ -3123,10 +2967,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 2.739.452₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 8.220.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:028:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8415297/citadines-bayfront-nha-trang/
@@ -3144,10 +2986,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 1.312.013₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 3.940.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:029:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713622/nha-trang-lodge-hotel/
@@ -3165,10 +3005,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 723.338₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.810.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:030:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-840603/tran-vien-dong-hotel/
@@ -3186,10 +3024,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 688.711₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.720.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:031:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/
@@ -3207,10 +3043,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 346.279₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 690.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:032:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/
@@ -3228,10 +3062,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 557.894₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.120.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:033:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
@@ -3249,10 +3081,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 496.333₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 990.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:034:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
@@ -3270,10 +3100,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 342.431₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 680.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:035:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/
@@ -3291,10 +3119,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 696.406₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.740.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:035:booking-frontdesk
   destination_id: nha-trang
   url: https://www.booking.com/hotel/vn/volga-nha-trang.html
@@ -3326,10 +3152,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 669.473₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 1.670.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 2.5) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:037:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993643/vinpearl-resort-nha-trang/
@@ -3347,10 +3171,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 2.258.509₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 6.780.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:038:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/
@@ -3368,10 +3190,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 3.801.374₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 11.400.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:039:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/
@@ -3389,10 +3209,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 6.617.777₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 19.850.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:poi:040:tripcom
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/
@@ -3410,10 +3228,8 @@ sources:
   - check_in_time
   - check_out_time
   - price_tier
-  - images
   notes: Giá hiển thị 'Từ 23.635.468₫'/đêm (không chọn ngày. 2026-11-20); dùng để xếp price_tier; price_range_vnd.min
     = giá này. price_range_vnd.max = 70.910.000₫ là ƯỚC LƯỢNG của nhóm (giá Từ x 3.0) chỉ để test. không có nguồn.
-    Ảnh chính chọn từ thư viện ảnh của trang khách sạn. thấy rõ khách sạn.
 - source_id: src:nha-trang:tripcom:hotels-star5
   destination_id: nha-trang
   url: https://vn.trip.com/hotels/star5/city/vn/nha-trang.html
@@ -4453,6 +4269,552 @@ sources:
   destination_id: da-lat
   url: https://soha.vn/tim-ve-thien-nhien-da-lat-nguyen-ban-tai-mo-stay-forest-resort-19824010514321613.htm
   publisher: Soha
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:annamtourist-poi-009:image1
+  destination_id: nha-trang
+  url: https://annamtourist.com/chua-long-son-nha-trang
+  publisher: An Nam Tourist
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:baodautu-poi-039:image1
+  destination_id: nha-trang
+  url: https://baodautu.vn/kdi-holdings-dong-hanh-dua-nha-trang-vuon-tam-diem-den-hang-dau-khu-vuc-d309738.html
+  publisher: Báo Đầu tư
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:bestprice-poi-026:image1
+  destination_id: nha-trang
+  url: https://www.bestprice.vn/khach-san/novotel-nha-trang-141.html
+  publisher: BestPrice
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:chudu24-poi-030:image1
+  destination_id: nha-trang
+  url: https://khachsan.chudu24.com/ks.350.khach-san-tran-vien-dong-nha-trang.html
+  publisher: Chudu24
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:chudu24-poi-031:image1
+  destination_id: nha-trang
+  url: https://khachsan.chudu24.com/ks.12819.khach-san-florida-nha-trang.html
+  publisher: Chudu24
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:chudu24-poi-032:image1
+  destination_id: nha-trang
+  url: https://khachsan.chudu24.com/ks.2808.khach-san-ibis-styles-nha-trang.html
+  publisher: Chudu24
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:chudu24-poi-038:image1
+  destination_id: nha-trang
+  url: https://khachsan.chudu24.com/ks.1009.amiana-resort-nha-trang.html
+  publisher: Chudu24
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:danviet-poi-018:image1
+  destination_id: nha-trang
+  url: https://etime.danviet.vn/lang-nghe-truong-son-dam-da-ban-sac-viet-20201227092955447-d71538.html
+  publisher: Báo Dân Việt
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:findtour-poi-006:image1
+  destination_id: nha-trang
+  url: https://findtour.vn/dia-diem/dao-dao-khi-hon-lao.html
+  publisher: FindTour
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:focusasiatravel-poi-036:image1
+  destination_id: nha-trang
+  url: https://focusasiatravel.com/4-great-places-to-enjoy-mud-bath-in-nha-trang-vietnam/
+  publisher: Focus Asia Travel
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:herfavfood-poi-025:image1
+  destination_id: nha-trang
+  url: https://www.herfavfood.com/blog/alpaca-homestyle-cafe-nha-trang-review
+  publisher: Her Favourite Food & Travel
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:hotel84-poi-040:image1
+  destination_id: nha-trang
+  url: https://hotel84.com/tintuc/review-six-senses-ninh-van-bay.html
+  publisher: Hotel84
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:hotelscom-poi-035:image1
+  destination_id: nha-trang
+  url: https://www.hotels.com/ho932589568/volga-nha-trang-hotel-nha-trang-vietnam/
+  publisher: Hotels.com
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:ivivu-poi-028:image1
+  destination_id: nha-trang
+  url: https://www.ivivu.com/khach-san-nha-trang/khach-san-citadines-bayfront-nha-trang
+  publisher: iVIVU
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:justfly-poi-022:image1
+  destination_id: nha-trang
+  url: https://justfly.vn/discovery/vietnam/nha-trang/quan-chay
+  publisher: Justfly
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:kenhdulichnhatrang-poi-005:image1
+  destination_id: nha-trang
+  url: https://kenhdulichnhatrang.com/kham-pha-hon-chong-kiet-tac-cua-thien-nhien
+  publisher: Kênh Du Lịch Nha Trang
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:marriott-poi-027:image1
+  destination_id: nha-trang
+  url: https://www.marriott.com/en-us/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/photos/
+  publisher: Marriott International
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-002:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/vien-hai-duong-hoc-nha-trang-noi-bao-ton-mau-vat-cua-hon-5000-loai-sinh-vat-bien-570
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-008:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/ngat-ngay-truoc-ve-dep-tho-mong-cua-khu-bao-ton-bien-hon-mun-nha-trang-586
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-014:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/doc-let-nha-trang-bai-bien-xinh-dep-nam-gan-cuc-dong-to-quoc-668
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-015:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/dam-say-truoc-ve-dep-cua-tuyet-tac-thien-nhien-vinh-van-phong-625
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-021:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/5-quan-ngon-nha-trang-de-lai-an-tuong-trong-long-thuc-khach-gan-xa-11135
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-034:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/the-summer-hotel-mang-nang-luong-he-den-gan-ben-ban-4451
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mia-poi-042:image1
+  destination_id: nha-trang
+  url: https://mia.vn/cam-nang-du-lich/di-tich-thanh-co-dien-khanh-13344
+  publisher: MIA.vn
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:mycahotel-poi-017:image1
+  destination_id: nha-trang
+  url: https://www.mycahotel.com/tin-tuc/5-dia-diem-noi-tieng-o-cam-ranh-nhat-dinh-phai-den-trong-he-nay-24.html
+  publisher: My Ca Hotel
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:phetravel-poi-004:image1
+  destination_id: nha-trang
+  url: https://phetravel.com/review-chi-tiet-trai-nghiem-hon-tam-vi-tri-diem-check-in-noi-bat-va-kinh-nghiem-dat-tour
+  publisher: Phê Travel
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:reserving-poi-029:image1
+  destination_id: nha-trang
+  url: https://reserving.com/hotels/asia/vietnam/khanh-hoa/nha-trang/nha-trang-lodge-hotel
+  publisher: Reserving
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:tgroup-poi-020:image1
+  destination_id: nha-trang
+  url: https://tgroup.vn/service/sailing-club-nha-trang
+  publisher: TGroup
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:travelist-poi-023:image1
+  destination_id: nha-trang
+  url: https://travelist.vn/banh-can-nha-trang/
+  publisher: Travelist
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:traveloka-poi-001:image1
+  destination_id: nha-trang
+  url: https://www.traveloka.com/vi-vn/explore/tag-thap-ba-ponagar
+  publisher: Traveloka Vietnam
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:tripcom-poi-033:image1
+  destination_id: nha-trang
+  url: https://sg.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
+  publisher: Trip.com
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:ubdkcgvn-poi-012:image1
+  destination_id: nha-trang
+  url: https://ubdkcgvn.org.vn/vi/van-hoa-nghe-thuat/lang-dong-tam-hon-noi-nha-tho-nui-nha-trang-o81E01A42.html
+  publisher: Ủy ban Đoàn kết Công giáo Việt Nam
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vietnamtourism-poi-019:image1
+  destination_id: nha-trang
+  url: https://vietnamtourism.vn/index.php/tourism/items/886
+  publisher: Cục Du lịch Quốc gia Việt Nam
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinpearl-poi-007:image1
+  destination_id: nha-trang
+  url: https://vinpearl.com/en/hon-mieu-island-a-symbol-of-the-idyllic-beauty-of-nha-trang
+  publisher: Vinpearl
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinpearl-poi-037:image1
+  destination_id: nha-trang
+  url: https://vinpearl.com/en/vinpearl-resort-nha-trang
+  publisher: Vinpearl
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-003:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/bang-gia-ve-vinwonders-nha-trang-cap-nhat/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-010:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/danh-lam-thang-canh-nha-trang/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-011:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/en/wonderpedia/news/nha-trang-beaches-and-a-list-of-awesome-activities/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-013:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/toa-do-song-ao-ga-nha-trang/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-016:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/vinh-ninh-van-nha-trang/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-024:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/13-quan-mi-quang-nha-trang-ngon-chuan-vi/
+  publisher: VinWonders
+  data_type: poi_info
+  license: CC BY-SA 4.0
+  retrieved_at: '2026-12-02'
+  collector: nhanhoaitran
+  reviewer: nhanhoaitran
+  status: approved
+  extracted_fields:
+  - image_url
+  notes: Nguồn này chỉ dùng để lấy thông tin ảnh.
+- source_id: src:nha-trang:vinwonders-poi-041:image1
+  destination_id: nha-trang
+  url: https://vinwonders.com/vi/wonderpedia/news/bao-tang-alexandre-yersin/
+  publisher: VinWonders
   data_type: poi_info
   license: CC BY-SA 4.0
   retrieved_at: '2026-12-02'
