@@ -149,6 +149,34 @@ class TripDraftReviewTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertIs(response.review_complete, expected)
 
+    def test_each_missing_reviewer_keeps_the_review_incomplete(self) -> None:
+        trip_id = uuid4()
+        planning = _planning(trip_id, "valid")
+        for omitted in REVIEWER_NAMES:
+            with self.subTest(omitted=omitted):
+                reports = tuple(
+                    ReviewReportResponse(reviewer=reviewer, verdict="approve")
+                    for reviewer in REVIEWER_NAMES
+                    if reviewer != omitted
+                )
+                review = _review(
+                    planning,
+                    ReviewWorkflowResult(
+                        review_round=1, reports=reports, missing_reviewers=(omitted,)
+                    ),
+                )
+                response = _build_itinerary_response(
+                    trip_id=trip_id,
+                    run_id=uuid4(),
+                    version=2,
+                    plan_status="draft",
+                    planning=planning,
+                    profile=None,
+                    review=review,
+                )
+                self.assertFalse(response.review_complete)
+                self.assertEqual(response.review_round, 1)
+
 
 class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
@@ -288,16 +316,17 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                         )
 
     async def test_invalid_draft_has_no_card_and_explains_validation_failure(self) -> None:
-        for language, invalid, explanation in (
-            ("en", HTTPException(422), "did not pass validation"),
-            ("vi", self._itinerary(status="invalid"), "kh\u00f4ng v\u01b0\u1ee3t qua"),
+        for language, explanation in (
+            ("en", "did not pass validation"),
+            ("vi", "kh\u00f4ng v\u01b0\u1ee3t qua"),
         ):
-            with self.subTest(language=language):
-                response, attempted = await self._approve(language, invalid)
-                self.assertEqual(attempted, [1])
-                self.assertEqual(response.status, "generation_failed")
-                self.assertEqual(response.created_plans, ())
-                self.assertIn(explanation, response.answer)
+            for invalid in (HTTPException(422), self._itinerary(status="invalid")):
+                with self.subTest(language=language, invalid_type=type(invalid).__name__):
+                    response, attempted = await self._approve(language, invalid)
+                    self.assertEqual(attempted, [1])
+                    self.assertEqual(response.status, "generation_failed")
+                    self.assertEqual(response.created_plans, ())
+                    self.assertIn(explanation, response.answer)
 
     async def test_validation_failure_does_not_discard_or_skip_another_draft(self) -> None:
         valid = self._itinerary()
@@ -312,11 +341,20 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Could not create 1/2 draft plans", response.answer)
 
     async def test_mixed_review_outcomes_keep_both_cards(self) -> None:
-        response, _ = await self._approve("en", self._itinerary(), self._itinerary(complete=False))
+        reviewed = self._itinerary()
+        incomplete = self._itinerary(complete=False)
+        response, attempted = await self._approve("en", reviewed, incomplete)
+        self.assertEqual(attempted, [1, 2])
         self.assertEqual(response.status, "completed")
-        self.assertEqual(
-            [card.requires_user_attention for card in response.created_plans], [False, True]
-        )
+        (reviewed_card, incomplete_card) = response.created_plans
+        self.assertEqual(reviewed_card.trip_id, reviewed.trip_id)
+        self.assertTrue(reviewed_card.review_complete)
+        self.assertFalse(reviewed_card.requires_user_attention)
+        self.assertIsNone(reviewed_card.error_message)
+        self.assertEqual(incomplete_card.trip_id, incomplete.trip_id)
+        self.assertFalse(incomplete_card.review_complete)
+        self.assertTrue(incomplete_card.requires_user_attention)
+        self.assertIn("incomplete", incomplete_card.error_message or "")
         self.assertIn("Created 1/2 fully reviewed draft plans", response.answer)
         self.assertIn("1 draft needs your attention", response.answer)
         self.assertNotIn("Could not create", response.answer)
