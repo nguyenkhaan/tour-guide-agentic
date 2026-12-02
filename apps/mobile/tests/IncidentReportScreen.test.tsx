@@ -19,8 +19,8 @@ it("compares removed and added activities with the saved itinerary", async () =>
   const revised = { ...itinerary, days: [{ day_number: 1, slots: [slot, { ...slot, slot_id: "s3", poi_name: "Bảo tàng", start_time: "10:00" }] }] };
   const decision = { ...pending, options: [{ ...pending.options![0], itinerary: revised }] };
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(decision) });
-  expect(await screen.findByText(/Bỏ: Thác Datanla/)).toBeTruthy();
-  expect(screen.getByText(/Thêm: Bảo tàng/)).toBeTruthy();
+  expect(await screen.findByLabelText("Đã bỏ: Thác Datanla")).toBeTruthy();
+  expect(screen.getByLabelText("Đã thêm: Bảo tàng")).toBeTruthy();
   expect(screen.getByText("Đặt chỗ đã xác nhận được bảo vệ.")).toBeTruthy();
 });
 
@@ -28,8 +28,8 @@ it("shows the original and new day when an activity moves", async () => {
   const revised = { ...itinerary, days: [{ day_number: 1, slots: [slot] }, { day_number: 2, slots: [itinerary.days[0].slots[1]] }] };
   const decision = { ...pending, options: [{ ...pending.options![0], itinerary: revised }] };
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(decision) });
-  expect(await screen.findByText(/Bỏ: Thác Datanla · Ngày 1/)).toBeTruthy();
-  expect(screen.getByText(/Thêm: Thác Datanla · Ngày 2/)).toBeTruthy();
+  expect(await screen.findByLabelText("Đã bỏ: Thác Datanla")).toBeTruthy();
+  expect(screen.getByLabelText("Đã thêm: Thác Datanla")).toBeTruthy();
 });
 
 it("shows stops only after selecting a day and aborts a pending report", async () => {

@@ -291,14 +291,16 @@ function OptionCard({ option, original, index, active, onPress }: { option: Inci
   const added = after.filter((item) => !before.some((other) => same(item, other)));
   return <Pressable accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !onPress }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={"incident-option-" + option.option_id}>
     <View style={styles.cardHead}><Text style={styles.cardTitle}>Phương án {index + 1}</Text>{active ? <Check color={tokens.color.primary} size={18} /> : null}</View>
-    {removed.map(({ day, slot }) => <Text key={`removed-${day}-${slot.slot_id}`} style={styles.typeCaption}>Bỏ: {slot.poi_name ?? "Hoạt động"} · Ngày {day} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>)}
-    {added.map(({ day, slot }) => <Text key={`added-${day}-${slot.slot_id}`} style={styles.typeLabel}>Thêm: {slot.poi_name ?? "Hoạt động"} · Ngày {day} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>)}
     {Object.entries(option.weather_status ?? {}).filter(([, status]) => status !== "available").map(([date]) => <Text key={date} style={styles.warning}>Ngày {date}: thời tiết chưa được xác minh.</Text>)}
     {option.itinerary.days.map((day) => <View key={day.day_number}>
       <Text style={styles.typeLabel}>Ngày {day.day_number}</Text>
-      {day.slots.map((slot) => <View key={slot.slot_id} style={styles.slotRow}>
-        <Text style={styles.slotTime}>{slot.start_time.slice(0, 5)}</Text><View style={styles.slotCopy}><Text style={styles.slotPlace}>{slot.poi_name ?? "Hoạt động"} · {slot.end_time.slice(0, 5)}</Text><Text style={styles.typeCaption}>Di chuyển: {slot.travel_minutes_from_prev == null || slot.travel_status !== "verified" ? "Chưa xác minh" : slot.travel_minutes_from_prev + " phút"}</Text></View>
-      </View>)}
+      {[...day.slots.map((slot) => ({ slot, removed: false })), ...removed.filter((item) => item.day === day.day_number).map(({ slot }) => ({ slot, removed: true }))].sort((a, b) => a.slot.start_time.localeCompare(b.slot.start_time)).map(({ slot, removed: isRemoved }) => {
+        const isAdded = !isRemoved && added.some((item) => item.day === day.day_number && item.slot.slot_id === slot.slot_id);
+        const name = slot.poi_name ?? "Hoạt động";
+        return <View key={`${isRemoved ? "removed" : "current"}-${slot.slot_id}`} style={[styles.slotRow, isRemoved && styles.removedSlot]} accessibilityLabel={isRemoved ? `Đã bỏ: ${name}` : isAdded ? `Đã thêm: ${name}` : undefined} accessible={isRemoved || isAdded}>
+          <Text style={[styles.slotTime, isRemoved && styles.removedText, isAdded && styles.addedText]}>{slot.start_time.slice(0, 5)}</Text><View style={styles.slotCopy}><Text style={[styles.slotPlace, isRemoved && styles.removedText, isAdded && styles.addedText]}>{isAdded ? "+ " : ""}{name} · {slot.end_time.slice(0, 5)}</Text>{!isRemoved ? <Text style={styles.typeCaption}>Di chuyển: {slot.travel_minutes_from_prev == null || slot.travel_status !== "verified" ? "Chưa xác minh" : slot.travel_minutes_from_prev + " phút"}</Text> : null}</View>
+        </View>;
+      })}
     </View>)}
     <Text style={styles.factValue}>Chênh lệch chi phí: {cost}</Text>
     {!option.requires_booking_change ? <Text style={styles.typeCaption}>Đặt chỗ đã xác nhận được bảo vệ.</Text> : null}
