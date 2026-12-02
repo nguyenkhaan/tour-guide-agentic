@@ -14,8 +14,9 @@ from fastapi import status as http_status
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agentic.memory.contract import UserPreferenceSnapshot
-from src.agentic.memory.reader import MemoryReader
+from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
+from src.agentic.memory.planning import PlannerMemoryPolicy
+from src.agentic.memory.reader import MemoryReader, exclude_saved_memories
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.get_poi.tool import GetPoiTool
@@ -48,7 +49,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     PENDING_MEMORY_PROPOSALS,
     MemoryProposalStore,
 )
-from src.modules.trip.trip_dto import ReplanItineraryRequest
+from src.modules.trip.trip_dto import ReplanItineraryRequest, TripResponse
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import (
@@ -65,6 +66,12 @@ from src.shared.itinerary_dto import (
     RunStepName,
     RunStepState,
     SlotDTO,
+)
+from src.shared.memory_dto import (
+    PlanningMemoryCandidate,
+    PlanningMemoryItem,
+    PlanningMemoryReference,
+    TripPlanningMemoriesResponse,
 )
 from src.shared.trip_profile_dto import LodgingPreference, TripProfile
 from src.shared.trip_state_dto import TripState
@@ -84,6 +91,33 @@ _RUN_STEP_ORDER: tuple[RunStepName, ...] = (
 )
 _RUN_STEP_MAP: dict[str, RunStepName] = {step: step for step in _RUN_STEP_ORDER}
 _MAX_COMPLETED_RUNS = 200
+
+
+def _planning_memory_label(item: UserPreferenceMemoryItem, poi_names: dict[str, str]) -> str:
+    value = item.value
+    if item.kind == "pace":
+        pace_labels = {"relaxed": "Thong thả", "moderate": "Vừa phải", "packed": "Dày lịch"}
+        pace = pace_labels.get(str(value.get("preferred_pace")))
+        return f"Nhịp độ: {pace}" if pace else "Nhịp độ đã lưu"
+    if item.kind == "food_preference":
+        dish = value.get("cuisine_or_dish")
+        if not isinstance(dish, str) or not dish.strip():
+            return "Sở thích ăn uống"
+        if dish.strip().casefold() in {"vegetarian", "ăn chay"}:
+            return "Ăn chay" if value.get("preference") == "like" else "Hạn chế món chay"
+        prefix = "Hạn chế" if value.get("preference") == "dislike" else "Ưu tiên"
+        return f"{prefix} {dish.strip()}"
+    if item.kind == "dietary_allergy":
+        label = value.get("label_vi") or value.get("item")
+        return f"Dị ứng: {label.strip()}" if isinstance(label, str) else "Lưu ý dị ứng"
+    if item.kind == "mobility":
+        if value.get("requires_step_free_access") is True:
+            return "Cần lối đi không bậc thang"
+        return "Lưu ý hỗ trợ di chuyển"
+    if item.kind == "visited_poi":
+        name = poi_names.get(str(value.get("poi_id")))
+        return f"Đã ghé: {name}" if name else "Địa điểm đã ghé"
+    return "Ghi chú đã lưu"
 
 
 @dataclass
@@ -383,6 +417,78 @@ class TripPlanningService:
             MemoryReader(db) if isinstance(db, _PreferenceSession) else None
         )
 
+    async def get_planning_memories(
+        self, user_id: str, trip_id: uuid.UUID
+    ) -> TripPlanningMemoriesResponse:
+        trip = TripResponse.model_validate(await self._trips.get_trip(user_id, trip_id))
+        if not trip.destination_id or not trip.profile:
+            raise HTTPException(409, "Trip has no destination or profile for planning memories")
+        try:
+            profile = TripProfile.model_validate(trip.profile)
+        except ValidationError:
+            raise HTTPException(409, "Trip profile is incompatible") from None
+        if profile.destination_id != trip.destination_id:
+            raise HTTPException(409, "Trip destination mismatch")
+
+        context = AuthenticatedRunContext(
+            user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+        )
+        snapshot = await self._read_user_preferences(context)
+        if snapshot is None:
+            raise HTTPException(503, "Planning memories are unavailable")
+        policy = PlannerMemoryPolicy(profile, snapshot)
+        items = snapshot.active_memories
+        poi_names: dict[str, str] = {}
+        if any(item.kind == "visited_poi" for item in items):
+            try:
+                pois = DestinationRegistry().list_pois(trip.destination_id)
+            except (OSError, ValueError):
+                pois = []
+            poi_names = {str(poi["poi_id"]): str(poi["name_vi"]) for poi in pois}
+        candidates = tuple(
+            PlanningMemoryCandidate(
+                memory_id=item.memory_id,
+                kind=item.kind,
+                scope=item.scope,
+                destination_id=item.destination_id,
+                sensitivity=item.sensitivity,
+                label=_planning_memory_label(item, poi_names),
+                status=policy.preview_status(item),
+            )
+            for item in items
+        )
+        by_revision = {
+            (item.memory_id, item.updated_at): PlanningMemoryItem.model_validate(
+                candidate.model_dump(exclude={"status"})
+            )
+            for item, candidate in zip(items, candidates, strict=True)
+            if item.updated_at is not None
+        }
+
+        def resolve(
+            references: tuple[PlanningMemoryReference, ...],
+        ) -> tuple[PlanningMemoryItem, ...]:
+            return tuple(
+                match
+                for ref in references
+                if (match := by_revision.get((ref.memory_id, ref.updated_at))) is not None
+            )
+
+        saved = trip.memory_context
+        applied = resolve(saved.applied_memories) if saved else ()
+        return TripPlanningMemoriesResponse(
+            trip_id=trip_id,
+            destination_id=trip.destination_id,
+            trip_version=trip.version,
+            trip_pace=profile.pace,
+            candidates=candidates,
+            applied=applied,
+            overridden=resolve(saved.overridden_memories) if saved else (),
+            unavailable_applied_count=max(0, saved.applied_memory_count - len(applied))
+            if saved
+            else 0,
+        )
+
     async def _validate_plan_preconditions(
         self,
         user_id: str,
@@ -437,6 +543,7 @@ class TripPlanningService:
         *,
         session_constraint_ids: tuple[uuid.UUID, ...] = (),
         profile: TripProfile | None = None,
+        excluded_memory_ids: tuple[uuid.UUID, ...] = (),
     ) -> UserPreferenceSnapshot | None:
         snapshot: UserPreferenceSnapshot | None = None
         try:
@@ -445,6 +552,13 @@ class TripPlanningService:
         finally:
             if self._memory_reader is not None:
                 await self.db.rollback()  # End memory reads before awaiting model/tool calls.
+        if excluded_memory_ids:
+            excluded = set(excluded_memory_ids)
+            if snapshot is None or not excluded <= {
+                item.memory_id for item in snapshot.active_memories
+            }:
+                raise HTTPException(409, "Planning memories changed; refresh the selection")
+            snapshot = exclude_saved_memories(snapshot, excluded, context.destination_id)
         if session_constraint_ids:
             if self._session_jti is None:
                 raise HTTPException(401, "Authenticated session is required")
@@ -693,7 +807,12 @@ class TripPlanningService:
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
         user_preferences = await self._read_user_preferences(
-            context, session_constraint_ids=body.session_constraint_ids, profile=trip_state.profile
+            context,
+            session_constraint_ids=body.session_constraint_ids,
+            profile=trip_state.profile,
+            excluded_memory_ids=body.excluded_memory_ids
+            if isinstance(body, CreateItineraryRequest)
+            else (),
         )
         events: list[TraceEvent] = []
 
@@ -859,6 +978,15 @@ class TripPlanningService:
         )
         profile = trip_state.profile
         assert profile is not None
+        context = AuthenticatedRunContext(
+            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+        )
+        user_preferences = await self._read_user_preferences(
+            context,
+            session_constraint_ids=body.session_constraint_ids,
+            profile=profile,
+            excluded_memory_ids=body.excluded_memory_ids,
+        )
 
         if (
             profile.lodging is None
@@ -888,12 +1016,6 @@ class TripPlanningService:
                 updated_at=datetime.now(UTC),
             )
 
-        context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
-        )
-        user_preferences = await self._read_user_preferences(
-            context, session_constraint_ids=body.session_constraint_ids, profile=profile
-        )
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:

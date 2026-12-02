@@ -13,6 +13,7 @@ from src.agentic.tools.search_poi.contract import PoiSummary
 from src.agentic.tools.shared.contract import ToolError
 from src.services.itinerary_validator import PACE_MAX_ACTIVITY_MINUTES, PACE_MAX_WALKING_METERS
 from src.shared.itinerary_dto import ItineraryDTO, PlannerMemoryContext, ValidationResult, Violation
+from src.shared.memory_dto import PlanningMemoryReference, PlanningMemoryStatus
 from src.shared.trip_profile_dto import TripPace, TripProfile
 
 
@@ -37,8 +38,11 @@ class PlannerMemoryPolicy:
     snapshot: UserPreferenceSnapshot | None = None
     effective_profile: TripProfile = field(init=False)
     summary: PlannerMemoryContext = field(init=False)
+    candidate_facts: tuple[PoiSummary, ...] | None = field(init=False, default=None)
     _items: tuple[UserPreferenceMemoryItem, ...] = field(init=False, default=())
     _applied: set[UUID] = field(default_factory=set)
+    _overridden: set[UUID] = field(default_factory=set)
+    _selected_pace_ids: set[UUID] = field(default_factory=set)
     _excluded: set[str] = field(default_factory=set)
     _deprioritized: set[str] = field(default_factory=set)
     _walking_cap_m: float | None = None
@@ -53,10 +57,12 @@ class PlannerMemoryPolicy:
         self.snapshot = snapshot
         self.ensure_session_active()
         self._applied.clear()
+        self._overridden.clear()
         self._excluded.clear()
         self._deprioritized.clear()
         self._walking_cap_m = None
         self._unverified = False
+        self.candidate_facts = None
         self.effective_profile = self.profile
         self._items = tuple(
             item
@@ -81,21 +87,24 @@ class PlannerMemoryPolicy:
         scoped = [item for item in pace_items if item.scope == "destination"]
         session_pace = [item for item in pace_items if item.memory_id in self._session_ids]
         selected = session_pace or scoped or pace_items
+        self._selected_pace_ids = {item.memory_id for item in selected}
         values = {item.value["preferred_pace"] for item in selected}
         self._needs_confirmation = len(values) > 1
         source: Literal["trip", "memory", "session", "unset"] = (
             "trip" if self.profile.pace is not None else "unset"
         )
-        if len(values) == 1:
+        if self.profile.pace is not None:
+            self._overridden.update(
+                item.memory_id
+                for item in selected
+                if item.value["preferred_pace"] != self.profile.pace
+            )
+            self._needs_confirmation = bool(self._overridden)
+        elif len(values) == 1:
             remembered = cast(TripPace, next(iter(values)))
-            if self.profile.pace is None:
-                self.effective_profile = self.profile.model_copy(update={"pace": remembered})
-                self._applied.update(item.memory_id for item in selected)
-                source = "session" if session_pace else "memory"
-            elif self.profile.pace != remembered:
-                self._needs_confirmation = True
-            else:
-                self._applied.update(item.memory_id for item in selected)
+            self.effective_profile = self.profile.model_copy(update={"pace": remembered})
+            self._applied.update(self._selected_pace_ids)
+            source = "session" if session_pace else "memory"
 
         remembered_walking_limit_m: float | None = None
         for item in self._items:
@@ -136,10 +145,42 @@ class PlannerMemoryPolicy:
         )
         self._refresh_summary()
 
+    def preview_status(self, item: UserPreferenceMemoryItem) -> PlanningMemoryStatus:
+        if item.kind == "pace":
+            if item.sensitivity != "normal" or item.value.get("preferred_pace") not in (
+                "relaxed",
+                "moderate",
+                "packed",
+            ):
+                return "unverified"
+            if self.profile.pace is not None:
+                return "trip_override" if item.memory_id in self._overridden else "trip_preference"
+            if item.memory_id not in self._selected_pace_ids:
+                return "destination_preference"
+            if self._needs_confirmation:
+                return "needs_confirmation"
+        if item.kind == "general_note" or (
+            item.kind == "mobility"
+            and not item.value.get("max_walking_km_per_day")
+            and item.value.get("requires_step_free_access") is not True
+        ):
+            return "unverified"
+        return "eligible"
+
+    def _saved_references(self, ids: set[UUID]) -> tuple[PlanningMemoryReference, ...]:
+        saved_ids = ids - self._session_ids
+        return tuple(
+            PlanningMemoryReference(memory_id=item.memory_id, updated_at=item.updated_at)
+            for item in self._items
+            if item.memory_id in saved_ids and item.updated_at is not None
+        )
+
     def _refresh_summary(self) -> None:
         self.summary = self.summary.model_copy(
             update={
                 "applied_memory_count": len(self._applied - self._session_ids),
+                "applied_memories": self._saved_references(self._applied),
+                "overridden_memories": self._saved_references(self._overridden),
                 "session_constraint_count": len(self._session_ids),
                 "excluded_candidate_count": len(self._excluded),
                 "deprioritized_candidate_count": len(self._deprioritized),
@@ -164,6 +205,7 @@ class PlannerMemoryPolicy:
         *,
         must_include: tuple[str, ...] = (),
     ) -> tuple[PoiSummary, ...]:
+        self.candidate_facts = candidates
         liked: set[str] = set()
         disliked: set[str] = set()
         visited: set[str] = set()

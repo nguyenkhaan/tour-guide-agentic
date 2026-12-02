@@ -25,6 +25,14 @@ MemoryKind = Literal[
     "dietary_allergy", "food_preference", "pace", "mobility", "visited_poi", "general_note"
 ]
 MemorySensitivity = Literal["normal", "sensitive"]
+PlanningMemoryStatus = Literal[
+    "eligible",
+    "trip_override",
+    "trip_preference",
+    "destination_preference",
+    "needs_confirmation",
+    "unverified",
+]
 NORMAL_MEMORY_RETENTION_DAYS = 90
 SENSITIVE_MEMORY_RETENTION_DAYS = 30
 
@@ -52,6 +60,37 @@ MemoryText = Annotated[
 
 class _MemoryDto(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class PlanningMemoryReference(_MemoryDto):
+    """Revision of a saved memory used by the planner, without its private contents."""
+
+    memory_id: UUID
+    updated_at: AwareDatetime
+
+
+class PlanningMemoryItem(_MemoryDto):
+    memory_id: UUID
+    kind: MemoryKind
+    scope: MemoryScope
+    destination_id: DestinationId | None = None
+    sensitivity: MemorySensitivity
+    label: str
+
+
+class PlanningMemoryCandidate(PlanningMemoryItem):
+    status: PlanningMemoryStatus
+
+
+class TripPlanningMemoriesResponse(_MemoryDto):
+    trip_id: UUID
+    destination_id: DestinationId
+    trip_version: int = Field(ge=1)
+    trip_pace: TripPace | None = None
+    candidates: tuple[PlanningMemoryCandidate, ...] = ()
+    applied: tuple[PlanningMemoryItem, ...] = ()
+    overridden: tuple[PlanningMemoryItem, ...] = ()
+    unavailable_applied_count: int = Field(default=0, ge=0)
 
 
 class DietaryAllergyMemoryValue(_MemoryDto):

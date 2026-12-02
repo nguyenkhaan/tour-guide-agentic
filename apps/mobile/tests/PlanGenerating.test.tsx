@@ -251,6 +251,7 @@ describe("planner run in flight", () => {
       memory_context: {
         effective_pace: "relaxed", pace_source: "memory", max_activity_minutes_per_day: 360,
         applied_memory_count: 1, excluded_candidate_count: 0, deprioritized_candidate_count: 0,
+        applied_memories: [{ memory_id: "memory-pace", updated_at: "2026-11-20T00:00:00Z" }], overridden_memories: [],
         session_constraint_count: 0, requires_preference_confirmation: false, has_unverified_constraints: false
       }
     } satisfies ItineraryResponse;

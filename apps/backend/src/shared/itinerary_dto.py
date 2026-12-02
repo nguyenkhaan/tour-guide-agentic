@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.shared.destination_dto import DestinationId
+from src.shared.memory_dto import PlanningMemoryReference
 from src.shared.trip_profile_dto import ClarificationQuestion, TripProfile, validate_non_blank
 from src.shared.weather_dto import DayWeatherDTO, DayWeatherStatus
 
@@ -118,6 +119,7 @@ class CreateItineraryRequest(BaseModel):
 
     expected_version: int = Field(ge=1, strict=True)
     session_constraint_ids: tuple[UUID, ...] = Field(default_factory=tuple, max_length=20)
+    excluded_memory_ids: tuple[UUID, ...] = Field(default_factory=tuple)
 
 
 class PlannerMemoryContext(BaseModel):
@@ -131,6 +133,8 @@ class PlannerMemoryContext(BaseModel):
     max_walking_distance_m_per_day: int | None = Field(default=None, ge=0)
     remembered_walking_limit_m_per_day: float | None = Field(default=None, gt=0)
     applied_memory_count: int = Field(default=0, ge=0)
+    applied_memories: tuple[PlanningMemoryReference, ...] = ()
+    overridden_memories: tuple[PlanningMemoryReference, ...] = ()
     session_constraint_count: int = Field(default=0, ge=0)
     excluded_candidate_count: int = Field(default=0, ge=0)
     deprioritized_candidate_count: int = Field(default=0, ge=0)

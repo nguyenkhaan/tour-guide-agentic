@@ -3,11 +3,12 @@
 import asyncio
 import json
 import unittest
-from datetime import date, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
+from fastapi import HTTPException
 from langchain_core.runnables import RunnableLambda
 from pydantic import HttpUrl
 
@@ -161,13 +162,49 @@ class PlannerMemoryPolicyTests(unittest.TestCase):
         self.assertEqual(policy.summary.applied_memory_count, 1)
 
     def test_current_trip_wins_without_updating_memory_and_requests_confirmation(self) -> None:
-        snapshot = _snapshot(_memory())
+        remembered = _memory(updated_at=datetime(2026, 11, 20, tzinfo=UTC))
+        snapshot = _snapshot(remembered)
         policy = PlannerMemoryPolicy(_profile(pace="packed"), snapshot)
         self.assertEqual(policy.effective_profile.pace, "packed")
         self.assertEqual(policy.summary.pace_source, "trip")
         self.assertEqual(policy.summary.max_activity_minutes_per_day, 600)
         self.assertTrue(policy.summary.requires_preference_confirmation)
+        self.assertEqual(policy.preview_status(remembered), "trip_override")
+        self.assertEqual(policy.summary.applied_memories, ())
+        self.assertEqual(policy.summary.overridden_memories[0].memory_id, remembered.memory_id)
         self.assertEqual(snapshot.active_memories[0].value["preferred_pace"], "relaxed")
+
+    def test_only_applied_saved_revisions_are_reported_and_facts_can_be_reused(self) -> None:
+        now = datetime.now(UTC)
+        liked = _memory(
+            "food_preference",
+            {"preference": "like", "cuisine_or_dish": "vegetarian"},
+            updated_at=now,
+        )
+        unmatched = _memory(
+            "food_preference", {"preference": "like", "cuisine_or_dish": "tofu"}, updated_at=now
+        )
+        allergy = _memory(
+            "dietary_allergy", {"item": "peanut"}, sensitivity="sensitive", updated_at=now
+        )
+        temporary = _memory(updated_at=now)
+        snapshot = UserPreferenceSnapshot(
+            active_memories=(liked, unmatched, allergy),
+            trip_only_constraints=(temporary,),
+            session_expires_at=now + timedelta(minutes=1),
+        )
+        policy = PlannerMemoryPolicy(_profile(), snapshot)
+        self.assertEqual(
+            policy.rank_candidates((_poi(1, "peanut"), _poi(3, "vegetarian"))),
+            (_poi(3, "vegetarian"),),
+        )
+        self.assertEqual(policy.summary.session_constraint_count, 1)
+        self.assertEqual(policy.summary.applied_memory_count, 2)
+        expected = {liked.memory_id, allergy.memory_id}
+        self.assertEqual({ref.memory_id for ref in policy.summary.applied_memories}, expected)
+        reused = PlannerMemoryPolicy(_profile(), snapshot)
+        reused.rank_candidates(policy.candidate_facts or ())
+        self.assertEqual({ref.memory_id for ref in reused.summary.applied_memories}, expected)
 
     def test_destination_default_wins_and_cross_destination_memory_is_ignored(self) -> None:
         global_item = _memory(value={"preferred_pace": "packed"})
@@ -545,3 +582,36 @@ class PlannerMemoryWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(await service._read_user_preferences(context), snapshot)
         db.rollback.assert_awaited_once()
+
+    async def test_opt_out_removes_preferences_and_derived_facts_for_this_request(self) -> None:
+        pace = _memory()
+        food = _memory("food_preference", {"preference": "like", "cuisine_or_dish": "vegetarian"})
+        visited = _memory(
+            "visited_poi",
+            {"poi_id": "da-lat:poi:003"},
+            scope="destination",
+            destination_id="da-lat",
+        )
+        snapshot = UserPreferenceSnapshot(
+            active_memories=(pace, food, visited),
+            dietary_tags=("vegetarian",),
+            visited_poi_ids=("da-lat:poi:003",),
+        )
+        reader = AsyncMock()
+        reader.read_user_preferences.return_value = snapshot
+        service = TripPlanningService(AsyncMock(), memory_reader=reader)
+        context = AuthenticatedRunContext(
+            user_id="synthetic-owner", destination_id="da-lat", trip_id=uuid4()
+        )
+        selected = await service._read_user_preferences(
+            context, excluded_memory_ids=(pace.memory_id, food.memory_id, visited.memory_id)
+        )
+        assert selected is not None
+        self.assertEqual(selected.active_memories, ())
+        self.assertEqual(selected.dietary_tags, ())
+        self.assertEqual(selected.visited_poi_ids, ())
+        self.assertIsNone(PlannerMemoryPolicy(_profile(), selected).effective_profile.pace)
+        self.assertEqual(await service._read_user_preferences(context), snapshot)
+        with self.assertRaises(HTTPException) as raised:
+            await service._read_user_preferences(context, excluded_memory_ids=(uuid4(),))
+        self.assertEqual(raised.exception.status_code, 409)

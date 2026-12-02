@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PrivateAttr
 
 from src.shared.destination_dto import DestinationId
 from src.shared.memory_dto import MemoryKind as MemoryKind
@@ -23,6 +23,7 @@ class UserPreferenceMemoryItem(BaseModel):
     sensitivity: MemorySensitivity = "normal"
     value: dict[str, Any]
     source: str
+    updated_at: AwareDatetime | None = None
 
 
 class UserPreferenceSnapshot(BaseModel):
