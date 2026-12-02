@@ -13,6 +13,7 @@ from src.modules.operations.operations_dependency import get_operations_service
 from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
     CreateOperatorProposalRequest,
+    EvalDashboardResponse,
     OperatorProposalListResponse,
     OperatorProposalResponse,
     OperatorProposalStatusType,
@@ -33,6 +34,18 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     422: {"model": ErrorEnvelope},
     503: {"model": ErrorEnvelope},
 }
+
+
+@router.get(
+    "/admin/evals/latest",
+    tags=["admin"],
+    response_model=EvalDashboardResponse,
+    responses=ERROR_RESPONSES,
+)
+async def latest_eval_report(
+    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
+) -> EvalDashboardResponse:
+    return OperationsService.latest_eval_report()
 
 
 @router.post(

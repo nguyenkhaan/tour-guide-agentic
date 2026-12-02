@@ -58,3 +58,19 @@ it("resumes the server's pending decision, handles conflict without claiming suc
   await waitFor(() => expect(resumeIncident).toHaveBeenCalledTimes(2));
   expect(await screen.findByTestId("incident-option-option-1")).toBeTruthy();
 });
+
+it("explains the actual request phase while waiting for incident options", async () => {
+  let finish!: (value: IncidentDecision) => void;
+  const reportIncident = jest.fn().mockReturnValue(new Promise<IncidentDecision>((resolve) => { finish = resolve; }));
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
+  fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
+  fireEvent.press(screen.getByTestId("incident-next-impact"));
+  fireEvent.press(screen.getByTestId("incident-slot-s2"));
+  fireEvent.press(screen.getByTestId("incident-next-options"));
+  expect(screen.getByText("Tiến trình xử lý sự cố")).toBeTruthy();
+  expect(screen.getByText("1. Đã gửi sự cố và phần lịch bị ảnh hưởng")).toBeTruthy();
+  expect(screen.getByText("Đang tìm phương án điều chỉnh cho phần lịch đã chọn…")).toBeTruthy();
+  finish(pending);
+  expect(await screen.findByTestId("incident-option-option-1")).toBeTruthy();
+  expect(screen.queryByText("Đang tìm phương án điều chỉnh cho phần lịch đã chọn…")).toBeNull();
+});

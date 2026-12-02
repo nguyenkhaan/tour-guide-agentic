@@ -307,12 +307,13 @@ export const styles = StyleSheet.create({
     color: tokens.color.dangerStrong
   },
   statePad: { paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm },
-  quickActions: { flexDirection: "row", gap: tokens.spacing.sm },
-  quickAction: { alignItems: "center", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flex: 1, gap: tokens.spacing.xs, minHeight: 84, minWidth: 0, padding: tokens.spacing.sm },
+  quickActions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
+  quickAction: { alignItems: "center", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexGrow: 1, gap: tokens.spacing.xs, minHeight: 84, minWidth: "45%", padding: tokens.spacing.sm },
   quickActionPressed: { backgroundColor: tokens.color.subtle },
   quickActionIcon: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.md, height: 40, justifyContent: "center", width: 40 },
   quickActionIconDanger: { backgroundColor: tokens.color.dangerSurface },
   quickActionText: { color: tokens.color.text, fontSize: 12, fontWeight: "700", textAlign: "center" },
+  quickActionDescription: { color: tokens.color.muted, fontSize: 11, textAlign: "center" },
   assistantButton: {
     alignItems: "center",
     alignSelf: "flex-end",

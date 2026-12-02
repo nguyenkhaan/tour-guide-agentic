@@ -1714,6 +1714,8 @@ describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
       );
 
       const entryBtn = screen.getByTestId("trip-assistant-entry");
+      expect(screen.getByText("Kiến thức địa điểm có nguồn")).toBeTruthy();
+      expect(screen.getByText("Lịch trình, thay đổi và gợi ý cho chuyến đi")).toBeTruthy();
       expect(entryBtn.props.accessibilityLabel).toBe("Mở trợ lý chuyến đi");
       assertInteractiveTouchTarget(entryBtn);
 

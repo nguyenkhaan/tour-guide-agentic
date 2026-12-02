@@ -139,7 +139,11 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
     {step < 5 ? <StepProgressBar currentStep={step} totalSteps={4} /> : null}
     <SectionHeader Icon={featureIcons.incident} title={stepTitles[step]} />
     {error ? <><StatusRow label={error} variant="danger" /><AppButton label="Tải lại tiến trình" variant="outline" disabled={busy} onPress={refresh} /></> : null}
-    {busy ? <StatusRow label="Đang xử lý yêu cầu" variant="info" /> : null}
+    {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
+      <Text style={styles.cardTitle}>Tiến trình xử lý sự cố</Text>
+      <Text style={styles.typeCaption}>{step === 2 ? "1. Đã gửi sự cố và phần lịch bị ảnh hưởng" : "1. Đã gửi phương án bạn xác nhận"}</Text>
+      <StatusRow label={step === 2 ? "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…" : "Đang lưu phương án đã xác nhận…"} variant="info" />
+    </View> : null}
     {step === 1 ? <>
       <View style={styles.grid}>
         {incidentTypes.map((item) => <Pressable accessibilityLabel={item.label} accessibilityRole="radio" accessibilityState={{ checked: type === item.id }} key={item.id} onPress={() => setType(item.id)} style={[styles.typeTile, type === item.id && styles.typeTileActive]} testID={"incident-type-" + item.id}>

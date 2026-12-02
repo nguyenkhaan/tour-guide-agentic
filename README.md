@@ -234,6 +234,8 @@ apps/backend/.venv/bin/python scripts/run_eval.py --all
 
 ---
 
+Trang web quản trị eval: mở `http://127.0.0.1:4000/admin/evals` sau khi khởi động backend, đăng nhập bằng tài khoản có vai trò `admin`. Trang chỉ đọc báo cáo mới nhất từ `evals/results/`; chạy eval bằng lệnh đã ghi ở mục 8 rồi chọn **Cập nhật** trên trang. Nếu chưa có báo cáo, trang sẽ hiển thị trạng thái trống.
+
 ## 9. Giới hạn Hệ thống & Ranh giới Giải pháp (System Boundaries)
 
 1. **Phạm vi Địa điểm Cố định:** Phiên bản hiện tại chỉ bật và kiểm chứng dữ liệu cho **Đà Lạt (`da-lat`)** và **Nha Trang (`nha-trang`)**. Mọi yêu cầu tới địa điểm khác (như Bangkok, Huế, Hội An, Phú Quốc) đều được định tuyến an toàn vào nhánh `unsupported` kèm giải thích rõ ràng.
