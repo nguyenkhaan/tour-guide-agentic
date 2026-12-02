@@ -109,8 +109,10 @@ class BuildConnectArgsTestCase(unittest.TestCase):
 
 
 class GetDbTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(patch.dict(os.environ))
+
     def tearDown(self) -> None:
-        os.environ.pop("DATABASE_URL", None)
         reset_engine()
 
     def test_get_db_rejects_requests_when_the_database_is_not_configured(self) -> None:

@@ -206,6 +206,11 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             proposal = suggestion["proposals"][0]
             self.assertEqual(set(proposal["available_actions"]), {"save", "trip_only", "discard"})
             proposal_path = f"/api/memory/proposals/{proposal['proposal_id']}"
+            retrieved = client.get(proposal_path, headers=headers)
+            self.assertEqual(retrieved.status_code, 200, retrieved.text)
+            self.assertEqual(retrieved.json(), proposal)
+            self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
+            self.assertEqual(client.get(proposal_path).status_code, 401)
             self.assertEqual(client.get(proposal_path, headers=foreign).status_code, 404)
             self.assertEqual(client.delete(proposal_path, headers=headers).status_code, 204)
 
@@ -486,6 +491,11 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(result.status_code, 200, result.text)
             self.assertEqual(result.json()["memory_context"]["session_constraint_count"], 1)
             self.assertEqual(result.json()["memory_context"]["excluded_candidate_count"], 1)
+            saved = client.get(f"/api/trips/{trip_id}", headers=headers)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["planning_profile"], polled["result"]["planning_profile"])
+            self.assertEqual(saved.json()["planning_profile"]["lodging"]["mode"], "none")
+            self.assertEqual(saved.json()["memory_context"]["session_constraint_count"], 0)
             self.assertEqual(client.get("/api/memory", headers=headers).json()["items"], [])
             self.assertEqual(client.delete(decision_path, headers=headers).status_code, 204)
             missing = client.post(

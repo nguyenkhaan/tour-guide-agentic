@@ -1,7 +1,7 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
@@ -28,6 +28,7 @@ from src.modules.trip.trip_dto import (
     ResolveTripAlertRequest,
     TracePageResponse,
     TraceSummaryItem,
+    TraceSummaryResponse,
     TripAlertListResponse,
     TripAlertResponse,
     TripAlertStatus,
@@ -42,6 +43,7 @@ from src.shared.itinerary_dto import (
     ItineraryResponse,
     ItineraryRunStatusResponse,
 )
+from src.shared.memory_dto import TripPlanningMemoriesResponse
 from src.shared.review_dto import ReviewStatusResponse
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -50,6 +52,7 @@ router = APIRouter(prefix="/api/trips", tags=["trips"])
 def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
     descriptions = {
         401: "Bearer token is missing or invalid",
+        403: "Technical trace access requires admin or operator role",
         404: "Trip or child record not found for this user",
         409: "State changed, profile not ready, destination missing or request conflicts",
         422: "Request validation failed",
@@ -74,11 +77,48 @@ async def list_trips(
     )
 
 
+@router.get(
+    "/trace-summary",
+    response_model=TraceSummaryResponse,
+    responses=_errors(401, 403, 404, 422, 503),
+)
+async def get_trace_summary(
+    current_user: CurrentUser,
+    service: TripServiceDep,
+    destination_id: Annotated[str, Query(min_length=1, max_length=64)],
+    trip_id: UUID | None = None,
+    run_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
+    technical: bool = False,
+) -> TraceSummaryResponse:
+    if trip_id is None and run_id is None:
+        raise HTTPException(status_code=422, detail="Provide trip_id or run_id")
+    return await service.get_trace_summary(
+        current_user.user_id,
+        destination_id=destination_id,
+        trip_id=trip_id,
+        run_id=run_id,
+        technical=technical,
+        actor_role=current_user.role,
+    )
+
+
 @router.get("/{trip_id}", response_model=TripResponse, responses=_errors(401, 404, 503))
 async def get_trip(
     trip_id: UUID, current_user: CurrentUser, service: TripServiceDep
 ) -> TripResponse:
     return TripResponse.model_validate(await service.get_trip(current_user.user_id, trip_id))
+
+
+@router.get(
+    "/{trip_id}/planning-memories",
+    response_model=TripPlanningMemoriesResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def get_trip_planning_memories(
+    trip_id: UUID, current_user: CurrentUser, service: TripPlanningServiceDep, response: Response
+) -> TripPlanningMemoriesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.get_planning_memories(current_user.user_id, trip_id)
 
 
 @router.get(

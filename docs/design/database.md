@@ -42,7 +42,7 @@
 | Bảng | Phase; migration trong repo | Owner/FK và destination khi truy vấn | Retention đã duyệt |
 | --- | --- | --- | --- |
 | `users` | P1.3; `0005/0006`, D-28 `0011` | `user_id` là PK do server tạo lúc đăng ký; request sau đăng nhập dùng JWT `sub`; không có destination | Chưa có TTL |
-| `password_reset_challenges` | D-28; `0011` chờ review | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
+| `password_reset_challenges` | D-28; `0011` hiện diện trên shared, kiểm chỉ đọc 01/12/2026 | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
 | `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
 | `agent_sessions` | P1.3; `0005/0009/0010` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
@@ -60,7 +60,7 @@
 | `operator_proposals` | P3.1; `0005` | FK submitter/reviewer → users; `destination_id` khi đề xuất gắn địa điểm; role quyết định | Chưa có TTL |
 | `audit_access_logs` | P3.1; `0005` | Actor/subject ID là dấu vết, không phải FK; admin-only; không có cột destination, kiểm scope tài nguyên khi có | Chưa có TTL |
 | `system_configs` | P3.1; `0005` | FK updater → users; admin-only, global không có destination | Chưa có TTL |
-| `poi_images` | P2.1; `0008` | Công khai đã xác minh nguồn/giấy phép; lọc theo `destination_id` và `poi_id` | Chưa có TTL |
+| `poi_images` | P2.1; `0008` | Công khai đã xác minh nguồn/giấy phép; lọc theo `destination_id` và `poi_id`. Hiện **không** được API đọc: ảnh POI chỉ lấy từ `images[]` trong `data/destinations/<id>/pois.yaml` | Chưa có TTL |
 
 Các bảng không có TTL riêng không được tự purge; xóa cascade theo FK vẫn áp dụng. Với `media_files` chưa gắn message và `audit_access_logs` không có destination column, service phải kiểm tra phạm vi qua context/record liên quan khi có và không được suy diễn destination từ ID. Nếu không chứng minh được phạm vi, từ chối thao tác.
 
@@ -356,6 +356,8 @@ Bên cạnh 4 bảng cốt lõi cho workflow tác tử (`trip_states`, `memory_i
 | | `system_configs` | `config_key VARCHAR(128)` | `updated_by_user_id -> users(user_id)` | PK index — Lưu cấu hình hệ thống không nhạy cảm (`value_json`, `description`); cấm lưu secret/token. |
 
 ### 3.6. Bảng `poi_images` (Migration `0008_poi_images`)
+
+> Nguồn ảnh POI duy nhất là `images[]` (ảnh `is_primary: true`) trong `data/destinations/<id>/pois.yaml`, có nguồn/giấy phép đối chiếu với `data/sources/inventory.yaml`. `GET /api/destinations/{id}/pois` và cẩm nang không truy vấn bảng này; bảng được giữ nguyên schema cho nhu cầu quản trị ảnh sau này.
 
 Lưu trữ siêu dữ liệu ảnh địa điểm đã xác minh nguồn và giấy phép theo từng `destination_id` và `poi_id`, phục vụ catalog `GET /api/destinations/{destination_id}/pois` và tuân thủ quy tắc trung thực dữ liệu (`AGENTS.md` §5, D-14, D-18).
 
@@ -952,7 +954,7 @@ Theo **D-18**, Supabase chỉ là PostgreSQL managed; FastAPI tự quản lý t�
 
 ## 9. Ánh xạ SQLAlchemy Async Models (`apps/backend/src/models/`)
 
-Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ toàn bộ **20 bảng** (`18` bảng application từ `0001`/`0005`, `poi_images` từ `0008` và `password_reset_challenges` từ `0011` đang chờ review) trong `docs/DATABASE.txt` sang 20 Declarative Models trong `apps/backend/src/models/`:
+Theo quyết định **D-15**, **D-18/D-19** và **D-28**, backend ánh xạ toàn bộ **20 bảng** (`18` bảng application từ `0001`/`0005`, `poi_images` từ `0008` và `password_reset_challenges` từ `0011`) trong `docs/DATABASE.txt` sang 20 Declarative Models trong `apps/backend/src/models/`. [Kiểm chỉ đọc ngày 01/12/2026](../reports/PS3.2.3-shared-0011-2026-12-01.json) xác nhận shared đã có ledger 0011, bảng reset và cột `users.password_reset_at`; RLS bật, không có quyền bảng cho các Data API role. Đây là quan sát trạng thái, không phải thao tác triển khai hoặc thay thế yêu cầu review D-28.
 
 | SQLAlchemy Model | Tệp mã nguồn | Tên bảng | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |

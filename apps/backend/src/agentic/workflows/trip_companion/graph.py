@@ -20,7 +20,9 @@ from src.agentic.model.token_counter import TokenCounter
 from src.agentic.runtime.context_budget import ContextBudget
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
+from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.payload_filter import TOOL_PERMISSIONS
 from src.agentic.workflows.trip_companion.compaction import (
     CompanionSummary,
     CompanionTurn,
@@ -38,6 +40,7 @@ from src.agentic.workflows.trip_companion.contract import (
     CompanionToolName,
     StageSink,
 )
+from src.services.destination_registry import DestinationRegistry
 
 MAX_TOOL_ROUNDS = 4
 _QUOTE_LIMIT = 2000
@@ -140,11 +143,13 @@ class TripCompanionGraph:
         tools: Mapping[CompanionToolName, StructuredTool],
         counter: TokenCounter,
         budget: ContextBudget,
+        destinations: DestinationRegistry | None = None,
     ) -> None:
         self._runtime = runtime
         self._tools = {name: tools[name] for name in COMPANION_TOOL_NAMES if name in tools}
         self._counter = counter
         self._budget = budget
+        self._destinations = destinations or DestinationRegistry()
 
     async def run(self, data: CompanionInput, on_stage: StageSink) -> CompanionOutput:
         graph = StateGraph(_State)
@@ -227,30 +232,40 @@ class TripCompanionGraph:
                     event_type="guardrail",
                     started=started,
                     status="error",
-                    metadata={"tool": name, "decision": "denied", "rule": "tool_allowlist"},
+                    metadata={
+                        "tool_name": name if name in COMPANION_TOOL_NAMES else "unknown_tool",
+                        "permission": TOOL_PERMISSIONS.get(name or "", "unknown"),
+                        "arguments_redacted": {},
+                        "result_summary": {"status": "denied"},
+                        "decision": "denied",
+                        "rule": "tool_allowlist",
+                        "code": "invalid_data" if args is None else "permission_denied",
+                        "round": rounds,
+                    },
                 )
             else:
                 poi_id = args.get("poi_id")
                 label = data.context.poi_names.get(poi_id) if isinstance(poi_id, str) else None
                 await on_stage(TOOL_STAGE[name], label)
-                status: Literal["success", "error", "unavailable"] = "success"
-                code: str | None = None
                 try:
-                    result = _jsonable(await tool.ainvoke(args))
-                except ToolError as error:
-                    result, status, code = {"status": "unavailable"}, "unavailable", error.code
+                    result = _jsonable(
+                        await AgentToolRegistry.invoke_bound(
+                            tool,
+                            args,
+                            context=self._runtime.context,
+                            trace=self._runtime.trace,
+                            node="trip_companion_tool",
+                            destinations=self._destinations,
+                            round_number=rounds,
+                        )
+                    )
+                except ToolError:
+                    result = {"status": "unavailable"}
                 except (ValidationError, ValueError, TypeError):
-                    result, status, code = {"status": "unavailable"}, "error", "invalid_data"
+                    result = {"status": "unavailable"}
                 else:
                     evidence_id = f"{name}:{rounds}"
                     evidence.update(self._tool_evidence(name, f"{name}:{rounds}", result))
-                await self._runtime.trace.record(
-                    node="trip_companion_tool",
-                    event_type="tool_call",
-                    started=started,
-                    status=status,
-                    metadata={"tool": name, "round": rounds, "code": code},
-                )
             tool_result = {"evidence_id": evidence_id, "tool": name, "result": result}
             return {
                 "rounds": rounds,

@@ -1,6 +1,7 @@
 import asyncio
 import unittest
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
@@ -8,6 +9,11 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.middlewares.auth_middleware import AuthenticatedUser
+from src.modules.memory_proposal.memory_proposal_service import (
+    PRIVATE_INPUT_PLACEHOLDER,
+    MemoryProposalService,
+)
 from src.modules.narration.narration_dto import (
     NarrationRequest,
     NarrationResponse,
@@ -15,6 +21,7 @@ from src.modules.narration.narration_dto import (
 )
 from src.modules.narration.narration_service import NARRATION_RUNS, NarrationRun, NarrationService
 from src.services.narration_context import NarrationTurn, resolve_narration
+from src.shared.memory_dto import MemoryProposalResultResponse
 
 POIS = [
     {"poi_id": "da-lat:poi:002", "name_vi": "Ga Đà Lạt", "name_en": "Da Lat Railway Station"},
@@ -256,6 +263,64 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(NARRATION_RUNS)
         self.db.execute.assert_not_called()
 
+    async def test_memory_suggestion_is_bound_to_the_login_and_worker_gets_only_public_input(self):
+        end = datetime.now(UTC) + timedelta(hours=1)
+        owner = AuthenticatedUser("owner-a", "user", "login-a", end)
+        other_login = AuthenticatedUser("owner-a", "user", "login-b", end)
+        service = NarrationService(self.db, user=owner)
+        question = "Ga Đà Lạt xây năm nào?"
+        private = "Tôi bị dị ứng với đậu phộng"
+        trip_id = uuid4()
+        suggestion = MemoryProposalResultResponse(
+            status="needs_clarification", message="Chọn cách sử dụng"
+        )
+        with (
+            patch.object(
+                NarrationService,
+                "_session",
+                new=AsyncMock(return_value=SimpleNamespace(trip_id=trip_id)),
+            ),
+            patch.object(NarrationService, "_execute_run", new=AsyncMock()) as execute,
+            patch.object(
+                MemoryProposalService, "suggest_for_input", return_value=suggestion
+            ) as propose,
+        ):
+            request = self.body.model_copy(update={"question": f"{private}. {question}"})
+            started = await service.start_run(request, owner.user_id)
+            await NARRATION_RUNS[started.run_id].task
+            self.assertEqual(execute.call_args.args[1].question, question.rstrip("?"))
+            self.assertEqual(propose.call_args.args[1].candidates, (private,))
+            self.assertEqual(propose.call_args.kwargs["trip_id"], trip_id)
+            self.assertEqual(started.memory_suggestion, suggestion)
+            self.assertEqual(
+                (await service.get_run(started.run_id, owner.user_id, "da-lat")).memory_suggestion,
+                suggestion,
+            )
+            self.assertIsNone(
+                (
+                    await NarrationService(self.db, user=other_login).get_run(
+                        started.run_id, owner.user_id, "da-lat"
+                    )
+                ).memory_suggestion
+            )
+
+    async def test_private_memory_only_turn_saves_placeholder_without_invoking_rag(self):
+        body = self.body.model_copy(update={"question": "Tôi mắc vảy nến"})
+        session = SimpleNamespace(agent_session_id=body.agent_session_id)
+        with (
+            patch.object(self.service, "_session", new=AsyncMock(return_value=session)),
+            patch("src.modules.narration.narration_service.create_agent_runtime") as runtime,
+        ):
+            result = await self.service.narrate(body, "owner-a")
+        runtime.assert_not_called()
+        self.assertEqual(result.status, "completed")
+        self.assertIsNone(result.answer)
+        messages = self.db.add_all.call_args.args[0]
+        self.assertEqual(
+            [(item.role, item.content) for item in messages], [("user", PRIVATE_INPUT_PLACEHOLDER)]
+        )
+        self.db.commit.assert_awaited_once()
+
     async def test_history_query_has_owner_destination_and_session_filters(self):
         result = Mock()
         result.scalars.return_value.all.return_value = []
@@ -271,6 +336,21 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         sql = str(query)
         self.assertIn("messages.user_id", sql)
         self.assertIn("agent_sessions.user_id", sql)
+
+    async def test_place_history_keeps_knowledge_turns_only(self):
+        result = Mock()
+        result.scalars.return_value.all.return_value = [
+            SimpleNamespace(
+                content="Ga Đà Lạt xây năm nào?", metadata_json={"intent": "knowledge"}
+            ),
+            SimpleNamespace(content="Ngày mai tôi đi đâu?", metadata_json={"intent": "trip"}),
+            SimpleNamespace(content=PRIVATE_INPUT_PLACEHOLDER, metadata_json={"memory_only": True}),
+        ]
+        self.db.execute.return_value = result
+
+        turns = await self.service._recent_turns(self.body.agent_session_id, "owner-a", "da-lat")
+
+        self.assertEqual(turns, (NarrationTurn("Ga Đà Lạt xây năm nào?", {"intent": "knowledge"}),))
 
     async def test_unknown_or_expired_run_does_not_query_database(self):
         with self.assertRaises(HTTPException) as caught:

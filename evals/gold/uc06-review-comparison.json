@@ -1,0 +1,32 @@
+{
+  "uc06-compare-da-lat-standard-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  },
+  "uc06-compare-nha-trang-standard-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  },
+  "uc06-compare-da-lat-low-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  },
+  "uc06-compare-nha-trang-low-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  },
+  "uc06-compare-da-lat-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  },
+  "uc06-compare-nha-trang-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {}
+  }
+}

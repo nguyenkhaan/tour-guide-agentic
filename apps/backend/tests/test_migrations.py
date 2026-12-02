@@ -206,6 +206,9 @@ class MigrationRunnerLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(status[0].applied)
         self.assertFalse(status[1].applied)
 
+        self.assertEqual(await self.runner.upgrade(target_version="0001_first"), [])
+        self.assertNotIn("0002_empty", self.db_state.applied)
+
     async def test_downgrade_fails_when_down_file_missing(self) -> None:
         (self.migrations_dir / "0003_no_down.sql").write_text("SELECT 1;", encoding="utf-8")
         await self.runner.upgrade()

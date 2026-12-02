@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/evals/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Eval Report */
+        get: operations["latest_eval_report_api_admin_evals_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-sessions": {
         parameters: {
             query?: never;
@@ -798,6 +815,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/trace-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trace Summary */
+        get: operations["get_trace_summary_api_trips_trace_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}": {
         parameters: {
             query?: never;
@@ -1310,6 +1344,23 @@ export interface paths {
          * @description Cancel an owned itinerary planning run cleanly without persisting partial state.
          */
         post: operations["cancel_itinerary_run_api_trips__trip_id__itinerary_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/planning-memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trip Planning Memories */
+        get: operations["get_trip_planning_memories_api_trips__trip_id__planning_memories_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1917,6 +1968,8 @@ export interface components {
         };
         /** CreateItineraryRequest */
         CreateItineraryRequest: {
+            /** Excluded Memory Ids */
+            excluded_memory_ids?: string[];
             /** Expected Version */
             expected_version: number;
             /** Session Constraint Ids */
@@ -2427,6 +2480,43 @@ export interface components {
              */
             timestamp: string;
         };
+        /** EvalDashboardResponse */
+        EvalDashboardResponse: {
+            /**
+             * Cases Passed
+             * @default 0
+             */
+            cases_passed: number;
+            /**
+             * Cases Total
+             * @default 0
+             */
+            cases_total: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Mode */
+            mode?: string | null;
+            /** Suites */
+            suites?: components["schemas"]["EvalSuiteSummary"][];
+        };
+        /** EvalSuiteSummary */
+        EvalSuiteSummary: {
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "not_ready" | "skipped";
+            /** Suite Id */
+            suite_id: string;
+            /** Title */
+            title: string;
+            /** Uc */
+            uc: string;
+        };
         /** FoodPreferenceMemoryValue */
         FoodPreferenceMemoryValue: {
             /** Cuisine Or Dish */
@@ -2669,6 +2759,7 @@ export interface components {
             memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds: number;
+            planning_profile?: components["schemas"]["TripProfile"] | null;
             /**
              * Requires User Attention
              * @default true
@@ -3215,6 +3306,7 @@ export interface components {
             current_stage?: ("resolving" | "retrieving" | "generating" | "checking_citation" | "responding") | null;
             /** Destination Id */
             destination_id: string;
+            memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /**
              * Progress
              * @default []
@@ -3403,6 +3495,11 @@ export interface components {
          */
         PlannerMemoryContext: {
             /**
+             * Applied Memories
+             * @default []
+             */
+            applied_memories: components["schemas"]["PlanningMemoryReference"][];
+            /**
              * Applied Memory Count
              * @default 0
              */
@@ -3429,11 +3526,18 @@ export interface components {
             /** Max Walking Distance M Per Day */
             max_walking_distance_m_per_day?: number | null;
             /**
+             * Overridden Memories
+             * @default []
+             */
+            overridden_memories: components["schemas"]["PlanningMemoryReference"][];
+            /**
              * Pace Source
              * @default unset
              * @enum {string}
              */
             pace_source: "trip" | "memory" | "session" | "unset";
+            /** Remembered Walking Limit M Per Day */
+            remembered_walking_limit_m_per_day?: number | null;
             /**
              * Requires Preference Confirmation
              * @default false
@@ -3444,6 +3548,81 @@ export interface components {
              * @default 0
              */
             session_constraint_count: number;
+        };
+        /** PlanningMemoryCandidate */
+        PlanningMemoryCandidate: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /** Label */
+            label: string;
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "eligible" | "trip_override" | "trip_preference" | "destination_preference" | "needs_confirmation" | "unverified";
+        };
+        /** PlanningMemoryItem */
+        PlanningMemoryItem: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dietary_allergy" | "food_preference" | "pace" | "mobility" | "visited_poi" | "general_note";
+            /** Label */
+            label: string;
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "global" | "destination";
+            /**
+             * Sensitivity
+             * @enum {string}
+             */
+            sensitivity: "normal" | "sensitive";
+        };
+        /**
+         * PlanningMemoryReference
+         * @description Revision of a saved memory used by the planner, without its private contents.
+         */
+        PlanningMemoryReference: {
+            /**
+             * Memory Id
+             * Format: uuid
+             */
+            memory_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -3807,6 +3986,93 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /**
+         * TraceSummaryEvent
+         * @description Explicit public projection; never expose the persisted payload dictionary.
+         */
+        TraceSummaryEvent: {
+            /** Action */
+            action?: ("confirm" | "cancel" | "confirmed" | "cancelled") | null;
+            /** Api Cost Usd */
+            api_cost_usd?: number | null;
+            /** Attempt */
+            attempt?: number | null;
+            /** Billing Tier */
+            billing_tier?: ("paid" | "free") | null;
+            /** Cache At */
+            cache_at?: string | null;
+            /** Cached Input Tokens */
+            cached_input_tokens?: number | null;
+            /** Code */
+            code?: ("timeout" | "unavailable" | "not_found" | "invalid_data" | "permission_denied" | "conflict" | "approval_required") | null;
+            /** Cost Status */
+            cost_status?: ("provider" | "estimated" | "unavailable") | null;
+            /** Data Status */
+            data_status?: ("available" | "unavailable" | "verified" | "unverified" | "anomalous" | "cached" | "fresh" | "unknown" | "summary_stored" | "summary_from_checkpoint") | null;
+            /** Decision */
+            decision?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "workflow_step" | "model_call" | "tool_call" | "skill_call" | "validator_run" | "review_finding" | "approval_decision" | "checkpoint" | "compaction" | "guardrail" | "error";
+            /** Fallback Used */
+            fallback_used?: boolean | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Node */
+            node: string;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Parent Event Id */
+            parent_event_id?: string | null;
+            /** Price Card Version */
+            price_card_version?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Resolved Model */
+            resolved_model?: string | null;
+            /** Retry Count */
+            retry_count?: number | null;
+            /** Round */
+            round?: number | null;
+            /** Rule */
+            rule?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Skill Name */
+            skill_name?: string | null;
+            /** Skill Version */
+            skill_version?: string | null;
+            /** State Version */
+            state_version?: number | null;
+            /**
+             * Status
+             * @default unknown
+             * @enum {string}
+             */
+            status: "success" | "error" | "unavailable" | "unknown";
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+            /** Token Source */
+            token_source?: ("provider" | "estimated" | "unavailable") | null;
+            /** Tool Name */
+            tool_name?: string | null;
+            /** Trip Id */
+            trip_id: string | null;
+        };
         /** TraceSummaryItem */
         TraceSummaryItem: {
             /** Code */
@@ -3834,6 +4100,27 @@ export interface components {
             run_id: string | null;
             /** Status */
             status: ("success" | "error" | "unavailable") | null;
+            summary?: components["schemas"]["TraceSummaryEvent"] | null;
+        };
+        /** TraceSummaryResponse */
+        TraceSummaryResponse: {
+            /**
+             * Cost Status
+             * @enum {string}
+             */
+            cost_status: "complete" | "incomplete" | "unavailable";
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["TraceSummaryEvent"][];
+            /** Run Id */
+            run_id: string | null;
+            /** Total Api Cost Usd */
+            total_api_cost_usd?: number | null;
+            /** Trip Id */
+            trip_id: string | null;
+            /** Truncated */
+            truncated: boolean;
         };
         /** Travelers */
         Travelers: {
@@ -3967,6 +4254,40 @@ export interface components {
              */
             trip_id: string;
         };
+        /** TripPlanningMemoriesResponse */
+        TripPlanningMemoriesResponse: {
+            /**
+             * Applied
+             * @default []
+             */
+            applied: components["schemas"]["PlanningMemoryItem"][];
+            /**
+             * Candidates
+             * @default []
+             */
+            candidates: components["schemas"]["PlanningMemoryCandidate"][];
+            /** Destination Id */
+            destination_id: string;
+            /**
+             * Overridden
+             * @default []
+             */
+            overridden: components["schemas"]["PlanningMemoryItem"][];
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            /** Trip Pace */
+            trip_pace?: ("relaxed" | "moderate" | "packed") | null;
+            /** Trip Version */
+            trip_version: number;
+            /**
+             * Unavailable Applied Count
+             * @default 0
+             */
+            unavailable_applied_count: number;
+        };
         /** TripProfile */
         TripProfile: {
             budget_vnd?: components["schemas"]["BudgetVnd"];
@@ -4078,8 +4399,10 @@ export interface components {
             itinerary?: components["schemas"]["ItineraryDTO"] | null;
             /** Itinerary Confirmation */
             itinerary_confirmation?: ("draft" | "confirmed") | null;
+            memory_context?: components["schemas"]["PlannerMemoryContext"] | null;
             /** Planner Rounds */
             planner_rounds?: number | null;
+            planning_profile?: components["schemas"]["TripProfile"] | null;
             /** Profile */
             profile?: {
                 [key: string]: unknown;
@@ -4594,6 +4917,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemConfigResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    latest_eval_report_api_admin_evals_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalDashboardResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -5843,7 +6240,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Destination catalog or database is unavailable */
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -8188,6 +8585,76 @@ export interface operations {
             };
         };
     };
+    get_trace_summary_api_trips_trace_summary_get: {
+        parameters: {
+            query: {
+                destination_id: string;
+                trip_id?: string | null;
+                run_id?: string | null;
+                technical?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceSummaryResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Technical trace access requires admin or operator role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_trip_api_trips__trip_id__get: {
         parameters: {
             query?: never;
@@ -10486,6 +10953,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_trip_planning_memories_api_trips__trip_id__planning_memories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripPlanningMemoriesResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description State changed, profile not ready, destination missing or request conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Database, authentication or agent service is unavailable */

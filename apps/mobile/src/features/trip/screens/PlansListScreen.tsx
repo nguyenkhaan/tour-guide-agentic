@@ -4,27 +4,14 @@ import {
   FlatList,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   useWindowDimensions,
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import {
-  Calendar,
-  Check,
-  ChevronRight,
-  Clock,
-  FilePen,
-  List,
-  MapPin,
-  Pencil,
-  Search,
-  Sparkles,
-  Trash2,
-  Wallet,
-  X
-} from "lucide-react-native";
+import { Check, ListFilter, Map as MapIcon, MoreHorizontal, Plus, Trash2, X } from "lucide-react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { TourGuideApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -36,11 +23,13 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
-import { toneColor } from "../../../components/IconBadge";
+import { Badge } from "../../../components/Badge";
+import { ChoiceChip } from "../../../components/FormControls";
+import { MonoLabel } from "../../../components/MonoLabel";
+import { StopStrip, tripStopSummary } from "../../../components/trip/StopStrip";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { normalizeSearch } from "../../guide/guideCatalog";
-import { tripStatusChip } from "../models/tripStatusCopy";
 import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlansListScreen.styles";
 
@@ -66,20 +55,7 @@ const DESTINATION_FILTER_OPTIONS: Array<{ id: DestinationFilter; label: string }
   { id: "nha-trang", label: "Nha Trang" }
 ];
 
-function formatDateVi(isoDate: string | null | undefined): string {
-  if (!isoDate) return "";
-  const parts = isoDate.split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-  return isoDate;
-}
 
-function formatDateRange(startDate: string | null | undefined, endDate: string | null | undefined): string {
-  if (!startDate && !endDate) return "Chưa chọn ngày";
-  if (startDate && endDate) return `${formatDateVi(startDate)} – ${formatDateVi(endDate)}`;
-  return formatDateVi(startDate || endDate);
-}
 
 function destinationLabel(trip: TripResponse): string {
   if (trip.requested_destination) return trip.requested_destination;
@@ -98,15 +74,6 @@ function isDraftPlan(trip: TripResponse): boolean {
   return trip.itinerary_confirmation === "draft" || trip.status === "draft";
 }
 
-function formatCreatedAtVi(isoDateTime: string | null | undefined): string {
-  if (!isoDateTime) return "Chưa xác minh";
-  const parsed = new Date(isoDateTime);
-  if (Number.isNaN(parsed.getTime())) return "Chưa xác minh";
-  const day = String(parsed.getDate()).padStart(2, "0");
-  const month = String(parsed.getMonth() + 1).padStart(2, "0");
-  const year = parsed.getFullYear();
-  return `Tạo ngày ${day}/${month}/${year}`;
-}
 
 function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
   if (!profile || typeof profile !== "object") return null;
@@ -402,12 +369,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     const isSelected = selectedIds.includes(trip.trip_id);
     const isEditingTitle = !selectionMode && editingTripId === trip.trip_id;
     const isSavingTitle = savingTitleTripId === trip.trip_id;
-    const status = tripStatusChip(trip.status, draftBadge);
     return (
       <View
         key={trip.trip_id}
         style={[
           styles.card,
+          { borderLeftColor: draftBadge || trip.status === "cancelled" ? tokens.color.line : tokens.color.green },
           isTablet && styles.cardTablet,
           isSelected && styles.cardSelected
         ]}
@@ -428,7 +395,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           style={({ pressed }) => [styles.cardMainPress, pressed && styles.cardPressed]}
           testID={`plan-card-${trip.trip_id}`}
         >
-          <View style={styles.cardTop}>
+          {/* 16-danh-sach-ke-hoach: 150px photo, status badge, "more" button, title + mono dates, stop strip */}
+          <View style={styles.cardCover}>
+            <VerifiedImage category={covers[trip.destination_id ?? ""]?.category} fallbackLabel={destinationLabel(trip)} fill image={covers[trip.destination_id ?? ""]?.image} />
+            <Badge label={draftBadge ? "Bản nháp" : statusLabel(trip.status)} style={styles.coverBadge} tone={draftBadge ? "neutral" : trip.status === "cancelled" ? "neutral" : "lime"} />
             {selectionMode ? (
               <Pressable
                 accessibilityLabel={`Chọn ${displayTitle}`}
@@ -439,19 +409,29 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 style={[styles.checkbox, isSelected && styles.checkboxChecked]}
                 testID={`plan-card-checkbox-${trip.trip_id}`}
               >
-                {isSelected ? <Check color={tokens.color.white} size={14} strokeWidth={3} /> : null}
+                {isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
+              </Pressable>
+            ) : !isEditingTitle ? (
+              <Pressable
+                accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`}
+                accessibilityRole="button"
+                onPress={(event) => {
+                  event?.stopPropagation?.();
+                  setEditingTripId(trip.trip_id);
+                  setEditingTitle(displayTitle);
+                  setTitleEditError(null);
+                }}
+                style={styles.moreButton}
+                testID={`plan-title-edit-btn-${trip.trip_id}`}
+              >
+                <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
               </Pressable>
             ) : null}
-            <View style={styles.cardThumb}>
-              <VerifiedImage aspectRatio={1} category={covers[trip.destination_id ?? ""]?.category} compact fallbackLabel={destinationLabel(trip)} image={covers[trip.destination_id ?? ""]?.image} />
-            </View>
-            <View style={styles.cardHeading}>
-              <View style={[styles.statusBadge, { backgroundColor: chipSurface(status.tone) }]}>
-                <status.Icon color={toneColor(status.tone)} size={13} />
-                <Text style={[styles.statusText, { color: toneColor(status.tone) }]}>{status.label}</Text>
-              </View>
-              <View style={styles.cardTitleRow}>
-                {isEditingTitle ? (
+          </View>
+          <View style={styles.cardBody}>
+            <View style={styles.cardTitleRow}>
+              {isEditingTitle ? (
+                <>
                   <TextInput
                     accessibilityLabel="Tên kế hoạch"
                     autoFocus
@@ -467,114 +447,23 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                     testID={`plan-title-input-${trip.trip_id}`}
                     value={editingTitle}
                   />
-                ) : (
-                  <Text numberOfLines={2} style={styles.cardTitle}>
-                    {displayTitle}
-                  </Text>
-                )}
-                {!selectionMode ? (
-                  isEditingTitle ? (
-                    <View style={styles.titleEditActions}>
-                      <Pressable
-                        accessibilityLabel="Hủy đổi tên"
-                        accessibilityRole="button"
-                        disabled={isSavingTitle}
-                        onPress={(event) => {
-                          event?.stopPropagation?.();
-                          cancelTitleEdit();
-                        }}
-                        style={styles.titleIconHit}
-                        testID={`plan-title-cancel-btn-${trip.trip_id}`}
-                      >
-                        {({ pressed }) => (
-                          <View style={[styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}>
-                            <X color={tokens.color.muted} size={14} strokeWidth={2.5} />
-                          </View>
-                        )}
-                      </Pressable>
-                      <Pressable
-                        accessibilityLabel="Lưu tên kế hoạch"
-                        accessibilityRole="button"
-                        disabled={isSavingTitle}
-                        onPress={(event) => {
-                          event?.stopPropagation?.();
-                          void handleSaveTripTitle(trip);
-                        }}
-                        style={styles.titleIconHit}
-                        testID={`plan-title-save-btn-${trip.trip_id}`}
-                      >
-                        {({ pressed }) => (
-                          <View style={[styles.titleIconBtn, styles.titleSaveBtn, pressed && styles.titleSaveBtnPressed]}>
-                            {isSavingTitle ? (
-                              <ActivityIndicator color={tokens.color.white} size="small" />
-                            ) : (
-                          <Check color={tokens.color.white} size={14} strokeWidth={2.5} />
-                        )}
-                        </View>
-                      )}
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Pressable
-                      accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`}
-                      accessibilityRole="button"
-                      onPress={(event) => {
-                        event?.stopPropagation?.();
-                        setEditingTripId(trip.trip_id);
-                        setEditingTitle(displayTitle);
-                        setTitleEditError(null);
-                      }}
-                      style={styles.titleIconHit}
-                      testID={`plan-title-edit-btn-${trip.trip_id}`}
-                    >
-                      {({ pressed }) => (
-                        <View style={[styles.titleIconBtn, pressed && styles.titleIconBtnPressed]}>
-                          <Pencil color={tokens.color.muted} size={14} />
-                        </View>
-                      )}
-                    </Pressable>
-                  )
-                ) : null}
-              </View>
-              {isEditingTitle && titleEditError ? (
-                <Text style={styles.titleEditError}>{titleEditError}</Text>
-              ) : null}
+                  <Pressable accessibilityLabel="Hủy đổi tên" accessibilityRole="button" disabled={isSavingTitle} onPress={(event) => { event?.stopPropagation?.(); cancelTitleEdit(); }} style={styles.titleIconBtn} testID={`plan-title-cancel-btn-${trip.trip_id}`}>
+                    <X color={tokens.color.muted} size={16} strokeWidth={2.2} />
+                  </Pressable>
+                  <Pressable accessibilityLabel="Lưu tên kế hoạch" accessibilityRole="button" disabled={isSavingTitle} onPress={(event) => { event?.stopPropagation?.(); void handleSaveTripTitle(trip); }} style={[styles.titleIconBtn, styles.titleSaveBtn]} testID={`plan-title-save-btn-${trip.trip_id}`}>
+                    {isSavingTitle ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
+                  <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
+                </>
+              )}
             </View>
-          </View>
-
-          <View style={styles.cardMetaRow}>
-            <View style={styles.cardMetaItem}>
-              <MapPin color={tokens.color.muted} size={14} />
-              <Text style={styles.cardMetaText}>{destinationLabel(trip)}</Text>
-            </View>
-            <View style={styles.cardMetaItem}>
-              <Calendar color={tokens.color.muted} size={14} />
-              <Text style={styles.cardMetaText}>
-                {formatDateRange(trip.start_date, trip.end_date)}
-              </Text>
-            </View>
-            <View style={styles.cardMetaItem}>
-              <Clock color={tokens.color.muted} size={14} />
-              <Text style={styles.cardMetaText}>{formatCreatedAtVi(trip.created_at)}</Text>
-            </View>
-          </View>
-
-          <View style={styles.cardFooter}>
-            <View style={styles.cardMetaItem}>
-              <Wallet color={tokens.color.muted} size={14} />
-              <Text style={styles.cardBudget}>
-                {budgetVnd !== null
-                  ? `${budgetVnd.toLocaleString("vi-VN")} VND`
-                  : "Ngân sách chưa xác minh"}
-              </Text>
-            </View>
-            {!selectionMode ? (
-              <View style={styles.cardOpenHint}>
-                {draftBadge ? <FilePen color={tokens.color.primary} size={14} /> : null}
-                <Text style={styles.cardOpenText}>{draftBadge ? "Tiếp tục" : "Xem lịch trình"}</Text>
-                <ChevronRight color={tokens.color.primary} size={16} />
-              </View>
-            ) : null}
+            {isEditingTitle && titleEditError ? <Text style={styles.titleEditError}>{titleEditError}</Text> : null}
+            <MonoLabel style={styles.cardMeta}>{`${tripStopSummary(trip) ?? (draftBadge ? "Bản nháp" : destinationLabel(trip))} · ${budgetVnd !== null ? `${budgetVnd.toLocaleString("vi-VN")} ₫` : "ngân sách chưa xác minh"}`}</MonoLabel>
+            <StopStrip trip={trip} />
           </View>
         </Pressable>
       </View>
@@ -610,16 +499,17 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
     if (trips.length === 0) {
       return (
-        <View style={styles.emptyCard} testID="plans-empty-state">
+        <View style={styles.emptyState} testID="plans-empty-state">
           <View style={styles.emptyIconWrap}>
-            <Sparkles color={tokens.color.primary} size={26} />
+            <MapIcon color={tokens.color.green} size={44} strokeWidth={1.9} />
           </View>
-          <Text style={styles.emptyTitle}>Danh sách kế hoạch đang trống</Text>
+          <Text style={styles.emptyTitle}>Chưa có kế hoạch nào</Text>
           <Text style={styles.emptyMessage}>
-            Tạo kế hoạch đầu tiên với AI dựa trên sở thích du lịch trong hồ sơ của bạn.
+            Chọn một điểm đến hoặc nhấn “Bắt đầu lập kế hoạch” để tạo lịch trình đầu tiên.
           </Text>
           <AppButton
-            label="Tạo kế hoạch"
+            icon={Plus}
+            label="Bắt đầu lập kế hoạch"
             onPress={handleOpenCreate}
             testID="plans-create-btn"
           />
@@ -629,69 +519,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
     return (
       <>
-        <View style={styles.searchBar} testID="plans-search-bar">
-          <Search color={tokens.color.muted} size={18} />
-          <TextInput
-            accessibilityLabel="Tìm kế hoạch theo tên"
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="never"
-            maxLength={255}
-            onChangeText={setSearchQuery}
-            placeholder="Tìm kế hoạch theo tên…"
-            placeholderTextColor={tokens.color.muted}
-            returnKeyType="search"
-            style={styles.searchInput}
-            testID="plans-search-input"
-            value={searchQuery}
-          />
-          {searchQuery ? (
-            <Pressable
-              accessibilityLabel="Xoá từ khoá"
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => setSearchQuery("")}
-              testID="plans-search-clear-btn"
-            >
-              <X color={tokens.color.muted} size={18} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.compactBar} testID="plans-filter-sort-bar">
-          <View style={styles.filterPillGroup}>
-            {DESTINATION_FILTER_OPTIONS.map((opt) => {
-              const selected = destinationFilter === opt.id;
-              return (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  key={opt.id}
-                  onPress={() => setDestinationFilter(opt.id)}
-                  style={[styles.filterPill, selected && styles.filterPillSelected]}
-                  testID={`plans-filter-${opt.id}`}
-                >
-                  <Text style={[styles.filterPillText, selected && styles.filterPillTextSelected]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Pressable
-            accessibilityLabel={sortOrder === "newest" ? "Sắp xếp: Mới nhất" : "Sắp xếp: Cũ nhất"}
-            accessibilityRole="button"
-            onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))}
-            style={styles.sortToggleBtn}
-            testID="plans-sort-toggle"
-          >
-            <List color={tokens.color.primary} size={14} />
-            <Text style={styles.sortToggleText}>
-              {sortOrder === "newest" ? "Mới nhất" : "Cũ nhất"}
-            </Text>
-          </Pressable>
-        </View>
+        <ScrollView contentContainerStyle={styles.filterRow} horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} testID="plans-filter-sort-bar">
+          {DESTINATION_FILTER_OPTIONS.map((opt) => (
+            <ChoiceChip key={opt.id} label={opt.label} onPress={() => setDestinationFilter(opt.id)} selected={destinationFilter === opt.id} testID={`plans-filter-${opt.id}`} />
+          ))}
+          <ChoiceChip Icon={ListFilter} label={sortOrder === "newest" ? "Mới nhất" : "Cũ nhất"} onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))} selected={false} testID="plans-sort-toggle" />
+        </ScrollView>
 
         {filteredTrips.length === 0 && !needsMorePages && !loadingMore ? (
           <View style={styles.emptyCard} testID="plans-filtered-empty-state">
@@ -764,18 +597,11 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           </View>
         ) : (
           <View style={styles.header}>
-            <View style={styles.headerTextGroup}>
-              <Text style={styles.navTitle}>Kế hoạch</Text>
-              <Text style={styles.navSubtitle}>Quản lý hành trình AI đã tạo</Text>
-            </View>
+            <Text accessibilityRole="header" style={styles.navTitle}>Kế hoạch</Text>
             {listState === "ready" && trips.length > 0 ? (
-              <AppButton
-                fullWidth={false}
-                label="Tạo kế hoạch"
-                onPress={handleOpenCreate}
-                style={styles.headerCreateButton}
-                testID="plans-create-btn"
-              />
+              <Pressable accessibilityLabel="Tạo kế hoạch" accessibilityRole="button" onPress={handleOpenCreate} style={styles.headerCreateButton} testID="plans-create-btn">
+                <Plus color={tokens.color.white} size={22} strokeWidth={1.9} />
+              </Pressable>
             ) : null}
           </View>
         )}
@@ -884,10 +710,19 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
   );
 }
 
-function chipSurface(tone: ReturnType<typeof tripStatusChip>["tone"]): string {
-  if (tone === "warning") return tokens.color.warningSurface;
-  if (tone === "success") return tokens.color.successSurface;
-  if (tone === "info") return tokens.color.infoSurface;
-  if (tone === "neutral") return tokens.color.surfaceMuted;
-  return tokens.color.primarySoft;
+
+function statusLabel(status: TripResponse["status"]): string {
+  if (status === "in_progress") return "Đang đi";
+  if (status === "completed") return "Hoàn thành";
+  if (status === "cancelled") return "Đã huỷ";
+  return "Sắp khởi hành";
+}
+
+/** `12–14 Thg 12`; `Chưa chọn ngày` when the trip has no dates yet. */
+function shortDateRangeVi(start: string | null | undefined, end: string | null | undefined): string {
+  if (!start) return "Chưa chọn ngày";
+  const [, sm, sd] = start.split("-");
+  if (!end || end === start) return `${Number(sd)} Thg ${Number(sm)}`;
+  const [, em, ed] = end.split("-");
+  return sm === em ? `${Number(sd)}–${Number(ed)} Thg ${Number(sm)}` : `${Number(sd)} Thg ${Number(sm)} – ${Number(ed)} Thg ${Number(em)}`;
 }

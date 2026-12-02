@@ -236,9 +236,9 @@ describe("Phase 3 AC 1: Unified Itinerary Detail — No Dev Switcher, No Map Tab
     renderItineraryScreen();
 
     expect(screen.getByTestId("itinerary-result-screen")).toBeTruthy();
-    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
+    fireEvent.press(screen.getByTestId("open-trip-map"));
+    expect(screen.getByTestId("trip-map-screen")).toBeTruthy();
 
     expect(screen.queryByTestId("scenario-switcher-button")).toBeNull();
     expect(screen.queryByTestId("scenario-modal")).toBeNull();
@@ -418,11 +418,12 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
     expect(firstBatch.length + secondBatch.length).toBe(27);
   });
 
-  it("opens PoiDetailSheet directly when a map pin emits PIN_SELECTED", async () => {
+  it("selects the matching stop when a map pin emits PIN_SELECTED", async () => {
     renderItineraryScreen();
 
     const day1Slots = validFixture.itinerary.days[0].slots;
     const secondSlot = day1Slots[1];
+    fireEvent.press(screen.getByTestId("open-trip-map"));
     const webViewProps = getLatestMockWebViewProps();
     expect(webViewProps?.onMessage).toBeDefined();
 
@@ -438,9 +439,9 @@ describe("Phase 3 AC 2: Google Maps JS API HTML Builder, Offline Fallback, Secur
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+      const row = screen.getByRole("button", { name: new RegExp(`^02 ${secondSlot.poi_name ?? ""}`) });
+      expect(row.props.accessibilityState?.selected).toBe(true);
     });
-    expect(screen.getAllByText(secondSlot.poi_name ?? "").length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -510,11 +511,11 @@ describe("Phase 3 AC 4: PoiDetailSheet Google Maps Link & Weather Forecast Card"
     render(<PoiDetailSheet visible poi={samplePoi} onClose={jest.fn()} />);
 
     const mapsBtn = screen.getByTestId("poi-open-google-maps-btn");
-    expect(screen.getByText("Mở trên Google Maps")).toBeTruthy();
+    expect(screen.getByText("Chỉ đường")).toBeTruthy();
     fireEvent.press(mapsBtn);
 
     expect(openUrlSpy).toHaveBeenCalledWith(
-      "https://www.google.com/maps/search/?api=1&query=11.9028,108.4489"
+      "https://www.google.com/maps/dir/?api=1&destination=11.9028,108.4489"
     );
   });
 
@@ -584,8 +585,8 @@ describe("Phase 3 AC 4: PoiDetailSheet Google Maps Link & Weather Forecast Card"
       expect(getDestinationWeather).toHaveBeenCalledWith("da-lat", "2026-11-15");
     });
 
-    expect(await screen.findByTestId("weather-forecast-card")).toBeTruthy();
-    expect(await screen.findByText(/Có mây nhẹ/)).toBeTruthy();
+    // 12-ket-qua-lich-trinh: the fetched forecast shows as the `°C · Open-Meteo` day badge.
+    expect(await screen.findByText(/°C · /)).toBeTruthy();
   });
 });
 

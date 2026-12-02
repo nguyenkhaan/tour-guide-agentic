@@ -162,7 +162,9 @@ class ReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(model.calls), 2)
         guard = next(event for event in events if event.event_type == "guardrail")
         self.assertEqual(guard.payload.rule, "review_travel_evidence")
-        self.assertEqual(guard.payload.violation_refs, ("s2", "s3"))
+        self.assertEqual(len(guard.payload.violation_refs), 2)
+        self.assertEqual(len(set(guard.payload.violation_refs)), 2)
+        self.assertTrue(all(ref.startswith("ref:") for ref in guard.payload.violation_refs))
 
     async def test_local_persistent_false_approve_is_not_accepted(self):
         req, facts = self.travel_case()

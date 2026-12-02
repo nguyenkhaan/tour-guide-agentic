@@ -182,22 +182,16 @@ describe("AC 1: Multi-Day Timeline, Day Tabs, Slot Cards & POI Metadata", () => 
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     expect(screen.getByText("Đà Lạt")).toBeTruthy();
-    expect(screen.getByText("Ngày 1 (15/11)")).toBeTruthy();
-    expect(screen.getByText("Ngày 2 (16/11)")).toBeTruthy();
-    expect(screen.getByText("Ngày 3 (17/11)")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Ngày 1 (15/11)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Ngày 2 (16/11)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Ngày 3 (17/11)" })).toBeTruthy();
+    expect(screen.getByText("Ngày 01 · Đà Lạt")).toBeTruthy();
+    expect(screen.getByText(/^\d+ điểm/)).toBeTruthy();
 
-    expect(screen.getByText(/điểm dừng/)).toBeTruthy();
-    expect(screen.getByText(/Hoạt động:/)).toBeTruthy();
-    expect(screen.getByText(/Đi bộ:/)).toBeTruthy();
-
-    expect(screen.getByText("#1")).toBeTruthy();
     expect(screen.getByText("Thác Datanla")).toBeTruthy();
-    expect(screen.getAllByText("Tham quan").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Ngoài trời").length).toBeGreaterThanOrEqual(1);
-    // Time window renders as a start/end rail on the left of the card.
-    expect(screen.getByLabelText("Từ 08:30 đến 10:30")).toBeTruthy();
-
-    expect(screen.getAllByText(/Kiểm tra:/).length).toBeGreaterThanOrEqual(1);
+    // 12-ket-qua-lich-trinh: mono start time above each stop card.
+    expect(screen.getByLabelText(/^#1 Thác Datanla, từ 08:30 đến 10:30/)).toBeTruthy();
+    expect(screen.getAllByText("08:30").length).toBeGreaterThanOrEqual(1);
   });
 
   it("switches active day and slot cards when Day 2 tab is pressed", () => {
@@ -214,11 +208,8 @@ describe("AC 2: Data Truthfulness — Verified vs 0 VNĐ vs null Costs & Incompl
   it("displays 'Chưa xác minh giá' and prominent incomplete budget warning when prices are null", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
 
-    expect(screen.getAllByText("Chưa xác minh giá").length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText("Dự toán chưa đầy đủ (có khoản chi chưa xác minh giá)")
-    ).toBeTruthy();
-    expect(screen.getByText("Tổng chi đã biết:")).toBeTruthy();
+    expect(screen.getAllByText("Giá chưa xác minh").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Chi phí: chưa đủ dữ liệu")).toBeTruthy();
   });
 
   it("displays 'Miễn phí (0 VNĐ)' and 'Đã xác minh' badge for free entry POIs", () => {
@@ -240,7 +231,7 @@ describe("AC 3: Transit Pills & Unverified Opening Hours", () => {
   it("renders 'Giờ mở cửa: Chưa xác minh' when opening hours are unverified", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
 
-    expect(screen.getAllByText(/Chưa xác minh/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/chưa xác minh|chưa rõ/i).length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -289,19 +280,19 @@ describe("AC 6: Unified Map + Timeline View, Layer Modal & POI Detail Modal", ()
 
     expect(screen.queryByTestId("tab-map")).toBeNull();
     expect(screen.queryByTestId("tab-timeline")).toBeNull();
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
-
+    // 14-ban-do-lich-trinh: the map is its own full screen, opened from the day tabs.
+    fireEvent.press(screen.getByTestId("open-trip-map"));
+    expect(screen.getByTestId("trip-map-screen")).toBeTruthy();
+    expect(screen.getByText("Điểm dừng hôm nay")).toBeTruthy();
     fireEvent.press(screen.getByTestId("map-layer-picker-btn"));
-    expect(screen.getByTestId("map-layer-modal")).toBeTruthy();
-    expect(screen.getByText("Tiêu chuẩn")).toBeTruthy();
     expect(screen.getByText("Vệ tinh")).toBeTruthy();
-    expect(screen.queryByText("Giao thông")).toBeNull();
+    fireEvent.press(screen.getByTestId("trip-map-close"));
   });
 
   it("opens and closes POI detail sheet (PLAN-03)", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
-    const detailBtn = screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" });
+    const detailBtn = screen.getByLabelText(/^#1 Thác Datanla/);
     fireEvent.press(detailBtn);
 
     expect(screen.getByText("Datanla Waterfall")).toBeTruthy();
@@ -358,7 +349,7 @@ describe("AC 7: Clean Production Screen (No Dev Switcher) & AsyncState Error Sta
 
     await waitFor(() => expect(screen.getByText("Chưa tải được lịch trình")).toBeTruthy());
     fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
-    await waitFor(() => expect(screen.getByText("Đà Lạt")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Chuyến đi Đà Lạt")).toBeTruthy());
   });
 });
 
@@ -367,7 +358,7 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="route_unknown" />);
 
     expect(screen.getAllByText("Chưa xác minh di chuyển").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Đi bộ: Chưa xác minh")).toBeTruthy();
+    expect(screen.queryByText(/km$/)).toBeNull();
     expect(screen.queryByText(/(^|\D)0 phút/)).toBeNull();
     expect(screen.queryByText(/(^|\D)0 km/)).toBeNull();
     expect(screen.queryByText(/Đi bộ: 0 m/)).toBeNull();
@@ -376,10 +367,9 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
   it("null_prices with known total 0 and incomplete budget does not claim free or 0k", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
 
-    expect(screen.getByText("Chưa có khoản nào được xác minh")).toBeTruthy();
-    expect(screen.getByText("Chưa rõ")).toBeTruthy();
+    expect(screen.getByText("Chi phí: chưa đủ dữ liệu")).toBeTruthy();
     expect(screen.queryByText("0k")).toBeNull();
-    expect(screen.getByTestId("cost-summary-card")).toBeTruthy();
+    expect(screen.queryByText(/Chi phí 0/)).toBeNull();
   });
 
   it("exposes documented Phase 3 testID anchors and omits removed tab/dev anchors", () => {
@@ -387,11 +377,9 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
 
     for (const id of [
       "itinerary-result-screen",
-      "day-selector-tabs",
-      "cost-summary-card",
-      "weather-and-tool-banner",
-      "violation-banner",
-      "trip-map-view"
+      "day-tab-1",
+      "open-trip-map",
+      "violation-banner"
     ]) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
@@ -400,7 +388,7 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
     expect(screen.queryByTestId("scenario-switcher-button")).toBeNull();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.press(screen.getByRole("button", { name: "Xem chi tiết Thác Datanla" }));
+    fireEvent.press(screen.getByLabelText(/^#1 Thác Datanla/));
     expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Đóng chi tiết địa điểm" }));
   });
@@ -408,9 +396,8 @@ describe("Fix Round 2: unknown values are never rendered as zero", () => {
   it("does not invent 22°C, Nắng nhẹ, 75%, or 0 mm when weather_status only reports available", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
-    expect(screen.getByText("Dự báo thời tiết khả dụng")).toBeTruthy();
-    expect(screen.getByText("Nguồn: Open-Meteo")).toBeTruthy();
-    expect(screen.getByText("Đã kiểm tra")).toBeTruthy();
+    // No temperature from the provider: the badge says so instead of inventing one.
+    expect(screen.getByText("Chưa có dự báo")).toBeTruthy();
 
     expect(screen.queryByText(/22°C/)).toBeNull();
     expect(screen.queryByText(/Nắng nhẹ/)).toBeNull();
@@ -502,6 +489,7 @@ function renderDraftForSave(customApi: TripApi, hasHighFindings = false) {
     </AuthProvider>
   );
 
+  fireEvent.press(screen.getByTestId("open-save-itinerary"));
   return { dispatch, navigation, draftItinerary };
 }
 
@@ -763,9 +751,9 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
 
     await waitFor(() => expect(screen.getByText("Tiếp tục lập kế hoạch")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-empty-1");
-    // A saved draft without itinerary resumes planning for that trip instead of a dead-end profile screen.
-    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
-    expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating", { mode: "create", tripId: "trip-empty-1" });
+    // A saved draft resumes at the summary so the user can review the preferences first.
+    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary");
   });
 
   it("maps ApiClientError from initial getTrip hydration to RetryState", async () => {
@@ -823,9 +811,8 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       />
     );
 
-    expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(screen.getByText("Giá chưa xác minh")).toBeTruthy();
     expect(screen.queryByText("Miễn phí (0 VNĐ)")).toBeNull();
-    expect(screen.getAllByText(/Chưa xác minh/).length).toBeGreaterThanOrEqual(1);
 
     rerender(
       <TimelineSlotCard
@@ -837,7 +824,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       />
     );
 
-    expect(screen.getByText("Chưa xác minh giá")).toBeTruthy();
+    expect(screen.getByText("Giá chưa xác minh")).toBeTruthy();
     expect(screen.queryByText(/50[.,]000 VNĐ/)).toBeNull();
 
     const unverifiedPoi: PoiDisplayInfo = {
@@ -908,7 +895,6 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
         violations={[]}
       />
     );
-    expect(slotView.getByText("Kiểm tra: Chưa xác minh")).toBeTruthy();
     expect(slotView.queryByText(/01\/11\/2026/)).toBeNull();
     expect(slotView.queryByText(/15\/11\/2026/)).toBeNull();
   });
@@ -971,8 +957,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
 
     fireEvent.press(screen.getByTestId("test-switch-null-prices"));
 
-    expect(screen.getByText("Ngày 1 (15/11)")).toBeTruthy();
-    expect(screen.getByText("3.5h")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Ngày 1 (15/11)" })).toBeTruthy();
     expect(screen.queryByText("0h")).toBeNull();
 
     const missingDaySummaryView = render(
@@ -1020,90 +1005,34 @@ function assertInteractiveTouchTarget(element: {
   }
 }
 
-describe("PS2.1.5 AC 1: Integrated Inline Map Visible by Default on Mobile & Tablet", () => {
-  it("renders inline-trip-map-section, trip-map-view, trip-map-canvas, and timeline cards together on default initialTab='timeline'", () => {
+describe("PS2.1.5 AC 1: Map is a separate full screen (14-ban-do-lich-trinh)", () => {
+  it("keeps the timeline map-free and opens the map screen from the day tabs", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     expect(screen.getByTestId("itinerary-result-screen")).toBeTruthy();
-    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
-    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
-    expect(screen.queryByTestId("map-attribution-text")).toBeNull();
+    expect(screen.queryByTestId("trip-map-screen")).toBeNull();
     expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText(/OpenStreetMap contributors/i)).toBeNull();
+    const openMap = screen.getByTestId("open-trip-map");
+    assertInteractiveTouchTarget(openMap);
+    fireEvent.press(openMap);
+    expect(screen.getByTestId("trip-map-screen")).toBeTruthy();
+    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
     expect(screen.queryByText(/Định tuyến:\s*openrouteservice/i)).toBeNull();
-  });
-
-  it("renders integrated inline map and timeline on Tablet viewport (768x1024)", () => {
-    const originalWindow = Dimensions.get("window");
-    act(() => {
-      Dimensions.set({
-        window: { ...originalWindow, width: 768, height: 1024 }
-      });
-    });
-
-    try {
-      render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
-
-      expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
-      expect(screen.getByTestId("trip-map-view")).toBeTruthy();
-      expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
-      expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
-    } finally {
-      act(() => {
-        Dimensions.set({ window: originalWindow });
-      });
-    }
   });
 });
 
-describe("PS2.1.5 AC 3: Bidirectional Map <-> Timeline Synchronization & Fullscreen PLAN-02 Toggle", () => {
-  it("focuses map pin when slot-focus-map-btn-<slot_id> is pressed on TimelineSlotCard", () => {
-    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
-
-    const day1Slots = validFixture.itinerary.days[0].slots;
-    const secondSlot = day1Slots[1];
-    const focusBtn = screen.getByTestId(`slot-focus-map-btn-${secondSlot.slot_id}`);
-    assertInteractiveTouchTarget(focusBtn);
-
-    fireEvent.press(focusBtn);
-
-    const slotCards = screen.getAllByTestId("timeline-slot-card");
-    expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
-  });
-
-  it("highlights matching TimelineSlotCard when a pin is selected on the inline map", () => {
+describe("PS2.1.5 AC 3: Map stop list <-> timeline synchronization", () => {
+  it("selecting a stop in the map sheet highlights the matching TimelineSlotCard", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     const day1Slots = validFixture.itinerary.days[0].slots;
     const secondPoiName = day1Slots[1].poi_name ?? "";
-    const pin2Button = screen.getByRole("button", {
-      name: new RegExp(`Điểm #2:\\s*${secondPoiName}`)
-    });
-
-    fireEvent.press(pin2Button);
+    fireEvent.press(screen.getByTestId("open-trip-map"));
+    fireEvent.press(screen.getByRole("button", { name: new RegExp(`^02 ${secondPoiName}`) }));
+    fireEvent.press(screen.getByTestId("trip-map-close"));
 
     const slotCards = screen.getAllByTestId("timeline-slot-card");
     expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
-  });
-
-  it("expands to map-fullscreen-modal via map-expand-button and collapses back via map-collapse-button", () => {
-    render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
-
-    const expandBtn = screen.getByTestId("map-expand-button");
-    assertInteractiveTouchTarget(expandBtn);
-
-    fireEvent.press(expandBtn);
-
-    expect(screen.getByTestId("map-fullscreen-modal")).toBeTruthy();
-    const collapseBtn = screen.getByTestId("map-collapse-button");
-    assertInteractiveTouchTarget(collapseBtn);
-
-    fireEvent.press(collapseBtn);
-
-    expect(screen.queryByTestId("map-fullscreen-modal")).toBeNull();
-    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
-    expect(screen.getAllByTestId("timeline-slot-card").length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -1142,8 +1071,7 @@ describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () =
     render(<ScreenWithDraft destinationId="nha-trang" scenario="valid" />);
 
     expect(screen.getByText("Nha Trang")).toBeTruthy();
-    expect(screen.getByTestId("inline-trip-map-section")).toBeTruthy();
-    expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
+    expect(screen.getByTestId("open-trip-map")).toBeTruthy();
     expect(screen.queryByText("Thác Datanla")).toBeNull();
   });
 
@@ -1153,7 +1081,7 @@ describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () =
     );
     expect(screen.getByText("Nha Trang")).toBeTruthy();
     expect(screen.queryByText("Thác Datanla")).toBeNull();
-    expect(screen.getAllByText("Chưa xác minh giá").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Giá chưa xác minh").length).toBeGreaterThanOrEqual(1);
 
     rerender(<ScreenWithDraft destinationId="nha-trang" scenario="route_unknown" />);
     expect(screen.queryByText("Thác Datanla")).toBeNull();
@@ -1216,8 +1144,8 @@ describe("PS2.1.5 AC 4: Nha Trang Fixtures & Truthful POI Image Rendering", () =
         violations={[]}
       />
     );
-    // The timeline card never renders a photo; the verified image is shown in the sheet.
-    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+    // 12-ket-qua-lich-trinh: a verified photo sits on the right of the stop card.
+    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(1);
 
     const sheetView = render(
       <PoiDetailSheet onClose={jest.fn()} poi={verifiedPoi} visible />
@@ -1308,7 +1236,6 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
     expect(
       cardView.queryByText(/https:\/\/example\.org\/very-long-raw-source-url/)
     ).toBeNull();
-    expect(cardView.getByText(/Kiểm tra:/)).toBeTruthy();
 
     const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
     expect(
@@ -1325,9 +1252,7 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
 
     const day1Slots = validFixture.itinerary.days[0].slots;
     const secondPoiName = day1Slots[1].poi_name ?? "";
-    fireEvent.press(
-      screen.getByRole("button", { name: `Xem chi tiết ${secondPoiName}` })
-    );
+    fireEvent.press(screen.getByLabelText(new RegExp(`^#2 ${secondPoiName}`)));
 
     expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
     const closeBtn = screen.getByTestId("poi-detail-close-btn");
@@ -1401,15 +1326,15 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     };
     collect(view.toJSON());
 
-    const dayTabsIdx = collectedTestIds.indexOf("day-selector-tabs");
-    const mapIdx = collectedTestIds.indexOf("inline-trip-map-section");
-    const weatherIdx = collectedTestIds.indexOf("weather-and-tool-banner");
+    const dayTabsIdx = collectedTestIds.indexOf("day-tab-1");
+    const mapTabIdx = collectedTestIds.indexOf("open-trip-map");
     const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
+    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
 
     expect(dayTabsIdx).toBeGreaterThan(-1);
-    expect(mapIdx).toBeGreaterThan(dayTabsIdx);
-    expect(weatherIdx).toBeGreaterThan(mapIdx);
-    expect(timelineIdx).toBeGreaterThan(weatherIdx);
+    expect(mapTabIdx).toBeGreaterThan(dayTabsIdx);
+    expect(timelineIdx).toBeGreaterThan(mapTabIdx);
+    expect(actionsIdx).toBeGreaterThan(timelineIdx);
   });
 
   it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {
@@ -1423,21 +1348,12 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
       initialMode: "note"
     });
 
-    fireEvent.press(screen.getByTestId("add-slot-day-btn"));
-    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
-      tripId: "trip-1",
-      dayNumber: 1,
-      initialMode: "add_slot",
-      openPoiPicker: true
-    });
-
-    fireEvent.press(screen.getByTestId(`slot-replace-poi-btn-${firstSlot.slot_id}`));
+    // Long-pressing a stop opens 15-chinh-sua-diem-dung for that stop.
+    fireEvent(screen.getAllByTestId("timeline-slot-card")[0], "longPress");
     expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", {
       tripId: "trip-1",
       slotId: firstSlot.slot_id,
-      dayNumber: 1,
-      initialMode: "replace_poi",
-      openPoiPicker: true
+      dayNumber: 1
     });
   });
 
@@ -1517,7 +1433,7 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     renderLiveResult(createMockTripApi({ getTrip, updateTripTitle }));
 
     expect(await screen.findByText("Nghỉ dưỡng Đà Lạt")).toBeTruthy();
-    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Ngày 01 · Đà Lạt")).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("itinerary-title-edit-btn"));
     const input = screen.getByTestId("itinerary-title-input");
@@ -1655,7 +1571,7 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     );
 
     expect(await screen.findByText("Chuyến đi Đà Lạt")).toBeTruthy();
-    expect(screen.getByText("Đà Lạt")).toBeTruthy();
+    expect(screen.getByText("Ngày 01 · Đà Lạt")).toBeTruthy();
 
     const editBtn = screen.getByTestId("itinerary-title-edit-btn");
     expect(editBtn.props.accessibilityLabel).toBe("Đổi tên kế hoạch");
@@ -1823,6 +1739,7 @@ describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
       );
 
       const entryBtn = screen.getByTestId("trip-assistant-entry");
+      expect(screen.getByRole("button", { name: "Hỏi đáp có nguồn" })).toBeTruthy();
       expect(entryBtn.props.accessibilityLabel).toBe("Mở trợ lý chuyến đi");
       assertInteractiveTouchTarget(entryBtn);
 

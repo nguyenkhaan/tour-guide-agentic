@@ -323,7 +323,7 @@ describe("AC 2: Responsive Tablet Datepicker Modal", () => {
 });
 
 describe("AC 3: Conditional Clarification Screen & Sample Options + Custom Input Toggle", () => {
-  it("skips TripSuggestions and navigates directly to PlanGenerating when route === 'plan' and questions are empty", async () => {
+  it("skips TripSuggestions and opens the summary when route === 'plan' and questions are empty", async () => {
     const api = createFullApiMock({
       createTripProfile: jest.fn().mockResolvedValue(readyProfileResponse)
     });
@@ -347,14 +347,14 @@ describe("AC 3: Conditional Clarification Screen & Sample Options + Custom Input
     );
 
     await screen.findByDisplayValue(/4.?500.?000/);
-    fireEvent.press(screen.getByRole("button", { name: "Tạo lịch trình với AI" }));
+    fireEvent.press(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }));
 
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
     expect(navigation.navigate).not.toHaveBeenCalledWith("TripSuggestions");
-    expect(navigation.navigate).not.toHaveBeenCalledWith("TripProfileSummary");
+    expect(navigation.navigate).not.toHaveBeenCalledWith("PlanGenerating");
   });
 
-  it("renders suggested option chips, hides free-text input until 'Tự nhập câu trả lời' is selected, and proceeds to PlanGenerating when ready", async () => {
+  it("renders suggested option chips, hides free-text input until 'Tự nhập câu trả lời' is selected, and opens the summary when ready", async () => {
     const tripApi: TripApi = {
       getDestinations: jest.fn(),
       createTripProfile: jest.fn(),
@@ -384,7 +384,7 @@ describe("AC 3: Conditional Clarification Screen & Sample Options + Custom Input
     fireEvent.changeText(customInput, "6.500.000 VNĐ");
     fireEvent.press(screen.getByRole("button", { name: "Gửi câu trả lời" }));
 
-    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("PlanGenerating"));
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
   });
 });
 
@@ -455,7 +455,7 @@ describe("AC 5: PlansListScreen Draft-Only Badge, Long-Press Multi-Select Delete
     expect(screen.getByTestId("plan-card-trip-draft-2")).toBeTruthy();
 
     expect(screen.queryByText("Đã xác nhận")).toBeNull();
-    expect(screen.getAllByText("Nháp")).toHaveLength(1);
+    expect(screen.getAllByText("Bản nháp")).toHaveLength(1);
     expect(screen.queryByTestId("plan-card-delete-trip-confirmed-1")).toBeNull();
     expect(screen.queryByTestId("plan-card-delete-trip-draft-2")).toBeNull();
     expect(screen.queryByTestId("plan-card-checkbox-trip-confirmed-1")).toBeNull();

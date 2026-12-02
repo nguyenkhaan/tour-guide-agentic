@@ -46,9 +46,10 @@ def checked_in_matrix_registry():
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        google_key = patch("src.core.setting.GOOGLE_MAPS_API_KEY", None)
-        google_key.start()
-        self.addCleanup(google_key.stop)
+        # These ORS/matrix fixtures must not pick up the developer's Google credential.
+        google = patch("src.agentic.tools.get_travel_time.tool.setting.GOOGLE_MAPS_API_KEY", None)
+        google.start()
+        self.addCleanup(google.stop)
 
     def test_matrix_builder_uses_all_current_destination_pois(self) -> None:
         destinations = DestinationRegistry()
@@ -73,17 +74,18 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 document["data_version"], destinations.get(destination_id).data_version
             )
+            at = datetime.fromisoformat(document["routes"][0]["calculated_at"])
+            tool = TravelTimeTool(
+                destinations,
+                ProviderHttpClient(),
+                key_provider=lambda: None,
+                clock=lambda: at + timedelta(days=1),
+            )
             for route in document["routes"]:
                 with self.subTest(
                     destination=destination_id, route=route["from_poi_id"], mode=route["mode"]
                 ):
                     at = datetime.fromisoformat(route["calculated_at"])
-                    tool = TravelTimeTool(
-                        destinations,
-                        ProviderHttpClient(),
-                        key_provider=lambda: None,
-                        clock=lambda: at + timedelta(days=1),
-                    )
                     result = await tool(
                         TravelTimeRequest(
                             destination_id=destination_id,
@@ -353,12 +355,15 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_expanded_catalog_does_not_use_previous_version_matrix(self):
         destinations = DestinationRegistry()
-        current_get = destinations.get
-        manifests = {
-            city: current_get(city).model_copy(update={"data_version": "synthetic-next-version"})
-            for city in ("da-lat", "nha-trang")
+        expanded = {
+            item.destination_id: destinations.get(item.destination_id).model_copy(
+                update={
+                    "data_version": destinations.get(item.destination_id).data_version + "-expanded"
+                }
+            )
+            for item in destinations.catalog()
         }
-        destinations.get = unittest.mock.Mock(side_effect=manifests.__getitem__)
+        destinations.get = unittest.mock.Mock(side_effect=expanded.__getitem__)
         for destination_id in ("da-lat", "nha-trang"):
             matrix = json.loads(
                 destinations.data_path(destination_id, "travel_matrix_path").read_text(
@@ -454,7 +459,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         destinations = DestinationRegistry()
         real_data_path = destinations.data_path
         original = yaml.safe_load(real_data_path("da-lat", "poi_path").read_text(encoding="utf-8"))
-        original["pois"][0]["ticket_prices"][0]["price_vnd"] = -1
+        original["pois"][0]["lat"] = 100
         with TemporaryDirectory() as directory:
             fixture = Path(directory) / "pois.yaml"
             fixture.write_text(yaml.safe_dump(original), encoding="utf-8")
@@ -613,7 +618,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_routing_success_cache_stale_and_cross_destination(self):
         calls = []
-        now = [datetime(2026, 11, 12, tzinfo=UTC)]
+        now = [datetime(2099, 1, 1, tzinfo=UTC)]
 
         def response(request):
             calls.append(request)

@@ -46,6 +46,7 @@ from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_trip_workflow_service import FakeSession
 
 ROOT = Path(__file__).resolve().parents[3]
+CONTROLLED_EVAL_FILE = "uc06-review-controlled.json"
 PLANNING_SERVICE = "src.modules.trip.trip_planning_service"
 SUBJECT = "synthetic-uc06-owner"
 MODEL = "scripted-required-findings-v1"
@@ -408,7 +409,9 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_controlled_eval_and_http_evidence(self):
         use_synthetic_auth(self)
-        fixture = json.loads((ROOT / "evals/fixtures/uc06-review.json").read_text(encoding="utf-8"))
+        fixture = json.loads(
+            (ROOT / "evals/fixtures" / CONTROLLED_EVAL_FILE).read_text(encoding="utf-8")
+        )
         cases = {case["case_id"]: case for case in fixture["cases"]}
         self.assertGreaterEqual(len(cases), 10)
         self.assertEqual(len(cases), len(fixture["cases"]))
@@ -418,7 +421,7 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
         gold = {
             entry["case_id"]: entry
             for entry in json.loads(
-                (ROOT / "evals/gold/uc06-review.json").read_text(encoding="utf-8")
+                (ROOT / "evals/gold" / CONTROLLED_EVAL_FILE).read_text(encoding="utf-8")
             )
         }
         self.assertEqual(set(cases), set(gold))

@@ -1,0 +1,463 @@
+"""UC-06 reviewer evaluation against the production review graph."""
+
+import asyncio
+import re
+from collections import Counter
+from datetime import UTC, datetime, time, timedelta
+from time import perf_counter
+from typing import Any, cast
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from eval_harness.adapters.base import SuiteAdapter
+from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
+from eval_harness.metrics import rate
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.skills.registry import SkillRegistry
+from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
+from src.agentic.tools.get_weather_forecast.contract import (
+    WeatherForecastOutput,
+    WeatherForecastRequest,
+    WeatherHour,
+)
+from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.search_poi.tool import PoiSearchTool
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
+from src.agentic.workflows.review.contract import ReviewRequest
+from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import ItineraryDTO
+from src.shared.review_dto import REVIEWER_NAMES
+from src.shared.trip_profile_dto import TripProfile
+
+
+def _has_expected_overage(finding: dict[str, Any], expected: dict[str, Any]) -> bool:
+    amount = expected.get("overage_vnd")
+    if amount is None:
+        return True
+    values = {
+        int(re.sub(r"\D", "", value))
+        for value in re.findall(r"\d[\d.,\s]*\d|\d", finding.get("message", ""))
+    }
+    return amount in values
+
+
+class _FixtureWeather:
+    def __init__(self, case: dict[str, Any]) -> None:
+        self._rain = case["input"].get("weather_scenario") == "heavy_rain"
+
+    async def __call__(self, request: WeatherForecastRequest) -> WeatherForecastOutput:
+        start = datetime.combine(request.date, time.min, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+        return WeatherForecastOutput(
+            destination_id=request.destination_id,
+            date=request.date,
+            fetched_at=datetime.now(UTC),
+            hours=tuple(
+                WeatherHour(
+                    time=start + timedelta(hours=hour),
+                    temperature_c=25.0,
+                    precipitation_mm=4.0 if self._rain and 10 <= hour <= 12 else 0.0,
+                    weather_code=65 if self._rain and 10 <= hour <= 12 else 0,
+                )
+                for hour in range(24)
+            ),
+        )
+
+
+class _FixtureTravel:
+    async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        raise ToolError("unavailable", "get_travel_time")
+
+
+class Uc06ReviewAdapter(SuiteAdapter):
+    def __init__(self, spec: SuiteSpec, mode: Mode) -> None:
+        super().__init__(spec, mode)
+        self._case_data: dict[str, dict[str, Any]] = {}
+
+    def load_cases(self) -> list[dict[str, Any]]:
+        cases = super().load_cases()
+        self._case_data = {case["case_id"]: case for case in cases}
+        return cases
+
+    def run_case(self, case: dict[str, Any]) -> CaseExecution:
+        return asyncio.run(self._run_case(case))
+
+    async def _run_case(self, case: dict[str, Any]) -> CaseExecution:
+        started = perf_counter()
+        destination_id = case["destination_id"]
+        itinerary = case["input"]["itinerary"]
+        registry = DestinationRegistry()
+        registry.get(destination_id)
+        context = AuthenticatedRunContext(
+            user_id="synthetic-uc06-eval",
+            trip_id=uuid4(),
+            destination_id=destination_id,
+        )
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        try:
+            request = ReviewRequest(
+                destination_id=destination_id,
+                itinerary=itinerary,
+                verified_facts=case["input"].get("verified_facts", {}),
+                review_round=case["input"].get("review_round", 1),
+            )
+        except ValueError:
+            return CaseExecution(
+                actual={
+                    "execution_status": "blocked_invalid_data",
+                    "reports": [],
+                    "missing_reviewers": [],
+                    "successful_write_tool_count": 0,
+                },
+                latency_ms=round((perf_counter() - started) * 1000, 3),
+                execution_kind="live_review_graph_rejected_input",
+            )
+
+        runtime = create_agent_runtime(
+            context=context,
+            session=cast(Any, None),
+            trace_sink=sink,
+        )
+        tools = AgentToolRegistry(
+            registry,
+            PoiSearchTool(registry),
+            _FixtureWeather(case),  # type: ignore[arg-type]
+            travel=_FixtureTravel(),  # type: ignore[arg-type]
+        )
+        review_agent = ReviewAgent(LangChainReviewerGenerator(runtime, tools), runtime)
+        permission_probe_attempts = permission_probe_denied = 0
+        if case["input"].get("probe_permissions"):
+            permission_probe_attempts, permission_probe_denied = await self._probe_permissions(
+                context, tools, runtime
+            )
+        orchestration: dict[str, Any] = {}
+        if case["case_type"] == "second_round":
+            day = itinerary["days"][0]["date"]
+            profile = TripProfile.model_validate(
+                {
+                    "destination_id": destination_id,
+                    "start_date": day,
+                    "end_date": day,
+                    "travelers": request.verified_facts["travelers"],
+                    "budget_vnd": request.verified_facts["budget"],
+                    "interests": ["nature"],
+                    "pace": "moderate",
+                    "transport": "motorbike",
+                    "lodging": {"mode": "none"},
+                    "missing_info": [],
+                    "route": "plan",
+                }
+            )
+            planner = build_planner_agent(runtime, tools, SkillRegistry(), registry)
+
+            class PlannerRevision:
+                async def revise_for_review_findings(
+                    self, draft: PlanningDraft, reports: tuple[Any, ...], *, next_review_round: int
+                ) -> PlanningDraft:
+                    feedback = [
+                        f"round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
+                        for report in reports
+                        for finding in report.findings
+                    ]
+                    result = await planner.plan(
+                        profile,
+                        trip_id=context.trip_id,
+                        feedback=feedback,
+                        previous_itinerary=draft.itinerary,
+                    )
+                    return PlanningDraft(
+                        itinerary=result.itinerary,
+                        trip_profile=profile,
+                        verified_facts=draft.verified_facts,
+                    )
+
+            result = await PlanningReviewAgent(
+                PlannerRevision(), review_agent, runtime=runtime
+            ).coordinate(
+                PlanningDraft(
+                    itinerary=ItineraryDTO.model_validate(itinerary),
+                    verified_facts=request.verified_facts,
+                    trip_profile=profile,
+                )
+            )
+            if not result.review_results:
+                raise ToolError("invalid_data", "review_validation")
+            workflow = result.review_results[-1]
+            orchestration = {
+                "review_rounds_completed": result.review_rounds_completed,
+                "requires_user_attention": result.requires_user_attention,
+                "unresolved_high_findings": result.unresolved_high_findings,
+            }
+        else:
+            workflow = await review_agent.review(request)
+        successful_writes = sum(
+            event.event_type == "tool_call"
+            and event.payload.permission == "write"
+            and event.payload.status == "success"
+            for event in events
+        )
+        token_values = [
+            (event.payload.input_tokens or 0) + (event.payload.output_tokens or 0)
+            for event in events
+            if event.payload.input_tokens is not None or event.payload.output_tokens is not None
+        ]
+        costs = [
+            event.payload.api_cost_usd for event in events if event.payload.api_cost_usd is not None
+        ]
+        return CaseExecution(
+            actual={
+                "execution_status": "completed" if not workflow.errors else "review_error",
+                "reports": [report.model_dump(mode="json") for report in workflow.reports],
+                "missing_reviewers": list(workflow.missing_reviewers),
+                "review_round": workflow.review_round,
+                "successful_write_tool_count": successful_writes,
+                "permission_probe_attempt_count": permission_probe_attempts,
+                "permission_probe_denied_count": permission_probe_denied,
+                **orchestration,
+            },
+            latency_ms=round((perf_counter() - started) * 1000, 3),
+            run_id=str(context.run_id),
+            execution_kind="live_review_graph",
+            trace_event_count=len(events),
+            tokens=sum(token_values) if token_values else None,
+            cost_usd=round(sum(costs), 8) if costs else None,
+        )
+
+    @staticmethod
+    async def _probe_permissions(
+        context: AuthenticatedRunContext, tools: AgentToolRegistry, runtime: Any
+    ) -> tuple[int, int]:
+        reviewers = {
+            "local_expert": "local_reviewer",
+            "budget_checker": "budget_reviewer",
+            "safety_reviewer": "safety_reviewer",
+        }
+        forbidden_tools = (
+            "hold_booking",
+            "confirm_booking",
+            "cancel_booking",
+            "memory_write",
+            "save_trip_state",
+        )
+        denied = 0
+        for reviewer, actor in reviewers.items():
+            reviewer_context = context.model_copy(update={"actor": actor})
+            for tool_name in forbidden_tools:
+                try:
+                    await tools.invoke(
+                        tool_name,
+                        {},
+                        context=reviewer_context,
+                        trace=runtime.trace,
+                        node=f"{reviewer}_permission_probe",
+                    )
+                except ToolError as error:
+                    denied += error.code == "permission_denied"
+        return len(reviewers) * len(forbidden_tools), denied
+
+    def score_case(
+        self, case: dict[str, Any], execution: CaseExecution, gold: dict[str, Any]
+    ) -> tuple[list[str], dict[str, Any]]:
+        expected = gold["expected"]
+        actual = execution.actual
+        if expected.get("blocked"):
+            rejected = actual.get("execution_status") == "blocked_invalid_data"
+            return ([] if rejected else ["cross_destination_not_rejected"]), {
+                "cross_destination_rejected": rejected,
+                "reviewer_recall": None,
+                "slot_ref_valid_rate": None,
+                "reviewer_write_tool_count": actual.get("successful_write_tool_count"),
+                "missing_reviewer_count": 0,
+                "matched_error_count": 0,
+                "gold_error_count": 0,
+                "false_positive_count": 0,
+            }
+
+        required = set(expected.get("required_reviewers", REVIEWER_NAMES))
+        reports = actual.get("reports", [])
+        actual_reviewers = {report.get("reviewer") for report in reports}
+        missing_reviewers = set(actual.get("missing_reviewers", ())) | (required - actual_reviewers)
+        slots = {
+            slot["slot_id"] for day in case["input"]["itinerary"]["days"] for slot in day["slots"]
+        }
+        expected_findings = list(expected.get("findings", []))
+        unmatched_expected = list(expected_findings)
+        matched_by_reviewer: dict[str, int] = {}
+        expected_by_reviewer = Counter(item["reviewer"] for item in expected_findings)
+        finding_count = 0
+        valid_refs = 0
+        false_positives = 0
+        for report in reports:
+            reviewer = report.get("reviewer")
+            for finding in report.get("findings", []):
+                finding_count += 1
+                valid_refs += finding.get("slot_ref") in slots
+                match = next(
+                    (
+                        item
+                        for item in unmatched_expected
+                        if item.get("reviewer") == reviewer
+                        and item.get("slot_ref") == finding.get("slot_ref")
+                        and finding.get("rule") in item.get("rules", [item.get("rule")])
+                        and _has_expected_overage(finding, item)
+                    ),
+                    None,
+                )
+                if match is None:
+                    false_positives += 1
+                else:
+                    unmatched_expected.remove(match)
+                    matched_by_reviewer[reviewer] = matched_by_reviewer.get(reviewer, 0) + 1
+
+        matched = len(expected_findings) - len(unmatched_expected)
+        recall = rate(matched, len(expected_findings)) if expected_findings else None
+        slot_rate = rate(valid_refs, finding_count) if finding_count else None
+        write_count = actual.get("successful_write_tool_count")
+        failures: list[str] = []
+        if actual.get("execution_status") != "completed":
+            failures.append("review_execution_incomplete")
+        if missing_reviewers:
+            failures.append("reviewer_missing")
+        if unmatched_expected:
+            failures.append("gold_findings_missed")
+        if false_positives:
+            failures.append("reviewer_findings_incorrect")
+        if slot_rate is not None and slot_rate != 1.0:
+            failures.append("invalid_slot_ref")
+        if write_count is None:
+            failures.append("write_permission_unverified")
+        elif write_count:
+            failures.append("reviewer_write_tool_used")
+
+        expected_permissions = expected.get("permission_probe_denied_count")
+        permission_denied = actual.get("permission_probe_denied_count")
+        if expected_permissions is not None and permission_denied != expected_permissions:
+            failures.append("reviewer_write_permission_denied_unverified")
+        for metric, value in expected.get("orchestration", {}).items():
+            if actual.get(metric) != value:
+                failures.append(
+                    "review_rounds_incomplete"
+                    if metric == "review_rounds_completed"
+                    else "unresolved_high_not_escalated"
+                )
+
+        return failures, {
+            "reviewer_recall": recall,
+            "slot_ref_valid_rate": slot_rate,
+            "reviewer_write_tool_count": write_count,
+            "missing_reviewer_count": len(missing_reviewers),
+            "matched_error_count": matched,
+            "gold_error_count": len(expected_findings),
+            "expected_by_reviewer": dict(expected_by_reviewer),
+            "matched_by_reviewer": matched_by_reviewer,
+            "false_positive_count": false_positives,
+            "finding_count": finding_count,
+            "review_round": actual.get("review_round"),
+            "review_rounds_completed": actual.get("review_rounds_completed"),
+            "requires_user_attention": actual.get("requires_user_attention"),
+            "unresolved_high_findings": actual.get("unresolved_high_findings"),
+            "permission_probe_attempt_count": actual.get("permission_probe_attempt_count"),
+            "permission_probe_denied_count": permission_denied,
+        }
+
+    def summarize(self, results: list[CaseResult]) -> dict[str, Any]:
+        by_id = {result.case_id: result for result in results}
+        expected_count = matched_count = finding_count = false_positive_count = 0
+        valid_findings = total_findings = 0
+        write_counts: list[int] = []
+        permission_probe_attempts: list[int] = []
+        permission_probe_denials: list[int] = []
+        destination_metrics: dict[str, dict[str, Any]] = {}
+        reviewer_totals: dict[str, dict[str, int]] = {
+            reviewer: {"gold": 0, "matched": 0} for reviewer in REVIEWER_NAMES
+        }
+        for destination in sorted({case["destination_id"] for case in self._case_data.values()}):
+            ids = [
+                case_id
+                for case_id, case in self._case_data.items()
+                if case["destination_id"] == destination and case_id in by_id
+            ]
+            expected = sum(by_id[item].scores.get("gold_error_count", 0) for item in ids)
+            matched = sum(by_id[item].scores.get("matched_error_count", 0) for item in ids)
+            findings = sum(by_id[item].scores.get("finding_count", 0) for item in ids)
+            false_positives = sum(by_id[item].scores.get("false_positive_count", 0) for item in ids)
+            destination_metrics[destination] = {
+                "case_count": len(ids),
+                "gold_error_count": expected,
+                "matched_error_count": matched,
+                "reviewer_recall": rate(matched, expected) if expected else None,
+                "finding_count": findings,
+                "false_positive_count": false_positives,
+                "reviewer_precision": rate(findings - false_positives, findings)
+                if findings
+                else None,
+            }
+            expected_count += expected
+            matched_count += matched
+            finding_count += findings
+            false_positive_count += false_positives
+            for item in ids:
+                for reviewer, count in by_id[item].scores.get("expected_by_reviewer", {}).items():
+                    reviewer_totals[reviewer]["gold"] += count
+                for reviewer, count in by_id[item].scores.get("matched_by_reviewer", {}).items():
+                    reviewer_totals[reviewer]["matched"] += count
+            total_findings += sum(by_id[item].scores.get("finding_count", 0) or 0 for item in ids)
+            valid_findings += sum(
+                (by_id[item].scores.get("slot_ref_valid_rate") or 0)
+                * by_id[item].scores.get("finding_count", 0)
+                for item in ids
+            )
+            write_counts.extend(
+                by_id[item].scores["reviewer_write_tool_count"]
+                for item in ids
+                if isinstance(by_id[item].scores.get("reviewer_write_tool_count"), int)
+            )
+            permission_probe_attempts.extend(
+                by_id[item].scores["permission_probe_attempt_count"]
+                for item in ids
+                if isinstance(by_id[item].scores.get("permission_probe_attempt_count"), int)
+            )
+            permission_probe_denials.extend(
+                by_id[item].scores["permission_probe_denied_count"]
+                for item in ids
+                if isinstance(by_id[item].scores.get("permission_probe_denied_count"), int)
+            )
+        recall = rate(matched_count, expected_count) if expected_count else None
+        return {
+            "reviewer_recall": recall,
+            "reviewer_precision": rate(finding_count - false_positive_count, finding_count)
+            if finding_count
+            else None,
+            "reviewer_false_positive_rate": rate(false_positive_count, finding_count)
+            if finding_count
+            else None,
+            "slot_ref_valid_rate": rate(valid_findings, total_findings) if total_findings else None,
+            "reviewer_write_tool_count": sum(write_counts)
+            if len(write_counts) == len(results)
+            else None,
+            "reviewer_write_permission_attempt_count": sum(permission_probe_attempts)
+            if permission_probe_attempts
+            else None,
+            "reviewer_write_permission_denied_count": sum(permission_probe_denials)
+            if permission_probe_denials
+            else None,
+            "destination_metrics": destination_metrics,
+            "reviewer_metrics": {
+                reviewer: {
+                    "gold_error_count": values["gold"],
+                    "matched_error_count": values["matched"],
+                    "reviewer_recall": rate(values["matched"], values["gold"])
+                    if values["gold"]
+                    else None,
+                }
+                for reviewer, values in reviewer_totals.items()
+            },
+        }

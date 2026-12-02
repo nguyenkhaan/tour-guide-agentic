@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import type { MemoryItem, MemoryProposalResult } from "../src/api/client/memoryApi";
+import { memoryProposal, memorySuggestion } from "../tests/fixtures/memorySuggestion";
 import { checkVoiceDraft, installVoiceFixture } from "./support/voiceInput";
 import { assertDomGeometry, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
 
@@ -9,7 +11,7 @@ const STEPS = ["queued", "compacting", "reading_trip", "checking_weather", "writ
 
 type Turn = { runId: string; content: string; hold: boolean; polls: number; cancelled: boolean };
 
-async function installCompanionApi(page: Page) {
+async function installCompanionApi(page: Page, suggestion: MemoryProposalResult | null = null) {
   const messages: Record<string, unknown>[] = [];
   const turns = new Map<string, Turn>();
   const message = (id: string, role: string, content: string, metadata: Record<string, unknown> = {}) => ({
@@ -30,7 +32,7 @@ async function installCompanionApi(page: Page) {
       : null,
     actions: [],
     error: null,
-    memory_suggestion: null
+    memory_suggestion: status === "completed" ? suggestion : null
   });
 
   await page.route(`**/api/trips/${TRIP}/companion**`, async (route: Route) => {
@@ -112,5 +114,106 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     expect(composer).not.toBeNull();
     expect(composer!.y + composer!.height).toBeLessThanOrEqual(viewport.height);
     await assertDomGeometry(page);
+  });
+
+  test("UC-07 saves approved preferences and keeps sensitive decisions out of browser storage", async ({ page }) => {
+    const normal = memoryProposal();
+    const privateMarker = "synthetic-sensitive-uc07";
+    const sensitive = memoryProposal({
+      proposal_id: "00000000-0000-4000-8000-000000000022",
+      kind: "dietary_allergy", sensitivity: "sensitive",
+      value: { item: privateMarker, label_vi: privateMarker },
+      source: privateMarker, requires_sensitive_consent: true, retention_days: 30
+    });
+    const tripOnly = memoryProposal({
+      ...sensitive, proposal_id: "00000000-0000-4000-8000-000000000023",
+      trip_id: TRIP, trip_version: 3, available_actions: ["save", "discard", "trip_only"]
+    });
+    const constraintId = "00000000-0000-4000-8000-000000000024";
+    const saved: MemoryItem = {
+      kind: "food_preference", scope: "global", sensitivity: "normal", value: normal.value,
+      source: normal.source, memory_id: "00000000-0000-4000-8000-000000000025",
+      created_at: normal.created_at, updated_at: normal.created_at, expires_at: normal.proposed_expires_at
+    };
+    const items: MemoryItem[] = [];
+    const decisions: string[] = [];
+    let leakedToConsole = false;
+    page.on("console", (message) => {
+      leakedToConsole ||= [privateMarker, constraintId].some((marker) => message.text().includes(marker));
+    });
+
+    await installMockApi(page, createInitialState());
+    await installCompanionApi(page, memorySuggestion(normal, sensitive, tripOnly));
+    await page.route("**/api/memory**", async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+      if (request.method() === "GET" && path === "/api/memory") {
+        return json({ items, has_more: false, next_cursor: null });
+      }
+      decisions.push(`${request.method()} ${path}`);
+      if (request.method() === "POST" && path === `/api/memory/proposals/${normal.proposal_id}/confirm`) {
+        expect(request.postDataJSON()).toEqual({ consent_to_sensitive_storage: false });
+        items.push(saved);
+        return json(saved, 201);
+      }
+      if (request.method() === "DELETE" && path === `/api/memory/proposals/${sensitive.proposal_id}`) {
+        return route.fulfill({ status: 204 });
+      }
+      if (request.method() === "POST" && path === `/api/memory/proposals/${tripOnly.proposal_id}/apply-to-trip`) {
+        expect(request.postDataJSON()).toEqual({ expected_version: 3 });
+        return json({
+          constraint_id: constraintId, trip_id: TRIP, destination_id: "da-lat",
+          storage: "session_only", expires_at: tripOnly.confirmation_expires_at
+        });
+      }
+      return json({ detail: "Unexpected memory request" }, 404);
+    });
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").last().click();
+    await page.getByTestId(`plan-card-${TRIP}`).click();
+    await page.getByTestId("trip-assistant-entry").last().click();
+    await page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true }).fill("Tôi muốn nêu một sở thích");
+    await page.getByTestId("companion-send").click();
+
+    const dialog = page.getByTestId("memory-suggestion-dialog");
+    const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+    await button("Lưu sở thích").click();
+    await expect(dialog.getByText("Đã lưu sở thích.")).toBeVisible();
+    await button("Lưu sở thích").click();
+    await expect(dialog.getByText("Lưu thông tin nhạy cảm?")).toBeVisible();
+    expect(decisions).toHaveLength(1);
+    await button("Quay lại").click();
+    await button("Bỏ qua").click();
+    await button("Chỉ dùng cho chuyến này").click();
+    await expect(dialog.getByText("Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này.")).toBeVisible();
+    await button("Tiếp tục").click();
+    await expect(page.getByText("Sở thích của bạn đã được lưu.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã áp dụng sở thích cho riêng chuyến này.", { exact: true })).toBeVisible();
+    expect(decisions).toEqual([
+      `POST /api/memory/proposals/${normal.proposal_id}/confirm`,
+      `DELETE /api/memory/proposals/${sensitive.proposal_id}`,
+      `POST /api/memory/proposals/${tripOnly.proposal_id}/apply-to-trip`
+    ]);
+
+    const storage = await page.evaluate(async () => ({
+      entries: JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
+      databases: await indexedDB.databases(),
+      caches: await caches.keys()
+    }));
+    expect(leakedToConsole).toBe(false);
+    expect(storage.entries).not.toContain(privateMarker);
+    expect(storage.entries).not.toContain(constraintId);
+    expect(storage.databases).toEqual([]);
+    expect(storage.caches).toEqual([]);
+
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-profile").last().click();
+    await page.getByText("Sở thích đã ghi nhớ", { exact: true }).click();
+    const list = page.getByTestId("memory-list-screen");
+    await expect(list.getByTestId(`memory-${saved.memory_id}`)).toBeVisible();
+    await expect(list.getByText(privateMarker, { exact: false })).toHaveCount(0);
+    expect(items).toHaveLength(1);
   });
 });

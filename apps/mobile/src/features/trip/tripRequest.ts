@@ -51,12 +51,12 @@ export function childAgesComplete(childAges: (number | null)[]): boolean {
   return childAges.every((age) => age !== null && Number.isInteger(age) && age >= 0 && age <= MAX_CHILD_AGE);
 }
 
-/** Wizard fields go in profile_input; free-text fields go to the intake agent as labelled lines. */
+/** Keep special notes in the user's wording so intake can recognize explicit memory statements. */
 export function buildCreateTripRequest(draft: TripDraft): CreateTripProfileRequest {
   const freeText = [
     draft.budgetDescription.trim() ? `Ngân sách: ${draft.budgetDescription.trim()}` : null,
     draft.customInterests.length ? `Sở thích khác: ${draft.customInterests.join(", ")}` : null,
-    draft.specialNotes.trim() ? `Ghi chú: ${draft.specialNotes.trim()}` : null
+    draft.specialNotes.trim() || null
   ].filter((line): line is string => line !== null);
   const request: CreateTripProfileRequest = {
     destination_id: draft.destination?.destination_id ?? null,

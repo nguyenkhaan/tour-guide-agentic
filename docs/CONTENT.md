@@ -53,7 +53,7 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 - [Kiến trúc logic](design/architecture.md) — ranh giới mobile, FastAPI, workflow, database và dịch vụ ngoài.
 - [Thiết kế cơ sở dữ liệu](design/database.md) — schema các bảng lưu trữ, ràng buộc, index, RLS và chính sách dọn dẹp.
-- [Lược đồ tổng thể 18 bảng DBML](DATABASE.txt) — định nghĩa đầy đủ 18 bảng, enum, check constraint và foreign key.
+- [Lược đồ tổng thể 20 bảng DBML](DATABASE.txt) — 18 bảng baseline và hai phần mở rộng đã duyệt, cùng enum, check constraint và foreign key.
 - [Ma trận API application](design/application-api-matrix.md) — endpoint → DTO → service/workflow → bảng → phase → test; phân biệt route đã đăng ký, dự kiến và media unavailable.
 - [Contract dữ liệu, công cụ và booking](design/contracts.md) — cấu trúc dữ liệu, tool error và approval gate.
 - [Dữ liệu theo địa điểm và nguồn](design/data-and-sources.md) — manifest, namespace ID, nguồn, license và cổng thêm địa điểm.
@@ -75,6 +75,7 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 
 - [Kế hoạch đánh giá](quality/evaluation.md) — fixture, metric, baseline/regression và cổng theo địa điểm.
 - [Trace, audit và khả năng giải thích](quality/observability.md) — event, redaction, correlation ID và trace viewer.
+- [Hướng dẫn khung eval](quality/eval-harness-guide.md) — `evals/suites.json`, lệnh `run_eval.py --all/--uc/--suite`, file kết quả, regression và cách thêm suite cho từng UC.
 - [Kịch bản test memory CRUD UC-07](quality/uc07-memory-api-test-scenarios.md) — Swagger, consent, scope, owner, OCC, phân trang và expiry.
 - **Bộ Trace JSONL Mẫu Đã Che Dữ liệu Nhạy cảm:**
   - [Trace Harness Tổng hợp P1](traces/PS1.1.7-harness-synthetic.jsonl)
@@ -107,6 +108,8 @@ Nếu phát hiện xung đột, sửa tài liệu nguồn trước rồi cập n
 - [Báo cáo PS1.1.8 — QA Fault Injection & Eval](reports/PS1.1.8-qa-data-fault-injection-eval.md)
 - [Báo cáo PS1.2.5 — Seed & Test Data](reports/PS1.2.5-seed-and-test-data.md)
 - [Báo cáo PS2.3.1 — State & Checkpoint Hardening](reports/PS2.3.1-state-checkpoint.md)
+- [Báo cáo PS3.1.6 — Trace/API/PostgreSQL/Playwright và ma trận AC](reports/PS3.1.6-acceptance.md)
+- [Bằng chứng workflow PS3.1.6](reports/PS3.1.6-workflow-evidence.md)
 
 ---
 

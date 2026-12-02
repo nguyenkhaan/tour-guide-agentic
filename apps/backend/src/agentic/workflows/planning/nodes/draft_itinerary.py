@@ -41,6 +41,9 @@ SYSTEM_PROMPT = (
     "Set each stop's role to activity, meal, lodging_checkin, lodging_luggage_dropoff, "
     "lodging_departure, lodging_return, or lodging_checkout. Follow trip.lodging: none opts out; "
     "auto requires one accommodation; selected requires exactly accommodation_poi_id. "
+    "When trip.lodging.mode is none, use only activity or meal roles: do not add hotel "
+    "check-in, luggage drop-off, hotel departures/returns, or check-out. This opt-out also "
+    "applies when repairing a previous draft; remove its lodging lifecycle stops. "
     "For active lodging, day one requires check-in or luggage drop-off before sightseeing when "
     "drop_off_or_checkin_before_sightseeing is true. Every overnight day must end with lodging_return "
     "or lodging_checkin, and each later day must start with lodging_departure or lodging_checkout. "
@@ -56,9 +59,12 @@ SYSTEM_PROMPT = (
     "`locked_slots` unchanged when provided. Do not state prices, opening hours, travel times, "
     "warnings or safety claims in notes; the server adds verified facts. "
     "When `feedback` is not empty, fix every listed problem. In particular, when resolving "
-    "`outside_opening_hours`, you MUST either pull the `end_time` back to match or precede the "
-    "venue closing time (e.g. adjust afternoon stops to conclude by 16:30 or 17:00), or pick an "
-    "alternate candidate POI whose open hours accommodate the requested time window. "
+    "`outside_opening_hours`, move the entire visit inside an opening interval: start_time must "
+    "be at or after opening and end_time at or before closing, with no closed break between. "
+    "This applies equally to meal stops: an evening-only restaurant cannot serve lunch. "
+    "If moving the visit conflicts with other stops, choose another eligible candidate. "
+    "Resolve feedback slot IDs through `previous_slots`, which maps the server's actual "
+    "slots to POIs and times; these IDs are not indexes into `previous_draft`. "
     "If `previous_draft` is provided, update it to fix the issues identified in `feedback` while "
     "keeping valid stops."
 )
@@ -124,12 +130,7 @@ def build_planner_input(state: PlanningState) -> str:
         "transport": profile.transport,
         "hard_constraints": profile.hard_constraints,
         "language": profile.language,
-        "lodging": profile.lodging.model_dump(mode="json")
-        if profile.lodging
-        else {
-            "mode": "auto" if len(trip_dates(state)) >= 2 else "none",
-            "drop_off_or_checkin_before_sightseeing": True,
-        },
+        "lodging": profile.planning_lodging().model_dump(mode="json", exclude_none=True),
     }
     if profile.pace is not None:
         trip_section["max_activity_minutes_per_day"] = PACE_MAX_ACTIVITY_MINUTES[profile.pace]
@@ -197,6 +198,19 @@ def build_planner_input(state: PlanningState) -> str:
     draft = state.get("draft")
     if draft is not None and (state.get("feedback") or target_days or must_include or must_exclude):
         payload["previous_draft"] = draft.model_dump(mode="json")
+        itinerary = state.get("itinerary")
+        if itinerary is not None:
+            payload["previous_slots"] = {
+                slot.slot_id: {
+                    "day_number": day.day_number,
+                    "poi_id": slot.poi_id,
+                    "start_time": slot.start_time.strftime("%H:%M"),
+                    "end_time": slot.end_time.strftime("%H:%M"),
+                    "role": slot.slot_role,
+                }
+                for day in itinerary.days
+                for slot in day.slots
+            }
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -212,6 +226,7 @@ def create_draft_itinerary_node(runtime: AgentRuntime):
                     HumanMessage(content=build_planner_input(state)),
                 ],
                 node=NODE_NAME,
+                round_number=round_number,
             )
         except ToolError as error:
             if error.code != "invalid_data":

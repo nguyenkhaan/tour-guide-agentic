@@ -40,7 +40,7 @@ async def narrate(
 async def start_narration_run(
     body: NarrationRequest, current_user: CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]
 ) -> NarrationRunResponse:
-    return await NarrationService(db).start_run(body, current_user.user_id)
+    return await NarrationService(db, user=current_user).start_run(body, current_user.user_id)
 
 
 @router.get(
@@ -54,4 +54,6 @@ async def get_narration_run(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> NarrationRunResponse:
-    return await NarrationService(db).get_run(run_id, current_user.user_id, destination_id)
+    return await NarrationService(db, user=current_user).get_run(
+        run_id, current_user.user_id, destination_id
+    )

@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { createTourGuideApi } from "../src/api/client/tourGuideApi";
 import { createMemoryApi } from "../src/api/client/memoryApi";
@@ -11,11 +14,43 @@ let port: number;
 let baseUrl: string;
 let backend: ChildProcess | undefined;
 let backendOutput = "";
+const integrationAccessKey = randomBytes(32).toString("hex");
+
+test("generated checker ignores line endings but rejects content drift and missing files", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tour-guide-contract-"));
+  const checker = await Bun.file(resolve(import.meta.dir, "../scripts/check-generated.ts")).text();
+  try {
+    await Bun.write(join(directory, "check-generated.ts"), checker);
+    await Bun.write(join(directory, "package.json"), JSON.stringify({ scripts: { "api:generate": "bun generate.ts" } }));
+    for (const [before, after, expected] of [
+      ["synthetic\r\n", "synthetic\n", 0],
+      ["synthetic\n", "synthetic\r\n", 0],
+      ["synthetic\n", "changed\n", 1],
+      [null, "synthetic\n", 1],
+    ] as const) {
+      for (const file of ["openapi.json", "src/api/generated/schema.ts"]) {
+        const path = join(directory, file);
+        if (before === null) await rm(path, { force: true });
+        else await Bun.write(path, before);
+      }
+      await Bun.write(join(directory, "generate.ts"), `await Bun.write("openapi.json", ${JSON.stringify(after)}); await Bun.write("src/api/generated/schema.ts", ${JSON.stringify(after)});`);
+      const child = Bun.spawn([process.execPath, "check-generated.ts"], { cwd: directory, stdout: "ignore", stderr: "ignore" });
+      expect(await child.exited).toBe(expected);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("memory generated client requires authentication on real FastAPI routes", async () => {
   const api = createMemoryApi({ baseUrl });
+  const trips = createTourGuideApi({ baseUrl });
   await expect(api.listMemory()).rejects.toMatchObject({ kind: "unauthorized" });
+  await expect(trips.getTripPlanningMemories!("00000000-0000-4000-8000-000000000001"))
+    .rejects.toMatchObject({ kind: "unauthorized", status: 401 });
   await expect(api.proposeMemory({ statement: "Tôi thích lịch trình nhẹ nhàng", scope: "global" })).rejects.toMatchObject({ kind: "unauthorized" });
+  await expect(api.applyMemoryToTrip("00000000-0000-4000-8000-000000000001", { expected_version: 1 }))
+    .rejects.toMatchObject({ kind: "unauthorized", status: 401 });
   await expect(api.createMemory({
     kind: "pace", scope: "global", sensitivity: "normal",
     consent_to_sensitive_storage: false, value: { preferred_pace: "relaxed" },
@@ -59,18 +94,20 @@ async function waitForLiveness(): Promise<void> {
 beforeAll(async () => {
   port = await reserveAvailablePort();
   baseUrl = `http://127.0.0.1:${port}`;
+  // Keep the actual server process in our tree; the Windows uv wrapper can exit first.
   backend = spawn(
-    "uv",
-    ["run", "uvicorn", "src.app:app", "--host", "127.0.0.1", "--port", String(port)],
+    resolve(import.meta.dir, process.platform === "win32" ? "../../backend/.venv/Scripts/python.exe" : "../../backend/.venv/bin/python"),
+    ["-m", "uvicorn", "src.app:app", "--host", "127.0.0.1", "--port", String(port)],
     {
       cwd: resolve(import.meta.dir, "../../backend"),
       env: {
         ...process.env,
         DATABASE_URL: "postgresql+asyncpg://dummy:dummy@127.0.0.1:5432/dummy",
-        ACCESS_SECRET: "integration-access-signing-material-at-least-32-bytes",
+        ACCESS_SECRET: integrationAccessKey,
         REFRESH_SECRET: "integration-refresh-signing-material-at-least-32-bytes"
       },
-      stdio: "pipe"
+      stdio: "pipe",
+      windowsHide: true
     }
   );
   backend.stdout?.on("data", (chunk: Buffer) => {
@@ -204,6 +241,25 @@ test("maps validation and invalid token errors accurately", async () => {
     kind: "unauthorized",
     status: 401
   });
+});
+
+test("trace summary real HTTP requires authentication and validates selection before database access", async () => {
+  const api = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
+  await expect(api.getTraceSummary!({ destination_id: "da-lat", trip_id: "00000000-0000-4000-8000-000000000001" })).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
+
+  // Ephemeral test-only signing key matches this isolated server; no database fixture or login bypass in the app.
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const claims = Buffer.from(JSON.stringify({ sub: "00000000-0000-4000-8000-000000000001", role: "user", jti: "synthetic-trace-validation", type: "access", iat: now, exp: now + 60 })).toString("base64url");
+  const signature = createHmac("sha256", integrationAccessKey).update(`${header}.${claims}`).digest("base64url");
+  const authenticated = createTourGuideApi({ baseUrl, timeoutMs: 2_000, getAccessToken: () => `${header}.${claims}.${signature}` });
+  for (const query of [
+    { destination_id: "da-lat" },
+    { destination_id: "da-lat", trip_id: "invalid-uuid" },
+    { destination_id: "", run_id: "synthetic-run" }
+  ]) {
+    await expect(authenticated.getTraceSummary!(query)).rejects.toMatchObject({ kind: "validation_error", status: 422 });
+  }
 });
 
 test("calls the narration endpoint through the generated client", async () => {

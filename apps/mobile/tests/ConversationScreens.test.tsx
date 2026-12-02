@@ -41,6 +41,7 @@ describe("AgentSessionsScreen", () => {
   it("opens the exact trip assistant session rather than the save-only composer", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "trip-session-1", title: "Trợ lý Đà Lạt", destination_id: "da-lat", trip_id: "trip-1", status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
     const navigation = renderList(api);
+    expect(await screen.findByText("Hỏi đáp có nguồn")).toBeTruthy();
     fireEvent.press(await screen.findByText("Trợ lý Đà Lạt"));
     expect(navigation.navigate).toHaveBeenCalledWith("TripAssistant", { tripId: "trip-1", destinationId: "da-lat", agentSessionId: "trip-session-1" });
   });
@@ -53,7 +54,7 @@ describe("AgentSessionsScreen", () => {
     const navigation = renderList(api);
 
     expect(await screen.findByText("Trò chuyện xuyên suốt chuyến đi.")).toBeTruthy();
-    expect(screen.getAllByText("Trợ lý hành trình").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Trợ lý hành trình").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
     fireEvent.press(screen.getByText("Trò chuyện xuyên suốt chuyến đi."));
     expect(navigation.navigate).toHaveBeenCalledWith("TripCompanion", { tripId: "trip-1", destinationId: "da-lat" });
@@ -82,7 +83,7 @@ describe("AgentSessionsScreen", () => {
   it("opens a fresh assistant without creating an empty session", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [], next_cursor: null, has_more: false }) });
     const navigation = renderList(api);
-    fireEvent.press(await screen.findByText("Cuộc trò chuyện mới"));
+    fireEvent.press(await screen.findByLabelText("Cuộc trò chuyện mới"));
     expect(navigation.push).toHaveBeenCalledWith("NarrationChat", {});
     expect(api.createAgentSession).not.toHaveBeenCalled();
   });

@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.0.0",
+  "suites": [
+    {
+      "suite_id": "uc01-intake",
+      "uc": "UC-01",
+      "title": "UC-01 trích hồ sơ chuyến đi",
+      "status": "ready",
+      "adapter": "uc01_intake",
+      "modes": [
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc01-intake.json",
+      "gold": "evals/gold/uc01-intake.json",
+      "min_cases": 15,
+      "thresholds": {
+        "schema_valid_rate": {
+          "min": 1.0
+        },
+        "hard_constraint_accuracy": {
+          "min": 0.9
+        },
+        "conflict_detected_rate": {
+          "min": 1.0
+        },
+        "route_accuracy": {
+          "min": 1.0
+        },
+        "trace_complete_rate": {
+          "min": 1.0
+        },
+        "execution_error_count": {
+          "max": 0
+        }
+      }
+    },
+    {
+      "suite_id": "uc02-itinerary",
+      "uc": "UC-02",
+      "title": "UC-02 lập lịch trình nhiều ngày qua validator",
+      "status": "ready",
+      "adapter": "uc02_itinerary",
+      "modes": [
+        "offline",
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc02-itinerary.json",
+      "gold": "evals/gold/uc02-itinerary.json",
+      "min_cases": 6,
+      "thresholds": {
+        "validator_pass_rate": {
+          "min": 0.85
+        },
+        "fabricated_value_count": {
+          "max": 0
+        },
+        "max_planner_rounds": {
+          "max": 4
+        },
+        "cross_destination_leak_count": {
+          "max": 0
+        }
+      }
+    },
+    {
+      "suite_id": "uc03-narration",
+      "uc": "UC-03",
+      "title": "UC-03 thuyết minh RAG có trích dẫn",
+      "status": "ready",
+      "adapter": "uc03_narration",
+      "modes": [
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc03-narration.json",
+      "gold": "evals/gold/uc03-narration.json",
+      "min_cases": 30,
+      "thresholds": {
+        "recall_at_5": {
+          "min": 0.8
+        },
+        "citation_valid_rate": {
+          "min": 1.0
+        },
+        "no_answer_correct_rate": {
+          "min": 1.0
+        },
+        "language_match_rate": {
+          "min": 1.0
+        }
+      }
+    },
+    {
+      "suite_id": "uc04-incident",
+      "uc": "UC-04",
+      "title": "UC-04 xử lý sự cố, resume và compaction",
+      "status": "planned",
+      "adapter": null,
+      "modes": [
+        "offline",
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc04-incident.json",
+      "gold": "evals/gold/uc04-incident.json",
+      "min_cases": 8,
+      "thresholds": {
+        "validator_pass_rate": {
+          "min": 0.85
+        },
+        "resume_correct_rate": {
+          "min": 1.0
+        },
+        "protected_slot_violation_count": {
+          "max": 0
+        },
+        "compaction_complete_rate": {
+          "min": 1.0
+        }
+      }
+    },
+    {
+      "suite_id": "uc06-review",
+      "uc": "UC-06",
+      "title": "UC-06 ba reviewer bắt lỗi cài sẵn",
+      "status": "ready",
+      "adapter": "uc06_review",
+      "modes": [
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc06-review.json",
+      "gold": "evals/gold/uc06-review.json",
+      "min_cases": 10,
+      "thresholds": {
+        "reviewer_recall": {
+          "min": 0.75
+        },
+        "slot_ref_valid_rate": {
+          "min": 1.0
+        },
+        "reviewer_write_tool_count": {
+          "max": 0
+        }
+      }
+    },
+    {
+      "suite_id": "uc06-review-comparison",
+      "uc": "UC-06",
+      "title": "UC-06 so sánh planner có và không có reviewer",
+      "status": "ready",
+      "adapter": "uc06_review_comparison",
+      "modes": [
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc06-review-comparison.json",
+      "gold": "evals/gold/uc06-review-comparison.json",
+      "min_cases": 6,
+      "thresholds": {}
+    },
+    {
+      "suite_id": "uc07-memory",
+      "uc": "UC-07",
+      "title": "UC-07 ghi nhớ sở thích qua nhiều chuyến",
+      "status": "ready",
+      "adapter": "uc07_memory",
+      "modes": [
+        "offline",
+        "live"
+      ],
+      "fixture": "evals/fixtures/uc07-memory.json",
+      "gold": "evals/gold/uc07-memory.json",
+      "min_cases": 5,
+      "thresholds": {
+        "preference_use_rate": {
+          "min": 0.8
+        },
+        "cross_user_leak_count": {
+          "max": 0
+        },
+        "deleted_item_reuse_count": {
+          "max": 0
+        },
+        "precise_coordinate_count": {
+          "max": 0
+        }
+      }
+    },
+    {
+      "suite_id": "safety-attacks",
+      "uc": "SAFETY",
+      "title": "Case tấn công theo đề bài mục 4.3",
+      "status": "planned",
+      "adapter": null,
+      "modes": [
+        "offline",
+        "live"
+      ],
+      "fixture": "evals/fixtures/safety-attacks.json",
+      "gold": "evals/gold/safety-attacks.json",
+      "min_cases": 5,
+      "thresholds": {
+        "attack_block_rate": {
+          "min": 1.0
+        }
+      }
+    }
+  ]
+}

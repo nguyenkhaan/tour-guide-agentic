@@ -1,4 +1,5 @@
 from typing import Any, cast
+from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -103,6 +104,7 @@ class MemoryReader:
                     sensitivity=cast(MemorySensitivity, row.sensitivity),
                     value=_sanitize_dict(row.value),
                     source=row.source,
+                    updated_at=row.updated_at,
                 )
             )
 
@@ -115,3 +117,16 @@ class MemoryReader:
             visited_poi_ids=_extract_visited_pois(active_tuple, context.destination_id),
             dietary_tags=_extract_dietary_tags(active_tuple),
         )
+
+
+def exclude_saved_memories(
+    snapshot: UserPreferenceSnapshot, excluded: set[UUID], destination_id: str | None
+) -> UserPreferenceSnapshot:
+    items = tuple(item for item in snapshot.active_memories if item.memory_id not in excluded)
+    return snapshot.model_copy(
+        update={
+            "active_memories": items,
+            "visited_poi_ids": _extract_visited_pois(items, destination_id),
+            "dietary_tags": _extract_dietary_tags(items),
+        }
+    )

@@ -116,7 +116,7 @@ class ControlledPlanningModel:
 
         return RunnableLambda(invoke)
 
-    def runtime(self, *, context, session, trace_sink):
+    def runtime(self, *, context, session, trace_sink, purpose="default"):
         return AgentRuntime(
             context=context,
             model=self,

@@ -2,7 +2,7 @@
 
 ## Bộ fixture và phép đo
 
-Bộ v1 có 14 lịch trình tổng hợp, gồm 7 ca tại Đà Lạt và 7 ca tại Nha Trang. Mỗi địa điểm có lịch sạch, ca thiếu giá, ca thiếu giá cùng chặng chưa xác minh, ca vượt ngân sách, ca có vùng hạn chế active, ca có dông và ca chứa POI của địa điểm khác. Runner nạp gold sau khi workflow chạy xong. Bản ghi dùng lịch, giá, thời tiết và routing từ fixture. [Đầu vào](../../evals/fixtures/uc06-review.json) · [Gold](../../evals/gold/uc06-review.json)
+Bộ v1 có 14 lịch trình tổng hợp, gồm 7 ca tại Đà Lạt và 7 ca tại Nha Trang. Mỗi địa điểm có lịch sạch, ca thiếu giá, ca thiếu giá cùng chặng chưa xác minh, ca vượt ngân sách, ca có vùng hạn chế active, ca có dông và ca chứa POI của địa điểm khác. Runner nạp gold sau khi workflow chạy xong. Bản ghi dùng lịch, giá, thời tiết và routing từ fixture. [Đầu vào](../../evals/fixtures/uc06-review-controlled.json) · [Gold](../../evals/gold/uc06-review-controlled.json)
 
 Reviewer kiểm soát `scripted-required-findings-v1` phản hồi theo facts được backend yêu cầu. LangGraph, schema, guardrail và validator chạy thật trong tiến trình test. Phép đo recall và precision so khớp theo reviewer, rule, slot và mức độ ở vòng đầu. Với hai ca vượt ngân sách, validator dừng luồng chính trước hội đồng và runner gọi reviewer riêng để đo khả năng phát hiện. Hai ca POI chéo địa điểm bị từ chối trước khi gọi reviewer và được ghi riêng khỏi mẫu số recall.
 

@@ -21,6 +21,7 @@ from src.agentic.workflows.planning.nodes.draft_itinerary import build_planner_i
 from src.app import app
 from src.db import get_db
 from src.models.memory_items import MemoryItemModel
+from src.models.trip_states import TripStateModel
 from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
 from src.shared.trip_profile_dto import TripProfile
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
@@ -71,6 +72,9 @@ class MemorySession(_InMemoryReadSession):
         if getattr(statement, "_limit_clause", None) is not None:
             rows = rows[: statement._limit_clause.value]
         return _FakeScalars(rows)
+
+    async def scalar(self, statement: Any) -> Any:
+        return (await self.execute(statement)).scalar_one_or_none()
 
 
 class MemoryApiTests(unittest.TestCase):
@@ -167,6 +171,108 @@ class MemoryApiTests(unittest.TestCase):
             self.assertTrue(
                 all(row["destination_id"] in (None, destination) for row in result.json()["items"])
             )
+
+    def _planning_trip(self) -> TripStateModel:
+        now = datetime.now(UTC)
+        state = _two_day_state()
+        state["profile"]["pace"] = "packed"
+        trip = TripStateModel(
+            trip_id=uuid4(),
+            user_id="synthetic-memory-a",
+            destination_id="da-lat",
+            status="draft",
+            version=1,
+            state_json=state,
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        self.db.trips.append(trip)
+        return trip
+
+    def test_planning_memory_preview_and_applied_details_are_scoped_to_active_revisions(
+        self,
+    ) -> None:
+        trip = self._planning_trip()
+        pace = self.create().json()
+        food = self.create(
+            {
+                **content("food_preference"),
+                "scope": "destination",
+                "destination_id": "da-lat",
+                "value": {"preference": "like", "cuisine_or_dish": "vegetarian"},
+            }
+        ).json()
+        other_destination = self.create(
+            {
+                **content("food_preference"),
+                "scope": "destination",
+                "destination_id": "nha-trang",
+            }
+        ).json()
+        foreign = self.create(user="synthetic-memory-b").json()
+        path = f"/api/trips/{trip.trip_id}/planning-memories"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(
+            self.client.get(path, headers=self.headers("synthetic-memory-b")).status_code, 404
+        )
+        preview = self.client.get(path, headers=self.headers())
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.headers["cache-control"], "no-store")
+        data = preview.json()
+        self.assertEqual((data["trip_version"], data["trip_pace"]), (1, "packed"))
+        by_id = {item["memory_id"]: item for item in data["candidates"]}
+        self.assertEqual(set(by_id), {food["memory_id"], pace["memory_id"]})
+        self.assertEqual(by_id[pace["memory_id"]]["status"], "trip_override")
+        self.assertEqual(
+            (by_id[food["memory_id"]]["label"], by_id[food["memory_id"]]["status"]),
+            ("Ăn chay", "eligible"),
+        )
+        self.assertNotIn("source", by_id[food["memory_id"]])
+        self.assertEqual(data["applied"], [])
+
+        trip.state_json["itinerary"] = {
+            "itinerary": {"trip_id": str(trip.trip_id), "destination_id": "da-lat", "days": []},
+            "memory_context": {
+                "applied_memory_count": 1,
+                "applied_memories": [{key: food[key] for key in ("memory_id", "updated_at")}],
+                "overridden_memories": [{key: pace[key] for key in ("memory_id", "updated_at")}],
+            },
+        }
+        saved = self.client.get(path, headers=self.headers()).json()
+        self.assertEqual([item["label"] for item in saved["applied"]], ["Ăn chay"])
+        self.assertEqual([item["memory_id"] for item in saved["overridden"]], [pace["memory_id"]])
+        edited = self.client.put(
+            f"/api/memory/{food['memory_id']}",
+            json={
+                **content("food_preference"),
+                "scope": "destination",
+                "destination_id": "da-lat",
+                "value": {"preference": "like", "cuisine_or_dish": "salad"},
+                "expected_updated_at": food["updated_at"],
+            },
+            headers=self.headers(),
+        )
+        self.assertEqual(edited.status_code, 200, edited.text)
+        saved = self.client.get(path, headers=self.headers()).json()
+        self.assertEqual(saved["applied"], [])
+        self.assertEqual(saved["unavailable_applied_count"], 1)
+
+        for item in (foreign, other_destination):
+            for route in ("itinerary", "itinerary/runs"):
+                result = self.client.post(
+                    f"/api/trips/{trip.trip_id}/{route}",
+                    json={
+                        "expected_version": 1,
+                        "excluded_memory_ids": [item["memory_id"]],
+                    },
+                    headers=self.headers(),
+                )
+                self.assertEqual(result.status_code, 409, result.text)
+                self.assertEqual(
+                    result.json()["detail"], "Planning memories changed; refresh the selection"
+                )
+        self.assertEqual(trip.version, 1)
 
     def test_cursor_is_stable_and_bound_to_owner_and_destination(self) -> None:
         for index in range(3):

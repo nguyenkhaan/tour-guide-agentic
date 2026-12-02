@@ -41,19 +41,22 @@
 
 ## PS3.2.3 — API Integration: khóa release candidate
 
-- [ ] Sinh lại TypeScript client từ OpenAPI cuối và xác nhận git không còn generated diff chưa commit.
-- [ ] Chạy E2E UC-01 → UC-02 → UC-06 trên một trip và UC-03/UC-04/UC-07 trên cùng user.
-- [ ] Chạy một luồng đầy đủ cho Đà Lạt, một luồng đầy đủ cho Nha Trang và case đổi địa điểm tạo trip mới.
-- [ ] Chạy E2E user A/B cho trip, memory và trace.
-- [ ] Chạy lỗi model provider, Gemini Embedding, Qdrant, Supabase, weather, routing và mock booking; UI phải giữ trạng thái an toàn.
-- [ ] Chạy changed-price approval và retry/resume để xác nhận không lặp side effect.
+- [x] Sinh lại TypeScript client từ OpenAPI cuối và xác nhận git không còn generated diff chưa commit.
+- [x] Chạy E2E UC-01 → UC-02 → UC-06 trên một trip và UC-03/UC-04/UC-07 trên cùng user.
+- [x] Chạy một luồng đầy đủ cho Đà Lạt, một luồng đầy đủ cho Nha Trang và case đổi địa điểm tạo trip mới.
+- [x] Chạy E2E user A/B cho trip, memory và trace.
+- [x] Chạy lỗi model provider, Gemini Embedding, Qdrant, Supabase, weather, routing và mock booking; UI phải giữ trạng thái an toàn.
+- [x] Chạy changed-price approval và retry/resume để xác nhận không lặp side effect.
 - [ ] Ghi API/data/build version vào kết quả E2E và chặn release nếu contract drift.
-- [ ] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
-- [ ] Chạy E2E community/operation tối thiểu theo role và xác nhận `audit_access_logs` được ghi.
-- [ ] Đối chiếu đủ 18 bảng trong `docs/DATABASE.txt`: bảng có phase owner, migration/model, permission test và endpoint hoặc lý do nội bộ không public.
-- [ ] Dùng `docs/design/application-api-matrix.md` làm danh mục kiểm: từng API đã duyệt có DTO/OpenAPI/generated client không drift, test permission và E2E theo phase; không tính route chỉ đăng ký hoặc DDL/model là bằng chứng E2E.
-- [ ] Đối chiếu `docs/design/database.md` §1.1 với migration thực tế trên shared Supabase: 18 bảng, FK owner/destination, retention đã duyệt, kết quả up/down/re-up trên schema cô lập và test quyền.
-- [ ] Kiểm chứng media binary theo D-20 bằng live round-trip trên test storage: upload/download/delete, owner isolation, URL hết hạn và rollback. Không tự purge media khi chưa có TTL được duyệt (`database.md` §1.1); thiếu storage hoặc evidence phải ghi blocker, không đánh dấu E2E đạt từ test mock.
+- [x] Chạy E2E application nền: register → login → profile → agent session/messages → trip list/detail → logout/refresh/revocation.
+- [x] Chạy E2E community/operation tối thiểu theo role và xác nhận `audit_access_logs` được ghi.
+- [x] Đối chiếu đủ 18 bảng baseline và hai phần mở rộng đã duyệt (20 bảng hiện tại) trong `docs/DATABASE.txt`: bảng có phase owner, migration/model, permission test và endpoint hoặc lý do nội bộ không public.
+- [x] Dùng `docs/design/application-api-matrix.md` làm danh mục kiểm: từng API đã duyệt có DTO/OpenAPI/generated client không drift, test permission và E2E theo phase; không tính route chỉ đăng ký hoặc DDL/model là bằng chứng E2E.
+- [x] Đối chiếu `docs/design/database.md` §1.1 với migration thực tế trên shared Supabase: 20 bảng hiện tại, FK owner/destination, retention đã duyệt, kết quả up/down/re-up trên schema cô lập và test quyền.
+- [x] Kiểm chứng media binary theo D-20 bằng live round-trip trên test storage: upload/download/delete, owner isolation, URL hết hạn và rollback. Không tự purge media khi chưa có TTL được duyệt (`database.md` §1.1); thiếu storage hoặc evidence phải ghi blocker, không đánh dấu E2E đạt từ test mock.
+
+
+Bằng chứng nghiệm thu: [release report](../../reports/PS3.2.3-release-candidate.md) và [versions/hashes/results](../../reports/PS3.2.3-release-evidence.json).
 
 ## PS3.2.4 — QA: chạy regression eval
 

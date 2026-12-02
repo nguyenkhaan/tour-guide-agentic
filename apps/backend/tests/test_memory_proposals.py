@@ -19,6 +19,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
     MemoryProposalStore,
     extract_memory_contents,
+    prepare_memory_input,
 )
 from src.shared.memory_dto import CreateMemoryProposalRequest
 from tests.auth_helpers import bearer_headers, make_access_token, use_synthetic_auth
@@ -101,6 +102,12 @@ class MemoryProposalApiTests(unittest.TestCase):
         self.assertEqual(proposal["source"], "Tôi thích lịch trình nhẹ nhàng")
         self.assertEqual(self.db.saved, [])
         self.assertEqual(self.client.get("/api/memory", headers=self.headers).json()["items"], [])
+        path = f"/api/memory/proposals/{proposal['proposal_id']}"
+        retrieved = self.client.get(path, headers=self.headers)
+        self.assertEqual(retrieved.status_code, 200, retrieved.text)
+        self.assertEqual(retrieved.json(), proposal)
+        self.assertEqual(self.db.saved, [])
+        self.assertEqual(self.client.get(path).status_code, 401)
         confirmed = self.confirm(proposal["proposal_id"])
         self.assertEqual(confirmed.status_code, 201, confirmed.text)
         row = confirmed.json()
@@ -186,6 +193,60 @@ class MemoryProposalApiTests(unittest.TestCase):
             self.assertEqual(self.propose().status_code, 200)
         self.assertEqual(self.propose().status_code, 503)
         self.assertEqual(len(self.store._items), 20)
+        self.assertEqual(self.db.saved, [])
+
+    def test_destination_preference_conflicts_only_with_the_same_destination(self) -> None:
+        global_memory = self.create_memory()
+        proposed = self.propose("Tôi thích lịch trình dày đặc khi đi Đà Lạt")
+        self.assertEqual(proposed.status_code, 200, proposed.text)
+        proposal = proposed.json()["proposals"][0]
+        self.assertEqual(proposal["conflicting_memory_ids"], [])
+        local_memory = self.confirm(proposal["proposal_id"])
+        self.assertEqual(local_memory.status_code, 201, local_memory.text)
+
+        change = self.propose("Tôi thích đi chậm ở Đà Lạt")
+        self.assertEqual(change.status_code, 200, change.text)
+        self.assertEqual(
+            change.json()["proposals"][0]["conflicting_memory_ids"],
+            [local_memory.json()["memory_id"]],
+        )
+        self.assertNotEqual(global_memory["memory_id"], local_memory.json()["memory_id"])
+
+        trip = self.trip()
+        elsewhere = self.propose("Tôi thích đi chậm ở Nha Trang", trip_id=str(trip.trip_id))
+        self.assertEqual(elsewhere.status_code, 200, elsewhere.text)
+        item = elsewhere.json()["proposals"][0]
+        self.assertEqual(item["destination_id"], "nha-trang")
+        self.assertEqual(item["available_actions"], ["save", "discard"])
+        self.assertEqual(item["conflicting_memory_ids"], [])
+
+    def test_unsupported_destination_returns_422_without_creating_a_proposal(self) -> None:
+        trip = self.trip()
+        for statement in (
+            "I prefer slow pace in Hue",
+            "I really prefer slow pace in hue",
+            "I prefer slow pace when visiting Hue",
+            "I prefer slow pace when I visit Hue",
+            "When visiting Hue, I prefer slow pace",
+            "Tôi thích đi chậm ở huế",
+            "Tôi thích đi chậm tại Huế",
+            "Tôi thích đi chậm khi đi du lịch ở Huế",
+            "Tôi thích ăn phở ở Huế",
+            "Tôi thích ăn tại Huế",
+            "Tôi bị dị ứng với đậu phộng khi đi Huế",
+            "Tôi cần lối đi không có bậc thang ở Huế",
+            "Tôi đã ghé da-lat:poi:001 ngày 2026-01-01 ở Huế",
+            "Hãy ghi nhớ tôi thích chụp ảnh ở Huế",
+            "I prefer slow pace in Hue and in Da Lat",
+        ):
+            with self.subTest(statement=statement):
+                response = self.propose(statement, trip_id=str(trip.trip_id))
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(
+                    response.json()["detail"],
+                    "Please specify a supported destination for the preference",
+                )
+        self.assertEqual(self.store._items, {})
         self.assertEqual(self.db.saved, [])
 
     def test_pending_conflict_snapshot_cannot_outlive_its_memory_retention(self) -> None:
@@ -441,6 +502,64 @@ class MemoryProposalExtractionTests(unittest.TestCase):
                 self.assertEqual(len(result), 1)
                 self.assertEqual(result[0].kind, kind)
                 self.assertEqual(result[0].source, statement)
+
+    def test_destination_qualifier_applies_to_each_kind_and_conflicts_stay_in_scope(self):
+        for text in (
+            "Tôi thích lịch trình dày đặc",
+            "Tôi thích ăn phở",
+            "Tôi dị ứng đậu phộng",
+            "Tôi cần lối đi không có bậc thang",
+            "Tôi thích chụp ảnh",
+            "Tôi đã ghé da-lat:poi:001 ngày 2026-01-01",
+        ):
+            with self.subTest(text=text):
+                statement = text + " khi đi Đà Lạt"
+                (item,) = extract_memory_contents(
+                    CreateMemoryProposalRequest(statement=statement), None
+                )
+                self.assertEqual((item.scope, item.destination_id), ("destination", "da-lat"))
+                self.assertTrue(prepare_memory_input(statement).only_preferences)
+        items = extract_memory_contents(
+            CreateMemoryProposalRequest(
+                statement="Tôi thích đi chậm; Tôi thích lịch trình dày đặc khi đi Đà Lạt"
+            ),
+            None,
+        )
+        self.assertEqual([item.scope for item in items], ["global", "destination"])
+        with self.assertRaises(HTTPException):
+            extract_memory_contents(
+                CreateMemoryProposalRequest(
+                    statement="Tôi đã ghé nha-trang:poi:001 ngày 2026-01-01 tại Đà Lạt"
+                ),
+                None,
+            )
+
+    def test_temporal_and_food_phrases_do_not_create_a_destination_scope(self) -> None:
+        for statement, kind in (
+            ("I prefer slow pace", "pace"),
+            ("I prefer slow pace in the morning before breakfast", "pace"),
+            ("Please remember I like taking photos in the morning", "general_note"),
+            ("Tôi thích ăn món Huế", "food_preference"),
+            ("Tôi thích ăn tai heo", "food_preference"),
+            ("Tôi thích đi chậm trong mọi chuyến đi", "pace"),
+        ):
+            with self.subTest(statement=statement):
+                (item,) = extract_memory_contents(
+                    CreateMemoryProposalRequest(statement=statement), None
+                )
+                self.assertEqual(
+                    (item.kind, item.scope, item.destination_id), (kind, "global", None)
+                )
+
+        for statement in (
+            "I prefer slow pace in Da Lat",
+            "Tôi thích đi chậm khi đi du lịch ở Đà Lạt",
+        ):
+            with self.subTest(statement=statement):
+                (item,) = extract_memory_contents(
+                    CreateMemoryProposalRequest(statement=statement), None
+                )
+                self.assertEqual((item.scope, item.destination_id), ("destination", "da-lat"))
 
     def test_like_and_dislike_are_not_conflated_and_opposites_need_clarification(self) -> None:
         result = extract_memory_contents(

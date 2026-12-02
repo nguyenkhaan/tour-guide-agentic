@@ -24,7 +24,11 @@ from src.modules.trip.incident_dto import (
     ReportIncidentRequest,
 )
 from src.modules.trip.trip_dto import ReplanItineraryRequest, TripResponse
-from src.modules.trip.trip_planning_service import TripPlanningService, _PreparedReplanContext
+from src.modules.trip.trip_planning_service import (
+    TripPlanningService,
+    _planning_profile,
+    _PreparedReplanContext,
+)
 from src.modules.trip.trip_service import TripCheckpointStore, TripService
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
@@ -394,6 +398,12 @@ class IncidentService:
         )
         return option.model_dump(mode="json") | {
             "run_id": str(deps.context.run_id),
+            "planning_profile": _planning_profile(
+                replan.profile, planning.memory_context
+            ).model_dump(mode="json"),
+            "memory_context": planning.memory_context.model_dump(mode="json")
+            if planning.memory_context
+            else None,
             "planner_rounds": planning.planner_rounds,
             "weather_status": {
                 day.isoformat(): status for day, status in planning.weather_status.items()
@@ -446,6 +456,8 @@ class IncidentService:
             raise HTTPException(409, "Incident option no longer preserves trip constraints")
         stored = {
             "run_id": option["run_id"],
+            "planning_profile": option.get("planning_profile"),
+            "memory_context": option.get("memory_context"),
             "planner_rounds": option["planner_rounds"],
             "weather_status": option["weather_status"],
             "itinerary": selected.itinerary.model_dump(mode="json"),

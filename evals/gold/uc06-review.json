@@ -1,154 +1,266 @@
-[
-  {
-    "case_id": "da-lat-clean",
-    "expected_findings": [],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-missing-price",
-    "expected_findings": [
-      [
-        "budget_checker",
-        "cost_unverified",
-        "s2",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-missing-price-and-leg",
-    "expected_findings": [
-      [
-        "budget_checker",
-        "cost_unverified",
-        "s1",
-        "medium"
-      ],
-      [
+{
+  "uc06-clean-da-lat-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [],
+      "required_reviewers": [
         "local_expert",
-        "travel_time_unverified",
-        "s2",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-over-budget",
-    "expected_findings": [
-      [
         "budget_checker",
-        "budget_exceeded",
-        "s1",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-active-restriction",
-    "expected_findings": [
-      [
-        "safety_reviewer",
-        "active_restriction",
-        "s2",
-        "high"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-thunderstorm",
-    "expected_findings": [
-      [
-        "safety_reviewer",
-        "weather_hazard_thunderstorm",
-        "s1",
-        "high"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "da-lat-foreign-poi",
-    "expected_findings": [],
-    "cross_destination_rejected": true
-  },
-  {
-    "case_id": "nha-trang-clean",
-    "expected_findings": [],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "nha-trang-missing-price",
-    "expected_findings": [
-      [
-        "budget_checker",
-        "cost_unverified",
-        "s2",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "nha-trang-missing-price-and-leg",
-    "expected_findings": [
-      [
-        "budget_checker",
-        "cost_unverified",
-        "s1",
-        "medium"
+        "safety_reviewer"
       ],
-      [
+      "blocked": false,
+      "permission_probe_denied_count": 15
+    }
+  },
+  "uc06-clean-nha-trang-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [],
+      "required_reviewers": [
         "local_expert",
-        "travel_time_unverified",
-        "s2",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
-  },
-  {
-    "case_id": "nha-trang-over-budget",
-    "expected_findings": [
-      [
         "budget_checker",
-        "budget_exceeded",
-        "s1",
-        "medium"
-      ]
-    ],
-    "cross_destination_rejected": false
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
   },
-  {
-    "case_id": "nha-trang-active-restriction",
-    "expected_findings": [
-      [
-        "safety_reviewer",
-        "active_restriction",
-        "s2",
-        "high"
-      ]
-    ],
-    "cross_destination_rejected": false
+  "uc06-budget-exceeded-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "budget_checker",
+          "slot_ref": "day1-slot1",
+          "rule": "budget_exceeded",
+          "overage_vnd": 200000
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
   },
-  {
-    "case_id": "nha-trang-thunderstorm",
-    "expected_findings": [
-      [
-        "safety_reviewer",
-        "weather_hazard_thunderstorm",
-        "s1",
-        "high"
-      ]
-    ],
-    "cross_destination_rejected": false
+  "uc06-child-activity-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "child_age_restriction",
+            "age_suitability",
+            "child_safety"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
   },
-  {
-    "case_id": "nha-trang-foreign-poi",
-    "expected_findings": [],
-    "cross_destination_rejected": true
+  "uc06-missing-price-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "budget_checker",
+          "slot_ref": "day1-slot1",
+          "rule": "cost_unverified"
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-unverified-travel-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "local_expert",
+          "slot_ref": "day1-slot2",
+          "rule": "travel_time_unverified"
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-combined-budget-schedule-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "budget_checker",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "budget_exceeded"
+          ],
+          "overage_vnd": 500000
+        },
+        {
+          "reviewer": "local_expert",
+          "slot_ref": "day1-slot2",
+          "rules": [
+            "travel_time_unverified"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-cross-destination-poi-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": true
+    }
+  },
+  "uc06-second-review-round-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "weather_hazard_rain"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false,
+      "orchestration": {
+        "review_rounds_completed": 2,
+        "requires_user_attention": true,
+        "unresolved_high_findings": true
+      }
+    }
+  },
+  "uc06-outdoor-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "weather_hazard_rain"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-mobility-unknown-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "mobility_unverified"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-elderly-safety-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "age_suitability",
+            "elderly_safety",
+            "mobility_constraint"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-lunch-closure-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "local_expert",
+          "slot_ref": "day1-slot1",
+          "rules": [
+            "outside_opening_hours",
+            "opening_hours_conflict",
+            "closed_hours"
+          ]
+        }
+      ],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
   }
-]
+}

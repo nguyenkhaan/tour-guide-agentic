@@ -28,7 +28,7 @@ export type RootStackParamList = {
     | {
         mode?: "create" | "replan";
         tripId?: string;
-        replanRequest?: ReplanItineraryRequest;
+        replanRequest?: Omit<ReplanItineraryRequest, "session_constraint_ids">;
       }
     | undefined;
   ItineraryResult:
@@ -44,11 +44,13 @@ export type RootStackParamList = {
     dayNumber?: number;
     initialMode?: "slot" | "note" | "replace_poi" | "reschedule" | "add_slot" | "remove_slot" | "replan";
     openPoiPicker?: boolean;
+    /** Prefilled replan request (quick-optimize chips on the stop editor). */
+    instruction?: string;
   };
   Profile: undefined;
   PrivacyCenter: undefined;
   MemoryList: { proposalIds: string[] } | undefined;
-  TraceSummary: { tripId?: string } | undefined;
+  TraceSummary: { tripId?: string; destinationId?: string; runId?: string } | undefined;
   IncidentReport: { tripId?: string; destinationId?: string } | undefined;
   Booking: { tripId: string };
   AgentSessions: undefined;

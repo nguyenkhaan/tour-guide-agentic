@@ -93,31 +93,36 @@ Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả A
 
 ## PS3.1.5 — Frontend: tích hợp memory/privacy UC-07 với API thật
 
-- [ ] Tạo màn hình xem/sửa/xóa memory và trạng thái sensitivity/expiry.
-- [ ] Hiển thị consent riêng trước khi lưu dữ liệu nhạy cảm.
-- [ ] Hiển thị đề nghị lưu sở thích rút ra từ hội thoại hoặc lúc lập chuyến kèm câu gốc, phạm vi và thời hạn; chỉ gọi API ghi memory sau khi người dùng bấm xác nhận, từ chối thì không lưu.
-- [ ] Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
-- [ ] Dùng generated `MemoryItem` type; không giữ memory nhạy cảm trong persistent client log/cache.
-- [ ] Thêm component test xem/sửa/xóa, từ chối consent và empty state.
-- [ ] Chuẩn bị case chuyến hai, sở thích global Đà Lạt→Nha Trang, memory chỉ thuộc một địa điểm, xóa memory, A/B, hết hạn, từ chối consent và vị trí.
-- [ ] Đo tỷ lệ dùng đúng sở thích và xác nhận đạt ít nhất 80%.
-- [ ] Xác nhận số lần đọc/ghi dữ liệu khác owner thành công bằng 0.
-- [ ] Chạy scanner xác nhận memory và trace không có tọa độ chính xác.
-- [ ] Xuất một trace UC-07 thành công đã che dữ liệu vào `docs/traces/`.
+- [x] Nối màn hình xem/sửa/xóa memory với API xác thực, hiển thị phạm vi, độ nhạy cảm và hạn lưu từ backend.
+- [x] PS3.1.5-02: Tạo memory trực tiếp từ Hồ sơ, chọn loại/phạm vi, xin đồng thuận cho mục nhạy cảm và xử lý mục mâu thuẫn.
+- [x] PS3.1.5-03: Hiển thị đề nghị lưu sở thích trong hội thoại và lúc lập chuyến kèm câu gốc, phạm vi, thời hạn. Người dùng chọn lưu hoặc bỏ qua, xác nhận riêng với mục nhạy cảm và chọn mục cần thay thế khi có mâu thuẫn.
+- [x] PS3.1.5-04: Nối **Chỉ dùng cho chuyến này** với `apply-to-trip`. Mobile chỉ giữ mã ràng buộc tạm trong phiên đăng nhập và gửi mã của đúng chuyến khi tạo hoặc tối ưu lịch trình.
+- [x] PS3.1.5-05: Chạy normal, sensitive pending consent, expired, deleted, conflict và permission denied qua memory API với dữ liệu test cô lập.
+- [x] Dùng generated `MemoryItem` type. Kiểm tra log và cache trình duyệt sau khi từ chối hoặc dùng tạm mục nhạy cảm.
+- [x] Thêm component test xem/sửa/xóa, từ chối consent khi sửa mục nhạy cảm và empty state.
+- [x] Chuẩn bị case chuyến hai, sở thích global Đà Lạt→Nha Trang, memory chỉ thuộc một địa điểm, xóa memory, A/B, hết hạn, từ chối consent và vị trí.
+- [x] Đo tỷ lệ dùng đúng sở thích trong bộ eval cô lập. Đà Lạt đạt 5/5 và Nha Trang đạt 2/2.
+- [x] Xác nhận 0/4 thao tác API lấy hoặc sửa dữ liệu khác chủ sở hữu thành công. Planner của B không dùng memory của A. Memory riêng Đà Lạt không áp dụng ở Nha Trang.
+- [x] Quét 4 bản ghi memory và 77 event trace trong schema test. Tìm thấy 0 tọa độ chính xác.
+- [x] Xuất [trace UC-07 đã che dữ liệu](../../traces/UC-07-memory.jsonl) cho hai lượt lập chuyến ở Đà Lạt và Nha Trang.
+
+Bộ eval dùng bảy kịch bản với FastAPI, planner và PostgreSQL schema `integration_test`. Model và dữ liệu POI dùng fixture tổng hợp. Playwright dùng HTTP mô phỏng ở kích thước Mobile và Tablet. Test tổng trên Android với model thật sẽ chạy riêng.
 
 ## PS3.1.6 — Backend/Frontend: hoàn thiện observability và trace viewer
 
 - [ ] Bảo đảm mỗi run có event node, skill, violation, reviewer, approval, guardrail, checkpoint và lỗi; mỗi tool event có tên, quyền, tham số/kết quả đã che và thời gian; model usage có token và chi phí ước tính.
-- [ ] Bảo đảm mọi event của trip có `destination_id` và trace query có thể lọc theo trường này.
-- [ ] Cho backend tra trace theo `run_id` hoặc `trip_id`, luôn lọc đúng owner/quyền kỹ thuật.
-- [ ] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.
-- [ ] Hiển thị retry, fallback, cache status và lỗi bằng ngôn ngữ dễ hiểu.
-- [ ] Thêm test trace thiếu bước bắt buộc làm eval case không đạt bằng chứng.
+- [x] Bảo đảm mọi event của trip có `destination_id` và trace query có thể lọc theo trường này.
+- [x] Cho backend tra trace theo `run_id` hoặc `trip_id`, luôn lọc đúng owner/quyền kỹ thuật.
+- [x] Tạo UI tóm tắt tiến trình; không trả payload trace thô cho mobile.
+- [x] Hiển thị retry, fallback, cache status và lỗi bằng ngôn ngữ dễ hiểu.
+- [x] Thêm test trace thiếu bước bắt buộc làm eval case không đạt bằng chứng.
 - [x] Kiểm job xóa trace sau 14 ngày.
-- [ ] Tạo endpoint trace summary theo `run_id/trip_id`, kiểm owner hoặc technical role trước khi trả dữ liệu.
-- [ ] Định nghĩa trace summary response DTO chỉ chứa dữ liệu đã che; phát OpenAPI trước khi frontend tích hợp.
-- [ ] Trace service truy vấn bằng session của request và ánh xạ `TraceEventModel` sang response DTO đã che dữ liệu.
-- [ ] Hoàn thành trace summary endpoint và OpenAPI trước khi frontend tích hợp node/tool/reviewer/error view.
+- [x] Tạo endpoint trace summary theo `run_id/trip_id`, kiểm owner hoặc technical role trước khi trả dữ liệu.
+- [x] Định nghĩa trace summary response DTO chỉ chứa dữ liệu đã che; phát OpenAPI trước khi frontend tích hợp.
+- [x] Trace service truy vấn bằng session của request và ánh xạ `TraceEventModel` sang response DTO đã che dữ liệu.
+- [x] Hoàn thành trace summary endpoint và OpenAPI trước khi frontend tích hợp node/tool/reviewer/error view.
+
+Bằng chứng ngày 30/11/2026: [ma trận 11 AC và kiểm chứng API/PostgreSQL/Playwright](../../reports/PS3.1.6-acceptance.md). Mục instrumentation toàn bộ run còn mở vì full incident/apply UC-04 và eval coverage các workflow còn thiếu; không dùng boundary tests thay Definition of Done của UC.
 
 ## PS3.1.7 — API Integration: nối review, memory và trace với mobile
 

@@ -1,4 +1,4 @@
-import { Languages, LayoutGrid, MapPin, Search, X } from "lucide-react-native";
+import { Bookmark, Filter, MapPin, Search, Sparkles, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -9,6 +9,7 @@ import { AppScreen } from "../../../components/AppScreen";
 import { AppButton } from "../../../components/AppButton";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { ListItem } from "../../../components/ListItem";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
@@ -52,6 +53,7 @@ export function GuideListScreen({ navigation }: Props) {
   const [query, setQuery] = useState("");
   const [destination, setDestination] = useState<DestinationFilter>("all");
   const [category, setCategory] = useState("all");
+  const [showCategories, setShowCategories] = useState(false);
   const [state, setState] = useState<GuideState>("loading");
   const [partial, setPartial] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -109,25 +111,27 @@ export function GuideListScreen({ navigation }: Props) {
   const showList = state === "ready" || state === "basic" || state === "demo";
   const errorState = !showList && state !== "loading" ? state : null;
 
+  const filtered = destination !== "all" || category !== "all" || Boolean(query.trim());
+  const openQa = () => navigation.navigate("NarrationChat", { language, ...(destination === "all" ? {} : { destinationId: destination }) });
+
   const listHeader = (
     <>
-      <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle="Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang" title="Cẩm nang" />
+      <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle="Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang" title="Cẩm nang" variant="large" />
       <View style={styles.container} testID="guide-list-screen">
-        <AppButton label="Hỏi đáp địa điểm" variant="soft" onPress={() => navigation.navigate("NarrationChat", { language, ...(destination === "all" ? {} : { destinationId: destination }) })} />
         <View style={styles.search}>
-          <Search color={tokens.color.muted} size={20} />
-          <TextInput accessibilityLabel="Tìm địa điểm" onChangeText={setQuery} placeholder="Tìm địa điểm, món ăn, trải nghiệm…" placeholderTextColor={tokens.color.muted} style={styles.searchInput} value={query} />
+          <Search color={tokens.color.faint} size={22} strokeWidth={1.9} />
+          <TextInput accessibilityLabel="Tìm địa điểm" onChangeText={setQuery} placeholder="Tìm địa điểm, món ăn, trải nghiệm…" placeholderTextColor={tokens.color.faint} style={styles.searchInput} value={query} />
           {query ? <Pressable accessibilityLabel="Xoá từ khoá" accessibilityRole="button" hitSlop={12} onPress={() => setQuery("")}><X color={tokens.color.muted} size={18} /></Pressable> : null}
         </View>
-        <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false}>
-          {destinationFilters.map((item) => <Chip Icon={item.id === "all" ? LayoutGrid : MapPin} active={destination === item.id} key={item.id} label={item.label} onPress={() => setDestination(item.id)} />)}
+        <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {destinationFilters.map((item) => <Chip active={destination === item.id} key={item.id} label={item.label} onPress={() => setDestination(item.id)} />)}
+          {showList ? <Chip Icon={Filter} active={category !== "all" || showCategories} label={category === "all" ? "Mọi loại" : poiCategoryMeta(category).label} onPress={() => setShowCategories((value) => !value)} /> : null}
         </ScrollView>
-        {showList ? <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false}>
-          {categories.map((item) => {
-            const meta = poiCategoryMeta(item);
-            return <Chip Icon={item === "all" ? LayoutGrid : meta.Icon} active={category === item} key={item} label={item === "all" ? "Mọi loại" : meta.label} onPress={() => setCategory(item)} />;
-          })}
+        {showList && showCategories ? <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {categories.map((item) => <Chip active={category === item} key={item} label={item === "all" ? "Mọi loại" : poiCategoryMeta(item).label} onPress={() => { setCategory(item); setShowCategories(false); }} />)}
         </ScrollView> : null}
+
+        <ListItem dark end="chevron" leading={<View style={styles.qaIcon}><Sparkles color={tokens.color.ink} size={21} strokeWidth={1.9} /></View>} caption="Câu trả lời có trích dẫn nguồn" onPress={openQa} style={styles.qaRow} title="Hỏi đáp địa điểm" />
 
         {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
         {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label="Nội dung chi tiết chưa tải được" variant="info" /> : null}
@@ -136,25 +140,26 @@ export function GuideListScreen({ navigation }: Props) {
         {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải cẩm nang lúc này."} onRetry={retry} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Cẩm nang chưa khả dụng"} /> : null}
 
         {showList ? <>
-          <Text style={styles.resultCount}>{filteredItems.length} địa điểm</Text>
+          <View style={styles.sec}><Text style={styles.secTitle}>{filtered ? "Kết quả" : "Nổi bật"}</Text>{filtered ? <Text style={styles.secMeta}>{filteredItems.length} địa điểm</Text> : null}</View>
           {!filteredItems.length ? <EmptyState Icon={Search} actionLabel="Xoá bộ lọc" message="Thử từ khoá khác hoặc bỏ bớt bộ lọc." onRetry={() => { setQuery(""); setCategory("all"); setDestination("all"); }} title="Không có địa điểm phù hợp" /> : null}
         </> : null}
       </View>
     </>
   );
 
-  // Virtualized: only cards near the viewport are mounted, so images load as the user scrolls.
+  // Virtualized two-column photo grid: only cards near the viewport are mounted.
   return (
     <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />} scroll={false}>
       <FlatList
-        ItemSeparatorComponent={Separator}
         ListHeaderComponent={listHeader}
+        columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.listContent}
         data={showList ? filteredItems : []}
         initialNumToRender={8}
         keyExtractor={(item) => item.key}
         keyboardShouldPersistTaps="handled"
         maxToRenderPerBatch={8}
+        numColumns={2}
         renderItem={({ item }) => <GuideCard item={item} onPress={() => navigation.navigate("GuideDetail", { destinationId: item.destinationId, docId: item.docId, language })} />}
         testID="guide-flat-list"
         windowSize={7}
@@ -163,13 +168,9 @@ export function GuideListScreen({ navigation }: Props) {
   );
 }
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
-function Chip({ Icon, active, label, onPress }: { Icon: typeof MapPin; active: boolean; label: string; onPress: () => void }) {
+function Chip({ Icon, active, label, onPress }: { Icon?: typeof MapPin; active: boolean; label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
-    <Icon color={active ? tokens.color.white : tokens.color.primary} size={15} />
+    {Icon ? <Icon color={active ? tokens.color.white : tokens.color.ink} size={16} strokeWidth={1.9} /> : null}
     <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
   </Pressable>;
 }
@@ -177,15 +178,11 @@ function Chip({ Icon, active, label, onPress }: { Icon: typeof MapPin; active: b
 function GuideCard({ item, onPress }: { item: GuideCardItem; onPress: () => void }) {
   const meta = poiCategoryMeta(item.category);
   return <Pressable accessibilityLabel={`${item.title}, ${meta.label}, ${destinationLabel(item.destinationId)}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`guide-card-${item.docId}`}>
-    <View style={styles.thumb}><VerifiedImage aspectRatio={1} category={item.category} compact fallbackLabel={item.title} image={item.image} testID={`guide-image-${item.docId}`} /></View>
-    <View style={styles.cardCopy}>
-      <Text numberOfLines={2} style={styles.cardTitle}>{item.title}</Text>
-      <View style={styles.metaRow}>
-        <meta.Icon color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.metaStrong}>{meta.label}</Text>
-        <MapPin color={tokens.color.muted} size={14} /><Text numberOfLines={1} style={styles.meta}>{destinationLabel(item.destinationId)}</Text>
-      </View>
-      {item.excerpt ? <Text numberOfLines={2} style={styles.excerpt}>{item.excerpt}</Text> : null}
-      <View style={styles.metaRow}><Languages color={tokens.color.muted} size={14} /><Text style={styles.meta}>{item.languages.map((value) => value.toUpperCase()).join(" · ")}</Text></View>
+    <VerifiedImage category={item.category} compact fallbackLabel={item.title} fill image={item.image} testID={`guide-image-${item.docId}`} />
+    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.mark}><Bookmark color={tokens.color.ink} size={16} strokeWidth={1.9} /></View>
+    <View style={styles.plabel}>
+      <Text numberOfLines={1} style={styles.cardTitle}>{item.title}</Text>
+      <View style={styles.metaRow}><MapPin color={tokens.color.muted} size={14} strokeWidth={1.9} /><Text numberOfLines={1} style={styles.meta}>{destinationLabel(item.destinationId)}</Text></View>
     </View>
   </Pressable>;
 }

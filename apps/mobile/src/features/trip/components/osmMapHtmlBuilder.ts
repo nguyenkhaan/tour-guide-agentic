@@ -266,10 +266,10 @@ export function buildOsmMapHtml(
     .pin-teardrop {
       width: 30px;
       height: 30px;
-      border-radius: 50% 50% 50% 0;
-      background: #2563EB;
-      border: 2.5px solid #FFFFFF;
-      transform: rotate(-45deg);
+      border-radius: 8px;
+      background: #FFFFFF;
+      border: 1.5px solid #16201B;
+      transform: none;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -279,18 +279,21 @@ export function buildOsmMapHtml(
       flex-shrink: 0;
     }
     .pin-teardrop.is-error {
-      background: #DC2626;
+      border-color: #D64545;
     }
     .pin-teardrop.is-selected {
-      background: #B22459;
-      transform: rotate(-45deg) scale(1.14);
-      box-shadow: 0 0 0 4px rgba(178, 36, 89, 0.28), 0 5px 14px rgba(17, 21, 39, 0.4);
+      background: #2F6B45;
+      border-color: #2F6B45;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 4px rgba(47, 107, 69, 0.22), 0 5px 14px rgba(22, 32, 27, 0.25);
     }
+    .pin-teardrop.is-selected .pin-num { color: #FFFFFF; }
     .pin-num {
-      transform: rotate(45deg);
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 800;
+      transform: none;
+      color: #16201B;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 600;
       line-height: 1;
     }
     .pin-label {
@@ -617,9 +620,10 @@ export function buildOsmMapHtml(
           }).addTo(routeLayerGroup);
 
           var innerLine = L.polyline(points, {
-            color: isHighlighted ? "#1D4ED8" : "#2563EB",
-            weight: isHighlighted ? 5.5 : 4.5,
+            color: "#C45A32",
+            weight: isHighlighted ? 4 : 3,
             opacity: 0.96,
+            dashArray: "6 6",
             lineCap: "round",
             lineJoin: "round"
           });
@@ -646,7 +650,7 @@ export function buildOsmMapHtml(
               html:
                 '<div class="seg-chevron" style="transform: rotate(' + Math.round(angleDeg) + 'deg);">' +
                   '<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">' +
-                    '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/>' +
+                    '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#C45A32" stroke-width="1"/>' +
                   '</svg>' +
                 '</div>'
             });

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour Guide · Mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F2EC;--card:#FFFFFF;--sunk:#ECE9E1;--line:#E3E0D7;
+  --ink:#16201B;--ink2:#2C3631;--muted:#6B716C;--faint:#9CA19B;
+  --green:#2F6B45;--green-soft:#E2ECE4;--green-dark:#21503A;
+  --lime:#C8DC3C;--lime-soft:#F1F5D2;--lime-ink:#4F5A0B;
+  --clay:#C45A32;--clay-soft:#F7E6DD;
+  --red:#D64545;--red-soft:#FBE7E7;--sky:#3B7FC4;--sky-soft:#E3EEF8;
+  --shadow:0 1px 2px rgba(22,32,27,.04),0 6px 16px rgba(22,32,27,.06);
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;background:#E4E1D8;color:var(--ink)}
+header.page{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:14px 24px}
+header.page h1{font-size:20px;font-weight:800}
+header.page p{font-size:13px;color:var(--muted);margin-top:2px}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.jump a{font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);padding:6px 12px;border-radius:999px;text-decoration:none}
+main{padding:8px 24px 80px}
+section h2{font-size:20px;font-weight:800;margin:36px 0 4px;scroll-margin-top:120px}
+section .desc{font-size:13.5px;color:var(--muted);margin-bottom:18px}
+.grid{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.shot .cap{font-size:13.5px;font-weight:700;margin-top:10px;max-width:360px}
+.shot .cap span{display:inline-block;min-width:28px;height:22px;line-height:22px;text-align:center;border-radius:6px;background:var(--ink);color:var(--lime);font:600 11.5px var(--mono);margin-right:6px}
+.shot .cap small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.4}
+
+/* brand board */
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:8px}
+.bcard{background:#fff;border-radius:24px;padding:22px;box-shadow:var(--shadow)}
+.bcard h3{font-size:12px;font-family:var(--mono);letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-bottom:14px}
+.sw{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.sw i{width:44px;height:44px;border-radius:14px;flex:none;border:1px solid rgba(0,0,0,.06)}
+.sw b{font-size:14px;display:block}.sw small{font:500 12px var(--mono);color:var(--muted)}
+.refs{display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.5}
+.refs div{display:flex;gap:10px}.refs em{font-style:normal;font:600 11px var(--mono);background:var(--sunk);border-radius:6px;padding:2px 6px;height:20px;flex:none}
+
+/* phone */
+.phone{width:360px;height:760px;background:var(--bg);border-radius:44px;border:8px solid #111;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.status{height:32px;display:flex;justify-content:space-between;padding:9px 26px 0;font-size:12px;font-weight:600;flex:none;position:relative;z-index:6}
+.status.l{color:#fff}
+.status.over{position:absolute;left:0;right:0;top:0}
+.scroll{flex:1;overflow-y:auto;padding:10px 20px 28px;scrollbar-width:none;position:relative}
+.scroll::-webkit-scrollbar{display:none}
+.scroll.withnav{padding-bottom:124px}
+.scroll.flush{padding-top:0}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.sm{width:16px;height:16px}.ico.lg{width:28px;height:28px}
+
+/* type */
+.h-xl{font-size:30px;font-weight:500;line-height:1.18;letter-spacing:-.6px}
+.h-xl b{font-weight:800}
+.h-lg{font-size:24px;font-weight:800;line-height:1.2;letter-spacing:-.4px}
+.h-md{font-size:18px;font-weight:700;letter-spacing:-.2px}
+.t-muted{color:var(--muted);font-size:14px;line-height:1.55}
+.t-sm{font-size:12.5px;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.label{font-size:13px;font-weight:600;margin:16px 0 8px;display:block}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 14px}
+.sec b{font-size:19px;font-weight:700;letter-spacing:-.3px}.sec a{font-size:13px;color:var(--muted);font-weight:600}
+
+/* atoms */
+.btn{height:54px;border:0;border-radius:999px;font:600 15px "Be Vietnam Pro";padding:0 24px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.btn.p{background:var(--ink);color:#fff}.btn.lime{background:var(--lime);color:var(--ink)}
+.btn.o{background:#fff;color:var(--ink);border:1.5px solid var(--line)}.btn.d{background:var(--red-soft);color:var(--red)}
+.btn.g{background:var(--green);color:#fff}.btn.ghost{background:var(--sunk);color:var(--ink)}
+.btn.sm{height:42px;font-size:13.5px;width:auto;padding:0 18px}
+.btn.dis{background:#CFCCC3;color:#fff}
+.input{height:54px;border:1.5px solid transparent;border-radius:18px;padding:0 18px;font-size:15px;color:var(--faint);display:flex;align-items:center;gap:10px;background:#fff}
+.input.f{border-color:var(--ink);color:var(--ink)}
+.input.v{color:var(--ink)}
+.area{min-height:96px;align-items:flex-start;padding-top:16px}
+.err-t{font-size:12.5px;color:var(--red);margin-top:6px;font-weight:500}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:40px;padding:0 16px;border-radius:999px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.hchips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.hchips .chip{flex:none}
+.badge{font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.b-g{background:var(--green-soft);color:var(--green-dark)}.b-l{background:var(--lime-soft);color:var(--lime-ink)}
+.b-c{background:var(--clay-soft);color:var(--clay)}.b-r{background:var(--red-soft);color:var(--red)}
+.b-n{background:var(--sunk);color:var(--muted)}.b-s{background:var(--sky-soft);color:var(--sky)}
+.b-w{background:#fff;color:var(--ink)}.b-ink{background:var(--ink);color:#fff}
+.card{background:#fff;border-radius:24px;box-shadow:var(--shadow);padding:18px}
+.ib{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
+.ib.sm{width:38px;height:38px;border-radius:12px}
+.ib.g{background:var(--green-soft);color:var(--green)}.ib.l{background:var(--lime-soft);color:var(--lime-ink)}
+.ib.c{background:var(--clay-soft);color:var(--clay)}.ib.n{background:var(--sunk);color:var(--ink)}.ib.r{background:var(--red-soft);color:var(--red)}
+.ib.s{background:var(--sky-soft);color:var(--sky)}.ib.ink{background:var(--ink);color:var(--lime)}
+.row{display:flex;align-items:center;gap:14px}
+.list{display:flex;flex-direction:column;gap:12px}
+.li{background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:14px 16px;display:flex;align-items:center;gap:14px}
+.li b{font-size:15px;display:block}.li small{font-size:12.5px;color:var(--muted);display:block;margin-top:2px;line-height:1.4}
+.li .end{margin-left:auto;color:var(--faint)}
+.divider{height:1px;background:var(--line);margin:16px 0}
+.toggle{width:48px;height:28px;border-radius:999px;background:var(--green);position:relative;flex:none;margin-left:auto}
+.toggle::after{content:"";position:absolute;right:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+.alert{border-radius:20px;padding:14px 16px;display:flex;gap:12px;font-size:13px;line-height:1.45}
+.alert b{display:block;font-size:14px;margin-bottom:2px}
+.alert.l{background:var(--lime-soft);color:var(--lime-ink)}.alert.r{background:var(--red-soft);color:#A83030}
+.alert.c{background:var(--clay-soft);color:#97411F}.alert.g{background:var(--green-soft);color:var(--green-dark)}.alert.s{background:var(--sky-soft);color:#28609A}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);border-radius:99px}
+.round{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.round.p{background:var(--ink);color:#fff}.round.w{background:#fff;color:var(--ink);box-shadow:var(--shadow)}.round.lime{background:var(--lime);color:var(--ink)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border-bottom:0}.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right}
+.seg{display:flex;background:var(--sunk);border-radius:999px;padding:4px}
+.seg div{flex:1;text-align:center;padding:10px 0;font-size:13.5px;font-weight:600;color:var(--muted);border-radius:999px}
+.seg div.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.opt{height:56px;border-radius:999px;background:#fff;border:1.5px solid transparent;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:14.5px;font-weight:500}
+.opt .rd{width:22px;height:22px;border-radius:50%;border:1.8px solid var(--faint);flex:none;display:flex;align-items:center;justify-content:center}
+.opt.on{border-color:var(--ink)} .opt.on .rd{background:var(--ink);border-color:var(--ink);color:var(--lime)}
+.otp{display:flex;gap:8px}.otp div{flex:1;height:58px;border-radius:18px;background:#fff;display:flex;align-items:center;justify-content:center;font:600 22px var(--mono)}
+.otp div.f{outline:1.5px solid var(--ink)}
+.skel{background:#E5E2D9;border-radius:14px;position:relative;overflow:hidden}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sh 1.4s infinite}
+@keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+/* photo */
+.ph{background:#9BAF9F center/cover no-repeat;position:relative;overflow:hidden}
+.tag{position:absolute;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600}
+.plabel{position:absolute;left:12px;right:12px;bottom:12px;background:#fff;border-radius:18px;padding:12px 14px}
+.plabel b{font-size:16px;display:block;letter-spacing:-.2px}
+.plabel small{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:2px}
+.circbtn{position:absolute;width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;margin:2px 0 18px}
+.iconbtn{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink)}
+.top .tt{flex:1;min-width:0}.top .tt b{font-size:18px;font-weight:700;display:block;letter-spacing:-.2px}
+.top .tt small{font:600 10.5px var(--mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.steps{display:flex;align-items:center;gap:12px;margin:0 0 22px}
+.steps .prog{flex:1}
+
+/* nav */
+.navB{position:absolute;left:14px;right:14px;bottom:14px;height:96px;z-index:5}
+.navB svg.bg{position:absolute;left:0;bottom:0;width:100%;height:70px;filter:drop-shadow(0 8px 18px rgba(22,32,27,.14))}
+.navB .items{position:absolute;left:0;right:0;bottom:0;height:70px;display:flex;align-items:center;padding:0 4px 6px}
+.navB .it{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--faint)}
+.navB .it.on{color:var(--ink)}
+.navB .it .bar{width:16px;height:3px;border-radius:2px;background:transparent}
+.navB .it.on .bar{background:var(--green)}
+.navB .center{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--lime);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 16px rgba(22,32,27,.28)}
+.navB .center.on{background:var(--green);color:#fff;transform:translateX(-50%) scale(1.06)}
+.navB .center .ico{width:26px;height:26px}
+
+/* timeline */
+.tl{position:relative;padding-left:26px}
+.tl::before{content:"";position:absolute;left:6px;top:10px;bottom:10px;border-left:1.5px dashed #C9C5BA}
+.tlh{display:flex;align-items:center;gap:10px;margin:0 0 10px -26px}
+.tlh .dt{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);background:var(--bg);flex:none}
+.tlh .dt.on{background:var(--green);border-color:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+.tlh .mono{color:var(--ink)}.tlh .ln{flex:1;height:1px;background:var(--line)}
+.stop{background:#fff;border-radius:22px;box-shadow:var(--shadow);display:flex;overflow:hidden;border-left:4px solid var(--green)}
+.stop .in{padding:14px 14px 14px 16px;flex:1;min-width:0}
+.stop b{font-size:16px;display:block;letter-spacing:-.2px}
+.stop p{font-size:12.5px;color:var(--muted);line-height:1.45;margin:4px 0 10px}
+.stop .ph{width:96px;flex:none}
+.transit{display:flex;align-items:center;gap:8px;margin:12px 0 22px;font:600 10.5px var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+
+/* chat */
+.msgs{display:flex;flex-direction:column;gap:12px}
+.bub{max-width:84%;padding:12px 15px;border-radius:22px;font-size:14px;line-height:1.55}
+.bub.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:8px}
+.bub.ai{align-self:flex-start;background:#fff;box-shadow:var(--shadow);border-bottom-left-radius:8px}
+.cite{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:6px;background:var(--green-soft);color:var(--green-dark);font:600 10px var(--mono);vertical-align:1px}
+.composer{position:absolute;left:12px;right:12px;bottom:14px;background:#fff;border-radius:999px;box-shadow:0 8px 18px rgba(22,32,27,.12);padding:6px;display:flex;gap:6px;align-items:center;z-index:4}
+.composer .input{flex:1;height:44px;background:transparent;padding:0 8px}
+.composer .round{width:44px;height:44px}
+.sheet-bg{position:absolute;inset:0;background:rgba(22,32,27,.45);z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:32px 32px 0 0;padding:12px 20px 28px;z-index:9}
+.grab{width:44px;height:5px;border-radius:99px;background:#D3CFC5;margin:0 auto 16px}
+.dialog{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);background:var(--bg);border-radius:28px;padding:22px;z-index:9}
+.stat{background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:14px}
+.stat .ib{width:36px;height:36px;border-radius:50%}
+.stat b{font-size:19px;display:block;margin-top:10px;letter-spacing:-.3px}
+.map{border-radius:0;background:#F1EEE4;position:relative;overflow:hidden}
+.sqpin{position:absolute;width:30px;height:30px;border-radius:8px;background:#fff;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font:600 13px var(--mono)}
+.sqpin.on{background:var(--green);border-color:var(--green);color:#fff}
+.wave{display:flex;align-items:center;gap:3px}
+.wave i{width:3px;border-radius:2px;background:var(--lime)}
+
+body.single{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:48px;padding:40px 24px;flex-wrap:wrap}
+.meta{max-width:320px}.meta .mono{display:block;margin-bottom:8px}.meta h1{font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+.meta p{color:var(--muted);font-size:14.5px;line-height:1.6;margin-top:10px}
+.pager{display:flex;gap:8px;margin-top:24px;flex-wrap:wrap}.pager a{font-size:13px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);padding:8px 14px;border-radius:999px;text-decoration:none}
+.pager a.home{background:var(--ink);color:#fff;border-color:var(--ink)}
+</style>
+</head>
+<body class="">
+<header class="page"><h1>Tour Guide · Mockup màn hình</h1><p>Mỗi màn hình là một file HTML độc lập. Ảnh minh họa lấy từ Wikimedia Commons theo POI trong data/destinations.</p></header><main><section><h2>0 · Bộ nhận diện</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="00-bo-nhan-dien.html"><div class="ib sm ink" style="font:600 12px var(--mono)">00</div><div><b>Bộ nhận diện tổng hợp</b><small>Màu, chữ, hình khối, nguồn tham khảo</small></div><span class="end">→</span></a></div></section><section><h2>1 · Tài khoản</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="01-dang-nhap.html"><div class="ib sm ink" style="font:600 12px var(--mono)">01</div><div><b>Đăng nhập</b><small>Ảnh tràn viền. Khung bao form trong suốt mờ (kính mờ) để thấy ảnh xuyên qua; ô nhập trắng đặc, không mờ.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="02-dang-ky.html"><div class="ib sm ink" style="font:600 12px var(--mono)">02</div><div><b>Đăng ký</b><small>Ảnh Hồ Tuyền Lâm tràn viền, khung kính mờ; lỗi hiện viền đỏ + chữ dưới ô.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="03-quen-mat-khau.html"><div class="ib sm ink" style="font:600 12px var(--mono)">03</div><div><b>Quên mật khẩu</b><small>Ảnh Hồ Xuân Hương tràn viền, khung kính mờ, một việc duy nhất.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="04-xac-minh-mat-khau-moi.html"><div class="ib sm ink" style="font:600 12px var(--mono)">04</div><div><b>Xác minh &amp; mật khẩu mới</b><small>Ô mã số mono, thanh tiến trình “2 / 3”.</small></div><span class="end">→</span></a></div></section><section><h2>2 · Khám phá</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="05-trang-chu.html"><div class="ib sm ink" style="font:600 12px var(--mono)">05</div><div><b>Trang chủ</b><small>Lời chào + chip thời tiết, ô hỏi AI màu mực, thẻ chuyến đi có dải điểm dừng, poster ảnh thật.</small></div><span class="end">→</span></a></div></section><section><h2>3 · Tạo chuyến đi</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="06-chon-diem-den.html"><div class="ib sm ink" style="font:600 12px var(--mono)">06</div><div><b>Chọn điểm đến</b><small>Ảnh tròn lớn, viền mực + tích chanh khi chọn.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="07-buoc-1-thong-tin.html"><div class="ib sm ink" style="font:600 12px var(--mono)">07</div><div><b>Bước 1 · Thông tin</b><small>Card ngày dạng mono, bộ đếm +/−, nút chia đoạn.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="08-buoc-2-so-thich.html"><div class="ib sm ink" style="font:600 12px var(--mono)">08</div><div><b>Bước 2 · Sở thích</b><small>Lựa chọn dạng viên thuốc có dấu tích.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="09-buoc-3-ai-hoi-them.html"><div class="ib sm ink" style="font:600 12px var(--mono)">09</div><div><b>Bước 3 · AI hỏi thêm</b><small>Câu hỏi to, gợi ý địa điểm bằng ảnh thật.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="10-buoc-4-xem-lai.html"><div class="ib sm ink" style="font:600 12px var(--mono)">10</div><div><b>Bước 4 · Xem lại</b><small>Ảnh + lưới thống kê (ảnh #6), nút “Tạo lịch trình” màu chanh.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="11-dang-lap-ke-hoach.html"><div class="ib sm ink" style="font:600 12px var(--mono)">11</div><div><b>Đang lập kế hoạch</b><small>Huy hiệu “AI đang hoạt động”, vòng tròn phẳng, checklist có “Đang chạy”.</small></div><span class="end">→</span></a></div></section><section><h2>4 · Lịch trình &amp; chuyến đi</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="12-ket-qua-lich-trinh.html"><div class="ib sm ink" style="font:600 12px var(--mono)">12</div><div><b>Kết quả lịch trình</b><small>Tab ngày mono, giờ mono trên timeline, card viền trái + ảnh nhỏ.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="13-luu-lich-trinh-3-nguoi-kiem-tra.html"><div class="ib sm ink" style="font:600 12px var(--mono)">13</div><div><b>Lưu lịch trình · 3 người kiểm tra</b><small>Lưới thống kê, lưu ý viền màu theo mức độ.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="14-ban-do-lich-trinh.html"><div class="ib sm ink" style="font:600 12px var(--mono)">14</div><div><b>Bản đồ lịch trình</b><small>Bản đồ nét mảnh, ghim vuông đánh số, tuyến đất nung, sheet “Điểm dừng hôm nay”.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="15-chinh-sua-diem-dung.html"><div class="ib sm ink" style="font:600 12px var(--mono)">15</div><div><b>Chỉnh sửa điểm dừng</b><small>Nhãn mono 01/02/03, giờ dạng số lớn.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="16-danh-sach-ke-hoach.html"><div class="ib sm ink" style="font:600 12px var(--mono)">16</div><div><b>Danh sách kế hoạch</b><small>Card ảnh + dải điểm dừng như ảnh #2.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="17-chi-tiet-dia-diem.html"><div class="ib sm ink" style="font:600 12px var(--mono)">17</div><div><b>Chi tiết địa điểm (sheet)</b><small>Ảnh toàn màn, sheet ngà trượt lên, CTA chanh.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="18-dat-cho-gia-lap.html"><div class="ib sm ink" style="font:600 12px var(--mono)">18</div><div><b>Đặt chỗ giả lập</b><small>Giá mono lớn, đếm ngược giữ chỗ, cảnh báo giả lập.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="19-bao-su-co.html"><div class="ib sm ink" style="font:600 12px var(--mono)">19</div><div><b>Báo sự cố</b><small>Ô chọn đổi sang mực khi chọn.</small></div><span class="end">→</span></a></div></section><section><h2>5 · Hội thoại</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="20-danh-sach-hoi-thoai.html"><div class="ib sm ink" style="font:600 12px var(--mono)">20</div><div><b>Danh sách hội thoại</b><small>Tiêu đề lớn, nhãn điểm đến mono màu xanh.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="21-chi-tiet.html"><div class="ib sm ink" style="font:600 12px var(--mono)">21</div><div><b>Chi tiết (lưu trữ)</b><small>Trích dẫn số mono.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="22-tro-ly-chuyen-di.html"><div class="ib sm ink" style="font:600 12px var(--mono)">22</div><div><b>Trợ lý chuyến đi</b><small>Lời chào kiểu ảnh #7, chip gợi ý, bước AI.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="23-tro-ly-hanh-trinh.html"><div class="ib sm ink" style="font:600 12px var(--mono)">23</div><div><b>Trợ lý hành trình</b><small>Card “Tiếp theo” màu mực, khoảng cách mono.</small></div><span class="end">→</span></a></div></section><section><h2>6 · Cẩm nang</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="24-cam-nang.html"><div class="ib sm ink" style="font:600 12px var(--mono)">24</div><div><b>Cẩm nang</b><small>Lưới ảnh, ô hỏi đáp màu mực.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="25-chi-tiet-dia-diem.html"><div class="ib sm ink" style="font:600 12px var(--mono)">25</div><div><b>Chi tiết địa điểm</b><small>Ảnh lớn, sheet ngà, nút phát chanh nổi (ảnh #4).</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="26-hoi-dap-dia-diem.html"><div class="ib sm ink" style="font:600 12px var(--mono)">26</div><div><b>Hỏi đáp địa điểm</b><small>Chọn địa điểm có ảnh nhỏ.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="27-thuyet-minh.html"><div class="ib sm ink" style="font:600 12px var(--mono)">27</div><div><b>Thuyết minh</b><small>Chữ đọc lớn 17px, trình phát mực + sóng chanh.</small></div><span class="end">→</span></a></div></section><section><h2>7 · Hồ sơ</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="28-ho-so.html"><div class="ib sm ink" style="font:600 12px var(--mono)">28</div><div><b>Hồ sơ</b><small>Card mực có số liệu mono màu chanh.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="29-so-thich-da-ghi-nho.html"><div class="ib sm ink" style="font:600 12px var(--mono)">29</div><div><b>Sở thích đã ghi nhớ</b><small>Nhạy cảm có viền đỏ.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="30-de-xuat-luu-so-thich.html"><div class="ib sm ink" style="font:600 12px var(--mono)">30</div><div><b>Đề xuất lưu sở thích</b><small>Hộp thoại nền ngà.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="31-quyen-rieng-tu.html"><div class="ib sm ink" style="font:600 12px var(--mono)">31</div><div><b>Quyền riêng tư</b><small>Nhãn mono chia nhóm.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="32-minh-bach-he-thong.html"><div class="ib sm ink" style="font:600 12px var(--mono)">32</div><div><b>Minh bạch hệ thống</b><small>Timeline mono như lịch trình.</small></div><span class="end">→</span></a></div></section><section><h2>8 · Trạng thái chung</h2><div class="list" style="max-width:720px"><a class="li" style="text-decoration:none;color:inherit" href="33-dang-tai.html"><div class="ib sm ink" style="font:600 12px var(--mono)">33</div><div><b>Đang tải</b><small>Khung xương theo đúng bố cục trang.</small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="34-trong.html"><div class="ib sm ink" style="font:600 12px var(--mono)">34</div><div><b>Trống</b><small></small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="35-loi-het-phien-xung-dot.html"><div class="ib sm ink" style="font:600 12px var(--mono)">35</div><div><b>Lỗi / hết phiên / xung đột</b><small></small></div><span class="end">→</span></a><a class="li" style="text-decoration:none;color:inherit" href="36-trang-thai-dich-vu.html"><div class="ib sm ink" style="font:600 12px var(--mono)">36</div><div><b>Trạng thái dịch vụ</b><small></small></div><span class="end">→</span></a></div></section></main>
+</body>
+</html>

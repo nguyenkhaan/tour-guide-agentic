@@ -25,6 +25,21 @@ describe("TourGuideApi auth requests", () => {
       await expect((request as Request).json()).resolves.toEqual({ expected_version: 2, session_constraint_ids: ids });
     }
   });
+
+  it("loads scoped planning memories and sends exclusions for both planner entry points", async () => {
+    const payload = { trip_id: "synthetic-trip", trip_version: 5, candidates: [], applied: [], overridden: [] };
+    const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const excluded = ["00000000-0000-4000-8000-000000000003"];
+    await expect(api.getTripPlanningMemories!("synthetic-trip")).resolves.toEqual(payload);
+    await api.createItinerary("synthetic-trip", 5, undefined, undefined, excluded);
+    await api.startItineraryRun("synthetic-trip", 5, undefined, excluded);
+    const [read, sync, background] = fetchSpy.mock.calls.map(([request]) => request as Request);
+    expect(new URL(read.url).pathname).toBe("/api/trips/synthetic-trip/planning-memories");
+    for (const request of [sync, background]) {
+      await expect(request.json()).resolves.toEqual({ expected_version: 5, excluded_memory_ids: excluded });
+    }
+  });
   it("only acknowledges high findings when the caller explicitly requests it", async () => {
     const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(async () => new Response(
       JSON.stringify({ trip_id: "synthetic-trip" }),

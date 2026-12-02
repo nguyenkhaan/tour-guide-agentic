@@ -1,4 +1,5 @@
 # Kiểm tra planner graph: nháp từ model, dữ kiện từ server/tool, validator và vòng sửa tối đa bốn lần.
+import json
 import unittest
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
@@ -30,7 +31,9 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.services.destination_registry import DestinationRegistry
+from src.shared.review_dto import ReviewReportResponse
 from src.shared.trip_profile_dto import TripProfile
 
 START = date(2026, 12, 20)
@@ -227,6 +230,76 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.planner_rounds, 2)
         self.assertIn("slot_overlap", str(model.inputs[1][-1].content))
+
+    async def test_evening_only_venue_feedback_includes_opening_interval_and_previous_visit(self):
+        early = [_stop("da-lat:poi:021", (12, 30), (13, 30))]
+        evening = [_stop("da-lat:poi:021", (17, 0), (18, 0))]
+        agent, model, _ = _agent([_draft(*[early] * 3), _draft(*[evening] * 3)])
+        result = await agent.plan(_profile(), trip_id=uuid4())
+        self.assertEqual(result.planner_rounds, 2)
+        self.assertTrue(result.validation.is_valid)
+        payload = json.loads(model.inputs[1][-1].content)
+        self.assertTrue(any("outside_opening_hours" in item for item in payload["feedback"]))
+        venue = next(item for item in payload["candidates"] if item["poi_id"] == "da-lat:poi:021")
+        self.assertEqual(venue["opening_hours"], "Mo-Su 16:00-21:00")
+        self.assertEqual(payload["previous_draft"]["days"][0]["stops"][0]["start_time"], "12:30:00")
+
+    async def test_repair_slot_references_remain_identifiable_after_a_stop_is_dropped(self):
+        early = _stop("da-lat:poi:021", (12, 30), (13, 30))
+        invalid = [_stop("da-lat:poi:unknown", (9, 0), (10, 0)), early]
+        repaired = [_stop("da-lat:poi:021", (17, 0), (18, 0))]
+        agent, model, _ = _agent(
+            [
+                _draft(invalid, _valid_day(), _valid_day()),
+                _draft(repaired, _valid_day(), _valid_day()),
+            ]
+        )
+        result = await agent.plan(_profile(), trip_id=uuid4())
+        self.assertTrue(result.validation.is_valid)
+        payload = json.loads(model.inputs[1][-1].content)
+        self.assertEqual(
+            payload["previous_draft"]["days"][0]["stops"][0]["poi_id"], "da-lat:poi:unknown"
+        )
+        self.assertTrue(any("outside_opening_hours d1-s1" in item for item in payload["feedback"]))
+        self.assertEqual(
+            payload["previous_slots"]["d1-s1"],
+            {
+                "day_number": 1,
+                "poi_id": "da-lat:poi:021",
+                "start_time": "12:30",
+                "end_time": "13:30",
+                "role": None,
+            },
+        )
+
+    async def test_reviewer_repair_receives_slot_ids_from_reviewed_itinerary(self):
+        agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])
+        profile, trip_id = _profile(), uuid4()
+        original = await agent.plan(profile, trip_id=trip_id)
+        reviewed_slot = original.itinerary.days[0].slots[0]
+        adapter = PlannerReviewAdapter(agent, profile, trip_id)
+        review_draft = adapter.initial(original)
+        finding = ReviewReportResponse.model_validate(
+            {
+                "reviewer": "local_expert",
+                "verdict": "request_changes",
+                "findings": [
+                    {
+                        "slot_ref": reviewed_slot.slot_id,
+                        "severity": "medium",
+                        "rule": "opening_hours",
+                        "message": "Review the visit time.",
+                        "suggestion": "Adjust this stop.",
+                    }
+                ],
+            }
+        )
+        await adapter.revise_for_review_findings(review_draft, (finding,), next_review_round=2)
+        payload = json.loads(model.inputs[1][-1].content)
+        self.assertIn(reviewed_slot.slot_id, payload["feedback"][0])
+        self.assertEqual(
+            payload["previous_slots"][reviewed_slot.slot_id]["poi_id"], reviewed_slot.poi_id
+        )
 
     async def test_stops_after_four_rounds_and_returns_best(self) -> None:
         agent, model, _ = _agent([_draft(_overlapping_day(), _valid_day(), _valid_day())])

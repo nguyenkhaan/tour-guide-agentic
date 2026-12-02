@@ -86,6 +86,7 @@ class PlannerReviewAdapter:
             trip_id=self._trip_id,
             feedback=feedback,
             previous_draft=_to_planner_draft(draft),
+            previous_itinerary=draft.itinerary,
             facts=self._facts,
             **extra_kwargs,
         )

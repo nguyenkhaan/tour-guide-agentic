@@ -1,8 +1,8 @@
 import { groupByRule } from "../models/violationCopy";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Bot, ChevronRight, Clock, FileText, MapPin, Sparkles, Trash2 } from "lucide-react-native";
+import { ChevronRight, MapPin, Route, Sparkles, Trash2, TriangleAlert } from "lucide-react-native";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
@@ -13,7 +13,9 @@ import type {
 } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { BackButton, ChoiceChip, TextField } from "../../../components/FormControls";
+import { ChoiceChip, TextField } from "../../../components/FormControls";
+import { MonoLabel } from "../../../components/MonoLabel";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 import { ScreenLoader } from "../../../components/AsyncState";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
@@ -22,7 +24,6 @@ import { useTripDraft } from "../TripDraftContext";
 import { AreaPoiCatalogModal } from "../components/AreaPoiCatalogModal";
 import { lookupCatalogPoi } from "../data/poiCatalog";
 import {
-  getCategoryLabelVi,
   isPoiImageVerified,
   mergeDestinationPoiSummary,
   toDestinationId,
@@ -82,6 +83,13 @@ const REPLAN_SECTIONS: Array<{
   }
 ];
 
+/** 15-chinh-sua-diem-dung "Tối ưu nhanh": each chip opens the replan form prefilled with the request. */
+const QUICK_OPTIMIZE = [
+  { label: "Giảm di chuyển", prompt: "Giảm thời gian di chuyển giữa các điểm" },
+  { label: "Bớt di chuyển chiều", prompt: "Bớt di chuyển buổi chiều" },
+  { label: "Ghé chỗ nghỉ trước", prompt: "Ghé chỗ nghỉ trước khi tham quan" }
+];
+
 const REPLAN_QUICK_PROMPTS = [
   "Nghỉ trưa lâu hơn",
   "Bớt di chuyển buổi chiều",
@@ -112,8 +120,9 @@ function resolveInitialMode(
 
 export function ItineraryEditScreen({ route, navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
-  const { tripApi } = useAuth();
+  const { tripApi, readTripOnlyMemory } = useAuth();
   const tripId = route.params.tripId;
+  const temporaryMemory = readTripOnlyMemory(tripId);
   const initialSlotId = route.params.slotId;
   const initialDayNumber = route.params.dayNumber;
   const initialModeParam = route.params.initialMode;
@@ -127,7 +136,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const [poiId, setPoiId] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useState(route.params.instruction ?? "");
   const [lodgingMode, setLodgingMode] = useState<LodgingMode>(draft.trip?.profile?.lodging?.mode ?? "auto");
   const [accommodationPoiId, setAccommodationPoiId] = useState(draft.trip?.profile?.lodging?.accommodation_poi_id ?? "");
   const [arrivalFirst, setArrivalFirst] = useState(draft.trip?.profile?.lodging?.drop_off_or_checkin_before_sightseeing ?? true);
@@ -452,7 +461,9 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
       setStatus("error");
       return;
     }
-    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0 && !lodgingChanged) {
+    const temporary = readTripOnlyMemory(tripId);
+    if (!trimmedInstruction && replanPreferences.length === 0 && targetDays.length === 0 && !lodgingChanged
+      && !temporary.ids.length && !temporary.needsRenewal) {
       setMessage("Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú.");
       setStatus("error");
       return;
@@ -474,7 +485,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         ...(trimmedInstruction ? { instruction: trimmedInstruction } : {})
       }
     });
-  }, [instruction, itinerary, navigation, replanPreferences, targetDays, tripId, lodgingChanged, lodgingMode, accommodationPoiId, arrivalFirst]);
+  }, [instruction, itinerary, navigation, readTripOnlyMemory, replanPreferences, targetDays, tripId, lodgingChanged, lodgingMode, accommodationPoiId, arrivalFirst]);
 
   if (status === "loading" || (!itinerary && !message)) {
     return (
@@ -486,48 +497,38 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
   const canSave = status !== "saving" && !isRefreshing && !isCompleted;
   const activeSlotAvailable = Boolean(slot);
-  const stopContextLabel =
-    mode === "add_slot"
-      ? `Ngày ${selectedDayNumber} · Thêm điểm dừng`
-      : slotPosition
-        ? `Ngày ${slotPosition.dayNumber} · #${slotPosition.index}`
-        : `Ngày ${selectedDayNumber}`;
   const thumbUrl =
     displayedPoi && isPoiImageVerified(displayedPoi) ? displayedPoi.imageUrl : null;
 
+  const headerSubtitle = mode === "replan"
+    ? "Toàn bộ lịch trình"
+    : slot
+      ? `Ngày ${String(slotPosition?.dayNumber ?? selectedDayNumber).padStart(2, "0")} · ${trimTime(slot.start_time)}`
+      : `Ngày ${String(selectedDayNumber).padStart(2, "0")}`;
+  const quickOptimize = (prompt: string) => {
+    if (!tripId) return;
+    navigation.push("ItineraryEdit", { tripId, initialMode: "replan", instruction: prompt });
+  };
+
   return (
     <AppScreen>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.navTitle}>
-          {mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh điểm dừng"}
-        </Text>
-        {tripId ? <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} style={styles.assistantHeaderButton} testID="edit-trip-assistant-entry"><Bot color={tokens.color.primary} size={17} /></Pressable> : <View style={styles.headerSpacer} />}
-      </View>
+      <ScreenHeader
+        onBack={() => navigation.goBack()}
+        subtitle={headerSubtitle}
+        title={mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh sửa điểm dừng"}
+      />
 
-      <View style={styles.content}>
+      <View>
         {mode !== "replan" ? (
           <>
-            <View style={styles.contextPill}>
-              <Text style={styles.contextPillText}>{stopContextLabel}</Text>
-            </View>
-            <Text style={styles.title}>
-              {mode === "add_slot"
-                ? "Thêm điểm dừng mới"
-                : displayedPoi?.name_vi ?? slot?.poi_name ?? "Chỉnh sửa điểm dừng"}
-            </Text>
-            <Text style={styles.subtitle}>
-              Điều chỉnh địa điểm, khung giờ và ghi chú cho điểm dừng này trước khi lưu.
-            </Text>
-
             {!initialSlotId && (mode === "slot" || mode === "add_slot") && days.length > 0 ? (
-              <View style={styles.preferenceSection}>
-                <Text style={styles.sectionLabel}>Chọn ngày</Text>
-                <View style={styles.modeRow}>
+              <View style={styles.block}>
+                <MonoLabel>Chọn ngày</MonoLabel>
+                <View style={styles.chipsRow}>
                   {days.map((day) => (
                     <ChoiceChip
                       key={day.day_number}
-                      label={`Ngày ${day.day_number}`}
+                      label={`Ngày ${String(day.day_number).padStart(2, "0")}`}
                       onPress={() => {
                         setSelectedDayNumber(day.day_number);
                         const nextSlot = day.slots[0] ?? null;
@@ -542,8 +543,8 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
             ) : null}
 
             {!initialSlotId && mode === "slot" ? (
-              <View style={styles.preferenceSection}>
-                <Text style={styles.sectionLabel}>Chọn điểm dừng cần sửa</Text>
+              <View style={styles.block}>
+                <MonoLabel>Chọn điểm dừng</MonoLabel>
                 {activeDay && activeDay.slots.length > 0 ? (
                   <View style={styles.slotPickerList}>
                     {activeDay.slots.map((daySlot, idx) => {
@@ -558,13 +559,11 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                           style={[styles.slotPickerItem, isPicked && styles.slotPickerItemSelected]}
                           testID={`edit-slot-picker-${daySlot.slot_id}`}
                         >
-                          <Text style={styles.slotPickerTitle}>
-                            #{idx + 1} · {daySlot.poi_name ?? daySlot.poi_id}
-                          </Text>
-                          <Text style={styles.slotPickerMeta}>
-                            {daySlot.start_time.slice(0, 5)} – {daySlot.end_time.slice(0, 5)}
-                            {slotDone ? " · Đã hoàn tất" : ""}
-                          </Text>
+                          <MonoLabel color={isPicked ? tokens.color.ink : undefined}>{String(idx + 1).padStart(2, "0")}</MonoLabel>
+                          <View style={styles.slotPickerCopy}>
+                            <Text numberOfLines={1} style={styles.slotPickerTitle}>{daySlot.poi_name ?? daySlot.poi_id}</Text>
+                            <MonoLabel style={styles.slotPickerMeta}>{`${daySlot.start_time.slice(0, 5)} — ${daySlot.end_time.slice(0, 5)}${slotDone ? " · Đã hoàn tất" : ""}`}</MonoLabel>
+                          </View>
                         </Pressable>
                       );
                     })}
@@ -585,112 +584,96 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
             {!isCompleted && (mode === "add_slot" || activeSlotAvailable) ? (
               <>
-                {/* Section 1: Tappable Stop Info Card */}
-                <View style={styles.sectionCard}>
-                  <Text style={styles.sectionHeaderLabel}>1. Địa điểm</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setPickingAccommodation(false);
-                      setIsPoiCatalogOpen(true);
-                    }}
-                    style={styles.stopInfoCard}
-                    testID="edit-stop-info-card"
-                  >
-                    {thumbUrl ? (
-                      <Image source={remoteImageSource(thumbUrl)} style={styles.stopThumb} />
-                    ) : (
-                      <View style={styles.stopIconFallback}>
-                        <MapPin color={tokens.color.primary} size={22} />
-                      </View>
-                    )}
-                    <View style={styles.stopInfoBody}>
-                      <Text numberOfLines={2} style={styles.stopInfoName}>
-                        {displayedPoi?.name_vi ?? slot?.poi_name ?? "Chạm để chọn địa điểm"}
-                      </Text>
-                      <Text style={styles.stopInfoMeta}>
-                        {displayedPoi
-                          ? `${getCategoryLabelVi(displayedPoi.category)}${displayedPoi.tags?.length ? ` · ${displayedPoi.tags.slice(0, 2).join(", ")}` : ""}`
-                          : "Danh sách địa điểm tại " + destinationName}
-                      </Text>
-                      <Text style={styles.stopInfoChangeHint}>
-                        {mode === "add_slot" ? "Chạm để chọn địa điểm" : "Chạm để đổi địa điểm"}
-                      </Text>
+                {/* 01 · Địa điểm */}
+                <MonoLabel>01 · Địa điểm</MonoLabel>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setPickingAccommodation(false);
+                    setIsPoiCatalogOpen(true);
+                  }}
+                  style={styles.stopInfoCard}
+                  testID="edit-stop-info-card"
+                >
+                  {thumbUrl ? (
+                    <Image source={remoteImageSource(thumbUrl)} style={styles.stopThumb} />
+                  ) : (
+                    <View style={styles.stopIconFallback}>
+                      <MapPin color={tokens.color.green} size={22} strokeWidth={1.9} />
                     </View>
-                    <ChevronRight color={tokens.color.muted} size={18} />
-                  </Pressable>
-                </View>
-
-                {/* Section 2: Time Range */}
-                <View style={styles.sectionCard}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Clock color={tokens.color.primary} size={16} />
-                    <Text style={styles.sectionHeaderLabel}>2. Khung giờ</Text>
+                  )}
+                  <View style={styles.stopInfoBody}>
+                    <Text numberOfLines={2} style={styles.stopInfoName}>
+                      {displayedPoi?.name_vi ?? slot?.poi_name ?? "Chưa chọn địa điểm"}
+                    </Text>
+                    <Text style={styles.stopInfoChangeHint}>
+                      {mode === "add_slot" ? "Chạm để chọn địa điểm" : "Chạm để đổi địa điểm"}
+                    </Text>
                   </View>
-                  <View style={styles.timeRow}>
-                    <View style={styles.timeCol}>
-                      <TextField
-                        keyboardType="numbers-and-punctuation"
-                        label="Giờ bắt đầu"
-                        maxLength={5}
-                        onChangeText={setStartTime}
-                        placeholder="09:00"
-                        testID="edit-start-time-input"
-                        value={startTime}
-                      />
-                    </View>
-                    <View style={styles.timeCol}>
-                      <TextField
-                        keyboardType="numbers-and-punctuation"
-                        label="Giờ kết thúc"
-                        maxLength={5}
-                        onChangeText={setEndTime}
-                        placeholder="10:30"
-                        testID="edit-end-time-input"
-                        value={endTime}
-                      />
-                    </View>
+                  <ChevronRight color={tokens.color.faint} size={22} strokeWidth={1.9} />
+                </Pressable>
+
+                {/* 02 · Khung giờ */}
+                <MonoLabel style={styles.sectionGap}>02 · Khung giờ</MonoLabel>
+                <View style={styles.timeRow}>
+                  <View style={styles.timeCard}>
+                    <MonoLabel>Bắt đầu</MonoLabel>
+                    <TextInput accessibilityLabel="Giờ bắt đầu" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setStartTime} placeholder="09:00" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-start-time-input" value={startTime} />
+                  </View>
+                  <View style={styles.timeCard}>
+                    <MonoLabel>Kết thúc</MonoLabel>
+                    <TextInput accessibilityLabel="Giờ kết thúc" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setEndTime} placeholder="10:30" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-end-time-input" value={endTime} />
                   </View>
                 </View>
 
-                {/* Section 3: Note */}
-                <View style={styles.sectionCard}>
-                  <View style={styles.sectionHeaderRow}>
-                    <FileText color={tokens.color.primary} size={16} />
-                    <Text style={styles.sectionHeaderLabel}>3. Ghi chú</Text>
-                  </View>
-                  <TextField
-                    label="Ghi chú"
-                    maxLength={300}
-                    multiline
-                    onChangeText={setNote}
-                    placeholder="Ví dụ: cần nghỉ chân, ghé sớm tránh đông…"
-                    testID="edit-note-input"
-                    value={note}
-                  />
-                </View>
+                {/* 03 · Ghi chú */}
+                <MonoLabel style={styles.sectionGap}>03 · Ghi chú</MonoLabel>
+                <TextInput accessibilityLabel="Ghi chú" maxLength={300} multiline onChangeText={setNote} placeholder="Ghi chú thêm" placeholderTextColor={tokens.color.faint} style={styles.noteInput} testID="edit-note-input" value={note} />
+                <MonoLabel style={styles.counter}>{`${note.length} / 300`}</MonoLabel>
 
-                <View style={styles.action}>
+                {tripId && mode === "slot" ? (
+                  <>
+                    <MonoLabel style={styles.quickLabel}>Tối ưu nhanh</MonoLabel>
+                    <View style={styles.chipsRow}>
+                      {QUICK_OPTIMIZE.map((item, index) => <ChoiceChip Icon={index === 0 ? Route : undefined} key={item.label} label={item.label} onPress={() => quickOptimize(item.prompt)} selected={index === 0} />)}
+                    </View>
+                  </>
+                ) : null}
+
+                {findings.length > 0 ? (
+                  <View style={styles.findingsCard} testID="itinerary-edit-findings">
+                    <TriangleAlert color={tokens.color.redDark} size={22} strokeWidth={1.9} />
+                    <View style={styles.findingsCopy}>
+                      <Text style={styles.findingsTitle}>Các lưu ý cần xử lý</Text>
+                      {findings.map((finding, index) => <Text key={`${finding}-${index}`} style={styles.finding}>{finding}</Text>)}
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={styles.actionRow}>
+                  <AppButton fullWidth={false} label="Hủy" onPress={() => navigation.goBack()} style={styles.cancelButton} variant="outline" />
                   <AppButton
                     disabled={!canSave || !isSlotDirty}
+                    fullWidth={false}
                     label="Lưu thay đổi"
                     loading={status === "saving"}
                     onPress={() => void submitPatch()}
+                    style={styles.saveButton}
                     testID="apply-itinerary-edit"
                   />
-                  {mode === "slot" && activeSlotAvailable ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={!canSave}
-                      onPress={() => void removeSlot()}
-                      style={styles.removeButton}
-                      testID="remove-slot-button"
-                    >
-                      <Trash2 color={tokens.color.danger} size={16} />
-                      <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
-                    </Pressable>
-                  ) : null}
                 </View>
+                {mode === "slot" && activeSlotAvailable ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!canSave}
+                    onPress={() => void removeSlot()}
+                    style={styles.removeButton}
+                    testID="remove-slot-button"
+                  >
+                    <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
+                    <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
           </>
@@ -703,6 +686,8 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                 <Text style={styles.aiOptimizeDesc}>
                   Các điểm bạn đã hoàn tất sẽ luôn được giữ nguyên. Bản lịch hiện tại không bị mất cho đến khi bạn xác nhận bản mới.
                 </Text>
+                {temporaryMemory.ids.length > 0 && !temporaryMemory.needsRenewal
+                  ? <Text style={styles.aiOptimizeDesc}>Lưu ý dùng riêng cho chuyến này sẽ được áp dụng khi tối ưu.</Text> : null}
               </View>
             </View>
 
@@ -828,14 +813,13 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
             {message}
           </Text>
         ) : null}
-        {findings.length > 0 ? (
+        {findings.length > 0 && (mode === "replan" || isCompleted || !(mode === "add_slot" || activeSlotAvailable)) ? (
           <View style={styles.findingsCard} testID="itinerary-edit-findings">
-            <Text style={styles.findingsTitle}>Các lưu ý cần xử lý</Text>
-            {findings.map((finding, index) => (
-              <Text key={`${finding}-${index}`} style={styles.finding}>
-                • {finding}
-              </Text>
-            ))}
+            <TriangleAlert color={tokens.color.redDark} size={22} strokeWidth={1.9} />
+            <View style={styles.findingsCopy}>
+              <Text style={styles.findingsTitle}>Các lưu ý cần xử lý</Text>
+              {findings.map((finding, index) => <Text key={`${finding}-${index}`} style={styles.finding}>{finding}</Text>)}
+            </View>
           </View>
         ) : null}
         {status === "conflict" ? (

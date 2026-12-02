@@ -28,7 +28,7 @@ function show(api: BookingApi) {
 }
 async function reviewHold() {
   fireEvent.press(await screen.findByText("Giữ chỗ giả lập"));
-  fireEvent.press(await screen.findByText("Xem và xác nhận đặt chỗ"));
+  fireEvent.press(await screen.findByText("Đồng ý giá và đặt chỗ"));
 }
 
 it("only requests approval after the owner accepts the displayed price and action", async () => {
@@ -36,7 +36,7 @@ it("only requests approval after the owner accepts the displayed price and actio
   await reviewHold();
   expect(api.approve).not.toHaveBeenCalled();
   expect(api.confirm).not.toHaveBeenCalled();
-  const agree = screen.getByText("Đồng ý giá và đặt chỗ");
+  const agree = screen.getByText("Xác nhận giá giả lập");
   fireEvent.press(agree);
   fireEvent.press(agree);
   await screen.findByText("Đã xác nhận giả lập");
@@ -49,11 +49,11 @@ it("refreshes a changed quote and requires fresh explicit confirmation", async (
   api.approve.mockRejectedValueOnce(new ApiClientError("conflict", "price changed", 409));
   api.refreshHold.mockResolvedValue({ ...quote, price_vnd: 950000, total_planned_cost_vnd: 1050000, price_changed: "increased" });
   show(api); await reviewHold();
-  fireEvent.press(screen.getByText("Đồng ý giá và đặt chỗ"));
+  fireEvent.press(screen.getByText("Xác nhận giá giả lập"));
   await screen.findByText("Giá đã thay đổi; cần xác nhận lại");
   expect(api.confirm).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText("Xem và xác nhận đặt chỗ"));
   fireEvent.press(screen.getByText("Đồng ý giá và đặt chỗ"));
+  fireEvent.press(screen.getByText("Xác nhận giá giả lập"));
   await screen.findByText("Đã xác nhận giả lập");
   expect(api.approve.mock.calls[1][1]).toEqual(expect.objectContaining({ displayed_price_vnd: 950000, displayed_total_planned_cost_vnd: 1050000 }));
   expect(api.approve.mock.calls[1][1].idempotency_key).not.toBe(api.approve.mock.calls[0][1].idempotency_key);
@@ -63,7 +63,7 @@ it("replays the exact confirmation after an uncertain network result", async () 
   const api = fixture();
   api.confirm.mockRejectedValueOnce(new ApiClientError("unavailable", "network"));
   show(api); await reviewHold();
-  fireEvent.press(screen.getByText("Đồng ý giá và đặt chỗ"));
+  fireEvent.press(screen.getByText("Xác nhận giá giả lập"));
   fireEvent.press(await screen.findByText("Thử lại giao dịch"));
   await screen.findByText("Đã xác nhận giả lập");
   expect(api.approve).toHaveBeenCalledTimes(1);
@@ -108,7 +108,7 @@ it("drops an expired hold without confirming and asks to reload before choosing 
   api.approve.mockRejectedValue(new ApiClientError("conflict", "expired", 409));
   api.refreshHold.mockRejectedValue(new ApiClientError("conflict", "expired", 409));
   show(api); await reviewHold();
-  fireEvent.press(screen.getByText("Đồng ý giá và đặt chỗ"));
+  fireEvent.press(screen.getByText("Xác nhận giá giả lập"));
   await screen.findByText(/Phiên giữ chỗ không còn khả dụng/);
   expect(screen.queryByTestId("booking-hold")).toBeNull();
   expect(api.confirm).not.toHaveBeenCalled();

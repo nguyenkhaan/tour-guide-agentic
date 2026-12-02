@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { Archive, ArchiveRestore, Clock, Inbox, MapPin, MessageCirclePlus, MessagesSquare, type LucideIcon } from "lucide-react-native";
+import { Pressable, Text, View } from "react-native";
+import { BookOpen, Inbox, MessageSquare, Plus, Sparkles } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type { AgentSession } from "../../../api/client/tourGuideApi";
-import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { IconBadge } from "../../../components/IconBadge";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { SegmentedControl } from "../../../components/SegmentedControl";
 import { StatusRow } from "../../../components/StatusRow";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -34,9 +35,9 @@ function restoreErrorCopy(session: AgentSession, error: ApiClientError, action: 
 type Filter = "active" | "archived";
 type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind;
 
-const filters: Array<{ id: Filter; label: string; Icon: LucideIcon }> = [
-  { id: "active", label: "Đang hoạt động", Icon: MessagesSquare },
-  { id: "archived", label: "Đã lưu trữ", Icon: Archive }
+const filters: Array<{ id: Filter; label: string }> = [
+  { id: "active", label: "Đang hoạt động" },
+  { id: "archived", label: "Đã lưu trữ" }
 ];
 
 export function AgentSessionsScreen({ navigation }: Props) {
@@ -140,17 +141,15 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const showList = state === "ready" || state === "demo";
 
   return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
-    <ScreenHeader subtitle="Hỏi đáp địa điểm và đồng hành cùng chuyến đi" title="Hội thoại" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} />
+    <ScreenHeader
+      onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+      right={<Pressable accessibilityLabel="Cuộc trò chuyện mới" accessibilityRole="button" hitSlop={4} onPress={create} style={({ pressed }) => [styles.newButton, pressed && styles.pressed]} testID="sessions-create"><Plus color={tokens.color.white} size={22} strokeWidth={1.9} /></Pressable>}
+      subtitle="Hỏi đáp địa điểm và đồng hành cùng chuyến đi"
+      title="Hội thoại"
+      variant="large"
+    />
     <View style={styles.content}>
-      <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
-        {filters.map((item) => {
-          const active = filter === item.id;
-          return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} key={item.id} onPress={() => { if (active) return; request.current++; currentFilter.current = item.id; setUndo(null); setFilter(item.id); }} style={[styles.filter, active && styles.filterActive]}>
-            <item.Icon color={active ? tokens.color.primary : tokens.color.muted} size={16} />
-            <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
-          </Pressable>;
-        })}
-      </ScrollView>
+      <SegmentedControl onChange={(next) => { request.current++; currentFilter.current = next; setUndo(null); setFilter(next); }} options={filters} value={filter} />
 
       {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={() => void load()} /> : null}
       {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
@@ -161,31 +160,41 @@ export function AgentSessionsScreen({ navigation }: Props) {
       {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này."} onRetry={() => void load()} title="Chưa tải được hội thoại" /> : null}
 
       {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây."} title={filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ"} /> : null}
+      {showList && sessions.length ? <Text style={styles.hint}>{filter === "active" ? "Nhấn giữ một hội thoại để lưu trữ." : "Nhấn giữ một hội thoại để khôi phục."}</Text> : null}
       {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => void setStatus(item, item.status === "active" ? "archived" : "active")} session={item} />)}</View> : null}
-
-      {filter === "active" && showList ? <AppButton icon={MessageCirclePlus} label="Cuộc trò chuyện mới" onPress={create} testID="sessions-create" /> : null}
     </View>
   </AppScreen>;
 }
 
+function sessionKindLabel(session: AgentSession): string {
+  if (session.kind === "trip_companion") return "Trợ lý hành trình";
+  return session.trip_id ? "Hỏi đáp có nguồn" : "Hỏi đáp địa điểm";
+}
+
 function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSession; onOpen: () => void; onToggleArchive: () => void }) {
   const active = session.status === "active";
+  const kindLabel = sessionKindLabel(session);
+  const companion = session.kind === "trip_companion";
   const hasPlace = Boolean(session.trip_id || session.destination_id);
-  return <View style={styles.card}>
-    <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}>
-      <IconBadge Icon={session.trip_id ? featureIcons.assistant : featureIcons.conversations} tone={session.trip_id ? "info" : "primary"} />
-      <View style={styles.cardCopy}>
-        <Text numberOfLines={1} style={styles.cardTitle}>{session.title ?? "Cuộc trò chuyện mới"}</Text>
-        <Text numberOfLines={2} style={styles.summary}>{session.summary ?? (session.kind === "trip_companion" ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.")}</Text>
-        <View style={styles.metaRow}>
-          {hasPlace ? <View style={styles.chip}><MapPin color={tokens.color.primary} size={13} /><Text numberOfLines={1} style={styles.chipText}>{session.trip_id ? `Chuyến đi · ${destinationLabel(session.destination_id)}` : destinationLabel(session.destination_id)}</Text></View> : null}
-          <View style={styles.chip}><Text numberOfLines={1} style={styles.chipText}>{session.kind === "trip_companion" ? "Trợ lý hành trình" : "Hỏi đáp địa điểm"}</Text></View>
-          <View style={styles.meta}><Clock color={tokens.color.muted} size={13} /><Text style={styles.metaText}>{relativeDate(session.updated_at)}</Text></View>
-        </View>
+  const title = session.title && session.title !== kindLabel ? session.title : null;
+  const preview = title ?? session.summary ?? (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.");
+  return <Pressable
+    accessibilityActions={[{ name: "longpress", label: active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại" }]}
+    accessibilityHint={active ? "Nhấn giữ để lưu trữ" : "Nhấn giữ để khôi phục"}
+    accessibilityRole="button"
+    onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "longpress") onToggleArchive(); }}
+    onLongPress={onToggleArchive}
+    onPress={onOpen}
+    style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+  >
+    <IconBadge Icon={companion ? Sparkles : session.trip_id || session.destination_id ? BookOpen : MessageSquare} tone={companion ? "ink" : hasPlace ? "green" : "neutral"} />
+    <View style={styles.cardCopy}>
+      <View style={styles.titleRow}>
+        <Text numberOfLines={1} style={styles.cardTitle}>{kindLabel}</Text>
+        <MonoLabel style={styles.time}>{relativeDate(session.updated_at)}</MonoLabel>
       </View>
-    </Pressable>
-    <Pressable accessibilityLabel={active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại"} accessibilityRole="button" hitSlop={8} onPress={onToggleArchive} style={styles.archive}>
-      {active ? <Archive color={tokens.color.muted} size={18} /> : <ArchiveRestore color={tokens.color.primary} size={18} />}
-    </Pressable>
-  </View>;
+      <Text numberOfLines={1} style={styles.summary}>{preview}</Text>
+      {hasPlace ? <MonoLabel color={tokens.color.green} style={styles.place}>{destinationLabel(session.destination_id)}</MonoLabel> : null}
+    </View>
+  </Pressable>;
 }

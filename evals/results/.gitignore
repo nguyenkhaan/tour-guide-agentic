@@ -1,0 +1,5 @@
+# Kết quả eval cục bộ không commit. Chỉ commit bản dùng làm mốc so sánh trong baselines/.
+*
+!.gitignore
+!baselines/
+!baselines/**

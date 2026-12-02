@@ -1,0 +1,340 @@
+# Kế hoạch hoàn thiện issue #64 — PS3.1.6
+
+Ngày lập: 2026-11-30. Issue: https://github.com/se373agenticengineering/nhom-41/issues/64.
+
+## Mục tiêu và trạng thái
+
+Hoàn thiện khả năng xem tiến trình thực của trip/run bằng summary đã che dữ liệu, ghi đủ thông tin để giải thích workflow và buộc eval kiểm tra bằng chứng trace. Chỉ đề nghị đóng issue khi API, quyền, UI, test, eval, retention và tài liệu có bằng chứng nhất quán.
+
+Người dùng yêu cầu tiếp tục triển khai ngày 2026-11-30. Quyền kỹ thuật và price card đã được ghi trong decisions; kế hoạch này là đầu vào triển khai, không phải bằng chứng hoàn thành.
+
+Trạng thái thực hiện ngày 30/11: C1–C4 đã hoàn tất; CI cuối exit 0 sau coordinator/runtime fixture fixes, PostgreSQL 20/20, Playwright 10/10 và eval 25/25. Kết quả cuối ghi tại [todo.md](todo.md) và [báo cáo nghiệm thu](../docs/reports/PS3.1.6-acceptance.md). Các checklist chi tiết dưới đây giữ vai trò tiêu chí kế hoạch, không thay thế bảng kết quả đã chạy.
+
+## Đợt hoàn thiện theo yêu cầu hiện tại
+
+### Đợt sửa lỗi để chốt issue (30/11/2026)
+
+- C1: tái hiện và sửa test migration/catalog/lodging theo dữ liệu và migration hiện hành; giữ đầy đủ assertion an toàn. Kiểm bằng các module đang fail.
+- C2: tái hiện phụ thuộc thứ tự test (test_db → validation HTTP) và facts unavailable ở manual-slot; cô lập session/provider đúng ranh giới. Kiểm standalone và cùng suite CI.
+- C3: kiểm đúng phạm vi #64, bổ sung trace/evidence cho reviewer hai vòng, memory write→read và checkpoint/resume; chạy collector với positive/negative controls. Không lấy việc hoàn thiện toàn nghiệp vụ UC khác làm điều kiện giả của issue trace.
+- C4: chạy CI, DB và Playwright tuần tự ở phần dùng chung schema; cập nhật ma trận AC bằng kết quả mới. Không đóng issue trước khi các cổng liên quan đạt.
+
+Mỗi C1–C3 có test tái hiện trước fix; C4 là checkpoint cuối. Không đổi threshold, provider, quyền hoặc gold ngoài quyền đã cấp.
+
+1. Kiểm lại instrumentation/runner bằng regression tests: required events độc lập, thiếu event phải fail, correlation và redaction không phụ thuộc output nghiệp vụ. Khép các gap đã sửa nhưng evidence/report chưa cập nhật. Phạm vi: trace/evidence, runner và test tương ứng; không triển khai nghiệp vụ UC mới ngoài issue.
+2. Chạy integration PostgreSQL tuần tự trong schema test: owner/technical audit, destination/run/trip, TTL 14 ngày, dữ liệu cũ và dữ liệu độc hại. Kiểm cron shared chỉ đọc. Phạm vi: integration test/service projection nếu tái hiện lỗi.
+3. Chạy Playwright HTTP/PostgreSQL trên mobile/tablet, hai destination, empty/retry/error, JWT isolation; sửa đúng lỗi tái hiện. Chạy riêng sau integration vì schema dùng chung. Phạm vi: trace HTTP host/spec/fixture và UI/client khi có lỗi thực.
+4. Chạy các quality gates, cập nhật ma trận 11 AC và evidence/report theo kết quả mới; đánh dấu rõ giới hạn fixture/model và workflow chưa có, không tick giả.
+
+Checkpoint sau mỗi bước: ghi kết quả thực và nguyên nhân failure trước khi sửa. Không đọc/ghi secret ra output; không reset working tree; không publish hoặc đóng issue.
+
+Baseline review tại dev `896bfc5`: 48 test liên quan đã pass; OpenAPI/generated types khớp sau chuẩn hóa xuống dòng; chưa có trace HTTP operation/response DTO; viewer là demo; đã tái hiện eval pass khi không phát trace. Chưa xác minh DB/cron thực tế hoặc E2E. Giữ thay đổi có sẵn tại `.vscode/settings.json`.
+
+## Nguồn yêu cầu
+
+- `docs/product/decisions.md`: D-08, D-12, D-15, D-17, D-19, quy tắc token/chi phí và D-25.
+- `docs/product/spec.md`, `docs/design/{contracts,application-api-matrix,interface,safety-and-privacy}.md`.
+- `docs/quality/{observability,evaluation}.md` và PS3.1.6 trong `docs/plans/P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md`.
+- Trước task ghi event của một UC, đọc file tương ứng trong `docs/use-cases/` và phase plan của UC đó.
+
+## Phương án triển khai đề xuất
+
+- Tái sử dụng TraceRecorder, TracePayload, DatabaseTraceSink, trace_events, TripService, generated client và thành phần UI hiện có. Chưa có lý do đổi schema DB, thêm dependency, provider hoặc deployable.
+- Đề xuất `GET /api/trips/trace-summary` với `destination_id` hợp lệ và ít nhất một trong `trip_id`, `run_id`; nếu có cả hai thì lọc đồng thời. Đặt route tĩnh trước route `/{trip_id}`. Trường hợp run chưa có trip nhưng đã biết destination vẫn được truy vấn bằng run_id và owner. Run unsupported chưa xác định destination giữ trạng thái N/A trong eval; không gán destination giả để lọc.
+- Owner luôn lấy từ JWT `sub`. Nhánh technical role lấy role từ JWT, cần quyết định rõ trước khi triển khai quyền đọc khác owner; ghi audit bằng cơ chế hiện có. Không nhận owner của request qua body/query/model.
+- Summary DTO liệt kê trường công khai: correlation IDs, thời gian, loại bước, trạng thái, mã lỗi an toàn, tool/skill/reviewer, round, retry, cache/fallback/data status và usage/cost availability. Không trả `payload`, ORM, prompt, nội dung memory, approval token hoặc tọa độ. Bản ghi cũ thiếu metadata trả unknown/unavailable, không suy thành thành công hay 0.
+- Giới hạn số event theo cơ chế hiện có, thứ tự ổn định; response báo rõ khi bị cắt để UI không hiểu nhầm đã xem toàn bộ run. Tổng chi phí thiếu một phần phải được đánh dấu incomplete, không tổng hợp thành chi phí đầy đủ.
+- Chỉ lưu arguments/results theo allowlist của từng tool, ưu tiên public POI IDs, số lượng và trạng thái. Không dùng cơ chế che bằng tên key chung rồi lưu toàn bộ object.
+- Ghi retry thực tế và usage cho response parse lỗi. Giữ nguyên số lần retry và timeout đã duyệt; không nhân đôi token/cost giữa attempt và logical call.
+- Price card có nguồn chính thức, model thực tế, ngày hiệu lực/version; không tính giá model khác cho router chưa resolve. Thiếu dữ liệu dùng null/unavailable; chỉ ghi 0 khi có bằng chứng free tier. Chờ người dùng chốt cách chọn price card; không đưa giá chưa kiểm chứng vào kế hoạch.
+- Event bắt buộc phụ thuộc UC/nhánh: node chung; skill/tool nếu có gọi; violation khi validator phát hiện; reviewer khi review chạy; approval khi confirm/cancel; checkpoint khi interrupt/resume; guardrail khi bị chặn; lỗi khi có thất bại. Không tạo event giả để đủ danh sách.
+- Chỉ cập nhật phần trace viewer của D-25 từ deferred sau khi có luồng thật. Không biến kế hoạch này thành dự án hoàn thiện các UC đang thiếu nghiệp vụ, baseline toàn bộ sản phẩm hoặc chức năng quản trị mới.
+
+## Thứ tự phụ thuộc
+
+`T01 → T02 → T03 → T04 → T05` tạo luồng xem summary thật.
+
+`T01 → T06`, `T01 → T07 → T08` bổ sung telemetry. T06–T08 cùng sửa schema trace nên thực hiện tuần tự hoặc phối hợp rõ quyền sửa file.
+
+`T06 + T07 + T08 → T09 → T10 → T11`; `T03 + T05 + T10 → T12`; `T11 + T12 → T13`.
+
+## Task chi tiết
+
+### T01 — Chốt contract và quyền truy cập
+
+**Mô tả:** Ghi quyết định technical role, contract summary và cách xác định cost; cập nhật hướng dẫn trace thống nhất trước khi code.
+
+**Nghiệm thu:**
+- [ ] Người dùng chốt technical role và cách chọn price card; quyết định ghi trong decisions trước khi mở quyền.
+- [ ] Contract xác định filter, 401/403/404/422, empty, hết hạn/xóa trip, giới hạn kết quả và DTO không chứa raw payload; không làm lộ existence cho user khác.
+- [ ] Có bảng required events theo UC/nhánh, quy tắc dữ liệu thiếu và điều kiện dỡ deferred của riêng trace viewer.
+
+**Kiểm chứng:** Đối chiếu issue và các nguồn yêu cầu; duyệt bảng quyền và ví dụ response hợp lệ/không hợp lệ. Không dùng test làm thay quyết định quyền.
+
+**Phụ thuộc:** Câu trả lời người dùng và duyệt kế hoạch.
+
+**File dự kiến:** `docs/product/decisions.md`, `docs/design/contracts.md`, `docs/quality/observability.md`, `docs/design/safety-and-privacy.md`.
+
+**Quy mô:** M, 4 file.
+
+### T02 — Owner đọc summary của run/trip
+
+**Mô tả:** Thêm DTO và route vào module trip hiện có; service dùng session của request và projection allowlist từ TraceEventModel.
+
+**Nghiệm thu:**
+- [ ] Truy vấn theo trip_id, run_id hoặc cả hai; lọc owner, destination, expiry và trạng thái trip, không bỏ lọc khi một ID không khớp.
+- [ ] Response theo DTO T01, lỗi theo envelope D-17; dữ liệu cũ thiếu trường và kết quả bị cắt được biểu diễn trung thực.
+- [ ] Test trực tiếp 401, A/B, destination, run khác trip, trip đã xóa, expired, empty và payload nhạy cảm không xuất hiện.
+
+**Kiểm chứng:** Backend unit/contract tests với session override; kiểm tra route tĩnh không bị route trip động bắt nhầm.
+
+**Phụ thuộc:** T01.
+
+**File dự kiến:** `apps/backend/src/modules/trip/{trip_dto,trip_router,trip_service}.py`, `apps/backend/tests/test_agentic_trace.py`, `apps/backend/tests/test_app.py`.
+
+**Quy mô:** M, tối đa 5 file.
+
+### T03 — Kiểm chứng nhánh technical role trên PostgreSQL
+
+**Mô tả:** Thêm nhánh quyền đã duyệt và audit cho việc đọc đặc quyền; chứng minh lọc dữ liệu bằng DB thật trong schema test cô lập.
+
+**Nghiệm thu:**
+- [ ] Chỉ role được duyệt mới xem summary khác owner, có audit; role thường không được nâng quyền bằng query.
+- [ ] Seed nhiều run và event khác owner/destination, expired, deleted để chứng minh các filter thực sự có tác dụng.
+- [ ] Audit và summary không có secret/PII; lỗi audit không khiến việc đọc đặc quyền diễn ra mà không được ghi nhận.
+
+**Kiểm chứng:** Integration tests hiện có, kết nối `TEST_DATABASE_URL` trong schema đã được safety gate xác nhận; không chạy song song các suite dùng chung schema/truncate.
+
+**Phụ thuộc:** T02 và technical role đã chốt.
+
+**File dự kiến:** `apps/backend/src/modules/trip/{trip_router,trip_service}.py`, `apps/backend/tests/integration/test_trip_service.py`, `apps/backend/tests/test_agentic_trace.py`.
+
+**Quy mô:** M, 4 file; tái sử dụng model/audit hiện có.
+
+### Checkpoint A — API an toàn
+
+- [ ] T01–T03 đạt; backend format/lint/types và unit/DB tests liên quan pass.
+- [ ] Có response summary thật và bằng chứng owner/role/destination, không dựa riêng vào mock SQL.
+
+### T04 — Phát contract cho mobile
+
+**Mô tả:** Export OpenAPI sau khi endpoint hoạt động, regenerate types và thêm wrapper vào HTTP client hiện có.
+
+**Nghiệm thu:**
+- [ ] OpenAPI khai báo filter, response DTO và error envelope; generated client không có raw payload response.
+- [ ] Wrapper dùng generated types và auth/error mapping hiện có; HTTP integration test đi qua endpoint thật với dependency test được kiểm soát.
+- [ ] `api:check-generated` không có semantic drift; xử lý CRLF/LF nhất quán, không chỉnh generated bằng tay.
+
+**Kiểm chứng:** `bun run api:generate`, `bun run api:check-generated`, `bun run typecheck`, `bun run test:integration` trong mobile.
+
+**Phụ thuộc:** Checkpoint A.
+
+**File dự kiến:** `apps/mobile/openapi.json`, `apps/mobile/src/api/generated/schema.ts`, `apps/mobile/src/api/client/tourGuideApi.ts`, `apps/mobile/tests/api.integration.bun.test.ts`, `docs/design/application-api-matrix.md`.
+
+**Quy mô:** M, 5 file.
+
+### T05 — Viewer đọc summary thật
+
+**Mô tả:** Thay DEMO_RUNS bằng summary cho trip/run được chọn, tái sử dụng AppScreen và HTTP client.
+
+**Nghiệm thu:**
+- [ ] Mở từ itinerary hiển thị đúng trip/destination; không có ID thì báo empty/hướng dẫn, không bịa run mặc định; bỏ nhãn demo chỉ khi dùng dữ liệu thật.
+- [ ] Render bước/node/tool/reviewer/error và retry/fallback/cache bằng tiếng Việt; thiếu thông tin không hiển thị là không có lỗi hoặc thời gian 0.
+- [ ] Có loading, empty, permission/session error, unavailable, retry và giới hạn kết quả; request cũ không ghi đè khi đổi trip; button/selection có accessibility phù hợp.
+
+**Kiểm chứng:** Component test với server-shaped DTO cho normal/empty/error/retry/fallback/cache; `bun run lint`, `bun run typecheck`, `bun run test`.
+
+**Phụ thuộc:** T04.
+
+**File dự kiến:** `apps/mobile/src/features/trace/screens/TraceSummaryScreen.tsx`, `apps/mobile/tests/TraceSummaryScreen.test.tsx`, `apps/mobile/src/navigation/types.ts`, `apps/mobile/src/features/trip/screens/ItineraryResultScreen.tsx`, `apps/mobile/src/features/trace/screens/TraceSummaryScreen.styles.ts`.
+
+**Quy mô:** M, tối đa 5 file.
+
+### T06 — Ghi tool facts an toàn
+
+**Mô tả:** Bổ sung schema metadata bị thiếu và ghi quyền, arguments/result summary có allowlist ngay tại tool gateway chung.
+
+**Nghiệm thu:**
+- [ ] Tool thành công/thất bại/bị chặn có tên, quyền/quyết định và thời gian; hai lần gọi khác public POI phân biệt được.
+- [ ] Arguments/result chỉ gồm field được duyệt theo tool; memory/booking/private input không lọt vào trace; trường không biết bị loại.
+- [ ] Có test với nội dung độc hại, health data, token và tọa độ; weather/routing giữ đúng nguồn, cache và fallback.
+
+**Kiểm chứng:** `uv run --locked python -m unittest tests.test_agentic_trace tests.test_agentic_tool_registry tests.test_agentic_tools -v` trong backend.
+
+**Phụ thuộc:** T01; contract T02 giữ tương thích.
+
+**File dự kiến:** `apps/backend/src/agentic/trace/{events,payload_filter}.py`, `apps/backend/src/agentic/tools/registry.py`, `apps/backend/tests/test_agentic_tool_registry.py`, `apps/backend/tests/test_agentic_trace.py`.
+
+**Quy mô:** M, 5 file.
+
+### Checkpoint B — Luồng thật và tool trace
+
+- [ ] T04–T06 đạt; UI không còn dùng trace demo, HTTP integration và generated check pass.
+- [ ] Summary không lộ private data kể cả khi trace cũ có extra payload.
+
+### T07 — Giữ usage khi parse lỗi và quan sát retry
+
+**Mô tả:** Ghi từng attempt thực tế và giữ metadata provider đã nhận được khi output không qua schema, tại lớp model dùng chung.
+
+**Nghiệm thu:**
+- [ ] Timeout/429 rồi thành công thấy attempt thất bại và thành công có correlation; không nhầm retry_limit với số lần retry.
+- [ ] Parse/schema lỗi vẫn giữ usage/request metadata an toàn nếu provider trả; không có response thì unavailable; không lưu raw response hoặc prompt.
+- [ ] Không đổi timeout/retry policy; token/cost mỗi attempt được đếm đúng một lần, kể cả lỗi cuối/cancel.
+
+**Kiểm chứng:** `uv run --locked python -m unittest tests.test_agentic_model tests.test_agentic_trace -v`; dùng fake runnable kiểm soát attempt, không gọi provider thật trong unit test.
+
+**Phụ thuộc:** T06 do dùng chung TracePayload.
+
+**File dự kiến:** `apps/backend/src/agentic/model/{factory,structured_output}.py`, `apps/backend/src/agentic/runtime/model_call.py`, `apps/backend/src/agentic/trace/events.py`, `apps/backend/tests/test_agentic_model.py`.
+
+**Quy mô:** M, 5 file.
+
+### T08 — Chi phí có nguồn và availability
+
+**Mô tả:** Áp dụng price card đã được chấp thuận, giữ metadata actual/estimated/unavailable rõ ràng.
+
+**Nghiệm thu:**
+- [ ] Estimate chỉ dùng usage provider và giá đúng model/version/ngày hiệu lực; phân biệt input/cached input/output, không tính cached hai lần.
+- [ ] Router chưa biết model, thiếu usage/giá, metadata chi phí sai hoặc thiếu một attempt trả null/incomplete; 0 chỉ khi xác minh miễn phí.
+- [ ] Có test paid/free/unknown/cached/parse-error, ghi nguồn/version và không đổi provider/model/key hiện tại.
+
+**Kiểm chứng:** Unit tests model/trace; kiểm tra nguồn giá chính thức tại thời điểm triển khai, ghi ngày kiểm chứng; không dùng số giá giả làm bằng chứng thật.
+
+**Phụ thuộc:** T07 và câu trả lời về price card. Nếu phát sinh cấu hình hoặc schema mới ngoài phương án này, ghi quyết định và tách task trước khi code.
+
+**File dự kiến:** `apps/backend/src/agentic/model/structured_output.py`, `apps/backend/src/agentic/trace/events.py`, `apps/backend/tests/test_agentic_model.py`, `docs/quality/observability.md`, một file price card declarative có nguồn trong `data/` nếu cần.
+
+**Quy mô:** M, tối đa 5 file.
+
+### Checkpoint C — Model telemetry
+
+- [ ] T07–T08 đạt; retry và usage lỗi xuất hiện trong summary; không double count, không phát sinh dữ liệu nhạy cảm.
+- [ ] Chạy lại generated contract check nếu field response thay đổi; đưa các thay đổi DTO/OpenAPI/client vào cùng commit triển khai tương ứng.
+
+### T09 — Eval từ chối trace thiếu bằng chứng
+
+**Mô tả:** Thu trace thực thay vì noop sink, trả cùng run_id với workflow và kiểm completeness theo bảng T01.
+
+**Nghiệm thu:**
+- [ ] Case đủ trace pass; bỏ event bắt buộc hoặc sai correlation/destination thì fail với lý do thiếu bằng chứng; runner exit code thể hiện failure.
+- [ ] Error/tool denied/approval/resume checks theo nhánh thực tế; unsupported destination xử lý N/A tường minh; mock-only case được phân loại, không tạo trace workflow giả.
+- [ ] Gold chỉ do eval runner đọc sau execution; export đã redacted và có case_id/run_id/destination cùng version, không thay gold để hợp thức hóa code.
+
+**Kiểm chứng:** `uv run --locked python -m unittest tests.test_mock_services_and_eval -v`; chạy case bằng lệnh eval D-12 với positive/negative control. Case mới chỉ là fixture test, không bịa evidence lịch sử.
+
+**Phụ thuộc:** T06–T08.
+
+**File dự kiến:** `scripts/run_eval.py`, `apps/backend/tests/test_mock_services_and_eval.py`, `docs/quality/evaluation.md`; tối đa 2 file fixture input bổ sung nếu cần, không đưa gold vào context agent.
+
+**Quy mô:** M, 3–5 file.
+
+### T10 — Khép khoảng trống event theo từng UC
+
+**Mô tả:** Áp dụng checker T09 lên đường chạy thật của UC-01/02/03/04/06/07 và booking guardrails; chỉ bổ sung event nơi thực sự thiếu.
+
+**Nghiệm thu:**
+- [ ] Với mỗi UC, có bảng expected/observed cho hai destination từ manifest, gồm success và nhánh failure liên quan; event gắn đúng run/trip/destination.
+- [ ] Checkpoint trước/sau, reviewer verdict/round, violation/revision, approval và guardrail chứng minh đúng điều kiện phát sinh; lỗi vẫn giữ state cũ và trace lỗi.
+- [ ] Mỗi patch theo UC có positive test và negative missing-event test; nhánh nghiệp vụ chưa được triển khai được ghi blocker, không dựng event giả.
+
+**Kiểm chứng:** Test workflow/booking/resume hiện có và case eval tương ứng; không coi file JSONL mẫu viết tay là trace chạy thành công.
+
+**Phụ thuộc:** T09. Trước mỗi patch đọc use case và phase plan tương ứng.
+
+**File dự kiến/quy mô:** Sáu subtask T10.01, T10.02, T10.03, T10.04, T10.06, T10.07 và một subtask booking T10.B. Mỗi subtask chỉ sửa tối đa 3 file workflow/service của UC đó cùng tối đa 2 file test đang có (M, ≤5 file); không gộp thành một patch 7 UC. Không sửa file nếu checker đã chứng minh đủ.
+
+### Checkpoint D — Trace là bằng chứng
+
+- [ ] T09–T10 đạt; bỏ một event thiết yếu làm case fail; output đúng không thể che thiếu evidence.
+- [ ] Danh sách blocker còn lại rỗng trước khi nhận trace coverage hoàn tất; không dùng ngưỡng mới hoặc sửa gold để đạt.
+
+### T11 — Kiểm retention 14 ngày
+
+**Mô tả:** Dùng procedure hiện có để test biên TTL và kiểm trạng thái pg_cron chỉ đọc trên môi trường cần nghiệm thu.
+
+**Nghiệm thu:**
+- [ ] Trace chưa hết hạn còn, trace hết hạn bị xóa ở biên expires_at theo clock cố định; xóa trip không để lại trace.
+- [ ] Có evidence procedure và cron được cài/enabled, schedule đúng D-08; không chỉ dựa trên migration source hoặc mocked test.
+- [ ] Chỉ seed/purge trong schema test cô lập; không gọi purge hay đổi cron shared dev để “thử”. Thiếu quyền kiểm metadata phải ghi blocker.
+
+**Kiểm chứng:** `tests/integration/test_trip_service.py` và `tests/test_retention.py`; truy vấn cron metadata chỉ đọc, report không chứa connection/config values.
+
+**Phụ thuộc:** Checkpoint D; TEST_DATABASE_URL/TEST_DB_SCHEMA được cấu hình và safety gate pass. Chỉ nêu tên biến thiếu, không xin giá trị bí mật.
+
+**File dự kiến:** `apps/backend/tests/integration/test_trip_service.py`, `apps/backend/tests/test_retention.py`, `docs/reports/PS3.1.6-observability.md`.
+
+**Quy mô:** M, 3 file; chưa dự kiến migration.
+
+### T12 — Kiểm luồng viewer qua HTTP thực
+
+**Mô tả:** Chạy itinerary/run → summary endpoint → mobile viewer, kèm failure/retry và các trạng thái dữ liệu thiếu.
+
+**Nghiệm thu:**
+- [ ] Mobile 390×844 và tablet 768×1024 mở đúng summary cho trip/run ở cả hai destination; không dùng interceptor trả fake summary làm bằng chứng API thật.
+- [ ] Chứng minh empty/unavailable/session error/retry, fallback/cache, reviewer/violation và lỗi thực bằng fixture cô lập; UI không show payload hoặc số liệu bịa.
+- [ ] Bằng chứng HTTP/UI có correlation khớp, ảnh/trace đã che dữ liệu; kiểm 401/A-B tại API, không dựa riêng việc ẩn nút trên UI.
+
+**Kiểm chứng:** `bun run test:integration`, `bun run test:e2e` với test trace theo launcher hiện có; backend test DB cô lập và external providers controlled tại boundary.
+
+**Phụ thuộc:** T03, T05, T10. Không chạy đồng thời với T11 nếu dùng chung schema test.
+
+**File dự kiến:** `apps/mobile/e2e/trace-summary.spec.ts`, `apps/mobile/tests/api.integration.bun.test.ts`, `apps/backend/tests/integration/test_trip_service.py`, `docs/reports/PS3.1.6-observability.md`.
+
+**Quy mô:** M, 4 file; nếu cần launcher mới thì tách task kiểm chứng launcher riêng, không kéo thêm hạ tầng vào E2E test.
+
+### T13 — Đối chiếu checklist và chuẩn bị đóng issue
+
+**Mô tả:** Gắn từng bullet issue với code/test/eval/evidence mới; chỉ đánh dấu hoàn tất phần đã chạy thành công.
+
+**Nghiệm thu:**
+- [ ] Có ma trận đủ 11 bullet issue với nguồn bằng chứng, lệnh/test, kết quả và limitation; không còn blocker về owner/destination/privacy, trace completeness hoặc UI thật.
+- [ ] Backend format/lint/mypy/unit, mobile lint/types/generated/test/integration/E2E, secret scan và CI liên quan pass; test module mới nằm trong explicit CI list nếu có.
+- [ ] Cập nhật phase plan, spec/API matrix/interface theo thực tế và hoàn tất dỡ deferred của riêng viewer; reviewer kiểm lại các finding trước, chuẩn bị nội dung đóng issue với commit/evidence thực.
+
+**Kiểm chứng:** Chạy các lệnh D-12/AGENTS hiện có: backend `ruff format --check`, `ruff check`, `mypy --explicit-package-bases src`, unittest; mobile `lint`, `typecheck`, `api:check-generated`, `test`, `test:integration`, `test:e2e`; root `./scripts/check-secrets.sh`, `./scripts/run-ci.sh --all`. Chỉ thêm lệnh mới vào D-12/spec/README sau khi chạy thành công. Baseline 48 test trước triển khai không thay kết quả mới.
+
+**Phụ thuộc:** T11–T12.
+
+**File dự kiến:** `docs/reports/PS3.1.6-observability.md`, `docs/plans/P3.HoanThienVaNop/01-uc06-uc07-an-toan-va-trace.md`, `docs/product/spec.md`, `docs/design/interface.md`, `scripts/run-ci.sh` nếu có test module mới. Các cập nhật contract/decision thuộc task trước và phải đi cùng thay đổi code.
+
+**Quy mô:** M, tối đa 5 file. Trace JSONL evidence theo UC được tạo và redaction-check tại subtask T10 tương ứng, không dồn sang task này.
+
+### Checkpoint cuối
+
+- [ ] Tất cả task cần thiết có evidence mới, không chỉ tick dựa trên ý định.
+- [ ] Review lại correctness/security/observability/UX/testing không còn blocker của #64.
+- [ ] Có thể đề nghị đóng issue. Việc publish comment/đóng trên GitHub cần chỉ dẫn rõ của người dùng sau khi xem kết quả; không làm trong bước lập kế hoạch.
+
+## Rủi ro và cách xử lý
+
+| Rủi ro | Mức | Cách xử lý |
+| --- | --- | --- |
+| Technical role chưa được định nghĩa | Cao | Hỏi người dùng, ghi quyết định trước khi mở quyền; không đoán operator có quyền đọc user khác. |
+| Mở rộng tool payload làm lộ private input | Cao | Allowlist theo tool và projection DTO lần hai; test payload nhạy cảm/độc hại. |
+| Các run hợp lệ khác nhau về event bắt buộc | Cao | Điều kiện theo UC/nhánh; negative controls; không tạo event không diễn ra. |
+| Test DB dùng TRUNCATE chung schema | Cao | Safety gate bắt buộc, chạy tuần tự, không dùng public schema. |
+| Giá model/router không xác minh được | Vừa | Null/unavailable và blocker cho phần cost chưa chứng minh; không dùng giá ước đoán. |
+| Trace cũ thiếu schema mới hoặc bị giới hạn số dòng | Vừa | DTO có unknown/incomplete/truncation; không ghi lại lịch sử bằng facts giả. |
+| Generated check nhạy CRLF/LF trên Windows | Thấp | Phân biệt drift nội dung với newline; không sửa generated bằng tay. |
+| UC nền còn thiếu workflow thật | Cao | Ghi blocker phụ thuộc theo UC; hỏi lại nếu cần mở rộng phạm vi nghiệp vụ, không hạ cổng đóng issue. |
+
+## Các quyết định đã có
+
+1. Admin/operator được đọc trace kỹ thuật theo quyết định PS3.1.6, có audit bắt buộc.
+2. Price card có nguồn/version; thiếu model/usage/giá xác minh được thì null/unavailable.
+3. Người dùng đã yêu cầu triển khai, sửa lỗi và cho phép cập nhật fixture/gold Companion theo quyết định 29/11; không còn câu hỏi chờ cho các phần này.
+
+## Khả năng làm song song
+
+Sau T04, có thể làm viewer T05 song song phần backend telemetry T06–T08 nếu cần. Mỗi bên giữ tập file riêng. DTO/schema/generated và migration phải tuần tự; DB integration dùng chung schema không được chạy song song. T10 chia theo UC khi đã khóa bảng event; không giao nhiều người cùng sửa gateway/model schema.
+
+Tham chiếu `references/definition-of-done.md` của skill không có trên máy; dùng Definition of Done của repo trong `docs/quality/evaluation.md` và hai app AGENTS.md, không bỏ qua cổng nghiệm thu.
+
+## Remediation checkpoint — Issue #64 (2026-11-30)
+
+User authorized remediation of review findings. Follow the existing T01–T13 scope and D-25 deferrals.
+1. P0: reproduce itinerary errors, isolate weather fixtures, run itinerary suite; then eval missing-evidence controls, booking rejection and Companion tool telemetry.
+2. P1: safe DTO/export and UI status mapping, regenerate OpenAPI before mobile, then isolated PostgreSQL retention and HTTP E2E.
+3. P2: refresh evidence and acceptance matrix, run CI and final review. Keep failed or unavailable checks open.
+
+Root-cause probe: 2026-12-01 is now inside the forecast window; the previously failing reschedule test passes when the forecast-window check is false. Fix offline test determinism without changing production weather failure semantics.

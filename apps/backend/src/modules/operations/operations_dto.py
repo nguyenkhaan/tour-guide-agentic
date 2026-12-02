@@ -13,6 +13,22 @@ ReviewProposalActionType = Literal["approved", "rejected"]
 AuditOutcomeType = Literal["allowed", "denied", "error"]
 
 
+class EvalSuiteSummary(BaseModel):
+    suite_id: str
+    uc: str
+    title: str
+    status: Literal["passed", "failed", "not_ready", "skipped"]
+    metrics: dict[str, float | int]
+
+
+class EvalDashboardResponse(BaseModel):
+    finished_at: str | None = None
+    mode: str | None = None
+    cases_total: int = 0
+    cases_passed: int = 0
+    suites: list[EvalSuiteSummary] = Field(default_factory=list)
+
+
 class CreateOperatorProposalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

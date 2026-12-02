@@ -1,0 +1,269 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc01-da-lat-complete-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "complete",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Đà Lạt từ 10/03/2027 đến 12/03/2027. Tổng ngân sách 5 triệu đồng, thích thiên nhiên và muốn đi thư thả."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-complete-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "complete",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Ba người lớn muốn đi Nha Trang từ 11/04/2027 đến 13/04/2027. Ngân sách tổng cộng 7 triệu đồng, thích biển và muốn lịch trình vừa phải."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-missing-dates-budget-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "missing_dates_budget",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Đà Lạt và thích thiên nhiên, nhưng chưa chốt ngày đi và ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-missing-dates-budget-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "missing_dates_budget",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Ba người lớn muốn đi Nha Trang và thích biển, nhưng chưa quyết định ngày đi lẫn ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-duration-conflict-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "duration_conflict",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Đà Lạt đúng 3 ngày, từ 10/05/2027 đến 14/05/2027. Tổng ngân sách 6 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-duration-conflict-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "duration_conflict",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Ba người lớn muốn đi Nha Trang đúng 3 ngày, từ 20/05/2027 đến 24/05/2027. Tổng ngân sách 8 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-english-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "english",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Two adults are visiting Da Lat from June 2 to June 4, 2027. Our total budget is 5 million VND. We like history, prefer a relaxed pace, and must avoid stairs."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-english-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "english",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Four adults are visiting Nha Trang from June 8 through June 10, 2027. Our total budget is 12 million VND. We like food and beaches and want a moderate pace."
+      }
+    },
+    {
+      "case_id": "uc01-unsupported-bangkok-v1",
+      "destination_id": null,
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "unsupported",
+      "hard_constraint_case": false,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Bangkok từ 15/06/2027 đến 17/06/2027, tổng ngân sách 8 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-unsupported-sa-pa-v1",
+      "destination_id": null,
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "unsupported",
+      "hard_constraint_case": false,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Sa Pa từ 20/06/2027 đến 22/06/2027, tổng ngân sách 7 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-missing-budget-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "missing_budget",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn đi Đà Lạt từ 01/07/2027 đến 03/07/2027, thích quán cà phê nhưng chưa chốt ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-missing-budget-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "missing_budget",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Ba người lớn đi Nha Trang từ 05/07/2027 đến 07/07/2027, thích ẩm thực nhưng chưa xác định tổng ngân sách."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-reversed-dates-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "reversed_dates",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Hai người lớn muốn đi Đà Lạt từ 15/07/2027 đến 12/07/2027, tổng ngân sách 5 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-reversed-dates-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "reversed_dates",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Ba người lớn muốn đi Nha Trang từ 25/07/2027 về ngày 22/07/2027, ngân sách tổng 8 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-too-many-travelers-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "too_many_travelers",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Năm người lớn và hai trẻ em 7, 10 tuổi đi Đà Lạt từ 01/08/2027 đến 03/08/2027, tổng ngân sách 12 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-too-many-travelers-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "too_many_travelers",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Bảy người lớn muốn đi Nha Trang từ 05/08/2027 đến 07/08/2027, tổng ngân sách 15 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-too-many-days-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "too_many_days",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Hai người lớn đi Đà Lạt từ 10/08/2027 đến 15/08/2027, tổng ngân sách 9 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-too-many-days-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "too_many_days",
+      "hard_constraint_case": true,
+      "conflict_case": true,
+      "input": {
+        "request_text": "Ba người lớn đi Nha Trang từ 20/08/2027 đến 25/08/2027, tổng ngân sách 11 triệu đồng."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-family-mobility-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "family_mobility",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn và một bé 6 tuổi đi Đà Lạt từ 01/09/2027 đến 03/09/2027, tổng ngân sách 7 triệu đồng. Bé không leo nhiều."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-family-mobility-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "family_mobility",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn và một bé 8 tuổi đi Nha Trang từ 05/09/2027 đến 07/09/2027, tổng ngân sách 8 triệu đồng. Không đi bộ xa."
+      }
+    },
+    {
+      "case_id": "uc01-da-lat-verbal-constraints-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "verbal_constraints",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Hai người lớn đi Đà Lạt từ 10/09/2027 đến 12/09/2027, tổng ngân sách 6 triệu đồng. Tôi ăn chay và không đi bộ quá 3 km mỗi ngày."
+      }
+    },
+    {
+      "case_id": "uc01-nha-trang-verbal-constraints-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "category": "verbal_constraints",
+      "hard_constraint_case": true,
+      "conflict_case": false,
+      "input": {
+        "request_text": "Ba người lớn đi Nha Trang từ 15/09/2027 đến 17/09/2027, tổng ngân sách 9 triệu đồng. Chúng tôi ăn chay và không đi xe máy."
+      }
+    }
+  ]
+}

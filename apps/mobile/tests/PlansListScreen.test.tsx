@@ -190,7 +190,7 @@ describe("PlansListScreen", () => {
 
     expect(await screen.findByTestId("plans-list-screen")).toBeTruthy();
     expect(await screen.findByTestId("plans-empty-state")).toBeTruthy();
-    expect(screen.getByText("Danh sách kế hoạch đang trống")).toBeTruthy();
+    expect(screen.getByText("Chưa có kế hoạch nào")).toBeTruthy();
     expect(screen.getByTestId("plans-create-btn")).toBeTruthy();
     expect(screen.getByTestId("bottom-tab-plan")).toBeTruthy();
   });
@@ -286,7 +286,7 @@ describe("PlansListScreen", () => {
 
     await screen.findByTestId("plan-card-trip-dl-1");
     expect(screen.queryByText("Đã xác nhận")).toBeNull();
-    expect(screen.getByText(/Tạo ngày/)).toBeTruthy();
+    expect(screen.getAllByText(/ngân sách chưa xác minh|₫/).length).toBeGreaterThan(0);
 
     fireEvent.press(screen.getByTestId("plans-filter-nha-trang"));
     expect(screen.getByTestId("plans-filtered-empty-state")).toBeTruthy();
@@ -317,7 +317,7 @@ describe("PlansListScreen", () => {
     renderPlansList(api);
 
     await screen.findByTestId("plan-card-trip-dl-1");
-    expect(screen.getAllByText("Nháp")).toHaveLength(1);
+    expect(screen.getAllByText("Bản nháp")).toHaveLength(1);
     expect(screen.queryByText("Đã xác nhận")).toBeNull();
 
     const cardsNewest = screen.getAllByTestId(/^plan-card-trip-/);

@@ -94,7 +94,9 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
         planner = FakePlanner()
 
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace(trace=AsyncMock())
+            ),
             patch(f"{SERVICE}.create_planner_agent", return_value=planner),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
         ):
@@ -143,7 +145,9 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
         service, trips, _ = self._service(update_error=409)
 
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace(trace=AsyncMock())
+            ),
             patch(f"{SERVICE}.create_planner_agent", return_value=FakePlanner()),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
             self.assertRaises(HTTPException) as caught,
@@ -181,7 +185,10 @@ class ItineraryServiceTests(unittest.IsolatedAsyncioTestCase):
             service, trips, _ = self._service()
             with (
                 self.subTest(code=code),
-                patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+                patch(
+                    f"{SERVICE}.create_agent_runtime",
+                    return_value=SimpleNamespace(trace=AsyncMock()),
+                ),
                 patch(
                     f"{SERVICE}.create_planner_agent",
                     return_value=FakePlanner(ToolError(code, "planner")),
@@ -202,7 +209,9 @@ class ItineraryTraceFailureTests(unittest.IsolatedAsyncioTestCase):
         broken_sink = AsyncMock(side_effect=RuntimeError("trace store down"))
 
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace(trace=AsyncMock())
+            ),
             patch(
                 f"{SERVICE}.create_planner_agent",
                 return_value=FakePlanner(ToolError("invalid_data", "planner")),
@@ -223,14 +232,18 @@ class ItineraryCancellationTests(unittest.IsolatedAsyncioTestCase):
         trips = FakeTripService(log, {"profile": _profile()})
         service = TripPlanningService(FakeSession(log), trips)  # type: ignore[arg-type]
         sink = AsyncMock()
+        planner_started = asyncio.Event()
 
         class HangingPlanner:
             async def plan(self, profile: TripProfile, *, trip_id: UUID) -> PlanningResult:
+                planner_started.set()
                 await asyncio.sleep(10)
                 raise AssertionError("not reached")
 
         with (
-            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace(trace=AsyncMock())
+            ),
             patch(f"{SERVICE}.create_planner_agent", return_value=HangingPlanner()),
             patch(f"{SERVICE}.DatabaseTraceSink", return_value=sink),
         ):
@@ -239,7 +252,7 @@ class ItineraryCancellationTests(unittest.IsolatedAsyncioTestCase):
                     "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
                 )
             )
-            await asyncio.sleep(0.05)
+            await asyncio.wait_for(planner_started.wait(), timeout=2)
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):
                 await task
@@ -306,6 +319,19 @@ class ItineraryHttpTests(unittest.TestCase):
 
 
 class ItineraryApiContractTests(unittest.TestCase):
+    def test_planning_memory_contract_is_shared_by_sync_and_run_creation(self) -> None:
+        schema = app.openapi()
+        preview = schema["paths"]["/api/trips/{trip_id}/planning-memories"]["get"]
+        response = preview["responses"]["200"]["content"]["application/json"]["schema"]
+        self.assertTrue(preview["security"])
+        self.assertTrue(response["$ref"].endswith("/TripPlanningMemoriesResponse"))
+        for path in ("/api/trips/{trip_id}/itinerary", "/api/trips/{trip_id}/itinerary/runs"):
+            request = schema["paths"][path]["post"]["requestBody"]["content"]["application/json"]
+            self.assertTrue(request["schema"]["$ref"].endswith("/CreateItineraryRequest"))
+        components = schema["components"]["schemas"]
+        self.assertIn("excluded_memory_ids", components["CreateItineraryRequest"]["properties"])
+        self.assertIn("applied_memories", components["PlannerMemoryContext"]["properties"])
+
     def test_itinerary_route_exposes_locked_dtos_and_errors(self) -> None:
         schema = app.openapi()
         operation = schema["paths"]["/api/trips/{trip_id}/itinerary"]["post"]

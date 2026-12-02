@@ -97,7 +97,7 @@ export function ReviewSummary({ reviews, details, onSelectSlot }: Props) {
       const StatusIcon = isMissing ? Hourglass : approved ? CircleCheck : TriangleAlert;
       const statusTone = isMissing ? "neutral" : approved ? "success" : "warning";
       const statusLabel = isMissing ? "Chưa hoàn thành" : approved ? "Đạt" : "Cần điều chỉnh";
-      return <View key={id} style={styles.card}>
+      return <View key={id} style={[styles.card, isMissing ? styles.cardMissing : !approved ? styles.cardWarn : undefined]}>
         <View style={styles.cardHeader}>
           <IconBadge Icon={Icon} size="sm" tone={statusTone === "neutral" ? "neutral" : "primary"} />
           <Text style={styles.cardTitle}>{label}</Text>

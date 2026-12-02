@@ -171,6 +171,8 @@ class MigrationRunner:
             applied = await self.get_applied_versions(conn)
 
             for m in migrations:
+                if target_version and m.version > target_version:
+                    break
                 if m.version in applied:
                     continue
 

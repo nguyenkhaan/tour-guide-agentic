@@ -4,7 +4,7 @@
 
 ## 1. Mục tiêu
 
-Khôi phục tài khoản theo D-28: người dùng yêu cầu OTP qua email đã đăng ký, xác minh mã, đặt mật khẩu mới rồi quay lại đăng nhập. FastAPI gửi qua Mailpit trong development và SMTP có TLS ở production; triển khai migration 0011 lên database chung cần review nhóm.
+Khôi phục tài khoản theo D-28: người dùng yêu cầu OTP qua email đã đăng ký, xác minh mã, đặt mật khẩu mới rồi quay lại đăng nhập. FastAPI gửi qua Mailpit trong development và SMTP có TLS ở production; triển khai migration 0011 lên database chung cần review nhóm. [Kiểm chỉ đọc 01/12/2026](../reports/PS3.2.3-shared-0011-2026-12-01.json) xác nhận shared đã có migration và các đối tượng 0011; lượt kiểm không thay đổi database.
 
 Người dùng là du khách Việt hoặc Anh đi một địa điểm được hệ thống hỗ trợ, theo nhóm 1–6 người trong 1–5 ngày. Lần triển khai đầu hỗ trợ Đà Lạt (`da-lat`) và Nha Trang (`nha-trang`). Họ có thể chọn địa điểm, mô tả nhu cầu bằng lời tự nhiên, xem lịch trình theo ngày và trên bản đồ, hỏi thuyết minh có trích dẫn, xử lý sự cố và quản lý sở thích đã lưu. Mọi thông tin chưa có nguồn được ghi rõ là chưa xác minh; agent không tự quyết định chi tiền hay lộ dữ liệu vị trí.
 
@@ -75,6 +75,8 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Preview corpus UC-03 | `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus` |
 | Smoke thuyết minh UC-03 | [Lệnh kiểm retrieval, generation và citation](../design/rag.md#câu-trả-lời) |
 | Kiểm truy xuất UC-03 | [Lệnh truy xuất thử từ backend](../design/rag.md#contract-một-đoạn-truy-xuất) |
+| Eval một case | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --case-id <case_id>` |
+| Eval toàn bộ / theo UC / liệt kê suite | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --all` · `--uc <UC>` · `--list` ([hướng dẫn](../quality/eval-harness-guide.md)) |
 | Cài mobile | `cd apps/mobile && bun install --frozen-lockfile` |
 | Lint mobile | `cd apps/mobile && bun run lint` (sửa: `bun run lint:fix`) |
 | Type check mobile | `cd apps/mobile && bun run typecheck` |
@@ -84,7 +86,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | Khởi động mobile app | `cd apps/mobile && bun run start` |
 | Quét secret | `./scripts/check-secrets.sh` |
-| Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration và Playwright controlled; bắt buộc Bun 1.3.14, generated artifacts khớp HEAD, không bỏ qua integration/E2E) |
+| Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration và Playwright controlled; bắt buộc Bun 1.3.14, generated artifacts khớp HEAD, không bỏ qua integration/E2E; database suite cần `RUN_LIVE_LLM_TESTS=1`, cấu hình `AGENT_*`, MinIO và schema test sẵn sàng) |
 | Khởi động đồng thời dev | `./scripts/run-dev.sh` |
 
 Các nhóm lệnh còn lại cần chốt theo contract sau:

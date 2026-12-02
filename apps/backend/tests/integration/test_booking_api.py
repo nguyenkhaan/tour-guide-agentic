@@ -15,6 +15,7 @@ from src.modules.booking.booking_dto import (
     CancelBookingRequest,
     ConfirmBookingRequest,
     HoldBookingRequest,
+    HoldBookingResponse,
     IssueApprovalRequest,
     RefreshHoldRequest,
     SearchAvailabilityRequest,
@@ -544,12 +545,18 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             )
             self.assertIn("refresh-hold", err.detail)
 
-            refreshed = await self.service_call(
-                "refresh_hold",
-                self.user_a,
-                trip.trip_id,
-                {"hold_id": hold.hold_id},
-            )
+            path = f"/api/trips/{trip.trip_id}/booking"
+            body = {"hold_id": str(hold.hold_id)}
+            async with self.client() as client:
+                for headers, status in (({}, 401), (self.bearer(self.user_b), 404)):
+                    denied = await client.post(path + "/refresh-hold", json=body, headers=headers)
+                    self.assertEqual(denied.status_code, status)
+                    self.assertEqual(set(denied.json()), {"path", "timestamp", "detail"})
+                response = await client.post(
+                    path + "/refresh-hold", json=body, headers=self.bearer(self.user_a)
+                )
+                self.assertEqual(response.status_code, 200)
+                refreshed = HoldBookingResponse.model_validate(response.json())
             self.assertEqual(refreshed.price_vnd, 1_100_000)
             self.assertEqual(refreshed.price_changed, "increased")
             self.assertEqual(refreshed.total_planned_cost_vnd, 1_100_000)
@@ -579,6 +586,21 @@ class BookingServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(reconfirmed.status, "confirmed")
             self.assertEqual(reconfirmed.price_vnd, 1_100_000)
             self.assertEqual(reconfirmed.total_planned_cost_vnd, 1_100_000)
+            async with self.client() as client:
+                replay = await client.post(
+                    path + "/confirm",
+                    headers=self.bearer(self.user_a),
+                    json={
+                        "hold_id": str(hold.hold_id),
+                        "approval_id": str(new_approval.approval_id),
+                        "idempotency_key": "reconfirm-key",
+                    },
+                )
+                self.assertEqual(replay.status_code, 200)
+                self.assertEqual(replay.json()["booking_id"], str(reconfirmed.booking_id))
+                history = await client.get(path, headers=self.bearer(self.user_a))
+                self.assertEqual(history.status_code, 200)
+                self.assertEqual(len(history.json()["items"]), 1)
         finally:
             mock_booking_gateway.reset()
 

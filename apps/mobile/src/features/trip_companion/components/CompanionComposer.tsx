@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { ArrowUp, Square } from "lucide-react-native";
+import { Send, Square } from "lucide-react-native";
 
 import { VoiceInputButton } from "../../../components/VoiceInputButton";
 import { useVoiceInput } from "../../../components/useVoiceInput";
@@ -43,11 +43,12 @@ export function CompanionComposer({ value, onChangeText, onSend, onStop, phase, 
       : <Pressable accessibilityRole="button" accessibilityLabel="Gửi" accessibilityState={{ disabled: !canSend }} disabled={!canSend}
         onPress={onSend} style={({ pressed }) => [styles.button, canSend ? styles.send : styles.sendDisabled, pressed && styles.pressed]}
         testID="companion-send">
-        <ArrowUp color={tokens.color.white} size={20} strokeWidth={2.5} />
+        <Send color={tokens.color.white} size={22} strokeWidth={1.9} />
       </Pressable>;
 
   return <View style={[styles.wrap, { paddingBottom: Math.max(bottomInset, 8) }]} testID="companion-composer">
     <View style={styles.row}>
+      <VoiceInputButton active={voice.active} disabled={disabled || busy} onPress={() => void voice.toggle()} />
       <TextInput
         accessibilityLabel="Hỏi trợ lý về chuyến đi"
         editable={!disabled && !voice.active}
@@ -55,14 +56,13 @@ export function CompanionComposer({ value, onChangeText, onSend, onStop, phase, 
         multiline
         onChangeText={onChangeText}
         onContentSizeChange={(event) => setHeight(Math.min(INPUT_MAX_HEIGHT, Math.max(INPUT_MIN_HEIGHT, event.nativeEvent.contentSize.height + 24)))}
-        placeholder="Hỏi trợ lý về chuyến đi…"
-        placeholderTextColor={tokens.color.muted}
+        placeholder="Hỏi trợ lý…"
+        placeholderTextColor={tokens.color.faint}
         scrollEnabled={height >= INPUT_MAX_HEIGHT}
         style={[styles.input, { height }]}
         testID="companion-input"
         value={value}
       />
-      <VoiceInputButton active={voice.active} disabled={disabled || busy} onPress={() => void voice.toggle()} />
       {button}
     </View>
     {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.counter}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -42,6 +43,7 @@ from src.app import (
     memory_router,
     profile_router,
     trip_assistant_router,
+    trip_companion_router,
     trip_profile_router,
     trip_router,
 )
@@ -51,11 +53,16 @@ from src.models.trip_states import TripStateModel
 from src.modules.booking.booking_service import BookingService
 from src.modules.mocks.mock_booking import mock_booking_gateway
 from src.modules.trip.trip_planning_service import _DEFAULT_RUN_STORE
+from src.modules.trip_companion import companion_runs
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import is_within_opening_hours
 from src.services.rag_corpus import load_corpus, split_document
 from src.shared.trip_profile_dto import LodgingPreference
 from tests.integration.test_rc_linked_api import ControlledPlanningModel
+from tests.integration.test_release_application_api import (
+    ControlledCompanionModel,
+    controlled_companion_graph,
+)
 from tests.integration.test_trip_profile_api import DemoWeatherHttp, extraction_for, fake_runtime
 from tests.narration_http_server import create_test_app
 from tests.test_incident_service import planner
@@ -69,6 +76,7 @@ def create_release_test_app():
         trip_profile_router,
         trip_router,
         trip_assistant_router,
+        trip_companion_router,
         memory_router,
         memory_proposal_router,
         booking_router,
@@ -139,6 +147,11 @@ def create_release_test_app():
                     model.structured = lambda schema: (
                         RunnableLambda(two_stops) if schema is PlannerDraft else structured(schema)
                     )
+                return model.runtime(**kwargs)
+
+            def companion_runtime(**kwargs):
+                model = ControlledCompanionModel()
+                model.case = state["release_case"]
                 return model.runtime(**kwargs)
 
             weather = DemoWeatherHttp()
@@ -266,6 +279,18 @@ def create_release_test_app():
                 ),
                 ("src.modules.narration.narration_service.create_agent_runtime", narration_runtime),
                 ("src.modules.narration.narration_service.narration_graph", narration_graph),
+                (
+                    "src.modules.trip_companion.companion_service.get_sessionmaker",
+                    lambda: state["factory"],
+                ),
+                (
+                    "src.modules.trip_companion.companion_service.create_agent_runtime",
+                    companion_runtime,
+                ),
+                (
+                    "src.modules.trip_companion.companion_service.companion_graph",
+                    controlled_companion_graph,
+                ),
             ):
                 stack.enter_context(patch(target, replacement))
             stack.enter_context(patch.object(ProviderHttpClient, "request", provider_request))
@@ -310,11 +335,23 @@ def create_release_test_app():
                     if record.user_id in state["owner_ids"]
                 ]
                 tasks = [record.task for record in owned if record.task and not record.task.done()]
+                companion_owned = [
+                    record
+                    for record in companion_runs.COMPANION_RUNS.values()
+                    if record.owner in state["owner_ids"]
+                ]
+                tasks.extend(
+                    record.task
+                    for record in companion_owned
+                    if record.task and not record.task.done()
+                )
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
                 for record in owned:
                     _DEFAULT_RUN_STORE._runs.pop(record.run_id, None)
+                for record in companion_owned:
+                    companion_runs.COMPANION_RUNS.pop(record.response.run_id, None)
 
     app.router.lifespan_context = lifespan
 
@@ -323,6 +360,8 @@ def create_release_test_app():
         if body.get("case") not in {
             "valid",
             "model_timeout",
+            "companion_wait",
+            "companion_timeout",
             "database_unavailable",
             "weather_unavailable",
             "routing_unavailable",
@@ -378,6 +417,9 @@ def create_release_test_app():
                     "version": trip.version,
                     "pending_decision": bool(trip.state_json.get("pending_decision")),
                     "has_itinerary": bool(trip.state_json.get("itinerary")),
+                    "state_sha256": hashlib.sha256(
+                        json.dumps(trip.state_json, sort_keys=True).encode()
+                    ).hexdigest(),
                 }
                 for trip in trips
             ],
