@@ -616,7 +616,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       {loadingMore ? <ActivityIndicator color={tokens.color.primary} /> : null}
       {loadMoreError ? (
         <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={styles.loadMoreRetry} testID="plans-load-more-retry">
-          <Text style={styles.cardOpenText}>Chưa tải thêm được · Thử lại</Text>
+          <Text style={styles.loadMoreRetryText}>Chưa tải thêm được · Thử lại</Text>
         </Pressable>
       ) : null}
       {!nextCursor && !loadingMore && trips.length > PAGE_SIZE ? <Text style={styles.listEnd}>Đã hiển thị tất cả {trips.length} kế hoạch</Text> : null}

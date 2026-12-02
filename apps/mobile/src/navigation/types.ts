@@ -11,7 +11,7 @@ export type RootStackParamList = {
     docId: string;
     language?: "vi" | "en";
   };
-  NarrationChat: { destinationId?: string; poiId?: string; language?: "vi" | "en"; agentSessionId?: string; title?: string; tripId?: string; initialQuestion?: string } | undefined;
+  NarrationChat: { destinationId?: string; poiId?: string; language?: "vi" | "en"; agentSessionId?: string; title?: string; tripId?: string; initialQuestion?: string; chatIntent?: "auto" | "knowledge" } | undefined;
   TripAssistant: { tripId: string; destinationId: string; agentSessionId?: string; poiId?: string };
   TripCompanion: { tripId: string; destinationId: string };
   PlansList:
@@ -36,6 +36,7 @@ export type RootStackParamList = {
         tripId?: string;
         scenario?: ItineraryScenarioId;
         initialTab?: "timeline" | "map";
+        returnToChat?: boolean;
       }
     | undefined;
   ItineraryEdit: {

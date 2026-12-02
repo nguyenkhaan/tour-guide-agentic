@@ -3129,6 +3129,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Created Plans */
+            created_plans?: components["schemas"]["PlanBoardCardDTO"][];
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /**
              * Message Id
@@ -3139,6 +3141,7 @@ export interface components {
             metadata_json?: {
                 [key: string]: unknown;
             };
+            plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
              * Role
              * @enum {string}
@@ -3214,10 +3217,12 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "resolving" | "retrieving" | "generating" | "checking_citation" | "responding";
+            stage: "resolving" | "retrieving" | "retrieving_preferences" | "clarifying" | "proposing_plan" | "planning_itinerary" | "reviewing_itinerary" | "generating" | "checking_citation" | "responding";
         };
         /** NarrationRequest */
         NarrationRequest: {
+            /** Action */
+            action?: ("approve_plan" | "cancel_plan") | null;
             /** Agent Session Id */
             agent_session_id?: string | null;
             /** Client Turn Id */
@@ -3255,6 +3260,8 @@ export interface components {
              * @enum {string}
              */
             preferred_language: "vi" | "en";
+            /** Proposal Id */
+            proposal_id?: string | null;
             /** Question */
             question: string;
         };
@@ -3269,6 +3276,8 @@ export interface components {
              * @default []
              */
             clarification_options: components["schemas"]["NarrationPoiOption"][];
+            /** Created Plans */
+            created_plans?: components["schemas"]["PlanBoardCardDTO"][];
             /** Destination Id */
             destination_id: string;
             /** Insufficient Evidence */
@@ -3278,6 +3287,7 @@ export interface components {
              * @enum {string}
              */
             language: "vi" | "en";
+            plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
              * Poi Ids
              * @default []
@@ -3296,17 +3306,21 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "completed" | "insufficient_evidence" | "provider_unavailable" | "generation_failed" | "needs_clarification";
+            status: "completed" | "insufficient_evidence" | "provider_unavailable" | "generation_failed" | "needs_clarification" | "unsupported";
             /** Suggested Destination Id */
             suggested_destination_id?: string | null;
         };
         /** NarrationRunResponse */
         NarrationRunResponse: {
+            /** Created Plans */
+            created_plans?: components["schemas"]["PlanBoardCardDTO"][];
             /** Current Stage */
-            current_stage?: ("resolving" | "retrieving" | "generating" | "checking_citation" | "responding") | null;
+            current_stage?: ("resolving" | "retrieving" | "retrieving_preferences" | "clarifying" | "proposing_plan" | "planning_itinerary" | "reviewing_itinerary" | "generating" | "checking_citation" | "responding") | null;
             /** Destination Id */
             destination_id: string;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
+            plan_progress?: components["schemas"]["PlanProgressDTO"] | null;
+            plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
              * Progress
              * @default []
@@ -3488,6 +3502,141 @@ export interface components {
             updated_at: string;
             /** User Id */
             user_id: string;
+        };
+        /** PlanBoardCardDTO */
+        PlanBoardCardDTO: {
+            /** Budget Total Vnd */
+            budget_total_vnd?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Error Message */
+            error_message?: string | null;
+            /**
+             * Is Deleted
+             * @default false
+             */
+            is_deleted: boolean;
+            /** Itinerary Confirmation */
+            itinerary_confirmation?: ("draft" | "confirmed") | null;
+            /** Requested Destination */
+            requested_destination?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "planned" | "in_progress" | "completed" | "cancelled";
+            /** Title */
+            title?: string | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
+        /** PlanProgressDTO */
+        PlanProgressDTO: {
+            /** Plan Count */
+            plan_count: number;
+            /** Plan Index */
+            plan_index: number;
+        };
+        /** PlanProposalDTO */
+        PlanProposalDTO: {
+            /** Plan Count */
+            plan_count: number;
+            /** Plans */
+            plans: components["schemas"]["PlanProposalSpecDTO"][];
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "awaiting_approval" | "approved" | "cancelled" | "superseded" | "expired";
+        };
+        /** PlanProposalSpecDTO */
+        PlanProposalSpecDTO: {
+            /** Accommodation Poi Id */
+            accommodation_poi_id?: string | null;
+            /** Adults */
+            adults: number;
+            /**
+             * Budget Includes
+             * @default []
+             */
+            budget_includes: string[];
+            /** Budget Total Vnd */
+            budget_total_vnd: number;
+            /**
+             * Child Heights Cm
+             * @default []
+             */
+            child_heights_cm: (number | null)[];
+            /**
+             * Children Ages
+             * @default []
+             */
+            children_ages: number[];
+            /**
+             * Defaulted Fields
+             * @default []
+             */
+            defaulted_fields: string[];
+            /** Destination Id */
+            destination_id: string;
+            /** Destination Name */
+            destination_name: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests: string[];
+            /** Lodging Mode */
+            lodging_mode?: ("none" | "auto" | "selected") | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Overridden Fields
+             * @default []
+             */
+            overridden_fields: string[];
+            /** Pace */
+            pace?: string | null;
+            /** Plan Index */
+            plan_index: number;
+            /**
+             * Preferred Poi Ids
+             * @default []
+             */
+            preferred_poi_ids: string[];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title?: string | null;
+            /** Transport */
+            transport?: string | null;
+            /** Variation Focus */
+            variation_focus?: string | null;
         };
         /**
          * PlannerMemoryContext

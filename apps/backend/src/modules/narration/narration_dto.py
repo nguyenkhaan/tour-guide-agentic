@@ -1,3 +1,4 @@
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -15,8 +16,77 @@ NarrationStatus = Literal[
     "provider_unavailable",
     "generation_failed",
     "needs_clarification",
+    "unsupported",
 ]
-NarrationStage = Literal["resolving", "retrieving", "generating", "checking_citation", "responding"]
+NarrationStage = Literal[
+    "resolving",
+    "retrieving",
+    "retrieving_preferences",
+    "clarifying",
+    "proposing_plan",
+    "planning_itinerary",
+    "reviewing_itinerary",
+    "generating",
+    "checking_citation",
+    "responding",
+]
+
+
+class PlanProposalSpecDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_index: int = Field(ge=1, le=3)
+    title: str | None = None
+    destination_id: DestinationId
+    destination_name: str
+    start_date: date
+    end_date: date
+    adults: int
+    children_ages: tuple[int, ...] = ()
+    child_heights_cm: tuple[int | None, ...] = ()
+    budget_total_vnd: int
+    budget_includes: tuple[str, ...] = ()
+    pace: str | None = None
+    transport: str | None = None
+    interests: tuple[str, ...] = ()
+    preferred_poi_ids: tuple[str, ...] = ()
+    lodging_mode: Literal["auto", "none", "selected"] | None = None
+    accommodation_poi_id: str | None = None
+    notes: str | None = None
+    variation_focus: str | None = None
+    defaulted_fields: tuple[str, ...] = ()
+    overridden_fields: tuple[str, ...] = ()
+
+
+class PlanProposalDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: UUID
+    status: Literal["awaiting_approval", "approved", "cancelled", "superseded", "expired"]
+    plan_count: int = Field(ge=1, le=3)
+    plans: tuple[PlanProposalSpecDTO, ...] = Field(min_length=1, max_length=3)
+
+
+class PlanBoardCardDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trip_id: UUID
+    title: str | None = None
+    destination_id: DestinationId
+    requested_destination: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    status: Literal["draft", "planned", "in_progress", "completed", "cancelled"]
+    itinerary_confirmation: Literal["draft", "confirmed"] | None = None
+    budget_total_vnd: int | None = None
+    created_at: datetime
+    is_deleted: bool = False
+    error_message: str | None = None
+
+
+class PlanProgressDTO(BaseModel):
+    plan_index: int = Field(ge=1, le=3)
+    plan_count: int = Field(ge=1, le=3)
 
 
 class NarrationRequest(BaseModel):
@@ -32,11 +102,19 @@ class NarrationRequest(BaseModel):
     intent: Literal["auto", "knowledge"] = "auto"
     client_turn_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{8,64}$")] | None = None
     mode: NarrationMode = "short"
+    action: Literal["approve_plan", "cancel_plan"] | None = None
+    proposal_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_scope(self) -> "NarrationRequest":
         if self.poi_id and self.poi_ids and self.poi_ids != (self.poi_id,):
             raise ValueError("Use one POI scope representation")
+        if (self.action is None) != (self.proposal_id is None):
+            raise ValueError("Plan action and proposal identifier must be supplied together")
+        if self.action and (
+            self.intent != "auto" or self.agent_session_id is None or self.poi_id or self.poi_ids
+        ):
+            raise ValueError("Plan actions require a general chat session")
         return self
 
 
@@ -73,6 +151,8 @@ class NarrationResponse(BaseModel):
     poi_ids: tuple[PoiId, ...] = ()
     clarification_options: tuple[NarrationPoiOption, ...] = ()
     suggested_destination_id: DestinationId | None = None
+    plan_proposal: PlanProposalDTO | None = None
+    created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
 
 
 class NarrationRunResponse(BaseModel):
@@ -83,3 +163,6 @@ class NarrationRunResponse(BaseModel):
     progress: tuple[NarrationProgress, ...] = ()
     result: NarrationResponse | None = None
     memory_suggestion: MemoryProposalResultResponse | None = None
+    plan_proposal: PlanProposalDTO | None = None
+    created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
+    plan_progress: PlanProgressDTO | None = None

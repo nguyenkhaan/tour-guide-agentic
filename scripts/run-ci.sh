@@ -38,6 +38,7 @@ uv run --locked python -m unittest tests.test_review_fact_guards
 uv run --locked python -m unittest tests.test_memory_dtos
 uv run --locked python -m unittest tests.test_memory_api
 uv run --locked python -m unittest tests.test_memory_proposals
+uv run --locked python -m unittest tests.test_chat_plan_creation
 uv run --locked python -m unittest tests.test_planner_memory_context
 uv run --locked python -m unittest tests.test_memory_trip_only
 uv run --locked python -m unittest tests.test_memory_tools

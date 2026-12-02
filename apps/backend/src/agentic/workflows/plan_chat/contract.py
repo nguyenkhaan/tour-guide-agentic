@@ -1,0 +1,42 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from src.agentic.workflows.intake.contract import TripProfileExtraction
+from src.modules.narration.narration_dto import PlanProposalDTO, PlanProposalSpecDTO
+from src.shared.trip_profile_dto import TripProfile
+
+
+class PlanChatInput(TripProfileExtraction):
+    plan_index: int | None = Field(default=None, ge=1, le=3)
+    title: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=200)
+
+
+class PlanChatDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    intent: Literal["planning", "knowledge"]
+    plan_count: int | None = Field(default=None, ge=1)
+    plans: tuple[PlanChatInput, ...] = Field(default=(), max_length=3)
+
+
+class PlanChatExtraction(PlanChatDecision):
+    plan_count: int = Field(default=1, ge=1)
+
+
+class ChatPlanState(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    intake: PlanChatExtraction
+    proposal: PlanProposalDTO | None = None
+    expires_at: datetime
+
+
+class ResolvedChatPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    profile: TripProfile
+    spec: PlanProposalSpecDTO | None = None
+    questions: tuple[str, ...] = ()
