@@ -497,26 +497,24 @@ class IncidentService:
                     signatures.add(signature)
                     options.append(option)
 
-            # Model strategies propose alternatives; "reduce activities / rest" is built
-            # deterministically below so a valid option exists even when the model fails.
-            for strategy in (
-                "Replace the affected activity with a suitable alternative.",
-                "Reschedule the affected activity later the same day, or remove it if no "
-                "feasible time remains.",
-            ):
-                attempt_events: list[TraceEvent] = []
-                try:
-                    option = await self._generate_option(
-                        deps, attempt_events, old, body, protected, days, replan, strategy
-                    )
-                except ToolError as error:
-                    failure = error
-                    if error.code in {"timeout", "unavailable", "permission_denied"}:
-                        break
-                    continue
-                finally:
-                    events.extend(attempt_events)
+            attempt_events: list[TraceEvent] = []
+            try:
+                option = await self._generate_option(
+                    deps,
+                    attempt_events,
+                    old,
+                    body,
+                    protected,
+                    days,
+                    replan,
+                    "Replace or reschedule the affected activity when feasible.",
+                )
+            except ToolError as error:
+                failure = error
+            else:
                 add(option)
+            finally:
+                events.extend(attempt_events)
             fallback = await self._fallback_option(
                 deps, state, old, body, protected, days, replan.profile
             )

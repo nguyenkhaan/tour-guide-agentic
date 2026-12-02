@@ -206,8 +206,9 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                     affected_slot_ids=[old.days[0].slots[1].slot_id],
                 ),
             )
-        # Two model alternatives plus the deterministic reduced-day option.
-        self.assertEqual(len(pending.options), 3)
+        # Stop after one validated model option; keep the reduced-day alternative.
+        self.assertEqual(len(pending.options), 2)
+        self.assertEqual(len(drafts), 1)
         self.assertEqual(await service.pending("owner", repo.trip.trip_id), pending)
         self.assertEqual(repo.state.itinerary["itinerary"], old.model_dump(mode="json"))
 

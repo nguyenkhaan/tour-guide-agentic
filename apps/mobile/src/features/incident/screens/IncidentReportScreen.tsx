@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ChevronLeft, CircleCheck, CircleHelp, Clock, Cloud, Heart, Lock, TriangleAlert } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { IncidentDecision, IncidentOption, ReportIncidentRequest, TripApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -70,6 +70,9 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   const [step, setStep] = useState<Step>(1);
   const [type, setType] = useState<IncidentType | null>(null);
   const [affected, setAffected] = useState<string[]>([]);
+  const [selectedDays, setSelectedDays] = useState<number[]>([]);
+  const [seconds, setSeconds] = useState(0);
+  const reportController = useRef<AbortController | null>(null);
   const [optionId, setOptionId] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState(false);
@@ -78,6 +81,14 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   const [reload, setReload] = useState(0);
   const active = useRef(false);
   const inFlight = useRef(false);
+
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   useEffect(() => {
     active.current = true;
@@ -101,7 +112,7 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
         if (!cancelled) setStatus("error");
       }
     })();
-    return () => { active.current = false; cancelled = true; };
+    return () => { active.current = false; cancelled = true; reportController.current?.abort(); };
   }, [api, tripId, reload]);
 
   const options = decision?.options ?? [];
@@ -127,23 +138,27 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   const report = async () => {
     if (!trip || !type || !affected.length || !api.reportIncident || inFlight.current) return;
     inFlight.current = true;
+    const controller = new AbortController();
+    reportController.current = controller;
     setBusy(true);
     setError(null);
     try {
-      const next = await api.reportIncident(tripId, { expected_version: trip.version, incident_type: type, affected_slot_ids: affected });
-      if (!active.current) return;
+      const next = await api.reportIncident(tripId, { expected_version: trip.version, incident_type: type, affected_slot_ids: affected }, controller.signal);
+      if (!active.current || controller.signal.aborted) return;
       setDecision(next);
       setOptionId(null);
       setStep(3);
     } catch (failure) {
-      if (active.current) {
+      if (active.current && !controller.signal.aborted) {
         setDecision(null);
         handleError(failure);
         setStep(3);
       }
     } finally {
       inFlight.current = false;
+      reportController.current = null;
       if (active.current) setBusy(false);
+      if (active.current && controller.signal.aborted) refresh();
     }
   };
   const choose = async () => {
@@ -188,6 +203,8 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
     <Text accessibilityRole="header" style={styles.headline}>{stepTitles[step].light}<Text style={styles.headlineBold}>{stepTitles[step].bold}</Text></Text>
     {error ? <><StatusRow label={error} variant="danger" />{needsReplan ? <AppButton label="Tối ưu lại lịch trình" onPress={onReplan} testID="incident-replan-entry" /> : <AppButton label="Tải lại tiến trình" variant="outline" disabled={busy} onPress={refresh} />}</> : null}
     {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
+      <ActivityIndicator color={tokens.color.primary} />
+      <Text style={styles.typeCaption}>Đã chờ {seconds} giây</Text>
       <Text style={styles.cardTitle}>Tiến trình xử lý sự cố</Text>
       <Text style={styles.typeCaption}>{step <= 2 ? "1. Đã gửi sự cố và phần lịch bị ảnh hưởng" : "1. Đã gửi phương án bạn xác nhận"}</Text>
       <StatusRow label={step <= 2 ? "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…" : "Đang lưu phương án đã xác nhận…"} variant="info" />
@@ -213,8 +230,14 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
           );
         })}
       </View>
+      <SectionHeader spaced title="Chọn ngày điều chỉnh" />
+      {trip.itinerary.days.map((day) => <Pressable key={day.day_number} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: selectedDays.includes(day.day_number), disabled: busy }} style={styles.slotOption} testID={`incident-day-${day.day_number}`} onPress={() => {
+        const selected = selectedDays.includes(day.day_number);
+        setSelectedDays((previous) => selected ? previous.filter((number) => number !== day.day_number) : [...previous, day.day_number]);
+        if (selected) setAffected((previous) => previous.filter((id) => !day.slots.some((slot) => slot.slot_id === id)));
+      }}><Text style={styles.slotPlace}>{selectedDays.includes(day.day_number) ? "✓ " : "○ "}Ngày {day.day_number}</Text></Pressable>)}
       <SectionHeader spaced title="Hoạt động bị ảnh hưởng" />
-      {trip.itinerary.days.map((day) => <View key={day.day_number} style={styles.dayGroup}>
+      {trip.itinerary.days.filter((day) => selectedDays.includes(day.day_number)).map((day) => <View key={day.day_number} style={styles.dayGroup}>
         {trip.itinerary!.days.length > 1 ? <MonoLabel>{`Ngày ${String(day.day_number).padStart(2, "0")}`}</MonoLabel> : null}
         {day.slots.map((slot) => {
           const done = (trip.completed_slot_ids ?? []).includes(slot.slot_id);
@@ -227,7 +250,9 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
         })}
       </View>)}
       <Text style={styles.note}>Hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ khi điều chỉnh.</Text>
-      <AppButton disabled={!type || !affected.length || busy || !!error || !api.reportIncident} label="Tìm phương án điều chỉnh" onPress={() => void report()} testID="incident-next-options" />
+      <AppButton disabled={!type || !affected.length || selectedDays.some((number) => !trip.itinerary!.days.find((day) => day.day_number === number)?.slots.some((slot) => affected.includes(slot.slot_id))) || busy || !!error || !api.reportIncident} label="Tìm phương án điều chỉnh" onPress={() => void report()} testID="incident-next-options" />
+      <Text style={styles.note}>Chọn ít nhất một hoạt động cho mỗi ngày cần điều chỉnh.</Text>
+      {busy && reportController.current ? <AppButton label="Hủy" onPress={() => reportController.current?.abort()} variant="outline" testID="incident-cancel" /> : null}
     </> : null}
     {step === 3 ? <>
       {!options.length ? <View style={styles.card} testID="incident-empty-options">

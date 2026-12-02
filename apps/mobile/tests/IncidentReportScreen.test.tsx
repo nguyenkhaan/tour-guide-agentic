@@ -15,10 +15,26 @@ const trip = { trip_id: "trip-1", version: 4, destination_id: "da-lat", itinerar
 const pending = { trip_id: "trip-1", state_version: 6, status: "awaiting_user", decision_id: "decision-1", incident_type: "heavy_rain", affected_slot_ids: ["s2"], options: [{ option_id: "option-1", itinerary, validation: { is_valid: true }, cost_delta_vnd: null, requires_booking_change: false }] } as unknown as IncidentDecision;
 const empty: IncidentDecision = { trip_id: "trip-1", state_version: 4, status: "no_pending" };
 
+it("shows stops only after selecting a day and aborts a pending report", async () => {
+  const reportIncident = jest.fn((_trip: string, _body: unknown, signal?: AbortSignal) => new Promise<IncidentDecision>((_resolve, reject) => {
+    signal?.addEventListener("abort", () => reject(new Error("cancelled")));
+  }));
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
+  fireEvent.press(await screen.findByTestId("incident-type-delay"));
+  expect(screen.queryByTestId("incident-slot-s2")).toBeNull();
+  fireEvent.press(screen.getByTestId("incident-day-1"));
+  fireEvent.press(screen.getByTestId("incident-slot-s2"));
+  fireEvent.press(screen.getByTestId("incident-next-options"));
+  fireEvent.press(screen.getByTestId("incident-cancel"));
+  await waitFor(() => expect(reportIncident.mock.calls[0][2]?.aborted).toBe(true));
+  await screen.findByTestId("incident-day-1");
+});
+
 it("explains when no valid incident option can be generated", async () => {
   const reportIncident = jest.fn().mockRejectedValue(new ApiClientError("validation_error", "Incident planning failed", 422));
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
   fireEvent.press(await screen.findByTestId("incident-type-delay"));
+  fireEvent.press(screen.getByTestId("incident-day-1"));
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
   expect(await screen.findByText("Hiện tại không có lịch trình nào" )).toBeTruthy();
@@ -56,11 +72,12 @@ it("reports actual affected slots, preserves completed slots and applies only th
   const chooseIncident = jest.fn().mockResolvedValue({ ...trip, version: 7 });
   const updateDraft = show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident, chooseIncident });
   fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
+  fireEvent.press(screen.getByTestId("incident-day-1"));
   expect(screen.getByTestId("incident-slot-s1").props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
   fireEvent.press(await screen.findByTestId("incident-option-option-1"));
-  expect(reportIncident).toHaveBeenCalledWith("trip-1", { expected_version: 4, incident_type: "heavy_rain", affected_slot_ids: ["s2"] });
+  expect(reportIncident).toHaveBeenCalledWith("trip-1", { expected_version: 4, incident_type: "heavy_rain", affected_slot_ids: ["s2"] }, expect.any(AbortSignal));
   expect(screen.getByText("Chênh lệch chi phí: Chưa xác minh")).toBeTruthy();
   fireEvent.press(screen.getByTestId("incident-next-confirm"));
   expect(chooseIncident).not.toHaveBeenCalled();
@@ -91,6 +108,7 @@ it("explains the actual request phase while waiting for incident options", async
   const reportIncident = jest.fn().mockReturnValue(new Promise<IncidentDecision>((resolve) => { finish = resolve; }));
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
   fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
+  fireEvent.press(screen.getByTestId("incident-day-1"));
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
   expect(screen.getByText("Tiến trình xử lý sự cố")).toBeTruthy();
@@ -108,6 +126,7 @@ it("sends legacy itineraries to a full re-optimization instead of a reload loop"
   (useTripDraft as jest.Mock).mockReturnValue({ draft: { trip: { trip_id: "trip-1", version: 4 } }, updateDraft: jest.fn() });
   render(<IncidentReportScreen navigation={{ goBack: jest.fn(), navigate } as never} route={{ key: "incident", name: "IncidentReport", params: { tripId: "trip-1" } } as never} />);
   fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
+  fireEvent.press(screen.getByTestId("incident-day-1"));
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
   expect(await screen.findByText(/được tạo theo quy tắc cũ/)).toBeTruthy();
