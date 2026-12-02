@@ -10,6 +10,7 @@ from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.intake.contract import ExtractedTravelers
 from src.agentic.workflows.plan_chat.contract import (
     PlanChatDecision,
     PlanChatExtraction,
@@ -18,6 +19,7 @@ from src.agentic.workflows.plan_chat.contract import (
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
 from src.agentic.workflows.plan_chat.nodes import extract_plans, resolve_plan
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 
 _FIRST = (date(2026, 12, 20), date(2026, 12, 22))
 _SECOND = (date(2027, 1, 4), date(2027, 1, 5))
@@ -59,7 +61,7 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
             context, FixedModel(decision), TraceRecorder(context, discard_trace), "fake", "fixed"
         )
 
-    async def test_unumbered_and_numbered_ranges_are_isolated(self) -> None:
+    async def test_unnumbered_and_numbered_ranges_are_isolated(self) -> None:
         first = "đi Đà Lạt từ 20/12/2026 đến 22/12/2026"
         second = "đi Nha Trang từ 2027-01-04 đến 2027-01-05"
         for text in (
@@ -70,6 +72,7 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
             f"{first}; {second}",
             f"{first}\n{second}",
             f"Kế hoạch 1: {first} Kế hoạch 2: {second}",
+            f"Chuyến 1: {first} Chuyến 2: {second}",
             f"Plan 1: {first} Plan 2: {second}",
             f"1.\n{first}\n2.\n{second}",
             f"{first} {second}",
@@ -91,19 +94,30 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
 
     async def test_missing_dates_still_trigger_clarification_in_workflow(self) -> None:
+        complete_except_dates = tuple(
+            plan.model_copy(
+                update={
+                    "travelers": ExtractedTravelers(adults=2),
+                    "budget_vnd": BudgetVnd(total=5_000_000),
+                    "lodging": LodgingPreference(mode="auto"),
+                }
+            )
+            for plan in self.destinations
+        )
         intake, resolved = await run_plan_chat(
-            self.runtime(*self.destinations),
+            self.runtime(*complete_except_dates),
             self.registry,
-            "Tạo 2 kế hoạch: đi Đà Lạt từ 20/12/2026 đến 22/12/2026, còn đi Nha Trang cho 2 người ngân sách 5 triệu ở auto",
+            "Tạo 2 kế hoạch cho 2 người, mỗi kế hoạch ngân sách 5 triệu ở auto: "
+            "đi Đà Lạt từ 20/12/2026 đến 22/12/2026, còn đi Nha Trang",
             None,
             "vi",
             read_preferences,
         )
         self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
         self.assertEqual(len(resolved), 2)
-        self.assertNotIn("dates", resolved[0].profile.missing_info)
-        self.assertIn("dates", resolved[1].profile.missing_info)
-        self.assertTrue(resolved[1].questions)
+        self.assertFalse(resolved[0].profile.missing_info)
+        self.assertEqual(set(resolved[1].profile.missing_info), {"dates"})
+        self.assertRegex(" ".join(resolved[1].questions).casefold(), r"ngày|thời gian")
 
     async def test_resolved_duration_and_relative_dates_are_not_overwritten(self) -> None:
         for first_clause, second_clause in (
