@@ -3527,6 +3527,10 @@ export interface components {
             itinerary_confirmation?: ("draft" | "confirmed") | null;
             /** Requested Destination */
             requested_destination?: string | null;
+            /** Requires User Attention */
+            requires_user_attention?: boolean | null;
+            /** Review Complete */
+            review_complete?: boolean | null;
             /** Start Date */
             start_date?: string | null;
             /**
@@ -3541,6 +3545,8 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+            /** Validation Status */
+            validation_status?: ("valid" | "warning" | "invalid") | null;
         };
         /** PlanProgressDTO */
         PlanProgressDTO: {

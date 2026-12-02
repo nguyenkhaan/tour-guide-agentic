@@ -6041,6 +6041,28 @@
             ],
             "title": "Requested Destination"
           },
+          "requires_user_attention": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires User Attention"
+          },
+          "review_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Complete"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -6079,6 +6101,22 @@
             "format": "uuid",
             "title": "Trip Id",
             "type": "string"
+          },
+          "validation_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "valid",
+                  "warning",
+                  "invalid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Status"
           }
         },
         "required": [

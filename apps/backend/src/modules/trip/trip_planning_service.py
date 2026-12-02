@@ -75,6 +75,7 @@ from src.shared.memory_dto import (
     PlanningMemoryReference,
     TripPlanningMemoriesResponse,
 )
+from src.shared.review_dto import REVIEWER_NAMES
 from src.shared.trip_profile_dto import LodgingPreference, TripProfile
 from src.shared.trip_state_dto import TripState
 
@@ -308,6 +309,7 @@ def _build_itinerary_response(
     profile: TripProfile | None,
     review: PlanningReviewResult | None = None,
 ) -> ItineraryResponse:
+    latest_review = review.review_results[-1] if review and review.review_results else None
     return ItineraryResponse(
         trip_id=trip_id,
         run_id=run_id,
@@ -322,7 +324,9 @@ def _build_itinerary_response(
         validation=planning.validation,
         review_round=review.review_rounds_completed if review else 0,
         review_complete=bool(
-            review and review.review_results and not review.review_results[-1].missing_reviewers
+            latest_review
+            and not latest_review.missing_reviewers
+            and set(REVIEWER_NAMES).issubset(report.reviewer for report in latest_review.reports)
         ),
         requires_user_attention=(review.requires_user_attention if review else True)
         or bool(
@@ -967,6 +971,33 @@ class TripPlanningService:
             await self._persist_trace_after_failure(events, user_id)
             raise
         self._check_session_constraints(user_preferences)
+        if new_draft is not None and (
+            not planning.validation.is_valid or planning.validation.status == "invalid"
+        ):
+            await trace.record(
+                node="persist_itinerary",
+                event_type="workflow_step",
+                started=perf_counter(),
+                status="error",
+                metadata={"operation": "persist_itinerary", "decision": "invalid_not_persisted"},
+            )
+            await trace.record(
+                node="planning_review",
+                event_type="workflow_step",
+                started=perf_counter(),
+                status="error",
+                metadata={
+                    "operation": "planning_review",
+                    "decision": "invalid_after_review"
+                    if review.review_results
+                    else "skipped_invalid",
+                    "round": review.review_rounds_completed,
+                },
+            )
+            await self._persist_trace_after_failure(events, user_id)
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT, "Generated itinerary failed validation"
+            )
         latest_reports = review.review_results[-1].reports if review.review_results else ()
         stored = _build_stored_state(trip_state, planning, context.run_id).model_copy(
             update={

@@ -599,20 +599,13 @@ class NarrationService:
                 await self._db.commit()
                 return result
             await self._db.commit()
-            cards = await self._create_chat_plans(
+            cards, validation_failed = await self._create_chat_plans(
                 subject, resolved, language, progress, on_plan_progress
             )
-            created, total = len(cards), resolved.plan_count
-            if english:
-                answer = f"Created {created}/{total} draft plans." + (
-                    " The remaining plans could not be created." if created < total else ""
-                )
-            else:
-                answer = f"Đã tạo {created}/{total} kế hoạch nháp." + (
-                    " Không thể tạo các kế hoạch còn lại." if created < total else ""
-                )
             result = reply(
-                answer,
+                self._chat_plan_outcome_answer(
+                    cards, validation_failed, resolved.plan_count, language
+                ),
                 proposal=resolved,
                 cards=cards,
                 status="completed" if cards else "generation_failed",
@@ -780,8 +773,9 @@ class NarrationService:
         language: Literal["vi", "en"],
         progress: ProgressSink,
         on_plan_progress: PlanProgressSink | None,
-    ) -> tuple[PlanBoardCardDTO, ...]:
+    ) -> tuple[tuple[PlanBoardCardDTO, ...], int]:
         cards: list[PlanBoardCardDTO] = []
+        validation_failed = 0
         exclusions: dict[str, set[str]] = {}
 
         async def reviewing() -> None:
@@ -807,9 +801,37 @@ class NarrationService:
                             must_exclude_poi_ids=tuple(sorted(visited)),
                             on_review=reviewing,
                         )
-                    except (HTTPException, ToolError, ValueError):
+                    except HTTPException as error:
+                        await self._db.rollback()
+                        if error.status_code == 422:
+                            validation_failed += 1
+                            continue
+                        break
+                    except (ToolError, ValueError):
                         await self._db.rollback()
                         break
+                    if itinerary.validation_status == "invalid":
+                        validation_failed += 1
+                        await self._db.rollback()
+                        continue
+                    needs_attention = (
+                        not itinerary.review_complete
+                        or itinerary.requires_user_attention
+                        or itinerary.has_high_findings
+                    )
+                    error_message = None
+                    if not itinerary.review_complete:
+                        error_message = (
+                            "The review is incomplete. Check this draft before confirming."
+                            if language == "en"
+                            else "Đánh giá chưa hoàn tất. Hãy kiểm tra bản nháp trước khi xác nhận."
+                        )
+                    elif needs_attention:
+                        error_message = (
+                            "Review findings need your attention before confirmation."
+                            if language == "en"
+                            else "Cần xem xét kết quả đánh giá trước khi xác nhận."
+                        )
                     visited.update(
                         slot.poi_id
                         for day in itinerary.itinerary.days
@@ -828,6 +850,10 @@ class NarrationService:
                             itinerary_confirmation="draft",
                             budget_total_vnd=plan.budget_total_vnd,
                             created_at=row.created_at,
+                            validation_status=itinerary.validation_status,
+                            review_complete=itinerary.review_complete,
+                            requires_user_attention=needs_attention,
+                            error_message=error_message,
                         )
                     )
                     await self._db.rollback()
@@ -837,7 +863,50 @@ class NarrationService:
             await self._db.rollback()
             if not cards:
                 raise
-        return tuple(cards)
+        return tuple(cards), validation_failed
+
+    @staticmethod
+    def _chat_plan_outcome_answer(
+        cards: tuple[PlanBoardCardDTO, ...],
+        validation_failed: int,
+        total: int,
+        language: Literal["vi", "en"],
+    ) -> str:
+        attention = sum(card.requires_user_attention is True for card in cards)
+        reviewed = len(cards) - attention
+        failed = total - len(cards)
+        if language == "en":
+            if reviewed == total:
+                return f"Created {reviewed}/{total} draft plans."
+            parts = [f"Created {reviewed}/{total} fully reviewed draft plans."] if cards else []
+            if attention:
+                parts.append(
+                    "1 draft needs your attention before confirmation."
+                    if attention == 1
+                    else f"{attention} drafts need your attention before confirmation."
+                )
+            if failed:
+                parts.append(f"Could not create {failed}/{total} draft plans.")
+            if validation_failed:
+                draft_label = "draft" if validation_failed == 1 else "drafts"
+                parts.append(f"{validation_failed} {draft_label} did not pass validation.")
+        else:
+            if reviewed == total:
+                return f"Đã tạo {reviewed}/{total} kế hoạch nháp."
+            parts = (
+                [f"Đã tạo {reviewed}/{total} kế hoạch nháp đã được đánh giá đầy đủ."]
+                if cards
+                else []
+            )
+            if attention:
+                parts.append(f"{attention} kế hoạch nháp cần bạn xem xét trước khi xác nhận.")
+            if failed:
+                parts.append(f"Không thể tạo {failed}/{total} kế hoạch nháp.")
+            if validation_failed:
+                parts.append(
+                    f"{validation_failed} kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ."
+                )
+        return " ".join(parts)
 
     async def _recent_turns(
         self, session_id: UUID | None, subject: str, destination_id: str

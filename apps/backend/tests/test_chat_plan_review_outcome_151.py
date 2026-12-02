@@ -1,0 +1,352 @@
+import unittest
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Literal
+from unittest.mock import AsyncMock, Mock, patch
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.agentic.tools.shared.contract import ToolError
+from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
+from src.agentic.workflows.planning.contract import PlanningResult
+from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewResult
+from src.agentic.workflows.review.graph import ReviewWorkflowResult
+from src.modules.narration.narration_dto import (
+    NarrationRequest,
+    NarrationResponse,
+    PlanBoardCardDTO,
+    PlanProposalDTO,
+    PlanProposalSpecDTO,
+)
+from src.modules.narration.narration_service import NarrationService
+from src.modules.trip.trip_planning_service import TripPlanningService, _build_itinerary_response
+from src.modules.trip.trip_service import TripService
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import CreateItineraryRequest, ItineraryResponse, ValidationStatus
+from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse
+from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import TripState
+from tests.test_itinerary_api import _profile, _result
+
+
+def _planning(trip_id: UUID, status: ValidationStatus) -> PlanningResult:
+    result = _result(trip_id)
+    return result.model_copy(
+        update={
+            "validation": result.validation.model_copy(
+                update={"status": status, "is_valid": status != "invalid"}
+            )
+        }
+    )
+
+
+def _review(planning: PlanningResult, *rounds: ReviewWorkflowResult) -> PlanningReviewResult:
+    return PlanningReviewResult(
+        draft=PlanningDraft(itinerary=planning.itinerary),
+        validation=planning.validation,
+        review_results=rounds,
+        review_rounds_completed=len(rounds),
+        requires_user_attention=False,
+        unresolved_high_findings=False,
+    )
+
+
+class TripDraftReviewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_chat_draft_is_not_saved_but_form_fallback_is(self) -> None:
+        database = AsyncMock(spec=AsyncSession)
+        trips = Mock(spec=TripService)
+        trips.update_trip_state = AsyncMock(return_value=SimpleNamespace(version=2))
+        service = TripPlanningService(database, trips)
+        profile = TripProfile.model_validate(_profile())
+        trip_id = uuid4()
+        planning = _planning(trip_id, "invalid")
+        planner = SimpleNamespace(plan=AsyncMock(return_value=planning))
+        workflow = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(planning=planning)))
+        review = SimpleNamespace(coordinate=AsyncMock(return_value=_review(planning)))
+        module = "src.modules.trip.trip_planning_service"
+        with (
+            patch.object(service, "_read_user_preferences", return_value=None),
+            patch.object(service, "_persist_trace") as persist_trace,
+            patch(f"{module}.create_agent_runtime"),
+            patch(f"{module}.create_planner_agent", return_value=planner),
+            patch(f"{module}.create_trip_workflow", return_value=workflow),
+            patch(f"{module}.create_planning_review_agent", return_value=review),
+        ):
+            with self.assertRaises(HTTPException) as failure:
+                await service.create_draft_plan_for_chat(
+                    "user-a",
+                    profile,
+                    title="Synthetic draft",
+                    feedback=[],
+                    must_exclude_poi_ids=(),
+                    on_review=AsyncMock(),
+                )
+            self.assertEqual(failure.exception.status_code, 422)
+            self.assertEqual(failure.exception.detail, "Generated itinerary failed validation")
+            database.add.assert_not_called()
+            database.flush.assert_not_awaited()
+            trips.update_trip_state.assert_not_awaited()
+            persist_trace.assert_awaited_once()
+            events, owner = persist_trace.await_args.args
+            self.assertEqual(owner, "user-a")
+            self.assertEqual(
+                [(event.node, event.payload.status, event.payload.decision) for event in events],
+                [
+                    ("persist_itinerary", "error", "invalid_not_persisted"),
+                    ("planning_review", "error", "skipped_invalid"),
+                ],
+            )
+            self.assertTrue(all(event.destination_id == "da-lat" for event in events))
+
+            form = await service._create_itinerary(
+                "user-a",
+                trip_id,
+                CreateItineraryRequest(expected_version=1),
+                "da-lat",
+                TripState(profile=profile),
+                1,
+            )
+        self.assertEqual(form.validation_status, "invalid")
+        self.assertFalse(form.review_complete)
+        trips.update_trip_state.assert_awaited_once()
+        write = trips.update_trip_state.await_args.kwargs
+        self.assertEqual(write["status"], "draft")
+        self.assertEqual(write["state_json"]["itinerary_confirmation"], "draft")
+        self.assertEqual(write["state_json"]["review_reports"], [])
+
+    def test_complete_review_requires_all_reports_from_the_latest_round(self) -> None:
+        planning = _planning(uuid4(), "valid")
+        reports = tuple(
+            ReviewReportResponse(reviewer=reviewer, verdict="approve")
+            for reviewer in REVIEWER_NAMES
+        )
+        complete = ReviewWorkflowResult(review_round=1, reports=reports)
+        partial = ReviewWorkflowResult(
+            review_round=2, reports=reports[:-1], missing_reviewers=REVIEWER_NAMES[-1:]
+        )
+        skipped = _review(planning)
+        empty_stub = skipped.model_copy(
+            update={"review_results": (complete.model_copy(update={"reports": ()}),)}
+        )
+        cases = (
+            (skipped, False),
+            (empty_stub, False),
+            (_review(planning, complete, partial), False),
+            (_review(planning, complete), True),
+        )
+        for review, expected in cases:
+            with self.subTest(review=review.review_results):
+                response = _build_itinerary_response(
+                    trip_id=uuid4(),
+                    run_id=uuid4(),
+                    version=2,
+                    plan_status="draft",
+                    planning=planning,
+                    profile=None,
+                    review=review,
+                )
+                self.assertIs(response.review_complete, expected)
+
+
+class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def _itinerary(
+        *,
+        status: ValidationStatus = "valid",
+        complete: bool = True,
+        attention: bool = False,
+        high: bool = False,
+    ) -> ItineraryResponse:
+        trip_id = uuid4()
+        planning = _planning(trip_id, status)
+        return ItineraryResponse(
+            trip_id=trip_id,
+            run_id=uuid4(),
+            destination_id="da-lat",
+            version=2,
+            status="draft",
+            validation_status=status,
+            planner_rounds=planning.planner_rounds,
+            weather_status={},
+            itinerary=planning.itinerary,
+            validation=planning.validation,
+            review_complete=complete,
+            requires_user_attention=attention,
+            has_high_findings=high,
+        )
+
+    async def _approve(
+        self, language: Literal["en", "vi"], *outcomes: ItineraryResponse | Exception
+    ) -> tuple[NarrationResponse, list[int]]:
+        database = AsyncMock(spec=AsyncSession)
+        service = NarrationService(database)
+        now = datetime.now(UTC)
+        start = now.date() + timedelta(days=14)
+        proposal = PlanProposalDTO(
+            proposal_id=uuid4(),
+            status="awaiting_approval",
+            plan_count=len(outcomes),
+            plans=tuple(
+                PlanProposalSpecDTO(
+                    plan_index=index,
+                    destination_id="da-lat",
+                    destination_name="Da Lat",
+                    start_date=start,
+                    end_date=start,
+                    adults=2,
+                    budget_total_vnd=5_000_000,
+                    lodging_mode="none",
+                )
+                for index in range(1, len(outcomes) + 1)
+            ),
+        )
+        body = NarrationRequest(
+            destination_id="da-lat",
+            agent_session_id=uuid4(),
+            question="Approve the plans",
+            language=language,
+            action="approve_plan",
+            proposal_id=proposal.proposal_id,
+        )
+        state = ChatPlanState(
+            proposal=proposal,
+            intake=PlanChatExtraction(intent="planning", plan_count=len(outcomes)),
+            expires_at=now + timedelta(minutes=15),
+        )
+        progress = AsyncMock()
+        with (
+            patch.object(service, "_session", return_value=SimpleNamespace(trip_id=None)),
+            patch.object(
+                service,
+                "_latest_plan_state",
+                return_value=(SimpleNamespace(message_id=uuid4(), metadata_json={}), state),
+            ),
+            patch.object(service, "_save_messages") as save_messages,
+            patch.object(TripPlanningService, "create_draft_plan_for_chat", side_effect=outcomes),
+            patch.object(
+                TripService,
+                "get_trip",
+                side_effect=lambda owner, trip_id: SimpleNamespace(
+                    trip_id=trip_id, title="Draft", start_date=start, end_date=start, created_at=now
+                ),
+            ) as read_draft,
+        ):
+            response = await service._plan_turn(
+                body, "user-a", body.question, DestinationRegistry(), None, progress
+            )
+        assert response is not None
+        self.assertIs(save_messages.call_args.args[3], response)
+        self.assertEqual(
+            [call.args for call in read_draft.await_args_list],
+            [("user-a", card.trip_id) for card in response.created_plans],
+        )
+        self.assertEqual(database.rollback.await_count, progress.await_count)
+        return response, [call.args[0].plan_index for call in progress.await_args_list]
+
+    async def test_fully_reviewed_valid_and_warning_drafts_have_normal_completion(self) -> None:
+        for language, status, answer in (
+            ("en", "valid", "Created 1/1 draft plans."),
+            ("vi", "warning", "\u0110\u00e3 t\u1ea1o 1/1 k\u1ebf ho\u1ea1ch nh\u00e1p."),
+        ):
+            with self.subTest(language=language):
+                response, attempted = await self._approve(language, self._itinerary(status=status))
+                self.assertEqual(attempted, [1])
+                self.assertEqual(response.status, "completed")
+                self.assertEqual(response.answer, answer)
+                (card,) = response.created_plans
+                self.assertEqual((card.status, card.itinerary_confirmation), ("draft", "draft"))
+                self.assertEqual(card.validation_status, status)
+                self.assertIs(card.review_complete, True)
+                self.assertIs(card.requires_user_attention, False)
+                self.assertIsNone(card.error_message)
+
+    async def test_incomplete_reviews_and_findings_need_attention_in_both_languages(self) -> None:
+        for language in ("en", "vi"):
+            for flags in ({"complete": False}, {"attention": True}, {"high": True}):
+                with self.subTest(language=language, flags=flags):
+                    response, _ = await self._approve(language, self._itinerary(**flags))
+                    self.assertEqual(response.status, "completed")
+                    (card,) = response.created_plans
+                    self.assertIs(card.review_complete, flags.get("complete", True))
+                    self.assertIs(card.requires_user_attention, True)
+                    message = card.error_message or ""
+                    self.assertIn("0/1", response.answer)
+                    if language == "en":
+                        self.assertIn("1 draft needs your attention", response.answer)
+                        self.assertIn(
+                            "incomplete" if not card.review_complete else "findings", message
+                        )
+                    else:
+                        self.assertIn("1 k\u1ebf ho\u1ea1ch", response.answer)
+                        self.assertIn(
+                            "ch\u01b0a ho\u00e0n t\u1ea5t"
+                            if not card.review_complete
+                            else "C\u1ea7n xem x\u00e9t",
+                            message,
+                        )
+
+    async def test_invalid_draft_has_no_card_and_explains_validation_failure(self) -> None:
+        for language, invalid, explanation in (
+            ("en", HTTPException(422), "did not pass validation"),
+            ("vi", self._itinerary(status="invalid"), "kh\u00f4ng v\u01b0\u1ee3t qua"),
+        ):
+            with self.subTest(language=language):
+                response, attempted = await self._approve(language, invalid)
+                self.assertEqual(attempted, [1])
+                self.assertEqual(response.status, "generation_failed")
+                self.assertEqual(response.created_plans, ())
+                self.assertIn(explanation, response.answer)
+
+    async def test_validation_failure_does_not_discard_or_skip_another_draft(self) -> None:
+        valid = self._itinerary()
+        for outcomes in ((valid, HTTPException(422)), (HTTPException(422), valid)):
+            with self.subTest(first=type(outcomes[0])):
+                response, attempted = await self._approve("en", *outcomes)
+                self.assertEqual(attempted, [1, 2])
+                self.assertEqual(response.status, "completed")
+                self.assertEqual([card.trip_id for card in response.created_plans], [valid.trip_id])
+                self.assertIs(response.created_plans[0].requires_user_attention, False)
+                self.assertIn("Created 1/2 fully reviewed draft plans", response.answer)
+                self.assertIn("Could not create 1/2 draft plans", response.answer)
+
+    async def test_mixed_review_outcomes_keep_both_cards(self) -> None:
+        response, _ = await self._approve("en", self._itinerary(), self._itinerary(complete=False))
+        self.assertEqual(response.status, "completed")
+        self.assertEqual(
+            [card.requires_user_attention for card in response.created_plans], [False, True]
+        )
+        self.assertIn("Created 1/2 fully reviewed draft plans", response.answer)
+        self.assertIn("1 draft needs your attention", response.answer)
+        self.assertNotIn("Could not create", response.answer)
+
+    async def test_outages_preserve_prior_cards_and_stop_later_attempts(self) -> None:
+        valid = self._itinerary()
+        for outage in (HTTPException(503), ToolError("unavailable", "model"), TimeoutError()):
+            with self.subTest(outage=type(outage)):
+                response, attempted = await self._approve("en", valid, outage, self._itinerary())
+                self.assertEqual(attempted, [1, 2])
+                self.assertEqual(response.status, "completed")
+                self.assertEqual([card.trip_id for card in response.created_plans], [valid.trip_id])
+                self.assertIn("Could not create 2/3 draft plans", response.answer)
+                self.assertNotIn("validation", response.answer)
+
+    def test_card_defaults_accept_old_history_and_new_fields_round_trip(self) -> None:
+        legacy = PlanBoardCardDTO.model_validate(
+            {
+                "trip_id": uuid4(),
+                "destination_id": "da-lat",
+                "status": "draft",
+                "created_at": datetime.now(UTC),
+            }
+        )
+        fields = {
+            "validation_status": "warning",
+            "review_complete": False,
+            "requires_user_attention": True,
+            "error_message": "Incomplete review",
+        }
+        self.assertTrue(all(getattr(legacy, field) is None for field in fields))
+        latest = PlanBoardCardDTO.model_validate({**legacy.model_dump(), **fields})
+        self.assertEqual(PlanBoardCardDTO.model_validate_json(latest.model_dump_json()), latest)
