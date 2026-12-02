@@ -442,6 +442,16 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(tuple(map(plan_dates, intake.plans)), expected)
 
+    async def test_explicit_vietnamese_group_reference_shares_dates(self) -> None:
+        intake = await extract_plans(
+            self.runtime(*self.destinations),
+            self.registry,
+            "Tạo hai kế hoạch, cả hai đều từ 20/12/2026 đến 22/12/2026: Đà Lạt và Nha Trang.",
+            None,
+        )
+
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _FIRST))
+
     async def test_single_plan_and_single_template_variations_keep_date_override(self) -> None:
         for count in (1, 2):
             with self.subTest(count=count):
