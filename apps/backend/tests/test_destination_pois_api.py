@@ -585,6 +585,13 @@ class DestinationPoisApiTests(unittest.TestCase):
     def test_catalog_endpoint_serves_verified_primary_image_and_never_surfaces_unverified_urls(
         self,
     ) -> None:
+        # Exercise the database fallback only when the dataset has no primary photo.
+        poi_path = self.root / "destinations" / "da-lat" / "pois.yaml"
+        document = yaml.safe_load(poi_path.read_text(encoding="utf-8"))
+        for poi in document["pois"]:
+            if poi["poi_id"] in {"da-lat:poi:001", "da-lat:poi:004"}:
+                poi["images"] = None
+        poi_path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
         verified_id = uuid4()
         primary_pref_id = uuid4()
         secondary_id = uuid4()
@@ -699,6 +706,43 @@ class DestinationPoisApiTests(unittest.TestCase):
             poi_004.primary_image.image_url,
             "https://commons.wikimedia.org/primary.jpg",
         )
+
+    def test_current_dataset_photo_wins_over_an_older_database_photo(self) -> None:
+        self._override_session(
+            _InMemoryPoiImageSession(
+                [
+                    _make_poi_image_row(
+                        destination_id=destination_id,
+                        poi_id=f"{destination_id}:poi:001",
+                        image_status=PoiImageStatus.VERIFIED.value,
+                        image_url="https://images.example/old-import.jpg",
+                        source_url="https://images.example/old-source",
+                        license_name="CC BY-SA 4.0",
+                        verified_at=datetime(2026, 11, 13, tzinfo=UTC),
+                        is_primary=True,
+                        display_order=0,
+                    )
+                    for destination_id in ("da-lat", "nha-trang")
+                ]
+            )
+        )
+        for destination_id in ("da-lat", "nha-trang"):
+            with self.subTest(destination_id=destination_id):
+                response = self.client.get(f"/api/destinations/{destination_id}/pois")
+                self.assertEqual(response.status_code, 200)
+                poi = next(
+                    item
+                    for item in response.json()["items"]
+                    if item["poi_id"] == f"{destination_id}:poi:001"
+                )
+                primary = next(image for image in poi["images"] if image["is_primary"])
+                source = next(
+                    item for item in poi["source_urls"] if item["source_id"] == primary["source_id"]
+                )
+                self.assertEqual(poi["primary_image"]["image_url"], primary["url"])
+                self.assertEqual(poi["primary_image"]["source_url"], source["url"])
+                self.assertEqual(poi["primary_image"]["license"], source["license"])
+                self.assertEqual(poi["primary_image"]["image_status"], "verified")
 
     def test_destination_isolation_filters_query_and_never_leaks_other_destination_images(
         self,

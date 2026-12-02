@@ -4,7 +4,6 @@ import {
   ChevronUp,
   Clock,
   History,
-  Images,
   Landmark,
   Lightbulb,
   MapPin,
@@ -16,7 +15,7 @@ import {
   type LucideIcon
 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
 import { IconBadge } from "../../../components/IconBadge";
@@ -31,7 +30,7 @@ import { styles } from "./PoiDetailContent.styles";
 type Props = {
   entry: GuideEntryDetail;
   language: GuideLanguage;
-  /** Catalog POI (`GET /destinations/{id}/pois`): preferred source for facts and the licensed primary image. */
+  /** Catalog POI (`GET /destinations/{id}/pois`): preferred facts and fallback image when the guide has no photos. */
   catalogPoi?: DestinationPoiSummary | null;
   /** Category when the entry carries no POI (e.g. labeled demo content). */
   category?: string | null;
@@ -44,11 +43,12 @@ const COLLAPSE_AT = 420;
 
 export function PoiDetailContent({ entry, language, catalogPoi = null, category = null, showCorpus = true }: Props) {
   const poi = catalogPoi ?? entry.poi ?? null;
-  const images = uniqueImages([catalogPoi?.primary_image, entry.poi?.primary_image, ...(entry.images ?? [])]);
+  // Guide photos reflect the current POI dataset; the catalog may still carry an older DB image.
+  const guideImages = uniqueImages([entry.poi?.primary_image, ...(entry.images ?? [])]);
   const name = poi ? (language === "en" ? poi.name_en : poi.name_vi) : entry.title;
   const categoryMeta = poiCategoryMeta(poi?.category ?? category);
   const CategoryIcon = categoryMeta.Icon;
-  const hero = images[0] ?? null;
+  const hero = guideImages[0] ?? catalogPoi?.primary_image ?? null;
   return (
     <View style={styles.container} testID="poi-detail-content">
       <VerifiedImage aspectRatio={16 / 9} category={poi?.category ?? category} fallbackLabel={name} image={hero} showAttribution testID="poi-hero-image" />
@@ -64,12 +64,6 @@ export function PoiDetailContent({ entry, language, catalogPoi = null, category 
         <FactRow Icon={Clock} label="Giờ mở cửa" testID="poi-fact-hours" value={openingHoursLabel(poi)} />
         <FactRow Icon={Ticket} label={poi.category === "restaurant" ? "Chi phí tham khảo" : "Giá vé"} testID="poi-fact-price" value={priceLabel(poi)} />
         <FactRow Icon={Timer} label="Thời gian tham quan" testID="poi-fact-duration" value={durationLabel(poi)} />
-      </View> : null}
-      {images.length > 1 ? <View style={styles.section}>
-        <SectionHeader Icon={Images} title="Hình ảnh địa điểm" />
-        <ScrollView horizontal contentContainerStyle={styles.galleryRow} showsHorizontalScrollIndicator={false}>
-          {images.slice(1, 6).map((image, index) => <View key={image.poi_image_id ?? `${image.image_url}-${index}`} style={styles.galleryItem}><VerifiedImage aspectRatio={4 / 3} category={poi?.category ?? category} compact fallbackLabel={name} image={image} /></View>)}
-        </ScrollView>
       </View> : null}
       {showCorpus ? entry.sections.map((section, index) => <CorpusSection content={section.content} heading={section.heading} key={`${section.heading}-${index}`} />) : null}
       {showCorpus && !entry.sections.length ? <StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /> : null}

@@ -97,6 +97,27 @@ it("falls back to catalog-only cards when the guide API fails", async () => {
   expect(screen.queryByTestId("demo-banner")).toBeNull();
 });
 
+it("shows the current guide photo in list cards even when the cached catalog has an older photo", async () => {
+  clearGuideCatalogCache();
+  const listGuideEntries = jest.fn((destinationId: string) => {
+    const response = listResponse(destinationId, `Điểm ${destinationId}`);
+    response.items[0]!.primary_image = { image_url: `https://images.example/${destinationId}-current.jpg`, image_status: "verified", license: "CC BY-SA 4.0" };
+    return Promise.resolve(response);
+  });
+  const getDestinationPois = jest.fn((destinationId: string) => Promise.resolve({
+    destination_id: destinationId,
+    items: [{ poi_id: `${destinationId}-poi-1`, destination_id: destinationId, name_vi: "Điểm", name_en: "Place", category: "sightseeing", primary_image: { image_url: `https://images.example/${destinationId}-old.jpg`, image_status: "verified", license: "CC BY-SA 4.0" } }]
+  }));
+  const getGuideEntry = jest.fn();
+  renderGuide({ listGuideEntries, getDestinationPois, getGuideEntry } as never);
+
+  for (const destinationId of ["da-lat", "nha-trang"]) {
+    const image = await screen.findByTestId(`guide-image-${destinationId}-cafe-1`);
+    expect(image.findByProps({ accessibilityLabel: `Điểm ${destinationId}` }).props.source).toMatchObject({ uri: `https://images.example/${destinationId}-current.jpg` });
+  }
+  expect(getGuideEntry).not.toHaveBeenCalled();
+});
+
 it("keeps real catalog places visible when only one destination has guide articles", async () => {
   clearGuideCatalogCache();
   const listGuideEntries = jest.fn((destinationId: string) => destinationId === "da-lat" ? Promise.resolve(listResponse(destinationId, "Bài viết Đà Lạt")) : Promise.reject(new ApiClientError("server", "unavailable", 500)));

@@ -19,7 +19,5 @@ export const styles = StyleSheet.create({
   section: { gap: tokens.spacing.sm },
   body: { color: tokens.color.textSecondary, fontSize: 14, lineHeight: 22 },
   more: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: tokens.spacing.xs, minHeight: 32 },
-  moreText: { color: tokens.color.primary, fontSize: 13, fontWeight: "800" },
-  galleryRow: { gap: tokens.spacing.sm, paddingRight: tokens.spacing.md },
-  galleryItem: { width: 160 }
+  moreText: { color: tokens.color.primary, fontSize: 13, fontWeight: "800" }
 });

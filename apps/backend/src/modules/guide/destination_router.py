@@ -151,14 +151,15 @@ async def get_destination_pois(
     items: list[DestinationPoiSummary] = []
     for poi in poi_dicts:
         summary = DestinationPoiSummary.model_validate(poi)
-        items.append(
-            summary.model_copy(
-                update={
-                    "primary_image": primary_by_poi.get(summary.poi_id)
-                    or _to_catalog_primary_image(summary)
-                }
-            )
+        catalog_image = _to_catalog_primary_image(summary)
+        # Match GuideService: the reviewed destination dataset owns the current photo.
+        # A previously imported database image must not override a replacement URL.
+        primary_image = (
+            catalog_image
+            if catalog_image is not None and catalog_image.image_url is not None
+            else primary_by_poi.get(summary.poi_id) or catalog_image
         )
+        items.append(summary.model_copy(update={"primary_image": primary_image}))
     return DestinationPoiCatalogResponse(
         destination_id=manifest.destination_id,
         bounds=manifest.bounds,
