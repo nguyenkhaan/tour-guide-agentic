@@ -2711,6 +2711,10 @@ export interface components {
             /** Requires Booking Change */
             requires_booking_change: boolean;
             validation: components["schemas"]["ValidationResult"];
+            /** Weather Status */
+            weather_status?: {
+                [key: string]: "available" | "unavailable";
+            };
         };
         /** IssueApprovalRequest */
         IssueApprovalRequest: {
