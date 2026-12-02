@@ -15,6 +15,18 @@ const trip = { trip_id: "trip-1", version: 4, destination_id: "da-lat", itinerar
 const pending = { trip_id: "trip-1", state_version: 6, status: "awaiting_user", decision_id: "decision-1", incident_type: "heavy_rain", affected_slot_ids: ["s2"], options: [{ option_id: "option-1", itinerary, validation: { is_valid: true }, cost_delta_vnd: null, requires_booking_change: false }] } as unknown as IncidentDecision;
 const empty: IncidentDecision = { trip_id: "trip-1", state_version: 4, status: "no_pending" };
 
+it("explains when no valid incident option can be generated", async () => {
+  const reportIncident = jest.fn().mockRejectedValue(new ApiClientError("validation_error", "Incident planning failed", 422));
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
+  fireEvent.press(await screen.findByTestId("incident-type-delay"));
+  fireEvent.press(screen.getByTestId("incident-slot-s2"));
+  fireEvent.press(screen.getByTestId("incident-next-options"));
+  expect(await screen.findByText("Hiện tại không có lịch trình nào" )).toBeTruthy();
+  expect(screen.getByText("0")).toBeTruthy();
+  fireEvent.press(screen.getByText("Quay lại báo sự cố"));
+  expect(await screen.findByTestId("incident-type-delay")).toBeTruthy();
+});
+
 it("explains when only one option is available", async () => {
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(pending) });
   expect(await screen.findByText("Hiện chỉ tìm được 1 phương án phù hợp.")).toBeTruthy();
@@ -87,4 +99,19 @@ it("explains the actual request phase while waiting for incident options", async
   finish(pending);
   expect(await screen.findByTestId("incident-option-option-1")).toBeTruthy();
   expect(screen.queryByText("Đang tìm phương án điều chỉnh cho phần lịch đã chọn…")).toBeNull();
+});
+
+it("sends legacy itineraries to a full re-optimization instead of a reload loop", async () => {
+  const reportIncident = jest.fn().mockRejectedValue(new ApiClientError("conflict", "Saved itinerary must be re-optimized before reporting", 409));
+  const navigate = jest.fn();
+  (useAuth as jest.Mock).mockReturnValue({ tripApi: { getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident }, identity: { email: "user@example.test" } });
+  (useTripDraft as jest.Mock).mockReturnValue({ draft: { trip: { trip_id: "trip-1", version: 4 } }, updateDraft: jest.fn() });
+  render(<IncidentReportScreen navigation={{ goBack: jest.fn(), navigate } as never} route={{ key: "incident", name: "IncidentReport", params: { tripId: "trip-1" } } as never} />);
+  fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
+  fireEvent.press(screen.getByTestId("incident-slot-s2"));
+  fireEvent.press(screen.getByTestId("incident-next-options"));
+  expect(await screen.findByText(/được tạo theo quy tắc cũ/)).toBeTruthy();
+  expect(screen.queryByText("Tải lại tiến trình")).toBeNull();
+  fireEvent.press(screen.getByTestId("incident-replan-entry"));
+  expect(navigate).toHaveBeenCalledWith("ItineraryEdit", { tripId: "trip-1", initialMode: "replan" });
 });

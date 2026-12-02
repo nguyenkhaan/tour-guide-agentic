@@ -3874,6 +3874,20 @@
           },
           "validation": {
             "$ref": "#/components/schemas/ValidationResult"
+          },
+          "weather_status": {
+            "additionalProperties": {
+              "enum": [
+                "available",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "date"
+            },
+            "title": "Weather Status",
+            "type": "object"
           }
         },
         "required": [

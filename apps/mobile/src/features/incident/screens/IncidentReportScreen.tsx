@@ -54,14 +54,14 @@ export function IncidentReportScreen({ navigation, route }: Props) {
   const { tripApi, identity } = useAuth();
   const tripId = route.params?.tripId;
   return <AppScreen>
-    {tripId && identity ? <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} /> : <>
+    {tripId && identity ? <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} onReplan={() => navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" })} /> : <>
       <ScreenHeader backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} title="Báo sự cố" />
       <StatusRow label="Cần đăng nhập và mở một chuyến đi để báo sự cố" variant="muted" />
     </>}
   </AppScreen>;
 }
 
-function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; onBack: () => void }) {
+function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId: string; onBack: () => void; onReplan: () => void }) {
   const { draft, updateDraft } = useTripDraft();
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -74,6 +74,7 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsReplan, setNeedsReplan] = useState(false);
   const [reload, setReload] = useState(0);
   const active = useRef(false);
   const inFlight = useRef(false);
@@ -107,6 +108,18 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
   const option = options.find((item) => item.option_id === optionId);
   const refresh = () => setReload((value) => value + 1);
   const handleError = (failure: unknown) => {
+    if (failure instanceof ApiClientError && failure.kind === "validation_error" && failure.message === "Incident planning failed") {
+      setNeedsReplan(false);
+      setError("Hiện tại không có phương án tối ưu phù hợp với lịch trình. Hãy thử chọn hoạt động hoặc loại sự cố khác.");
+      return;
+    }
+    // Backend 409 for itineraries saved before the current rules (e.g. lodging): only a full re-optimization can fix it.
+    if (failure instanceof ApiClientError && failure.kind === "conflict" && failure.message.includes("re-optimized")) {
+      setNeedsReplan(true);
+      setError("Lịch trình này được tạo theo quy tắc cũ nên chưa thể xử lý sự cố. Hãy tối ưu lại toàn bộ lịch trình rồi báo sự cố lại.");
+      return;
+    }
+    setNeedsReplan(false);
     setError(failure instanceof ApiClientError && failure.kind === "conflict"
       ? "Lịch trình hoặc quyết định đã thay đổi. Tải lại để tiếp tục."
       : "Không thể xử lý sự cố. Kiểm tra kết nối và tải lại tiến trình.");
@@ -123,7 +136,11 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
       setOptionId(null);
       setStep(3);
     } catch (failure) {
-      if (active.current) handleError(failure);
+      if (active.current) {
+        setDecision(null);
+        handleError(failure);
+        setStep(3);
+      }
     } finally {
       inFlight.current = false;
       if (active.current) setBusy(false);
@@ -160,7 +177,7 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
       <MonoLabel color={tokens.color.ink}>{`${displayStep[step]} / 3`}</MonoLabel>
     </View>
   );
-  if (status === "loading") return <>{header}<StatusRow label="Đang tải tiến trình sự cố" variant="info" /></>;
+  if (status === "loading") return <>{header}<StatusRow label="Đảng tải màn hình form thông báo sự cố" variant="info" /></>;
   if (status === "error") return <>{header}<StatusRow label="Không thể tải chuyến đi hoặc quyết định đang chờ" variant="danger" /><AppButton label="Thử lại" onPress={refresh} /></>;
   if (!trip?.itinerary) return <>{header}<StatusRow label="Chuyến đi chưa có lịch trình để điều chỉnh" variant="muted" /></>;
   const dayIndex = tripDayIndex(trip.start_date, trip.end_date);
@@ -169,7 +186,7 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
     {header}
     <Text style={styles.lead}>{dayIndex ? `Báo sự cố · Ngày ${String(dayIndex).padStart(2, "0")}` : "Báo sự cố"}</Text>
     <Text accessibilityRole="header" style={styles.headline}>{stepTitles[step].light}<Text style={styles.headlineBold}>{stepTitles[step].bold}</Text></Text>
-    {error ? <><StatusRow label={error} variant="danger" /><AppButton label="Tải lại tiến trình" variant="outline" disabled={busy} onPress={refresh} /></> : null}
+    {error ? <><StatusRow label={error} variant="danger" />{needsReplan ? <AppButton label="Tối ưu lại lịch trình" onPress={onReplan} testID="incident-replan-entry" /> : <AppButton label="Tải lại tiến trình" variant="outline" disabled={busy} onPress={refresh} />}</> : null}
     {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
       <Text style={styles.cardTitle}>Tiến trình xử lý sự cố</Text>
       <Text style={styles.typeCaption}>{step <= 2 ? "1. Đã gửi sự cố và phần lịch bị ảnh hưởng" : "1. Đã gửi phương án bạn xác nhận"}</Text>
@@ -213,11 +230,15 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
       <AppButton disabled={!type || !affected.length || busy || !!error || !api.reportIncident} label="Tìm phương án điều chỉnh" onPress={() => void report()} testID="incident-next-options" />
     </> : null}
     {step === 3 ? <>
-      {!options.length ? <StatusRow label="Chưa có phương án hợp lệ. Tải lại để kiểm tra tiến trình." variant="muted" /> : null}
+      {!options.length ? <View style={styles.card} testID="incident-empty-options">
+        <Text style={styles.headline}>0</Text>
+        <Text style={styles.cardTitle}>Hiện tại không có lịch trình nào</Text>
+        <AppButton label="Quay lại báo sự cố" onPress={refresh} variant="outline" />
+      </View> : null}
       {options.length === 1 ? <StatusRow label="Hiện chỉ tìm được 1 phương án phù hợp." variant="info" /> : null}
       {options.length > 1 ? <StatusRow label={`Có ${options.length} phương án phù hợp để so sánh.`} variant="info" /> : null}
       {options.map((item, index) => <OptionCard active={optionId === item.option_id} index={index} key={item.option_id} onPress={() => setOptionId(item.option_id)} option={item} />)}
-      <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowRight} label="Tiếp tục" onPress={() => setStep(4)} testID="incident-next-confirm" />
+      {options.length ? <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowRight} label="Tiếp tục" onPress={() => setStep(4)} testID="incident-next-confirm" /> : null}
       <AppButton label="Tiếp tục sau" onPress={onBack} variant="outline" />
     </> : null}
     {step === 4 && option ? <>
@@ -239,6 +260,7 @@ function OptionCard({ option, index, active, onPress }: { option: IncidentOption
   const cost = option.cost_delta_vnd === null ? "Chưa xác minh" : option.cost_delta_vnd.toLocaleString("vi-VN") + " ₫";
   return <Pressable accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !onPress }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={"incident-option-" + option.option_id}>
     <View style={styles.cardHead}><Text style={styles.cardTitle}>Phương án {index + 1}</Text>{active ? <Check color={tokens.color.primary} size={18} /> : null}</View>
+    {Object.entries(option.weather_status ?? {}).filter(([, status]) => status !== "available").map(([date]) => <Text key={date} style={styles.warning}>Ngày {date}: thời tiết chưa được xác minh.</Text>)}
     {option.itinerary.days.map((day) => <View key={day.day_number}>
       <Text style={styles.typeLabel}>Ngày {day.day_number}</Text>
       {day.slots.map((slot) => <View key={slot.slot_id} style={styles.slotRow}>

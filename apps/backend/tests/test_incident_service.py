@@ -17,7 +17,13 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.modules.trip.incident_dto import ChooseIncidentRequest, ReportIncidentRequest
-from src.modules.trip.incident_service import IncidentService
+from src.modules.trip.incident_service import (
+    IncidentService,
+    _drop_affected_activities,
+    _incident_rejection,
+    _preserves_scope,
+    _refresh_protected_legs,
+)
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_state_dto import TripState
@@ -83,16 +89,106 @@ def planner(context, draft, sink, *, weather=None):
 
 
 class IncidentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_provider_timeout_stops_model_strategies_but_offers_reduced_day(self):
+        repo, old, *_ = await self.fixture("da-lat")
+        service = self.service(repo)
+        affected = old.days[0].slots[1]
+        generate = AsyncMock(side_effect=ToolError("timeout", "model", retryable=True))
+        with patch.object(service, "_generate_option", generate):
+            pending = await service.report(
+                "owner",
+                repo.trip.trip_id,
+                ReportIncidentRequest(
+                    expected_version=1,
+                    incident_type="delay",
+                    affected_slot_ids=[affected.slot_id],
+                ),
+            )
+        self.assertEqual(generate.await_count, 1)
+        self.assertEqual(len(pending.options), 1)
+        option = pending.options[0]
+        self.assertTrue(option.validation.is_valid)
+        day_one = option.itinerary.days[0].slots
+        self.assertNotIn(affected.slot_id, [slot.slot_id for slot in day_one])
+        self.assertEqual(day_one[0], old.days[0].slots[0])  # completed slot untouched
+        self.assertEqual(option.itinerary.days[1:], old.days[1:])
+        chosen = await self.service(repo).choose(
+            "owner",
+            repo.trip.trip_id,
+            ChooseIncidentRequest(
+                decision_id=pending.decision_id,
+                option_id=option.option_id,
+                expected_version=pending.state_version,
+            ),
+        )
+        self.assertEqual(chosen.itinerary, option.itinerary)
+
+    async def test_all_model_and_fallback_failures_still_return_an_error(self):
+        repo, old, *_ = await self.fixture("da-lat")
+        service = self.service(repo)
+        generate = AsyncMock(side_effect=ToolError("timeout", "model", retryable=True))
+        with (
+            patch.object(service, "_generate_option", generate),
+            patch.object(service, "_fallback_option", AsyncMock(return_value=None)),
+        ):
+            with self.assertRaises(HTTPException) as error:
+                await service.report(
+                    "owner",
+                    repo.trip.trip_id,
+                    ReportIncidentRequest(
+                        expected_version=1,
+                        incident_type="heavy_rain",
+                        affected_slot_ids=[old.days[0].slots[1].slot_id],
+                    ),
+                )
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertIsNone(repo.state.pending_decision)
+
+    async def test_legacy_itinerary_without_lodging_slots_fails_before_planning(self):
+        repo, old, *_ = await self.fixture("da-lat")
+        legacy = old.model_dump(mode="json")
+        hotel = dict(legacy["days"][1]["slots"][0])
+        hotel.update(
+            slot_id="d2-s0",
+            poi_id="da-lat:poi:027",
+            start_time="07:00:00",
+            end_time="07:30:00",
+            slot_role=None,
+        )
+        legacy["days"][1]["slots"].insert(0, hotel)
+        state = repo.state.model_dump(mode="json")
+        state["profile"]["lodging"] = None
+        state["itinerary"]["itinerary"] = legacy
+        repo.trip.state_json = state
+        service = self.service(repo)
+        generate = AsyncMock()
+        with patch.object(service, "_generate_option", generate):
+            with self.assertRaises(HTTPException) as error:
+                await service.report(
+                    "owner",
+                    repo.trip.trip_id,
+                    ReportIncidentRequest(
+                        expected_version=1,
+                        incident_type="heavy_rain",
+                        affected_slot_ids=[old.days[0].slots[1].slot_id],
+                    ),
+                )
+        self.assertEqual(error.exception.status_code, 409)
+        generate.assert_not_awaited()
+        self.assertEqual(repo.trip.version, 1)
+        self.assertIsNone(repo.state.pending_decision)
+
     async def test_distinct_options_are_saved_and_resumed(self):
         repo, old, morning, _, replacement, stop = await self.fixture("da-lat")
         service = self.service(repo)
         drafts = [
             _draft([morning, stop(replacement, (11, 0), (12, 0))]),
             _draft([morning, stop(replacement, (13, 0), (14, 0))]),
-            _draft([morning, stop(replacement, (13, 0), (14, 0))]),
         ]
 
         def runtime(**kwargs):
+            # Incident options are multi-day plans: they need the planning timeout budget.
+            self.assertEqual(kwargs.get("purpose"), "planning")
             return planner(kwargs["context"], drafts.pop(0), kwargs["trace_sink"])
 
         with (
@@ -110,7 +206,8 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                     affected_slot_ids=[old.days[0].slots[1].slot_id],
                 ),
             )
-        self.assertEqual(len(pending.options), 2)
+        # Two model alternatives plus the deterministic reduced-day option.
+        self.assertEqual(len(pending.options), 3)
         self.assertEqual(await service.pending("owner", repo.trip.trip_id), pending)
         self.assertEqual(repo.state.itinerary["itinerary"], old.model_dump(mode="json"))
 
@@ -207,7 +304,10 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(pending.state_version, 3)
                     self.assertEqual(repo.state.itinerary, original.itinerary)
                     self.assertEqual(repo.state.last_checkpoint.node, "incident_awaiting_user")
-                    self.assertEqual(len(pending.options), 1)
+                    # Model option (deduplicated across strategies) + reduced-day fallback.
+                    self.assertEqual(len(pending.options), 2)
+                    fallback = pending.options[1].itinerary.days[0].slots
+                    self.assertEqual([slot.slot_id for slot in fallback], [morning_id(old)])
                     option = pending.options[0]
                     self.assertTrue(option.validation.is_valid)
                     self.assertFalse(option.requires_booking_change)
@@ -255,24 +355,22 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                         await self.service(repo).choose("owner", repo.trip.trip_id, body)
                     self.assertEqual(error.exception.status_code, 409)
 
-    async def test_weather_failure_keeps_original_itinerary(self):
+    async def test_weather_failure_returns_unavailable_status(self):
         start = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date() + timedelta(days=1)
         repo, old, morning, _, replacement, stop = await self.fixture("da-lat", start=start)
         original = repo.state.itinerary
         weather = AsyncMock(side_effect=ToolError("unavailable", "weather"))
-        with self.assertRaises(HTTPException) as error:
-            await self.report(
-                self.service(repo),
-                repo,
-                old,
-                "heavy_rain",
-                _draft([morning, stop(replacement, (11, 0), (12, 30))]),
-                weather=weather,
-            )
-        self.assertEqual(error.exception.status_code, 503)
+        pending = await self.report(
+            self.service(repo),
+            repo,
+            old,
+            "heavy_rain",
+            _draft([morning, stop(replacement, (11, 0), (12, 30))]),
+            weather=weather,
+        )
+        self.assertEqual(pending.options[0].weather_status[start], "unavailable")
         self.assertEqual(repo.state.itinerary, original)
-        self.assertIsNone(repo.state.pending_decision)
-        self.assertEqual(repo.state.last_checkpoint.node, "incident_before_replan")
+        self.assertIsNotNone(repo.state.pending_decision)
 
     async def test_rejects_foreign_owner_and_protected_slot(self):
         repo, old, *_ = await self.fixture("nha-trang")
@@ -293,3 +391,83 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(error.exception.status_code, 409)
         self.assertEqual(repo.trip.version, 1)
+
+
+def morning_id(old):
+    return old.days[0].slots[0].slot_id
+
+
+class IncidentRuleTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        repo, old, morning, afternoon, replacement, stop = await IncidentTests().fixture("da-lat")
+        self.old, self.stop, self.replacement = old, stop, replacement
+
+    def body(self, kind, slot):
+        return ReportIncidentRequest(
+            expected_version=1, incident_type=kind, affected_slot_ids=[slot.slot_id]
+        )
+
+    def with_day_one(self, itinerary, slots):
+        first = itinerary.days[0].model_copy(update={"slots": tuple(slots)})
+        return itinerary.model_copy(update={"days": (first, *itinerary.days[1:])})
+
+    def test_rain_does_not_force_out_an_indoor_activity(self):
+        morning, afternoon = self.old.days[0].slots
+        indoor = afternoon.model_copy(update={"is_outdoor": False})
+        old = self.with_day_one(self.old, [morning, indoor])
+        shorter = morning.model_copy(update={"end_time": morning.end_time.replace(hour=9)})
+        new = self.with_day_one(self.old, [shorter, indoor])
+        self.assertIsNone(_incident_rejection(old, new, self.body("heavy_rain", indoor)))
+
+    def test_rain_still_rejects_outdoor_activity_in_the_window(self):
+        morning, afternoon = self.old.days[0].slots
+        outdoor = afternoon.model_copy(update={"is_outdoor": True})
+        old = self.with_day_one(self.old, [morning, outdoor])
+        moved_note = outdoor.model_copy(update={"note": "still outside"})
+        new = self.with_day_one(self.old, [morning, moved_note])
+        self.assertEqual(
+            _incident_rejection(old, new, self.body("heavy_rain", outdoor)),
+            "outdoor_in_rain_window",
+        )
+
+    def test_unchanged_itinerary_is_never_an_option(self):
+        morning, afternoon = self.old.days[0].slots
+        indoor = afternoon.model_copy(update={"is_outdoor": False})
+        old = self.with_day_one(self.old, [morning, indoor])
+        self.assertEqual(
+            _incident_rejection(old, old, self.body("heavy_rain", indoor)),
+            "itinerary_unchanged",
+        )
+
+    def test_fatigue_accepts_fewer_activities_without_walking_data(self):
+        morning, afternoon = self.old.days[0].slots
+        new = self.with_day_one(self.old, [morning])
+        self.assertIsNone(_incident_rejection(self.old, new, self.body("fatigue", afternoon)))
+
+    def test_protected_slot_keeps_facts_but_new_predecessor_leg_is_unverified(self):
+        morning, afternoon = self.old.days[0].slots
+        replacement = morning.model_copy(
+            update={"slot_id": "d1-new", "poi_id": f"da-lat:poi:{self.replacement}"}
+        )
+        new = self.with_day_one(self.old, [replacement, afternoon])
+        refreshed = _refresh_protected_legs(self.old, new, {afternoon.slot_id})
+        leg = refreshed.days[0].slots[1]
+        self.assertEqual(leg.travel_status, "unverified")
+        self.assertIsNone(leg.travel_minutes_from_prev)
+        self.assertTrue(_preserves_scope(self.old, refreshed, {afternoon.slot_id}, {1}))
+        moved = afternoon.model_copy(update={"start_time": afternoon.start_time.replace(hour=12)})
+        self.assertFalse(
+            _preserves_scope(
+                self.old,
+                self.with_day_one(self.old, [replacement, moved]),
+                {afternoon.slot_id},
+                {1},
+            )
+        )
+
+    def test_reduced_day_drops_only_unprotected_affected_activities(self):
+        morning, afternoon = self.old.days[0].slots
+        dropped = _drop_affected_activities(self.old, {morning.slot_id}, set())
+        self.assertEqual([slot.slot_id for slot in dropped.days[0].slots], [afternoon.slot_id])
+        self.assertEqual(dropped.days[0].slots[0].travel_minutes_from_prev, 0)
+        self.assertIsNone(_drop_affected_activities(self.old, {morning.slot_id}, {morning.slot_id}))
