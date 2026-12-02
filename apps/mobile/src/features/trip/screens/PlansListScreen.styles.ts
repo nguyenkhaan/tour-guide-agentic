@@ -2,33 +2,35 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+// Mirrors docs/html/16-danh-sach-ke-hoach.html (and 34-trong for the empty list).
 export const styles = StyleSheet.create({
-  header: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingBottom: 14
-  },
-  headerTextGroup: {
-    flex: 1,
-    gap: 2,
-    paddingRight: tokens.spacing.sm
-  },
-  navTitle: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 30,
-    letterSpacing: -0.6
-  },
-  navSubtitle: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.meta
-  },
-  headerCreateButton: {
-    minHeight: 44,
-    paddingHorizontal: 16
-  },
+  content: { paddingBottom: 6 },
+  listContent: { gap: 16, paddingBottom: 28, paddingHorizontal: 20, paddingTop: 10 },
+  header: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: 18, marginTop: 10 },
+  navTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: 34, letterSpacing: -0.8 },
+  headerCreateButton: { alignItems: "center", backgroundColor: tokens.color.green, borderRadius: 14, height: 46, justifyContent: "center", width: 46 },
+  filterScroll: { marginBottom: 2, marginHorizontal: -20 },
+  filterRow: { gap: 8, paddingHorizontal: 20 },
+  emptyState: { alignItems: "center", paddingHorizontal: 6, paddingTop: 60 },
+  emptyIconWrap: { alignItems: "center", backgroundColor: tokens.color.greenSoft, borderRadius: 75, height: 150, justifyContent: "center", width: 150 },
+  emptyTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, marginTop: 26, textAlign: "center" },
+  emptyMessage: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7, marginBottom: 26, marginTop: 8, textAlign: "center" },
+  card: { backgroundColor: tokens.color.card, borderLeftWidth: 4, borderRadius: tokens.radius.xl, overflow: "hidden", ...tokens.shadow.card },
+  cardSelected: { borderColor: tokens.color.ink, borderWidth: 2, borderLeftWidth: 4 },
+  cardMainPress: {},
+  cardPressed: { opacity: 0.9 },
+  cardCover: { backgroundColor: tokens.color.photoFallback, height: 150, overflow: "hidden" },
+  coverBadge: { left: 12, position: "absolute", top: 12 },
+  moreButton: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: 22, height: 44, justifyContent: "center", position: "absolute", right: 10, top: 10, width: 44 },
+  checkbox: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.ink, borderRadius: 20, borderWidth: 1.5, height: 40, justifyContent: "center", position: "absolute", right: 12, top: 12, width: 40 },
+  checkboxChecked: { backgroundColor: tokens.color.ink },
+  cardBody: { paddingHorizontal: 18, paddingVertical: 16 },
+  cardTitleRow: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" },
+  cardTitle: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.bold, fontSize: 19, letterSpacing: -0.3 },
+  cardMeta: { marginTop: 6 },
+  titleInput: { borderBottomColor: tokens.color.ink, borderBottomWidth: 1.5, color: tokens.color.ink, flex: 1, fontFamily: tokens.font.bold, fontSize: 17, paddingVertical: 4 },
+  titleIconBtn: { alignItems: "center", backgroundColor: tokens.color.sunk, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
+  titleSaveBtn: { backgroundColor: tokens.color.ink },
   selectionHeader: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
@@ -65,8 +67,6 @@ export const styles = StyleSheet.create({
   },
   selectionDeleteBtnDisabled: { opacity: 0.45 },
   selectionDeleteText: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontSize: tokens.type.supporting },
-  content: { gap: 14, paddingBottom: 14 },
-  listContent: { padding: 18, paddingBottom: 32 },
   columnWrapper: { gap: 14 },
   listFooter: {
     alignItems: "center",
@@ -76,61 +76,6 @@ export const styles = StyleSheet.create({
   },
   loadMoreRetry: { minHeight: tokens.size.touchTarget, justifyContent: "center" },
   listEnd: { color: tokens.color.muted, fontFamily: tokens.font.monoMedium, fontSize: 11 },
-  searchBar: {
-    alignItems: "center",
-    backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.input,
-    flexDirection: "row",
-    gap: 10,
-    minHeight: 52,
-    paddingHorizontal: 16,
-    ...tokens.shadow.card
-  },
-  searchInput: {
-    color: tokens.color.ink,
-    flex: 1,
-    fontFamily: tokens.font.regular,
-    fontSize: 15,
-    minWidth: 0,
-    paddingVertical: tokens.spacing.sm
-  },
-  compactBar: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: tokens.spacing.xs,
-    justifyContent: "space-between"
-  },
-  filterPillGroup: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  filterPill: {
-    alignItems: "center",
-    backgroundColor: tokens.color.card,
-    borderColor: tokens.color.line,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1.5,
-    justifyContent: "center",
-    minHeight: 40,
-    paddingHorizontal: 14
-  },
-  filterPillSelected: {
-    backgroundColor: tokens.color.ink,
-    borderColor: tokens.color.ink
-  },
-  filterPillText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13 },
-  filterPillTextSelected: { color: tokens.color.white },
-  sortToggleBtn: {
-    alignItems: "center",
-    backgroundColor: tokens.color.card,
-    borderColor: tokens.color.line,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1.5,
-    flexDirection: "row",
-    gap: 5,
-    justifyContent: "center",
-    minHeight: 40,
-    paddingHorizontal: 12
-  },
-  sortToggleText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 12.5 },
   emptyCard: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
@@ -140,122 +85,6 @@ export const styles = StyleSheet.create({
     padding: tokens.spacing.xl,
     ...tokens.shadow.card
   },
-  emptyIconWrap: {
-    alignItems: "center",
-    backgroundColor: tokens.color.greenSoft,
-    borderRadius: tokens.radius.pill,
-    height: 96,
-    justifyContent: "center",
-    width: 96
-  },
-  emptyTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: 20, textAlign: "center" },
-  emptyMessage: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.supporting, lineHeight: 20, textAlign: "center" },
-  list: { gap: 12 },
-  listTablet: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
-  card: {
-    backgroundColor: tokens.color.card,
-    borderLeftColor: tokens.color.green,
-    borderLeftWidth: 4,
-    borderRadius: tokens.radius.xl,
-    marginBottom: 12,
-    minHeight: 92,
-    overflow: "hidden",
-    ...tokens.shadow.card
-  },
-  cardSelected: {
-    backgroundColor: tokens.color.greenSoft,
-    borderColor: tokens.color.ink,
-    borderWidth: 1.5
-  },
-  cardMainPress: { gap: 10, padding: 16 },
-  cardTablet: { flex: 1 },
-  cardPressed: { backgroundColor: tokens.color.sunk },
-  cardTop: { alignItems: "center", flexDirection: "row", gap: 12 },
-  checkbox: {
-    alignItems: "center",
-    backgroundColor: tokens.color.card,
-    borderColor: tokens.color.faint,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    height: 22,
-    justifyContent: "center",
-    width: 22
-  },
-  checkboxChecked: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
-  cardTitle: {
-    color: tokens.color.ink,
-    flex: 1,
-    fontFamily: tokens.font.bold,
-    fontSize: 17,
-    lineHeight: 22,
-    marginTop: 3,
-    minWidth: 0
-  },
-  cardTitleRow: { alignItems: "flex-start", flexDirection: "row", gap: tokens.spacing.sm, minWidth: 0 },
-  titleIconHit: {
-    alignItems: "center",
-    justifyContent: "center",
-    height: tokens.size.touchTarget,
-    width: tokens.size.touchTarget,
-    marginVertical: -10,
-    marginHorizontal: -10
-  },
-  titleIconBtn: {
-    alignItems: "center",
-    backgroundColor: tokens.color.sunk,
-    borderRadius: tokens.radius.pill,
-    height: 28,
-    justifyContent: "center",
-    width: 28
-  },
-  titleIconBtnPressed: { backgroundColor: tokens.color.greenSoft },
-  titleSaveBtn: { backgroundColor: tokens.color.green },
-  titleSaveBtnPressed: { backgroundColor: tokens.color.greenDark },
-  titleEditActions: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.xs, minHeight: 36 },
-  titleInput: {
-    backgroundColor: tokens.color.card,
-    borderColor: tokens.color.ink,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1.5,
-    color: tokens.color.ink,
-    flex: 1,
-    fontFamily: tokens.font.bold,
-    fontSize: tokens.type.body,
-    minHeight: 44,
-    minWidth: 0,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs
-  },
-  titleEditError: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: tokens.type.caption },
-  statusBadge: {
-    alignItems: "center",
-    alignSelf: "flex-start",
-    backgroundColor: tokens.color.sunk,
-    borderRadius: tokens.radius.pill,
-    flexDirection: "row",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4
-  },
-  cardThumb: { borderRadius: tokens.radius.icon, overflow: "hidden", width: 54 },
-  cardHeading: { flex: 1, gap: 6, minWidth: 0 },
-  statusText: { color: tokens.color.muted, fontFamily: tokens.font.semibold, fontSize: 11.5 },
-  cardMetaRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4 },
-  cardMetaItem: { alignItems: "center", flexDirection: "row", gap: 5 },
-  cardMetaText: { color: tokens.color.muted, fontFamily: tokens.font.monoMedium, fontSize: 11.5 },
-  cardFooter: {
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: tokens.spacing.sm,
-    borderTopColor: tokens.color.line,
-    borderTopWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: 10
-  },
-  cardBudget: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13 },
-  cardOpenHint: { alignItems: "center", flexDirection: "row", gap: 4 },
-  cardOpenText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13 },
   deleteModalOverlay: {
     alignItems: "center",
     backgroundColor: tokens.color.backdrop,
@@ -299,5 +128,8 @@ export const styles = StyleSheet.create({
   deleteConfirmBtnDisabled: { opacity: 0.6 },
   deleteConfirmBtnText: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontSize: tokens.type.supporting },
   errorBanner: { backgroundColor: tokens.color.redSoft, borderRadius: tokens.radius.alert, padding: 14 },
-  errorText: { color: tokens.color.redDark, fontFamily: tokens.font.medium, fontSize: tokens.type.meta }
+  errorText: { color: tokens.color.redDark, fontFamily: tokens.font.medium, fontSize: tokens.type.meta },
+  titleEditError: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: tokens.type.caption },
+  cardOpenText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13 },
+  cardTablet: { flex: 1 }
 });

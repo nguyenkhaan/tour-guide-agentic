@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { CalendarCheck } from "lucide-react-native";
+import { BedDouble, CalendarCheck, Clock, Info, Shield, TriangleAlert } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { BookingApi, BookingApproval, BookingHold, BookingRecord, BookingSearch } from "../../api/client/bookingApi";
 import { asApiClientError } from "../../api/client/errors";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
+import { Badge } from "../../components/Badge";
+import { MonoLabel } from "../../components/MonoLabel";
+import { SectionHeader } from "../../components/SectionHeader";
 import { RetryState, ScreenLoader } from "../../components/AsyncState";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { StatusRow } from "../../components/StatusRow";
@@ -24,7 +27,7 @@ const operationKey = () => "booking-" + Date.now().toString(36) + "-" + Math.ran
 export function BookingScreen({ navigation, route }: Props) {
   const { bookingApi, identity } = useAuth();
   return <AppScreen>
-    <ScreenHeader title="Đặt chỗ giả lập" backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} />
+    <ScreenHeader backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} subtitle="Lịch trình chuyến đi" title="Đặt chỗ giả lập" />
     {identity ? <BookingFlow key={identity.email + ":" + route.params.tripId} api={bookingApi} tripId={route.params.tripId} />
       : <StatusRow label="Đăng nhập để xem đặt chỗ" variant="muted" />}
   </AppScreen>;
@@ -138,56 +141,128 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
     }
   };
 
+  const holdOption = hold ? catalog?.items.find((item) => item.option_id === hold.option_id) ?? null : null;
+  const destination = catalog ? destinationName(catalog.destination_id) : null;
+
   return <View style={styles.content} testID="booking-screen">
-    <StatusRow label="Chỉ giả lập, không thanh toán thật" variant="muted" />
-    {catalog ? <>
-      <Text style={styles.title}>{catalog.destination_id}</Text>
-      <Text style={styles.body}>Tổng chi dự kiến: {money(catalog.total_planned_cost_vnd)}</Text>
-      <Text style={styles.body}>Ngân sách còn lại: {money(catalog.budget_remaining_vnd)}</Text>
-    </> : null}
+    {/* 18-dat-cho-gia-lap */}
+    <View style={[styles.alert, styles.alertLime]}>
+      <Info color={tokens.color.limeInk} size={22} strokeWidth={1.9} />
+      <View style={styles.alertCopy}><Text style={[styles.alertTitle, styles.limeInk]}>Chỉ giả lập, không thanh toán thật</Text><Text style={[styles.alertText, styles.limeInk]}>Không có giao dịch hay đặt chỗ thật nào được thực hiện.</Text></View>
+    </View>
+    {catalog ? <View style={styles.summary}>
+      <View style={styles.kvRow}><Text style={styles.kvKey}>Tổng chi dự kiến</Text><Text style={styles.kvValue}>{money(catalog.total_planned_cost_vnd)}</Text></View>
+      <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Ngân sách còn lại</Text><Text style={styles.kvValue}>{money(catalog.budget_remaining_vnd)}</Text></View>
+    </View> : null}
     {loading ? <ScreenLoader /> : null}
-    {error ? <View accessibilityRole="alert"><Text style={styles.error}>{error}</Text></View> : null}
+    {error ? <View accessibilityRole="alert" style={[styles.alert, styles.alertRed]}><TriangleAlert color={tokens.color.redDark} size={22} strokeWidth={1.9} /><Text style={[styles.alertText, styles.redInk]}>{error}</Text></View> : null}
     {retry ? <AppButton label="Thử lại giao dịch" disabled={busy} onPress={() => void execute()} /> : null}
     {!loading && !catalog && !retry ? <RetryState title="Đặt chỗ chưa khả dụng" message="Tải lại để kiểm tra trạng thái hiện tại." onRetry={() => setReload((value) => value + 1)} /> : null}
     {!loading && catalog?.items.length === 0 ? <StatusRow label="Không có chỗ giả lập khả dụng" variant="muted" /> : null}
+
     {records.map((record) => <View key={record.booking_id} style={styles.card} testID="booking-record">
-      <Text style={styles.title}>{{ held: "Đang giữ chỗ giả lập", confirmed: "Đã xác nhận giả lập", cancelled: "Đã hủy giả lập" }[record.status]}</Text>
-      <Text style={styles.body}>Giá đặt chỗ: {money(record.price_vnd)}</Text>
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle}>{{ held: "Đang giữ chỗ giả lập", confirmed: "Đã xác nhận giả lập", cancelled: "Đã hủy giả lập" }[record.status]}</Text>
+        <Badge label={record.status === "confirmed" ? "Giả lập" : record.status === "cancelled" ? "Đã hủy" : "Đang giữ"} tone={record.status === "confirmed" ? "green" : "neutral"} />
+      </View>
+      <View style={styles.kvBox}><View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Giá đặt chỗ</Text><Text style={styles.price}>{money(record.price_vnd)}</Text></View></View>
       {record.status === "confirmed" ? <AppButton label="Hủy đặt chỗ giả lập" variant="outline" disabled={busy || retry} onPress={() => setSelection({ action: "cancel", quote: record })} /> : null}
     </View>)}
-    {!loading && catalog && !hold && !records.some((record) => record.status === "confirmed") ? catalog.items.map((item) => <View key={item.option_id} style={styles.card}>
-      <Text style={styles.title}>{item.name}</Text><Text style={styles.price}>{money(item.price_vnd)}</Text>
-      <Text style={styles.body}>{item.cancellation_policy}</Text>
-      <AppButton label="Giữ chỗ giả lập" disabled={busy || retry} onPress={() => void createHold(item.option_id)} />
-    </View>) : null}
-    {hold ? <View style={styles.card} testID="booking-hold">
-      <Text style={styles.title}>Chỗ đang giữ</Text><Text style={styles.price}>{money(hold.price_vnd)}</Text>
-      <Text style={styles.body}>{hold.cancellation_policy}</Text>
-      <Text style={styles.body}>Tổng chi sau đặt chỗ: {money(hold.total_planned_cost_vnd)}</Text>
-      <Text style={styles.body}>Ngân sách còn lại: {money(hold.budget_remaining_vnd)}</Text>
-      <Text style={styles.body}>Giữ đến {new Date(hold.expires_at).toLocaleTimeString("vi-VN")}</Text>
+
+    {!loading && catalog && !hold && !records.some((record) => record.status === "confirmed") ? <>
+      <SectionHeader title="Chỗ có thể giữ" />
+      {catalog.items.map((item) => <View key={item.option_id} style={styles.card}>
+        <View style={styles.optionRow}>
+          <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
+          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{item.name}</Text>{destination ? <MonoLabel style={styles.optionMeta}>{destination}</MonoLabel> : null}</View>
+        </View>
+        <View style={styles.kvBox}>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>Giá</Text><Text style={styles.price}>{money(item.price_vnd)}</Text></View>
+          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Chính sách hủy</Text><Text style={styles.kvValue}>{item.cancellation_policy}</Text></View>
+        </View>
+        <AppButton label="Giữ chỗ giả lập" disabled={busy || retry} onPress={() => void createHold(item.option_id)} variant="outline" />
+      </View>)}
+    </> : null}
+
+    {hold ? <>
+      <View style={styles.sec}>
+        <Text style={styles.secTitle}>Chỗ đang giữ</Text>
+        <Countdown expiresAt={hold.expires_at} />
+      </View>
+      <View style={[styles.card, styles.holdCard]} testID="booking-hold">
+        <View style={styles.optionRow}>
+          <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
+          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{holdOption?.name ?? "Chỗ đang giữ"}</Text><MonoLabel style={styles.optionMeta}>{`Giữ đến ${new Date(hold.expires_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`}</MonoLabel></View>
+        </View>
+        <View style={styles.kvBox}>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>Giá giữ chỗ</Text><Text style={styles.price}>{money(hold.price_vnd)}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>Chính sách hủy</Text><Text style={styles.kvValue}>{hold.cancellation_policy}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>Tổng chi sau đặt chỗ</Text><Text style={styles.kvValue}>{money(hold.total_planned_cost_vnd)}</Text></View>
+          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Ngân sách còn lại</Text><Text style={styles.kvValue}>{money(hold.budget_remaining_vnd)}</Text></View>
+        </View>
+      </View>
       {hold.over_budget ? <StatusRow label="Tổng chi vượt ngân sách" /> : null}
       {hold.price_changed !== "none" ? <StatusRow label="Giá đã thay đổi; cần xác nhận lại" /> : null}
-      <AppButton label="Xem và xác nhận đặt chỗ" disabled={busy || retry} onPress={() => setSelection({ action: "confirm", quote: hold })} />
-    </View> : null}
+      <View style={[styles.alert, styles.alertSky]}>
+        <Shield color={tokens.color.skyDark} size={22} strokeWidth={1.9} />
+        <Text style={[styles.alertText, styles.skyInk]}>Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần.</Text>
+      </View>
+      <AppButton label="Đồng ý giá và đặt chỗ" disabled={busy || retry} onPress={() => setSelection({ action: "confirm", quote: hold })} style={styles.primaryAction} />
+      <AppButton label="Hủy giữ chỗ" disabled={busy} onPress={() => setHold(null)} variant="outline" />
+    </> : null}
     <ConfirmDialog visible={selection !== null} Icon={CalendarCheck} title={selection?.action === "cancel" ? "Xác nhận hủy giả lập" : "Xác nhận đặt chỗ giả lập"}
       message={selection ? `Giá: ${money(selection.quote.price_vnd)}. Tổng chi hiện hiển thị: ${money(selection.quote.total_planned_cost_vnd)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Hủy đặt chỗ đã xác nhận."}` : ""}
-      confirmLabel={selection?.action === "cancel" ? "Đồng ý hủy giả lập" : "Đồng ý giá và đặt chỗ"} cancelLabel="Quay lại"
+      confirmLabel={selection?.action === "cancel" ? "Đồng ý hủy giả lập" : "Xác nhận giá giả lập"} cancelLabel="Quay lại"
       onConfirm={() => { if (selection) void execute(selection); }} onCancel={() => setSelection(null)} />
   </View>;
 }
 
+/** Live `mm:ss` hold countdown in a clay badge; `00:00` once the hold expired. */
+function Countdown({ expiresAt }: { expiresAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
+  const label = Number.isNaN(left) ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+  return <View accessibilityLabel={`Còn ${label} giữ chỗ`} style={styles.countdown}><Clock color={tokens.color.clay} size={13} strokeWidth={2} /><Text style={styles.countdownText}>{label}</Text></View>;
+}
+
+function destinationName(id: string): string {
+  return id === "da-lat" ? "Đà Lạt" : id === "nha-trang" ? "Nha Trang" : "Điểm đến";
+}
+
 const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: tokens.spacing.xl },
-  card: {
-    backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.xl,
-    gap: 10,
-    padding: 18,
-    ...tokens.shadow.card
-  },
-  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17 },
-  body: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 20 },
+  alert: { borderRadius: tokens.radius.alert, flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  alertLime: { backgroundColor: tokens.color.limeSoft },
+  alertSky: { backgroundColor: tokens.color.skySoft },
+  alertRed: { backgroundColor: tokens.color.redSoft },
+  alertCopy: { flex: 1 },
+  alertTitle: { fontFamily: tokens.font.bold, fontSize: 14, marginBottom: 2 },
+  alertText: { flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
+  limeInk: { color: tokens.color.limeInk },
+  skyInk: { color: tokens.color.skyDark },
+  redInk: { color: tokens.color.redDark },
+  summary: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, paddingHorizontal: 18, paddingVertical: 4, ...tokens.shadow.card },
+  sec: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginTop: 16 },
+  secTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.section, letterSpacing: -0.3 },
+  countdown: { alignItems: "center", backgroundColor: tokens.color.claySoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 5, paddingHorizontal: 10, paddingVertical: 5 },
+  countdownText: { color: tokens.color.clay, fontFamily: tokens.font.monoSemibold, fontSize: 11.5 },
+  card: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, gap: 10, padding: 18, ...tokens.shadow.card },
+  holdCard: { padding: 10 },
+  cardHead: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
+  cardTitle: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.bold, fontSize: 16 },
+  optionRow: { alignItems: "center", flexDirection: "row", gap: 14 },
+  thumb: { alignItems: "center", backgroundColor: "#B8A88E", borderRadius: 18, height: 84, justifyContent: "center", width: 84 },
+  optionCopy: { flex: 1, minWidth: 0 },
+  optionMeta: { marginTop: 4 },
+  kvBox: { paddingHorizontal: 8, paddingTop: 4 },
+  kvRow: { borderBottomColor: tokens.color.line, borderBottomWidth: 1, flexDirection: "row", gap: 12, justifyContent: "space-between", paddingVertical: 13 },
+  kvLast: { borderBottomWidth: 0 },
+  kvKey: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14 },
+  kvValue: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.semibold, fontSize: 14, textAlign: "right" },
   price: { color: tokens.color.ink, fontFamily: tokens.font.monoSemibold, fontSize: 20 },
-  error: { color: tokens.color.redDark, fontFamily: tokens.font.semibold, fontSize: 13.5, lineHeight: 20 }
+  primaryAction: { marginTop: 6 }
 });

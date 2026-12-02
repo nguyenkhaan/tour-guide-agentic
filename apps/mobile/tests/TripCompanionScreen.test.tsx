@@ -137,12 +137,12 @@ it("stop race shows answer", async () => {
 it("empty state shows three suggestions that send on tap", async () => {
   const { api } = show();
 
-  for (const label of ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Thời gian di chuyển đến điểm tiếp theo?"]) {
+  for (const label of ["Tiếp theo tôi đi đâu?", "Gợi ý điều chỉnh lịch trình hôm nay", "Gợi ý món ngon gần điểm tiếp theo"]) {
     expect(await screen.findByRole("button", { name: label })).toBeTruthy();
   }
-  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Hôm nay thời tiết thế nào?" })); });
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Tiếp theo tôi đi đâu?" })); });
 
-  expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Hôm nay thời tiết thế nào?" }));
+  expect(api.startCompanionRun).toHaveBeenCalledWith("t1", expect.objectContaining({ content: "Tiếp theo tôi đi đâu?" }));
 });
 
 it("409 resumes active run", async () => {
@@ -189,7 +189,7 @@ it("offers the memory proposal once even when polls return it again", async () =
 
   show(api);
   expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
-  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" })); });
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Không lưu" })); });
   expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
   await act(async () => { jest.advanceTimersByTime(600); });
   expect(screen.getByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();

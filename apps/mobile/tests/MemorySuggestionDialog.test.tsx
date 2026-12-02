@@ -33,7 +33,7 @@ it("explains why the destination is unsupported without offering to save or appl
   const message = "Điểm đến trong sở thích chưa được hỗ trợ. Ứng dụng hỗ trợ Đà Lạt, Nha Trang.";
   const dialog = open({ status: "needs_clarification", proposals: [], message });
   expect(dialog.getByText(message)).toBeTruthy();
-  expect(dialog.queryByRole("button", { name: "Lưu sở thích" })).toBeNull();
+  expect(dialog.queryByRole("button", { name: "Đồng ý lưu" })).toBeNull();
   expect(dialog.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
   fireEvent.press(dialog.getByRole("button", { name: "Tiếp tục" }));
   expect(onDone).toHaveBeenCalledTimes(1);
@@ -48,15 +48,16 @@ it("previews the original statement, scope and retention and saves one proposal 
   const dialog = open(memorySuggestion(first, second));
   expect(dialog.getByText("“Tôi ăn chay”")).toBeTruthy();
   expect(dialog.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
-  expect(dialog.getByText("Phạm vi · Đà Lạt")).toBeTruthy();
-  expect(dialog.getByText("Thời hạn lưu dự kiến · 90 ngày")).toBeTruthy();
+  expect(dialog.getByText("Phạm vi")).toBeTruthy();
+  expect(dialog.getByText("Đà Lạt")).toBeTruthy();
+  expect(dialog.getByText("90 ngày")).toBeTruthy();
   expect(fetchSpy).not.toHaveBeenCalled();
-  fireEvent.press(dialog.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(dialog.getByRole("button", { name: "Đồng ý lưu" }));
   expect(await screen.findByText("“Tôi thích ăn mì”")).toBeTruthy();
   const confirmed = fetchSpy.mock.calls[0][0] as Request;
   expect(new URL(confirmed.url).pathname).toBe("/api/memory/proposals/" + first.proposal_id + "/confirm");
   await expect(confirmed.json()).resolves.toEqual({ consent_to_sensitive_storage: false });
-  fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+  fireEvent.press(screen.getByRole("button", { name: "Không lưu" }));
   expect(onDone).not.toHaveBeenCalled();
   await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   const skipped = fetchSpy.mock.calls[1][0] as Request;
@@ -70,12 +71,12 @@ it("saves sensitive memory only after the separate consent action", async () => 
     kind: "dietary_allergy", source: "Tôi dị ứng với đậu phộng", value: { item: "đậu phộng", label_vi: "Đậu phộng" },
     sensitivity: "sensitive", requires_sensitive_consent: true, retention_days: 30
   })));
-  fireEvent.press(dialog.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(dialog.getByRole("button", { name: "Đồng ý lưu" }));
   expect(dialog.getByText("Lưu thông tin nhạy cảm?")).toBeTruthy();
   fireEvent.press(dialog.getByRole("button", { name: "Quay lại" }));
   expect(fetchSpy).not.toHaveBeenCalled();
-  fireEvent.press(dialog.getByRole("button", { name: "Lưu sở thích" }));
   fireEvent.press(dialog.getByRole("button", { name: "Đồng ý lưu" }));
+  fireEvent.press(dialog.getByRole("button", { name: "Xác nhận lưu" }));
   expect(await screen.findByText("Đã lưu sở thích.")).toBeTruthy();
   await expect((fetchSpy.mock.calls[0][0] as Request).json()).resolves.toEqual({ consent_to_sensitive_storage: true });
   fireEvent.press(screen.getByRole("button", { name: "Tiếp tục" }));
@@ -107,7 +108,7 @@ it("asks the user to select which existing item to replace and sends its version
 it.each([404, 409])("clears the stale preview and lets the user continue when saving returns %s", async (code) => {
   const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(json({ detail: "Private failure" }, code));
   const dialog = open(memorySuggestion(memoryProposal({ source: "Câu gốc tổng hợp" })));
-  fireEvent.press(dialog.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(dialog.getByRole("button", { name: "Đồng ý lưu" }));
   await screen.findByText(/nêu lại sở thích để nhận đề xuất mới/);
   expect(screen.queryByText("“Câu gốc tổng hợp”")).toBeNull();
   expect(screen.queryByText("Private failure")).toBeNull();

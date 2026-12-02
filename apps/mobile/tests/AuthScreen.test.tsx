@@ -42,18 +42,18 @@ describe("AuthScreen", () => {
     fireEvent.press(screen.getByText("Gửi mã xác minh"));
     await screen.findByLabelText("Mã xác minh");
     expect(api.requestPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com" });
+    // 04-xac-minh-mat-khau-moi: code and new password on one screen; verify runs only after local checks pass.
     fireEvent.changeText(screen.getByLabelText("Mã xác minh"), "123456");
-    fireEvent.press(screen.getByRole("button", { name: "Xác minh" }));
-    await screen.findByLabelText("Mật khẩu mới");
-    expect(api.verifyPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com", otp: "123456" });
     fireEvent.changeText(screen.getByLabelText("Mật khẩu mới"), "new-test-password");
     fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "other-password");
     fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
     expect(screen.getByText("Mật khẩu xác nhận chưa khớp.")).toBeTruthy();
+    expect(api.verifyPasswordReset).not.toHaveBeenCalled();
     expect(api.confirmPasswordReset).not.toHaveBeenCalled();
     fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "new-test-password");
     fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
     await screen.findByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.");
+    expect(api.verifyPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com", otp: "123456" });
     expect(api.confirmPasswordReset).toHaveBeenCalledWith({
       email: "traveler@example.com", reset_token: resetCredential, password: "new-test-password"
     });

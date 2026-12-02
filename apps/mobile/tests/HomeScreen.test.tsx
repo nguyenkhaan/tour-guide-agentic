@@ -42,9 +42,8 @@ it("renders the selected trip and keeps the all-plans action explicit", async ()
   mockApi.listTrips.mockResolvedValue({ items: [trip({ status: "in_progress" })] });
   render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
   expect(await screen.findByTestId("home-priority-trip")).toBeTruthy();
-  expect(screen.getByText("Xem tất cả")).toBeTruthy();
-  // Đà Lạt appears both on the trip card and in the destination list.
-  expect(screen.getAllByText("Đà Lạt").length).toBeGreaterThanOrEqual(2);
+  expect(screen.getAllByText("Xem tất cả").length).toBe(2);
+  expect(screen.getAllByText("Đà Lạt").length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText("Nha Trang")).toBeTruthy();
 });
 

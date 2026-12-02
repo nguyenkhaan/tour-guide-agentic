@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Text, View } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Map as MapIcon, MapPin, MoreHorizontal, Navigation } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
-import type { CompanionAction, CompanionRun, Message, TripCompanion } from "../../../api/client/tourGuideApi";
+import type { CompanionAction, CompanionRun, DestinationPoiImageSummary, Message, TripCompanion, TripResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState } from "../../../components/AsyncState";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { VerifiedImage } from "../../../components/VerifiedImage";
+import { tripStops } from "../../../components/trip/StopStrip";
+import { tokens } from "../../../theme/tokens";
+import { destinationLabel, loadDestinationCatalog } from "../../guide/guideCatalog";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
 import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
@@ -22,7 +28,14 @@ import { styles } from "./TripCompanionScreen.styles";
 type Props = NativeStackScreenProps<RootStackParamList, "TripCompanion">;
 type LoadState = "loading" | "ready" | ApiErrorKind;
 
-const SUGGESTIONS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?", "Thời gian di chuyển đến điểm tiếp theo?"];
+/** 22-tro-ly-chuyen-di greeting chips: short label, full question sent on tap. */
+const GREETING_CHIPS: Array<{ label: string; question: string; Icon?: typeof MapPin }> = [
+  { label: "Nên đi đâu", question: "Tiếp theo tôi đi đâu?", Icon: MapPin },
+  { label: "Lên kế hoạch", question: "Gợi ý điều chỉnh lịch trình hôm nay", Icon: MapIcon },
+  { label: "Món ngon", question: "Gợi ý món ngon gần điểm tiếp theo" }
+];
+/** 23-tro-ly-hanh-trinh follow-up chips under the transcript. */
+const FOLLOW_UPS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?"];
 const NEAR_BOTTOM = 90;
 const COMPOSER_GAP = 8;
 const LANGUAGE = "vi" as const;
@@ -50,14 +63,31 @@ function upsert(current: Message[], incoming: Message[]): Message[] {
 function tripSubtitle(title: string | null | undefined, start: string | null | undefined, end: string | null | undefined): string | undefined {
   if (!title) return undefined;
   if (!start || !end) return title;
+  const index = tripDayIndex(start, end);
+  return index ? `${title} · Ngày ${String(index).padStart(2, "0")}` : title;
+}
+
+/** 1-based day of the trip for today, or null outside the trip dates. */
+function tripDayIndex(start: string, end: string): number | null {
   const day = 86_400_000;
   const today = new Date();
   const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const startUtc = Date.parse(`${start}T00:00:00Z`);
   const endUtc = Date.parse(`${end}T00:00:00Z`);
-  if (Number.isNaN(startUtc) || Number.isNaN(endUtc) || todayUtc < startUtc || todayUtc > endUtc) return title;
-  const total = Math.round((endUtc - startUtc) / day) + 1;
-  return `${title} · Ngày ${Math.round((todayUtc - startUtc) / day) + 1}/${total}`;
+  if (Number.isNaN(startUtc) || Number.isNaN(endUtc) || todayUtc < startUtc || todayUtc > endUtc) return null;
+  return Math.round((todayUtc - startUtc) / day) + 1;
+}
+
+type NextStop = { slot: Slot; image: DestinationPoiImageSummary | null; category: string | null };
+type Slot = NonNullable<TripResponse["itinerary"]>["days"][number]["slots"][number];
+
+/** Today's first visit stop that is not completed yet; null outside the trip or without an itinerary. */
+function nextStopOf(trip: TripResponse): Slot | null {
+  if (!trip.start_date || !trip.end_date) return null;
+  const index = tripDayIndex(trip.start_date, trip.end_date);
+  const day = index ? trip.itinerary?.days.find((item) => item.day_number === index) : null;
+  const completed = new Set(trip.completed_slot_ids ?? []);
+  return day ? tripStops({ itinerary: { ...trip.itinerary!, days: [day] } }).find((slot) => !completed.has(slot.slot_id)) ?? null : null;
 }
 
 export function TripCompanionScreen({ route, navigation }: Props) {
@@ -77,6 +107,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
   const offeredRun = useRef<string | null>(null);
   const [subtitle, setSubtitle] = useState<string | undefined>();
+  const [nextStop, setNextStop] = useState<NextStop | null>(null);
   const list = useRef<FlatList<Message>>(null);
   const nearBottom = useRef(true);
   // The question being posted; `fromDraft` says whether a failure may put it back in the composer.
@@ -143,7 +174,17 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       }
     })();
     void api.getTrip(tripId)
-      .then((trip) => { if (alive) setSubtitle(tripSubtitle(trip.title, trip.start_date, trip.end_date)); })
+      .then(async (trip) => {
+        if (!alive) return;
+        const place = trip.destination_id ? destinationLabel(trip.destination_id) : trip.title;
+        setSubtitle(tripSubtitle(place, trip.start_date, trip.end_date));
+        const slot = nextStopOf(trip);
+        if (!slot) return;
+        setNextStop({ slot, image: null, category: null });
+        const catalog = trip.destination_id ? await loadDestinationCatalog(api, trip.destination_id).catch(() => []) : [];
+        const poi = catalog.find((item) => item.poi_id === slot.poi_id);
+        if (alive && poi) setNextStop({ slot, image: poi.primary_image ?? null, category: poi.category ?? null });
+      })
       .catch(() => undefined);
     return () => { alive = false; };
   }, [api, tripId, attempt]);
@@ -248,10 +289,12 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     body = <RetryState message="Không tải được cuộc trò chuyện lúc này." onRetry={() => setAttempt((value) => value + 1)} title="Chưa tải được trợ lý" />;
   } else if (!data.length && !running) {
     body = <View style={styles.empty}>
-      <Text style={styles.emptyTitle}>Trợ lý hành trình</Text>
-      <Text style={styles.emptyText}>Hỏi bất cứ lúc nào trong chuyến đi: điểm tiếp theo, thời tiết, đường đi và thông tin trong lịch trình.</Text>
+      <Text style={styles.greeting}>Xin chào! <Text style={styles.greetingAccent}>Mình là trợ lý</Text>{"\n"}<Text style={styles.greetingBold}>Bạn cần gì hôm nay?</Text></Text>
       <View style={styles.suggestions}>
-        {SUGGESTIONS.map((label) => <AppButton fullWidth={false} key={label} label={label} onPress={() => void send(label)} variant="soft" />)}
+        {GREETING_CHIPS.map(({ label, question, Icon }) => <Pressable accessibilityLabel={question} accessibilityRole="button" key={label} onPress={() => void send(question)} style={styles.chip}>
+          {Icon ? <Icon color={tokens.color.ink} size={16} strokeWidth={1.9} /> : null}
+          <Text style={styles.chipText}>{label}</Text>
+        </Pressable>)}
       </View>
     </View>;
   } else {
@@ -266,7 +309,12 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         <Text style={styles.olderErrorText}>Không tải được tin nhắn cũ hơn.</Text>
         <AppButton fullWidth={false} label="Thử lại" onPress={() => void loadOlder()} variant="outline" />
       </View> : undefined}
-      ListHeaderComponent={thinking}
+      ListHeaderComponent={<>
+        {!running ? <ScrollView contentContainerStyle={styles.followUps} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.followUpScroll}>
+          {FOLLOW_UPS.map((label) => <Pressable accessibilityRole="button" key={label} onPress={() => void send(label)} style={styles.chip}><Text style={styles.chipText}>{label}</Text></Pressable>)}
+        </ScrollView> : null}
+        {thinking}
+      </>}
       onEndReached={() => void loadOlder()}
       onEndReachedThreshold={0.3}
       onScroll={(event) => { nearBottom.current = event.nativeEvent.contentOffset.y <= NEAR_BOTTOM; }}
@@ -289,7 +337,17 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   return <AppScreen edges={["top"]} scroll={false}>
     {focused ? dialog : null}
     <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-      <ScreenHeader onBack={() => navigation.goBack()} subtitle={subtitle} title="Trợ lý hành trình" />
+      <View style={styles.header}>
+        <ScreenHeader onBack={() => navigation.goBack()} right={<Pressable accessibilityLabel="Mở lịch trình" accessibilityRole="button" onPress={() => navigation.navigate("ItineraryResult", { tripId })} style={styles.iconButton}><MoreHorizontal color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable>} subtitle={subtitle} title="Trợ lý hành trình" variant="centered" />
+        {nextStop ? <View style={styles.next} testID="companion-next-stop">
+          <View style={styles.nextPhoto}><VerifiedImage category={nextStop.category} compact fallbackLabel={nextStop.slot.poi_name ?? "Điểm tiếp theo"} fill image={nextStop.image} /></View>
+          <View style={styles.nextCopy}>
+            <MonoLabel color={tokens.color.lime}>{`Tiếp theo · ${nextStop.slot.start_time.slice(0, 5)}`}</MonoLabel>
+            <Text numberOfLines={1} style={styles.nextTitle}>{nextStop.slot.poi_name ?? "Điểm chưa có tên"}</Text>
+          </View>
+          <Pressable accessibilityLabel="Xem đường đi trên bản đồ" accessibilityRole="button" onPress={() => navigation.navigate("ItineraryResult", { tripId, initialTab: "map" })} style={styles.nextGo}><Navigation color={tokens.color.ink} size={20} strokeWidth={1.9} /></Pressable>
+        </View> : null}
+      </View>
       <View style={styles.fill}>{body}</View>
       {notice ? <View accessibilityRole="alert" style={styles.notice}>
         <Text style={styles.noticeText}>{notice.text}</Text>

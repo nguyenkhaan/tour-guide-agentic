@@ -66,7 +66,7 @@ it("shows an assistant-turn proposal even when the provider cannot answer the re
   fireEvent.changeText(screen.getByLabelText("Câu hỏi về địa điểm"), proposal.source);
   fireEvent.press(screen.getByTestId("narration-send"));
   expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
-  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(screen.getByRole("button", { name: "Đồng ý lưu" }));
   await screen.findByText("Đã lưu sở thích.");
   const decisions = fetchSpy.mock.calls.map(([request]) => request as Request)
     .filter((request) => new URL(request.url).pathname === `/api/memory/proposals/${proposal.proposal_id}/confirm`);

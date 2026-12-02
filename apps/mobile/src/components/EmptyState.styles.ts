@@ -3,28 +3,28 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { marginTop: 12 },
+  action: { alignSelf: "stretch" },
   container: {
     alignItems: "center",
-    gap: 10,
     justifyContent: "center",
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.xl
+    paddingHorizontal: 6,
+    paddingVertical: 32
   },
+  // 34-trong / 35-loi: 150px tinted circle, h-lg title, muted copy, full-width ink button
   heroCircle: {
     alignItems: "center",
-    borderRadius: tokens.radius.pill,
-    height: 128,
+    borderRadius: 75,
+    height: 150,
     justifyContent: "center",
-    marginBottom: 8,
-    width: 128
+    width: 150
   },
   message: {
     color: tokens.color.muted,
     fontFamily: tokens.font.regular,
     fontSize: tokens.type.supporting,
-    lineHeight: 22,
-    maxWidth: 300,
+    lineHeight: 21.7,
+    marginBottom: 26,
+    marginTop: 8,
     textAlign: "center"
   },
   title: {
@@ -32,6 +32,8 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.extrabold,
     fontSize: tokens.type.heading,
     letterSpacing: -0.4,
+    lineHeight: 28.8,
+    marginTop: 26,
     textAlign: "center"
   }
 });

@@ -1,8 +1,6 @@
 import { Pressable, Text, View } from "react-native";
-import { UserRound, type LucideIcon } from "lucide-react-native";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { Book, Compass, Map, MessageSquare, User, type LucideIcon } from "lucide-react-native";
 
-import { featureIcons } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { styles } from "./BottomNavigator.styles";
 
@@ -11,21 +9,24 @@ export type FooterTab = "explore" | "sessions" | "guide" | "plan" | "profile";
 type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) => void };
 
 const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string; center?: boolean }> = [
-  { id: "explore", Icon: featureIcons.explore, label: "Khám phá" },
-  { id: "sessions", Icon: featureIcons.conversations, label: "Hội thoại" },
-  { id: "plan", Icon: featureIcons.itinerary, label: "Kế hoạch", center: true },
-  { id: "guide", Icon: featureIcons.guide, label: "Cẩm nang" },
-  { id: "profile", Icon: UserRound, label: "Hồ sơ" }
+  { id: "explore", Icon: Compass, label: "Khám phá" },
+  { id: "sessions", Icon: MessageSquare, label: "Hội thoại" },
+  { id: "plan", Icon: Map, label: "Kế hoạch", center: true },
+  { id: "guide", Icon: Book, label: "Cẩm nang" },
+  { id: "profile", Icon: User, label: "Hồ sơ" }
 ];
 
+/** Floating tab bar (`.navB`): white bar with a center notch and the raised ink planning button. */
 export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
-  const nativeGlass = isLiquidGlassAvailable();
+  const center = tabs.find((tab) => tab.center);
+  const centerActive = center?.id === activeTab;
   return (
-    <View accessibilityRole="tablist" style={[styles.container, nativeGlass && styles.nativeContainer]}>
-      {nativeGlass ? <GlassView colorScheme="light" glassEffectStyle="regular" pointerEvents="none" style={styles.glass} /> : null}
-      {tabs.map((tab) => {
-        const active = tab.id === activeTab;
-        if (tab.center) {
+    <View style={styles.wrap}>
+      <View pointerEvents="none" style={styles.bar} />
+      <View pointerEvents="none" style={styles.notch} />
+      <View accessibilityRole="tablist" style={styles.items}>
+        {tabs.map((tab) => {
+          const active = tab.id === activeTab;
           return (
             <Pressable
               accessibilityLabel={tab.label}
@@ -33,43 +34,26 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
               accessibilityState={{ selected: active }}
               key={tab.id}
               onPress={() => onSelect?.(tab.id)}
-              style={({ pressed }) => [styles.tab, styles.centerTab, pressed && styles.tabPressed]}
+              style={({ pressed }) => [styles.tab, tab.center && styles.centerTab, pressed && styles.tabPressed]}
               testID={`bottom-tab-${tab.id}`}
             >
-              <View style={[styles.centerFab, active && styles.centerFabActive]}>
-                <tab.Icon
-                  color={active ? tokens.color.white : tokens.color.lime}
-                  size={24}
-                  strokeWidth={2}
-                />
-              </View>
+              {tab.center ? null : <tab.Icon color={active ? tokens.color.ink : tokens.color.faint} size={22} strokeWidth={1.9} />}
               <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
+              <View style={[styles.activeBar, active && styles.activeBarOn]} />
             </Pressable>
           );
-        }
-
-        return (
-          <Pressable
-            accessibilityLabel={tab.label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            key={tab.id}
-            onPress={() => onSelect?.(tab.id)}
-            style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
-            testID={`bottom-tab-${tab.id}`}
-          >
-            <View style={styles.iconWrap}>
-              <tab.Icon
-                color={active ? tokens.color.ink : tokens.color.faint}
-                size={21}
-                strokeWidth={active ? 2.1 : 1.8}
-              />
-            </View>
-            <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
-            <View style={[styles.activeBar, active && styles.activeBarOn]} />
-          </Pressable>
-        );
-      })}
+        })}
+      </View>
+      {center ? (
+        <Pressable
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onPress={() => onSelect?.(center.id)}
+          style={[styles.centerFab, centerActive && styles.centerFabActive]}
+        >
+          <center.Icon color={centerActive ? tokens.color.white : tokens.color.lime} size={26} strokeWidth={1.9} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

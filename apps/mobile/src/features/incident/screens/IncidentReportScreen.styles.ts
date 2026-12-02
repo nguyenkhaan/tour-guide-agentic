@@ -4,13 +4,30 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   container: { gap: 14, paddingBottom: tokens.spacing.xl },
+  // `.steps`: back · progress · `1 / 3`
+  steps: { alignItems: "center", flexDirection: "row", gap: 12, marginBottom: 8 },
+  backButton: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: 22, height: 44, justifyContent: "center", width: 44, ...tokens.shadow.card },
+  progress: { flex: 1 },
+  lead: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7, marginBottom: -12 },
+  headline: { color: tokens.color.ink, fontFamily: tokens.font.medium, fontSize: tokens.type.display, letterSpacing: -0.6, lineHeight: 35.4, marginBottom: 4 },
+  headlineBold: { fontFamily: tokens.font.extrabold },
+  typeIcon: { alignItems: "center", backgroundColor: tokens.color.sunk, borderRadius: 12, height: 38, justifyContent: "center", width: 38 },
+  typeIconActive: { backgroundColor: tokens.color.lime },
+  dayGroup: { gap: 10, marginTop: -4 },
+  // `.opt` rows for affected stops
+  slotOption: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: "transparent", borderRadius: tokens.radius.pill, borderWidth: 1.5, flexDirection: "row", gap: 12, height: 56, paddingHorizontal: 18 },
+  slotOptionOn: { borderColor: tokens.color.ink },
+  slotOptionDone: { opacity: 0.55 },
+  radio: { alignItems: "center", borderColor: tokens.color.faint, borderRadius: 11, borderWidth: 1.8, height: 22, justifyContent: "center", width: 22 },
+  radioOn: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
+  radioDone: { backgroundColor: tokens.color.greenSoft, borderColor: tokens.color.greenSoft },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   typeTile: {
     backgroundColor: tokens.color.card,
     borderRadius: tokens.radius.xl,
     flexBasis: "47%",
     flexGrow: 1,
-    gap: 8,
+    gap: 14,
     minWidth: 140,
     padding: 16,
     ...tokens.shadow.card
@@ -18,7 +35,7 @@ export const styles = StyleSheet.create({
   typeTileActive: {
     backgroundColor: tokens.color.ink
   },
-  typeLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 15 },
+  typeLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 14.5 },
   typeLabelActive: { color: tokens.color.white },
   typeCaption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 12 },
   typeCaptionActive: { color: "rgba(255,255,255,0.75)" },
@@ -33,16 +50,7 @@ export const styles = StyleSheet.create({
     top: 12,
     width: 22
   },
-  note: {
-    backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.input,
-    color: tokens.color.ink,
-    fontFamily: tokens.font.regular,
-    fontSize: 14,
-    minHeight: 88,
-    padding: 16,
-    textAlignVertical: "top"
-  },
+  note: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, lineHeight: 18 },
   card: {
     backgroundColor: tokens.color.card,
     borderRadius: tokens.radius.xl,
@@ -55,7 +63,7 @@ export const styles = StyleSheet.create({
   slotRow: { alignItems: "center", flexDirection: "row", gap: 10, paddingVertical: 8 },
   slotTime: { color: tokens.color.muted, fontFamily: tokens.font.monoSemibold, fontSize: 12, width: 46 },
   slotCopy: { flex: 1, minWidth: 0 },
-  slotPlace: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 14 },
+  slotPlace: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.medium, fontSize: 14.5 },
   slotNote: { fontFamily: tokens.font.regular, fontSize: 12, marginTop: 2 },
   info: { alignItems: "center", backgroundColor: tokens.color.skySoft, borderRadius: tokens.radius.alert, flexDirection: "row", gap: 10, padding: 14 },
   infoText: { color: tokens.color.skyDark, flex: 1, fontFamily: tokens.font.regular, fontSize: 13 },

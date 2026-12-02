@@ -3,17 +3,17 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  userWrap: { alignSelf: "flex-end", maxWidth: "85%", gap: 4, alignItems: "flex-end" },
-  user: { backgroundColor: tokens.color.ink, borderRadius: tokens.radius.lg, borderBottomRightRadius: 8, paddingHorizontal: 16, paddingVertical: 12 },
-  userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: tokens.type.body, lineHeight: 24 },
+  userWrap: { alignSelf: "flex-end", maxWidth: "84%", gap: 4, alignItems: "flex-end" },
+  user: { backgroundColor: tokens.color.ink, borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 15, paddingVertical: 12 },
+  userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
   pending: { opacity: 0.6 },
-  assistant: { alignSelf: "stretch", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderWidth: 1, borderRadius: tokens.radius.lg, borderBottomLeftRadius: 8, paddingHorizontal: 16, paddingVertical: 14, gap: 8, ...tokens.shadow.card },
-  answer: { color: tokens.color.text, fontFamily: tokens.font.regular, fontSize: tokens.type.body, lineHeight: 24 },
+  assistant: { alignSelf: "flex-start", maxWidth: "84%", backgroundColor: tokens.color.card, borderRadius: 22, borderBottomLeftRadius: 8, paddingHorizontal: 15, paddingVertical: 12, gap: 8, ...tokens.shadow.card },
+  answer: { color: tokens.color.ink, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
   metaText: { fontFamily: tokens.font.monoMedium, fontSize: 11, lineHeight: 16, color: tokens.color.muted },
   resend: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
-  link: { fontFamily: tokens.font.bold, fontSize: 12, fontWeight: "700", color: tokens.color.green },
+  link: { fontFamily: tokens.font.monoSemibold, fontSize: 9.5, letterSpacing: 0.95, textTransform: "uppercase", color: tokens.color.muted },
   sourceButton: { minHeight: 32, justifyContent: "center", alignSelf: "flex-start" },
   overlay: { flex: 1, backgroundColor: tokens.color.backdrop, justifyContent: "flex-end" },
   sheet: { backgroundColor: tokens.color.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, maxHeight: "80%", padding: tokens.spacing.md, gap: 12, ...tokens.shadow.floating },

@@ -37,12 +37,12 @@ export function EmptyState({ title, message, actionLabel, onRetry, Icon = Inbox,
   return (
     <View accessibilityRole="alert" style={styles.container}>
       <View importantForAccessibility="no" style={[styles.heroCircle, { backgroundColor: palette.bg }]}>
-        <Icon color={palette.fg} size={42} strokeWidth={1.8} />
+        <Icon color={palette.fg} size={44} strokeWidth={1.9} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {actionLabel && onRetry ? (
-        <AppButton fullWidth={false} label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
+        <AppButton label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
       ) : null}
     </View>
   );

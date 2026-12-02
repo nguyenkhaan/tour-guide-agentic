@@ -1,8 +1,8 @@
-import { CalendarClock, Footprints, Globe, HeartPulse, Leaf, MapPin, Pencil, Plus, ShieldAlert, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react-native";
+import { CalendarClock, Globe, MapPin, MoreHorizontal, Pencil, Plus, ShieldAlert, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react-native";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { CreateMemory, createMemoryApi, MemoryItem, UpdateMemory } from "../../../api/client/memoryApi";
@@ -10,9 +10,11 @@ import type { TourGuideApi } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
-import { IconBadge } from "../../../components/IconBadge";
+import { BottomNavigator } from "../../../components/BottomNavigator";
+import { ChoiceChip } from "../../../components/FormControls";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { SectionHeader } from "../../../components/SectionHeader";
+import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
@@ -27,9 +29,14 @@ type Props = NativeStackScreenProps<RootStackParamList, "MemoryList">;
 type MemoryApi = ReturnType<typeof createMemoryApi>;
 type Edit = { item: MemoryItem; value: MemoryItem["value"]; key: string };
 type Notice = { message: string; error?: boolean };
-const kindIcons: Record<MemoryItem["kind"], LucideIcon> = {
-  dietary_allergy: HeartPulse, food_preference: Leaf, pace: Footprints,
-  mobility: HeartPulse, visited_poi: MapPin, general_note: Sparkles
+const kindLabels: Record<MemoryItem["kind"], string> = {
+  dietary_allergy: "Sức khỏe", food_preference: "Ăn uống", pace: "Nhịp độ",
+  mobility: "Di chuyển", visited_poi: "Địa điểm", general_note: "Ghi chú"
+};
+type MemoryGroup = "all" | "food" | "move" | "health";
+const groupLabels: Record<MemoryGroup, string> = { all: "Tất cả", food: "Ăn uống", move: "Di chuyển", health: "Sức khỏe" };
+const memoryGroups: Record<Exclude<MemoryGroup, "all">, ReadonlyArray<MemoryItem["kind"]>> = {
+  food: ["food_preference"], move: ["mobility", "pace"], health: ["dietary_allergy"]
 };
 
 function writeKey(): string {
@@ -49,13 +56,14 @@ function memoryError(error: unknown): string {
 export function MemoryListScreen({ navigation, route }: Props) {
   const { identity, memoryApi, api } = useAuth();
   const focused = useIsFocused();
-  return <AppScreen>
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Trợ lý dùng để cá nhân hoá chuyến sau" title="Sở thích đã ghi nhớ" />
-    {focused && identity ? <MemoryList key={identity.email} api={memoryApi} catalogApi={api} proposalIds={route.params?.proposalIds} /> : null}
+  return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={(tab) => navigateFooterTab(navigation, tab, "profile")} />}>
+    {focused && identity
+      ? <MemoryList key={identity.email} api={memoryApi} catalogApi={api} onBack={() => navigation.goBack()} proposalIds={route.params?.proposalIds} />
+      : <ScreenHeader onBack={() => navigation.goBack()} title="Sở thích đã ghi nhớ" />}
   </AppScreen>;
 }
 
-function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogApi: TourGuideApi; proposalIds?: string[] }) {
+function MemoryList({ api, catalogApi, proposalIds, onBack }: { api: MemoryApi; catalogApi: TourGuideApi; proposalIds?: string[]; onBack: () => void }) {
   const { offer, dialog } = useMemorySuggestion();
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -68,6 +76,7 @@ function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogA
   const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MemoryItem | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [group, setGroup] = useState<MemoryGroup>("all");
   const session = useRef<AbortController | null>(null);
   const pending = useRef(false);
 
@@ -232,20 +241,16 @@ function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogA
     const sensitive = item.sensitivity === "sensitive";
     const expiry = formatMemoryDate(item.expires_at);
     const scope = item.scope === "global" ? "Mọi chuyến đi" : destinationLabel(item.destination_id ?? "");
+    const label = kindLabels[item.kind];
     return <View key={item.memory_id} style={[styles.card, sensitive && styles.cardSensitive]} testID={"memory-" + item.memory_id}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy || creating }}
-        disabled={busy || creating} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }} style={styles.cardMain}>
-        <IconBadge Icon={kindIcons[item.kind]} size="sm" tone={sensitive ? "danger" : "accent"} />
-        <View style={styles.cardCopy}>
-          <Text style={styles.cardTitle}>{memoryTitle(item.value)}</Text>
-          <View style={styles.metaRow}>
-            {sensitive ? <View style={styles.sensitive}>
-              <ShieldAlert color={tokens.color.redDark} size={12} />
-              <Text style={styles.sensitiveText}>Nhạy cảm</Text>
-            </View> : <Text style={styles.meta}>Thông thường</Text>}
-            <Text style={styles.meta}>{scope} · Hết hạn {expiry}</Text>
-          </View>
+      <Pressable accessibilityLabel={memoryTitle(item.value)} accessibilityRole="button" accessibilityState={{ expanded: open, disabled: busy || creating }}
+        disabled={busy || creating} onPress={() => { setOpenId(open ? null : item.memory_id); setEdit(null); }}>
+        <View style={styles.cardHead}>
+          <MonoLabel color={sensitive ? tokens.color.red : tokens.color.green}>{sensitive ? `${label} · nhạy cảm` : label}</MonoLabel>
+          <MoreHorizontal color={tokens.color.faint} size={22} strokeWidth={1.9} />
         </View>
+        <Text style={styles.cardTitle}>{memoryTitle(item.value)}</Text>
+        <Text style={styles.meta}>{scope} · hết hạn <Text style={styles.metaMono}>{expiry}</Text></Text>
       </Pressable>
       {open ? <View style={styles.detail}>
         <DetailRow Icon={item.destination_id ? MapPin : Globe} label="Phạm vi" value={scope} />
@@ -271,23 +276,32 @@ function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogA
     </View>;
   };
 
-  const global = items.filter((item) => item.scope === "global");
-  const byDestination = items.filter((item) => item.scope === "destination");
+  const visible = items.filter((item) => group === "all" || memoryGroups[group].includes(item.kind));
+  const canAdd = loaded && !busy && !edit && !creating;
 
-  return <View style={styles.container} testID="memory-list-screen">
+  return <View testID="memory-list-screen">
+    <ScreenHeader
+      onBack={onBack}
+      right={<Pressable accessibilityLabel="Thêm sở thích" accessibilityRole="button" accessibilityState={{ disabled: !canAdd }} disabled={!canAdd} onPress={() => { setNotice(null); setOpenId(null); setCreating(true); }} style={[styles.addButton, !canAdd && styles.addButtonDisabled]}><Plus color={tokens.color.white} size={22} strokeWidth={1.9} /></Pressable>}
+      subtitle={loaded ? `${items.length}${nextCursor ? "+" : ""} mục` : undefined}
+      title="Sở thích đã ghi nhớ"
+    />
+    <View style={styles.alert}><Sparkles color={tokens.color.limeInk} size={22} strokeWidth={1.9} /><Text style={styles.alertText}>Khi bạn đồng ý lưu, sở thích xuất hiện ở đây. Thường lưu 90 ngày, nhạy cảm 30 ngày.</Text></View>
+    <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+      {(Object.keys(groupLabels) as MemoryGroup[]).map((id) => <ChoiceChip key={id} label={groupLabels[id]} onPress={() => setGroup(id)} selected={group === id} />)}
+    </ScrollView>
+    <View style={styles.container}>
     {notice && !creating ? <Text accessibilityRole={notice.error ? "alert" : undefined}
       style={notice.error ? styles.errorText : styles.meta}>{notice.message}</Text> : null}
     {!loaded && busy ? <ScreenLoader label="Đang tải sở thích…" /> : null}
     {listError ? <RetryState title="Không tải được sở thích" message={listError}
       onRetry={busy ? undefined : () => void run((signal) => readPage(loaded ? nextCursor : null, signal))} /> : null}
     {creating ? <CreateMemoryForm catalogApi={catalogApi} busy={busy} onSave={addItem} onSuggest={suggest} error={notice?.message}
-      onCancel={() => { setCreating(false); setNotice(null); }} />
-      : loaded ? <AppButton icon={Plus} label="Thêm sở thích" variant="soft" disabled={busy || Boolean(edit)}
-        onPress={() => { setNotice(null); setOpenId(null); setCreating(true); }} /> : null}
+      onCancel={() => { setCreating(false); setNotice(null); }} /> : null}
     {loaded && !items.length && !creating ? <EmptyState message="Khi bạn đồng ý lưu một sở thích, mục đó sẽ xuất hiện ở đây."
       title="Chưa ghi nhớ sở thích nào" /> : null}
-    {global.length ? <><SectionHeader Icon={Globe} title="Áp dụng mọi chuyến đi" />{global.map(renderItem)}</> : null}
-    {byDestination.length ? <><SectionHeader Icon={MapPin} title="Theo điểm đến" />{byDestination.map(renderItem)}</> : null}
+    {loaded && items.length && !visible.length && !creating ? <Text style={styles.meta}>Chưa có sở thích trong nhóm này.</Text> : null}
+    {visible.map(renderItem)}
     {nextCursor && !listError && !creating ? <AppButton label="Xem thêm" variant="outline" disabled={busy}
       onPress={() => void run((signal) => readPage(nextCursor, signal))} /> : null}
 
@@ -299,6 +313,7 @@ function MemoryList({ api, catalogApi, proposalIds }: { api: MemoryApi; catalogA
       message="Nếu bạn đồng ý, nội dung đã sửa được lưu trong 30 ngày kể từ lần xác nhận này."
       onCancel={() => setConsentOpen(false)} onConfirm={() => { setConsentOpen(false); save(true); }}
       testID="memory-consent" title="Lưu thay đổi cho thông tin nhạy cảm?" tone="warning" visible={consentOpen} />
+    </View>
   </View>;
 }
 function DetailRow({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {

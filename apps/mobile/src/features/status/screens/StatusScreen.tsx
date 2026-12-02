@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import { AlertTriangle, Check, Lock, ShieldCheck, WifiOff } from "lucide-react-native";
+import { AlertTriangle, Check, Lock, RefreshCw, ShieldCheck, WifiOff } from "lucide-react-native";
 
 import { createTourGuideApi, type StatusApi } from "../../../api/client/tourGuideApi";
 import { asApiClientError } from "../../../api/client/errors";
@@ -164,7 +164,7 @@ export function StatusScreen({ api = defaultApi }: { api?: StatusApi }) {
         </View>
 
         <View style={styles.buttonWrap}>
-          <AppButton label="Thử lại" onPress={() => void checkStatus()} variant="outline" />
+          <AppButton icon={RefreshCw} label="Thử lại" onPress={() => void checkStatus()} variant="outline" />
         </View>
       </View>
     </AppScreen>

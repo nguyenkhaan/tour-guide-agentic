@@ -27,9 +27,9 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Datanla,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
-    is_primary: true
-    source_id: src:da-lat:poi:001:image1
+  - url: https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRoUHw_jCDHaku7vBAtbrNEl7kTLpv1MIzquA-XuQ1qWrfRLv9FsTnh8Ds&s=10 # Đổi cái này thôi
+    is_primary: true # Giữ nguyên 
+    source_id: src:da-lat:poi:001:image1 # Giữ nguyên 
   avg_visit_minutes: null
   tags:
   - nature
@@ -62,7 +62,7 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_railway_station_(44450860715).jpg
+  - url: https://zoomtravel.vn/upload/news/thung-lung-tinh-yeu03012.jpg
     is_primary: true
     source_id: src:da-lat:poi:002:image1
   avg_visit_minutes: 90

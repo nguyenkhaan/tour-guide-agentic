@@ -28,7 +28,6 @@ it("reports actual affected slots, preserves completed slots and applies only th
   const chooseIncident = jest.fn().mockResolvedValue({ ...trip, version: 7 });
   const updateDraft = show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident, chooseIncident });
   fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
-  fireEvent.press(screen.getByTestId("incident-next-impact"));
   expect(screen.getByTestId("incident-slot-s1").props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
@@ -64,7 +63,6 @@ it("explains the actual request phase while waiting for incident options", async
   const reportIncident = jest.fn().mockReturnValue(new Promise<IncidentDecision>((resolve) => { finish = resolve; }));
   show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(empty), reportIncident });
   fireEvent.press(await screen.findByTestId("incident-type-heavy_rain"));
-  fireEvent.press(screen.getByTestId("incident-next-impact"));
   fireEvent.press(screen.getByTestId("incident-slot-s2"));
   fireEvent.press(screen.getByTestId("incident-next-options"));
   expect(screen.getByText("Tiến trình xử lý sự cố")).toBeTruthy();
