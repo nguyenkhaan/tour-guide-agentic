@@ -114,6 +114,7 @@ const styles = StyleSheet.create({
   poiTitleCompleted: { color: tokens.color.muted, textDecorationLine: "line-through" },
   note: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, lineHeight: 18.1, marginBottom: 10, marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  photo: { backgroundColor: tokens.color.photoFallback, width: 92 },
-  image: { height: "100%", width: "100%" }
+  // The photo fills the card's height like the mock's background image; it must never size the card.
+  photo: { backgroundColor: tokens.color.photoFallback, flexShrink: 0, overflow: "hidden", width: 92 },
+  image: { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }
 });
