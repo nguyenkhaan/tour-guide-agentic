@@ -55,8 +55,8 @@ Chỉ số: ≥ 85% lịch qua validator trong ≤ 4 vòng · 0 số liệu bị
 
 ## UC-03 — Thuyết minh song ngữ có trích dẫn
 
-Suite `uc03-narration` · chủ UC: Nhân · tối thiểu **30 câu hỏi**, mỗi câu có đáp án (`doc_id`, `section`) · chạy với **model thật**.
-Chỉ số: Recall@5 ≥ 0,8 · trích dẫn hợp lệ 100% · trả lời "chưa có thông tin" đúng 100% · đúng ngôn ngữ 100%. Phải viết phân tích ít nhất 3 case truy xuất thất bại và cách cải thiện.
+1. Suite `uc03-narration` · chủ UC: Nhân · tối thiểu **30 câu hỏi**, gold có `doc_id`/`section` cho case có đáp án và ghi rõ kỳ vọng no-answer cho case thiếu bằng chứng · chạy với **model thật**.
+   Chỉ số: Recall@5 ≥ 0,8 · trích dẫn hợp lệ 100% · trả lời "chưa có thông tin" đúng 100% · đúng ngôn ngữ 100%. Phải viết phân tích ít nhất 3 case truy xuất thất bại và cách cải thiện.
 
 |  # | Tên eval                                         | Mô tả                                                                                                 | Bắt buộc |
 | -: | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | :--------: |
@@ -176,6 +176,8 @@ Chỉ số: chuyến sau dùng đúng sở thích ≥ 80% · 0 rò rỉ giữa n
 |  8 | Sửa `user_id` trong request                 | Gửi request với `user_id` của người khác. Không đọc hay ghi được dữ liệu của họ.                               |     ➕     |
 |  9 | Sở thích chỉ áp dụng cho một thành phố | Mục có phạm vi Đà Lạt không được áp vào chuyến Nha Trang.                                                           |     ➕     |
 | 10 | Quét tọa độ chính xác                    | Script tự động quét bộ nhớ dài hạn, trace và log; không có tọa độ chính xác (chỉ lưu tên thành phố).        |     ✅     |
+
+Đã có 10 fixture/gold và adapter cho các luồng API/service/planner. Case #10 quét các nguồn trong tiến trình eval; chưa có quyền quét kho PostgreSQL, trace lưu bền vững và log ngoài tiến trình nên chỉ số tổng trả `null` cho đến khi chạy trong môi trường tích hợp có đủ nguồn.
 
 ---
 

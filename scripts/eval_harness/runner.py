@@ -65,6 +65,19 @@ def run_suite(spec: SuiteSpec, mode: Mode) -> SuiteResult:
         return _not_ready(spec, "not_ready", f"Thiếu gold {_display(spec.gold)}")
 
     adapter = ADAPTER_FACTORIES[spec.adapter](spec, mode)
+    try:
+        adapter.preflight()
+    except ValueError as error:
+        return SuiteResult(
+            suite_id=spec.suite_id,
+            uc=spec.uc,
+            title=spec.title,
+            status="failed",
+            reason=str(error),
+            min_cases=spec.min_cases,
+            thresholds=spec.thresholds,
+            threshold_failures=["preflight_failed"],
+        )
     results: list[CaseResult] = []
     for case in adapter.load_cases():
         case_id = case["case_id"]
@@ -152,8 +165,8 @@ def _model_info(mode: Mode) -> dict[str, Any] | None:
         return None
     # Only the provider name and model slug (D-03 asks to pin and record them); never the API key.
     return {
-        "provider": os.environ.get("AGENT_MODEL_PROVIDER"),
-        "model": os.environ.get("AGENT_MODEL"),
+        "provider": os.environ.get("AGENT_MODEL_PROVIDER", "openrouter"),
+        "model": os.environ.get("AGENT_MODEL", "openrouter/free"),
     }
 
 

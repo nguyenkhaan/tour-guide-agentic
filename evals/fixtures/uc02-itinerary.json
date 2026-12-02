@@ -1,0 +1,295 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc02-da-lat-standard-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "clear",
+        "draft_poi_ids": [
+          "da-lat:poi:002",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-standard-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "clear",
+        "draft_poi_ids": [
+          "nha-trang:poi:001",
+          "nha-trang:poi:002"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-low-budget-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 1500000,
+        "pace": "relaxed",
+        "interests": [
+          "nature"
+        ],
+        "scenario": "clear",
+        "draft_poi_ids": [
+          "da-lat:poi:001",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-low-budget-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 1500000,
+        "pace": "relaxed",
+        "interests": [
+          "beach"
+        ],
+        "scenario": "clear",
+        "draft_poi_ids": [
+          "nha-trang:poi:003",
+          "nha-trang:poi:005"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-heavy-rain-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "nature"
+        ],
+        "scenario": "heavy_rain",
+        "draft_poi_ids": [
+          "da-lat:poi:001",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-heavy-rain-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "beach"
+        ],
+        "scenario": "heavy_rain",
+        "draft_poi_ids": [
+          "nha-trang:poi:005",
+          "nha-trang:poi:002"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-family-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "relaxed",
+        "children": [
+          4
+        ],
+        "interests": [
+          "history"
+        ],
+        "scenario": "clear",
+        "draft_poi_ids": [
+          "da-lat:poi:002",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-weather-timeout-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "weather_timeout",
+        "draft_poi_ids": [
+          "nha-trang:poi:001",
+          "nha-trang:poi:002"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-missing-hours-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "nature"
+        ],
+        "scenario": "missing_hours",
+        "draft_poi_ids": [
+          "nha-trang:poi:008",
+          "nha-trang:poi:002"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-missing-price-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "missing_price",
+        "draft_poi_ids": [
+          "nha-trang:poi:001",
+          "nha-trang:poi:002"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-routing-timeout-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "routing_timeout",
+        "draft_poi_ids": [
+          "da-lat:poi:002",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-round-limit-v2",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "2.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "unrepairable",
+        "draft_poi_ids": [
+          "da-lat:poi:002",
+          "da-lat:poi:003"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-closed-monday-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "closed_monday",
+        "closed_poi_id": "da-lat:poi:002",
+        "draft_poi_ids": [
+          "da-lat:poi:003",
+          "da-lat:poi:004"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-nha-trang-closed-monday-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "closed_monday",
+        "closed_poi_id": "nha-trang:poi:001",
+        "draft_poi_ids": [
+          "nha-trang:poi:002",
+          "nha-trang:poi:005"
+        ]
+      }
+    },
+    {
+      "case_id": "uc02-da-lat-foreign-poi-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "foreign_poi",
+        "draft_poi_ids": [
+          "nha-trang:poi:001",
+          "da-lat:poi:003"
+        ]
+      }
+    }
+  ]
+}

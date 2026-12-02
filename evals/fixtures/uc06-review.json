@@ -1,0 +1,693 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc06-clean-da-lat-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "clean",
+      "input": {
+        "probe_permissions": true,
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:003",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-clean-nha-trang-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "clean",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:002",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-budget-exceeded-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "budget_exceeded",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:003",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 1200000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 1000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-child-activity-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "child_safety",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:001",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": true,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": [
+              4
+            ]
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-missing-price-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "missing_price",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:001",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": null,
+                  "price_status": "unverified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-unverified-travel-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "unverified_travel",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:001",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                },
+                {
+                  "slot_id": "day1-slot2",
+                  "poi_id": "nha-trang:poi:002",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": null,
+                  "travel_status": "unverified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-combined-budget-schedule-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "combined",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:003",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 750000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                },
+                {
+                  "slot_id": "day1-slot2",
+                  "poi_id": "da-lat:poi:004",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "13:00",
+                  "end_time": "14:00",
+                  "travel_minutes_from_prev": null,
+                  "travel_status": "unverified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 750000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 1000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-cross-destination-poi-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "cross_destination",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:001",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-second-review-round-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "second_round",
+      "input": {
+        "review_round": 2,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:005",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": true,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 1000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "weather_scenario": "heavy_rain"
+      }
+    },
+    {
+      "case_id": "uc06-lunch-closure-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "lunch_closure",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:041",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "12:00",
+                  "end_time": "13:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 26000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-outdoor-rain-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "weather_safety",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:005",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "13:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": true,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "weather_scenario": "heavy_rain"
+      }
+    },
+    {
+      "case_id": "uc06-mobility-unknown-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "mobility_unknown",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:002",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": [],
+            "mobility_requires_confirmation": true
+          },
+          "mobility": {
+            "requires_confirmation": true
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-elderly-safety-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "elderly_safety",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:005",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": true,
+                  "opening_hours": null,
+                  "opening_hours_status": "unverified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    }
+  ]
+}

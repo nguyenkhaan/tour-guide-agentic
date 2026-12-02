@@ -167,10 +167,11 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | | Integration test (Mobile–FastAPI local) | `cd apps/mobile && bun run test:integration` |
 | | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
 | | Khởi động Expo bundler | `cd apps/mobile && bun run start` |
-| **Eval & Nguồn** | Chạy một eval case đơn lẻ | `apps/backend/.venv/bin/python scripts/run_eval.py --case-id <case_id>` |
-| | Chạy toàn bộ eval, ghi kết quả vào `evals/results/` | `apps/backend/.venv/bin/python scripts/run_eval.py --all` |
-| | Chạy eval theo UC / liệt kê suite | `apps/backend/.venv/bin/python scripts/run_eval.py --uc UC-01` · `--list` |
-| | Kiểm tra tính hợp lệ của inventory nguồn | `apps/backend/.venv/bin/python scripts/validate_sources.py` |
+| **Eval & Nguồn** | Chạy một eval case đơn lẻ | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --case-id <case_id>` |
+| | Chạy toàn bộ eval, ghi kết quả vào `evals/results/` | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --all` |
+| | Chạy eval theo UC / liệt kê suite | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --uc UC-01` · `--list` |
+| | Chạy eval UC-01 với model đã ghim | `cd apps/backend && uv run --locked python ../../scripts/run_eval.py --suite uc01-intake --mode live` |
+| | Kiểm tra tính hợp lệ của inventory nguồn | `cd apps/backend && uv run --locked python ../../scripts/validate_sources.py` |
 | **Toàn cục** | Chạy CI hermetic kiểm tra toàn bộ | `./scripts/run-ci.sh` |
 | | Chạy CI kèm integration và Playwright controlled, từ candidate có Bun 1.3.14 và generated artifacts khớp HEAD; skip làm gate thất bại | `./scripts/run-ci.sh --all` |
 | | Khởi động đồng thời cả 2 dịch vụ | `./scripts/run-dev.sh` |
@@ -217,8 +218,9 @@ Thư mục `evals/` chứa bộ dữ liệu kiểm thử đánh giá năng lực
 
 Chạy kiểm thử eval cho một case cụ thể, hoặc toàn bộ suite đã đăng ký trong `evals/suites.json` (xem [hướng dẫn khung eval](docs/quality/eval-harness-guide.md)):
 ```bash
-apps/backend/.venv/bin/python scripts/run_eval.py --case-id weather-da-lat-success-v1
-apps/backend/.venv/bin/python scripts/run_eval.py --all
+cd apps/backend
+uv run --locked python ../../scripts/run_eval.py --case-id weather-da-lat-success-v1
+uv run --locked python ../../scripts/run_eval.py --all
 ```
 
 ### Bảng Ngưỡng Đạt Chuẩn theo Use Case (`docs/quality/evaluation.md`)

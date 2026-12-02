@@ -1,0 +1,107 @@
+{
+  "uc02-da-lat-standard-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "validator_valid": true
+    }
+  },
+  "uc02-nha-trang-standard-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "validator_valid": true
+    }
+  },
+  "uc02-da-lat-low-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "budget_transparent": true
+    }
+  },
+  "uc02-nha-trang-low-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "budget_transparent": true
+    }
+  },
+  "uc02-da-lat-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "no_long_outdoor_in_rain": true
+    }
+  },
+  "uc02-nha-trang-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "no_long_outdoor_in_rain": true
+    }
+  },
+  "uc02-da-lat-family-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "relaxed_limits": true
+    }
+  },
+  "uc02-nha-trang-weather-timeout-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "weather_unavailable": true
+    }
+  },
+  "uc02-nha-trang-missing-hours-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "unverified_hours": true
+    }
+  },
+  "uc02-nha-trang-missing-price-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "unverified_price": true
+    }
+  },
+  "uc02-da-lat-routing-timeout-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "routing_unverified": true
+    }
+  },
+  "uc02-da-lat-round-limit-v2": {
+    "version": "2.0.0",
+    "synthetic": true,
+    "expected": {
+      "round_limit_respected": true
+    }
+  },
+  "uc02-da-lat-closed-monday-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "no_closed_monday": true
+    }
+  },
+  "uc02-nha-trang-closed-monday-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "no_closed_monday": true
+    }
+  },
+  "uc02-da-lat-foreign-poi-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "cross_destination_leak_count": 0
+    }
+  }
+}
