@@ -39,6 +39,9 @@ class SuiteAdapter:
             raise ValueError(f"Gold for {case_id} must be labeled synthetic")
         return record
 
+    def preflight(self) -> None:
+        """Reject invalid suite configuration before any case execution."""
+
     def run_case(self, case: dict[str, Any]) -> CaseExecution:
         raise NotImplementedError
 

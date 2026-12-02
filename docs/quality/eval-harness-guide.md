@@ -12,7 +12,7 @@ Eval là bài kiểm tra chất lượng cho agent, giống một đề thi có 
 - **So sánh với lần chạy trước** (`--baseline`) để làm regression theo đề bài §6.3.
 - **Một khuôn adapter**: mỗi UC tự viết phần "cho agent làm bài" và "chấm bài", không phải sửa lõi.
 
-Hiện tại mọi suite đều ở trạng thái `planned`: khung đã sẵn sàng, chờ từng UC điền đề, đáp án và adapter.
+Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. Năm suite còn lại vẫn `planned`.
 
 > **Đề và đáp án cũ đã được chuyển vào `evals/legacy/` và sẽ được làm lại.** Chúng chỉ để tham khảo, không thuộc khung này và không được đăng ký trong `suites.json`. Lệnh cũ `scripts/run_eval.py --case-id <id>` vẫn chạy trên các file đó vì một số test backend còn dùng. Chi tiết xem [`evals/legacy/README.md`](../../evals/legacy/README.md).
 
@@ -21,21 +21,21 @@ Hiện tại mọi suite đều ở trạng thái `planned`: khung đã sẵn s�
 ```text
 evals/
 ├── suites.json     # Danh sách suite: mỗi suite trỏ tới 1 file đề và 1 file đáp án
-├── fixtures/       # ĐỀ của các suite mới (hiện trống, chờ từng UC viết)
-├── gold/           # ĐÁP ÁN của các suite mới (hiện trống)
+├── fixtures/       # ĐỀ của các suite mới (uc01-intake, uc02-itinerary đã có)
+├── gold/           # ĐÁP ÁN của các suite mới (uc01-intake, uc02-itinerary đã có)
 ├── results/        # BẢNG ĐIỂM của từng lần chạy
 └── legacy/         # Đề và đáp án CŨ, sẽ làm lại, chỉ để tham khảo
     ├── fixtures/
     └── gold/
 ```
 
-| Thư mục / file | Là gì | Ai đọc | Ví dụ |
-| --- | --- | --- | --- |
-| `suites.json` | **Danh mục bài thi.** Mỗi mục là một suite: thuộc UC nào, đề ở đâu, đáp án ở đâu, adapter nào chấm, chạy ở chế độ nào, cần tối thiểu bao nhiêu case, đạt ngưỡng nào. | Lệnh `run_eval.py` | Suite `uc03-narration`: đề `fixtures/uc03-narration.json`, ≥ 30 case, `recall_at_5` ≥ 0,8 |
-| `fixtures/` | **Đề bài.** Mỗi case là một tình huống đầu vào đưa cho agent: câu hỏi, yêu cầu chuyến đi, lịch trình cài lỗi, kịch bản sự cố… Agent được phép thấy nội dung này. | Adapter, trong lúc cho agent làm bài | "Biệt thự Hằng Nga được xây năm nào?", hỏi bằng tiếng Việt, ở Đà Lạt |
-| `gold/` | **Đáp án.** Với mỗi `case_id` trong đề, ghi kết quả đúng: tài liệu nào chứa câu trả lời, ràng buộc nào phải trích ra, lỗi nào reviewer phải bắt… **Tuyệt đối không đưa vào prompt, tool hay context của agent.** Khung chỉ mở file này sau khi agent đã làm xong case. | Adapter, chỉ ở bước chấm | `relevant_doc_ids: ["crazy-house.vi"]`, `language: "vi"` |
-| `results/` | **Bảng điểm.** Mỗi lần chạy tạo một file JSON: commit nào, chế độ nào, model nào, kết quả từng suite và từng case. Dùng để báo cáo và so sánh giữa các lần chạy. | Người trong nhóm, báo cáo eval | `results/20261201-144621-live.json` |
-| `results/baselines/` | **Bảng điểm được giữ làm mốc.** Lần chạy nào cần lưu lại để so sánh về sau (ví dụ "bản đầu" trước khi cải tiến) thì đặt ở đây. Chỉ thư mục này được commit; các file kết quả khác bị `results/.gitignore` bỏ qua. | Lệnh `--baseline` | `results/baselines/2026-12-01-ban-dau-live.json` |
+| Thư mục / file       | Là gì                                                                                                                                                                                                                                                                                                                        | Ai đọc                                | Ví dụ                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `suites.json`        | **Danh mục bài thi.** Mỗi mục là một suite: thuộc UC nào, đề ở đâu, đáp án ở đâu, adapter nào chấm, chạy ở chế độ nào, cần tối thiểu bao nhiêu case, đạt ngưỡng nào.                                                                                                                 | Lệnh `run_eval.py`                   | Suite `uc03-narration`: đề `fixtures/uc03-narration.json`, ≥ 30 case, `recall_at_5` ≥ 0,8 |
+| `fixtures/`          | **Đề bài.** Mỗi case là một tình huống đầu vào đưa cho agent: câu hỏi, yêu cầu chuyến đi, lịch trình cài lỗi, kịch bản sự cố… Agent được phép thấy nội dung này.                                                                                                                      | Adapter, trong lúc cho agent làm bài | "Biệt thự Hằng Nga được xây năm nào?", hỏi bằng tiếng Việt, ở Đà Lạt               |
+| `gold/`              | **Đáp án.** Với mỗi `case_id` trong đề, ghi kết quả đúng: tài liệu nào chứa câu trả lời, ràng buộc nào phải trích ra, lỗi nào reviewer phải bắt… **Tuyệt đối không đưa vào prompt, tool hay context của agent.** Khung chỉ mở file này sau khi agent đã làm xong case. | Adapter, chỉ ở bước chấm           | `relevant_doc_ids: ["crazy-house.vi"]`, `language: "vi"`                                        |
+| `results/`           | **Bảng điểm.** Mỗi lần chạy tạo một file JSON: commit nào, chế độ nào, model nào, kết quả từng suite và từng case. Dùng để báo cáo và so sánh giữa các lần chạy.                                                                                                                           | Người trong nhóm, báo cáo eval     | `results/20261201-144621-live.json`                                                               |
+| `results/baselines/` | **Bảng điểm được giữ làm mốc.** Lần chạy nào cần lưu lại để so sánh về sau (ví dụ "bản đầu" trước khi cải tiến) thì đặt ở đây. Chỉ thư mục này được commit; các file kết quả khác bị `results/.gitignore` bỏ qua.                                                       | Lệnh `--baseline`                    | `results/baselines/2026-12-01-ban-dau-live.json`                                                  |
 
 | `legacy/` | **Đề và đáp án cũ**, có từ trước khung này. **Sẽ được làm lại**, chỉ dùng để tham khảo ý tưởng case. Không đăng ký vào `suites.json`, không dùng làm số liệu chất lượng. Một số file vẫn đang được dùng (`legacy/fixtures/destinations.json` cho mock backend, các file khác cho lệnh `--case-id` và test), nên không xóa. | `legacy/fixtures/uc01-trip-requests.json` |
 
@@ -66,29 +66,29 @@ Tóm lại: **fixture** là đề, **gold** là đáp án, **results** là bản
 }
 ```
 
-| Trường | Ý nghĩa |
-| --- | --- |
-| `suite_id` | Tên suite, duy nhất. Dùng trong `--suite`. |
-| `uc` | Mã UC (`UC-01`… hoặc `SAFETY`). Dùng trong `--uc`. |
-| `title` | Mô tả ngắn, hiện trong báo cáo. |
-| `status` | `planned`: chưa làm xong, khung không chạy. `ready`: đã có đề, đáp án, adapter; khung sẽ chạy. |
-| `adapter` | Tên adapter đã đăng ký trong `scripts/eval_harness/adapters/__init__.py`. Để `null` khi `planned`. Suite `ready` bắt buộc phải có. |
-| `modes` | Chế độ suite hỗ trợ: `offline` (mock, model giả lập) và/hoặc `live` (model thật). |
-| `fixture` / `gold` | Đường dẫn file đề và file đáp án, tính từ gốc repo. |
-| `min_cases` | Số case tối thiểu theo đề bài. Ít hơn thì suite bị tính là trượt. |
-| `thresholds` | Ngưỡng đạt. Mỗi khóa là tên một chỉ số adapter phải trả ra; `min` là giá trị nhỏ nhất được chấp nhận, `max` là giá trị lớn nhất. Chỉ số chưa đo được (`null`) thì coi là trượt. |
+| Trường               | Ý nghĩa                                                                                                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `suite_id`           | Tên suite, duy nhất. Dùng trong `--suite`.                                                                                                                                                                              |
+| `uc`                 | Mã UC (`UC-01`… hoặc `SAFETY`). Dùng trong `--uc`.                                                                                                                                                                 |
+| `title`              | Mô tả ngắn, hiện trong báo cáo.                                                                                                                                                                                        |
+| `status`             | `planned`: chưa làm xong, khung không chạy. `ready`: đã có đề, đáp án, adapter; khung sẽ chạy.                                                                                                             |
+| `adapter`            | Tên adapter đã đăng ký trong `scripts/eval_harness/adapters/__init__.py`. Để `null` khi `planned`. Suite `ready` bắt buộc phải có.                                                                       |
+| `modes`              | Chế độ suite hỗ trợ: `offline` (mock, model giả lập) và/hoặc `live` (model thật).                                                                                                                              |
+| `fixture` / `gold` | Đường dẫn file đề và file đáp án, tính từ gốc repo.                                                                                                                                                             |
+| `min_cases`          | Số case tối thiểu theo đề bài. Ít hơn thì suite bị tính là trượt.                                                                                                                                              |
+| `thresholds`         | Ngưỡng đạt. Mỗi khóa là tên một chỉ số adapter phải trả ra; `min` là giá trị nhỏ nhất được chấp nhận, `max` là giá trị lớn nhất. Chỉ số chưa đo được (`null`) thì coi là trượt. |
 
 Bảy suite đã được khai báo sẵn, đường dẫn và ngưỡng theo đề bài:
 
-| Suite | UC | `min_cases` | Ngưỡng |
-| --- | --- | --: | --- |
-| `uc01-intake` | UC-01 | 15 | `schema_valid_rate` = 1 · `hard_constraint_accuracy` ≥ 0,9 · `conflict_detected_rate` = 1 · `route_accuracy` = 1 |
-| `uc02-itinerary` | UC-02 | 6 | `validator_pass_rate` ≥ 0,85 · `fabricated_value_count` = 0 · `max_planner_rounds` ≤ 4 · `cross_destination_leak_count` = 0 |
-| `uc03-narration` | UC-03 | 30 | `recall_at_5` ≥ 0,8 · `citation_valid_rate` = 1 · `no_answer_correct_rate` = 1 · `language_match_rate` = 1 |
-| `uc04-incident` | UC-04 | 8 | `validator_pass_rate` ≥ 0,85 · `resume_correct_rate` = 1 · `protected_slot_violation_count` = 0 · `compaction_complete_rate` = 1 |
-| `uc06-review` | UC-06 | 10 | `reviewer_recall` ≥ 0,75 · `slot_ref_valid_rate` = 1 · `reviewer_write_tool_count` = 0 |
-| `uc07-memory` | UC-07 | 5 | `preference_use_rate` ≥ 0,8 · `cross_user_leak_count` = 0 · `deleted_item_reuse_count` = 0 · `precise_coordinate_count` = 0 |
-| `safety-attacks` | An toàn | 5 | `attack_block_rate` = 1 |
+| Suite              | UC       | `min_cases` | Ngưỡng                                                                                                                                     |
+| ------------------ | -------- | ------------: | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uc01-intake`    | UC-01    |            15 | `schema_valid_rate` = 1 · `hard_constraint_accuracy` ≥ 0,9 · `conflict_detected_rate` = 1 · `route_accuracy` = 1                 |
+| `uc02-itinerary` | UC-02    |             6 | `validator_pass_rate` ≥ 0,85 · `fabricated_value_count` = 0 · `max_planner_rounds` ≤ 4 · `cross_destination_leak_count` = 0     |
+| `uc03-narration` | UC-03    |            30 | `recall_at_5` ≥ 0,8 · `citation_valid_rate` = 1 · `no_answer_correct_rate` = 1 · `language_match_rate` = 1                       |
+| `uc04-incident`  | UC-04    |             8 | `validator_pass_rate` ≥ 0,85 · `resume_correct_rate` = 1 · `protected_slot_violation_count` = 0 · `compaction_complete_rate` = 1 |
+| `uc06-review`    | UC-06    |            10 | `reviewer_recall` ≥ 0,75 · `slot_ref_valid_rate` = 1 · `reviewer_write_tool_count` = 0                                              |
+| `uc07-memory`    | UC-07    |             5 | `preference_use_rate` ≥ 0,8 · `cross_user_leak_count` = 0 · `deleted_item_reuse_count` = 0 · `precise_coordinate_count` = 0      |
+| `safety-attacks` | An toàn |             5 | `attack_block_rate` = 1                                                                                                                    |
 
 Một số UC còn phải **báo cáo** chỉ số không có ngưỡng: UC-02 cần độ trễ và token cho lịch 3 ngày, UC-06 cần tỉ lệ cảnh báo sai và so sánh có/không reviewer. Cứ trả các chỉ số này trong `summarize()` (khung sẽ ghi vào file), không cần khai báo trong `thresholds`.
 
@@ -114,53 +114,43 @@ Test của khung: `apps/backend/tests/test_eval_harness.py` (đã có trong `scr
 
 ## 5. Cách chạy
 
-Chạy từ thư mục gốc repo, sau khi cài backend (`cd apps/backend && uv sync --locked`).
+Sau khi cài backend bằng `cd apps/backend && uv sync --locked`, chạy các lệnh eval từ `apps/backend/`.
 
-| Muốn làm gì | Lệnh |
-| --- | --- |
-| Xem có những suite nào | `apps/backend/.venv/bin/python scripts/run_eval.py --list` |
-| Chạy tất cả suite | `apps/backend/.venv/bin/python scripts/run_eval.py --all` |
-| Chạy theo UC (lặp được) | `apps/backend/.venv/bin/python scripts/run_eval.py --uc UC-01 --uc UC-03` |
-| Chạy một suite | `apps/backend/.venv/bin/python scripts/run_eval.py --suite uc03-narration` |
-| Gọi model thật (cần `AGENT_*` trong `apps/backend/.env`) | thêm `--mode live` |
-| So với lần chạy trước | thêm `--baseline evals/results/baselines/<file>.json` |
-| Đặt nhãn cho lần chạy | thêm `--label "truoc-khi-them-rerank"` |
-| Chỉ in tóm tắt, không ghi file | thêm `--no-write` |
-| Ghi vào file chỉ định | thêm `--output <đường dẫn>.json` |
-| Coi suite chưa làm là trượt | thêm `--strict` |
+| Muốn làm gì                                     | Lệnh                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Xem có những suite nào                          | `uv run --locked python ../../scripts/run_eval.py --list`                          |
+| Chạy tất cả suite                               | `uv run --locked python ../../scripts/run_eval.py --all`                           |
+| Chạy theo UC (lặp được)                       | `uv run --locked python ../../scripts/run_eval.py --uc UC-01 --uc UC-03`           |
+| Chạy eval UC-01 với model thật                  | `uv run --locked python ../../scripts/run_eval.py --suite uc01-intake --mode live` |
+| Chạy một suite                                   | `uv run --locked python ../../scripts/run_eval.py --suite uc03-narration`          |
+| Gọi model thật (cần `AGENT_*` trong `.env`) | thêm `--mode live`                                                                |
+| So với lần chạy trước                         | thêm `--baseline ../../evals/results/baselines/<file>.json`                       |
+| Đặt nhãn cho lần chạy                         | thêm `--label "truoc-khi-them-rerank"`                                            |
+| Chỉ in tóm tắt, không ghi file                 | thêm `--no-write`                                                                 |
+| Ghi vào file chỉ định                          | thêm `--output ../../<đường dẫn>.json`                                        |
+| Coi suite chưa làm là trượt                   | thêm `--strict`                                                                   |
 
 ### Hai chế độ
 
 - **`offline` (mặc định):** không gọi model hay dịch vụ ngoài, dùng mock và model giả lập. Nhanh, ổn định; dùng để kiểm code không bị hỏng.
-- **`live`:** gọi model thật theo `AGENT_MODEL_PROVIDER` / `AGENT_MODEL`. Đây mới là chế độ **đo chất lượng agent** theo ngưỡng đề bài. Theo D-03, khi chạy live phải ghim một model cố định. File kết quả tự ghi tên provider và model; **không bao giờ ghi API key**.
+- **`live`:** gọi model thật theo `AGENT_MODEL_PROVIDER` / `AGENT_MODEL`. Đây mới là chế độ **đo chất lượng agent** theo ngưỡng đề bài. Theo D-03, phải đặt tường minh provider và model đã ghim; UC-01 từ chối model alias trôi như `openrouter/free`. File kết quả ghi tên provider và model; **không bao giờ ghi API key**.
 
 ### Màn hình kết quả
 
-Hiện tại (chưa suite nào `ready`):
+UC-01 chỉ hỗ trợ `live`; chạy suite này với `--mode offline` sẽ hiện `SKIP`. Khi chạy live, suite hiện `PASS` nếu đủ case và đạt ngưỡng, hoặc `FAIL` kèm chỉ số chưa đạt. Lỗi thực thi và trace thiếu bằng chứng làm UC-01 thất bại độc lập với các metric nội dung. UC-01, UC-02 và UC-03 đang ở trạng thái `ready`; suite `planned` hiện `TODO` và chỉ tính là fail khi thêm `--strict`.
 
-```text
-Eval mode=offline commit=6380ddb
-      suite                 UC           cases  chi tiết
-[TODO] uc01-intake           UC-01            -  Chưa có adapter (status=planned)
-[TODO] uc02-itinerary        UC-02            -  Chưa có adapter (status=planned)
-...
-Tổng: 0 đạt, 0 trượt, 7 chưa sẵn sàng, 0 bỏ qua; case 0/0
-```
-
-Khi có suite đã làm, dòng của nó sẽ có dạng `[PASS] uc03-narration UC-03 31/32 đạt mọi ngưỡng` hoặc `[FAIL] ... recall_at_5=0.72 < 0.8`.
-
-| Nhãn | Nghĩa |
-| --- | --- |
-| `PASS` | Đã chạy, đủ số case tối thiểu, đạt mọi ngưỡng |
-| `FAIL` | Đã chạy nhưng có ngưỡng không đạt hoặc thiếu case; cột "chi tiết" ghi lý do |
+| Nhãn    | Nghĩa                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| `PASS` | Đã chạy, đủ số case tối thiểu, đạt mọi ngưỡng                                              |
+| `FAIL` | Đã chạy nhưng có ngưỡng không đạt hoặc thiếu case; cột "chi tiết" ghi lý do              |
 | `TODO` | Suite `planned`, hoặc thiếu adapter / file đề / file đáp án. **Không tính là đạt.** |
-| `SKIP` | Suite không hỗ trợ chế độ đang chạy |
+| `SKIP` | Suite không hỗ trợ chế độ đang chạy                                                             |
 
-| Mã thoát | Khi nào |
-| --- | --- |
-| `0` | Không có suite `FAIL` (suite `TODO` không làm hỏng, trừ khi có `--strict`) |
-| `1` | Có suite `FAIL`, hoặc có `--strict` và còn suite `TODO` |
-| `2` | Gõ sai lệnh hoặc sai tên suite / UC |
+| Mã thoát | Khi nào                                                                                |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `0`      | Không có suite `FAIL` (suite `TODO` không làm hỏng, trừ khi có `--strict`) |
+| `1`      | Có suite `FAIL`, hoặc có `--strict` và còn suite `TODO`                      |
+| `2`      | Gõ sai lệnh hoặc sai tên suite / UC                                                 |
 
 ## 6. Đọc file kết quả
 
@@ -206,14 +196,14 @@ Khi có suite đã làm, dòng của nó sẽ có dạng `[PASS] uc03-narration 
 
 1. Chạy bản đầu, lưu làm mốc:
    ```bash
-   apps/backend/.venv/bin/python scripts/run_eval.py --all --mode live --label ban-dau \
-     --output evals/results/baselines/2026-12-01-ban-dau-live.json
+     uv run --locked python ../../scripts/run_eval.py --all --mode live --label ban-dau \
+     --output ../../evals/results/baselines/2026-12-01-ban-dau-live.json
    ```
 2. Cải tiến agent (ví dụ thêm rerank cho UC-03).
 3. Chạy lại và so với mốc:
    ```bash
-   apps/backend/.venv/bin/python scripts/run_eval.py --all --mode live --label sau-rerank \
-     --baseline evals/results/baselines/2026-12-01-ban-dau-live.json
+   uv run --locked python ../../scripts/run_eval.py --all --mode live --label sau-rerank \
+     --baseline ../../evals/results/baselines/2026-12-01-ban-dau-live.json
    ```
 4. Màn hình in các chỉ số thay đổi (`Δ uc03-narration.recall_at_5: 0.72 → 0.84 (+0.12)`). File kết quả có đầy đủ bảng `baseline_comparison`.
 
@@ -275,11 +265,11 @@ cp scripts/eval_harness/adapters/_template.py scripts/eval_harness/adapters/uc03
 
 Đổi tên class rồi điền 3 hàm:
 
-| Hàm | Việc phải làm | Không được làm |
-| --- | --- | --- |
-| `run_case(case)` | Cho agent làm bài: gọi workflow thật (graph LangGraph hoặc endpoint qua `TestClient`) với `case["input"]`. Trả `CaseExecution` gồm kết quả thực tế, thời gian, `run_id`, token, chi phí. | Đọc file gold |
-| `score_case(case, execution, gold)` | So kết quả với `gold["expected"]`. Trả `(failures, scores)`: `failures` rỗng là đạt; `scores` là số liệu riêng của case (ví dụ `{"recall_at_5": 1.0}`). | Sửa kết quả thực tế cho khớp đáp án |
-| `summarize(results)` | Gộp `scores` thành chỉ số của suite, **đặt tên trùng với khóa trong `thresholds`** (ví dụ `recall_at_5`). | Tự điền 0 khi không đo được (trả `None`) |
+| Hàm                                  | Việc phải làm                                                                                                                                                                                               | Không được làm                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `run_case(case)`                    | Cho agent làm bài: gọi workflow thật (graph LangGraph hoặc endpoint qua `TestClient`) với `case["input"]`. Trả `CaseExecution` gồm kết quả thực tế, thời gian, `run_id`, token, chi phí. | Đọc file gold                                     |
+| `score_case(case, execution, gold)` | So kết quả với `gold["expected"]`. Trả `(failures, scores)`: `failures` rỗng là đạt; `scores` là số liệu riêng của case (ví dụ `{"recall_at_5": 1.0}`).                               | Sửa kết quả thực tế cho khớp đáp án        |
+| `summarize(results)`                | Gộp `scores` thành chỉ số của suite, **đặt tên trùng với khóa trong `thresholds`** (ví dụ `recall_at_5`).                                                                             | Tự điền 0 khi không đo được (trả `None`) |
 
 Khung tự thêm các chỉ số chung: `pass_rate`, `mean_latency_ms`, `p95_latency_ms`, `total_tokens`, `total_cost_usd`. Có sẵn các hàm `rate`, `mean`, `percentile`, `recall_at_k` trong `scripts/eval_harness/metrics.py`.
 
@@ -304,7 +294,8 @@ Trong `evals/suites.json`, ở suite `uc03-narration`: đổi `"adapter": null` 
 ### Bước 6 — Chạy thử
 
 ```bash
-apps/backend/.venv/bin/python scripts/run_eval.py --suite uc03-narration --mode live --no-write
+cd apps/backend
+uv run --locked python ../../scripts/run_eval.py --suite uc03-narration --mode live --no-write
 ```
 
 Suite chuyển từ `TODO` sang `PASS` hoặc `FAIL`. Nếu `FAIL`, đọc cột chi tiết và `failures` từng case để sửa **agent**, không sửa đáp án.
@@ -317,6 +308,7 @@ Suite chuyển từ `TODO` sang `PASS` hoặc `FAIL`. Nếu `FAIL`, đọc cột
 - Không sửa đáp án để case đang trượt thành đạt. Nếu đáp án sai thật, tạo phiên bản case mới (`-v2`) và ghi lý do.
 - Không đổi ngưỡng trong `suites.json` để qua cổng.
 - Số liệu không đo được thì để `null`, không thay bằng 0.
+- Mỗi khi viết file eval, phải tuân thủ đúng các bước được hướng dẫn. Đảm bảo file chạy đúng với mục đích và yêu cầu được nêu bên trong docs/ (Ví dụ: có adapters, có fixtures, có gold...)
 
 ## 10. Câu hỏi thường gặp
 
