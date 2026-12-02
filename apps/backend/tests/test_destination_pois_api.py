@@ -582,88 +582,27 @@ class DestinationPoisApiTests(unittest.TestCase):
         self.assertEqual(poi["primary_image"]["image_status"], "unverified")
         self.assertIsNone(poi["primary_image"]["image_url"])
 
-    def test_catalog_endpoint_serves_verified_primary_image_and_never_surfaces_unverified_urls(
+    def test_catalog_endpoint_serves_yaml_primary_image_and_ignores_poi_images_rows(
         self,
     ) -> None:
-        # Exercise the database fallback only when the dataset has no primary photo.
-        poi_path = self.root / "destinations" / "da-lat" / "pois.yaml"
-        document = yaml.safe_load(poi_path.read_text(encoding="utf-8"))
-        for poi in document["pois"]:
-            if poi["poi_id"] in {"da-lat:poi:001", "da-lat:poi:004"}:
-                poi["images"] = None
-        poi_path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
-        verified_id = uuid4()
-        primary_pref_id = uuid4()
-        secondary_id = uuid4()
+        """pois.yaml is the only image source: database rows never override or add images."""
         verified_at = datetime(2026, 11, 13, 9, 30, tzinfo=UTC)
-
-        rows = [
-            _make_poi_image_row(
-                poi_image_id=verified_id,
-                destination_id="da-lat",
-                poi_id="da-lat:poi:001",
-                image_status=PoiImageStatus.VERIFIED.value,
-                image_url="https://upload.wikimedia.org/wikipedia/commons/e/e1/Datanla.jpg",
-                caption_vi="Thác Datanla",
-                caption_en="Datanla Waterfall",
-                source_url="https://commons.wikimedia.org/wiki/File:Datanla.jpg",
-                license_name="CC BY-SA 4.0",
-                attribution="Wikimedia Author",
-                verified_at=verified_at,
-                is_primary=True,
-                display_order=0,
-            ),
-            # Unverified row must never appear as verified or expose an unverified URL
-            _make_poi_image_row(
-                destination_id="da-lat",
-                poi_id="da-lat:poi:002",
-                image_status=PoiImageStatus.UNVERIFIED.value,
-                image_url="https://unverified.example.invalid/station.jpg",
-                source_url=None,
-                license_name=None,
-                verified_at=None,
-                is_primary=True,
-                display_order=0,
-            ),
-            # Unavailable row must not appear as verified
-            _make_poi_image_row(
-                destination_id="da-lat",
-                poi_id="da-lat:poi:003",
-                image_status=PoiImageStatus.UNAVAILABLE.value,
-                image_url=None,
-                source_url=None,
-                license_name=None,
-                verified_at=None,
-                is_primary=True,
-                display_order=0,
-            ),
-            # Secondary vs primary verified rows: primary must win
-            _make_poi_image_row(
-                poi_image_id=secondary_id,
-                destination_id="da-lat",
-                poi_id="da-lat:poi:004",
-                image_status=PoiImageStatus.VERIFIED.value,
-                image_url="https://commons.wikimedia.org/secondary.jpg",
-                source_url="https://commons.wikimedia.org/wiki/File:Secondary.jpg",
-                license_name="CC BY-SA 4.0",
-                verified_at=verified_at,
-                is_primary=False,
-                display_order=1,
-            ),
-            _make_poi_image_row(
-                poi_image_id=primary_pref_id,
-                destination_id="da-lat",
-                poi_id="da-lat:poi:004",
-                image_status=PoiImageStatus.VERIFIED.value,
-                image_url="https://commons.wikimedia.org/primary.jpg",
-                source_url="https://commons.wikimedia.org/wiki/File:Primary.jpg",
-                license_name="CC BY-SA 4.0",
-                verified_at=verified_at,
-                is_primary=True,
-                display_order=0,
-            ),
-        ]
-        session = _InMemoryPoiImageSession(rows)
+        db_url = "https://upload.wikimedia.org/wikipedia/commons/e/e1/Datanla.jpg"
+        session = _InMemoryPoiImageSession(
+            [
+                _make_poi_image_row(
+                    destination_id="da-lat",
+                    poi_id="da-lat:poi:001",
+                    image_status=PoiImageStatus.VERIFIED.value,
+                    image_url=db_url,
+                    source_url="https://commons.wikimedia.org/wiki/File:Datanla.jpg",
+                    license_name="CC BY-SA 4.0",
+                    verified_at=verified_at,
+                    is_primary=True,
+                    display_order=0,
+                )
+            ]
+        )
         self._override_session(session)
 
         response = self.client.get("/api/destinations/da-lat/pois")
@@ -671,41 +610,18 @@ class DestinationPoisApiTests(unittest.TestCase):
         catalog = DestinationPoiCatalogResponse.model_validate(response.json())
         by_id = {item.poi_id: item for item in catalog.items}
 
+        yaml_poi = next(
+            DestinationPoiSummary.model_validate(item)
+            for item in self.registry.list_pois("da-lat")
+            if item["poi_id"] == "da-lat:poi:001"
+        )
+        yaml_primary = next(image for image in yaml_poi.images if image.is_primary)
         poi_001 = by_id["da-lat:poi:001"]
-        self.assertIsNotNone(poi_001.primary_image)
         assert poi_001.primary_image is not None
-        self.assertEqual(poi_001.primary_image.poi_image_id, verified_id)
-        self.assertEqual(poi_001.primary_image.image_status, "verified")
-        self.assertEqual(
-            poi_001.primary_image.image_url,
-            "https://upload.wikimedia.org/wikipedia/commons/e/e1/Datanla.jpg",
-        )
-        self.assertEqual(
-            poi_001.primary_image.source_url,
-            "https://commons.wikimedia.org/wiki/File:Datanla.jpg",
-        )
-        self.assertEqual(poi_001.primary_image.license, "CC BY-SA 4.0")
-        self.assertEqual(poi_001.primary_image.attribution, "Wikimedia Author")
-        self.assertEqual(poi_001.primary_image.caption_vi, "Thác Datanla")
-        self.assertEqual(poi_001.primary_image.caption_en, "Datanla Waterfall")
-        self.assertEqual(poi_001.primary_image.verified_at, verified_at)
-
-        for non_verified_id in ("da-lat:poi:002", "da-lat:poi:003"):
-            item = by_id[non_verified_id]
-            if item.primary_image is not None:
-                self.assertNotEqual(
-                    item.primary_image.image_url,
-                    "https://upload.wikimedia.org/wikipedia/commons/e/e1/Datanla.jpg",
-                )
-
-        poi_004 = by_id["da-lat:poi:004"]
-        self.assertIsNotNone(poi_004.primary_image)
-        assert poi_004.primary_image is not None
-        self.assertEqual(poi_004.primary_image.poi_image_id, primary_pref_id)
-        self.assertEqual(
-            poi_004.primary_image.image_url,
-            "https://commons.wikimedia.org/primary.jpg",
-        )
+        self.assertEqual(poi_001.primary_image.image_url, yaml_primary.url)
+        self.assertIsNone(poi_001.primary_image.poi_image_id)
+        self.assertNotIn(db_url, response.text)
+        self.assertEqual(session.executed_statements, [])
 
     def test_current_dataset_photo_wins_over_an_older_database_photo(self) -> None:
         self._override_session(
@@ -744,50 +660,26 @@ class DestinationPoisApiTests(unittest.TestCase):
                 self.assertEqual(poi["primary_image"]["license"], source["license"])
                 self.assertEqual(poi["primary_image"]["image_status"], "verified")
 
-    def test_destination_isolation_filters_query_and_never_leaks_other_destination_images(
+    def test_destination_isolation_never_leaks_other_destination_pois_or_images(
         self,
     ) -> None:
-        nt_image_id = uuid4()
-        rows = [
-            _make_poi_image_row(
-                poi_image_id=nt_image_id,
-                destination_id="nha-trang",
-                poi_id="nha-trang:poi:001",
-                image_url="https://commons.wikimedia.org/ponagar.jpg",
-            ),
-            # Cross-destination poison row: destination_id='nha-trang' with poi_id='da-lat:poi:005'
-            _make_poi_image_row(
-                destination_id="nha-trang",
-                poi_id="da-lat:poi:005",
-                image_url="https://commons.wikimedia.org/leaked.jpg",
-            ),
-        ]
-        session = _InMemoryPoiImageSession(rows)
+        session = _InMemoryPoiImageSession(
+            [
+                _make_poi_image_row(
+                    destination_id="nha-trang",
+                    poi_id="da-lat:poi:005",
+                    image_url="https://commons.wikimedia.org/leaked.jpg",
+                ),
+            ]
+        )
         self._override_session(session)
 
         response = self.client.get("/api/destinations/da-lat/pois")
         self.assertEqual(response.status_code, 200)
         catalog = DestinationPoiCatalogResponse.model_validate(response.json())
         self.assertTrue(all(item.destination_id == "da-lat" for item in catalog.items))
-        by_id = {item.poi_id: item for item in catalog.items}
-        self.assertNotIn("nha-trang:poi:001", by_id)
-
-        poi_005 = by_id["da-lat:poi:005"]
-        if poi_005.primary_image is not None:
-            self.assertNotEqual(
-                poi_005.primary_image.image_url,
-                "https://commons.wikimedia.org/leaked.jpg",
-            )
-
-        self.assertGreaterEqual(len(session.executed_statements), 1)
-        stmt = session.executed_statements[-1]
-        self.assertTrue(
-            any(
-                _has_destination_eq_filter(criteria, "da-lat")
-                for criteria in getattr(stmt, "_where_criteria", ())
-            ),
-            "SQL query against poi_images must filter by destination_id == 'da-lat'",
-        )
+        self.assertNotIn("nha-trang:poi:001", {item.poi_id for item in catalog.items})
+        self.assertNotIn("https://commons.wikimedia.org/leaked.jpg", response.text)
 
     def test_unknown_disabled_and_invalid_destination_return_error_envelope(self) -> None:
         session = _InMemoryPoiImageSession([])
@@ -821,17 +713,14 @@ class DestinationPoisApiTests(unittest.TestCase):
         self.assertIn("timestamp", disabled_body)
         self.assertTrue(disabled_body["detail"])
 
-    def test_unavailable_db_or_registry_returns_503_without_leaking_internals(self) -> None:
+    def test_catalog_does_not_need_db_and_registry_failure_returns_503(self) -> None:
+        # The catalog reads only versioned files, so a database outage does not affect it.
         app.dependency_overrides[get_destination_registry] = lambda: self.registry
         app.dependency_overrides[get_db] = _unavailable_db(
             OperationalError("SELECT 1", {}, Exception("internal-db-secret"))
         )
         db_resp = self.client.get("/api/destinations/da-lat/pois")
-        self.assertEqual(db_resp.status_code, 503)
-        db_body = db_resp.json()
-        self.assertEqual(db_body["path"], "/api/destinations/da-lat/pois")
-        self.assertIn("timestamp", db_body)
-        self.assertTrue(db_body["detail"])
+        self.assertEqual(db_resp.status_code, 200)
         self.assertNotIn("internal-db-secret", db_resp.text)
 
         app.dependency_overrides.clear()

@@ -3,8 +3,38 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  tile: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexBasis: "47%", flexGrow: 1, gap: tokens.spacing.sm, minHeight: 104, minWidth: 140, padding: tokens.spacing.md },
-  pressed: { backgroundColor: tokens.color.subtle },
-  label: { color: tokens.color.text, fontSize: tokens.type.body, fontWeight: "700" },
-  caption: { color: tokens.color.muted, fontSize: tokens.type.meta, lineHeight: 19 }
+  caption: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small,
+    lineHeight: 17,
+    marginTop: 2
+  },
+  copy: {
+    marginTop: 14
+  },
+  label: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.body
+  },
+  pressed: {
+    backgroundColor: tokens.color.sunk
+  },
+  tile: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    flexBasis: "47%",
+    flexGrow: 1,
+    justifyContent: "space-between",
+    minHeight: 124,
+    minWidth: 140,
+    padding: 16,
+    ...tokens.shadow.card
+  },
+  topRow: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    justifyContent: "space-between"
+  }
 });

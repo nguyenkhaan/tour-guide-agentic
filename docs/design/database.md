@@ -60,7 +60,7 @@
 | `operator_proposals` | P3.1; `0005` | FK submitter/reviewer → users; `destination_id` khi đề xuất gắn địa điểm; role quyết định | Chưa có TTL |
 | `audit_access_logs` | P3.1; `0005` | Actor/subject ID là dấu vết, không phải FK; admin-only; không có cột destination, kiểm scope tài nguyên khi có | Chưa có TTL |
 | `system_configs` | P3.1; `0005` | FK updater → users; admin-only, global không có destination | Chưa có TTL |
-| `poi_images` | P2.1; `0008` | Công khai đã xác minh nguồn/giấy phép; lọc theo `destination_id` và `poi_id` | Chưa có TTL |
+| `poi_images` | P2.1; `0008` | Công khai đã xác minh nguồn/giấy phép; lọc theo `destination_id` và `poi_id`. Hiện **không** được API đọc: ảnh POI chỉ lấy từ `images[]` trong `data/destinations/<id>/pois.yaml` | Chưa có TTL |
 
 Các bảng không có TTL riêng không được tự purge; xóa cascade theo FK vẫn áp dụng. Với `media_files` chưa gắn message và `audit_access_logs` không có destination column, service phải kiểm tra phạm vi qua context/record liên quan khi có và không được suy diễn destination từ ID. Nếu không chứng minh được phạm vi, từ chối thao tác.
 
@@ -356,6 +356,8 @@ Bên cạnh 4 bảng cốt lõi cho workflow tác tử (`trip_states`, `memory_i
 | | `system_configs` | `config_key VARCHAR(128)` | `updated_by_user_id -> users(user_id)` | PK index — Lưu cấu hình hệ thống không nhạy cảm (`value_json`, `description`); cấm lưu secret/token. |
 
 ### 3.6. Bảng `poi_images` (Migration `0008_poi_images`)
+
+> Nguồn ảnh POI duy nhất là `images[]` (ảnh `is_primary: true`) trong `data/destinations/<id>/pois.yaml`, có nguồn/giấy phép đối chiếu với `data/sources/inventory.yaml`. `GET /api/destinations/{id}/pois` và cẩm nang không truy vấn bảng này; bảng được giữ nguyên schema cho nhu cầu quản trị ảnh sau này.
 
 Lưu trữ siêu dữ liệu ảnh địa điểm đã xác minh nguồn và giấy phép theo từng `destination_id` và `poi_id`, phục vụ catalog `GET /api/destinations/{destination_id}/pois` và tuân thủ quy tắc trung thực dữ liệu (`AGENTS.md` §5, D-14, D-18).
 

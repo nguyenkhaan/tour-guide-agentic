@@ -52,16 +52,16 @@ describe("ThinkingSteps", () => {
     expect(screen.getAllByTestId("thinking-step")).toHaveLength(2);
   });
 
-  it("uses small muted text that still meets WCAG AA contrast", () => {
+  it("uses small badge text that still meets WCAG AA contrast", () => {
     render(<ThinkingSteps steps={steps.slice(0, 2)} running language="vi" />);
 
     const lines = screen.getAllByTestId("thinking-step");
     const textStyle = (index: number) => Object.assign({}, ...[within(lines[index]).getByText(/…$/).props.style].flat(3));
-    expect(textStyle(0).fontSize).toBe(12);
-    // muted (#687087, 4.9:1) for finished steps, mutedDark (#475569) for the current one;
-    // no opacity fade, which would push 12px text below 4.5:1.
-    expect(textStyle(0).color).toBe("#687087");
-    expect(textStyle(1).color).toBe("#475569");
+    expect(textStyle(0).fontSize).toBe(11.5);
+    // Badge text: green-dark on green-soft for finished steps, lime-ink on lime-soft for the current one
+    // (both above 4.5:1); no opacity fade.
+    expect(textStyle(0).color).toBe("#21503A");
+    expect(textStyle(1).color).toBe("#4F5A0B");
     lines.forEach((line) => expect(Object.assign({}, ...[line.props.style].flat(3)).opacity).toBeUndefined());
   });
 

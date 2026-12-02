@@ -205,7 +205,7 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
     const hasVerifiedImage = () =>
       screen.UNSAFE_queryAllByType(Image).some((img) => img.props.source?.uri === verifiedUrl);
     await waitFor(() => {
-      for (const detailButton of screen.getAllByRole("button", { name: /^Xem chi tiết / })) {
+      for (const detailButton of screen.getAllByTestId("timeline-slot-card")) {
         fireEvent.press(detailButton);
         if (hasVerifiedImage()) break;
       }
@@ -284,7 +284,7 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
       imageLicense: "CC BY-SA 4.0"
     };
 
-    // The timeline card is image-free; the verified image lives in the detail sheet only.
+    // 12-ket-qua-lich-trinh: the stop card shows the verified photo on its right edge.
     const cardView = render(
       <TimelineSlotCard
         onOpenDetail={jest.fn()}
@@ -294,14 +294,15 @@ describe("Phase 2 Verification: getDestinationPois & POI Image Truthfulness Fall
         violations={[]}
       />
     );
-    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+    expect(cardView.UNSAFE_queryAllByType(Image)).toHaveLength(1);
 
     const sheetView = render(<PoiDetailSheet onClose={jest.fn()} poi={poi} visible />);
     const sheetImage = sheetView.UNSAFE_getByType(Image);
-    expect(sheetView.getAllByText("Tham quan")).toHaveLength(1);
+    expect(sheetView.queryAllByText("Tham quan")).toHaveLength(0);
     fireEvent(sheetImage, "error", { nativeEvent: { error: "404" } });
     expect(sheetView.UNSAFE_queryAllByType(Image)).toHaveLength(0);
-    expect(sheetView.getAllByText("Tham quan")).toHaveLength(2);
+    // The category fallback banner replaces the broken photo.
+    expect(sheetView.getAllByText("Tham quan")).toHaveLength(1);
   });
 
   it("renders unverified price without zero", () => {

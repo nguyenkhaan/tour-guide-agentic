@@ -59,7 +59,7 @@ it("puts the composer first, creates a session on first send and opens only serv
   expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ destination_id: "da-lat", question: "Ga Đà Lạt hoàn thành năm nào?", language: "auto", agent_session_id: "session-1" }));
   expect(api.createSessionMessage).not.toHaveBeenCalled();
   expect(api.narrate).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText("Xem nguồn (1)"));
+  fireEvent.press(screen.getByLabelText("Xem nguồn (1)"));
   fireEvent.press(await screen.findByLabelText("Mở nguồn 1: Lịch sử"));
   expect(open).toHaveBeenCalledWith(source.source_url);
   open.mockRestore();
@@ -89,7 +89,7 @@ it("shows a memory suggestion in place Q&A", async () => {
   expect(screen.getByText(`“${proposal.source}”`)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Chỉ dùng cho chuyến này" })).toBeNull();
   expect(screen.queryByText("Sở thích của bạn đã được lưu.")).toBeNull();
-  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  fireEvent.press(screen.getByRole("button", { name: "Đồng ý lưu" }));
   fireEvent.press(await screen.findByRole("button", { name: "Tiếp tục" }));
   expect(await screen.findByText("Sở thích của bạn đã được lưu.")).toBeTruthy();
 });
@@ -137,7 +137,7 @@ it("can refuse location before the OS prompt", async () => {
 
 it("allows overriding automatic language and length", async () => {
   const api = show();
-  fireEvent.press(await screen.findByText(/Theo câu hỏi · Ngắn · Tùy chọn/));
+  fireEvent.press(await screen.findByLabelText("Tùy chọn"));
   fireEvent.press(screen.getByText("English")); fireEvent.press(screen.getByText("Chi tiết")); fireEvent.press(screen.getByText("Đóng"));
   await ask("When was Ga Đà Lạt completed?");
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ language: "en", mode: "detailed" })));
@@ -175,7 +175,7 @@ it("shows no-answer without fabricating a source", async () => {
   api.listSessionMessages.mockResolvedValue({ items: [{ ...message, content: "Chưa đủ bằng chứng.", citations_json: [] }], has_more: false });
   show(api); await ask("Một chi tiết không có trong kho?");
   expect(await screen.findByText("Chưa đủ bằng chứng.")).toBeTruthy();
-  expect(screen.queryByText("Xem nguồn (1)")).toBeNull();
+  expect(screen.queryByLabelText("Xem nguồn (1)")).toBeNull();
 });
 
 it("restores server POI context and continues in the same session", async () => {
@@ -218,7 +218,7 @@ it("keeps an unsent trip narration bound to its destination with knowledge-only 
   show(apiFixture(), { tripId: "trip-1", destinationId: "da-lat" }, next);
   await screen.findByText("Bạn muốn khám phá điều gì?");
   expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
-  expect(screen.getByText("Khám phá địa điểm với nguồn đã kiểm chứng")).toBeTruthy();
+  expect(screen.getByText("Đà Lạt")).toBeTruthy();
   await scope();
   expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
   fireEvent.press(screen.getByText("Toàn điểm đến"));
@@ -251,7 +251,7 @@ it("keeps history refresh separate from re-generation after a saved answer", asy
   const api = apiFixture(); api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
   show(api); await ask();
   expect(await screen.findByText(/Không cần gửi lại câu hỏi đã trả lời/)).toBeTruthy();
-  expect(screen.getByText("Xem nguồn (1)")).toBeTruthy();
+  expect(screen.getByLabelText("Xem nguồn (1)")).toBeTruthy();
   fireEvent.press(screen.getByText("Tải lại lịch sử"));
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
@@ -263,9 +263,9 @@ it("publishes one stable source component after history synchronization", async 
   api.listSessionMessages.mockReturnValueOnce(new Promise((resolve) => { finishHistory = resolve; }));
   show(api); await ask();
   await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
-  expect(screen.queryByText("Xem nguồn (1)")).toBeNull();
+  expect(screen.queryByLabelText("Xem nguồn (1)")).toBeNull();
   await act(async () => { finishHistory({ items: [message], has_more: false }); });
-  fireEvent.press(await screen.findByText("Xem nguồn (1)"));
+  fireEvent.press(await screen.findByLabelText("Xem nguồn (1)"));
   expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
 });

@@ -1,16 +1,18 @@
-import { BookOpenText, ExternalLink, ScrollText } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { MessageSquare, Volume1 } from "lucide-react-native";
+import { useContext, useEffect, useState } from "react";
+import { Linking, Text, View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { ApiErrorKind } from "../../../api/client/errors";
 import { asApiClientError } from "../../../api/client/errors";
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
-import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
+import { IconBadge } from "../../../components/IconBadge";
+import { ListItem } from "../../../components/ListItem";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
@@ -29,6 +31,7 @@ type DetailState = "loading" | "ready" | "basic" | "demo" | ApiErrorKind;
 
 export function GuideDetailScreen({ navigation, route }: Props) {
   const { api } = useAuth();
+  const topInset = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const { destinationId, docId } = route.params;
   const [language, setLanguage] = useState<GuideLanguage>(route.params.language ?? "vi");
   const [entry, setEntry] = useState<GuideEntryDetail | null>(null);
@@ -73,31 +76,69 @@ export function GuideDetailScreen({ navigation, route }: Props) {
   const errorState = !showContent && state !== "loading" ? state : null;
   const sources = entry?.sources ?? [];
 
+  const openQa = () => entry && navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, title: `Hỏi đáp · ${entry.title}` });
+  const openNarration = poiId && entry && state !== "demo" ? () => navigation.navigate("NarrationReader", { destinationId, poiId, language, title: entry.title }) : undefined;
+  const languageSwitch = <GuideLanguageSwitch onChange={changeLanguage} testID="guide-detail-language" value={language} />;
+
+  if (!showContent) {
+    return (
+      <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />}>
+        <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={languageSwitch} title="Chi tiết địa điểm" />
+        <View style={styles.container} testID="guide-detail-screen">
+          {state === "loading" ? <ScreenLoader label="Đang mở nội dung địa điểm…" /> : null}
+          {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải nội dung địa điểm lúc này."} onRetry={() => setAttempt((value) => value + 1)} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Chi tiết chưa khả dụng"} /> : null}
+        </View>
+      </AppScreen>
+    );
+  }
+
   return (
-    <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />}>
-      <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={<GuideLanguageSwitch onChange={changeLanguage} testID="guide-detail-language" value={language} />} title={entry?.title ?? "Chi tiết địa điểm"} />
-      <View style={styles.container} testID="guide-detail-screen">
-        {state === "loading" ? <ScreenLoader label="Đang mở nội dung địa điểm…" /> : null}
-        {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải nội dung địa điểm lúc này."} onRetry={() => setAttempt((value) => value + 1)} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Chi tiết chưa khả dụng"} /> : null}
-        {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={() => setAttempt((value) => value + 1)} /> : null}
-        {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label={noDoc ? "Chưa có bài cẩm nang cho địa điểm này" : "Nội dung chi tiết chưa tải được"} variant="info" /> : null}
-
-        {showContent ? <>
-          <PoiDetailContent catalogPoi={catalogPoi} category={demoCategory} entry={entry} language={language} showCorpus={state !== "basic"} />
-
-          {state !== "demo" ? <AppButton label="Đặt câu hỏi về địa điểm này" variant="outline" onPress={() => navigation.navigate("NarrationChat", { destinationId, ...(poiId ? { poiId } : {}), language, title: `Hỏi đáp · ${entry.title}` })} /> : null}
-          {state !== "demo" && poiId ? <AppButton icon={BookOpenText} label="Thuyết minh · Ngắn / Chi tiết" testID="guide-narrate-button" variant="soft" onPress={() => navigation.navigate("NarrationReader", { destinationId, poiId, language, title: entry.title })} /> : null}
-          {sources.length ? <View style={styles.panel}>
-            <SectionHeader Icon={ScrollText} title="Nguồn tham khảo" />
-            {sources.map((source) => <Pressable accessibilityRole="link" key={source.source_id} onPress={() => void Linking.openURL(source.url)} style={styles.source}>
-              <ExternalLink color={tokens.color.primary} size={16} />
-              <View style={styles.sourceCopy}>
-                <Text numberOfLines={1} style={styles.sourceUrl}>{hostOf(source.url)}</Text>
-                <Text style={styles.sourceMeta}>{source.license ?? "Chưa xác nhận giấy phép"}{source.retrieved_at ? ` · ${source.retrieved_at}` : ""}</Text>
-              </View>
-            </Pressable>)}
-          </View> : null}
-        </> : null}
+    <AppScreen edges={["bottom"]} footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />} style={styles.flush}>
+      <View testID="guide-detail-screen">
+        <PoiDetailContent
+          catalogPoi={catalogPoi}
+          category={demoCategory}
+          entry={entry}
+          footer={sources.length ? <>
+            <SectionHeader spaced title="Nguồn tham khảo" />
+            <View style={styles.sources}>
+              {sources.map((source, index) => <ListItem
+                accessibilityLabel={`Nguồn ${index + 1}: ${hostOf(source.url)}`}
+                caption={`Giấy phép: ${source.license ?? "chưa xác nhận"}`}
+                key={source.source_id}
+                leading={<View style={styles.sourceIndex}><Text style={styles.sourceIndexText}>{String(index + 1).padStart(2, "0")}</Text></View>}
+                onPress={() => void Linking.openURL(source.url)}
+                title={hostOf(source.url)}
+              />)}
+            </View>
+          </> : null}
+          heroRight={languageSwitch}
+          language={language}
+          onBack={() => navigation.goBack()}
+          onPlay={openNarration}
+          showCorpus={state !== "basic"}
+          topInset={topInset}
+        >
+          {state === "demo" ? <View style={styles.notice}><DemoBanner actionLabel="Thử kết nối lại" onAction={() => setAttempt((value) => value + 1)} /></View> : null}
+          {state === "basic" ? <View style={styles.notice}><StatusRow consequence="Đang hiển thị thông tin cơ bản" label={noDoc ? "Chưa có bài cẩm nang cho địa điểm này" : "Nội dung chi tiết chưa tải được"} variant="info" /></View> : null}
+          {openNarration ? <ListItem
+            caption="Ngắn / Chi tiết · có giọng đọc"
+            dark
+            leading={<View style={styles.limeIcon}><Volume1 color={tokens.color.ink} size={21} strokeWidth={1.9} /></View>}
+            onPress={openNarration}
+            style={styles.firstAction}
+            testID="guide-narrate-button"
+            title="Thuyết minh"
+          /> : null}
+          {state !== "demo" ? <ListItem
+            caption="Trả lời kèm nguồn"
+            end="chevron"
+            leading={<IconBadge Icon={MessageSquare} tone="green" />}
+            onPress={openQa}
+            style={openNarration ? styles.action : styles.firstAction}
+            title="Đặt câu hỏi về địa điểm"
+          /> : null}
+        </PoiDetailContent>
       </View>
     </AppScreen>
   );

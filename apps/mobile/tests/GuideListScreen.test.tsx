@@ -82,6 +82,7 @@ it("uses the licensed catalog primary image when the guide entry has none, and l
 
   const image = await screen.findByTestId("guide-image-da-lat-cafe-1");
   expect(image.findByProps({ accessibilityLabel: "Điểm da-lat" }).props.source).toMatchObject({ uri: "https://upload.example/da-lat.jpg" });
+  fireEvent.press(screen.getByText("Mọi loại"));
   expect(screen.getAllByText("Tham quan").length).toBeGreaterThan(0);
   expect(screen.queryByText("sightseeing")).toBeNull();
 });

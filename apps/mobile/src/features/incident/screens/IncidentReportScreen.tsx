@@ -1,4 +1,4 @@
-import { ArrowRight, BatteryLow, Check, CircleCheck, CircleHelp, Clock, CloudRain, DoorClosed, Lock, TriangleAlert } from "lucide-react-native";
+import { ArrowRight, Check, ChevronLeft, CircleCheck, CircleHelp, Clock, Cloud, Heart, Lock, TriangleAlert } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -8,12 +8,12 @@ import { ApiClientError } from "../../../api/client/errors";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { IconBadge } from "../../../components/IconBadge";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import { StepProgressBar } from "../../../components/StepProgressBar";
 import type { RootStackParamList } from "../../../navigation/types";
-import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../../trip/TripDraftContext";
@@ -23,12 +23,30 @@ import { styles } from "./IncidentReportScreen.styles";
 type Props = NativeStackScreenProps<RootStackParamList, "IncidentReport">;
 type IncidentType = ReportIncidentRequest["incident_type"];
 type Step = 1 | 2 | 3 | 4 | 5;
-const stepTitles: Record<Step, string> = { 1: "Bạn gặp vấn đề gì?", 2: "Phần lịch bị ảnh hưởng", 3: "Chọn phương án", 4: "Xác nhận thay đổi", 5: "Hoàn tất" };
+const stepTitles: Record<Step, { light: string; bold: string }> = {
+  1: { light: "Bạn gặp ", bold: "vấn đề gì?" },
+  2: { light: "Phần lịch ", bold: "bị ảnh hưởng" },
+  3: { light: "Chọn ", bold: "phương án" },
+  4: { light: "Xác nhận ", bold: "thay đổi" },
+  5: { light: "Đã ", bold: "cập nhật" }
+};
+/** 19-bao-su-co shows three steps: problem + affected stops, options, confirmation. */
+const displayStep: Record<Step, number> = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3 };
+
+function tripDayIndex(start: string | null, end: string | null): number | null {
+  if (!start || !end) return null;
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const first = Date.parse(`${start}T00:00:00Z`);
+  const last = Date.parse(`${end}T00:00:00Z`);
+  if (Number.isNaN(first) || Number.isNaN(last) || today < first || today > last) return null;
+  return Math.round((today - first) / 86_400_000) + 1;
+}
 const incidentTypes = [
-  { id: "heavy_rain", label: "Mưa lớn", caption: "Không thể đi ngoài trời", Icon: CloudRain },
-  { id: "poi_closed", label: "Địa điểm đóng cửa", caption: "Điểm đến không mở", Icon: DoorClosed },
   { id: "delay", label: "Bị trễ giờ", caption: "Không kịp lịch kế tiếp", Icon: Clock },
-  { id: "fatigue", label: "Cảm thấy mệt", caption: "Muốn đi nhẹ nhàng hơn", Icon: BatteryLow },
+  { id: "fatigue", label: "Cảm thấy mệt", caption: "Muốn đi nhẹ nhàng hơn", Icon: Heart },
+  { id: "poi_closed", label: "Địa điểm đóng cửa", caption: "Điểm đến không mở", Icon: Lock },
+  { id: "heavy_rain", label: "Thời tiết xấu", caption: "Mưa lớn, không thể đi ngoài trời", Icon: Cloud },
   { id: "other", label: "Vấn đề khác", caption: "Chọn hoạt động bị ảnh hưởng", Icon: CircleHelp }
 ] as const;
 
@@ -36,8 +54,10 @@ export function IncidentReportScreen({ navigation, route }: Props) {
   const { tripApi, identity } = useAuth();
   const tripId = route.params?.tripId;
   return <AppScreen>
-    <ScreenHeader backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} title="Báo sự cố" />
-    {tripId && identity ? <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} /> : <StatusRow label="Cần đăng nhập và mở một chuyến đi để báo sự cố" variant="muted" />}
+    {tripId && identity ? <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} /> : <>
+      <ScreenHeader backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} title="Báo sự cố" />
+      <StatusRow label="Cần đăng nhập và mở một chuyến đi để báo sự cố" variant="muted" />
+    </>}
   </AppScreen>;
 }
 
@@ -131,44 +151,66 @@ function IncidentFlow({ api, tripId, onBack }: { api: TripApi; tripId: string; o
     }
   };
 
-  if (status === "loading") return <StatusRow label="Đang tải tiến trình sự cố" variant="info" />;
-  if (status === "error") return <><StatusRow label="Không thể tải chuyến đi hoặc quyết định đang chờ" variant="danger" /><AppButton label="Thử lại" onPress={refresh} /></>;
-  if (!trip?.itinerary) return <StatusRow label="Chuyến đi chưa có lịch trình để điều chỉnh" variant="muted" />;
+  const header = (
+    <View style={styles.steps}>
+      <Pressable accessibilityLabel="Quay lại lịch trình" accessibilityRole="button" hitSlop={6} onPress={onBack} style={styles.backButton}>
+        <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+      </Pressable>
+      <View style={styles.progress}><StepProgressBar currentStep={displayStep[step]} totalSteps={3} /></View>
+      <MonoLabel color={tokens.color.ink}>{`${displayStep[step]} / 3`}</MonoLabel>
+    </View>
+  );
+  if (status === "loading") return <>{header}<StatusRow label="Đang tải tiến trình sự cố" variant="info" /></>;
+  if (status === "error") return <>{header}<StatusRow label="Không thể tải chuyến đi hoặc quyết định đang chờ" variant="danger" /><AppButton label="Thử lại" onPress={refresh} /></>;
+  if (!trip?.itinerary) return <>{header}<StatusRow label="Chuyến đi chưa có lịch trình để điều chỉnh" variant="muted" /></>;
+  const dayIndex = tripDayIndex(trip.start_date, trip.end_date);
 
   return <View style={styles.container} testID="incident-report-screen">
-    {step < 5 ? <StepProgressBar currentStep={step} totalSteps={4} /> : null}
-    <SectionHeader Icon={featureIcons.incident} title={stepTitles[step]} />
+    {header}
+    <Text style={styles.lead}>{dayIndex ? `Báo sự cố · Ngày ${String(dayIndex).padStart(2, "0")}` : "Báo sự cố"}</Text>
+    <Text accessibilityRole="header" style={styles.headline}>{stepTitles[step].light}<Text style={styles.headlineBold}>{stepTitles[step].bold}</Text></Text>
     {error ? <><StatusRow label={error} variant="danger" /><AppButton label="Tải lại tiến trình" variant="outline" disabled={busy} onPress={refresh} /></> : null}
     {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
       <Text style={styles.cardTitle}>Tiến trình xử lý sự cố</Text>
-      <Text style={styles.typeCaption}>{step === 2 ? "1. Đã gửi sự cố và phần lịch bị ảnh hưởng" : "1. Đã gửi phương án bạn xác nhận"}</Text>
-      <StatusRow label={step === 2 ? "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…" : "Đang lưu phương án đã xác nhận…"} variant="info" />
+      <Text style={styles.typeCaption}>{step <= 2 ? "1. Đã gửi sự cố và phần lịch bị ảnh hưởng" : "1. Đã gửi phương án bạn xác nhận"}</Text>
+      <StatusRow label={step <= 2 ? "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…" : "Đang lưu phương án đã xác nhận…"} variant="info" />
     </View> : null}
-    {step === 1 ? <>
+    {step === 1 || step === 2 ? <>
       <View style={styles.grid}>
-        {incidentTypes.map((item) => <Pressable accessibilityLabel={item.label} accessibilityRole="radio" accessibilityState={{ checked: type === item.id }} key={item.id} onPress={() => setType(item.id)} style={[styles.typeTile, type === item.id && styles.typeTileActive]} testID={"incident-type-" + item.id}>
-          <IconBadge Icon={item.Icon} tone={type === item.id ? "primary" : "neutral"} />
-          <Text style={styles.typeLabel}>{item.label}</Text><Text style={styles.typeCaption}>{item.caption}</Text>
-        </Pressable>)}
+        {incidentTypes.map((item) => {
+          const active = type === item.id;
+          return (
+            <Pressable
+              accessibilityLabel={item.label}
+              accessibilityHint={item.caption}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              key={item.id}
+              onPress={() => setType(item.id)}
+              style={[styles.typeTile, active && styles.typeTileActive]}
+              testID={"incident-type-" + item.id}
+            >
+              <View style={[styles.typeIcon, active && styles.typeIconActive]}><item.Icon color={tokens.color.ink} size={16} strokeWidth={1.9} /></View>
+              <Text style={[styles.typeLabel, active && styles.typeLabelActive]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <AppButton disabled={!type} icon={ArrowRight} label="Xem phần bị ảnh hưởng" onPress={() => setStep(2)} testID="incident-next-impact" />
-    </> : null}
-    {step === 2 ? <>
-      {trip.itinerary.days.map((day) => <View key={day.day_number} style={styles.card}>
-        <Text style={styles.cardTitle}>Ngày {day.day_number}</Text>
+      <SectionHeader spaced title="Hoạt động bị ảnh hưởng" />
+      {trip.itinerary.days.map((day) => <View key={day.day_number} style={styles.dayGroup}>
+        {trip.itinerary!.days.length > 1 ? <MonoLabel>{`Ngày ${String(day.day_number).padStart(2, "0")}`}</MonoLabel> : null}
         {day.slots.map((slot) => {
           const done = (trip.completed_slot_ids ?? []).includes(slot.slot_id);
           const selected = affected.includes(slot.slot_id);
-          return <Pressable key={slot.slot_id} disabled={done || busy} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: done || busy }} style={styles.slotRow} onPress={() => setAffected((previous) => selected ? previous.filter((id) => id !== slot.slot_id) : [...previous, slot.slot_id])} testID={"incident-slot-" + slot.slot_id}>
-            <Text style={styles.slotTime}>{slot.start_time.slice(0, 5)}</Text>
-            {done ? <Lock color={tokens.color.muted} size={16} /> : selected ? <Check color={tokens.color.primary} size={16} /> : <CircleHelp color={tokens.color.muted} size={16} />}
-            <View style={styles.slotCopy}><Text style={styles.slotPlace}>{slot.poi_name ?? "Hoạt động"}</Text>{done ? <Text style={styles.typeCaption}>Đã hoàn thành · giữ nguyên</Text> : null}</View>
+          return <Pressable key={slot.slot_id} disabled={done || busy} accessibilityLabel={slot.poi_name ?? "Hoạt động"} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: done || busy }} style={[styles.slotOption, selected && styles.slotOptionOn, done && styles.slotOptionDone]} onPress={() => setAffected((previous) => selected ? previous.filter((id) => id !== slot.slot_id) : [...previous, slot.slot_id])} testID={"incident-slot-" + slot.slot_id}>
+            <View style={[styles.radio, selected && styles.radioOn, done && styles.radioDone]}>{done ? <Check color={tokens.color.green} size={14} strokeWidth={2.4} /> : selected ? <Check color={tokens.color.lime} size={14} strokeWidth={2.4} /> : null}</View>
+            <Text numberOfLines={1} style={styles.slotPlace}>{slot.poi_name ?? "Hoạt động"}</Text>
+            <MonoLabel>{done ? "Đã xong" : slot.start_time.slice(0, 5)}</MonoLabel>
           </Pressable>;
         })}
       </View>)}
-      <StatusRow label="Các hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ khi điều chỉnh." variant="info" />
-      <AppButton disabled={!affected.length || busy || !!error || !api.reportIncident} icon={ArrowRight} label="Xem phương án điều chỉnh" onPress={() => void report()} testID="incident-next-options" />
-      <AppButton label="Bước trước" disabled={busy} onPress={() => setStep(1)} variant="outline" />
+      <Text style={styles.note}>Hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ khi điều chỉnh.</Text>
+      <AppButton disabled={!type || !affected.length || busy || !!error || !api.reportIncident} label="Tìm phương án điều chỉnh" onPress={() => void report()} testID="incident-next-options" />
     </> : null}
     {step === 3 ? <>
       {!options.length ? <StatusRow label="Chưa có phương án hợp lệ. Tải lại để kiểm tra tiến trình." variant="muted" /> : null}

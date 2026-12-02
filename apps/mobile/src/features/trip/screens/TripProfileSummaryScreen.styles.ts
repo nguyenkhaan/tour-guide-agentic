@@ -3,5 +3,137 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { gap: tokens.spacing.sm, marginTop: "auto", paddingTop: tokens.spacing.lg }, content: { flex: 1, gap: tokens.spacing.md }, destinationBanner: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, gap: tokens.spacing.xs, padding: tokens.spacing.lg }, destinationDates: { color: tokens.color.muted, fontSize: 15 }, destinationName: { color: tokens.color.text, flexShrink: 1, fontSize: tokens.type.heading, fontWeight: "700" }, header: { alignItems: "center", flexDirection: "row", marginHorizontal: -tokens.spacing.sm, marginTop: -tokens.spacing.sm }, headerSpacer: { width: tokens.size.touchTarget }, navTitle: { color: tokens.color.text, flex: 1, fontSize: 20, fontWeight: "600", textAlign: "center" }, noticeText: { color: tokens.color.text, flex: 1, fontSize: 14, lineHeight: 20 }, pendingNotice: { alignItems: "center", backgroundColor: tokens.color.warningSurfaceAlt, borderRadius: tokens.radius.md, flexDirection: "row", gap: tokens.spacing.sm, padding: tokens.spacing.md }, readyNotice: { alignItems: "center", backgroundColor: tokens.color.successSurface, borderRadius: tokens.radius.md, flexDirection: "row", gap: tokens.spacing.sm, padding: tokens.spacing.md }, rows: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, paddingHorizontal: tokens.spacing.md }, row: { alignItems: "flex-start", borderBottomColor: tokens.color.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", gap: tokens.spacing.md, paddingVertical: tokens.spacing.md }, rowCopy: { flex: 1, gap: 2, minWidth: 0 }, rowUnverified: { color: tokens.color.warningText }, bannerRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm }, rowLabel: { color: tokens.color.muted, fontSize: 13, fontWeight: "700" }, rowValue: { color: tokens.color.text, fontSize: 15, lineHeight: 21 }, title: { color: tokens.color.text, fontSize: tokens.type.display, fontWeight: "700", marginTop: tokens.spacing.md }
+  action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.sm },
+  content: { flex: 1, gap: 14 },
+  destinationDates: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small,
+    marginTop: 2
+  },
+  destinationName: {
+    color: tokens.color.ink,
+    flexShrink: 1,
+    fontFamily: tokens.font.extrabold,
+    fontSize: 20
+  },
+  heroCard: {
+    backgroundColor: tokens.color.green,
+    borderRadius: tokens.radius.photo,
+    gap: 14,
+    padding: 14,
+    ...tokens.shadow.card
+  },
+  heroCopy: { flex: 1, minWidth: 0 },
+  heroLabelCard: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  heroTag: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
+  heroTagText: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12
+  },
+  heroTopRow: { flexDirection: "row", justifyContent: "space-between" },
+  noticeText: {
+    color: tokens.color.greenDark,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
+  pendingNotice: {
+    alignItems: "center",
+    backgroundColor: tokens.color.claySoft,
+    borderRadius: tokens.radius.alert,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
+  pendingNoticeText: {
+    color: tokens.color.clayDark
+  },
+  readyNotice: {
+    alignItems: "center",
+    backgroundColor: tokens.color.greenSoft,
+    borderRadius: tokens.radius.alert,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
+  row: {
+    alignItems: "flex-start",
+    borderBottomColor: tokens.color.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: 12,
+    paddingVertical: 13
+  },
+  rowCopy: { flex: 1, gap: 2, minWidth: 0 },
+  rowLabel: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5
+  },
+  rowUnverified: { color: tokens.color.clayDark },
+  rowValue: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.body,
+    lineHeight: 21
+  },
+  rows: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    paddingHorizontal: 18,
+    paddingVertical: 4,
+    ...tokens.shadow.card
+  },
+  statCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    flexBasis: "47%",
+    flexGrow: 1,
+    gap: 8,
+    padding: 14,
+    ...tokens.shadow.card
+  },
+  statGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10
+  },
+  statLabel: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small
+  },
+  statTop: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8
+  },
+  statValue: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 16,
+    letterSpacing: -0.2
+  }
 });

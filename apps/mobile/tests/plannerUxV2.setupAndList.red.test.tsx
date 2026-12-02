@@ -455,7 +455,7 @@ describe("AC 5: PlansListScreen Draft-Only Badge, Long-Press Multi-Select Delete
     expect(screen.getByTestId("plan-card-trip-draft-2")).toBeTruthy();
 
     expect(screen.queryByText("Đã xác nhận")).toBeNull();
-    expect(screen.getAllByText("Nháp")).toHaveLength(1);
+    expect(screen.getAllByText("Bản nháp")).toHaveLength(1);
     expect(screen.queryByTestId("plan-card-delete-trip-confirmed-1")).toBeNull();
     expect(screen.queryByTestId("plan-card-delete-trip-draft-2")).toBeNull();
     expect(screen.queryByTestId("plan-card-checkbox-trip-confirmed-1")).toBeNull();

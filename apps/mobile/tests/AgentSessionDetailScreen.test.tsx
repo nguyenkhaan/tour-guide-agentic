@@ -42,7 +42,7 @@ it("displays the proposal returned by sending a message", async () => {
   fireEvent.changeText(screen.getByLabelText("Câu hỏi về địa điểm"), proposal.source);
   fireEvent.press(screen.getByTestId("narration-send"));
   expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
-  fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+  fireEvent.press(screen.getByRole("button", { name: "Không lưu" }));
   await screen.findByText("[Nội dung hiển thị]");
   expect(mockMemoryApi.declineMemoryProposal).toHaveBeenCalledWith(proposal.proposal_id, expect.any(AbortSignal));
   expect(mockApi.createSessionMessage).not.toHaveBeenCalled();

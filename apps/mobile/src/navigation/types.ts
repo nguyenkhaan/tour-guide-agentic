@@ -44,6 +44,8 @@ export type RootStackParamList = {
     dayNumber?: number;
     initialMode?: "slot" | "note" | "replace_poi" | "reschedule" | "add_slot" | "remove_slot" | "replan";
     openPoiPicker?: boolean;
+    /** Prefilled replan request (quick-optimize chips on the stop editor). */
+    instruction?: string;
   };
   Profile: undefined;
   PrivacyCenter: undefined;

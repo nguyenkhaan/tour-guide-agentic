@@ -3,20 +3,14 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: tokens.color.surfaceAlt,
+    backgroundColor: tokens.color.bg,
     gap: 10
   },
   inlineContainer: {
-    backgroundColor: tokens.color.white,
-    borderRadius: 18,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    shadowColor: tokens.color.textStrong,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    padding: 14,
+    ...tokens.shadow.card
   },
   controlsRow: {
     flexDirection: "row",
@@ -27,35 +21,30 @@ export const styles = StyleSheet.create({
   },
   layerToggleRow: {
     flexDirection: "row",
-    backgroundColor: tokens.color.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
+    backgroundColor: tokens.color.sunk,
+    borderRadius: tokens.radius.pill,
+    padding: 4,
     gap: 2
   },
   layerChip: {
     minHeight: 36,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: tokens.radius.pill,
     justifyContent: "center",
     alignItems: "center"
   },
   activeLayerChip: {
-    backgroundColor: tokens.color.white,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
   },
   layerChipText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: tokens.color.textSecondary
+    fontFamily: tokens.font.semibold,
+    fontSize: 11.5,
+    color: tokens.color.muted
   },
   activeLayerChipText: {
-    color: tokens.color.primary,
-    fontWeight: "700"
+    color: tokens.color.ink
   },
   layerPickerBtn: {
     minHeight: 44,
@@ -64,24 +53,20 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: tokens.color.primarySoft,
-    borderWidth: 1,
-    borderColor: tokens.color.borderIndigo
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.sunk
   },
   layerPickerBtnText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.ink
   },
   canvasFrame: {
     position: "relative",
-    borderRadius: 14,
+    borderRadius: tokens.radius.lg,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: tokens.color.borderSlate,
     backgroundColor: tokens.color.mapSurface
   },
   floatingControlsCol: {
@@ -96,21 +81,14 @@ export const styles = StyleSheet.create({
     height: 44,
     minWidth: 44,
     minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.96)",
-    borderWidth: 1,
-    borderColor: tokens.color.border,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: tokens.color.textStrong,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    elevation: 4
+    ...tokens.shadow.card
   },
   expandFloatingBtn: {
-    borderColor: tokens.color.borderIndigo,
-    backgroundColor: tokens.color.surfaceCool
+    backgroundColor: tokens.color.card
   },
   pinStripContainer: {
     flexDirection: "row",
@@ -124,86 +102,84 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: tokens.color.surfaceCloud,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
+    backgroundColor: tokens.color.card,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: tokens.color.ink,
     paddingHorizontal: 8,
     paddingVertical: 6
   },
   activePinChip: {
-    backgroundColor: tokens.color.surfacePink,
-    borderColor: tokens.color.accentStrong
+    backgroundColor: tokens.color.green,
+    borderColor: tokens.color.green
   },
   errorPinChip: {
-    borderColor: tokens.color.dangerBorder,
-    backgroundColor: tokens.color.dangerSurface
+    borderColor: tokens.color.red,
+    backgroundColor: tokens.color.redSoft
   },
   pinCircle: {
     width: 26,
     height: 26,
-    borderRadius: 13,
-    backgroundColor: tokens.color.indigoText,
+    borderRadius: 8,
+    backgroundColor: tokens.color.ink,
     alignItems: "center",
     justifyContent: "center"
   },
   selectedPinCircle: {
-    backgroundColor: tokens.color.accentStrong
+    backgroundColor: tokens.color.green
   },
   errorPinCircle: {
-    backgroundColor: tokens.color.dangerStrong
+    backgroundColor: tokens.color.red
   },
   pinNumber: {
     color: tokens.color.white,
-    fontSize: 12,
-    fontWeight: "800"
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 12
   },
   inlineSelectedChip: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    backgroundColor: tokens.color.surfaceCloud,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    paddingHorizontal: 12,
-    paddingVertical: 8
+    backgroundColor: tokens.color.bg,
+    borderRadius: tokens.radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 10
   },
   inlineSelectedInfo: {
     flex: 1,
     gap: 2
   },
   inlineSelectedTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.text
+    fontFamily: tokens.font.bold,
+    fontSize: 13,
+    color: tokens.color.ink
   },
   inlineSelectedSub: {
-    fontSize: 11,
-    color: tokens.color.textSecondary
+    fontFamily: tokens.font.regular,
+    fontSize: 11.5,
+    color: tokens.color.muted
   },
   inlineChipDetailBtn: {
     minHeight: 44,
     minWidth: 44,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: tokens.color.primarySoft
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.ink
   },
   inlineChipDetailText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.white
   },
   selectedCard: {
-    backgroundColor: tokens.color.white,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    gap: 6
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    padding: 14,
+    gap: 8,
+    ...tokens.shadow.card
   },
   selectedCardHeader: {
     flexDirection: "row",
@@ -212,32 +188,32 @@ export const styles = StyleSheet.create({
     gap: 8
   },
   selectedOrderBadge: {
-    backgroundColor: tokens.color.accentStrong,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 2
+    backgroundColor: tokens.color.green,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3
   },
   selectedOrderText: {
     color: tokens.color.white,
-    fontSize: 11,
-    fontWeight: "800"
+    fontFamily: tokens.font.monoSemibold,
+    fontSize: 11
   },
   selectedTitle: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.bold,
+    fontSize: 15,
+    color: tokens.color.ink
   },
   selectedCategoryBadge: {
-    backgroundColor: tokens.color.primarySoft,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
+    backgroundColor: tokens.color.greenSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: tokens.radius.pill
   },
   selectedCategoryText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 11,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.greenDark
   },
   selectedMetaRow: {
     flexDirection: "row",
@@ -251,12 +227,13 @@ export const styles = StyleSheet.create({
     gap: 4
   },
   selectedMetaText: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
-    color: tokens.color.textSecondary
+    color: tokens.color.muted
   },
   unverifiedText: {
-    color: tokens.color.warningStrong,
-    fontWeight: "600"
+    color: tokens.color.clayDark,
+    fontFamily: tokens.font.semibold
   },
   detailActionBtn: {
     minHeight: 44,
@@ -264,26 +241,25 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: tokens.color.primarySoft,
-    borderRadius: 10,
+    backgroundColor: tokens.color.sunk,
+    borderRadius: tokens.radius.pill,
     paddingVertical: 10,
     marginTop: 2
   },
   detailActionBtnText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 13,
-    fontWeight: "700",
-    color: tokens.color.primary
+    color: tokens.color.ink
   },
   unverifiedBanner: {
-    backgroundColor: tokens.color.warningSurfaceDeep,
-    borderColor: tokens.color.warningBorderSoft,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8
+    backgroundColor: tokens.color.claySoft,
+    borderRadius: tokens.radius.alert,
+    paddingHorizontal: 14,
+    paddingVertical: 10
   },
   unverifiedBannerText: {
-    color: tokens.color.brownDark,
+    color: tokens.color.clayDark,
+    fontFamily: tokens.font.medium,
     fontSize: 12,
     lineHeight: 16
   },
@@ -291,7 +267,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "rgba(17, 21, 39, 0.55)",
+    backgroundColor: tokens.color.backdrop,
     justifyContent: "flex-end",
     zIndex: 9999,
     elevation: 24
@@ -303,9 +279,9 @@ export const styles = StyleSheet.create({
   layerSheet: {
     width: "100%",
     maxHeight: "80%",
-    backgroundColor: tokens.color.white,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    backgroundColor: tokens.color.bg,
+    borderTopLeftRadius: tokens.radius.sheet,
+    borderTopRightRadius: tokens.radius.sheet,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 28,
@@ -319,17 +295,18 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between"
   },
   layerSheetTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.extrabold,
+    fontSize: 18,
+    color: tokens.color.ink
   },
   layerCloseBtn: {
     minWidth: 44,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 22,
-    backgroundColor: tokens.color.surfaceMuted
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
+    ...tokens.shadow.card
   },
   layerOptionBtn: {
     minHeight: 54,
@@ -337,16 +314,15 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    backgroundColor: tokens.color.white
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    backgroundColor: tokens.color.card
   },
   layerOptionBtnActive: {
-    backgroundColor: tokens.color.primarySoft,
-    borderColor: tokens.color.primary
+    borderColor: tokens.color.ink
   },
   layerOptionDisabled: {
     opacity: 0.5
@@ -356,14 +332,15 @@ export const styles = StyleSheet.create({
     gap: 2
   },
   layerOptionTitle: {
+    fontFamily: tokens.font.semibold,
     fontSize: 15,
-    fontWeight: "700",
-    color: tokens.color.textStrong
+    color: tokens.color.ink
   },
   layerOptionTitleActive: {
-    color: tokens.color.primary
+    color: tokens.color.green
   },
   layerOptionDesc: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
     color: tokens.color.muted
   },
@@ -371,7 +348,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: tokens.color.white,
+    backgroundColor: tokens.color.bg,
     paddingHorizontal: 10,
     paddingVertical: 14,
     justifyContent: "center",
@@ -382,8 +359,8 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: tokens.color.white,
-    borderRadius: 16,
+    backgroundColor: tokens.color.bg,
+    borderRadius: tokens.radius.xl,
     padding: 12,
     gap: 10
   },
@@ -395,9 +372,9 @@ export const styles = StyleSheet.create({
   },
   fullscreenTitle: {
     flex: 1,
-    fontSize: 16,
-    fontWeight: "800",
-    color: tokens.color.textStrong
+    fontFamily: tokens.font.bold,
+    fontSize: 17,
+    color: tokens.color.ink
   },
   fullscreenHeaderActions: {
     flexDirection: "row",
@@ -407,10 +384,11 @@ export const styles = StyleSheet.create({
   collapseBtn: {
     minWidth: 44,
     minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: tokens.color.surfaceMuted,
+    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.card,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    ...tokens.shadow.card
   },
   fullscreenCanvasFrame: {
     flex: 1,

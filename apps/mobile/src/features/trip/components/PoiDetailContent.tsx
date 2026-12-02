@@ -1,24 +1,10 @@
-import {
-  BookOpenText,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  History,
-  Landmark,
-  Lightbulb,
-  MapPin,
-  Route,
-  Sparkles,
-  Ticket,
-  Timer,
-  UtensilsCrossed,
-  type LucideIcon
-} from "lucide-react-native";
-import { useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronUp, Clock, Play, Ticket, Timer, type LucideIcon } from "lucide-react-native";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
-import { IconBadge } from "../../../components/IconBadge";
+import { Badge } from "../../../components/Badge";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import { VerifiedImage } from "../../../components/VerifiedImage";
@@ -30,56 +16,77 @@ import { styles } from "./PoiDetailContent.styles";
 type Props = {
   entry: GuideEntryDetail;
   language: GuideLanguage;
-  /** Catalog POI (`GET /destinations/{id}/pois`): preferred facts and fallback image when the guide has no photos. */
+  /** Catalog POI (`GET /destinations/{id}/pois`): preferred source for facts and fallback image. */
   catalogPoi?: DestinationPoiSummary | null;
   /** Category when the entry carries no POI (e.g. labeled demo content). */
   category?: string | null;
   /** False hides corpus sections (catalog-only view); the screen explains why. */
   showCorpus?: boolean;
+  /** Overlay controls on the full-bleed photo (back button left, `heroRight` right). */
+  onBack?: () => void;
+  heroRight?: ReactNode;
+  /** Top inset so the overlay controls clear the status bar. */
+  topInset?: number;
+  /** Floating lime play button on the sheet edge. */
+  onPlay?: () => void;
+  /** Rows rendered under the fact badges (narration / Q&A actions). */
+  children?: ReactNode;
+  /** Content after the corpus (sources). */
+  footer?: ReactNode;
 };
 
-const UNVERIFIED = "Chưa xác minh";
+const UNVERIFIED = "chưa xác minh";
 const COLLAPSE_AT = 420;
 
-export function PoiDetailContent({ entry, language, catalogPoi = null, category = null, showCorpus = true }: Props) {
+/** 25-chi-tiet-dia-diem: full-bleed photo, ivory sheet with a floating lime play button. */
+export function PoiDetailContent({ entry, language, catalogPoi = null, category = null, showCorpus = true, onBack, heroRight, topInset = 0, onPlay, children, footer }: Props) {
   const poi = catalogPoi ?? entry.poi ?? null;
-  // Guide photos reflect the current POI dataset; the catalog may still carry an older DB image.
   const guideImages = uniqueImages([entry.poi?.primary_image, ...(entry.images ?? [])]);
+  const images = guideImages.length ? guideImages : uniqueImages([catalogPoi?.primary_image]);
   const name = poi ? (language === "en" ? poi.name_en : poi.name_vi) : entry.title;
   const categoryMeta = poiCategoryMeta(poi?.category ?? category);
-  const CategoryIcon = categoryMeta.Icon;
-  const hero = guideImages[0] ?? catalogPoi?.primary_image ?? null;
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  // A broken first photo (e.g. a blocked or stale URL) falls through to the next verified one.
+  const hero = images.find((image) => !failedUrls.includes(image.image_url ?? "")) ?? null;
+  const description = language === "vi" && hero?.caption_vi && hero.caption_vi !== name ? hero.caption_vi : null;
+  const hasSources = entry.sources.length > 0;
   return (
-    <View style={styles.container} testID="poi-detail-content">
-      <VerifiedImage aspectRatio={16 / 9} category={poi?.category ?? category} fallbackLabel={name} image={hero} showAttribution testID="poi-hero-image" />
-      <View style={styles.hero}>
-        <View style={styles.chipRow}>
-          <View style={styles.chip}><CategoryIcon color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.chipText}>{entry.kind === "topic" ? "Chủ đề địa phương" : categoryMeta.label}</Text></View>
-          <View style={styles.chip}><MapPin color={tokens.color.primary} size={14} /><Text numberOfLines={1} style={styles.chipText}>{destinationLabel(entry.destination_id)}</Text></View>
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>{name}</Text>
-        {hero?.caption_vi && language === "vi" && hero.caption_vi !== name ? <Text style={styles.caption}>{hero.caption_vi}</Text> : null}
+    <View testID="poi-detail-content">
+      <View style={[styles.hero, { height: 330 + topInset }]}>
+        <VerifiedImage category={poi?.category ?? category} fallbackLabel={name} fill image={hero} onLoadError={(url) => setFailedUrls((current) => current.includes(url) ? current : [...current, url])} testID="poi-hero-image" />
+        {onBack || heroRight ? <View style={[styles.heroBar, { top: topInset + 12 }]}>
+          {onBack ? <Pressable accessibilityLabel="Quay lại cẩm nang" accessibilityRole="button" hitSlop={6} onPress={onBack} style={styles.iconButton}><ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable> : <View />}
+          {heroRight}
+        </View> : null}
       </View>
-      {poi ? <View style={styles.facts} testID="poi-facts">
-        <FactRow Icon={Clock} label="Giờ mở cửa" testID="poi-fact-hours" value={openingHoursLabel(poi)} />
-        <FactRow Icon={Ticket} label={poi.category === "restaurant" ? "Chi phí tham khảo" : "Giá vé"} testID="poi-fact-price" value={priceLabel(poi)} />
-        <FactRow Icon={Timer} label="Thời gian tham quan" testID="poi-fact-duration" value={durationLabel(poi)} />
-      </View> : null}
+      <View style={styles.sheet}>
+        {onPlay ? <Pressable accessibilityLabel="Phát thuyết minh" accessibilityRole="button" onPress={onPlay} style={styles.play} testID="guide-play-button"><Play color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable> : null}
+        <MonoLabel>{`${destinationLabel(entry.destination_id)} · ${entry.kind === "topic" ? "Chủ đề địa phương" : categoryMeta.label}`}</MonoLabel>
+        <Text accessibilityRole="header" style={styles.title}>{name}</Text>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
+        <View style={styles.badges}>
+          {poi ? <>
+            <FactBadge Icon={Clock} label="Giờ mở cửa" testID="poi-fact-hours" value={openingHoursLabel(poi)} />
+            <FactBadge Icon={Ticket} label={poi.category === "restaurant" ? "Chi phí" : "Giá vé"} testID="poi-fact-price" value={priceLabel(poi)} />
+            <FactBadge Icon={Timer} label="Tham quan" testID="poi-fact-duration" value={durationLabel(poi)} />
+          </> : null}
+          {hasSources ? <Badge label="Có nguồn" tone="green" /> : null}
+        </View>
+        {hero?.attribution || hero?.license ? <Text numberOfLines={1} style={styles.credit}>Ảnh: © {hero.attribution ?? hero.license}</Text> : null}
+        {children}
+      </View>
       {showCorpus ? entry.sections.map((section, index) => <CorpusSection content={section.content} heading={section.heading} key={`${section.heading}-${index}`} />) : null}
-      {showCorpus && !entry.sections.length ? <StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /> : null}
+      {showCorpus && !entry.sections.length ? <View style={styles.notice}><StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /></View> : null}
+      {footer}
     </View>
   );
 }
 
-function FactRow({ Icon, label, value, testID }: { Icon: LucideIcon; label: string; value: string | null; testID: string }) {
-  const known = value !== null;
+function FactBadge({ Icon, label, value, testID }: { Icon: LucideIcon; label: string; value: string | null; testID: string }) {
   return (
-    <View style={styles.factRow} testID={testID}>
-      <IconBadge Icon={Icon} size="sm" tone={known ? "primary" : "neutral"} />
-      <View style={styles.factCopy}>
-        <Text style={styles.factLabel}>{label}</Text>
-        <Text style={[styles.factValue, !known && styles.factUnverified]}>{value ?? UNVERIFIED}</Text>
-      </View>
+    <View style={[styles.factBadge, value === null && styles.factBadgeMuted]} testID={testID}>
+      <Icon color={tokens.color.ink} size={16} strokeWidth={1.9} />
+      <Text style={styles.factText}>{label}: <Text>{value ?? UNVERIFIED}</Text></Text>
     </View>
   );
 }
@@ -89,8 +96,8 @@ function CorpusSection({ heading, content }: { heading: string; content: string 
   const [expanded, setExpanded] = useState(false);
   const Toggle = expanded ? ChevronUp : ChevronDown;
   return (
-    <View style={styles.section}>
-      <SectionHeader Icon={sectionIcon(heading)} title={heading} />
+    <View>
+      <SectionHeader spaced title={heading} />
       <Text numberOfLines={long && !expanded ? 6 : undefined} style={styles.body}>{content}</Text>
       {long ? <Pressable accessibilityRole="button" accessibilityState={{ expanded }} hitSlop={12} onPress={() => setExpanded((value) => !value)} style={styles.more}>
         <Text style={styles.moreText}>{expanded ? "Thu gọn" : "Xem thêm"}</Text>
@@ -98,21 +105,6 @@ function CorpusSection({ heading, content }: { heading: string; content: string 
       </Pressable> : null}
     </View>
   );
-}
-
-const sectionIconRules: Array<{ pattern: RegExp; Icon: LucideIcon }> = [
-  { pattern: /lich su|history|nguon goc|origin/, Icon: History },
-  { pattern: /kien truc|architecture|cong trinh/, Icon: Landmark },
-  { pattern: /am thuc|mon an|food|dish|thuc don|menu/, Icon: UtensilsCrossed },
-  { pattern: /luu y|meo|tips?|kinh nghiem|note|advice/, Icon: Lightbulb },
-  { pattern: /di chuyen|duong di|getting|how to get|vi tri|location/, Icon: Route },
-  { pattern: /gio|thoi gian|hours|time/, Icon: Clock },
-  { pattern: /noi bat|trai nghiem|highlight|experience|hoat dong/, Icon: Sparkles }
-];
-
-function sectionIcon(heading: string): LucideIcon {
-  const key = heading.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-  return sectionIconRules.find((rule) => rule.pattern.test(key))?.Icon ?? BookOpenText;
 }
 
 const dayLabels: Record<string, string> = { Mo: "T2", Tu: "T3", We: "T4", Th: "T5", Fr: "T6", Sa: "T7", Su: "CN" };

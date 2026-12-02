@@ -1,48 +1,40 @@
-import { BookOpenText, FlaskConical, Send } from "lucide-react-native";
+import type { ReactNode } from "react";
+import { FlaskConical, RefreshCw, Send } from "lucide-react-native";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import type { Message } from "../../../api/client/tourGuideApi";
+import { Badge } from "../../../components/Badge";
 import { IconBadge } from "../../../components/IconBadge";
+import { MonoLabel } from "../../../components/MonoLabel";
 import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { isDemoMessage } from "../conversation.demo";
-import { citationLabel, formatTime, type ProgressStep, type Suggestion } from "../conversationCopy";
+import { citationLabel, type ProgressStep, type Suggestion } from "../conversationCopy";
 import { styles } from "./ChatParts.styles";
 
-/** One chat message: assistant on the left with an avatar, user on the right. */
+/** One chat bubble (`.bub.me` ink on the right, `.bub.ai` white on the left) with source badges. */
 export function ChatBubble({ message }: { message: Message }) {
   const user = message.role === "user";
-  const time = formatTime(message.created_at);
   const citations = (message.citations_json ?? []).map(citationLabel);
   return (
-    <View style={[styles.messageRow, user ? styles.messageRowUser : null]}>
-      {!user ? <IconBadge Icon={featureIcons.assistant} size="sm" /> : null}
-      <View style={[styles.bubble, user ? styles.userBubble : styles.assistantBubble]}>
-        {!user && isDemoMessage(message) ? (
-          <View style={styles.demoTag}><FlaskConical color={tokens.color.accentStrong} size={12} /><Text style={styles.demoTagText}>Minh hoạ</Text></View>
-        ) : null}
-        <Text style={user ? styles.userText : styles.assistantText}>{message.content}</Text>
-        {citations.map((label, index) => (
-          <View key={`${label}-${index}`} style={styles.citation}>
-            <BookOpenText color={tokens.color.primary} size={13} />
-            <Text numberOfLines={2} style={styles.citationText}>{label}</Text>
-          </View>
-        ))}
-        {time ? <Text style={user ? styles.timeUser : styles.time}>{time}</Text> : null}
-      </View>
+    <View style={[styles.bubble, user ? styles.userBubble : styles.assistantBubble]}>
+      {!user && isDemoMessage(message) ? (
+        <View style={styles.demoTag}><FlaskConical color={tokens.color.greenDark} size={12} /><Text style={styles.demoTagText}>Minh hoạ</Text></View>
+      ) : null}
+      <Text style={user ? styles.userText : styles.assistantText}>{message.content}</Text>
+      {citations.length ? <View style={styles.citations}>
+        {citations.map((label, index) => <Badge key={`${label}-${index}`} label={`[${index + 1}] ${label}`} style={styles.citationBadge} tone="green" />)}
+      </View> : null}
     </View>
   );
 }
 
 /** Pending assistant reply shown while a message is being answered. */
-export function TypingBubble() {
+export function TypingBubble({ label = "Đang soạn câu trả lời…" }: { label?: string }) {
   return (
-    <View accessibilityLabel="Trợ lý đang soạn câu trả lời" style={styles.messageRow}>
-      <IconBadge Icon={featureIcons.assistant} size="sm" />
-      <View style={[styles.bubble, styles.assistantBubble, styles.typing]}>
-        <ActivityIndicator color={tokens.color.primary} size="small" />
-        <Text style={styles.typingText}>Đang soạn câu trả lời…</Text>
-      </View>
+    <View accessibilityLabel="Trợ lý đang soạn câu trả lời" style={[styles.bubble, styles.assistantBubble, styles.typing]}>
+      <RefreshCw color={tokens.color.ink} size={22} strokeWidth={1.9} />
+      <MonoLabel>{label}</MonoLabel>
     </View>
   );
 }
@@ -52,7 +44,7 @@ export function SuggestionChips({ suggestions, onSelect, disabled }: { suggestio
     <ScrollView contentContainerStyle={styles.chips} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
       {suggestions.map(({ label, question, Icon }) => (
         <Pressable accessibilityRole="button" disabled={disabled} key={label} onPress={() => onSelect(question)} style={styles.chip}>
-          <Icon color={tokens.color.primary} size={16} />
+          <Icon color={tokens.color.ink} size={16} strokeWidth={1.9} />
           <Text style={styles.chipText}>{label}</Text>
         </Pressable>
       ))}
@@ -75,12 +67,7 @@ export function ProgressSteps({ steps }: { steps: ProgressStep[] }) {
   if (!steps.length) return null;
   return (
     <View accessibilityLabel={`Các bước đã thực hiện: ${steps.map((step) => step.label).join(", ")}`} style={styles.steps}>
-      {steps.map(({ label, Icon }) => (
-        <View key={label} style={styles.step}>
-          <Icon color={tokens.color.success} size={13} />
-          <Text style={styles.stepText}>{label}</Text>
-        </View>
-      ))}
+      {steps.map(({ label }) => <Badge key={label} label={`✓ ${label}`} tone="green" />)}
     </View>
   );
 }
@@ -95,22 +82,26 @@ type ChatComposerProps = {
   error?: string | null;
   hint?: string;
   sendTestID?: string;
+  /** Left slot inside the pill (the lime voice button). */
+  leading?: ReactNode;
 };
 
 /** Composer pinned under the message list: multiline input and a send button. */
-export function ChatComposer({ value, onChangeText, onSend, sending, inputLabel, placeholder, error, hint, sendTestID }: ChatComposerProps) {
+export function ChatComposer({ value, onChangeText, onSend, sending, inputLabel, placeholder, error, hint, sendTestID, leading }: ChatComposerProps) {
   const canSend = value.trim().length > 0 && !sending;
   return (
-    <View style={styles.composer}>
+    <View style={styles.composerWrap}>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      <View style={styles.composerRow}>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      <View style={styles.composer}>
+        {leading}
         <TextInput
           accessibilityLabel={inputLabel}
           editable={!sending}
           multiline
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={tokens.color.muted}
+          placeholderTextColor={tokens.color.faint}
           style={styles.input}
           value={value}
         />
@@ -124,11 +115,9 @@ export function ChatComposer({ value, onChangeText, onSend, sending, inputLabel,
           style={[styles.send, !canSend && styles.sendDisabled]}
           testID={sendTestID}
         >
-          {sending ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Send color={tokens.color.white} size={18} />}
-          <Text style={styles.sendText}>Gửi</Text>
+          {sending ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Send color={tokens.color.white} size={22} strokeWidth={1.9} />}
         </Pressable>
       </View>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
