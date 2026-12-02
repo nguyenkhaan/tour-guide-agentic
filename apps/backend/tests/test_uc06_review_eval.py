@@ -1,16 +1,23 @@
 import json
 import sys
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from eval_harness.adapters import uc06_review_comparison as comparison  # noqa: E402
 from eval_harness.adapters.uc06_review import Uc06ReviewAdapter  # noqa: E402
 from eval_harness.adapters.uc06_review_comparison import Uc06ReviewComparisonAdapter  # noqa: E402
 from eval_harness.contract import CaseExecution, CaseResult, SuiteSpec  # noqa: E402
-
-from src.agentic.workflows.review.contract import ReviewRequest  # noqa: E402
+from src.agentic.workflows.review.contract import ReviewerError, ReviewRequest, ReviewWorkflowResult  # noqa: E402
+from src.shared.itinerary_dto import DayPlanDTO, Violation  # noqa: E402
+from tests.test_itinerary_api import _result  # noqa: E402
+from tests.test_itinerary_validator import _make_slot  # noqa: E402
 
 FIXTURE = ROOT / "evals" / "fixtures" / "uc06-review.json"
 GOLD = ROOT / "evals" / "gold" / "uc06-review.json"
@@ -31,6 +38,24 @@ def make_adapter() -> Uc06ReviewAdapter:
             gold=GOLD,
             min_cases=10,
             thresholds={"reviewer_recall": {"min": 0.75}},
+        ),
+        "live",
+    )
+
+
+def make_comparison_adapter() -> Uc06ReviewComparisonAdapter:
+    return Uc06ReviewComparisonAdapter(
+        SuiteSpec(
+            "uc06-review-comparison",
+            "UC-06",
+            "comparison",
+            "ready",
+            "uc06_review_comparison",
+            ("live",),
+            COMPARISON_FIXTURE,
+            COMPARISON_GOLD,
+            6,
+            {},
         ),
         "live",
     )
@@ -392,21 +417,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         self.assertIn("gold_findings_missed", failures)
 
     def test_comparison_suite_is_paired_report_only_and_keeps_empty_denominators(self) -> None:
-        adapter = Uc06ReviewComparisonAdapter(
-            SuiteSpec(
-                "uc06-review-comparison",
-                "UC-06",
-                "comparison",
-                "ready",
-                "uc06_review_comparison",
-                ("live",),
-                COMPARISON_FIXTURE,
-                COMPARISON_GOLD,
-                6,
-                {},
-            ),
-            "live",
-        )
+        adapter = make_comparison_adapter()
         cases = adapter.load_cases()
         self.assertEqual(len(cases), 6)
         self.assertEqual({case["destination_id"] for case in cases}, {"da-lat", "nha-trang"})
@@ -415,8 +426,19 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         execution = CaseExecution(
             actual={
                 "complete_pair": True,
-                "without_review": {"validator_pass": True, "remaining_violations": 0},
-                "with_review": {"validator_pass": False, "remaining_violations": 1},
+                "without_review": {
+                    "validator_pass": True,
+                    "validation_status": "valid",
+                    "remaining_violations": 0,
+                },
+                "with_review": {
+                    "validator_pass": False,
+                    "validation_status": "invalid",
+                    "remaining_violations": 1,
+                    "review_rounds": 0,
+                    "missing_reviewers": [],
+                    "review_errors": {},
+                },
                 "latency_without_ms": 10.0,
                 "latency_with_ms": 20.0,
                 "tokens_without": 100,
@@ -427,6 +449,8 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         failures, scores = adapter.score_case(case, execution, {})
         self.assertEqual(failures, [])
         self.assertTrue(scores["complete_pair"])
+        self.assertEqual(scores["review_rounds"], 0)
+        self.assertEqual(scores["validation_status_with_review"], "invalid")
         failures, scores = adapter.score_case(
             case, CaseExecution({"complete_pair": False}, 1.0), {}
         )
@@ -453,6 +477,143 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         self.assertIsNone(
             summary["destination_metrics"]["nha-trang"]["validator_pass_rate_without_review"]
         )
+
+    def test_comparison_uses_fixture_weather_and_latest_uc02_validation(self) -> None:
+        adapter = make_comparison_adapter()
+        case = next(case for case in adapter.load_cases() if "da-lat-heavy-rain" in case["case_id"])
+        initial = _result(uuid4())
+        rainy_day = date.fromisoformat(case["input"]["start_date"]) + timedelta(days=1)
+        day = DayPlanDTO(
+            day_number=2, date=rainy_day, slots=(_make_slot("d2-s1", is_outdoor=True),)
+        )
+        clean = initial.model_copy(
+            update={
+                "itinerary": initial.itinerary.model_copy(update={"days": (day,)}),
+                "validation": initial.validation.model_copy(
+                    update={"is_valid": True, "status": "valid"}
+                ),
+            }
+        )
+        invalid = initial.model_copy(
+            update={
+                "validation": initial.validation.model_copy(
+                    update={
+                        "status": "invalid",
+                        "violations": (
+                            Violation(
+                                rule="weather_hazard_thunderstorm",
+                                severity="error",
+                                slot_ref="d2-s1",
+                                message="Synthetic weather failure",
+                            ),
+                            Violation(
+                                rule="day_without_stops",
+                                severity="error",
+                                message="Synthetic missing day",
+                            ),
+                        ),
+                    }
+                )
+            }
+        )
+        revised = invalid.model_copy(
+            update={
+                "validation": invalid.validation.model_copy(
+                    update={"violations": invalid.validation.violations[:1]}
+                )
+            }
+        )
+        planner = SimpleNamespace(plan=AsyncMock(side_effect=[invalid, clean, revised]))
+
+        def coordinator(revision, *_args, **_kwargs):
+            async def coordinate(draft):
+                final_draft = await revision.revise_for_review_findings(
+                    draft, (), next_review_round=2
+                )
+                return SimpleNamespace(
+                    draft=final_draft,
+                    validation=clean.validation,
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=True,
+                    unresolved_high_findings=False,
+                )
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with (
+            patch.object(comparison, "create_agent_runtime"),
+            patch.object(comparison, "build_planner_agent", return_value=planner),
+            patch.object(comparison, "PlanningReviewAgent", side_effect=coordinator),
+            patch.object(comparison, "_Weather", wraps=comparison._Weather) as weather,
+        ):
+            execution = adapter.run_case(case)
+
+        self.assertEqual(weather.call_args.args[0], "heavy_rain")
+        self.assertEqual(planner.plan.await_count, 3)
+        failures, scores = adapter.score_case(case, execution, {})
+        self.assertEqual(failures, [])
+        self.assertFalse(scores["pass_without_review"])
+        self.assertFalse(scores["pass_with_review"])
+        self.assertEqual(scores["violations_without_review"], 2)
+        self.assertEqual(scores["violations_with_review"], 1)
+
+    def test_comparison_excludes_missing_reviewers_from_complete_pairs(self) -> None:
+        adapter = make_comparison_adapter()
+        case = adapter.load_cases()[0]
+        initial = _result(uuid4())
+        valid = initial.model_copy(
+            update={
+                "validation": initial.validation.model_copy(
+                    update={"is_valid": True, "status": "valid"}
+                )
+            }
+        )
+        partial = ReviewWorkflowResult.model_validate(
+            {
+                "review_round": 1,
+                "reports": [report("local_expert", []), report("budget_checker", [])],
+                "missing_reviewers": ["safety_reviewer"],
+                "errors": {
+                    "safety_reviewer": ReviewerError(
+                        code="timeout", source="review", retryable=True
+                    )
+                },
+            }
+        )
+        coordinator = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    draft=SimpleNamespace(itinerary=valid.itinerary),
+                    review_results=(partial,),
+                    review_rounds_completed=1,
+                    requires_user_attention=True,
+                    unresolved_high_findings=False,
+                )
+            )
+        )
+        with (
+            patch.object(comparison, "create_agent_runtime"),
+            patch.object(
+                comparison,
+                "build_planner_agent",
+                return_value=SimpleNamespace(plan=AsyncMock(return_value=valid)),
+            ),
+            patch.object(comparison, "PlanningReviewAgent", return_value=coordinator),
+        ):
+            execution = adapter.run_case(case)
+
+        failures, scores = adapter.score_case(case, execution, {})
+        self.assertEqual(failures, ["comparison_pair_incomplete"])
+        self.assertFalse(scores["complete_pair"])
+        self.assertEqual(scores["missing_reviewers"], ["safety_reviewer"])
+        self.assertEqual(scores["review_errors"], {"safety_reviewer": "timeout"})
+        result = CaseResult(
+            case["case_id"], case["destination_id"], "fail", failures, 1.0, scores=scores
+        )
+        summary = adapter.summarize([result])
+        self.assertEqual(summary["incomplete_pair_count"], 1)
+        self.assertIsNone(summary["validator_pass_rate_with_review"])
 
 
 if __name__ == "__main__":
