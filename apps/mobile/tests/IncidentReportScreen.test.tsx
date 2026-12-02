@@ -15,6 +15,23 @@ const trip = { trip_id: "trip-1", version: 4, destination_id: "da-lat", itinerar
 const pending = { trip_id: "trip-1", state_version: 6, status: "awaiting_user", decision_id: "decision-1", incident_type: "heavy_rain", affected_slot_ids: ["s2"], options: [{ option_id: "option-1", itinerary, validation: { is_valid: true }, cost_delta_vnd: null, requires_booking_change: false }] } as unknown as IncidentDecision;
 const empty: IncidentDecision = { trip_id: "trip-1", state_version: 4, status: "no_pending" };
 
+it("compares removed and added activities with the saved itinerary", async () => {
+  const revised = { ...itinerary, days: [{ day_number: 1, slots: [slot, { ...slot, slot_id: "s3", poi_name: "Bảo tàng", start_time: "10:00" }] }] };
+  const decision = { ...pending, options: [{ ...pending.options![0], itinerary: revised }] };
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(decision) });
+  expect(await screen.findByText(/Bỏ: Thác Datanla/)).toBeTruthy();
+  expect(screen.getByText(/Thêm: Bảo tàng/)).toBeTruthy();
+  expect(screen.getByText("Đặt chỗ đã xác nhận được bảo vệ.")).toBeTruthy();
+});
+
+it("shows the original and new day when an activity moves", async () => {
+  const revised = { ...itinerary, days: [{ day_number: 1, slots: [slot] }, { day_number: 2, slots: [itinerary.days[0].slots[1]] }] };
+  const decision = { ...pending, options: [{ ...pending.options![0], itinerary: revised }] };
+  show({ getTrip: jest.fn().mockResolvedValue(trip), resumeIncident: jest.fn().mockResolvedValue(decision) });
+  expect(await screen.findByText(/Bỏ: Thác Datanla · Ngày 1/)).toBeTruthy();
+  expect(screen.getByText(/Thêm: Thác Datanla · Ngày 2/)).toBeTruthy();
+});
+
 it("shows stops only after selecting a day and aborts a pending report", async () => {
   const reportIncident = jest.fn((_trip: string, _body: unknown, signal?: AbortSignal) => new Promise<IncidentDecision>((_resolve, reject) => {
     signal?.addEventListener("abort", () => reject(new Error("cancelled")));

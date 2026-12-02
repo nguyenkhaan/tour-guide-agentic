@@ -262,12 +262,12 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
       </View> : null}
       {options.length === 1 ? <StatusRow label="Hiện chỉ tìm được 1 phương án phù hợp." variant="info" /> : null}
       {options.length > 1 ? <StatusRow label={`Có ${options.length} phương án phù hợp để so sánh.`} variant="info" /> : null}
-      {options.map((item, index) => <OptionCard active={optionId === item.option_id} index={index} key={item.option_id} onPress={() => setOptionId(item.option_id)} option={item} />)}
+      {options.map((item, index) => <OptionCard original={trip.itinerary!} active={optionId === item.option_id} index={index} key={item.option_id} onPress={() => setOptionId(item.option_id)} option={item} />)}
       {options.length ? <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowRight} label="Tiếp tục" onPress={() => setStep(4)} testID="incident-next-confirm" /> : null}
       <AppButton label="Tiếp tục sau" onPress={onBack} variant="outline" />
     </> : null}
     {step === 4 && option ? <>
-      <OptionCard active index={options.indexOf(option)} option={option} />
+      <OptionCard original={trip.itinerary!} active index={options.indexOf(option)} option={option} />
       <StatusRow label="Lịch trình chỉ thay đổi khi bạn xác nhận." variant="info" />
       <AppButton disabled={busy || !!error || !decision?.decision_id || !api.chooseIncident} icon={Check} label="Xác nhận phương án" onPress={() => void choose()} testID="incident-confirm" />
       <AppButton label="Bước trước" disabled={busy} onPress={() => setStep(3)} variant="outline" />
@@ -281,10 +281,18 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   </View>;
 }
 
-function OptionCard({ option, index, active, onPress }: { option: IncidentOption; index: number; active: boolean; onPress?: () => void }) {
+function OptionCard({ option, original, index, active, onPress }: { option: IncidentOption; original: IncidentOption["itinerary"]; index: number; active: boolean; onPress?: () => void }) {
   const cost = option.cost_delta_vnd === null ? "Chưa xác minh" : option.cost_delta_vnd.toLocaleString("vi-VN") + " ₫";
+  const flatten = (itinerary: IncidentOption["itinerary"]) => itinerary.days.flatMap((day) => day.slots.map((slot) => ({ day: day.day_number, slot })));
+  const before = flatten(original);
+  const after = flatten(option.itinerary);
+  const same = (a: typeof before[number], b: typeof before[number]) => a.day === b.day && (a.slot.poi_id ?? a.slot.poi_name) === (b.slot.poi_id ?? b.slot.poi_name) && a.slot.start_time === b.slot.start_time && a.slot.end_time === b.slot.end_time;
+  const removed = before.filter((item) => !after.some((other) => same(item, other)));
+  const added = after.filter((item) => !before.some((other) => same(item, other)));
   return <Pressable accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !onPress }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={"incident-option-" + option.option_id}>
     <View style={styles.cardHead}><Text style={styles.cardTitle}>Phương án {index + 1}</Text>{active ? <Check color={tokens.color.primary} size={18} /> : null}</View>
+    {removed.map(({ day, slot }) => <Text key={`removed-${day}-${slot.slot_id}`} style={styles.typeCaption}>Bỏ: {slot.poi_name ?? "Hoạt động"} · Ngày {day} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>)}
+    {added.map(({ day, slot }) => <Text key={`added-${day}-${slot.slot_id}`} style={styles.typeLabel}>Thêm: {slot.poi_name ?? "Hoạt động"} · Ngày {day} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>)}
     {Object.entries(option.weather_status ?? {}).filter(([, status]) => status !== "available").map(([date]) => <Text key={date} style={styles.warning}>Ngày {date}: thời tiết chưa được xác minh.</Text>)}
     {option.itinerary.days.map((day) => <View key={day.day_number}>
       <Text style={styles.typeLabel}>Ngày {day.day_number}</Text>
@@ -293,6 +301,7 @@ function OptionCard({ option, index, active, onPress }: { option: IncidentOption
       </View>)}
     </View>)}
     <Text style={styles.factValue}>Chênh lệch chi phí: {cost}</Text>
+    {!option.requires_booking_change ? <Text style={styles.typeCaption}>Đặt chỗ đã xác nhận được bảo vệ.</Text> : null}
     {option.requires_booking_change || !option.validation.is_valid ? <View style={styles.factRow}><TriangleAlert color={tokens.color.warningText} size={15} /><Text style={styles.warning}>{option.requires_booking_change ? "Cần phê duyệt đặt chỗ riêng" : "Phương án chưa đạt kiểm tra"}</Text></View> : null}
   </Pressable>;
 }
