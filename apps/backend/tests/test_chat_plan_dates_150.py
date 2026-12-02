@@ -282,6 +282,53 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _FIRST))
 
+    async def test_vietnamese_date_references_use_only_an_unambiguous_range(self) -> None:
+        first, second = self.destinations
+        resolved_second = second.model_copy(
+            update={"start_date": _SECOND[0], "end_date": _SECOND[1]}
+        )
+        for cue in ("cùng ngày", "cùng thời gian", "cùng khoảng thời gian", "cung ngay"):
+            for target, expected in ((second, _FIRST), (resolved_second, _SECOND)):
+                with self.subTest(cue=cue, expected=expected):
+                    intake = await extract_plans(
+                        self.runtime(first, target),
+                        self.registry,
+                        f"Đà Lạt từ 20/12/2026 đến 22/12/2026; Nha Trang {cue}",
+                        None,
+                    )
+                    self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, expected))
+
+        intake = await extract_plans(
+            self.runtime(first, first, second),
+            self.registry,
+            "1. Đà Lạt từ 20/12/2026 đến 22/12/2026\n"
+            "2. Đà Lạt từ 04/01/2027 đến 05/01/2027\n"
+            "3. Nha Trang cùng ngày",
+            None,
+        )
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND, _NO_DATES))
+
+    async def test_colons_and_conjunctions_preserve_date_cue_scope(self) -> None:
+        for text, expected in (
+            (
+                "Tạo hai kế hoạch: Đà Lạt: cùng từ 20/12/2026 đến 22/12/2026; Nha Trang",
+                (_FIRST, _NO_DATES),
+            ),
+            (
+                "Đà Lạt cho một người và Nha Trang cùng từ 20/12/2026 đến 22/12/2026",
+                (_NO_DATES, _FIRST),
+            ),
+            (
+                "Create two plans on the same dates: 20/12/2026 to 22/12/2026 for Đà Lạt and Nha Trang",
+                (_FIRST, _FIRST),
+            ),
+        ):
+            with self.subTest(text=text):
+                intake = await extract_plans(
+                    self.runtime(*self.destinations), self.registry, text, None
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), expected)
+
     async def test_shared_default_preserves_separately_resolved_relative_exception(self) -> None:
         weekend = (date(2026, 12, 5), date(2026, 12, 6))
         first, second = self.destinations

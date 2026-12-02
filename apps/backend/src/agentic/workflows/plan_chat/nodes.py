@@ -44,9 +44,15 @@ _UNAMBIGUOUS_DATE_RANGE = (
     rf"\s*{_CALENDAR_DATE.pattern}"
 )
 _SOFT_BREAK = re.compile(r"\b(?:và|va|and|còn|con|while)\b", re.IGNORECASE)
+_SHARED_DATE_REFERENCE = re.compile(
+    r"\b(?:same\s+dates|(?:cùng|cung)\s+(?:ngày|ngay|"
+    r"(?:(?:khoảng|khoang)\s+)?(?:thời|thoi)\s+gian))\b",
+    re.IGNORECASE,
+)
 _SHARED_RANGE = re.compile(
-    rf"\b(?:cùng|cung|same dates|both plans|all plans|"
-    rf"(?:cả|ca)\s+(?:[23]|hai|ba)\s+(?:kế hoạch|ke hoach|chuyến|chuyen)(?:\s+(?:đều|deu))?)\b"
+    rf"(?:(?P<group>\b(?:both plans|all plans|"
+    rf"(?:cả|ca)\s+(?:[23]|hai|ba)\s+(?:kế hoạch|ke hoach|chuyến|chuyen)(?:\s+(?:đều|deu))?)\b)"
+    rf"|{_SHARED_DATE_REFERENCE.pattern}|\b(?:cùng|cung)\b)"
     rf"[\s:=]*(?:(?:are|run|đi|use|on|for)\s+)?(?:(?:from|từ|tu)\s+)?"
     rf"(?P<range>{_DATE_RANGE})",
     re.IGNORECASE,
@@ -108,19 +114,26 @@ def _destination_offsets(
     return offsets
 
 
-def _ends_with_destination(
+def _is_destination_list(
     text: str, registry: DestinationRegistry, plans: tuple[PlanChatInput, ...]
 ) -> bool:
-    normalized = _plain(text)
-    for plan in plans:
+    offsets = _destination_offsets(text, registry, plans)
+    if not offsets:
+        return False
+    ordered = sorted(offsets)
+    ends = dict(zip(ordered, [*ordered[1:], len(text)], strict=True))
+    for plan, offset in zip(plans, offsets, strict=True):
         destination_id = destination_id_for_name(plan.requested_destination)
         if destination_id is None:
-            continue
+            return False
         destination = registry.get(destination_id)
         aliases = (destination.name_vi, destination.name_en, destination_id)
-        if any(normalized.endswith(_plain(alias)) for alias in aliases):
-            return True
-    return False
+        entry = _plain(text[offset : ends[offset]])
+        if offset != ordered[-1]:
+            entry = re.sub(r" (?:and|va)$", "", entry)
+        if entry not in {_plain(alias) for alias in aliases}:
+            return False
+    return True
 
 
 def _mentions_destination(
@@ -309,17 +322,22 @@ def _plan_date_sources(
     if len(plans) <= 1:
         return [text] * len(plans), ()
     shared = list(_SHARED_RANGE.finditer(text))
-    if len(shared) == 1 and _plain(shared[0][0]).startswith("cung "):
-        offsets = _destination_offsets(text, registry, plans)
-        cue = shared[0].start()
-        before_cue = all(offset < cue for offset in offsets) if offsets else False
-        prefix = text[:cue]
+    if len(shared) == 1 and not shared[0]["group"]:
+        prefix = text[: shared[0].start()]
+        subject = prefix.rstrip(" :\t").rsplit(":", 1)[-1]
+        subject = re.sub(r"\s+(?:on|for|with|use)(?:\s+the)?\s*$", "", subject, flags=re.IGNORECASE)
+        normalized_subject = _plain(subject)
         scoped = (
             not _PLAN_MARKER.search(prefix)
             and not _HARD_BREAK.search(prefix)
             and (
-                not _mentions_destination(prefix, registry, plans)
-                or (before_cue and _ends_with_destination(prefix, registry, plans))
+                not normalized_subject
+                or re.fullmatch(
+                    r"(?:(?:tao|lap) )?(?:[23]|hai|ba) (?:ke hoach|chuyen(?: di)?)|"
+                    r"(?:(?:create|make) )?(?:[23]|two|three|both|all) plans",
+                    normalized_subject,
+                )
+                or _is_destination_list(subject, registry, plans)
             )
         )
         if not scoped:
@@ -461,20 +479,31 @@ async def extract_plans(
     ) or (previous is not None and source in {"auto", "none", "tu dong", "khong can", "tu chon"})
     plans: list[PlanChatInput] = []
     clauses, shared_dates = _plan_date_sources(text, registry, extraction.plans, previous)
+    references = [bool(clause and _SHARED_DATE_REFERENCE.search(clause)) for clause in clauses]
+    referenced_dates: tuple[date, ...] = ()
+    if not shared_dates and len(clauses) > 1 and any(references):
+        ranges = {
+            explicit_range
+            for match in re.finditer(_UNAMBIGUOUS_DATE_RANGE, text, re.IGNORECASE)
+            if len(explicit_range := _explicit_dates(match[0])) == 2
+        }
+        if len(ranges) == 1:
+            referenced_dates = ranges.pop()
     overridden_dates: list[bool] = []
-    for plan, clause in zip(extraction.plans, clauses, strict=True):
+    for plan, clause, references_dates in zip(extraction.plans, clauses, references, strict=True):
         calendar = _explicit_dates(clause or "")
+        default_dates = shared_dates or (referenced_dates if references_dates else ())
+        resolved_dates = (plan.start_date, plan.end_date)
         if (
-            shared_dates
+            default_dates
             and not (clause and _CALENDAR_DATE.search(clause))
+            and None in resolved_dates
             and all(
                 actual is None or actual == default
-                for actual, default in zip(
-                    (plan.start_date, plan.end_date), shared_dates, strict=True
-                )
+                for actual, default in zip(resolved_dates, default_dates, strict=True)
             )
         ):
-            calendar = shared_dates
+            calendar = default_dates
         dates = {"start_date": calendar[0], "end_date": calendar[1]} if len(calendar) == 2 else {}
         overridden_dates.append(bool(dates))
         name = plan.requested_destination
