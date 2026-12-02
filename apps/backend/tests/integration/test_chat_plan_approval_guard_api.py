@@ -1,0 +1,327 @@
+import asyncio
+import unittest
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Literal
+from unittest.mock import AsyncMock, patch
+from uuid import UUID, uuid4
+
+import httpx
+from sqlalchemy import select, text
+
+from src.models.agent_sessions import AgentSessionModel
+from src.models.messages import MessageModel
+from src.models.trip_states import TripStateModel
+from src.modules.narration.narration_dto import (
+    NarrationResponse,
+    NarrationRunResponse,
+    PlanProposalDTO,
+)
+from src.modules.narration.narration_service import NarrationService
+from tests.narration_http_server import create_test_app
+from tests.test_chat_plan_approval_guard import VI_APPROVE, VI_CANCEL, pending_plan_state
+from tests.test_planner_graph import _agent, _draft, _valid_day
+
+SYNC_PATH = "/api/narration"
+RUNS_PATH = "/api/narration/runs"
+DESTINATION = "da-lat"
+
+
+class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        app = create_test_app(live=False)
+        await self.enterAsyncContext(app.router.lifespan_context(app))
+        self.client = await self.enterAsyncContext(
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+        )
+        integration = app.state.integration_state
+        self.factory = integration["factory"]
+        self.owner_id = integration["owner_ids"][0]
+        self.client.headers.update(await self.login("traveler@example.test"))
+        self.session_id = await self.create_session()
+
+        planner, _, _ = _agent([_draft(_valid_day())])
+        trip_planner = "src.modules.trip.trip_planning_service"
+        self.enterContext(
+            patch(f"{trip_planner}.create_agent_runtime", return_value=planner._runtime)
+        )
+        self.planner = self.enterContext(
+            patch(f"{trip_planner}.create_planner_agent", return_value=planner)
+        )
+        self.enterContext(
+            patch(
+                f"{trip_planner}.create_planning_review_agent",
+                return_value=SimpleNamespace(
+                    coordinate=AsyncMock(
+                        return_value=SimpleNamespace(
+                            review_results=(),
+                            review_rounds_completed=0,
+                            requires_user_attention=False,
+                            unresolved_high_findings=False,
+                        )
+                    )
+                ),
+            )
+        )
+
+    async def login(self, email: str) -> dict[str, str]:
+        response = await self.client.post(
+            "/api/auth/login", json={"email": email, "password": "synthetic-password-123"}
+        )
+        self.assertEqual(response.status_code, 200)
+        return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+    async def create_session(self, headers: dict[str, str] | None = None) -> UUID:
+        created = await self.client.post(
+            "/api/agent-sessions", json={"destination_id": DESTINATION}, headers=headers
+        )
+        self.assertEqual(created.status_code, 201)
+        return UUID(created.json()["agent_session_id"])
+
+    async def seed_proposal(self) -> tuple[UUID, PlanProposalDTO]:
+        state = pending_plan_state(datetime.now(UTC))
+        assert state.proposal is not None
+        message_id = uuid4()
+        async with self.factory() as db:
+            session = await db.get(AgentSessionModel, self.session_id)
+            assert session is not None
+            db.add(
+                MessageModel(
+                    message_id=message_id,
+                    agent_session_id=self.session_id,
+                    user_id=self.owner_id,
+                    role="assistant",
+                    content="Synthetic plan proposal",
+                    created_at=session.updated_at,
+                    metadata_json={
+                        "plan_chat_state": state.model_dump(mode="json"),
+                        "plan_proposal": state.proposal.model_dump(mode="json"),
+                    },
+                )
+            )
+            await db.commit()
+        return message_id, state.proposal
+
+    async def turn(self, path: str, question: str, **overrides: str) -> NarrationResponse:
+        response = await self.client.post(
+            path,
+            json={
+                "agent_session_id": str(self.session_id),
+                "destination_id": DESTINATION,
+                "intent": "auto",
+                "language": "en",
+                "question": question,
+                **overrides,
+            },
+        )
+        if path == SYNC_PATH:
+            self.assertEqual(response.status_code, 200, response.text)
+            return NarrationResponse.model_validate(response.json())
+        self.assertEqual(response.status_code, 202, response.text)
+        run_id = UUID(response.json()["run_id"])
+        async with asyncio.timeout(30):
+            while True:
+                poll = await self.client.get(
+                    f"{RUNS_PATH}/{run_id}", params={"destination_id": DESTINATION}
+                )
+                self.assertEqual(poll.status_code, 200, poll.text)
+                run = NarrationRunResponse.model_validate(poll.json())
+                if run.status != "running":
+                    self.assertEqual(run.status, "completed")
+                    assert run.result is not None
+                    return run.result
+                await asyncio.sleep(0.05)
+
+    async def ask_knowledge(self, path: str, **overrides: str) -> NarrationResponse:
+        result = await self.turn(
+            path,
+            "When was Ga \u0110\u00e0 L\u1ea1t completed?",
+            intent="knowledge",
+            poi_id="da-lat:poi:002",
+            **overrides,
+        )
+        self.assertEqual(result.status, "completed")
+        self.assertIsNotNone(result.answer)
+        self.assertIsNone(result.plan_proposal)
+        return result
+
+    async def owned_trips(self) -> list[TripStateModel]:
+        async with self.factory() as db:
+            return list(
+                await db.scalars(
+                    select(TripStateModel).where(
+                        TripStateModel.user_id == self.owner_id,
+                        TripStateModel.destination_id == DESTINATION,
+                    )
+                )
+            )
+
+    async def assert_proposal_status(self, message_id: UUID, expected: str) -> None:
+        async with self.factory() as db:
+            row = await db.get(MessageModel, message_id)
+            assert row is not None
+            self.assertEqual(row.metadata_json["plan_chat_state"]["proposal"]["status"], expected)
+            self.assertEqual(row.metadata_json["plan_proposal"]["status"], expected)
+
+    async def assert_draft(self, result: NarrationResponse, proposal: PlanProposalDTO) -> None:
+        assert result.plan_proposal is not None
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(result.plan_proposal.proposal_id, proposal.proposal_id)
+        self.assertEqual(result.plan_proposal.status, "approved")
+        self.assertEqual(len(result.created_plans), 1)
+        trips = await self.owned_trips()
+        self.assertEqual(
+            [(trip.trip_id, trip.status) for trip in trips],
+            [(result.created_plans[0].trip_id, "draft")],
+        )
+        self.assertEqual(trips[0].state_json["itinerary_confirmation"], "draft")
+        self.planner.assert_called_once()
+
+    async def assert_mixed_turn_guard(
+        self, path: str, action: Literal["approve_plan", "cancel_plan"]
+    ) -> None:
+        message_id, proposal = await self.seed_proposal()
+        knowledge = await self.ask_knowledge(path)
+        reminders = []
+        for question in ("ok", VI_APPROVE, VI_CANCEL, "ok"):
+            result = await self.turn(path, question)
+            self.assertEqual(result.status, "needs_clarification")
+            self.assertEqual(
+                result.answer,
+                "There is a pending plan proposal earlier in this conversation. "
+                "Please use the Approve or Cancel button on that proposal card.",
+            )
+            self.assertIsNone(result.plan_proposal)
+            self.assertEqual(result.created_plans, ())
+            reminders.append(result)
+        self.planner.assert_not_called()
+        self.assertEqual(await self.owned_trips(), [])
+        await self.assert_proposal_status(message_id, "awaiting_approval")
+
+        async with self.factory() as db:
+            messages = list(
+                await db.scalars(
+                    select(MessageModel)
+                    .where(
+                        MessageModel.agent_session_id == self.session_id,
+                        MessageModel.user_id == self.owner_id,
+                        MessageModel.role == "assistant",
+                    )
+                    .order_by(MessageModel.created_at)
+                )
+            )
+        self.assertEqual(len(messages), 2 + len(reminders))
+        self.assertEqual(messages[0].message_id, message_id)
+        self.assertEqual(messages[1].content, knowledge.answer)
+        for row, reminder in zip(messages[2:], reminders, strict=True):
+            self.assertEqual(row.content, reminder.answer)
+            self.assertEqual(row.metadata_json["status"], "needs_clarification")
+            self.assertNotIn("plan_proposal", row.metadata_json)
+            self.assertNotIn("plan_chat_state", row.metadata_json)
+
+        resolved = await self.turn(
+            path, "Use proposal card", action=action, proposal_id=str(proposal.proposal_id)
+        )
+        if action == "approve_plan":
+            await self.assert_draft(resolved, proposal)
+            await self.assert_proposal_status(message_id, "approved")
+        else:
+            assert resolved.plan_proposal is not None
+            self.assertEqual(resolved.plan_proposal.proposal_id, proposal.proposal_id)
+            self.assertEqual(resolved.plan_proposal.status, "cancelled")
+            self.assertEqual(resolved.created_plans, ())
+            self.assertEqual(await self.owned_trips(), [])
+            self.planner.assert_not_called()
+            await self.assert_proposal_status(message_id, "cancelled")
+
+    async def test_sync_mixed_turn_requires_explicit_approval(self) -> None:
+        await self.assert_mixed_turn_guard(SYNC_PATH, "approve_plan")
+
+    async def test_async_mixed_turn_requires_explicit_cancellation(self) -> None:
+        await self.assert_mixed_turn_guard(RUNS_PATH, "cancel_plan")
+
+    async def test_sync_adjacent_text_approval_ignores_other_sessions(self) -> None:
+        message_id, proposal = await self.seed_proposal()
+        another_session = await self.create_session()
+        await self.ask_knowledge(SYNC_PATH, agent_session_id=str(another_session))
+        other = await self.login("other@example.test")
+        forbidden = await self.client.post(
+            SYNC_PATH,
+            headers=other,
+            json={
+                "agent_session_id": str(self.session_id),
+                "destination_id": DESTINATION,
+                "intent": "auto",
+                "question": "ok",
+            },
+        )
+        self.assertEqual(forbidden.status_code, 404)
+        result = await self.turn(SYNC_PATH, "ok")
+        await self.assert_draft(result, proposal)
+        await self.assert_proposal_status(message_id, "approved")
+
+    async def test_async_adjacent_text_cancel(self) -> None:
+        message_id, proposal = await self.seed_proposal()
+        result = await self.turn(RUNS_PATH, VI_CANCEL, language="vi")
+        assert result.plan_proposal is not None
+        self.assertEqual(result.plan_proposal.proposal_id, proposal.proposal_id)
+        self.assertEqual(result.plan_proposal.status, "cancelled")
+        self.assertEqual(result.created_plans, ())
+        self.assertEqual(await self.owned_trips(), [])
+        await self.assert_proposal_status(message_id, "cancelled")
+
+    async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
+        message_id, proposal = await self.seed_proposal()
+        lock_read = asyncio.Event()
+        release = asyncio.Event()
+        backend_pids: asyncio.Queue[int] = asyncio.Queue()
+        original_session = NarrationService._session
+        original_plan_state = NarrationService._latest_plan_state
+
+        async def observe_session(service, *args, **kwargs):
+            if kwargs.get("for_update"):
+                await backend_pids.put(await service._db.scalar(text("SELECT pg_backend_pid()")))
+            return await original_session(service, *args, **kwargs)
+
+        async def hold_first_state_read(service, session_id, subject):
+            state = await original_plan_state(service, session_id, subject)
+            if not lock_read.is_set():
+                lock_read.set()
+                await release.wait()
+            return state
+
+        async def approve() -> NarrationResponse:
+            return await self.turn(
+                SYNC_PATH,
+                "Approve this plan",
+                action="approve_plan",
+                proposal_id=str(proposal.proposal_id),
+            )
+
+        with (
+            patch.object(NarrationService, "_session", observe_session),
+            patch.object(NarrationService, "_latest_plan_state", hold_first_state_read),
+        ):
+            async with asyncio.timeout(30), asyncio.TaskGroup() as requests:
+                winner = requests.create_task(approve())
+                await lock_read.wait()
+                winner_pid = await backend_pids.get()
+                loser = requests.create_task(approve())
+                try:
+                    loser_pid = await backend_pids.get()
+                    self.assertNotEqual(winner_pid, loser_pid)
+                    async with self.factory() as db:
+                        while winner_pid not in await db.scalar(
+                            text("SELECT pg_blocking_pids(:pid)"), {"pid": loser_pid}
+                        ):
+                            self.assertFalse(loser.done(), "Approval bypassed the session row lock")
+                            await asyncio.sleep(0.05)
+                    self.planner.assert_not_called()
+                finally:
+                    release.set()
+
+        await self.assert_draft(winner.result(), proposal)
+        self.assertEqual(loser.result().answer, "This proposal is no longer active.")
+        self.assertIsNone(loser.result().plan_proposal)
+        self.assertEqual(loser.result().created_plans, ())
+        await self.assert_proposal_status(message_id, "approved")

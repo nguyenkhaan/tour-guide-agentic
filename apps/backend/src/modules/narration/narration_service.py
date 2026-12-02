@@ -483,6 +483,21 @@ class NarrationService:
             raise
         return result
 
+    async def _latest_assistant_message(
+        self, session_id: UUID, subject: str
+    ) -> MessageModel | None:
+        return await self._db.scalar(
+            select(MessageModel)
+            .where(
+                MessageModel.agent_session_id == session_id,
+                MessageModel.user_id == subject,
+                MessageModel.role == "assistant",
+            )
+            .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
+            .limit(1)
+            .execution_options(populate_existing=True)
+        )
+
     async def _latest_plan_state(
         self, session_id: UUID, subject: str
     ) -> tuple[MessageModel | None, ChatPlanState | None]:
@@ -584,6 +599,22 @@ class NarrationService:
                     if english
                     else "Đề xuất này không còn hiệu lực."
                 )
+            if body.action is None:
+                latest_assistant = await self._latest_assistant_message(session_id, subject)
+                if latest_assistant is None or latest_assistant.message_id != row.message_id:
+                    result = reply(
+                        "There is a pending plan proposal earlier in this conversation. "
+                        "Please use the Approve or Cancel button on that proposal card."
+                        if english
+                        else "Bạn đang có đề xuất kế hoạch chờ xác nhận trước đó. "
+                        "Vui lòng nhấn nút Đồng ý tạo kế hoạch hoặc Huỷ trực tiếp trên thẻ đề xuất.",
+                        status="needs_clarification",
+                    )
+                    self._save_messages(
+                        session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                    )
+                    await self._db.commit()
+                    return result
             resolved = proposal.model_copy(
                 update={"status": "approved" if action == "approve_plan" else "cancelled"}
             )
@@ -907,6 +938,8 @@ class NarrationService:
         assistant_metadata: dict | None = None,
     ) -> None:
         now = datetime.now(UTC)
+        if session.updated_at is not None and now <= session.updated_at:
+            now = session.updated_at + timedelta(microseconds=1)
         if not keep_scope or session.destination_id is None:
             session.destination_id = result.destination_id
         session.updated_at = now if result.answer is None else now + timedelta(microseconds=1)
