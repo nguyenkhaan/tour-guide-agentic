@@ -2,7 +2,8 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from typing import Any
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -12,7 +13,7 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.validation import required_fact_findings, validate_fact_verdict
 from src.modules.trip.trip_dto import ConfirmItineraryRequest
 from src.modules.trip.trip_service import TripService
-from src.shared.review_dto import ReviewReportResponse
+from src.shared.review_dto import ReviewerName, ReviewReportResponse
 
 
 def itinerary():
@@ -61,9 +62,11 @@ class FactGuardTests(unittest.TestCase):
         from src.agentic.workflows.review.graph import ReviewWorkflowResult
         from src.modules.trip.trip_planning_service import _build_itinerary_response
         from src.shared.itinerary_dto import ItineraryDTO
-        from tests.test_itinerary_api import _result
+        from src.shared.trip_profile_dto import TripProfile
+        from tests.test_itinerary_api import _profile, _result
 
         trip_id = uuid4()
+        profile = TripProfile.model_validate(_profile())
         planning = _result(trip_id)
         planning = planning.model_copy(
             update={
@@ -107,6 +110,7 @@ class FactGuardTests(unittest.TestCase):
             version=4,
             plan_status="draft",
             planning=planning,
+            profile=profile,
             review=review,
         )
         self.assertTrue(response.review_complete)
@@ -210,12 +214,10 @@ class FactGuardTests(unittest.TestCase):
 
 class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):
     async def test_budget_and_safety_false_approve_are_repaired_before_return(self):
-        from unittest.mock import patch
-
         from src.agentic.workflows.review.graph import LangChainReviewerGenerator
         from tests.test_review_workflow import Model, registry, request, runtime
 
-        for reviewer, rule, facts in (
+        cases: tuple[tuple[ReviewerName, str, dict[str, Any]], ...] = (
             (
                 "budget_checker",
                 "cost_unverified",
@@ -229,7 +231,8 @@ class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):
                 "active_restriction",
                 {"slots": [{"slot_id": "s1", "restriction": {"status": "active"}}]},
             ),
-        ):
+        )
+        for reviewer, rule, facts in cases:
             required = required_fact_findings(reviewer, request().itinerary, facts)
             model = Model([report(reviewer).model_dump(), report(reviewer, required).model_dump()])
             rt, events = runtime(model)
@@ -270,45 +273,54 @@ class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):
                 ],
             },
         )
-        self.service.get_trip = AsyncMock(return_value=self.trip)
-        self.service.update_trip_state = AsyncMock(return_value=self.trip)
+        self.get_trip_mock = AsyncMock(return_value=self.trip)
+        self.update_trip_state_mock = AsyncMock(return_value=self.trip)
+        self.enterContext(patch.object(self.service, "get_trip", self.get_trip_mock))
+        self.enterContext(
+            patch.object(self.service, "update_trip_state", self.update_trip_state_mock)
+        )
 
     async def test_high_cannot_be_silently_confirmed(self):
         with self.assertRaises(HTTPException) as error:
             await self.service.confirm_itinerary("owner", self.trip.trip_id, expected_version=4)
         self.assertEqual(error.exception.status_code, 409)
-        self.service.update_trip_state.assert_not_awaited()
+        self.update_trip_state_mock.assert_not_awaited()
 
     async def test_acknowledgement_preserves_high_and_is_bound_to_version(self):
         await self.service.confirm_itinerary(
             "owner", self.trip.trip_id, expected_version=4, acknowledge_high_findings=True
         )
-        stored = self.service.update_trip_state.call_args.kwargs["state_json"]
+        self.update_trip_state_mock.assert_awaited_once()
+        update_args = self.update_trip_state_mock.await_args
+        assert update_args is not None
+        stored = update_args.kwargs["state_json"]
         self.assertEqual(stored["review_reports"][0]["findings"][0]["severity"], "high")
         self.assertEqual(stored["itinerary"]["review_acknowledgement"]["state_version"], 4)
         self.assertEqual(stored["itinerary_confirmation"], "confirmed")
-        self.service.update_trip_state.reset_mock()
+        self.update_trip_state_mock.reset_mock()
         with self.assertRaises(HTTPException) as error:
             await self.service.confirm_itinerary(
                 "owner", self.trip.trip_id, expected_version=3, acknowledge_high_findings=True
             )
         self.assertEqual(error.exception.status_code, 409)
-        self.service.update_trip_state.assert_not_awaited()
+        self.update_trip_state_mock.assert_not_awaited()
 
     async def test_no_high_keeps_existing_confirmation_contract(self):
         self.trip.state_json["review_reports"] = []
         await self.service.confirm_itinerary("owner", self.trip.trip_id, expected_version=4)
-        self.service.update_trip_state.assert_awaited_once()
+        self.update_trip_state_mock.assert_awaited_once()
 
     async def test_foreign_owner_still_rejected(self):
-        self.service.get_trip.side_effect = HTTPException(404, "Trip not found")
+        self.get_trip_mock.side_effect = HTTPException(404, "Trip not found")
         with self.assertRaises(HTTPException) as error:
             await self.service.confirm_itinerary(
                 "foreign", self.trip.trip_id, expected_version=4, acknowledge_high_findings=True
             )
         self.assertEqual(error.exception.status_code, 404)
-        self.service.update_trip_state.assert_not_awaited()
+        self.update_trip_state_mock.assert_not_awaited()
 
     def test_acknowledgement_requires_real_boolean(self):
         with self.assertRaises(ValidationError):
-            ConfirmItineraryRequest(expected_version=4, acknowledge_high_findings="yes")
+            ConfirmItineraryRequest.model_validate(
+                {"expected_version": 4, "acknowledge_high_findings": "yes"}
+            )
