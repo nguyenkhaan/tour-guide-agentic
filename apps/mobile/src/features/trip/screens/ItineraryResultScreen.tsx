@@ -960,8 +960,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <>
       {tripId && !selectedScenario ? (
         <View style={styles.quickActions} testID="itinerary-quick-actions">
-          <QuickAction Icon={featureIcons.assistant} label="Hỏi đáp có nguồn" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
-          <QuickAction Icon={featureIcons.assistant} label="Hỏi về chuyến đi" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.assistant} label="Hỏi đáp có nguồn" description="Kiến thức địa điểm có nguồn" onPress={() => navigation.navigate("TripAssistant", { tripId, destinationId })} />
+          <QuickAction Icon={featureIcons.assistant} label="Trợ lý hành trình" description="Lịch trình, thay đổi và gợi ý cho chuyến đi" onPress={() => navigation.navigate("TripCompanion", { tripId, destinationId })} />
           <QuickAction Icon={featureIcons.incident} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="danger" />
           <QuickAction Icon={featureIcons.booking} label="Đặt chỗ giả lập" onPress={() => navigation.navigate("Booking", { tripId })} />
           <QuickAction Icon={featureIcons.trace} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} />
@@ -1533,12 +1533,13 @@ function formatCompactDateRange(startIsoDate: string, endIsoDate: string): strin
   return `${start[2]}/${start[1]}/${start[0]}–${end[2]}/${end[1]}/${end[0]}`;
 }
 
-function QuickAction({ Icon, label, onPress, tone = "primary" }: { Icon: LucideIcon; label: string; onPress: () => void; tone?: "primary" | "danger" }) {
+function QuickAction({ Icon, label, description, onPress, tone = "primary" }: { Icon: LucideIcon; label: string; description?: string; onPress: () => void; tone?: "primary" | "danger" }) {
   const color = tone === "danger" ? tokens.color.danger : tokens.color.primary;
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.quickAction, pressed && styles.quickActionPressed]}>
       <View style={[styles.quickActionIcon, tone === "danger" && styles.quickActionIconDanger]}><Icon color={color} size={20} /></View>
       <Text numberOfLines={2} style={styles.quickActionText}>{label}</Text>
+      {description ? <Text style={styles.quickActionDescription}>{description}</Text> : null}
     </Pressable>
   );
 }

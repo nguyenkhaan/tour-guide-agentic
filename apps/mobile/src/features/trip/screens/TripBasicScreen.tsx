@@ -231,7 +231,11 @@ export function TripBasicScreen({ navigation }: Props) {
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       {memorySuggestion.dialog}
-      <ScreenHeader onBack={() => navigation.goBack()} subtitle="Bước 1 · Thông tin chuyến đi" title="Thiết lập chuyến đi" />
+      <ScreenHeader
+        onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace("CreateTrip")}
+        subtitle="Bước 1 · Thông tin chuyến đi"
+        title="Thiết lập chuyến đi"
+      />
 
       <View style={styles.content}>
         <Text style={styles.subtitle}>

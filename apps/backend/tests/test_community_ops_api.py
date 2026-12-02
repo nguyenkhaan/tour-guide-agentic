@@ -1,10 +1,13 @@
 """PS3.1.9 comprehensive offline API, RBAC, isolation, and validation tests."""
 
 import copy
+import json
 import operator
+import tempfile
 import unittest
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 from uuid import UUID, uuid4
@@ -378,6 +381,73 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         users = {row["user_id"]: row for row in self.db.tables[UserModel]}
         role = users[subject]["role"] if subject in users else "user"
         return {"Authorization": f"Bearer {make_access_token(subject, role)}"}
+
+    async def test_eval_dashboard_requires_admin_and_projects_latest_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            results = Path(directory)
+            (results / "latest.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1.0.0",
+                        "mode": "offline",
+                        "finished_at": "2026-12-01T10:00:00Z",
+                        "summary": {"cases_total": 2, "cases_passed": 1},
+                        "suites": [
+                            {
+                                "suite_id": "uc01-intake",
+                                "uc": "UC-01",
+                                "title": "Intake",
+                                "status": "failed",
+                                "metrics": {"case_count": 2, "passed": 1, "pass_rate": 0.5},
+                                "cases": [{"private": "never return"}],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (results / "copied-older.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1.0.0",
+                        "mode": "offline",
+                        "finished_at": "2026-11-01T10:00:00Z",
+                        "summary": {"cases_total": 0, "cases_passed": 0},
+                        "suites": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch("src.modules.operations.operations_service.EVAL_RESULTS_DIR", results):
+                self.assertEqual(
+                    (await self.client.get("/api/admin/evals/latest")).status_code, 401
+                )
+                self.assertEqual(
+                    (
+                        await self.client.get(
+                            "/api/admin/evals/latest", headers=self.auth_headers("user-123")
+                        )
+                    ).status_code,
+                    403,
+                )
+                response = await self.client.get(
+                    "/api/admin/evals/latest", headers=self.auth_headers("admin-1")
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["finished_at"], "2026-12-01T10:00:00Z")
+                self.assertEqual(response.json()["suites"][0]["metrics"]["pass_rate"], 0.5)
+                self.assertNotIn("cases", response.json()["suites"][0])
+            with patch(
+                "src.modules.operations.operations_service.EVAL_RESULTS_DIR", results / "missing"
+            ):
+                empty_response = await self.client.get(
+                    "/api/admin/evals/latest", headers=self.auth_headers("admin-1")
+                )
+                self.assertEqual(empty_response.status_code, 200)
+                self.assertIsNone(empty_response.json()["finished_at"])
+            page = await self.client.get("/admin/evals")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn("Eval Control", page.text)
 
     @staticmethod
     def assert_error_envelope(response: httpx.Response, expected_path: str) -> dict[str, Any]:

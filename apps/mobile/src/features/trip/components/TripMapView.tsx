@@ -296,6 +296,8 @@ export function TripMapView({
                   {activePin.legSummaryVi}
                 </Text>
               ) : null}
+              {activePin.restrictionNoticeVi ? <Text accessibilityRole="alert" style={styles.unverifiedText}>{activePin.restrictionNoticeVi}</Text> : null}
+              {activePin.isHoursUnverified ? <Text style={styles.unverifiedText}>{activePin.openingHoursLabelVi}</Text> : null}
             </View>
             <Pressable
               accessibilityRole="button"
@@ -365,7 +367,7 @@ export function TripMapView({
 
               <View style={styles.selectedMetaItem}>
                 <Text style={styles.selectedMetaText}>
-                  Mở cửa:{" "}
+                  {activePin.isHoursUnverified ? "" : "Mở cửa: "}
                   <Text
                     style={[
                       styles.selectedMetaText,
@@ -377,6 +379,8 @@ export function TripMapView({
                 </Text>
               </View>
             </View>
+
+            {activePin.restrictionNoticeVi ? <Text accessibilityRole="alert" style={styles.unverifiedText}>{activePin.restrictionNoticeVi}</Text> : null}
 
             <Pressable
               accessibilityRole="button"

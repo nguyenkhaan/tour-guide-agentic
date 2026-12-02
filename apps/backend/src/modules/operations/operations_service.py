@@ -1,7 +1,9 @@
 """Operations service for proposals, non-sensitive system configs, and audit access logs."""
 
+import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -19,6 +21,8 @@ from src.modules.operations.operations_dto import (
     AuditAccessLogResponse,
     AuditOutcomeType,
     CreateOperatorProposalRequest,
+    EvalDashboardResponse,
+    EvalSuiteSummary,
     OperatorProposalListResponse,
     OperatorProposalResponse,
     OperatorProposalStatusType,
@@ -30,6 +34,7 @@ from src.modules.operations.operations_dto import (
 from src.services.destination_registry import DestinationRegistry
 
 _CAMEL_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])")
+EVAL_RESULTS_DIR = Path(__file__).resolve().parents[5] / "evals" / "results"
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 _FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset(
@@ -150,6 +155,44 @@ def _check_value_safety(value: Any, path: str) -> str | None:
 
 
 class OperationsService:
+    @staticmethod
+    def latest_eval_report() -> EvalDashboardResponse:
+        paths = list(EVAL_RESULTS_DIR.glob("*.json"))
+        if not paths:
+            return EvalDashboardResponse()
+        try:
+            report = max(
+                (json.loads(path.read_text(encoding="utf-8")) for path in paths),
+                key=lambda item: datetime.fromisoformat(item["finished_at"]),
+            )
+            if report["schema_version"] != "1.0.0":
+                raise ValueError("Unsupported eval report")
+            suites = [
+                EvalSuiteSummary(
+                    suite_id=suite["suite_id"],
+                    uc=suite["uc"],
+                    title=suite["title"],
+                    status=suite["status"],
+                    metrics={
+                        name: value
+                        for name, value in suite.get("metrics", {}).items()
+                        if isinstance(value, int | float) and not isinstance(value, bool)
+                    },
+                )
+                for suite in report["suites"]
+            ]
+            return EvalDashboardResponse(
+                finished_at=report["finished_at"],
+                mode=report["mode"],
+                cases_total=report["summary"]["cases_total"],
+                cases_passed=report["summary"]["cases_passed"],
+                suites=suites,
+            )
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Eval report is unavailable"
+            ) from error
+
     def __init__(
         self,
         db: AsyncSession,

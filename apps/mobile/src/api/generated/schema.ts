@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/evals/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Eval Report */
+        get: operations["latest_eval_report_api_admin_evals_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-sessions": {
         parameters: {
             query?: never;
@@ -2463,6 +2480,43 @@ export interface components {
              */
             timestamp: string;
         };
+        /** EvalDashboardResponse */
+        EvalDashboardResponse: {
+            /**
+             * Cases Passed
+             * @default 0
+             */
+            cases_passed: number;
+            /**
+             * Cases Total
+             * @default 0
+             */
+            cases_total: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Mode */
+            mode?: string | null;
+            /** Suites */
+            suites?: components["schemas"]["EvalSuiteSummary"][];
+        };
+        /** EvalSuiteSummary */
+        EvalSuiteSummary: {
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "not_ready" | "skipped";
+            /** Suite Id */
+            suite_id: string;
+            /** Title */
+            title: string;
+            /** Uc */
+            uc: string;
+        };
         /** FoodPreferenceMemoryValue */
         FoodPreferenceMemoryValue: {
             /** Cuisine Or Dish */
@@ -4863,6 +4917,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemConfigResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    latest_eval_report_api_admin_evals_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalDashboardResponse"];
                 };
             };
             /** @description Unauthorized */

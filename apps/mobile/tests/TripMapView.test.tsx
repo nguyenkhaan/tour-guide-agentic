@@ -17,6 +17,39 @@ import { getScenarioBundle } from "../src/features/trip/fixtures/itineraryFixtur
 import { mockPoiCatalog } from "../src/features/trip/data/poiCatalog";
 
 describe("buildMapViewModel", () => {
+  it("shows restriction status and unverified hours on the selected map stop", () => {
+    const bundle = getScenarioBundle("da-lat", "valid");
+    const slot = bundle.days[0].slots[0];
+    const model = buildMapViewModel({
+      ...bundle,
+      days: [{ ...bundle.days[0], slots: [{ ...slot, opening_hours: null, opening_hours_status: "unverified" }, ...bundle.days[0].slots.slice(1)] }, ...bundle.days.slice(1)],
+      violations: [
+        { rule: "restricted_area_active", severity: "error", slot_ref: slot.slot_id, message: "", suggestion: null },
+        { rule: "restricted_area_unknown", severity: "warning", slot_ref: bundle.days[0].slots[1].slot_id, message: "", suggestion: null }
+      ]
+    }, mockPoiCatalog, 1);
+
+    expect(model.pins[0].restrictionNoticeVi).toBe("Khu vực đang hạn chế");
+    expect(model.pins[1].restrictionNoticeVi).toBe("Chưa rõ tình trạng khu vực");
+    expect(model.pins[0].openingHoursLabelVi).toBe("Giờ mở cửa chưa xác minh");
+    const { rerender } = render(<TripMapView model={model} selectedPinId={model.pins[0].pinId} />);
+    expect(screen.getByText("Khu vực đang hạn chế")).toBeTruthy();
+    expect(screen.getByText("Giờ mở cửa chưa xác minh")).toBeTruthy();
+    rerender(<TripMapView model={model} selectedPinId={model.pins[1].pinId} />);
+    expect(screen.getByText("Chưa rõ tình trạng khu vực")).toBeTruthy();
+  });
+
+  it("shows unverified opening hours in the inline itinerary map", () => {
+    const bundle = getScenarioBundle("nha-trang", "valid");
+    const slot = bundle.days[0].slots[0];
+    const model = buildMapViewModel({
+      ...bundle,
+      days: [{ ...bundle.days[0], slots: [{ ...slot, opening_hours: null, opening_hours_status: "unverified" }, ...bundle.days[0].slots.slice(1)] }, ...bundle.days.slice(1)]
+    }, mockPoiCatalog, 1);
+    render(<TripMapView model={model} variant="inline" selectedPinId={model.pins[0].pinId} />);
+    expect(screen.getByText("Giờ mở cửa chưa xác minh")).toBeTruthy();
+  });
+
   it("builds a normalized MapViewModel for Day 1 with correct pins and segments", () => {
     const bundle = getScenarioBundle("da-lat", "valid");
     const model = buildMapViewModel(bundle, mockPoiCatalog, 1);

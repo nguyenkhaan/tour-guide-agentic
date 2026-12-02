@@ -3165,6 +3165,100 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "EvalDashboardResponse": {
+        "properties": {
+          "cases_passed": {
+            "default": 0,
+            "title": "Cases Passed",
+            "type": "integer"
+          },
+          "cases_total": {
+            "default": 0,
+            "title": "Cases Total",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "suites": {
+            "items": {
+              "$ref": "#/components/schemas/EvalSuiteSummary"
+            },
+            "title": "Suites",
+            "type": "array"
+          }
+        },
+        "title": "EvalDashboardResponse",
+        "type": "object"
+      },
+      "EvalSuiteSummary": {
+        "properties": {
+          "metrics": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "not_ready",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suite_id": {
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uc": {
+            "title": "Uc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suite_id",
+          "uc",
+          "title",
+          "status",
+          "metrics"
+        ],
+        "title": "EvalSuiteSummary",
+        "type": "object"
+      },
       "FoodPreferenceMemoryValue": {
         "additionalProperties": false,
         "properties": {
@@ -10106,6 +10200,92 @@
           }
         ],
         "summary": "Upsert System Config",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/evals/latest": {
+      "get": {
+        "operationId": "latest_eval_report_api_admin_evals_latest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Latest Eval Report",
         "tags": [
           "admin"
         ]
