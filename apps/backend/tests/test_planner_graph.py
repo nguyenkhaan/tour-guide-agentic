@@ -189,6 +189,42 @@ def _slot_ids(result: Any) -> list[str]:
 
 
 class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_no_interests_still_supplies_sightseeing_candidates(self) -> None:
+        agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])
+        profile = _profile().model_copy(update={"interests": []})
+
+        await agent.plan(profile, trip_id=uuid4())
+
+        candidates = json.loads(model.inputs[0][-1].content)["candidates"]
+        self.assertGreaterEqual(sum(item["category"] == "sightseeing" for item in candidates), 3)
+
+    async def test_lodging_draft_repairs_verified_travel_gap_without_changing_stops(self) -> None:
+        hotel = "da-lat:poi:026"
+        arrival = [
+            _stop(hotel, (14, 0), (14, 30)).model_copy(update={"role": "lodging_checkin"}),
+            _stop("da-lat:poi:001", (14, 30), (15, 30)),
+            _stop(hotel, (17, 0), (17, 30)).model_copy(update={"role": "lodging_return"}),
+        ]
+        checkout = [
+            _stop(hotel, (8, 0), (8, 30)).model_copy(update={"role": "lodging_checkout"}),
+            _stop("da-lat:poi:001", (9, 0), (10, 0)),
+        ]
+        agent, _, _ = _agent([_draft(arrival, checkout)])
+        profile = _profile().model_copy(
+            update={"end_date": START + timedelta(days=1), "lodging": None}
+        )
+
+        result = await agent.plan(profile, trip_id=uuid4())
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 1)
+        corrected = result.itinerary.days[0].slots[1]
+        self.assertEqual(
+            (corrected.poi_id, corrected.start_time, corrected.end_time),
+            ("da-lat:poi:001", time(14, 45), time(15, 45)),
+        )
+        self.assertEqual(result.itinerary.days[0].slots[-1].start_time, time(17, 0))
+
     async def test_valid_first_draft_finishes_in_one_round(self) -> None:
         agent, _, events = _agent([_draft(_valid_day(), _valid_day(), _valid_day())])
 
@@ -230,6 +266,36 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.planner_rounds, 2)
         self.assertIn("slot_overlap", str(model.inputs[1][-1].content))
+
+    async def test_repair_uses_latest_violations_and_verified_travel_gap(self) -> None:
+        early = [_stop("da-lat:poi:021", (12, 30), (13, 30))]
+        short_gap = [
+            _stop("da-lat:poi:001", (8, 30), (10, 0)),
+            _stop("da-lat:poi:003", (10, 5), (11, 0)),
+        ]
+        agent, model, _ = _agent(
+            [
+                _draft(early, _valid_day(), _valid_day()),
+                _draft(short_gap, _valid_day(), _valid_day()),
+                _draft(*[_valid_day()] * 3),
+            ]
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 3)
+        first_repair = json.loads(model.inputs[1][-1].content)
+        self.assertTrue(any("outside_opening_hours" in item for item in first_repair["feedback"]))
+        second_repair = json.loads(model.inputs[2][-1].content)
+        self.assertNotIn("outside_opening_hours", " ".join(second_repair["feedback"]))
+        self.assertTrue(
+            any(
+                "insufficient_travel_time d1-s2" in item and "Leave at least 15 minutes" in item
+                for item in second_repair["feedback"]
+            )
+        )
+        self.assertEqual(second_repair["previous_slots"]["d1-s2"]["travel_minutes_from_prev"], 15)
 
     async def test_evening_only_venue_feedback_includes_opening_interval_and_previous_visit(self):
         early = [_stop("da-lat:poi:021", (12, 30), (13, 30))]
