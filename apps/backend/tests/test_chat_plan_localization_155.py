@@ -99,7 +99,7 @@ class ChatPlanLocalizationTests(unittest.TestCase):
             ("en", "none", None, "Lodging: No lodging"),
             ("en", None, None, "Lodging: No lodging"),
             ("en", "selected", "da-lat:poi:hotel", "Lodging: Dalat Hotel"),
-            ("en", "selected", None, "Lodging: Selected lodging"),
+            ("en", "selected", "da-lat:poi:missing", "Lodging: Selected lodging"),
         ):
             with self.subTest(language=language, mode=mode, lodging_id=lodging_id):
                 self.assertIn(
@@ -108,23 +108,35 @@ class ChatPlanLocalizationTests(unittest.TestCase):
                 )
 
     def test_unknown_tokens_are_preserved(self) -> None:
-        summary = self.summary(
-            "en",
-            budget_includes=("stay", "parking"),
-            pace="flexible",
-            transport="train",
-            interests=("nature", "stargazing"),
-        )
-        self.assertIn("Budget includes: Lodging, parking", summary)
-        self.assertIn("Pace: flexible", summary)
-        self.assertIn("Transport: train", summary)
-        self.assertIn("Interests: Nature, stargazing", summary)
+        for field, token, localized_vi, localized_en in (
+            (
+                "budget_includes",
+                ("stay", "parking"),
+                "Ngân sách gồm: Lưu trú, parking",
+                "Budget includes: Lodging, parking",
+            ),
+            ("pace", "flexible", "Nhịp độ: flexible", "Pace: flexible"),
+            ("transport", "train", "Di chuyển: train", "Transport: train"),
+            (
+                "interests",
+                ("nature", "stargazing"),
+                "Sở thích: Thiên nhiên, stargazing",
+                "Interests: Nature, stargazing",
+            ),
+            ("lodging_mode", "tent", "Chỗ ở: tent", "Lodging: tent"),
+        ):
+            with self.subTest(field=field, language="vi"):
+                self.assertIn(localized_vi, self.summary("vi", **{field: token}))
+            with self.subTest(field=field, language="en"):
+                self.assertIn(localized_en, self.summary("en", **{field: token}))
 
     def test_unspecified_optional_preferences_are_omitted(self) -> None:
-        summary = self.summary("en", pace=None, transport=None, budget_includes=(), interests=())
-        self.assertFalse(
-            any(
-                line.startswith(("Budget includes:", "Pace:", "Transport:", "Interests:"))
-                for line in summary
-            )
-        )
+        for field, omitted, prefix in (
+            ("budget_includes", (), "Budget includes:"),
+            ("pace", None, "Pace:"),
+            ("transport", None, "Transport:"),
+            ("interests", (), "Interests:"),
+        ):
+            with self.subTest(field=field):
+                summary = self.summary("en", **{field: omitted})
+                self.assertFalse(any(line.startswith(prefix) for line in summary))
