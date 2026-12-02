@@ -139,9 +139,196 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
 
+    async def test_adjacent_starts_with_durations_preserve_resolved_ranges(self) -> None:
+        first, second = self.destinations
+        for text in (
+            "Create two plans: 3 days in Đà Lạt from 20/12/2026 and 04/01/2027 for 2 days in Nha Trang",
+            "Create two plans: 3 days in Đà Lạt from 20/12/2026 with spouse and child and 04/01/2027 for 2 days in Nha Trang",
+        ):
+            with self.subTest(text=text):
+                intake = await extract_plans(
+                    self.runtime(
+                        first.model_copy(
+                            update={
+                                "start_date": _FIRST[0],
+                                "end_date": _FIRST[1],
+                                "stated_duration_days": 3,
+                            }
+                        ),
+                        second.model_copy(
+                            update={
+                                "start_date": _SECOND[0],
+                                "end_date": _SECOND[1],
+                                "stated_duration_days": 2,
+                            }
+                        ),
+                    ),
+                    self.registry,
+                    text,
+                    None,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+                self.assertEqual(tuple(plan.stated_duration_days for plan in intake.plans), (3, 2))
+
+    async def test_incidental_conjunction_does_not_hide_date_first_plan_boundary(self) -> None:
+        for text in (
+            "Đà Lạt from 20/12/2026 to 22/12/2026 with my spouse and child and from 04/01/2027 to 05/01/2027 visit Nha Trang",
+            "Đà Lạt from 20/12/2026 to 22/12/2026 with my spouse and child and 04/01/2027 to 05/01/2027 visit Nha Trang",
+            "Đi Đà Lạt và đi ăn tối từ 20/12/2026 đến 22/12/2026; đi Nha Trang từ 04/01/2027 đến 05/01/2027",
+        ):
+            with self.subTest(text=text):
+                intake = await extract_plans(
+                    self.runtime(*self.destinations),
+                    self.registry,
+                    text,
+                    None,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+
+    async def test_local_traveling_together_cue_does_not_share_plan_dates(self) -> None:
+        complete_except_dates = tuple(
+            plan.model_copy(
+                update={
+                    "travelers": ExtractedTravelers(adults=2),
+                    "budget_vnd": BudgetVnd(total=5_000_000),
+                    "lodging": LodgingPreference(mode="auto"),
+                }
+            )
+            for plan in self.destinations
+        )
+        for first, second in (("Kế hoạch 1:", "Kế hoạch 2:"), ("1.", "2.")):
+            with self.subTest(first=first):
+                intake, resolved = await run_plan_chat(
+                    self.runtime(*complete_except_dates),
+                    self.registry,
+                    f"Tạo 2 kế hoạch, ngân sách 5 triệu mỗi kế hoạch, ở auto: {first} Đà Lạt, gia đình đi cùng từ 20/12/2026 đến 22/12/2026; {second} Nha Trang đi một mình, chưa biết ngày",
+                    None,
+                    "vi",
+                    read_preferences,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
+                self.assertFalse(resolved[0].profile.missing_info)
+                self.assertEqual(set(resolved[1].profile.missing_info), {"dates"})
+                self.assertRegex(" ".join(resolved[1].questions).casefold(), r"ngày|thời gian")
+                self.assertIsNone(resolved[1].spec)
+
+    async def test_unmarked_local_together_cue_does_not_fill_missing_first_plan_dates(self) -> None:
+        complete_except_dates = tuple(
+            plan.model_copy(
+                update={
+                    "travelers": ExtractedTravelers(adults=2),
+                    "budget_vnd": BudgetVnd(total=5_000_000),
+                    "lodging": LodgingPreference(mode="auto"),
+                }
+            )
+            for plan in self.destinations
+        )
+        for text in (
+            "Đi Đà Lạt; đi Nha Trang gia đình cùng từ 04/01/2027 đến 05/01/2027",
+            "Đi Đà Lạt; đi Nha Trang cùng từ 04/01/2027 đến 05/01/2027",
+        ):
+            with self.subTest(text=text):
+                intake, resolved = await run_plan_chat(
+                    self.runtime(*complete_except_dates),
+                    self.registry,
+                    text,
+                    None,
+                    "vi",
+                    read_preferences,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_NO_DATES, _SECOND))
+                self.assertEqual(set(resolved[0].profile.missing_info), {"dates"})
+                self.assertRegex(" ".join(resolved[0].questions).casefold(), r"ngày|thời gian")
+                self.assertIsNone(resolved[0].spec)
+                self.assertFalse(resolved[1].profile.missing_info)
+
+    async def test_shared_default_preserves_separately_resolved_relative_exception(self) -> None:
+        weekend = (date(2026, 12, 5), date(2026, 12, 6))
+        first, second = self.destinations
+        intake = await extract_plans(
+            self.runtime(
+                first.model_copy(
+                    update={
+                        "start_date": weekend[0],
+                        "end_date": weekend[1],
+                        "stated_duration_days": 2,
+                    }
+                ),
+                second,
+            ),
+            self.registry,
+            "Both plans run from 20/12/2026 to 22/12/2026:\n1. Đà Lạt this weekend instead\n2. Nha Trang",
+            None,
+        )
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (weekend, _FIRST))
+        self.assertEqual(intake.plans[0].stated_duration_days, 2)
+
+    async def test_edit_ranges_bind_to_named_indexes_independently_of_patch_order(self) -> None:
+        previous = PlanChatExtraction(
+            intent="planning",
+            plan_count=2,
+            plans=(
+                self.destinations[0].model_copy(
+                    update={
+                        "start_date": _FIRST[0],
+                        "end_date": _FIRST[1],
+                        "stated_duration_days": 3,
+                    }
+                ),
+                self.destinations[1].model_copy(
+                    update={
+                        "start_date": date(2026, 12, 27),
+                        "end_date": date(2026, 12, 28),
+                        "stated_duration_days": 2,
+                    }
+                ),
+            ),
+        )
+        for indexes in ((1, 2), (2, 1), (2,), (1,)):
+            for message in (
+                "Change plan 2 to 04/01/2027 through 05/01/2027 and keep plan 1 unchanged",
+                "Change plan 2 to 04/01/2027 through 05/01/2027 and keep plan 1 on 20/12/2026 through 22/12/2026 unchanged",
+                "Keep plan 1 unchanged and change 04/01/2027 through 05/01/2027 for plan 2",
+            ):
+                with self.subTest(indexes=indexes, message=message):
+                    intake = await extract_plans(
+                        self.runtime(*(PlanChatInput(plan_index=index) for index in indexes)),
+                        self.registry,
+                        message,
+                        previous,
+                    )
+                    self.assertEqual(intake.plans[0], previous.plans[0])
+                    if 2 not in indexes:
+                        self.assertEqual(intake.plans[1], previous.plans[1])
+                    self.assertEqual(
+                        plan_dates(intake.plans[1]),
+                        _SECOND if 2 in indexes else plan_dates(previous.plans[1]),
+                    )
+
+        single_destination_patch = await extract_plans(
+            self.runtime(PlanChatInput(plan_index=2, travelers=ExtractedTravelers(adults=3))),
+            self.registry,
+            "Keep Đà Lạt on 20/12/2026 through 22/12/2026 and change Nha Trang to 3 adults",
+            previous,
+        )
+        self.assertEqual(single_destination_patch.plans[0], previous.plans[0])
+        self.assertEqual(
+            plan_dates(single_destination_patch.plans[1]),
+            plan_dates(previous.plans[1]),
+        )
+        self.assertEqual(single_destination_patch.plans[1].stated_duration_days, 2)
+        self.assertEqual(
+            single_destination_patch.plans[1].travelers,
+            ExtractedTravelers(adults=3),
+        )
+
     async def test_shared_dates_apply_only_in_the_absence_of_local_dates(self) -> None:
         for text, expected in (
             ("Đà Lạt và Nha Trang cùng từ 20/12/2026 đến 22/12/2026", (_FIRST, _FIRST)),
+            (
+                "Cùng từ 20/12/2026 đến 22/12/2026: Đà Lạt và Nha Trang",
+                (_FIRST, _FIRST),
+            ),
             (
                 "Both plans are from 20/12/2026 to 22/12/2026: Đà Lạt and Nha Trang",
                 (_FIRST, _FIRST),
