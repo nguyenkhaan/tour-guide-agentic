@@ -328,9 +328,9 @@ class ChatPlanningApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(state.itinerary)
             visits = frozenset(
                 slot["poi_id"]
-                for day in state.itinerary["days"]
+                for day in state.itinerary["itinerary"]["days"]
                 for slot in day["slots"]
-                if slot.get("poi_id") and not str(slot.get("slot_kind", "")).startswith("lodging_")
+                if slot.get("poi_id") and not (slot.get("slot_role") or "").startswith("lodging_")
             )
             self.assertTrue(visits)
             signatures.add(visits)
