@@ -159,19 +159,19 @@ class TripDraftReviewTests(unittest.IsolatedAsyncioTestCase):
     def test_each_missing_reviewer_keeps_the_review_incomplete(self) -> None:
         trip_id = uuid4()
         planning = _planning(trip_id, "valid")
+        complete = ReviewWorkflowResult(
+            review_round=1,
+            reports=tuple(
+                ReviewReportResponse(reviewer=reviewer, verdict="approve")
+                for reviewer in REVIEWER_NAMES
+            ),
+        )
+        complete_review = _review(planning, complete)
         for omitted in REVIEWER_NAMES:
             with self.subTest(omitted=omitted):
-                reports = tuple(
-                    ReviewReportResponse(reviewer=reviewer, verdict="approve")
-                    for reviewer in REVIEWER_NAMES
-                    if reviewer != omitted
-                )
-                review = _review(
-                    planning,
-                    ReviewWorkflowResult(
-                        review_round=1, reports=reports, missing_reviewers=(omitted,)
-                    ),
-                )
+                reports = tuple(report for report in complete.reports if report.reviewer != omitted)
+                incomplete = complete.model_copy(update={"reports": reports})
+                review = complete_review.model_copy(update={"review_results": (incomplete,)})
                 response = _build_itinerary_response(
                     trip_id=trip_id,
                     run_id=uuid4(),
@@ -183,6 +183,27 @@ class TripDraftReviewTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertFalse(response.review_complete)
                 self.assertEqual(response.review_round, 1)
+
+    def test_declared_missing_reviewer_prevents_completion_even_with_all_reports(self) -> None:
+        trip_id = uuid4()
+        planning = _planning(trip_id, "valid")
+        reports = tuple(
+            ReviewReportResponse(reviewer=reviewer, verdict="approve")
+            for reviewer in REVIEWER_NAMES
+        )
+        complete = ReviewWorkflowResult(review_round=1, reports=reports)
+        incomplete = complete.model_copy(update={"missing_reviewers": REVIEWER_NAMES[-1:]})
+        review = _review(planning, complete).model_copy(update={"review_results": (incomplete,)})
+        response = _build_itinerary_response(
+            trip_id=trip_id,
+            run_id=uuid4(),
+            version=2,
+            plan_status="draft",
+            planning=planning,
+            profile=None,
+            review=review,
+        )
+        self.assertFalse(response.review_complete)
 
 
 class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
