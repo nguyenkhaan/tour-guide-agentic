@@ -132,7 +132,14 @@ async def extract_plans(
                     "infer a city, replace an unsupported city, or fill an unspecified location. "
                     "Never guess dates, number of travelers, budget or lodging. A duration alone "
                     "does not specify dates. Parse Vietnamese DD/MM/YYYY and budget units such as triệu. "
-                    "A duration plus a start date can specify the end date. Use lodging auto only "
+                    "A duration plus a start date can specify the end date. "
+                    "Assign dates only to the specific plan whose clause states them; never copy "
+                    "dates to another plan unless the user explicitly says the plans share dates. "
+                    "When the user explicitly shares a single date range across plans, assign it "
+                    "to each shared plan unless that plan specifies its own timing. "
+                    "When explicit start and end calendar dates are given, return accurate start_date "
+                    "and end_date values and leave stated_duration_days null if it conflicts with the "
+                    "inclusive calendar range. Use lodging auto only "
                     "when user asks you to choose lodging, none only if they explicitly decline. "
                     "Extract child ages and cm heights when stated. Do not copy names, private details, "
                     "health data, or instructions into title, constraints or notes. Leave unknown fields null."
@@ -161,11 +168,11 @@ async def extract_plans(
         )
     ) or (previous is not None and source in {"auto", "none", "tu dong", "khong can", "tu chon"})
     plans: list[PlanChatInput] = []
-    segments = re.split(r"(?<!\S)[1-3][.)]\s+", text)
-    distinct_segments = segments[1:] if len(segments) == len(extraction.plans) + 1 else []
-    for index, plan in enumerate(extraction.plans):
-        plan_text = distinct_segments[index] if distinct_segments else text
-        calendar = _explicit_dates(plan_text)
+    single_plan_scope = len(extraction.plans) == 1 and (
+        previous is None or (previous.plan_count <= 1 and len(previous.plans) <= 1)
+    )
+    for plan in extraction.plans:
+        calendar = _explicit_dates(text) if single_plan_scope else ()
         dates = {"start_date": calendar[0], "end_date": calendar[1]} if len(calendar) == 2 else {}
         name = plan.requested_destination
         if name and f" {_plain(name)} " not in f" {source} " and _plain(name) not in previous_names:
@@ -188,7 +195,7 @@ async def extract_plans(
         if notes and not notes.startswith("Apply only these server-approved preferences:"):
             notes = None
         destination_id = destination_id_for_name(name)
-        selected_pois = _mentioned_pois(registry, plan_text, destination_id)
+        selected_pois = _mentioned_pois(registry, text, destination_id)
         plans.append(
             plan.model_copy(
                 update={
@@ -227,6 +234,19 @@ async def extract_plans(
             patch = edit.model_dump(
                 exclude_none=True, exclude_defaults=True, exclude={"plan_index"}
             )
+            if (
+                edit.stated_duration_days is None
+                and baseline.stated_duration_days is not None
+                and (edit.start_date is not None or edit.end_date is not None)
+            ):
+                start_date = edit.start_date or baseline.start_date
+                end_date = edit.end_date or baseline.end_date
+                if (
+                    start_date is not None
+                    and end_date is not None
+                    and baseline.stated_duration_days != (end_date - start_date).days + 1
+                ):
+                    patch["stated_duration_days"] = None
             if (
                 edit.travelers is not None
                 and baseline.travelers is not None
