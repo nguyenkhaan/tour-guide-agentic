@@ -193,24 +193,37 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
 
+    async def test_numbered_clauses_accept_structural_item_boundaries(self) -> None:
+        for text in (
+            f"Tạo 2 kế hoạch: 1. {_FIRST_CLAUSE}. 2. {_SECOND_CLAUSE}",
+            f"1. {_FIRST_CLAUSE}\n2. {_SECOND_CLAUSE}",
+            f"1) {_FIRST_CLAUSE}; 2) {_SECOND_CLAUSE}",
+        ):
+            with self.subTest(text=text):
+                intake = await extract_plans(
+                    self.runtime(self.first, self.second), self.registry, text, None
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+
     async def test_numbered_overrides_require_matching_marker_and_patch_order(self) -> None:
         first = PlanChatInput(plan_index=1)
         second = PlanChatInput(plan_index=2)
         for markers, edits in (
-            ((1, 1), (first, second)),
-            ((1, 3), (first, second)),
-            ((2, 1), (first, second)),
-            ((1, 2), (second, first)),
+            (("1.", "1."), (first, second)),
+            (("1.", "3."), (first, second)),
+            (("2.", "1."), (first, second)),
+            (("1.", "2)"), (first, second)),
+            (("1.", "2."), (second, first)),
         ):
             with self.subTest(markers=markers, edits=edits):
                 intake = await extract_plans(
                     self.runtime(*edits),
                     self.registry,
-                    f"{markers[0]}. From 01/02/2027 to 02/02/2027\n"
-                    f"{markers[1]}. From 04/02/2027 to 06/02/2027",
-                    self.previous,
+                    f"{markers[0]} From 01/02/2027 to 02/02/2027\n"
+                    f"{markers[1]} From 04/02/2027 to 06/02/2027",
+                    None,
                 )
-                self.assertEqual(intake.plans, self.previous.plans)
+                self.assertEqual(intake.plans, edits)
 
     async def test_single_plan_calendar_override_discards_conflicting_model_duration(self) -> None:
         intake = await extract_plans(
@@ -277,6 +290,54 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 self.previous,
             )
         parse_dates.assert_not_called()
+        first, second = intake.plans
+        self.assertEqual(first, self.first_dated)
+        self.assertEqual(plan_dates(second), plan_dates(edit))
+        self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_prose_quantities_do_not_override_shifted_follow_up_dates(self) -> None:
+        new_range = (date(2027, 1, 5), date(2027, 1, 6))
+        first_edit = PlanChatInput(plan_index=1, travelers=ExtractedTravelers(adults=1))
+        second_edit = PlanChatInput(
+            plan_index=2,
+            travelers=ExtractedTravelers(adults=2),
+            start_date=new_range[0],
+            end_date=new_range[1],
+        )
+        intake = await extract_plans(
+            self.runtime(first_edit, second_edit),
+            self.registry,
+            "Set the number of adults in the first plan to 1. Keep its dates from 20/12/2026 "
+            "to 22/12/2026. Set the number of adults in the second plan to 2. "
+            "It was from 04/01/2027 to 05/01/2027; move it one day later.",
+            self.previous,
+        )
+        first, second = intake.plans
+        self.assertEqual(plan_dates(first), _FIRST)
+        self.assertEqual(first.travelers, first_edit.travelers)
+        self.assertEqual(first.stated_duration_days, 3)
+        self.assertEqual(plan_dates(second), new_range)
+        self.assertEqual(second.travelers, second_edit.travelers)
+        self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_prose_quantities_are_not_list_markers_on_creation(self) -> None:
+        intake = await extract_plans(
+            self.runtime(self.first_dated, self.second_dated),
+            self.registry,
+            "Create two plans: set adults to 1. Da Lat 20/12/2026 to 22/12/2026. "
+            "Set adults to 2. Nha Trang 04/01/2027 to 05/01/2027.",
+            None,
+        )
+        self.assertEqual(intake.plans, (self.first_dated, self.second_dated))
+
+    async def test_structural_numbered_follow_up_preserves_model_dates(self) -> None:
+        edit = PlanChatInput(plan_index=2, start_date=date(2027, 1, 5), end_date=date(2027, 1, 6))
+        intake = await extract_plans(
+            self.runtime(PlanChatInput(plan_index=1), edit),
+            self.registry,
+            "1. Keep 20/12/2026 to 22/12/2026.\n2. Move 04/01/2027 to 05/01/2027 one day later.",
+            self.previous,
+        )
         first, second = intake.plans
         self.assertEqual(first, self.first_dated)
         self.assertEqual(plan_dates(second), plan_dates(edit))

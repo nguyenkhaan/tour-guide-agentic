@@ -27,13 +27,7 @@ from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 
 _CALENDAR_DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})(?!\d)")
-_NUMBERED_CLAUSE = re.compile(r"(?<!\S)([1-3])[.)]\s+")
-_NUMBERED_REFERENCE_PREFIX = re.compile(
-    r"\b(?:plan|trip|day|person|number|option|itinerary|"
-    r"kế[ \t]+hoạch|chuyến(?:[ \t]+đi)?|ngày|người|số|thứ|phương[ \t]+án|lịch[ \t]+trình|"
-    r"ke[ \t]+hoach|chuyen(?:[ \t]+di)?|ngay|nguoi|so|thu|phuong[ \t]+an|lich[ \t]+trinh)[ \t]+\Z",
-    re.IGNORECASE,
-)
+_FIRST_NUMBERED_CLAUSE = re.compile(r"(?:^|[\n:;,])[ \t]*(1)([.)])[ \t]+")
 
 
 def _explicit_dates(text: str) -> tuple[date, ...]:
@@ -55,11 +49,12 @@ def _numbered_plan_segments(text: str, plans: tuple[PlanChatInput, ...]) -> list
         plan.plan_index not in (None, index) for index, plan in enumerate(plans, start=1)
     ):
         return []
-    markers = [
-        match
-        for match in _NUMBERED_CLAUSE.finditer(text)
-        if not _NUMBERED_REFERENCE_PREFIX.search(text, 0, match.start())
-    ]
+    first = _FIRST_NUMBERED_CLAUSE.search(text)
+    if first is None:
+        return []
+    delimiter = re.escape(first[2])
+    next_marker = re.compile(rf"[\n:;,.!?][ \t]*([1-3]){delimiter}[ \t]+")
+    markers = [first, *next_marker.finditer(text, first.end())]
     if [int(match[1]) for match in markers] != list(range(1, len(plans) + 1)):
         return []
     boundaries = [match.start() for match in markers[1:]] + [len(text)]
@@ -191,7 +186,7 @@ async def extract_plans(
         )
     ) or (previous is not None and source in {"auto", "none", "tu dong", "khong can", "tu chon"})
     plans: list[PlanChatInput] = []
-    distinct_segments = _numbered_plan_segments(text, extraction.plans)
+    distinct_segments = _numbered_plan_segments(text, extraction.plans) if previous is None else []
     single_plan_scope = len(extraction.plans) == 1 and (
         previous is None or (previous.plan_count <= 1 and len(previous.plans) <= 1)
     )
