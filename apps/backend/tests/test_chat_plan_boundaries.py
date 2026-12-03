@@ -239,6 +239,7 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
         first_model = _ObservedPlanningModel("da-lat")
         second_model = _ObservedPlanningModel("da-lat", fail_planning=True)
         models = iter((first_model, second_model))
+        expected_first_calls = [PlannerDraft, *([ReviewReportResponse] * len(REVIEWER_NAMES))]
 
         def create_runtime(
             *,
@@ -248,7 +249,11 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             purpose: Literal["default", "planning"] = "default",
         ) -> AgentRuntime:
             self.assertEqual(purpose, "planning")
-            return next(models).runtime(context=context, session=session, trace_sink=trace_sink)
+            model = next(models)
+            if model is second_model:
+                self.assertEqual(first_model.calls, expected_first_calls)
+                self.assertEqual(first_model.reviewers, set(REVIEWER_NAMES))
+            return model.runtime(context=context, session=session, trace_sink=trace_sink)
 
         request = NarrationRequest(
             destination_id="da-lat",
@@ -298,6 +303,7 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
                 "Created 1/2 fully reviewed draft plans. Could not create 1/2 draft plans.",
             )
             self.assertEqual(result["plan_proposal"]["status"], "approved")
+            self.assertEqual(result["plan_proposal"]["proposal_id"], str(proposal.proposal_id))
             self.assertEqual(len(result["created_plans"]), 1)
             card = result["created_plans"][0]
             self.assertEqual(card["status"], "draft")
@@ -334,8 +340,12 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
                 before_replay = (trip.trip_id, trip.version, trip.state_json)
 
             self.assertEqual(runtime.call_count, 2)
-            self.assertEqual(first_model.reviewers, set(REVIEWER_NAMES))
-            expected_first_calls = [PlannerDraft, *([ReviewReportResponse] * len(REVIEWER_NAMES))]
+            first_context, second_context = [
+                call.kwargs["context"] for call in runtime.call_args_list
+            ]
+            self.assertEqual(first_context.trip_id, before_replay[0])
+            self.assertIsNotNone(second_context.trip_id)
+            self.assertNotEqual(second_context.trip_id, first_context.trip_id)
             self.assertEqual(first_model.calls, expected_first_calls)
             self.assertEqual(second_model.calls, [PlannerDraft])
 
