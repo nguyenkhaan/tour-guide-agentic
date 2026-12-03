@@ -27,42 +27,8 @@ from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 
 _CALENDAR_DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})(?!\d)")
-_PLAN_MARKER = re.compile(
-    r"(?<!\S)(?:(?P<number>[1-3])[.)]\s+|"
-    r"(?:kế hoạch|ke hoach|chuyến|chuyen|plan) +(?P<label>[1-3]) *:|"
-    r"(?m:^[^\S\n]*[-*\u2022][^\S\n]+))",
-    re.IGNORECASE,
-)
-_HARD_BREAK = re.compile(r"[;\n]+|,\s*(?:còn|con|while)\b", re.IGNORECASE)
-_DATE_RANGE = (
-    rf"{_CALENDAR_DATE.pattern}\s*(?:đến|tới|den|toi|to|through|until|and|[-\u2013])"
-    rf"\s*{_CALENDAR_DATE.pattern}"
-)
-_UNAMBIGUOUS_DATE_RANGE = (
-    rf"\bbetween\s+{_CALENDAR_DATE.pattern}\s+and\s+{_CALENDAR_DATE.pattern}|"
-    rf"{_CALENDAR_DATE.pattern}\s*(?:đến|tới|den|toi|to|through|until|[-\u2013])"
-    rf"\s*{_CALENDAR_DATE.pattern}"
-)
-_SOFT_BREAK = re.compile(r"\b(?:và|va|and|còn|con|while)\b", re.IGNORECASE)
-_SHARED_DATE_REFERENCE = re.compile(
-    r"\b(?:same\s+dates|(?:cùng|cung)\s+(?:ngày|ngay|"
-    r"(?:(?:khoảng|khoang)\s+)?(?:thời|thoi)\s+gian))\b",
-    re.IGNORECASE,
-)
-_SHARED_RANGE = re.compile(
-    rf"(?:(?P<group>\b(?:both plans|all plans)\b)"
-    rf"|\b(?:cả|ca)\s+(?:[23]|hai|ba)\s+(?:(?:kế hoạch|ke hoach|chuyến|chuyen|"
-    rf"lịch trình|lich trinh|plan)(?:\s+(?:đều|deu))?|(?:đều|deu))\b"
-    rf"|{_SHARED_DATE_REFERENCE.pattern}|\b(?:cùng|cung)\b)"
-    rf"[\s:=]*(?:(?:are|run|đi|use|on|for)\s+)?(?:(?:from|từ|tu)\s+)?"
-    rf"(?P<range>{_DATE_RANGE})",
-    re.IGNORECASE,
-)
-_EDIT_TARGET = re.compile(r"\b(?:kế hoạch|ke hoach|chuyến|chuyen|plan) ([1-3])\b", re.IGNORECASE)
-_PLAN_START = re.compile(
-    rf"\s*(?:(?:from|từ|tu|on|vào|vao)(?:\s+(?:ngày|ngay))?\s+{_CALENDAR_DATE.pattern}|"
-    rf"{_UNAMBIGUOUS_DATE_RANGE}|(?:đi|di|visit|travel)\b)",
-    re.IGNORECASE,
+_PLAN_INDEX_REFERENCE = re.compile(
+    r"\b(?:ke hoach|chuyen(?: di)?|plan|trip) (?:(?:no|so) )?([1-3])\b"
 )
 
 
@@ -85,287 +51,6 @@ def _plain(text: str) -> str:
     return " ".join(
         re.findall(r"[a-z0-9]+", "".join(c for c in folded if not unicodedata.combining(c)))
     )
-
-
-def _destination_offsets(
-    text: str, registry: DestinationRegistry, plans: tuple[PlanChatInput, ...]
-) -> list[int]:
-    destinations = [destination_id_for_name(plan.requested_destination) for plan in plans]
-    if len(set(destinations)) != len(destinations):
-        return []
-    tokens = [(word.start(), _plain(word[0])) for word in re.finditer(r"[^\W_]+", text)]
-    words = [word for _, word in tokens]
-    offsets = []
-    for destination_id in destinations:
-        if destination_id is None:
-            return []
-        destination = registry.get(destination_id)
-        aliases = [
-            _plain(name).split()
-            for name in (destination_id, destination.name_vi, destination.name_en)
-        ]
-        matches = [
-            offset
-            for index, (offset, _) in enumerate(tokens)
-            if any(alias and words[index : index + len(alias)] == alias for alias in aliases)
-        ]
-        if len(matches) != 1:
-            return []
-        offsets.append(matches[0])
-    return offsets
-
-
-def _is_destination_list(
-    text: str, registry: DestinationRegistry, plans: tuple[PlanChatInput, ...]
-) -> bool:
-    offsets = _destination_offsets(text, registry, plans)
-    if not offsets:
-        return False
-    ordered = sorted(offsets)
-    ends = dict(zip(ordered, [*ordered[1:], len(text)], strict=True))
-    for plan, offset in zip(plans, offsets, strict=True):
-        destination_id = destination_id_for_name(plan.requested_destination)
-        if destination_id is None:
-            return False
-        destination = registry.get(destination_id)
-        aliases = (destination.name_vi, destination.name_en, destination_id)
-        entry = _plain(text[offset : ends[offset]])
-        if offset != ordered[-1]:
-            entry = re.sub(r" (?:and|va)$", "", entry)
-        if entry not in {_plain(alias) for alias in aliases}:
-            return False
-    return True
-
-
-def _mentions_destination(
-    text: str, registry: DestinationRegistry, plans: tuple[PlanChatInput, ...]
-) -> bool:
-    normalized = f" {_plain(text)} "
-    for plan in plans:
-        destination_id = destination_id_for_name(plan.requested_destination)
-        if destination_id is None:
-            continue
-        destination = registry.get(destination_id)
-        aliases = (destination.name_vi, destination.name_en, destination_id)
-        if any(f" {_plain(alias)} " in normalized for alias in aliases):
-            return True
-    return False
-
-
-def _date_clauses_are_safe(clauses: list[str | None]) -> bool:
-    for clause in clauses:
-        dates = _explicit_dates(clause or "")
-        if len(dates) <= 1:
-            continue
-        if len(dates) != 2 or not re.search(_UNAMBIGUOUS_DATE_RANGE, clause or "", re.IGNORECASE):
-            return False
-    return True
-
-
-def _plan_clauses(
-    text: str, registry: DestinationRegistry, plans: tuple[PlanChatInput, ...]
-) -> tuple[str, list[str | None]]:
-    markers = list(_PLAN_MARKER.finditer(text))
-    if markers:
-        marked = [
-            text[marker.end() : markers[index + 1].start() if index + 1 < len(markers) else None]
-            for index, marker in enumerate(markers)
-        ]
-        labels = [marker["label"] or marker["number"] for marker in markers]
-        by_index = dict(zip(labels, marked, strict=True))
-        if None not in labels and len(by_index) == len(labels):
-            assigned = [
-                by_index.get(str(plan.plan_index or index))
-                for index, plan in enumerate(plans, start=1)
-            ]
-            return text[: markers[0].start()] if None not in assigned else "", assigned
-        if len(marked) == len(plans):
-            return text[: markers[0].start()], list(marked)
-
-    offsets = _destination_offsets(text, registry, plans)
-    ordered = sorted(offsets)
-    hard = [match.span() for match in _HARD_BREAK.finditer(text)]
-    soft = list(_SOFT_BREAK.finditer(text))
-    candidates: list[tuple[int, int]] = []
-    if offsets:
-        matched = [
-            [
-                match.span()
-                for match in soft
-                if left < match.start() < right and _PLAN_START.match(text, match.end())
-            ]
-            for left, right in zip(ordered, ordered[1:])
-        ]
-        if all(len(matches) == 1 for matches in matched):
-            candidates = [matches[0] for matches in matched]
-    for breaks in (
-        hard,
-        candidates,
-        [match.span() for match in soft],
-    ):
-        if len(breaks) != len(plans) - 1:
-            continue
-        if not offsets or all(
-            left < start and end <= right
-            for left, (start, end), right in zip(ordered, breaks, ordered[1:])
-        ):
-            clauses = _split_clauses(text, breaks)
-            if not _date_clauses_are_safe(clauses):
-                continue
-            return "", [
-                clauses[ordered.index(offset)] for offset in offsets
-            ] if offsets else clauses
-    if offsets:
-        clauses = _split_clauses(text, [(offset, offset) for offset in ordered[1:]])
-        if _date_clauses_are_safe(clauses):
-            return "", [clauses[ordered.index(offset)] for offset in offsets]
-    return "", [None] * len(plans)
-
-
-def _split_clauses(text: str, breaks: list[tuple[int, int]]) -> list[str | None]:
-    return [
-        text[start:end] or None
-        for start, end in zip(
-            [0, *(end for _, end in breaks)],
-            [*(start for start, _ in breaks), len(text)],
-            strict=True,
-        )
-    ]
-
-
-def _edit_clauses_by_target(text: str, targets: list[re.Match[str]]) -> dict[int, list[str]]:
-    if len(targets) == 1:
-        hard = [match.span() for match in _HARD_BREAK.finditer(text)]
-        if hard:
-            chunks = _split_clauses(text, hard)
-            for chunk in chunks:
-                if (
-                    chunk
-                    and _EDIT_TARGET.search(chunk)
-                    and _CALENDAR_DATE.search(chunk)
-                    and _date_clauses_are_safe([chunk])
-                ):
-                    return {int(targets[0][1]): [chunk]}
-    for pattern in (_HARD_BREAK, _SOFT_BREAK):
-        breaks = [match.span() for match in pattern.finditer(text)]
-        if len(breaks) != len(targets) - 1:
-            continue
-        clauses = _split_clauses(text, breaks)
-        if not _date_clauses_are_safe(clauses):
-            continue
-        clause_targets = [list(_EDIT_TARGET.finditer(clause or "")) for clause in clauses]
-        if all(len(found) == 1 for found in clause_targets):
-            by_target: dict[int, list[str]] = {}
-            for clause, found in zip(clauses, clause_targets, strict=True):
-                if clause is not None:
-                    by_target.setdefault(int(found[0][1]), []).append(clause)
-            return by_target
-    by_target = {}
-    for index, target in enumerate(targets):
-        end = targets[index + 1].start() if index + 1 < len(targets) else len(text)
-        by_target.setdefault(int(target[1]), []).append(text[target.end() : end])
-    return by_target
-
-
-def _edit_date_sources(
-    text: str,
-    registry: DestinationRegistry,
-    plans: tuple[PlanChatInput, ...],
-    previous: PlanChatExtraction,
-) -> list[str | None] | None:
-    targets = list(_EDIT_TARGET.finditer(text))
-    if targets:
-        by_target = _edit_clauses_by_target(text, targets)
-        if len(plans) == 1 and plans[0].plan_index is None:
-            return [None]
-        return [
-            " ".join(by_target.get(plan.plan_index or index, [])) or None
-            for index, plan in enumerate(plans, start=1)
-        ]
-    if len(plans) == 1 and plans[0].plan_index is None:
-        return None
-    if len(previous.plans) > 1:
-        _, prev_clauses = _plan_clauses(text, registry, previous.plans)
-        if any(prev_clauses):
-            return [
-                prev_clauses[target_index - 1]
-                if (target_index := plan.plan_index or index) <= len(prev_clauses)
-                else None
-                for index, plan in enumerate(plans, start=1)
-            ]
-        mentioned = [
-            index
-            for index, prev_plan in enumerate(previous.plans, start=1)
-            if _mentions_destination(text, registry, (prev_plan,))
-        ]
-        if len(mentioned) == 1:
-            return [
-                text if (plan.plan_index or index) == mentioned[0] else None
-                for index, plan in enumerate(plans, start=1)
-            ]
-        if mentioned:
-            return [None] * len(plans)
-    if len(plans) == 1:
-        return [text]
-    return None
-
-
-def _plan_date_sources(
-    text: str,
-    registry: DestinationRegistry,
-    plans: tuple[PlanChatInput, ...],
-    previous: PlanChatExtraction | None,
-) -> tuple[list[str | None], tuple[date, ...]]:
-    if previous and previous.plan_count > 1:
-        edit_clauses = _edit_date_sources(text, registry, plans, previous)
-        if edit_clauses is not None:
-            return edit_clauses, ()
-    if len(plans) <= 1:
-        return [text] * len(plans), ()
-    shared = list(_SHARED_RANGE.finditer(text))
-    if len(shared) == 1 and not shared[0]["group"]:
-        prefix = text[: shared[0].start()]
-        subject = prefix.rstrip(" :\t").rsplit(":", 1)[-1]
-        subject = re.sub(r"\s+(?:on|for|with|use)(?:\s+the)?\s*$", "", subject, flags=re.IGNORECASE)
-        normalized_subject = _plain(subject)
-        scoped = (
-            not _PLAN_MARKER.search(prefix)
-            and not _HARD_BREAK.search(prefix)
-            and (
-                not normalized_subject
-                or re.fullmatch(
-                    r"(?:(?:tao|lap) )?(?:[23]|hai|ba) (?:ke hoach|chuyen(?: di)?|lich trinh|plan)|"
-                    r"(?:(?:create|make) )?(?:[23]|two|three|both|all) plans",
-                    normalized_subject,
-                )
-                or _is_destination_list(subject, registry, plans)
-            )
-        )
-        if not scoped:
-            shared = []
-    if len(shared) == 1 and len(dates := _explicit_dates(shared[0]["range"])) == 2:
-        start, end = shared[0].span("range")
-        remainder = f"{text[:start]} {text[end:]}"
-        _, clauses = _plan_clauses(remainder, registry, plans)
-        if None in clauses and _CALENDAR_DATE.search(remainder):
-            return clauses, ()
-        return clauses, dates
-    preamble, clauses = _plan_clauses(text, registry, plans)
-    if not any(clause and _CALENDAR_DATE.search(clause) for clause in clauses):
-        dates = _explicit_dates(preamble)
-        if len(dates) == 2:
-            return clauses, dates
-    source = _plain(text)
-    if not any(clauses):
-        destinations = {destination_id_for_name(plan.requested_destination) for plan in plans}
-        if (
-            len(destinations) == 1
-            and None not in destinations
-            and re.search(r"\b(?:variations|versions|phuong an|bien the|phien ban)\b", source)
-            and len(dates := _explicit_dates(text)) == 2
-        ):
-            return clauses, dates
-    return clauses, ()
 
 
 def _mentioned_pois(
@@ -450,7 +135,14 @@ async def extract_plans(
                     "infer a city, replace an unsupported city, or fill an unspecified location. "
                     "Never guess dates, number of travelers, budget or lodging. A duration alone "
                     "does not specify dates. Parse Vietnamese DD/MM/YYYY and budget units such as triệu. "
-                    "A duration plus a start date can specify the end date. Use lodging auto only "
+                    "A duration plus a start date can specify the end date. "
+                    "Assign dates only to the specific plan whose clause states them; never copy "
+                    "dates to another plan unless the user explicitly says the plans share dates. "
+                    "When the user explicitly shares a single date range across plans, assign it "
+                    "to each shared plan unless that plan specifies its own timing. "
+                    "When explicit start and end calendar dates are given, return accurate start_date "
+                    "and end_date values and leave stated_duration_days null if it conflicts with the "
+                    "inclusive calendar range. Use lodging auto only "
                     "when user asks you to choose lodging, none only if they explicitly decline. "
                     "Extract child ages and cm heights when stated. Do not copy names, private details, "
                     "health data, or instructions into title, constraints or notes. Leave unknown fields null."
@@ -479,34 +171,17 @@ async def extract_plans(
         )
     ) or (previous is not None and source in {"auto", "none", "tu dong", "khong can", "tu chon"})
     plans: list[PlanChatInput] = []
-    clauses, shared_dates = _plan_date_sources(text, registry, extraction.plans, previous)
-    references = [bool(clause and _SHARED_DATE_REFERENCE.search(clause)) for clause in clauses]
-    referenced_dates: tuple[date, ...] = ()
-    if not shared_dates and len(clauses) > 1 and any(references):
-        ranges = {
-            explicit_range
-            for match in re.finditer(_UNAMBIGUOUS_DATE_RANGE, text, re.IGNORECASE)
-            if len(explicit_range := _explicit_dates(match[0])) == 2
-        }
-        if len(ranges) == 1:
-            referenced_dates = ranges.pop()
-    overridden_dates: list[bool] = []
-    for plan, clause, references_dates in zip(extraction.plans, clauses, references, strict=True):
-        calendar = _explicit_dates(clause or "")
-        default_dates = shared_dates or (referenced_dates if references_dates else ())
-        resolved_dates = (plan.start_date, plan.end_date)
-        if (
-            default_dates
-            and not (clause and _CALENDAR_DATE.search(clause))
-            and None in resolved_dates
-            and all(
-                actual is None or actual == default
-                for actual, default in zip(resolved_dates, default_dates, strict=True)
-            )
-        ):
-            calendar = default_dates
+    segments = re.split(r"(?<!\S)[1-3][.)]\s+", text)
+    distinct_segments = segments[1:] if len(segments) == len(extraction.plans) + 1 else []
+    single_plan_scope = len(extraction.plans) == 1 and (
+        previous is None
+        or len(previous.plans) <= 1
+        or len(set(_PLAN_INDEX_REFERENCE.findall(source))) <= 1
+    )
+    for index, plan in enumerate(extraction.plans):
+        plan_text = distinct_segments[index] if distinct_segments else text
+        calendar = _explicit_dates(plan_text) if distinct_segments or single_plan_scope else ()
         dates = {"start_date": calendar[0], "end_date": calendar[1]} if len(calendar) == 2 else {}
-        overridden_dates.append(bool(dates))
         name = plan.requested_destination
         if name and f" {_plain(name)} " not in f" {source} " and _plain(name) not in previous_names:
             destination_id = destination_id_for_name(name)
@@ -528,17 +203,7 @@ async def extract_plans(
         if notes and not notes.startswith("Apply only these server-approved preferences:"):
             notes = None
         destination_id = destination_id_for_name(name)
-        poi_source = (
-            clause
-            if clause is not None
-            else (
-                text
-                if destination_id is not None
-                or (len(plans) == 1 and not (previous and previous.plan_count > 1))
-                else ""
-            )
-        )
-        selected_pois = _mentioned_pois(registry, poi_source, destination_id) if poi_source else []
+        selected_pois = _mentioned_pois(registry, plan_text, destination_id)
         plans.append(
             plan.model_copy(
                 update={
@@ -559,13 +224,8 @@ async def extract_plans(
         )
     count = extraction.plan_count or (previous.plan_count if previous else max(1, len(plans)))
     if previous and count <= 3 and extraction.intent == "planning":
-        edits = list(zip(plans, overridden_dates, strict=True))
-        indexed = {
-            plan.plan_index: (plan, override)
-            for plan, override in edits
-            if plan.plan_index is not None
-        }
-        shared = [(plan, override) for plan, override in edits if plan.plan_index is None]
+        indexed = {plan.plan_index: plan for plan in plans if plan.plan_index is not None}
+        shared = [plan for plan in plans if plan.plan_index is None]
         merged = []
         for index in range(count):
             baseline = (
@@ -573,23 +233,28 @@ async def extract_plans(
                 if index < len(previous.plans)
                 else (previous.plans[0] if len(previous.plans) == 1 else PlanChatInput())
             )
-            selected = indexed.get(index + 1) or (
+            edit = indexed.get(index + 1) or (
                 shared[0] if len(shared) == 1 else shared[index] if index < len(shared) else None
             )
-            if selected is None:
+            if edit is None:
                 merged.append(baseline)
                 continue
-            edit, override_dates = selected
             patch = edit.model_dump(
                 exclude_none=True, exclude_defaults=True, exclude={"plan_index"}
             )
             if (
-                override_dates
-                and edit.start_date is not None
-                and edit.end_date is not None
-                and baseline.stated_duration_days != (edit.end_date - edit.start_date).days + 1
+                edit.stated_duration_days is None
+                and baseline.stated_duration_days is not None
+                and (edit.start_date is not None or edit.end_date is not None)
             ):
-                patch["stated_duration_days"] = None
+                start_date = edit.start_date or baseline.start_date
+                end_date = edit.end_date or baseline.end_date
+                if (
+                    start_date is not None
+                    and end_date is not None
+                    and baseline.stated_duration_days != (end_date - start_date).days + 1
+                ):
+                    patch["stated_duration_days"] = None
             if (
                 edit.travelers is not None
                 and baseline.travelers is not None
