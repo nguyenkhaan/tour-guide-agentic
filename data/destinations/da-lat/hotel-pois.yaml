@@ -17,15 +17,18 @@ pois:
   - source_id: src:da-lat:poi:026:official-policy
     url: https://anamandara-resort.com/vi/resort-policy/
     license: null
-  - source_id: src:da-lat:poi:026:image1
-    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    license: Public domain (author release)
   - source_id: src:da-lat:poi:026:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-993590/ana-mandara-villas-dalat-resort-and-spa/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vietnamcoracle:poi-026a-image
+    url: https://www.vietnamcoracle.com/ana-mandara-villas-dalat/
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:phetravel:poi-026b-image
+    url: https://phetravel.com/ana-mandara-villas-dalat
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: verified
@@ -64,12 +67,12 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc4i12000bepo2v913B8_R_960_660_R5_D.jpg
+  - url: https://cms.vietnamcoracle.com/wp-content/uploads/2025/01/20241217_124208-title-final-scaled.jpg
     is_primary: true
-    source_id: src:da-lat:poi:026:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    source_id: src:da-lat:vietnamcoracle:poi-026a-image
+  - url: https://phetravel.com/uploads/2022-03-28-3.jpg.webp
     is_primary: false
-    source_id: src:da-lat:poi:026:image1
+    source_id: src:da-lat:phetravel:poi-026b-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -93,15 +96,15 @@ pois:
   - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
     url: https://dalat.vn/en/dalatduparc
     license: null
-  - source_id: src:da-lat:poi:027:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
-    license: Public domain (author release)
   - source_id: src:da-lat:poi:027:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-993584/du-parc-hotel-dalat/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:mia:poi-027-image
+    url: https://mia.vn/cam-nang-du-lich/du-parc-hotel-dalat-review-19738
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: verified
@@ -140,12 +143,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0225j120008fbcfwcFA48_R_960_660_R5_D.jpg
+  - url: https://mia.vn/media/uploads/blog-du-lich/du-parc-hotel-dalat-1-1764606678.jpg
     is_primary: true
-    source_id: src:da-lat:poi:027:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
-    is_primary: false
-    source_id: src:da-lat:poi:027:image1
+    source_id: src:da-lat:mia:poi-027-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -172,6 +172,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:bestprice:poi-028-image
+    url: https://www.bestprice.vn/khach-san/da-lat-edensee-lake-resort-spa-186.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: verified
@@ -210,9 +213,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1l12000ttrg71k2766_R_960_660_R5_D.jpg
+  - url: https://owa.bestprice.vn/images/hotels/uploads/da-lat-edensee-lake-resort-spa-5f2d0a6b7e866.jpg
     is_primary: true
-    source_id: src:da-lat:poi:028:tripcom
+    source_id: src:da-lat:bestprice:poi-028-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -233,9 +236,6 @@ pois:
   - source_id: src:da-lat:poi:029:official-hotel-info
     url: https://www.dalatpalacehotel.com/thong-tin-chung/
     license: null
-  - source_id: src:da-lat:poi:029:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
-    license: CC BY-SA 2.0
   - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
     url: https://dalat.vn/en/khachsandalat
     license: null
@@ -245,6 +245,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vietnamfinance:poi-029-image
+    url: https://vietnamfinance.vn/theo-dong-lich-su-dalat-palace-heritage-toa-lau-dai-trang-le-giua-xu-so-ngan-hoa-d56674.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -283,12 +286,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/02271120009urrpyrF0A3_R_960_660_R5_D.jpg
+  - url: https://i.ex-cdn.com/vietnamfinance.vn/files/f1/news/hoaithuong/2020/10/13/Dalat%20Palace%20Heritage/Dalat%20Palace%20Heritage.jpg
     is_primary: true
-    source_id: src:da-lat:poi:029:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
-    is_primary: false
-    source_id: src:da-lat:poi:029:image1
+    source_id: src:da-lat:vietnamfinance:poi-029-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -318,6 +318,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:bazantravel:poi-030-image
+    url: https://bazantravel.com/khu-nghi-duong-binh-an-village-resort-da-lat/
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -356,9 +359,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0583u12000tpap6095795_Z_1280_853_R50_Q90.jpg
+  - url: https://bazantravel.com/cdn/medias/uploads/70/70092-binh-an-village-resort-da-lat-700x467.jpg
     is_primary: true
-    source_id: src:da-lat:poi:030:tripcom
+    source_id: src:da-lat:bazantravel:poi-030-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -373,9 +376,9 @@ pois:
   lat: 11.941142
   lon: 108.43328
   source_urls:
-  - source_id: src:da-lat:poi:031:frontdesk-review
+  - source_id: src:da-lat:booking:poi-031-image
     url: https://www.booking.com/hotel/vn/hali-da-lat-thanh-pho-da-lat.en-gb.html
-    license: null
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:031:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/
     license: All Rights Reserved (Proprietary)
@@ -420,9 +423,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1v12000sgs1ae62403_R_960_660_R5_D.jpg
+  - url: https://cf.bstatic.com/xdata/images/hotel/max1024x768/827522353.jpg?hp=1&k=7829e5b4fcd55ef567d769e866547da99207eb64de83b4240d55c90190e29767&o=
     is_primary: true
-    source_id: src:da-lat:poi:031:tripcom
+    source_id: src:da-lat:booking:poi-031-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -446,6 +449,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:tripadvisor:poi-032-image
+    url: https://www.tripadvisor.be/Hotel_Review-g293922-d25102462-Reviews-Dream_Boutique_Hotel_Da_Lat-Da_Lat_Lam_Dong_Province.html
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -484,9 +490,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0223c12000cvnmwl6B1BA_R_960_660_R5_D.jpg
+  - url: https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2f/d7/51/2d/caption.jpg?h=1100&s=1&w=1100
     is_primary: true
-    source_id: src:da-lat:poi:032:tripcom
+    source_id: src:da-lat:tripadvisor:poi-032-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -510,6 +516,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:tiimhotel:poi-033-image
+    url: https://tiimhotel.vn/hotel/nature-hotel-le-dai-hanh
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -548,9 +557,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc2z12000m4oxuldC07F_R_960_660_R5_D.jpg
+  - url: https://tiimhotel.vn/uploads/images/TH2438/Other/5.JPG
     is_primary: true
-    source_id: src:da-lat:poi:033:tripcom
+    source_id: src:da-lat:tiimhotel:poi-033-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -574,6 +583,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:2trip:poi-034-image
+    url: https://2trip.vn/review/saigons-book-hotel-da-lat
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -612,9 +624,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1a12000huhbpby752E_R_960_660_R5_D.jpg
+  - url: https://2trip.vn/wp-content/uploads/2020/12/saigons-book-hotel-da-lat-5.jpg
     is_primary: true
-    source_id: src:da-lat:poi:034:tripcom
+    source_id: src:da-lat:2trip:poi-034-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -637,6 +649,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:chudu24:poi-035-image
+    url: https://khachsan.chudu24.com/ks.15399.khach-san-the-western-hill-da-lat.html
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -675,9 +690,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc5m12000sv9ymjd4EFD_R_960_660_R5_D.jpg
+  - url: https://du-lich.chudu24.com/f/m/2406/06/khach-san-the-western-hill-da-lat-1.jpg
     is_primary: true
-    source_id: src:da-lat:poi:035:tripcom
+    source_id: src:da-lat:chudu24:poi-035-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -701,6 +716,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:mia:poi-036-image
+    url: https://mia.vn/cam-nang-du-lich/mot-saphir-dalat-hotel-noi-bat-kien-truc-phap-co-xua-6103
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -739,9 +757,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc2i12000jju720g9F8B_R_960_660_R5_D.jpg
+  - url: https://media.mia.vn/uploads/blog-du-lich/mot-saphir-dalat-hotel-noi-bat-kien-truc-phap-co-xua-01-1653821675.jpg
     is_primary: true
-    source_id: src:da-lat:poi:036:tripcom
+    source_id: src:da-lat:mia:poi-036-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -765,6 +783,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:hotelscom:poi-037-image
+    url: https://vi.hotels.com/ho3825319680/sandals-mimosa/
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -803,9 +824,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc4q12000s18x4b701D5_R_960_660_R5_D.jpg
+  - url: https://images.trvl-media.com/lodging/120000000/119510000/119510000/119509990/b1882d7c.jpg?impolicy=resizecrop&ra=fill&rh=575&rw=575
     is_primary: true
-    source_id: src:da-lat:poi:037:tripcom
+    source_id: src:da-lat:hotelscom:poi-037-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -829,6 +850,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vigotrip:poi-038-image
+    url: https://vigotrip.com/tour/combo-3n2d-lens-da-lat-hotel-3-ve-may-bay-tu-ho-chi-minh-tid277
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -867,9 +891,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1q12000t6i0b0442EC_R_960_660_R5_D.jpg
+  - url: https://img.vigotrip.com/crop/1274x752/photo/2024/10/26/B3F8D698696B9007DF9572441BA96CAF.jpg
     is_primary: true
-    source_id: src:da-lat:poi:038:tripcom
+    source_id: src:da-lat:vigotrip:poi-038-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -893,6 +917,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:accor:poi-039-image
+    url: https://all.accor.com/hotel/B8H0/index.en.shtml
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -931,9 +958,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc3212000sapqwvkAA35_R_960_660_R5_D.jpg
+  - url: https://www.ahstatic.com/photos/b8h0_bab001_00_p_2048x1536.jpg
     is_primary: true
-    source_id: src:da-lat:poi:039:tripcom
+    source_id: src:da-lat:accor:poi-039-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -957,6 +984,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:soha:poi-040-image
+    url: https://soha.vn/tim-ve-thien-nhien-da-lat-nguyen-ban-tai-mo-stay-forest-resort-19824010514321613.htm
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -995,9 +1025,9 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0580x12000sguf6c735B8_R_960_660_R5_D.jpg
+  - url: https://sohanews.sohacdn.com/160588918557773824/2024/1/5/photo-2-1704357724604214229243-1704445774277-1704445774516418970878.png
     is_primary: true
-    source_id: src:da-lat:poi:040:tripcom
+    source_id: src:da-lat:soha:poi-040-image
   avg_visit_minutes: null
   tags:
   - accommodation

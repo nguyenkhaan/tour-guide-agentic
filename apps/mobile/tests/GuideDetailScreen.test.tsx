@@ -63,7 +63,7 @@ it("opens the narration reader without generating content on navigation", async 
   );
 
   expect(await screen.findByTestId("poi-detail-content")).toBeTruthy();
-  expect(within(screen.getByTestId("poi-fact-hours")).getByText("Chưa xác minh")).toBeTruthy();
+  expect(within(screen.getByTestId("poi-fact-hours")).getByText("chưa xác minh")).toBeTruthy();
   expect(screen.queryByText("Nội dung chi tiết chưa khả dụng.")).toBeNull();
   fireEvent.press(screen.getByTestId("guide-narrate-button"));
   expect(navigate).toHaveBeenCalledWith("NarrationReader", expect.objectContaining({ destinationId: "da-lat", poiId: "datanla", title: "Thác Datanla" }));

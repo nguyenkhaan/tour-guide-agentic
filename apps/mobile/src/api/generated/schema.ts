@@ -2778,6 +2778,10 @@ export interface components {
             /** Requires Booking Change */
             requires_booking_change: boolean;
             validation: components["schemas"]["ValidationResult"];
+            /** Weather Status */
+            weather_status?: {
+                [key: string]: "available" | "unavailable";
+            };
         };
         /** IssueApprovalRequest */
         IssueApprovalRequest: {
@@ -6307,7 +6311,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Destination catalog or database is unavailable */
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

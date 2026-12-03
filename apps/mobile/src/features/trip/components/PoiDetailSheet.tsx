@@ -1,24 +1,24 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
-  BookOpenText,
   Calendar,
   Camera,
   Clock,
-  ExternalLink,
   Home,
   Info,
   Landmark,
   MapPin,
   Shield,
   Sparkles,
-  Tag,
   Ticket,
   Timer,
   TreePine,
   Utensils,
   Waves,
-  X
+  ChevronLeft,
+  MoreHorizontal,
+  Route,
+  Volume1
 } from "lucide-react-native";
 import type { PoiDisplayInfo, PoiMetadata } from "../models/itineraryContracts";
 import {
@@ -31,6 +31,7 @@ import {
 } from "../models/itineraryContracts";
 import { tokens } from "../../../theme/tokens";
 import { remoteImageSource } from "../../../components/remoteImageSource";
+import { Badge } from "../../../components/Badge";
 
 interface PoiDetailSheetProps {
   poi: PoiDisplayInfo | null;
@@ -126,97 +127,83 @@ export function PoiDetailSheet({
   const verifiedImageUrl =
     isPoiImageVerified(poi) && !imageLoadFailed ? poi.imageUrl : null;
 
+  const description = poi.highlight_note ?? null;
+  const priceBadge = isPriceVerified
+    ? (poi.ticket_price_vnd !== null ? formatVnd(poi.ticket_price_vnd) : verifiedPriceRange ? `${formatVnd(verifiedPriceRange.min)} – ${formatVnd(verifiedPriceRange.max)}` : "Giá vé đã xác minh")
+    : "Giá vé chưa xác minh";
+  const openDirections = () => {
+    if (!hasValidCoords) return;
+    void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lon}`);
+  };
+
+  // 17-chi-tiet-dia-diem: full photo, ivory sheet sliding over it, outline narration + lime directions.
   return (
-    <Modal
-      animationType="slide"
-      transparent
-      visible={visible}
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-
-        <View style={styles.sheetContainer} testID="poi-detail-sheet">
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerTitleCol}>
-              <Text style={styles.titleVi}>{poi.name_vi}</Text>
-              {poi.name_en ? <Text style={styles.titleEn}>{poi.name_en}</Text> : null}
+    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen" visible={visible}>
+      <View style={styles.root} testID="poi-detail-sheet">
+        <View style={styles.hero}>
+          {verifiedImageUrl ? (
+            <Image accessibilityLabel={poi.name_vi} onError={() => setImageLoadFailed(true)} resizeMode="cover" source={remoteImageSource(verifiedImageUrl)} style={styles.heroImage} />
+          ) : (
+            <View style={styles.heroBannerFallback}>
+              <HeroCategoryBanner category={poi.category} />
+              <Text style={styles.heroBannerLabel}>{categoryVi}</Text>
             </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đóng"
-              onPress={onClose}
-              style={styles.closeBtn}
-              testID="poi-detail-close-btn"
-            >
-              <X size={20} color={tokens.color.textStrong} />
+          )}
+          <View style={styles.heroBar}>
+            <Pressable accessibilityLabel="Đóng" accessibilityRole="button" onPress={onClose} style={styles.iconButton} testID="poi-detail-close-btn">
+              <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
             </Pressable>
+            <View style={styles.heroTag}><Text numberOfLines={1} style={styles.heroTagText}>{poi.name_vi}</Text></View>
+            {onOpenGuide ? (
+              <Pressable accessibilityLabel="Xem trong Cẩm nang" accessibilityRole="button" onPress={() => onOpenGuide(poi)} style={styles.iconButton} testID="poi-open-guide-btn">
+                <MoreHorizontal color={tokens.color.ink} size={22} strokeWidth={1.9} />
+              </Pressable>
+            ) : <View style={styles.iconSpacer} />}
           </View>
+        </View>
 
-          <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* Hero Media: Verified Photo OR Clean Category Banner (never unverified <Image>) */}
-            {verifiedImageUrl ? (
-              <View style={styles.heroImageContainer}>
-                <Image
-                  accessibilityLabel={poi.name_vi}
-                  onError={() => setImageLoadFailed(true)}
-                  resizeMode="cover"
-                  source={remoteImageSource(verifiedImageUrl)}
-                  style={styles.heroImage}
-                />
-                {(extra.imageCaptionVi || poi.imageSourceUrl || poi.imageLicense) ? (
-                  <View style={styles.imageAttributionStrip}>
-                    {extra.imageCaptionVi ? (
-                      <Text style={styles.imageCaptionText} numberOfLines={2}>
-                        {extra.imageCaptionVi}
-                      </Text>
-                    ) : null}
-                    {(poi.imageSourceUrl || poi.imageLicense) ? (
-                      <Text style={styles.imageAttributionText} numberOfLines={2}>
-                        Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}
-                        {poi.imageLicense ? ` · ${poi.imageLicense}` : ""}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.heroBannerFallback}>
-                <HeroCategoryBanner category={poi.category} />
-                <Text style={styles.heroBannerLabel}>{categoryVi}</Text>
-              </View>
-            )}
-
-            {/* Badges Row */}
+        <View style={styles.sheet}>
+          <View style={styles.grab} />
+          <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.metaRow}>
+              <View style={styles.placeRow}><MapPin color={tokens.color.muted} size={16} strokeWidth={1.9} /><Text style={styles.placeText}>{categoryVi} · {poi.destination_id === "nha-trang" ? "Nha Trang" : "Đà Lạt"}</Text></View>
+              {poi.source_url ? <Badge label="Có nguồn" tone="green" /> : null}
+            </View>
+            <Text accessibilityRole="header" style={styles.titleVi}>{poi.name_vi}</Text>
+            {poi.name_en ? <Text style={styles.titleEn}>{poi.name_en}</Text> : null}
+            {description ? <Text style={styles.description}>{description}</Text> : null}
             <View style={styles.badgeRow}>
-              <View style={styles.categoryBadge}>
-                <Tag size={12} color={tokens.color.primary} />
-                <Text style={styles.categoryBadgeText}>{categoryVi}</Text>
-              </View>
-
-              <View style={styles.coordBadge}>
-                <MapPin size={12} color={tokens.color.muted} />
-                <Text style={styles.coordText}>
-                  {hasValidCoords
-                    ? `${poi.lat.toFixed(4)}, ${poi.lon.toFixed(4)}`
-                    : "Chưa xác minh toạ độ"}
-                </Text>
-              </View>
-
-              {accessStatusLabel ? (
-                <View style={styles.accessBadge} testID="poi-access-status-badge">
-                  <Text style={styles.accessBadgeText}>{accessStatusLabel}</Text>
-                </View>
+              <Badge Icon={Clock} label={isHoursVerified ? (poi.opening_hours ?? "") : "Giờ mở cửa: chưa xác minh"} style={styles.shadowBadge} tone="white" />
+              <Badge label={priceBadge} tone={isPriceVerified ? "green" : "red"} />
+              {accessStatusLabel ? <View style={styles.accessBadge} testID="poi-access-status-badge"><Text style={styles.accessBadgeText}>{accessStatusLabel}</Text></View> : null}
+            </View>
+            <View style={styles.ctaRow}>
+              {onNarrate ? (
+                <Pressable accessibilityLabel="Đọc thuyết minh địa điểm" accessibilityRole="button" onPress={() => onNarrate(poi)} style={[styles.cta, styles.ctaOutline]} testID="poi-narrate-btn">
+                  <Volume1 color={tokens.color.ink} size={20} strokeWidth={1.9} /><Text style={styles.ctaText}>Thuyết minh</Text>
+                </Pressable>
+              ) : null}
+              {hasValidCoords ? (
+                <Pressable accessibilityLabel="Chỉ đường trên Google Maps" accessibilityRole="button" onPress={openDirections} style={[styles.cta, styles.ctaLime]} testID="poi-open-google-maps-btn">
+                  <Route color={tokens.color.ink} size={20} strokeWidth={1.9} /><Text style={styles.ctaText}>Chỉ đường</Text>
+                </Pressable>
               ) : null}
             </View>
 
-            {/* AI Highlight Section */}
+            <View style={styles.secondaryActions}>
+              {onLocateOnMap ? <Pressable accessibilityLabel="Định vị trên bản đồ" accessibilityRole="button" onPress={() => onLocateOnMap(poi)} style={styles.secondaryChip}><MapPin color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Định vị trên bản đồ</Text></Pressable> : null}
+              {onAsk ? <Pressable accessibilityLabel="Hỏi về địa điểm này" accessibilityRole="button" onPress={() => onAsk(poi)} style={styles.secondaryChip} testID="poi-ask-btn"><Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Hỏi về địa điểm này</Text></Pressable> : null}
+            </View>
+
+            {verifiedImageUrl && extra.imageCaptionVi ? <Text style={styles.imageCaptionText}>{extra.imageCaptionVi}</Text> : null}
+            {verifiedImageUrl && (poi.imageSourceUrl || poi.imageLicense) ? (
+              <Text style={styles.imageAttributionText}>Ảnh: {poi.imageSourceUrl || "Nguồn đã xác minh"}{poi.imageLicense ? ` · ${poi.imageLicense}` : ""}</Text>
+            ) : null}
+
             {poi.highlight_note ? (
               <View style={styles.highlightCard}>
                 <View style={styles.highlightHeader}>
-                  <Sparkles size={16} color={tokens.color.accentStrong} />
+                  <Sparkles size={16} color={tokens.color.limeInk} />
                   <Text style={styles.highlightTitle}>Điểm nổi bật theo gợi ý AI</Text>
                 </View>
                 <Text style={styles.highlightContent}>{poi.highlight_note}</Text>
@@ -439,63 +426,9 @@ export function PoiDetailSheet({
               </Text>
             </View>
           </ScrollView>
-
-          {/* External Google Maps CTA (only when coordinates are finite) */}
-          {hasValidCoords ? (
-            <Pressable
-              accessibilityLabel="Mở trên Google Maps"
-              accessibilityRole="button"
-              onPress={() => {
-                void Linking.openURL(
-                  `https://www.google.com/maps/search/?api=1&query=${poi.lat},${poi.lon}`
-                );
-              }}
-              style={styles.googleMapsActionBtn}
-              testID="poi-open-google-maps-btn"
-            >
-              <ExternalLink size={16} color={tokens.color.primary} />
-              <Text style={styles.googleMapsActionBtnText}>Mở trên Google Maps</Text>
-            </Pressable>
-          ) : null}
-
-          {onNarrate ? <Pressable accessibilityRole="button" accessibilityLabel="Đọc thuyết minh địa điểm" onPress={() => onNarrate(poi)} style={styles.googleMapsActionBtn} testID="poi-narrate-btn"><BookOpenText size={16} color={tokens.color.primary} /><Text style={styles.googleMapsActionBtnText}>Thuyết minh · Ngắn / Chi tiết</Text></Pressable> : null}
-          {onAsk ? <Pressable accessibilityRole="button" accessibilityLabel="Hỏi về địa điểm này" onPress={() => onAsk(poi)} style={styles.googleMapsActionBtn} testID="poi-ask-btn"><Sparkles size={16} color={tokens.color.primary} /><Text style={styles.googleMapsActionBtnText}>Hỏi về địa điểm này</Text></Pressable> : null}
-          {onOpenGuide ? (
-            <Pressable
-              accessibilityLabel="Xem trong Cẩm nang"
-              accessibilityRole="button"
-              onPress={() => onOpenGuide(poi)}
-              style={styles.googleMapsActionBtn}
-              testID="poi-open-guide-btn"
-            >
-              <BookOpenText size={16} color={tokens.color.primary} />
-              <Text style={styles.googleMapsActionBtnText}>Xem trong Cẩm nang</Text>
-            </Pressable>
-          ) : null}
-
-          {/* Footer CTA Row: Locate on Map + Close */}
-          <View style={styles.footer}>
-            {onLocateOnMap ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Định vị trên bản đồ"
-                onPress={() => onLocateOnMap(poi)}
-                style={styles.locateActionBtn}
-              >
-                <MapPin size={16} color={tokens.color.primary} />
-                <Text style={styles.locateActionBtnText}>Định vị trên bản đồ</Text>
-              </Pressable>
-            ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đóng chi tiết địa điểm"
-              onPress={onClose}
-              style={styles.closeActionBtn}
-            >
-              <Text style={styles.closeActionBtnText}>Đóng</Text>
-            </Pressable>
-          </View>
+          <Pressable accessibilityLabel="Đóng chi tiết địa điểm" accessibilityRole="button" onPress={onClose} style={styles.closeActionBtn}>
+            <Text style={styles.closeActionBtnText}>Đóng</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -503,6 +436,30 @@ export function PoiDetailSheet({
 }
 
 const styles = StyleSheet.create({
+  // 17-chi-tiet-dia-diem
+  root: { backgroundColor: tokens.color.bg, flex: 1 },
+  hero: { backgroundColor: tokens.color.photoFallback, height: "52%", overflow: "hidden" },
+  heroBar: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", left: 20, position: "absolute", right: 20, top: 44 },
+  iconButton: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: 22, height: 44, justifyContent: "center", width: 44, ...tokens.shadow.card },
+  iconSpacer: { height: 44, width: 44 },
+  heroTag: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.pill, flexShrink: 1, marginHorizontal: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  heroTagText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 12 },
+  sheet: { backgroundColor: tokens.color.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, flex: 1, marginTop: -32, paddingBottom: 20, paddingHorizontal: 20, paddingTop: 12 },
+  grab: { alignSelf: "center", backgroundColor: tokens.color.grabber, borderRadius: 99, height: 5, marginBottom: 16, width: 44 },
+  sheetContent: { gap: 14, paddingBottom: 12 },
+  metaRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  placeRow: { alignItems: "center", flexDirection: "row", flexShrink: 1, gap: 4 },
+  placeText: { color: tokens.color.muted, flexShrink: 1, fontFamily: tokens.font.regular, fontSize: tokens.type.small },
+  description: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 20.9, marginTop: -8 },
+  shadowBadge: { ...tokens.shadow.card },
+  ctaRow: { flexDirection: "row", gap: 10, marginTop: 6 },
+  cta: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 8, height: 54, justifyContent: "center", paddingHorizontal: 18 },
+  ctaOutline: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1.5, flex: 1 },
+  ctaLime: { backgroundColor: tokens.color.lime, flex: 1.3 },
+  ctaText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 },
+  secondaryActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  secondaryChip: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderRadius: tokens.radius.pill, borderWidth: 1.5, flexDirection: "row", gap: 6, height: 44, paddingHorizontal: 16 },
+  secondaryChipText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
@@ -530,17 +487,8 @@ const styles = StyleSheet.create({
   headerTitleCol: {
     flex: 1
   },
-  titleVi: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: tokens.color.textStrong,
-    lineHeight: 26
-  },
-  titleEn: {
-    fontSize: 14,
-    color: tokens.color.muted,
-    marginTop: 2
-  },
+  titleVi: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginTop: -6 },
+  titleEn: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, marginTop: -10 },
   closeBtn: {
     minWidth: 44,
     minHeight: 44,
@@ -560,10 +508,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     backgroundColor: tokens.color.surfaceMuted
   },
-  heroImage: {
-    width: "100%",
-    height: 170
-  },
+  heroImage: { height: "100%", width: "100%" },
   imageAttributionStrip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -581,29 +526,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: tokens.color.muted
   },
-  heroBannerFallback: {
-    height: 92,
-    borderRadius: 14,
-    backgroundColor: tokens.color.primarySoft,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginBottom: 12
-  },
+  heroBannerFallback: { alignItems: "center", backgroundColor: tokens.color.greenSoft, gap: 6, height: "100%", justifyContent: "center" },
   heroBannerLabel: {
     fontSize: 12,
     fontWeight: "700",
     color: tokens.color.textTertiary
   },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexWrap: "wrap",
-    marginBottom: 12
-  },
+  badgeRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8 },
   categoryBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -642,39 +571,15 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: tokens.color.successStrong
   },
-  highlightCard: {
-    backgroundColor: tokens.color.surfacePink,
-    borderColor: tokens.color.accentBorder,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
-    marginBottom: 12
-  },
+  highlightCard: { backgroundColor: tokens.color.limeSoft, borderRadius: tokens.radius.alert, gap: 6, padding: 14 },
   highlightHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6
   },
-  highlightTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: tokens.color.accentStrong
-  },
-  highlightContent: {
-    fontSize: 13,
-    color: tokens.color.accentDark,
-    lineHeight: 19
-  },
-  infoCard: {
-    backgroundColor: tokens.color.surfaceSoft,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    gap: 10,
-    marginBottom: 12
-  },
+  highlightTitle: { color: tokens.color.limeInk, fontFamily: tokens.font.bold, fontSize: 14 },
+  highlightContent: { color: tokens.color.limeInk, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
+  infoCard: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, gap: 10, padding: 16, ...tokens.shadow.card },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -757,15 +662,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: tokens.color.textSecondary
   },
-  attributionCard: {
-    backgroundColor: tokens.color.surfaceSoft,
-    borderRadius: 10,
-    padding: 10,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: tokens.color.borderLight,
-    marginBottom: 8
-  },
+  attributionCard: { backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.lg, gap: 4, padding: 14 },
   attributionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -832,18 +729,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: tokens.color.primary
   },
-  closeActionBtn: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: tokens.color.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  closeActionBtnText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: tokens.color.white
-  }
+  closeActionBtn: { alignItems: "center", backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, height: 48, justifyContent: "center", marginTop: 8 },
+  closeActionBtnText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 }
 });

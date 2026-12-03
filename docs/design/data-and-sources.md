@@ -67,7 +67,7 @@ Nội dung thực tế trong YAML và inventory là dữ liệu gốc, không du
 
 Kho tri thức có **179 tài liệu Markdown**, trong đó 60 tài liệu về cơ sở lưu trú. Tài liệu tiếng Việt dùng hậu tố `.vi.md`, tài liệu tiếng Anh dùng `.en.md`; `doc_id` và `poi_id` gắn đúng namespace của điểm đến.
 
-Inventory có **306 nguồn**, với thông tin URL, giấy phép, người thu thập, người kiểm duyệt, trạng thái và các trường dữ liệu được trích xuất. Trong các nguồn giờ mới, 23 nguồn lễ tân đã được duyệt; 15 nguồn nghiên cứu POI Nha Trang đang ở trạng thái `needs_review`. Giờ của 10 POI này vẫn là `null/unverified`. URL có mã bài trong query được phân biệt; không loại query rồi coi các bài khác nhau là một nguồn.
+Inventory có **388 nguồn**, với thông tin URL, giấy phép, người thu thập, người kiểm duyệt, trạng thái và các trường dữ liệu được trích xuất. Trong các nguồn giờ mới, 23 nguồn lễ tân đã được duyệt; 15 nguồn nghiên cứu POI Nha Trang đang ở trạng thái `needs_review`. Giờ của 10 POI này vẫn là `null/unverified`. URL có mã bài trong query được phân biệt; không loại query rồi coi các bài khác nhau là một nguồn.
 
 Inventory ghi giấy phép thực tế hoặc `Unverified`; giấy phép chưa xác định trong `source_urls` của POI để `null`. Văn bản Mapcarta ghi riêng CC BY-SA 4.0 và nguồn tọa độ OpenStreetMap ODbL 1.0 trong ghi chú. Trang Lâm Đồng và Đà Lạt có nhiều hồ sơ đồng bộ, không tính chúng là hai kiểm chứng độc lập.
 

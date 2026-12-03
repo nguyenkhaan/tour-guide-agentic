@@ -150,7 +150,7 @@ describe("trip wizard wired to the intake API", () => {
       expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
       expect(api.createTripProfile).toHaveBeenCalledWith(expect.objectContaining({ request_text: proposal.source }));
       expect(navigation.navigate).not.toHaveBeenCalled();
-      fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+      fireEvent.press(screen.getByRole("button", { name: "Không lưu" }));
       await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
       const decision = fetchSpy.mock.calls.map(([request]) => request as Request)
         .filter((request) => new URL(request.url).pathname === "/api/memory/proposals/" + proposal.proposal_id);
@@ -170,7 +170,7 @@ describe("trip wizard wired to the intake API", () => {
       fireEvent.press(screen.getByRole("button", { name: "Gửi câu trả lời" }));
       expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
       expect(navigation.navigate).not.toHaveBeenCalled();
-      fireEvent.press(screen.getByRole("button", { name: "Bỏ qua" }));
+      fireEvent.press(screen.getByRole("button", { name: "Không lưu" }));
       await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith("TripProfileSummary"));
     } finally {
       fetchSpy.mockRestore();

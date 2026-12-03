@@ -70,13 +70,16 @@ export function ThinkingSteps({ steps, running, durationMs, language, reconnecti
   if (reconnecting && lines.length) lines[lines.length - 1] = RECONNECTING_COPY[language];
   const current = lines[lines.length - 1] ?? "";
 
+  // 22-tro-ly-chuyen-di: an AI bubble with `✓ done` green badges and a lime `… current` badge.
   return <View accessibilityLiveRegion="polite" accessibilityLabel={current} accessible style={styles.block} testID="thinking-steps">
-    {lines.map((line, index) => {
-      const isCurrent = index === lines.length - 1;
-      return <View key={`${visible[index].stage}-${visible[index].started_at}`} style={styles.row} testID="thinking-step">
-        <View style={styles.iconSlot}>{isCurrent ? <PulsingDot /> : <Check color={tokens.color.muted} size={10} />}</View>
-        <Text numberOfLines={1} style={[styles.text, isCurrent && styles.currentText]}>{line}</Text>
-      </View>;
-    })}
+    <View style={styles.badges}>
+      {lines.map((line, index) => {
+        const isCurrent = index === lines.length - 1;
+        return <View key={`${visible[index].stage}-${visible[index].started_at}`} style={[styles.badge, isCurrent ? styles.badgeCurrent : styles.badgeDone]} testID="thinking-step">
+          {isCurrent ? <PulsingDot /> : <Text style={styles.badgeDoneText}>✓</Text>}
+          <Text numberOfLines={1} style={[styles.badgeText, isCurrent ? styles.badgeCurrentText : styles.badgeDoneText]}>{line}</Text>
+        </View>;
+      })}
+    </View>
   </View>;
 }

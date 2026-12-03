@@ -175,7 +175,7 @@ export type TourGuideApi = {
   getTripReviews?: (tripId: string) => Promise<TripReviews>;
   getTripPlanningMemories?: (tripId: string, signal?: AbortSignal) => Promise<TripPlanningMemories>;
   listTripTraces?: (tripId: string, query?: ListTraceQuery) => Promise<TracePage>;
-  reportIncident?: (tripId: string, body: ReportIncidentRequest) => Promise<IncidentDecision>;
+  reportIncident?: (tripId: string, body: ReportIncidentRequest, signal?: AbortSignal) => Promise<IncidentDecision>;
   resumeIncident?: (tripId: string) => Promise<IncidentDecision>;
   chooseIncident?: (tripId: string, body: ChooseIncidentRequest) => Promise<TripResponse>;
   getTripAlerts?: (tripId: string, status?: "open" | "resolved" | "dismissed") => Promise<TripAlerts>;
@@ -483,8 +483,8 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data!;
     },
-    async reportIncident(tripId, body) {
-      const response = await agentClient.POST("/api/trips/{trip_id}/incident/report", { params: { path: { trip_id: tripId } }, body });
+    async reportIncident(tripId, body, signal) {
+      const response = await agentClient.POST("/api/trips/{trip_id}/incident/report", { params: { path: { trip_id: tripId } }, body, signal });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data!;
     },

@@ -23,5 +23,5 @@ it("shows reviewed hotel hours as reception hours in the local catalog fallback"
   const hotel = lookupCatalogPoi("da-lat", "da-lat:poi:027");
   render(<PoiDetailSheet onClose={jest.fn()} poi={hotel} visible />);
   expect(screen.getByText("Giờ lễ tân")).toBeTruthy();
-  expect(screen.getByText("24/7")).toBeTruthy();
+  expect(screen.getAllByText("24/7").length).toBeGreaterThanOrEqual(1);
 });

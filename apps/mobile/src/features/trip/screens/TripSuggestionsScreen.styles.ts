@@ -3,5 +3,69 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { gap: tokens.spacing.sm, marginTop: "auto", paddingTop: tokens.spacing.lg }, aiHeader: { alignItems: "center", backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, flexDirection: "row", gap: tokens.spacing.md, padding: tokens.spacing.md }, aiName: { color: tokens.color.primary, fontSize: 19, fontWeight: "800" }, chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.xs }, content: { flex: 1, gap: tokens.spacing.md }, header: { alignItems: "center", flexDirection: "row", marginHorizontal: -tokens.spacing.sm, marginTop: -tokens.spacing.sm }, headerSpacer: { width: tokens.size.touchTarget }, message: { backgroundColor: tokens.color.subtle, borderRadius: tokens.radius.lg, gap: tokens.spacing.sm, padding: tokens.spacing.md }, messageBody: { color: tokens.color.muted, fontSize: 15, lineHeight: 22 }, messageTitle: { color: tokens.color.text, fontSize: 16, fontWeight: "700" }, navTitle: { color: tokens.color.text, flex: 1, fontSize: 20, fontWeight: "600", textAlign: "center" }, notice: { color: tokens.color.muted, fontSize: 13, lineHeight: 19 }, options: { gap: tokens.spacing.sm }, questionTitle: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, marginTop: tokens.spacing.sm }, sectionTitle: { color: tokens.color.text, fontSize: tokens.type.heading, fontWeight: "700" }, title: { color: tokens.color.text, fontSize: tokens.type.display, fontWeight: "700", marginTop: tokens.spacing.md }
+  action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.md },
+  aiBadge: {
+    alignItems: "center",
+    backgroundColor: tokens.color.lime,
+    borderRadius: tokens.radius.pill,
+    height: 36,
+    justifyContent: "center",
+    width: 36
+  },
+  aiCopy: { flex: 1, minWidth: 0 },
+  aiHeader: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    ...tokens.shadow.card
+  },
+  aiHint: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.small
+  },
+  aiName: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 16
+  },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  content: { flex: 1, gap: 14 },
+  message: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    gap: 12,
+    padding: 18,
+    ...tokens.shadow.card
+  },
+  messageTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: 18,
+    letterSpacing: -0.2,
+    lineHeight: 25
+  },
+  notice: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.meta,
+    lineHeight: 19
+  },
+  options: { gap: 12 },
+  questionTitle: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 6
+  },
+  sectionTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.section,
+    letterSpacing: -0.3
+  }
 });

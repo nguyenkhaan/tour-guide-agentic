@@ -118,7 +118,7 @@ export function cardFromGuideEntry(entry: GuideEntrySummary, catalogPoi: Destina
     title: entry.title,
     excerpt: entry.excerpt || null,
     category: entry.category ?? catalogPoi?.category ?? null,
-    image: catalogPoi?.primary_image?.image_url ? catalogPoi.primary_image : entry.primary_image ?? null,
+    image: entry.primary_image?.image_url ? entry.primary_image : catalogPoi?.primary_image ?? null,
     languages: entry.available_languages,
     sourceLicense: entry.source.license ?? null,
     searchText: normalizeSearch(`${entry.title} ${entry.excerpt} ${names} ${(entry.tags ?? []).join(" ")}`)

@@ -212,19 +212,16 @@ const styles = StyleSheet.create({
     gap: 10
   },
   weatherCard: {
-    backgroundColor: tokens.color.primarySoft,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: tokens.color.border
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.listItem,
+    padding: 14,
+    ...tokens.shadow.card
   },
   weatherCardUnavailable: {
-    backgroundColor: tokens.color.dangerSurface,
-    borderColor: tokens.color.dangerBorderSoft
+    backgroundColor: tokens.color.redSoft
   },
   weatherCardOutOfWindow: {
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft
+    backgroundColor: tokens.color.claySoft
   },
   weatherHeader: {
     flexDirection: "row",
@@ -235,48 +232,47 @@ const styles = StyleSheet.create({
     flex: 1
   },
   weatherCondition: {
+    fontFamily: tokens.font.bold,
     fontSize: 14,
-    fontWeight: "700",
-    color: tokens.color.textStrong
+    color: tokens.color.ink
   },
   weatherSourceText: {
-    fontSize: 11,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 10.5,
     color: tokens.color.muted,
     marginTop: 2
   },
   tempText: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: tokens.color.primary
+    fontFamily: tokens.font.extrabold,
+    fontSize: 20,
+    color: tokens.color.green
   },
   tempRangeText: {
+    fontFamily: tokens.font.bold,
     fontSize: 15,
-    fontWeight: "800",
-    color: tokens.color.primary
+    color: tokens.color.green
   },
   verifiedBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: tokens.color.successSurface,
-    borderColor: tokens.color.successBorder,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
+    backgroundColor: tokens.color.greenSoft,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 10,
     paddingVertical: 4
   },
   verifiedBadgeText: {
+    fontFamily: tokens.font.semibold,
     fontSize: 11,
-    fontWeight: "700",
-    color: tokens.color.success
+    color: tokens.color.greenDark
   },
   weatherDetails: {
     flexDirection: "row",
     gap: 16,
-    marginTop: 8,
-    paddingTop: 8,
+    marginTop: 10,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: tokens.color.borderSubtle
+    borderTopColor: tokens.color.line
   },
   detailItem: {
     flexDirection: "row",
@@ -284,33 +280,30 @@ const styles = StyleSheet.create({
     gap: 4
   },
   detailText: {
+    fontFamily: tokens.font.regular,
     fontSize: 12,
-    color: tokens.color.textSecondary
+    color: tokens.color.ink2
   },
   nextActionBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     marginTop: 8,
-    backgroundColor: tokens.color.white,
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: tokens.color.dangerBorder
+    backgroundColor: tokens.color.card,
+    padding: 10,
+    borderRadius: 12
   },
   nextActionText: {
     flex: 1,
-    fontSize: 11,
-    fontWeight: "600",
-    color: tokens.color.dangerStrong,
+    fontFamily: tokens.font.semibold,
+    fontSize: 11.5,
+    color: tokens.color.redDark,
     lineHeight: 16
   },
   routingAlertBox: {
-    backgroundColor: tokens.color.warningSurface,
-    borderColor: tokens.color.warningBorderSoft,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: tokens.color.claySoft,
+    borderRadius: tokens.radius.alert,
+    padding: 14,
     gap: 6
   },
   routingAlertHeader: {
@@ -319,19 +312,20 @@ const styles = StyleSheet.create({
     gap: 8
   },
   routingAlertTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: tokens.color.warningText,
+    fontFamily: tokens.font.bold,
+    fontSize: 13.5,
+    color: tokens.color.clayDark,
     flex: 1
   },
   routingNextActionText: {
-    fontSize: 12,
-    color: tokens.color.brownDark,
-    lineHeight: 17
+    fontFamily: tokens.font.regular,
+    fontSize: 12.5,
+    color: tokens.color.clayDark,
+    lineHeight: 18
   },
   cacheNoticeText: {
+    fontFamily: tokens.font.medium,
     fontSize: 11,
-    color: tokens.color.brown,
-    fontStyle: "italic"
+    color: tokens.color.clayDark
   }
 });

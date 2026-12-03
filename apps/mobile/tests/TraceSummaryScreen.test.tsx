@@ -22,7 +22,7 @@ it("shows the timeline when optional cost requests fail and does not refetch cos
   const getTrip = jest.fn().mockRejectedValue(new Error("synthetic summary failure"));
   const getTraceSummary = jest.fn();
   show({ listTripTraces, getTrip, getTraceSummary }, "trip-1");
-  expect(await screen.findByText("Hoàn tất")).toBeTruthy();
+  expect((await screen.findAllByText("Hoàn tất")).length).toBeGreaterThan(0);
   fireEvent.press(screen.getByText("Tải thêm tiến trình"));
   await waitFor(() => expect(listTripTraces).toHaveBeenCalledTimes(2));
   expect(getTrip).toHaveBeenCalledTimes(1);
@@ -33,10 +33,11 @@ it("loads a trip's real trace and paginates without displaying raw ids", async (
   const listTripTraces = jest.fn().mockResolvedValueOnce({ items: [event], next_cursor: "cursor" }).mockResolvedValueOnce({ items: [{ ...event, event_id: "event-2", run_id: "run-2", node: null, status: "unavailable" }], next_cursor: null });
   show({ listTripTraces }, "trip-1");
   expect(await screen.findByText("Soạn lịch trình")).toBeTruthy();
-  expect(screen.getByText("Hoàn tất")).toBeTruthy();
+  expect(screen.getAllByText("Hoàn tất").length).toBeGreaterThan(0);
   expect(screen.queryByText("run-1")).toBeNull();
   fireEvent.press(screen.getByText("Tải thêm tiến trình"));
   expect(await screen.findByText("Không khả dụng")).toBeTruthy();
+  expect(screen.getByText("Cần kiểm tra")).toBeTruthy();
   expect(listTripTraces).toHaveBeenLastCalledWith("trip-1", { limit: 30, cursor: "cursor" });
   fireEvent.press(screen.getByText("Lần xử lý 2"));
   expect(screen.queryByText("Soạn lịch trình")).toBeNull();

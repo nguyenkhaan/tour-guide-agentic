@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import {
   createTourGuideApi,
@@ -317,6 +317,7 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
     };
 
     render(<ScreenWithRouteHydration tripApi={tripApi} itineraryResp={validFixture} />);
+    fireEvent.press(screen.getByTestId("open-trip-map"));
 
     await waitFor(() => {
       expect(getDestinationRoutePaths).toHaveBeenCalledWith(
@@ -455,7 +456,8 @@ describe("TourGuideApi & ItineraryResultScreen — Route Path Hydration", () => 
       expect(getDestinationRoutePaths).toHaveBeenCalled();
     });
 
-    expect(screen.getByTestId("trip-map-view")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("open-trip-map"));
+    expect(screen.getByTestId("trip-map-screen")).toBeTruthy();
     expect(screen.getByTestId("trip-map-canvas")).toBeTruthy();
   });
 

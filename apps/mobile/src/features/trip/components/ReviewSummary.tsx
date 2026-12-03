@@ -38,7 +38,7 @@ function ReviewerCard({ Icon, label, report, missing, onSelectSlot }: { Icon: Lu
   const StatusIcon = missing ? Hourglass : approved ? CircleCheck : TriangleAlert;
   const statusTone = missing ? "neutral" : approved ? "success" : "warning";
   const statusLabel = missing ? "Chưa hoàn thành" : approved ? "Đạt" : "Cần điều chỉnh";
-  return <View style={styles.card}>
+  return <View style={[styles.card, missing ? styles.cardMissing : !approved ? styles.cardWarn : undefined]}>
     <View style={styles.cardHeader}>
       <IconBadge Icon={Icon} size="sm" tone={statusTone === "neutral" ? "neutral" : "primary"} />
       <Text numberOfLines={1} style={styles.cardTitle}>{label}</Text>

@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { tokens } from "../../../theme/tokens";
 
 interface DayItem {
@@ -12,33 +13,28 @@ interface DaySelectorTabsProps {
   onSelectDay: (dayNumber: number) => void;
 }
 
-export function DaySelectorTabs({
-  availableDays,
-  activeDayNumber,
-  onSelectDay
-}: DaySelectorTabsProps) {
+export function DaySelectorTabs({ availableDays, activeDayNumber, onSelectDay }: DaySelectorTabsProps) {
   return (
     <ScrollView
+      accessibilityRole="tablist"
+      contentContainerStyle={styles.container}
       horizontal
       showsHorizontalScrollIndicator={false}
-      accessibilityRole="tablist"
       testID="day-selector-tabs"
-      contentContainerStyle={styles.container}
     >
       {availableDays.map((day) => {
         const isActive = day.dayNumber === activeDayNumber;
         return (
           <Pressable
-            key={day.dayNumber}
+            accessibilityLabel={day.dateLabel}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={day.dateLabel}
+            key={day.dayNumber}
             onPress={() => onSelectDay(day.dayNumber)}
             style={[styles.tab, isActive && styles.activeTab]}
           >
-            <Text style={[styles.tabText, isActive && styles.activeTabText]}>
-              {day.dateLabel}
-            </Text>
+            <Text style={[styles.tabText, isActive && styles.activeTabText]}>{day.dateLabel}</Text>
+            <View style={[styles.underline, isActive && styles.underlineActive]} />
           </Pressable>
         );
       })}
@@ -47,40 +43,44 @@ export function DaySelectorTabs({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 4,
-    paddingRight: 28
-  },
-  tab: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: tokens.color.primarySoft,
-    borderWidth: 1,
-    borderColor: tokens.color.borderStrong,
-    justifyContent: "center",
-    alignItems: "center"
-  },
   activeTab: {
-    backgroundColor: tokens.color.primary,
-    borderColor: tokens.color.primary,
-    shadowColor: tokens.color.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.22,
-    shadowRadius: 4,
-    elevation: 2
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: tokens.color.textTertiary
+    backgroundColor: tokens.color.card
   },
   activeTabText: {
-    color: tokens.color.white,
-    fontWeight: "700"
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold
+  },
+  container: {
+    alignItems: "center",
+    borderBottomColor: tokens.color.line,
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    paddingBottom: 2,
+    paddingRight: 28,
+    paddingTop: 4
+  },
+  tab: {
+    alignItems: "center",
+    borderRadius: tokens.radius.pill,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingTop: 8
+  },
+  tabText: {
+    color: tokens.color.faint,
+    fontFamily: tokens.font.semibold,
+    fontSize: 13.5
+  },
+  underline: {
+    backgroundColor: "transparent",
+    borderRadius: 2,
+    height: 2.5,
+    marginTop: 6,
+    width: "75%"
+  },
+  underlineActive: {
+    backgroundColor: tokens.color.ink
   }
 });
