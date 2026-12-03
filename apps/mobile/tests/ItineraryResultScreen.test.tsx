@@ -539,6 +539,50 @@ it("recovers a confirmed trip from mismatched review versions and retryable relo
 });
 
 describe("Itinerary save navigation", () => {
+  it("rechecks only reviews after renaming or marking a stop and requires fresh acknowledgement", async () => {
+    let receiveReview!: (value: TripReviews) => void;
+    const pending = new Promise<TripReviews>((resolve) => { receiveReview = resolve; });
+    const getTripReviews = jest.fn().mockResolvedValueOnce(highReview).mockReturnValueOnce(pending)
+      .mockResolvedValueOnce({ ...highReview, version: 4 });
+    const getTripAlerts = jest.fn().mockResolvedValue({ items: [] });
+    const getTripSummary = jest.fn().mockResolvedValue({ generated_from_version: 2, is_stale: false });
+    const getDestinationRoutePaths = jest.fn().mockResolvedValue({ items: [] });
+    const slotId = validFixture.itinerary.days[0].slots[0].slot_id;
+    const updateCompletedSlots = jest.fn().mockResolvedValue({ version: 4, completed_slot_ids: [slotId] });
+    const updateTripTitle = jest.fn().mockResolvedValue({ trip_id: "trip-1", version: 3, title: "Tên mới" });
+    const confirmItinerary = jest.fn();
+    renderDraftForSave(createMockTripApi({
+      getTripReviews, getTripAlerts, getTripSummary, getDestinationRoutePaths, updateCompletedSlots, updateTripTitle, confirmItinerary
+    }));
+    fireEvent.press(await screen.findByTestId("acknowledge-review-findings"));
+    expect(screen.getByTestId("confirm-itinerary-button")).toBeEnabled();
+    const routeBatches = getDestinationRoutePaths.mock.calls.length;
+    expect(routeBatches).toBeGreaterThan(0);
+    fireEvent.press(screen.getByLabelText("Quay lại lịch trình"));
+    fireEvent.press(screen.getByTestId("itinerary-title-edit-btn"));
+    fireEvent.changeText(screen.getByTestId("itinerary-title-input"), "Tên mới");
+    fireEvent.press(screen.getByTestId("itinerary-title-save-btn"));
+    await waitFor(() => expect(getTripReviews).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(/^Tóm tắt chuyến đi chưa cập nhật/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("open-save-itinerary"));
+    expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    await act(async () => receiveReview({ ...highReview, version: 3 }));
+    const ack = await screen.findByTestId("acknowledge-review-findings");
+    expect(ack).not.toBeChecked();
+    fireEvent.press(ack);
+    fireEvent.press(screen.getByLabelText("Quay lại lịch trình"));
+    fireEvent.press(screen.getByTestId(`slot-complete-btn-${slotId}`));
+    await waitFor(() => expect(getTripReviews).toHaveBeenCalledTimes(3));
+    expect(updateCompletedSlots).toHaveBeenCalledWith("trip-1", { completed: true, expected_version: 3, slot_id: slotId });
+    fireEvent.press(screen.getByTestId("open-save-itinerary"));
+    expect(await screen.findByTestId("acknowledge-review-findings")).not.toBeChecked();
+    expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    expect(confirmItinerary).not.toHaveBeenCalled();
+    expect(getDestinationRoutePaths).toHaveBeenCalledTimes(routeBatches);
+    expect(getTripAlerts).toHaveBeenCalledTimes(1);
+    expect(getTripSummary).toHaveBeenCalledTimes(1);
+  });
+
   it("shows each blocked stop when validators preempt review and disables confirmation", async () => {
     const restriction = {
       rule: "restricted_area_active", severity: "error" as const,

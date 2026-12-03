@@ -168,7 +168,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     return hasMatchingDraftItinerary ? (draft.itinerary ?? null) : null;
   }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
-  const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  const itineraryDays = itinerary?.itinerary?.days;
+  const days = useMemo(() => itineraryDays ?? [], [itineraryDays]);
   const slotLabels = useMemo(() => getItinerarySlotLabels(days), [days]);
   useEffect(() => {
     if (!selectedScenario && tripId && itinerary && itinerary.trip_id === tripId) {
@@ -388,7 +389,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       setTripStatusState("ready");
     });
     return () => { cancelled = true; };
-  }, [destinationId, selectedScenario, tripApi, tripId, itinerary?.version]);
+  }, [destinationId, selectedScenario, tripApi, tripId, itineraryDays]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -421,11 +422,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     setRoutePathsByKey({});
-    if (!itinerary || !tripApi.getDestinationRoutePaths) {
+    if (!itineraryDays || !tripApi.getDestinationRoutePaths) {
       return;
     }
 
-    const itineraryDays = itinerary.itinerary?.days ?? [];
     const seenLegs = new Set<string>();
     const legs: DestinationRouteLegInput[] = [];
 
@@ -520,25 +520,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [destinationId, itinerary, tripApi]);
+  }, [destinationId, itineraryDays, tripApi]);
 
   const activeDate = activeDayPlan?.date ?? null;
-  const embeddedDayWeather: DayWeatherDTO | null = useMemo(() => {
-    if (activeDayPlan?.weather) {
-      return activeDayPlan.weather;
-    }
-    if (activeDate && itinerary?.daily_weather?.[activeDate]) {
-      return itinerary.daily_weather[activeDate];
-    }
-    return null;
-  }, [activeDayPlan, activeDate, itinerary]);
+  const embeddedDayWeather = activeDayPlan?.weather ?? (activeDate ? itinerary?.daily_weather?.[activeDate] : null);
+  const weatherStatus = activeDate ? itinerary?.weather_status?.[activeDate] : null;
 
   useEffect(() => {
     if (
       !activeDate ||
       embeddedDayWeather ||
       !tripApi.getDestinationWeather ||
-      itinerary?.weather_status?.[activeDate] === "unavailable"
+      weatherStatus === "unavailable"
     ) {
       return;
     }
@@ -569,7 +562,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     destinationId,
     embeddedDayWeather,
     fetchedWeatherByKey,
-    itinerary,
+    weatherStatus,
     tripApi
   ]);
 
@@ -1192,7 +1185,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews) ? (
             <View style={styles.gapTop}><StatusRow label={tripStatusError ?? "Một số trạng thái chưa khả dụng."} consequence="Bạn vẫn có thể xem lịch trình" /></View>
           ) : null}
-          {tripSummary?.is_stale ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
+          {tripSummary && (tripSummary.is_stale || tripSummary.generated_from_version < (tripVersion ?? itinerary.version)) ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
           {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
           {!isDraft && !selectedScenario && needsItineraryReload ? (
             <View style={styles.gapTop}>

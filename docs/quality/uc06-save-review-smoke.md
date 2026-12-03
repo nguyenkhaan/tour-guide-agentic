@@ -36,3 +36,9 @@ Override chỉ thay response mà trình duyệt này đọc. Sau bước 5, tắ
 2. Tại vị trí bảng reviewer, kiểm tra thông báo **Kết quả kiểm tra và lịch trình chưa khớp phiên bản.** cùng nút **Tải lại lịch trình mới nhất**. Các finding của bản lệch phải được ẩn.
 3. Chặn đúng URL `GET /api/trips/{trip_id}` rồi bấm nút tải lại. Kiểm tra lịch trình vẫn hiển thị cùng thông báo **Chưa tải được lịch trình mới nhất. Hãy thử lại.**
 4. Bỏ chặn URL, tắt override rồi bấm tải lại. Khi hai phiên bản khớp, bảng reviewer xuất hiện lại ngay trên màn lịch trình.
+
+### R5 · Đổi tên chuyến và đánh dấu điểm đã đi
+
+Mở một chuyến có lịch trình, chờ tải xong rồi xóa log trong Network. Đổi tên chuyến, sau đó đánh dấu một điểm đã đi. Sau mỗi lần cập nhật thành công, kiểm tra có một GET reviews cho phiên bản mới. Các request tải tuyến đường, alerts và summary chỉ xuất hiện lúc tải ban đầu. Nếu chuyến có bản tóm tắt được tạo từ phiên bản cũ, màn hình hiện **Tóm tắt chuyến đi chưa cập nhật**.
+
+Với bản nháp có cảnh báo mức cao, thử tick xác nhận rồi đóng màn lưu. Sau khi đổi tên chuyến, mở lại màn lưu. Nút lưu bị khóa trong lúc tải review và ô xác nhận của phiên bản mới cần được tick lại.
