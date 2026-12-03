@@ -170,6 +170,8 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNotNone(planning["plan_proposal"], planning)
                 self.assertEqual(planning["plan_proposal"]["status"], "awaiting_approval")
                 self.assertEqual(planning["plan_proposal"]["plans"][0]["preferred_poi_ids"], [])
+                user, _ = self.db.add_all.call_args.args[0]
+                self.assertEqual(user.metadata_json["request_intent"], "auto")
                 classification = [
                     data for schema, data in self.model.calls if schema is PlanChatDecision
                 ]
@@ -186,12 +188,57 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(reply["status"], "needs_clarification")
                 self.assertEqual(reply["poi_ids"], [])
                 self.assertIsNone(reply["plan_proposal"])
+                self.assertIn({"stage": "clarifying"}, reply["progress"])
                 _, assistant = self.db.add_all.call_args.args[0]
                 self.assertIsNone(
                     assistant.metadata_json["plan_chat_state"]["intake"]["plans"][0][
                         "destination_id"
                     ]
                 )
+
+    async def test_plan_count_limit_emits_planning_clarification(self):
+        for route in ROUTES:
+            with self.subTest(route=route):
+                self.model.responses.append(PlanChatDecision(intent="planning", plan_count=4))
+                reply = await self.answer(route, "Can you organize four weekends in Da Lat?")
+                self.assertEqual(reply["status"], "needs_clarification")
+                self.assertEqual(reply["answer"], "Please choose at most 3 plans.")
+                self.assertEqual(reply["progress"], [{"stage": "clarifying"}])
+
+    async def test_unadorned_narration_clarifications_have_empty_progress(self):
+        for route in ROUTES:
+            for question, message in (
+                ("What's the weather today?", "not trip schedules"),
+                (
+                    "Compare Datanla Waterfall, Bao Dai Summer Palace, Tuyen Lam Lake, "
+                    "and Linh Phuoc Pagoda.",
+                    "Please compare at most three places.",
+                ),
+            ):
+                with self.subTest(route=route, question=question):
+                    reply = await self.answer(route, question)
+                    self.assertEqual(reply["status"], "needs_clarification")
+                    self.assertIn(message, reply["answer"])
+                    self.assertEqual(reply["progress"], [])
+                    self.assertEqual(reply["poi_ids"], [])
+                    self.assertEqual(reply["clarification_options"], [])
+                    self.assertIsNone(reply["suggested_destination_id"])
+
+    async def test_unsaved_guide_clarification_does_not_preclude_first_backend_auto_turn(self):
+        for route in ROUTES:
+            with self.subTest(route=route):
+                self.db.add_all.reset_mock()
+                self.model.calls.clear()
+                reply = await self.answer(route, "What's the weather today?", intent="knowledge")
+                self.assertEqual(reply["status"], "needs_clarification")
+                self.assertFalse(self.model.calls)
+                self.db.add_all.assert_not_called()
+
+                self.model.responses.append(
+                    PlanChatDecision(intent="planning", plans=(PlanChatInput(),))
+                )
+                reply = await self.answer(route, "Can you organize a weekend for 2 adults?")
+                self.assertIn({"stage": "clarifying"}, reply["progress"])
 
     async def test_classifier_errors_fall_back_without_saving_planning_state_or_trace(self):
         for route in ROUTES:

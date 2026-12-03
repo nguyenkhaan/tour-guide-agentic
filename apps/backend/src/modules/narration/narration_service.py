@@ -596,16 +596,14 @@ class NarrationService:
         messages = select(MessageModel.message_id).where(
             MessageModel.agent_session_id == session_id, MessageModel.user_id == subject
         )
-        user_messages = messages.where(MessageModel.role == "user")
-        knowledge = user_messages.where(metadata["request_intent"].astext == "knowledge").exists()
         general_chat = messages.where(
             or_(
-                (MessageModel.role == "user") & (metadata["request_intent"].astext == "auto"),
+                metadata["request_intent"].astext == "auto",
                 metadata["intent"].astext == "trip",
                 metadata["plan_chat_state"].astext.is_not(None),
             )
         ).exists()
-        return await self._db.scalar(select(knowledge & ~general_chat)) is True
+        return await self._db.scalar(select(messages.exists() & ~general_chat)) is True
 
     async def _knowledge_request_intent(
         self, session: AgentSessionModel, subject: str, general_chat: bool
@@ -739,6 +737,7 @@ class NarrationService:
                     if candidate.status == "approved":
                         await self._db.rollback()
                         return None
+                    await progress("clarifying")
                     result = reply(
                         "There is a pending plan proposal earlier in this conversation. "
                         "Please use the Approve or Cancel button on that proposal card."
@@ -748,7 +747,12 @@ class NarrationService:
                         status="needs_clarification",
                     )
                     self._save_messages(
-                        session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                        session,
+                        subject,
+                        question,
+                        result,
+                        {"intent": "trip", "request_intent": "auto"},
+                        keep_scope=True,
                     )
                     await self._db.commit()
                     return result
@@ -775,7 +779,12 @@ class NarrationService:
                     proposal=resolved,
                 )
                 self._save_messages(
-                    session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                    session,
+                    subject,
+                    question,
+                    result,
+                    {"intent": "trip", "request_intent": "auto"},
+                    keep_scope=True,
                 )
                 await self._db.commit()
                 return result
@@ -796,7 +805,12 @@ class NarrationService:
             )
             assert session is not None
             self._save_messages(
-                session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                session,
+                subject,
+                question,
+                result,
+                {"intent": "trip", "request_intent": "auto"},
+                keep_scope=True,
             )
             await self._db.commit()
             return result
@@ -850,6 +864,7 @@ class NarrationService:
             return None
         updated: ChatPlanState | None = None
         if intake.plan_count > 3:
+            await progress("clarifying")
             result = reply(
                 "Please choose at most 3 plans." if english else "Vui lòng chọn tối đa 3 kế hoạch.",
                 status="needs_clarification",
@@ -921,7 +936,7 @@ class NarrationService:
             subject,
             question,
             result,
-            {"intent": "trip"},
+            {"intent": "trip", "request_intent": "auto"},
             keep_scope=True,
             assistant_metadata={
                 "plan_chat_state": updated.model_dump(mode="json") if updated else None

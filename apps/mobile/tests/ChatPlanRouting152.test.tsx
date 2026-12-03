@@ -33,10 +33,10 @@ function run(result: NarrationResponse): NarrationRunResponse {
   return { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result };
 }
 
-function mount(options: NarrationOptions, requestIntents: ("auto" | "knowledge")[] = []) {
+function mount(options: NarrationOptions, requestIntents: ("auto" | "knowledge" | undefined)[] = []) {
   const api = {
     getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Da Lat", name_en: "Da Lat" }] }),
-    getDestinationPois: jest.fn().mockResolvedValue({ items: [] }),
+    getDestinationPois: jest.fn().mockResolvedValue({ items: [{ poi_id: poiId, name_vi: "Ga Đà Lạt" }] }),
     getAgentSession: jest.fn().mockResolvedValue(session),
     createAgentSession: jest.fn().mockResolvedValue(session),
     createTripAssistantSession: jest.fn().mockResolvedValue({ ...session, trip_id: options.tripId }),
@@ -44,7 +44,7 @@ function mount(options: NarrationOptions, requestIntents: ("auto" | "knowledge")
     listSessionMessages: jest.fn().mockResolvedValue({ items: requestIntents.map((requestIntent, index) => ({
       message_id: `prior-question-${index}`, agent_session_id: session.agent_session_id, role: "user",
       content: "When was Da Lat Railway Station built?", created_at: stamp, citations_json: [],
-      metadata_json: { poi_ids: [poiId], request_intent: requestIntent },
+      metadata_json: { intent: "knowledge", poi_ids: [poiId], ...(requestIntent ? { request_intent: requestIntent } : {}) },
     })) }),
     startNarrationRun: jest.fn().mockResolvedValue(run(proposedAnswer)),
   };
@@ -87,29 +87,37 @@ it.each([false, true])("preserves general-chat intent after place Q&A (reopened:
   expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: [], intent: "auto" }));
 });
 
-it("restores knowledge-only history without inferring intent from its POI", async () => {
-  const api = mount({ chatIntent: "auto", agentSessionId: session.agent_session_id }, ["knowledge"]);
+it.each([
+  { history: "empty Guide session after an unsaved clarification", intents: [], poiIds: [] },
+  { history: "legacy unmarked scoped history", intents: [undefined], poiIds: [poiId] },
+  { history: "tagged knowledge history", intents: ["knowledge" as const], poiIds: [poiId] },
+])("fails closed on reopen with $history", async ({ intents, poiIds }) => {
+  const api = mount({ chatIntent: "auto", agentSessionId: session.agent_session_id }, intents);
   await send("Help me organize a weekend in Da Lat");
   expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({
-    agent_session_id: session.agent_session_id, intent: "knowledge", poi_ids: [poiId],
+    agent_session_id: session.agent_session_id, intent: "knowledge", poi_ids: poiIds,
   }));
+  expect(api.createAgentSession).not.toHaveBeenCalled();
   expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
 });
 
 it.each([
-  { label: "planning", scope: {}, nextPoiIds: [] },
-  { label: "narration destination", scope: { suggested_destination_id: "nha-trang" }, nextPoiIds: [poiId] },
-  { label: "narration POI", scope: { clarification_options: [{ poi_id: poiId, title: "Da Lat Station" }] }, nextPoiIds: [poiId] },
-])("sends the right scope after a $label clarification", async ({ scope, nextPoiIds }) => {
+  { label: "planning", scope: { progress: [{ stage: "clarifying" as const }] }, nextPoiIds: [], nextContext: "Khám phá · Da Lat" },
+  { label: "unadorned narration", scope: {}, nextPoiIds: [poiId], nextContext: "Ga Đà Lạt · Da Lat" },
+  { label: "narration destination", scope: { suggested_destination_id: "nha-trang" }, nextPoiIds: [poiId], nextContext: "Ga Đà Lạt · Da Lat" },
+  { label: "narration POI", scope: { clarification_options: [{ poi_id: poiId, title: "Da Lat Station" }] }, nextPoiIds: [poiId], nextContext: "Ga Đà Lạt · Da Lat" },
+])("keeps the right context pill and scope after a $label clarification", async ({ scope, nextPoiIds, nextContext }) => {
   const api = mount({ chatIntent: "auto", agentSessionId: session.agent_session_id }, ["auto"]);
+  expect(await screen.findByRole("button", { name: "Đổi ngữ cảnh: Ga Đà Lạt · Da Lat" })).toBeVisible();
   const clarification: NarrationResponse = {
     ...citedAnswer, run_id: "clarification", status: "needs_clarification",
-    answer: "Can you provide more details?", poi_ids: [], citations: [], ...scope,
+    answer: "Can you provide more details?", poi_ids: [], citations: [], suggested_destination_id: null, ...scope,
   };
   api.startNarrationRun.mockResolvedValueOnce(run(clarification));
   await send("Please organize a weekend");
   expect(await screen.findByText(clarification.answer!)).toBeVisible();
   expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: [poiId] }));
+  expect(screen.getByRole("button", { name: `Đổi ngữ cảnh: ${nextContext}` })).toBeVisible();
   await send("Da Lat, please");
   expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: nextPoiIds, intent: "auto" }));
 });

@@ -154,8 +154,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
           const items = await history(existing.agent_session_id);
           if (!active) return;
           setHistoryKnowledgeOnly(
-            items.some((item) => item.role === "user" && item.metadata_json?.request_intent === "knowledge") &&
-            !items.some((item) => (item.role === "user" && item.metadata_json?.request_intent === "auto") ||
+            Boolean(options.agentSessionId) &&
+            !items.some((item) => item.metadata_json?.request_intent === "auto" ||
               item.metadata_json?.intent === "trip" || item.plan_proposal || item.created_plans?.length),
           );
           const prior = [...items].reverse().find((item) => item.role === "user");
@@ -185,7 +185,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
     if (response.status === "needs_clarification") {
-      if (chatIntent === "auto" && !response.poi_ids?.length && !response.clarification_options?.length && !response.suggested_destination_id) setPoiIds([]);
+      if (chatIntent === "auto" && response.progress?.some((step) => step.stage === "clarifying")) setPoiIds([]);
       setLastTurn({ question: text, result: response }); return;
     }
     setQuestion(""); setPoiIds(response.poi_ids ?? []); setSession({ ...current, destination_id: destination });

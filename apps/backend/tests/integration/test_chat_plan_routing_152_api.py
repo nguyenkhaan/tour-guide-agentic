@@ -200,9 +200,59 @@ class ChatPlanRouting152ApiTests(unittest.IsolatedAsyncioTestCase):
                         row.metadata_json.get("request_intent")
                         for row in messages
                         if row.role == "user"
-                    ][:2],
-                    ["auto", "knowledge"],
+                    ],
+                    ["auto", "knowledge", "auto"],
                 )
+
+    async def test_both_routes_fail_closed_for_legacy_unmarked_history(self):
+        for route in ROUTES:
+            with self.subTest(route=route):
+                session_id = await self.create_session()
+                await self.answer(route, session_id, intent="knowledge")
+                async with self.factory() as db:
+                    messages = await db.scalars(
+                        select(MessageModel).where(
+                            MessageModel.agent_session_id == UUID(session_id),
+                            MessageModel.user_id == self.owner_id,
+                        )
+                    )
+                    for message in messages:
+                        message.metadata_json = {
+                            key: value
+                            for key, value in message.metadata_json.items()
+                            if key != "request_intent"
+                        }
+                    await db.commit()
+                messages, _ = await self.persisted(session_id)
+                self.assertEqual(messages[0].metadata_json["intent"], "knowledge")
+                self.assertEqual(messages[0].metadata_json["poi_ids"], [POI])
+                self.assertNotIn("request_intent", messages[0].metadata_json)
+
+                self.model.calls.clear()
+                resumed = await self.answer(route, session_id)
+                self.assertEqual(resumed["poi_ids"], [POI])
+                self.assertTrue(resumed["citations"])
+                self.assertFalse(self.model.calls)
+                messages, _ = await self.persisted(session_id)
+                self.assertEqual(messages[-2].metadata_json["request_intent"], "knowledge")
+
+    async def test_both_routes_keep_empty_sessions_eligible_for_their_first_auto_turn(self):
+        for route in ROUTES:
+            with self.subTest(route=route):
+                session_id = await self.create_session()
+                for _ in range(2):
+                    reply = await self.answer(
+                        route, session_id, "What's the weather today?", intent="knowledge"
+                    )
+                    self.assertEqual(reply["status"], "needs_clarification")
+                    self.assertEqual(reply["progress"], [])
+                    messages, _ = await self.persisted(session_id)
+                    self.assertEqual(messages, [])
+
+                plan = await self.answer(route, session_id, self.queue_plan("Da Lat"))
+                self.assertEqual(plan["plan_proposal"]["status"], "awaiting_approval")
+                messages, _ = await self.persisted(session_id)
+                self.assertEqual(messages[0].metadata_json["request_intent"], "auto")
 
     async def test_both_routes_save_intent_for_memory_only_turns(self):
         for route in ROUTES:

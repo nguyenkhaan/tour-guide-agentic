@@ -156,6 +156,13 @@ it("TripAssistant sends knowledge intent and hides proposal controls", async () 
 
 it.each(["new", "resumed"] as const)("AgentSessions %s general chat sends auto intent", async (kind) => {
   const api = makeApi();
+  if (kind === "resumed") {
+    api.listSessionMessages.mockResolvedValue({ items: [{
+      message_id: "prior-general-question", agent_session_id: session.agent_session_id, role: "user",
+      content: "Synthetic previous question", created_at: stamp, citations_json: [],
+      metadata_json: { request_intent: "auto" },
+    }] });
+  }
   const nav = navigation();
   const sourceView = mount(api, <AgentSessionsScreen route={{ key: "sessions", name: "AgentSessions" }}
     navigation={nav as unknown as ComponentProps<typeof AgentSessionsScreen>["navigation"]} />);

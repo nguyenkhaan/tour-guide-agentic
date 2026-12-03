@@ -186,7 +186,11 @@ Khi tạo kế hoạch từ chat, cả luồng đồng bộ và bất đồng b�
 Trong phiên hội thoại chung (`intent="auto"`, có `agent_session_id` và không gắn trip), `poi_ids` giữ ngữ cảnh hỏi đáp nhưng không khóa phân loại ý định hoặc làm mặc định điểm đến cho kế hoạch.
 Phiên chung phân loại theo ngữ nghĩa, không yêu cầu từ khóa lập kế hoạch, và kết quả lập kế hoạch trả `poi_ids` rỗng.
 `intent="knowledge"`, `poi_id` chỉ định trực tiếp hoặc phiên gắn trip vẫn khóa luồng hỏi đáp và không chấp nhận action lập kế hoạch.
-Lịch sử lưu `metadata_json.request_intent` cho lượt hỏi đáp và lượt chỉ ghi nhận sở thích; phiên chỉ có bằng chứng `knowledge` mà không có bằng chứng hội thoại chung hoặc lập kế hoạch vẫn giữ khóa khi mở lại.
+Lịch sử lưu `metadata_json.request_intent` cho mọi lượt người dùng được lưu: hỏi đáp, ghi nhận sở thích và lập kế hoạch.
+Khi mở lại, mobile khóa phiên về `knowledge` nếu lịch sử không có dấu hiệu rõ ràng của hội thoại chung hoặc lập kế hoạch, kể cả lịch sử rỗng hoặc chưa có nhãn từ phiên bản cũ.
+Backend áp dụng cùng nguyên tắc cho phiên đã có tin nhắn; phiên rỗng vẫn chấp nhận lượt `auto` đầu tiên.
+Không suy ra chế độ từ POI hay tiêu đề.
+Phản hồi lập kế hoạch cần làm rõ có `progress` chứa `stage: "clarifying"`; phản hồi thuyết minh cần làm rõ có `progress` rỗng.
 Sau phân loại, câu hỏi kiến thức chỉ được lưu vào phiên cùng điểm đến; yêu cầu lập kế hoạch vẫn có thể chọn điểm đến khác.
 `created_plans` phân biệt bản nháp đã được đánh giá đầy đủ và bản nháp cần xem xét qua các trường nullable `validation_status`, `review_complete`, `requires_user_attention` và `error_message`.
 Một đánh giá chỉ hoàn tất khi có báo cáo của đủ ba reviewer và không còn reviewer bị thiếu.
