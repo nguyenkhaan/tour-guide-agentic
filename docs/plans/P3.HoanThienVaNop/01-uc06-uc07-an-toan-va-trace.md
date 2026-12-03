@@ -59,7 +59,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ fixture.
 - [x] Xuất bảng so sánh live theo điểm đến và tổng hợp trên 6 cặp yêu cầu, gồm 5 cặp hoàn chỉnh (6.1.3).
 - [ ] Chuẩn bị bản ghi vùng hạn chế đầu tiên theo D-11 (6.2.1). Đã ghi nguồn chính thức cho bãi biển Trần Phú và POI đối chiếu `nha-trang:poi:011`. Còn chờ ranh giới vùng nước, khoảng hiệu lực và duyệt nguồn.
-- [x] Kiểm thử geofence giả lập (6.2.2). Planner lọc POI, validator chặn slot trong vùng đang hiệu lực và dừng trước review. Eval riêng kiểm cả ba ca (trong vùng, ngoài vùng, hết hiệu lực) và đạt 3/3 trong một lượt live với `openai/gpt-oss-20b` qua OpenRouter.
+- [x] Kiểm thử geofence giả lập (6.2.2). Planner lọc POI, validator chặn slot trong vùng đang hiệu lực và dừng trước review. Ba ca trong vùng, ngoài vùng và hết hiệu lực của suite `uc06-review` đều đạt trong lượt live ngày 03/12/2026.
 - [x] Hiển thị cảnh báo vùng hạn chế và mở đúng điểm dừng (6.2.3). Đã kiểm bằng Playwright trên mobile và tablet cho cả lỗi chặn từ validator lẫn finding `high` từ safety reviewer.
 - [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
 - [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
@@ -71,7 +71,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Bấm vào finding chuyển đúng ngày, cuộn tới slot theo `slot_ref` và làm nổi bật điểm dừng. Nếu slot đã bị xóa, finding hiện thông báo tại chỗ.
 - [x] Xuất trace đã che dữ liệu từ một lượt UC-06 chạy đủ hai vòng và lưu được lịch trình qua API kiểm soát.
 
-Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Mục ngưỡng recall 75% chờ đo với model thật. [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
+Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Lượt live ngày 03/12/2026 đạt recall 50% (6/12), dưới ngưỡng 75%. [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 

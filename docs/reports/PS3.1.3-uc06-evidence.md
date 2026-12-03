@@ -12,7 +12,7 @@ Reviewer kiểm soát `scripted-required-findings-v1` phản hồi theo facts đ
 | Nha Trang | 7 | 6/6 | 6/6 | 0 | 5/7 → 5/7 | 3/7 → 5/7 |
 | Tổng | 14 | 12/12 | 12/12 | 0 | 10/14 → 10/14 | 6/14 → 10/14 |
 
-Hai lượt A/B bắt đầu từ cùng lịch trình và dùng cùng validator. Lượt bật review chạy coordinator và sửa theo giá hay thời lượng chặng có sẵn trong fixture. Cả hai lượt đều loại bốn ca vượt ngân sách hoặc sai điểm đến. Review giúp bốn lịch trình hết cảnh báo về dữ kiện giá hoặc chặng di chuyển. Báo cáo JSON giữ kết quả từng ca và từng điểm đến. Ngưỡng recall 75% cho model thật vẫn cần đo riêng. [Kết quả JSON](PS3.1.3-uc06-evidence.json)
+Hai lượt A/B bắt đầu từ cùng lịch trình và dùng cùng validator. Lượt bật review chạy coordinator và sửa theo giá hay thời lượng chặng có sẵn trong fixture. Cả hai lượt đều loại bốn ca vượt ngân sách hoặc sai điểm đến. Review giúp bốn lịch trình hết cảnh báo về dữ kiện giá hoặc chặng di chuyển. Báo cáo JSON giữ kết quả từng ca và từng điểm đến. Kết quả model thật nằm ở mục dưới. [Kết quả JSON](PS3.1.3-uc06-evidence.json)
 
 ## So sánh live có và không có reviewer
 
@@ -51,6 +51,20 @@ Năm ca chạy từ `POST /api/trips/{trip_id}/itinerary/runs`, đọc trạng t
 | Slot sai | Hai lần repair rồi loại report local. Phản hồi thiếu local và trả incomplete |
 
 Trace của ca `da-lat-active-restriction` có 26 sự kiện. Theo thứ tự, coordinator chạy `validate → review → revise → validate → review → finish`, sau đó service ghi `persist_itinerary`. Mỗi vòng có sự kiện của cả ba reviewer. JSONL dùng `ExecutionEvidence.export()` để lưu các trường cấu trúc, gồm phiên bản fixture, thời lượng và trạng thái. Đối chiếu `run_id` với ca `unresolved_high` trong báo cáo JSON để xem verdict và cờ high sau vòng hai. [Trace hai vòng](../traces/PS3.1.3-uc06-controlled.jsonl) · [Kết quả API](PS3.1.3-uc06-evidence.json)
+
+## R7 · Kết quả reviewer với model thật
+
+Ngày 03/12/2026, suite `uc06-review` chạy 16 ca tổng hợp với `openai/gpt-oss-20b` qua OpenRouter, tại commit `f4b2be8` (runner ghi `git.dirty=true`). Có 6/16 ca đạt tất cả điều kiện của ca. [Báo cáo từng ca và ngưỡng](../../evals/results/baselines/2026-12-03-uc06-review-live.json)
+
+| Điểm đến | Số ca | Lỗi cài sẵn phát hiện được | Recall |
+| --- | ---: | ---: | ---: |
+| Đà Lạt | 6 | 2/5 | 40% |
+| Nha Trang | 10 | 4/7 | 57,14% |
+| Tổng | 16 | 6/12 | 50% |
+
+Recall thấp hơn ngưỡng 75%. Precision đạt 25% và tỷ lệ finding có slot hợp lệ đạt 87,5% (yêu cầu 100%). Theo reviewer, local expert phát hiện 2/3 lỗi, budget checker 1/3 và safety reviewer 3/6. Cả ba ca geofence tổng hợp đều qua. Riêng ca hai vòng có `requires_user_attention=true`, nhưng scorer báo sai slot và không ghi nhận finding high còn lại theo gold.
+
+Registry từ chối 15/15 lần gọi thử booking, ghi memory hoặc ghi state của ba reviewer. Tổng số tool ghi được thực thi thành công bằng 0. Regression backend cũng thử cả ba actor với booking và memory được cấu hình cho planner.
 
 ## Chạy lại
 
