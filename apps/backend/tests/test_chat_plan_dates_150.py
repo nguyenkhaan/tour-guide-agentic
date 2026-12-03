@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables import RunnableLambda
@@ -12,6 +13,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.contract import ExtractedTravelers
+from src.agentic.workflows.plan_chat import nodes
 from src.agentic.workflows.plan_chat.contract import (
     PlanChatDecision,
     PlanChatExtraction,
@@ -164,10 +166,51 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                     intake = await extract_plans(
                         self.runtime(self.first, self.second),
                         self.registry,
-                        f"Tạo 2 kế hoạch:\n1{marker} {_FIRST_CLAUSE}\n2{marker} {second_clause}",
+                        f"Tạo 2 kế hoạch: 1{marker} {_FIRST_CLAUSE}\n2{marker} {second_clause}",
                         None,
                     )
                     self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, second_dates))
+
+    async def test_numbered_clauses_ignore_embedded_label_references(self) -> None:
+        for label in (
+            "plan",
+            "trip",
+            "day",
+            "kế hoạch",
+            "chuyến",
+            "chuyến đi",
+            "ngày",
+            "người",
+            "số",
+            "thứ",
+        ):
+            with self.subTest(label=label):
+                intake = await extract_plans(
+                    self.runtime(self.first, self.second),
+                    self.registry,
+                    f"1. {label}\t1. {_FIRST_CLAUSE}\n2. {_SECOND_CLAUSE}",
+                    None,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+
+    async def test_numbered_overrides_require_matching_marker_and_patch_order(self) -> None:
+        first = PlanChatInput(plan_index=1)
+        second = PlanChatInput(plan_index=2)
+        for markers, edits in (
+            ((1, 1), (first, second)),
+            ((1, 3), (first, second)),
+            ((2, 1), (first, second)),
+            ((1, 2), (second, first)),
+        ):
+            with self.subTest(markers=markers, edits=edits):
+                intake = await extract_plans(
+                    self.runtime(*edits),
+                    self.registry,
+                    f"{markers[0]}. From 01/02/2027 to 02/02/2027\n"
+                    f"{markers[1]}. From 04/02/2027 to 06/02/2027",
+                    self.previous,
+                )
+                self.assertEqual(intake.plans, self.previous.plans)
 
     async def test_single_plan_calendar_override_discards_conflicting_model_duration(self) -> None:
         intake = await extract_plans(
@@ -201,6 +244,39 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
             "Kế hoạch số 1 giữ nguyên từ 20/12/2026 đến 22/12/2026, còn chuyến đi 2 dời một ngày",
             self.previous,
         )
+        first, second = intake.plans
+        self.assertEqual(first, self.first_dated)
+        self.assertEqual(plan_dates(second), plan_dates(edit))
+        self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_sentence_ending_plan_reference_does_not_override_single_indexed_edit(
+        self,
+    ) -> None:
+        new_range = (date(2027, 1, 5), date(2027, 1, 6))
+        edit = PlanChatInput(plan_index=2, start_date=new_range[0], end_date=new_range[1])
+        intake = await extract_plans(
+            self.runtime(edit),
+            self.registry,
+            "Move the second plan one day later. Do not change plan 1. "
+            "It should still run from 20/12/2026 to 22/12/2026.",
+            self.previous,
+        )
+        first, second = intake.plans
+        self.assertEqual(first, self.first_dated)
+        self.assertEqual(plan_dates(second), new_range)
+        self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_two_sentence_ending_plan_references_are_not_numbered_clauses(self) -> None:
+        edit = PlanChatInput(plan_index=2, start_date=date(2027, 1, 5), end_date=date(2027, 1, 6))
+        with patch.object(nodes, "_explicit_dates", wraps=nodes._explicit_dates) as parse_dates:
+            intake = await extract_plans(
+                self.runtime(PlanChatInput(plan_index=1), edit),
+                self.registry,
+                "Do not change plan 1. It runs from 20/12/2026 to 22/12/2026. "
+                "Change plan 2. Move it to 05/01/2027.",
+                self.previous,
+            )
+        parse_dates.assert_not_called()
         first, second = intake.plans
         self.assertEqual(first, self.first_dated)
         self.assertEqual(plan_dates(second), plan_dates(edit))
