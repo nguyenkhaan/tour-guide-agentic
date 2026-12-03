@@ -71,7 +71,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
   onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode;
 }) {
-  const chatIntent = options.chatIntent ?? "knowledge";
+  const chatIntent = options.poiId || options.tripId ? "knowledge" : (options.chatIntent ?? "knowledge");
   const { api } = useAuth();
   const { offer, dialog } = useMemorySuggestion();
   const { messages: decisions, record } = useMemoryDecisionMessages();

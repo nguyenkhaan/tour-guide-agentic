@@ -114,9 +114,7 @@ class NarrationRequest(BaseModel):
             raise ValueError("Use one POI scope representation")
         if (self.action is None) != (self.proposal_id is None):
             raise ValueError("Plan action and proposal identifier must be supplied together")
-        if self.action and (
-            self.intent != "auto" or self.agent_session_id is None or self.poi_id or self.poi_ids
-        ):
+        if self.action and (self.intent != "auto" or self.agent_session_id is None or self.poi_id):
             raise ValueError("Plan actions require a general chat session")
         return self
 
