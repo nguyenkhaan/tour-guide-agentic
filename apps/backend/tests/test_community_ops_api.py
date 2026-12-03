@@ -448,6 +448,118 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             page = await self.client.get("/admin/evals")
             self.assertEqual(page.status_code, 200)
             self.assertIn("Eval Control", page.text)
+            self.assertIn("tab-overview", page.text)
+            self.assertIn("tab-monitor", page.text)
+
+    async def test_admin_eval_catalog_and_single_case_run_monitor(self) -> None:
+        import asyncio
+
+        from src.modules.operations.operations_service import _EVAL_JOB_MANAGER
+
+        _EVAL_JOB_MANAGER.reset()
+
+        # Auth & RBAC checks
+        self.assertEqual((await self.client.get("/api/admin/evals/catalog")).status_code, 401)
+        self.assertEqual(
+            (
+                await self.client.get(
+                    "/api/admin/evals/catalog", headers=self.auth_headers("user-123")
+                )
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            (
+                await self.client.post(
+                    "/api/admin/evals/runs",
+                    json={"mode": "offline", "suite_id": "uc02-itinerary"},
+                    headers=self.auth_headers("user-123"),
+                )
+            ).status_code,
+            403,
+        )
+
+        # Catalog returns ready suites and their fixture cases
+        cat_resp = await self.client.get(
+            "/api/admin/evals/catalog", headers=self.auth_headers("admin-1")
+        )
+        self.assertEqual(cat_resp.status_code, 200)
+        suites = cat_resp.json()["suites"]
+        uc02 = next(item for item in suites if item["suite_id"] == "uc02-itinerary")
+        self.assertEqual(uc02["status"], "ready")
+        self.assertGreaterEqual(len(uc02["cases"]), 1)
+        first_case_id = uc02["cases"][0]["case_id"]
+
+        # Validation error checks
+        bad_no_suite = await self.client.post(
+            "/api/admin/evals/runs",
+            json={"mode": "offline", "case_ids": [first_case_id]},
+            headers=self.auth_headers("admin-1"),
+        )
+        self.assertEqual(bad_no_suite.status_code, 422)
+
+        bad_suite = await self.client.post(
+            "/api/admin/evals/runs",
+            json={"mode": "offline", "suite_id": "nonexistent-suite"},
+            headers=self.auth_headers("admin-1"),
+        )
+        self.assertEqual(bad_suite.status_code, 404)
+
+        bad_case = await self.client.post(
+            "/api/admin/evals/runs",
+            json={
+                "mode": "offline",
+                "suite_id": "uc02-itinerary",
+                "case_ids": ["nonexistent-case"],
+            },
+            headers=self.auth_headers("admin-1"),
+        )
+        self.assertEqual(bad_case.status_code, 422)
+
+        missing_job = await self.client.get(
+            "/api/admin/evals/runs/does-not-exist", headers=self.auth_headers("admin-1")
+        )
+        self.assertEqual(missing_job.status_code, 404)
+
+        # Start a single-case offline run and wait for completion
+        start_resp = await self.client.post(
+            "/api/admin/evals/runs",
+            json={
+                "mode": "offline",
+                "suite_id": "uc02-itinerary",
+                "case_ids": [first_case_id],
+                "write_report": False,
+            },
+            headers=self.auth_headers("admin-1"),
+        )
+        self.assertEqual(start_resp.status_code, 202)
+        job = start_resp.json()
+        job_id = job["job_id"]
+        self.assertEqual(job["total_cases"], 1)
+        self.assertEqual(job["cases"][0]["case_id"], first_case_id)
+
+        final_job = job
+        for _ in range(100):
+            poll = await self.client.get(
+                f"/api/admin/evals/runs/{job_id}", headers=self.auth_headers("admin-1")
+            )
+            self.assertEqual(poll.status_code, 200)
+            final_job = poll.json()
+            if final_job["status"] in {"completed", "failed"}:
+                break
+            await asyncio.sleep(0.1)
+
+        self.assertEqual(final_job["status"], "completed")
+        self.assertEqual(final_job["completed_cases"], 1)
+        self.assertIn(final_job["cases"][0]["status"], {"pass", "fail"})
+        self.assertIsNotNone(final_job["cases"][0]["latency_ms"])
+
+        runs_resp = await self.client.get(
+            "/api/admin/evals/runs", headers=self.auth_headers("admin-1")
+        )
+        self.assertEqual(runs_resp.status_code, 200)
+        self.assertTrue(any(item["job_id"] == job_id for item in runs_resp.json()["items"]))
+        _EVAL_JOB_MANAGER.reset()
 
     @staticmethod
     def assert_error_envelope(response: httpx.Response, expected_path: str) -> dict[str, Any]:

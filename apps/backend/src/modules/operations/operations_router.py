@@ -13,11 +13,15 @@ from src.modules.operations.operations_dependency import get_operations_service
 from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
     CreateOperatorProposalRequest,
+    EvalCatalogResponse,
     EvalDashboardResponse,
+    EvalJobListResponse,
+    EvalJobStatusResponse,
     OperatorProposalListResponse,
     OperatorProposalResponse,
     OperatorProposalStatusType,
     ReviewOperatorProposalRequest,
+    StartEvalRunRequest,
     SystemConfigListResponse,
     SystemConfigResponse,
     SystemConfigUpsertRequest,
@@ -46,6 +50,57 @@ async def latest_eval_report(
     _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
 ) -> EvalDashboardResponse:
     return OperationsService.latest_eval_report()
+
+
+@router.get(
+    "/admin/evals/catalog",
+    tags=["admin"],
+    response_model=EvalCatalogResponse,
+    responses=ERROR_RESPONSES,
+)
+async def eval_catalog(
+    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
+) -> EvalCatalogResponse:
+    return OperationsService.eval_catalog()
+
+
+@router.post(
+    "/admin/evals/runs",
+    tags=["admin"],
+    response_model=EvalJobStatusResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=ERROR_RESPONSES,
+)
+async def start_eval_run(
+    body: StartEvalRunRequest,
+    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
+) -> EvalJobStatusResponse:
+    return OperationsService.start_eval_run(body)
+
+
+@router.get(
+    "/admin/evals/runs",
+    tags=["admin"],
+    response_model=EvalJobListResponse,
+    responses=ERROR_RESPONSES,
+)
+async def list_eval_runs(
+    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
+) -> EvalJobListResponse:
+    return OperationsService.list_eval_runs()
+
+
+@router.get(
+    "/admin/evals/runs/{job_id}",
+    tags=["admin"],
+    response_model=EvalJobStatusResponse,
+    responses=ERROR_RESPONSES,
+)
+async def get_eval_run(
+    job_id: str,
+    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
+) -> EvalJobStatusResponse:
+    return OperationsService.get_eval_run(job_id)
 
 
 @router.post(
