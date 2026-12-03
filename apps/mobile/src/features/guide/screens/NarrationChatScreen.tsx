@@ -103,6 +103,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [catalogError, setCatalogError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState(false);
+  const [historyRetrying, setHistoryRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [planProgress, setPlanProgress] = useState<NarrationRunResponse["plan_progress"]>(null);
@@ -122,6 +123,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const alive = useRef(true);
   const sending = useRef(false);
+  const historyEpoch = useRef(0);
+  const historyRetryEpoch = useRef<number | null>(null);
   const messagesRef = useRef<Message[]>([]);
   const pendingPlanningClarification = useRef<{ response: NarrationResponse; priorMessageIds: ReadonlySet<string> } | null>(null);
   const locationEpoch = useRef(0);
@@ -131,33 +134,43 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const transcript = useRef<ComponentRef<typeof ScrollView>>(null);
   const followBottom = useRef(true);
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
-  useEffect(() => { alive.current = true; return () => { alive.current = false; locationEpoch.current++; }; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
 
-  const history = useCallback(async (id: string) => {
+  const beginHistoryScope = useCallback(() => {
+    if (historyRetryEpoch.current !== null) {
+      historyRetryEpoch.current = null;
+      setHistoryRetrying(false);
+    }
+    return ++historyEpoch.current;
+  }, []);
+  const isCurrentHistory = useCallback((epoch: number) => alive.current && historyEpoch.current === epoch, []);
+
+  const history = useCallback(async (id: string, epoch: number) => {
     const items: Message[] = [];
     const seen = new Set<string>();
     let cursor: string | undefined;
     do {
+      if (!isCurrentHistory(epoch)) return null;
       const page = await api.listSessionMessages(id, { limit: 100, ...(cursor ? { cursor } : {}) });
+      if (!isCurrentHistory(epoch)) return null;
       items.push(...(page.items ?? []));
       cursor = page.has_more && page.next_cursor ? page.next_cursor : undefined;
       if (cursor && seen.has(cursor)) throw new Error("Repeated history cursor");
       if (cursor) seen.add(cursor);
-    } while (cursor && alive.current);
-    if (alive.current) {
-      const pending = pendingPlanningClarification.current;
-      const stale = pending !== null && !hasPersistedTurn(items, pending.response, pending.priorMessageIds);
-      if (!stale) pendingPlanningClarification.current = null;
-      messagesRef.current = items.filter((item) => item.role === "user" || item.role === "assistant");
-      setMessages(messagesRef.current);
-      setStaleProposalIds(stale ? awaitingProposalIds(items) : new Set());
-      setHistoryError(stale);
-    }
+    } while (cursor);
+    const pending = pendingPlanningClarification.current;
+    const stale = pending !== null && !hasPersistedTurn(items, pending.response, pending.priorMessageIds);
+    if (!stale) pendingPlanningClarification.current = null;
+    messagesRef.current = items.filter((item) => item.role === "user" || item.role === "assistant");
+    setMessages(messagesRef.current);
+    setStaleProposalIds(stale ? awaitingProposalIds(items) : new Set());
+    setHistoryError(stale);
     return items;
-  }, [api]);
+  }, [api, isCurrentHistory]);
 
   useEffect(() => {
     let active = true;
+    const epoch = beginHistoryScope();
     setLoading(true); setError(null); setInitializationFailed(false);
     void (async () => {
       try {
@@ -173,8 +186,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         setTripId(existing?.trip_id ?? options.tripId);
         setDestination(existing?.destination_id ?? options.destinationId ?? catalog.items[0]?.destination_id ?? "");
         if (existing) {
-          const items = await history(existing.agent_session_id);
-          if (!active) return;
+          const items = await history(existing.agent_session_id, epoch);
+          if (!active || !items || !isCurrentHistory(epoch)) return;
           setHistoryKnowledgeOnly(
             Boolean(options.agentSessionId) &&
             !items.some((item) => item.metadata_json?.request_intent === "auto" ||
@@ -189,7 +202,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [api, attempt, history, options.agentSessionId, options.destinationId, options.poiId, options.tripId]);
+  }, [api, attempt, beginHistoryScope, history, isCurrentHistory, options.agentSessionId, options.destinationId, options.poiId, options.tripId]);
 
   useEffect(() => {
     let active = true;
@@ -201,7 +214,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     return () => { active = false; };
   }, [api, destination, catalogAttempt]);
 
-  const finish = async (response: NarrationResponse, text: string, current: AgentSession) => {
+  const finish = async (response: NarrationResponse, text: string, current: AgentSession, epoch: number) => {
     preferredLanguage.current = response.language;
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
@@ -218,11 +231,12 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     }
     setQuestion(""); setPoiIds(planningClarification ? [] : (response.poi_ids ?? [])); setSession({ ...current, destination_id: destination });
     try {
-      const items = await history(current.agent_session_id);
+      const items = await history(current.agent_session_id, epoch);
+      if (!items || !isCurrentHistory(epoch)) return;
       const persisted = planningClarification ? !pendingPlanningClarification.current : hasPersistedTurn(items, response);
-      if (alive.current) setLastTurn(persisted || !response.answer ? null : { question: text, result: response });
+      setLastTurn(persisted || !response.answer ? null : { question: text, result: response });
     } catch {
-      if (alive.current) {
+      if (isCurrentHistory(epoch)) {
         if (planningClarification) setStaleProposalIds(awaitingProposalIds(messagesRef.current));
         setLastTurn({ question: text, result: response }); setHistoryError(true);
       }
@@ -231,6 +245,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 
   const send = async (text = pendingRequest.current?.question ?? question.trim(), scope = poiIds, nextMode = mode, planAction?: { action: PlanAction; proposal_id: string }) => {
     if (loading || initializationFailed || sending.current || !text || text.length > 500 || !destination || session?.status === "archived") return;
+    const epoch = beginHistoryScope();
     sending.current = true; setBusy(true); setError(null); setStage(null); setPlanProgress(null); followBottom.current = true;
     let current = session;
     try {
@@ -239,17 +254,18 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         current = tripId && api.createTripAssistantSession
           ? await api.createTripAssistantSession(tripId, { destination_id: destination, title })
           : await api.createAgentSession({ destination_id: destination, title });
-        if (!alive.current) return;
+        if (!isCurrentHistory(epoch)) return;
         setSession(current);
       }
       if (!pendingRequest.current) pendingRequest.current = { destination_id: destination, question: text, language, preferred_language: preferredLanguage.current, mode: nextMode, agent_session_id: current.agent_session_id, poi_ids: scope, intent: chatIntent, client_turn_id: `turn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`, ...planAction };
       const submitted = pendingRequest.current;
       setPendingQuestion(submitted.question); setLastTurn(null);
       let run = activeRun.current ? await api.getNarrationRun(activeRun.current.id, activeRun.current.destination) : await api.startNarrationRun(submitted);
+      if (!isCurrentHistory(epoch)) return;
       activeRun.current = { id: run.run_id, destination: submitted.destination_id };
       const startedAt = Date.now();
       let deadline = startedAt + (submitted.action === "approve_plan" ? AGENT_REQUEST_TIMEOUT_MS : 195_000);
-      while (alive.current) {
+      while (isCurrentHistory(epoch)) {
         if (run.memory_suggestion && offeredRun.current !== run.run_id) {
           offeredRun.current = run.run_id;
           offer(run.memory_suggestion, undefined, record(current.agent_session_id));
@@ -262,20 +278,38 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         if (run.status !== "running") break;
         if (Date.now() > deadline) throw new Error("Polling deadline exceeded");
         await new Promise((resolve) => setTimeout(resolve, 650));
-        if (!alive.current) return;
+        if (!isCurrentHistory(epoch)) return;
         run = await api.getNarrationRun(run.run_id, submitted.destination_id);
       }
-      if (!alive.current) return;
+      if (!isCurrentHistory(epoch)) return;
       if (!run.result) { activeRun.current = null; pendingRequest.current = null; throw new Error("Run failed or expired"); }
       const resolvedId = submitted.proposal_id ?? (run.result.plan_proposal?.status !== "awaiting_approval" ? run.result.plan_proposal?.proposal_id : undefined);
       if (resolvedId) setResolvedProposalIds((previous) => new Set([...previous, resolvedId]));
-      await finish(run.result, submitted.question, current);
+      await finish(run.result, submitted.question, current, epoch);
     } catch (caught) {
-      if (alive.current) {
+      if (isCurrentHistory(epoch)) {
         if (asApiClientError(caught).status === 404) { activeRun.current = null; pendingRequest.current = null; }
         setError(errorCopy(caught));
       }
     } finally { sending.current = false; if (alive.current) setBusy(false); }
+  };
+
+  const retryHistory = async () => {
+    if (!session || loading || sending.current || historyRetryEpoch.current !== null) return;
+    const epoch = ++historyEpoch.current;
+    historyRetryEpoch.current = epoch;
+    setHistoryRetrying(true);
+    try {
+      await history(session.agent_session_id, epoch);
+      if (isCurrentHistory(epoch) && !pendingPlanningClarification.current) setLastTurn(null);
+    } catch {
+      if (isCurrentHistory(epoch)) setHistoryError(true);
+    } finally {
+      if (isCurrentHistory(epoch)) {
+        historyRetryEpoch.current = null;
+        setHistoryRetrying(false);
+      }
+    }
   };
 
   const locate = async () => {
@@ -350,11 +384,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {lastTurn?.result.answer ? <><View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{lastTurn.question}</Text></View><View style={[bubbles.bubble, bubbles.assistantBubble]}><Text selectable style={bubbles.assistantText}>{lastTurn.result.answer}</Text><NarrationSourceButton citations={narrationCitations(lastTurn.result.citations)} />{renderPlanning(lastTurn.result)}</View></> : null}
       {lastTurn && (clarification?.clarification_options?.length || suggestedDestination) ? <View style={styles.row}>{clarification?.clarification_options?.map((item) => <ChoiceChip key={item.poi_id} label={item.title} selected={false} onPress={() => { if (busy) return; choosePoi(item.poi_id); void send(lastTurn.question, [item.poi_id], mode); }} />)}{suggestedDestination && onNew ? <AppButton label="Mở hội thoại ở điểm đến đó" onPress={() => onNew(suggestedDestination, lastTurn.question)} /> : null}</View> : null}
       {busy ? <View accessibilityLiveRegion="polite"><TypingBubble label={stage ? stageLabels[stage] : "Đang gửi câu hỏi…"} />{planProgress ? <Text style={styles.caption}>Đang tạo kế hoạch {planProgress.plan_index}/{planProgress.plan_count}…</Text> : null}</View> : null}
-      {historyError ? <View style={styles.panel}><Text style={styles.error}>Chưa tải lại được lịch sử. Không cần gửi lại câu hỏi đã trả lời.</Text><AppButton label="Tải lại lịch sử" variant="outline" disabled={locked} onPress={() => {
-        if (session) void history(session.agent_session_id).then(() => {
-          if (alive.current && !pendingPlanningClarification.current) setLastTurn(null);
-        }).catch(() => { if (alive.current) setHistoryError(true); });
-      }} /></View> : null}
+      {historyError ? <View style={styles.panel}><Text style={styles.error}>Chưa tải lại được lịch sử. Không cần gửi lại câu hỏi đã trả lời.</Text><AppButton label="Tải lại lịch sử" variant="outline" disabled={locked || loading || historyRetrying} onPress={() => void retryHistory()} /></View> : null}
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={initializationFailed ? "Thử kết nối lại" : activeRun.current ? "Kiểm tra lượt đang xử lý" : "Thử lại câu hỏi"} disabled={busy} variant="outline" onPress={() => initializationFailed ? setAttempt((value) => value + 1) : void send()} /></View> : null}
     </ScrollView>
     {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={styles.restore} /> : <View style={styles.composerWrap}>

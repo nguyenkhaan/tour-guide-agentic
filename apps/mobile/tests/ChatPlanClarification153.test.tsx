@@ -59,13 +59,23 @@ function mount(chatIntent: "auto" | "knowledge" = "auto", initialHistory = prior
 const approve = () => screen.getByTestId(`chat-plan-approve-${proposalId}`);
 const cancel = () => screen.getByTestId(`chat-plan-cancel-${proposalId}`);
 const composer = () => screen.getByLabelText("Câu hỏi về địa điểm");
+const retryHistory = () => screen.getByRole("button", { name: "Tải lại lịch sử" });
 const scopedContext = "Đổi ngữ cảnh: Ga Đà Lạt · Da Lat";
 
 async function send(text = edit) {
-  await screen.findByRole("button", { name: scopedContext });
-  fireEvent.changeText(composer(), text);
+  fireEvent.changeText(await screen.findByLabelText("Câu hỏi về địa điểm"), text);
   await waitFor(() => expect(screen.getByTestId("narration-send")).toBeEnabled());
   await act(async () => { fireEvent.press(screen.getByTestId("narration-send")); });
+}
+
+function deferredHistory() {
+  let resolve!: (page: Awaited<ReturnType<TourGuideApi["listSessionMessages"]>>) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<Awaited<ReturnType<TourGuideApi["listSessionMessages"]>>>((success, failure) => {
+    resolve = success;
+    reject = failure;
+  });
+  return { promise, resolve, reject };
 }
 
 it.each(["superseded", "expired"] as const)("removes %s proposal controls after reconciling the persisted clarification", async (status) => {
@@ -109,18 +119,64 @@ it.each(["failed", "stale"])("fails closed after a %s history reload and reconci
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
   expect(screen.getAllByText(reply)).toHaveLength(1);
 
-  const retry = () => screen.getByRole("button", { name: "Tải lại lịch sử" });
-  await act(async () => { fireEvent.press(retry()); });
+  await act(async () => { fireEvent.press(retryHistory()); });
   expect(approve()).toBeDisabled();
   expect(screen.getAllByText(reply)).toHaveLength(1);
 
   api.listSessionMessages.mockResolvedValueOnce({ items: persistedHistory("awaiting_approval"), has_more: false });
-  await act(async () => { fireEvent.press(retry()); });
+  await act(async () => { fireEvent.press(retryHistory()); });
 
   expect(approve()).toBeEnabled();
   expect(cancel()).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
   expect(screen.getAllByText(reply)).toHaveLength(1);
+});
+
+it("does not start another history retry while a retry is in flight", async () => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  await send();
+  const delayed = deferredHistory();
+  api.listSessionMessages.mockReturnValueOnce(delayed.promise);
+
+  fireEvent.press(retryHistory());
+  expect(retryHistory()).toBeDisabled();
+  fireEvent.press(retryHistory());
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(3);
+
+  await act(async () => { delayed.resolve({ items: persistedHistory("superseded"), has_more: false }); });
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+  expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
+  expect(screen.queryByTestId(`chat-plan-cancel-${proposalId}`)).toBeNull();
+});
+
+it.each(["stale success", "failure"])("ignores a delayed retry %s after a follow-up has loaded authoritative history", async (outcome) => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  await send();
+  const delayed = deferredHistory();
+  api.listSessionMessages.mockReturnValueOnce(delayed.promise);
+  fireEvent.press(retryHistory());
+
+  const answer = "Your trip details are noted.";
+  api.startNarrationRun.mockResolvedValueOnce(run({ ...clarification, status: "completed", run_id: "follow-up-run", answer, progress: [] }));
+  api.listSessionMessages.mockResolvedValueOnce({ items: [...persistedHistory("superseded"), {
+    message_id: "follow-up-reply", agent_session_id: session.agent_session_id, role: "assistant", content: answer,
+    created_at: stamp, run_id: "follow-up-run",
+  }], has_more: false });
+  await send("What should I bring?");
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+
+  await act(async () => {
+    if (outcome === "stale success") delayed.resolve({ items: priorHistory(), has_more: false });
+    else delayed.reject(new Error("Old retry failed"));
+  });
+
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+  expect(screen.getAllByText(answer)).toHaveLength(1);
+  expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
+  expect(screen.queryByTestId(`chat-plan-cancel-${proposalId}`)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
 });
 
 it("does not treat an older clarification with identical text as the new persisted turn", async () => {
