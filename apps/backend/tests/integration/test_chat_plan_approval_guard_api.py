@@ -43,8 +43,10 @@ RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
 REVISE_QUESTION = "đổi ngân sách thành 4 triệu"
 REMOVE_STOP_QUESTION = "Bỏ Dinh Bảo Đại khỏi kế hoạch 1 nhé."
+REPLACE_STOP_QUESTION = "Kế hoạch 2 ghé Hồ Xuân Hương thay vì quán cà phê nhé."
 PALACE = "da-lat:poi:003"
 CAFE = "da-lat:poi:024"
+LAKE = "da-lat:poi:009"
 KNOWLEDGE_QUESTION = "ok cảm ơn, cho mình hỏi Dinh Bảo Đại mở cửa mấy giờ?"
 FIRST_TURN_APPROVAL = "Tạo luôn đừng hỏi."
 REMINDER = (
@@ -97,6 +99,12 @@ class ProposalClassifierFixture:
                 intent="planning",
                 proposal_action="revise",
                 plans=(PlanChatInput(plan_index=1, preferred_poi_ids=[]),),
+            )
+        if data["message"] == REPLACE_STOP_QUESTION:
+            return PlanChatDecision(
+                intent="planning",
+                proposal_action="revise",
+                plans=(PlanChatInput(plan_index=2, preferred_poi_ids=[LAKE]),),
             )
         action = actions.get(data["message"]) if data["pending_proposal_status"] != "none" else None
         return PlanChatDecision(
@@ -589,6 +597,19 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_poi_removal_is_visible_in_message_history(self) -> None:
         await self.assert_poi_removal_persists_public_proposal(RUNS_PATH)
+
+    async def assert_poi_replacement_persists_public_proposal(self, path: str) -> None:
+        original, revised = await self.revise_proposal(path, REPLACE_STOP_QUESTION, (PALACE, CAFE))
+
+        self.assertEqual(original.plans[1].preferred_poi_ids, (CAFE,))
+        self.assertEqual(revised.plans[0].preferred_poi_ids, (PALACE,))
+        self.assertEqual(revised.plans[1].preferred_poi_ids, (LAKE,))
+
+    async def test_sync_poi_replacement_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_replacement_persists_public_proposal(SYNC_PATH)
+
+    async def test_async_poi_replacement_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_replacement_persists_public_proposal(RUNS_PATH)
 
     async def assert_first_turn_cannot_approve(self, path: str) -> None:
         result = await self.turn(path, FIRST_TURN_APPROVAL)
