@@ -250,3 +250,5 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(ACCOMMODATION, [row[0] for row in data["poi_catalog"]["da-lat"]])
         self.assertIn("Never include negated or excluded stops", prompt)
         self.assertIn("Leave requested_destination null if unspecified", prompt)
+        self.assertIn("tự đặt phòng rồi", prompt)
+        self.assertIn("không cần lưu trú", prompt)
