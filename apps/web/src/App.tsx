@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  fetchCatalog,
+  fetchLatestReport,
+  fetchRun,
+  fetchRuns,
+  startEvalRun,
+} from './api/evalApi';
+import { MonitorTab } from './components/MonitorTab';
+import { OverviewTab } from './components/OverviewTab';
+import type {
+  EvalDashboardResponse,
+  EvalJobStatusResponse,
+  EvalMode,
+  EvalSuiteCatalogItem,
+  StartEvalRunRequest,
+} from './types/eval';
+
+type DashboardTab = 'overview' | 'monitor';
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [runMode, setRunMode] = useState<EvalMode>('live');
+  const [latestReport, setLatestReport] = useState<EvalDashboardResponse | null>(null);
+  const [catalogSuites, setCatalogSuites] = useState<EvalSuiteCatalogItem[]>([]);
+  const [runsList, setRunsList] = useState<EvalJobStatusResponse[]>([]);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string>('');
+
+  const activeJob = useMemo(
+    () => runsList.find((item) => item.job_id === selectedJobId) ?? null,
+    [runsList, selectedJobId]
+  );
+
+  const hasRunningJob = useMemo(
+    () => runsList.some((run) => run.status === 'queued' || run.status === 'running'),
+    [runsList]
+  );
+
+  const loadLatestReport = useCallback(async () => {
+    const report = await fetchLatestReport();
+    setLatestReport(report);
+  }, []);
+
+  const loadRuns = useCallback(async () => {
+    const data = await fetchRuns();
+    const items = data.items || [];
+    setRunsList(items);
+    setSelectedJobId((prev) => {
+      if (prev && items.some((run) => run.job_id === prev)) return prev;
+      return items.length ? items[0].job_id : null;
+    });
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setStatusMessage('Đang tải dữ liệu…');
+    try {
+      const [report, catalog, runs] = await Promise.all([
+        fetchLatestReport(),
+        fetchCatalog(),
+        fetchRuns(),
+      ]);
+      setLatestReport(report);
+      setCatalogSuites(catalog.suites || []);
+      const items = runs.items || [];
+      setRunsList(items);
+      setSelectedJobId((prev) => {
+        if (prev && items.some((run) => run.job_id === prev)) return prev;
+        return items.length ? items[0].job_id : null;
+      });
+      setStatusMessage('');
+    } catch {
+      setStatusMessage('Không tải được dữ liệu eval. Kiểm tra backend đang chạy và thử lại.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [refreshAll]);
+
+  const shouldPoll =
+    Boolean(selectedJobId) &&
+    (activeJob?.status === 'queued' || activeJob?.status === 'running');
+
+  useEffect(() => {
+    if (!shouldPoll || !selectedJobId) return;
+
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const snapshot = await fetchRun(selectedJobId);
+        if (cancelled) return;
+        setRunsList((prev) => {
+          const exists = prev.some((item) => item.job_id === snapshot.job_id);
+          if (!exists) return [snapshot, ...prev];
+          return prev.map((item) => (item.job_id === snapshot.job_id ? snapshot : item));
+        });
+        if (snapshot.status !== 'queued' && snapshot.status !== 'running') {
+          window.clearInterval(timer);
+          await loadLatestReport();
+        }
+      } catch {
+        window.clearInterval(timer);
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [shouldPoll, selectedJobId, loadLatestReport]);
+
+  const handleTabSwitch = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    if (tab === 'monitor') {
+      void loadRuns().catch(() => {
+        setStatusMessage('Không tải được danh sách phiên chạy.');
+      });
+    }
+  };
+
+  const handleTriggerRun = useCallback(async (payload: StartEvalRunRequest) => {
+    setStatusMessage('Đang khởi chạy eval…');
+    try {
+      const job = await startEvalRun(payload);
+      setSelectedJobId(job.job_id);
+      setRunsList((prev) => [job, ...prev.filter((item) => item.job_id !== job.job_id)]);
+      setStatusMessage('');
+      setActiveTab('monitor');
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Không khởi chạy được eval. Hãy thử lại.';
+      setStatusMessage(message);
+    }
+  }, []);
+
+  return (
+    <main className="shell">
+      <header className="masthead">
+        <span className="mark">
+          TGA<span className="mark-dot">.</span>
+        </span>
+        <span className="eyebrow">Agent operations / 01</span>
+      </header>
+
+      <section className="hero">
+        <p className="kicker">TOUR GUIDE AGENT / QUALITY</p>
+        <h1>
+          Eval <em>Control</em>
+        </h1>
+        <p className="intro">
+          Chạy trực tiếp từng case hoặc toàn bộ suite eval, đồng thời theo dõi tiến độ thực thi và
+          lượng token tiêu thụ theo thời gian thực.
+        </p>
+      </section>
+
+      <section id="dashboard" aria-live="polite">
+        <div className="toolbar">
+          <div>
+            <p className="section-index">02 / EVAL OPERATIONS</p>
+            <h2>Chất lượng &amp; Thực thi Agent</h2>
+          </div>
+          <div className="toolbar-actions">
+            <button id="refresh" type="button" className="secondary" onClick={() => void refreshAll()}>
+              Cập nhật
+            </button>
+          </div>
+        </div>
+
+        <nav className="tabs" role="tablist" aria-label="Eval dashboard tabs">
+          <button
+            id="tab-overview"
+            type="button"
+            role="tab"
+            className={`tab${activeTab === 'overview' ? ' active' : ''}`}
+            aria-selected={activeTab === 'overview'}
+            aria-controls="panel-overview"
+            onClick={() => handleTabSwitch('overview')}
+          >
+            Tổng quan &amp; Chạy Eval
+          </button>
+          <button
+            id="tab-monitor"
+            type="button"
+            role="tab"
+            className={`tab${activeTab === 'monitor' ? ' active' : ''}`}
+            aria-selected={activeTab === 'monitor'}
+            aria-controls="panel-monitor"
+            onClick={() => handleTabSwitch('monitor')}
+          >
+            Tiến độ &amp; Token{' '}
+            {hasRunningJob ? <span className="live-dot" aria-label="Đang chạy" /> : null}
+          </button>
+        </nav>
+
+        {activeTab === 'overview' ? (
+          <OverviewTab
+            runMode={runMode}
+            onRunModeChange={setRunMode}
+            hasRunningJob={hasRunningJob}
+            catalogSuites={catalogSuites}
+            latestReport={latestReport}
+            onTriggerRun={(payload) => void handleTriggerRun(payload)}
+          />
+        ) : (
+          <MonitorTab
+            runsList={runsList}
+            selectedJobId={selectedJobId}
+            activeJob={activeJob}
+            hasRunningJob={hasRunningJob}
+            onSelectJob={setSelectedJobId}
+            onTriggerRun={(payload) => void handleTriggerRun(payload)}
+          />
+        )}
+      </section>
+
+      <p id="status" role="status" className="status" aria-live="polite">
+        {statusMessage}
+      </p>
+
+      <footer>
+        <span>TOUR GUIDE AGENT</span>
+        <span>Eval operations &amp; Token monitor</span>
+      </footer>
+    </main>
+  );
+}
