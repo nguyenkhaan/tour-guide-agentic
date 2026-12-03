@@ -33,7 +33,7 @@ function run(result: NarrationResponse): NarrationRunResponse {
   return { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result };
 }
 
-function mount(options: NarrationOptions, resumed = false) {
+function mount(options: NarrationOptions, requestIntents: ("auto" | "knowledge")[] = []) {
   const api = {
     getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Da Lat", name_en: "Da Lat" }] }),
     getDestinationPois: jest.fn().mockResolvedValue({ items: [] }),
@@ -41,11 +41,11 @@ function mount(options: NarrationOptions, resumed = false) {
     createAgentSession: jest.fn().mockResolvedValue(session),
     createTripAssistantSession: jest.fn().mockResolvedValue({ ...session, trip_id: options.tripId }),
     listAgentSessions: jest.fn().mockResolvedValue({ items: [] }),
-    listSessionMessages: jest.fn().mockResolvedValue({ items: resumed ? [{
-      message_id: "prior-question", agent_session_id: session.agent_session_id, role: "user",
+    listSessionMessages: jest.fn().mockResolvedValue({ items: requestIntents.map((requestIntent, index) => ({
+      message_id: `prior-question-${index}`, agent_session_id: session.agent_session_id, role: "user",
       content: "When was Da Lat Railway Station built?", created_at: stamp, citations_json: [],
-      metadata_json: { poi_ids: [poiId] },
-    }] : [] }),
+      metadata_json: { poi_ids: [poiId], request_intent: requestIntent },
+    })) }),
     startNarrationRun: jest.fn().mockResolvedValue(run(proposedAnswer)),
   };
   render(<AuthProvider api={api as unknown as TourGuideApi}>
@@ -61,7 +61,7 @@ async function send(question: string) {
 }
 
 it.each([false, true])("preserves general-chat intent after place Q&A (reopened: %s)", async (resumed) => {
-  const api = mount({ chatIntent: "auto", agentSessionId: resumed ? session.agent_session_id : undefined }, resumed);
+  const api = mount({ chatIntent: "auto", agentSessionId: resumed ? session.agent_session_id : undefined }, resumed ? ["auto", "knowledge"] : []);
   if (!resumed) {
     api.startNarrationRun.mockResolvedValueOnce(run(citedAnswer));
     await send("When was Da Lat Railway Station built?");
@@ -85,6 +85,33 @@ it.each([false, true])("preserves general-chat intent after place Q&A (reopened:
   expect(screen.getByRole("button", { name: "Huỷ" })).toHaveProp("testID", `chat-plan-cancel-${proposalId}`);
   await send("When does the station open?");
   expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: [], intent: "auto" }));
+});
+
+it("restores knowledge-only history without inferring intent from its POI", async () => {
+  const api = mount({ chatIntent: "auto", agentSessionId: session.agent_session_id }, ["knowledge"]);
+  await send("Help me organize a weekend in Da Lat");
+  expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({
+    agent_session_id: session.agent_session_id, intent: "knowledge", poi_ids: [poiId],
+  }));
+  expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
+});
+
+it.each([
+  { label: "planning", scope: {}, nextPoiIds: [] },
+  { label: "narration destination", scope: { suggested_destination_id: "nha-trang" }, nextPoiIds: [poiId] },
+  { label: "narration POI", scope: { clarification_options: [{ poi_id: poiId, title: "Da Lat Station" }] }, nextPoiIds: [poiId] },
+])("sends the right scope after a $label clarification", async ({ scope, nextPoiIds }) => {
+  const api = mount({ chatIntent: "auto", agentSessionId: session.agent_session_id }, ["auto"]);
+  const clarification: NarrationResponse = {
+    ...citedAnswer, run_id: "clarification", status: "needs_clarification",
+    answer: "Can you provide more details?", poi_ids: [], citations: [], ...scope,
+  };
+  api.startNarrationRun.mockResolvedValueOnce(run(clarification));
+  await send("Please organize a weekend");
+  expect(await screen.findByText(clarification.answer!)).toBeVisible();
+  expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: [poiId] }));
+  await send("Da Lat, please");
+  expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ poi_ids: nextPoiIds, intent: "auto" }));
 });
 
 it.each<NarrationOptions>([

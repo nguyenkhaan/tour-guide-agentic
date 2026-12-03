@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -219,7 +219,14 @@ class NarrationService:
             body.agent_session_id, subject, body.destination_id, general_chat=general_chat
         )
         trip_id = session.trip_id if session is not None else None
-        if body.action is not None and trip_id is not None:
+        if (
+            body.action is not None
+            and body.agent_session_id is not None
+            and (
+                trip_id is not None
+                or await self._knowledge_only_session(body.agent_session_id, subject)
+            )
+        ):
             raise HTTPException(409, "Plan actions require a general chat session")
         await self._db.rollback()
         now = monotonic()
@@ -423,11 +430,20 @@ class NarrationService:
                 subject,
                 body.destination_id,
                 for_update=True,
-                general_chat=general_chat,
+                general_chat=False,
             )
             if session is not None:
                 safe_text = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
-                self._save_messages(session, subject, safe_text, result, {"memory_only": True})
+                request_intent = await self._knowledge_request_intent(
+                    session, subject, general_chat
+                )
+                self._save_messages(
+                    session,
+                    subject,
+                    safe_text,
+                    result,
+                    {"memory_only": True, "request_intent": request_intent},
+                )
                 try:
                     await self._db.commit()
                 except Exception:
@@ -435,7 +451,7 @@ class NarrationService:
                     raise
             return result
         session = await self._session(
-            body.agent_session_id, subject, body.destination_id, general_chat=general_chat
+            body.agent_session_id, subject, body.destination_id, general_chat=False
         )
         turns = (
             await self._recent_turns(body.agent_session_id, subject, body.destination_id)
@@ -469,7 +485,7 @@ class NarrationService:
         clarification = resolution.clarification
         if clarification:
             if body.agent_session_id is not None and trip_id is None:
-                await self._interrupt_plan_approval(body, subject, general_chat=general_chat)
+                await self._interrupt_plan_approval(body, subject)
             return NarrationResponse(
                 run_id=context.run_id,
                 destination_id=body.destination_id,
@@ -528,9 +544,12 @@ class NarrationService:
                     subject,
                     body.destination_id,
                     for_update=True,
-                    general_chat=general_chat,
+                    general_chat=False,
                 )
                 if session is not None:
+                    request_intent = await self._knowledge_request_intent(
+                        session, subject, general_chat
+                    )
                     self._save_messages(
                         session,
                         subject,
@@ -540,8 +559,8 @@ class NarrationService:
                             "poi_ids": list(resolution.poi_ids),
                             "resolved_question": resolution.question,
                             "intent": "knowledge",
+                            "request_intent": request_intent,
                         },
-                        keep_scope=general_chat,
                     )
             sink = DatabaseTraceSink(self._db, subject)
             for event in events:
@@ -552,13 +571,11 @@ class NarrationService:
             raise
         return result
 
-    async def _interrupt_plan_approval(
-        self, body: NarrationRequest, subject: str, *, general_chat: bool
-    ) -> None:
+    async def _interrupt_plan_approval(self, body: NarrationRequest, subject: str) -> None:
         session_id = body.agent_session_id
         assert session_id is not None
         await self._session(
-            session_id, subject, body.destination_id, for_update=True, general_chat=general_chat
+            session_id, subject, body.destination_id, for_update=True, general_chat=False
         )
         row, state = await self._latest_plan_state(session_id, subject)
         if (
@@ -573,6 +590,33 @@ class NarrationService:
             await self._db.commit()
         else:
             await self._db.rollback()
+
+    async def _knowledge_only_session(self, session_id: UUID, subject: str) -> bool:
+        metadata = MessageModel.metadata_json
+        messages = select(MessageModel.message_id).where(
+            MessageModel.agent_session_id == session_id, MessageModel.user_id == subject
+        )
+        user_messages = messages.where(MessageModel.role == "user")
+        knowledge = user_messages.where(metadata["request_intent"].astext == "knowledge").exists()
+        general_chat = messages.where(
+            or_(
+                (MessageModel.role == "user") & (metadata["request_intent"].astext == "auto"),
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            )
+        ).exists()
+        return await self._db.scalar(select(knowledge & ~general_chat)) is True
+
+    async def _knowledge_request_intent(
+        self, session: AgentSessionModel, subject: str, general_chat: bool
+    ) -> Literal["auto", "knowledge"]:
+        if (
+            general_chat
+            and session.trip_id is None
+            and not await self._knowledge_only_session(session.agent_session_id, subject)
+        ):
+            return "auto"
+        return "knowledge"
 
     async def _latest_message(self, session_id: UUID, subject: str) -> MessageModel | None:
         return await self._db.scalar(
@@ -659,7 +703,7 @@ class NarrationService:
             general_chat=True,
         )
         assert session is not None
-        if session.trip_id is not None:
+        if session.trip_id is not None or await self._knowledge_only_session(session_id, subject):
             if body.action is not None:
                 raise HTTPException(409, "Plan actions require a general chat session")
             return None

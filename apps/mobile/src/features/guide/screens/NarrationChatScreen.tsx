@@ -71,7 +71,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
   onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode;
 }) {
-  const chatIntent = options.poiId || options.tripId ? "knowledge" : (options.chatIntent ?? "knowledge");
+  const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
+  const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
   const { api } = useAuth();
   const { offer, dialog } = useMemorySuggestion();
   const { messages: decisions, record } = useMemoryDecisionMessages();
@@ -151,8 +152,16 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         setDestination(existing?.destination_id ?? options.destinationId ?? catalog.items[0]?.destination_id ?? "");
         if (existing) {
           const items = await history(existing.agent_session_id);
+          if (!active) return;
+          setHistoryKnowledgeOnly(
+            items.some((item) => item.role === "user" && item.metadata_json?.request_intent === "knowledge") &&
+            !items.some((item) => (item.role === "user" && item.metadata_json?.request_intent === "auto") ||
+              item.metadata_json?.intent === "trip" || item.plan_proposal || item.created_plans?.length),
+          );
           const prior = [...items].reverse().find((item) => item.role === "user");
-          if (active && !options.poiId && Array.isArray(prior?.metadata_json?.poi_ids)) setPoiIds(prior.metadata_json.poi_ids.filter((value): value is string => typeof value === "string"));
+          if (!options.poiId && Array.isArray(prior?.metadata_json?.poi_ids)) setPoiIds(prior.metadata_json.poi_ids.filter((value): value is string => typeof value === "string"));
+        } else {
+          setHistoryKnowledgeOnly(false);
         }
       } catch (caught) { if (active) { setInitializationFailed(true); setError(errorCopy(caught)); } }
       finally { if (active) setLoading(false); }
@@ -175,7 +184,10 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
-    if (response.status === "needs_clarification") { setLastTurn({ question: text, result: response }); return; }
+    if (response.status === "needs_clarification") {
+      if (chatIntent === "auto" && !response.poi_ids?.length && !response.clarification_options?.length && !response.suggested_destination_id) setPoiIds([]);
+      setLastTurn({ question: text, result: response }); return;
+    }
     setQuestion(""); setPoiIds(response.poi_ids ?? []); setSession({ ...current, destination_id: destination });
     try {
       const items = await history(current.agent_session_id);

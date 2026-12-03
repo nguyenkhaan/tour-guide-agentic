@@ -32,7 +32,7 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.hit = hit_fixture()
         self.model = FakeModel([])
-        self.classifier_error = None
+        self.buffered_events = []
         self.session = AgentSessionModel(
             agent_session_id=uuid4(), user_id="test-user", destination_id="da-lat", status="active"
         )
@@ -52,10 +52,16 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
             yield self.db
 
         def runtime(*, context, session, trace_sink):
-            if context.destination_id is None and self.classifier_error is not None:
-                raise self.classifier_error
+            async def observe_buffer(event):
+                await trace_sink(event)
+                self.buffered_events.append(event)
+
             return AgentRuntime(
-                context, self.model, TraceRecorder(context, trace_sink), "test", "routing-fixture"
+                context,
+                self.model,
+                TraceRecorder(context, observe_buffer),
+                "test",
+                "routing-fixture",
             )
 
         @asynccontextmanager
@@ -194,13 +200,17 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
                 ToolError("unavailable", "test", retryable=True),
             ):
                 with self.subTest(route=route, error=type(error)):
-                    self.classifier_error = error
+                    self.model.classifier_error = error
                     self.trace.reset_mock()
+                    self.buffered_events.clear()
                     self.queue_narration()
                     reply = await self.answer(route, "What is special about its architecture?")
                     self.assertEqual(reply["status"], "completed")
                     self.assertEqual(reply["citations"][0]["chunk_id"], self.hit.chunk_id)
                     self.assertIsNone(reply["plan_proposal"])
+                    self.assertIn(
+                        "plan_chat_extract", [event.node for event in self.buffered_events]
+                    )
                     _, assistant = self.db.add_all.call_args.args[0]
                     self.assertNotIn("plan_chat_state", assistant.metadata_json)
                     self.assertTrue(self.trace.await_args_list)

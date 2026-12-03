@@ -73,10 +73,13 @@ class FakeModel:
     def __init__(self, responses):
         self.responses = deque(responses)
         self.calls = []
+        self.classifier_error: Exception | None = None
 
     def structured(self, schema):
         async def invoke(messages):
             self.calls.append((schema, json.loads(messages[1].content)))
+            if schema is PlanChatDecision and self.classifier_error is not None:
+                raise self.classifier_error
             value = (
                 PlanChatDecision(intent="knowledge")
                 if schema is PlanChatDecision
