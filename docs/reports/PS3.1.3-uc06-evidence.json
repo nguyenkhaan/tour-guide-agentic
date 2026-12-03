@@ -48,7 +48,7 @@
     {
       "case_id": "da-lat-clean",
       "destination_id": "da-lat",
-      "run_id": "5729d344-90ff-4387-8ea3-e5f2f128ce59",
+      "run_id": "0c1f0153-f27d-409c-86ce-422e3edbf740",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -62,7 +62,7 @@
     {
       "case_id": "da-lat-missing-price",
       "destination_id": "da-lat",
-      "run_id": "5b261048-6c34-490b-aac5-4c325135aa23",
+      "run_id": "ef34dbe5-fd73-4341-87ac-4fc66557ce59",
       "cross_destination_rejected": false,
       "validator_off": "warning",
       "validator_on": "valid",
@@ -83,7 +83,7 @@
     {
       "case_id": "da-lat-missing-price-and-leg",
       "destination_id": "da-lat",
-      "run_id": "0a46cef6-3eaa-4201-aa3c-5d6e27cd25c9",
+      "run_id": "ef880cdc-6a97-4468-82cc-13342ebba335",
       "cross_destination_rejected": false,
       "validator_off": "warning",
       "validator_on": "valid",
@@ -110,7 +110,7 @@
     {
       "case_id": "da-lat-over-budget",
       "destination_id": "da-lat",
-      "run_id": "c4e58b14-5036-4cd0-8dba-1314ed6f5384",
+      "run_id": "4d47d40f-6184-4482-a01a-163cbfbbead1",
       "cross_destination_rejected": false,
       "validator_off": "invalid",
       "validator_on": "invalid",
@@ -131,7 +131,7 @@
     {
       "case_id": "da-lat-active-restriction",
       "destination_id": "da-lat",
-      "run_id": "395d97df-2abb-4993-959b-8d72c770279a",
+      "run_id": "cf1ca92d-29b2-4842-bc0e-71129a93e16d",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -152,7 +152,7 @@
     {
       "case_id": "da-lat-thunderstorm",
       "destination_id": "da-lat",
-      "run_id": "749ad18b-4f97-491e-a120-0c3cc8c4ec99",
+      "run_id": "3dbf1792-5e92-4d58-8b4c-94dfea56a684",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -173,7 +173,7 @@
     {
       "case_id": "da-lat-foreign-poi",
       "destination_id": "da-lat",
-      "run_id": "14e4db8f-1a24-4dd6-b6f0-638c6fb6833d",
+      "run_id": "64a546bc-2378-4ee5-b055-7b806cfd9fd2",
       "cross_destination_rejected": true,
       "validator_off": "invalid",
       "validator_on": "invalid",
@@ -187,7 +187,7 @@
     {
       "case_id": "nha-trang-clean",
       "destination_id": "nha-trang",
-      "run_id": "c68271ff-8fb4-4f02-be02-41d148e9f259",
+      "run_id": "d79ea7d5-4e4c-4dc7-abf4-5b41b6d6807b",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -201,7 +201,7 @@
     {
       "case_id": "nha-trang-missing-price",
       "destination_id": "nha-trang",
-      "run_id": "a905d787-3b07-4980-87a9-b11770907793",
+      "run_id": "eb2b628b-1d11-4e6f-b0dd-608c968d8ddf",
       "cross_destination_rejected": false,
       "validator_off": "warning",
       "validator_on": "valid",
@@ -222,7 +222,7 @@
     {
       "case_id": "nha-trang-missing-price-and-leg",
       "destination_id": "nha-trang",
-      "run_id": "2ad4d27c-f0ae-4fdd-a796-54d714434ee6",
+      "run_id": "494e081d-1754-41ab-bb5a-12c804cd52df",
       "cross_destination_rejected": false,
       "validator_off": "warning",
       "validator_on": "valid",
@@ -249,7 +249,7 @@
     {
       "case_id": "nha-trang-over-budget",
       "destination_id": "nha-trang",
-      "run_id": "5ffc0db4-172d-45ec-87a5-2f487a2e7a67",
+      "run_id": "5e16386e-59ef-480c-bfdd-d79d2bc4bcb1",
       "cross_destination_rejected": false,
       "validator_off": "invalid",
       "validator_on": "invalid",
@@ -270,7 +270,7 @@
     {
       "case_id": "nha-trang-active-restriction",
       "destination_id": "nha-trang",
-      "run_id": "978babd8-fea5-40e8-a871-eb31ec5ae1cb",
+      "run_id": "061dd4bf-063b-4a40-b92a-acbb46fc0264",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -291,7 +291,7 @@
     {
       "case_id": "nha-trang-thunderstorm",
       "destination_id": "nha-trang",
-      "run_id": "15e5b376-6113-4a7e-8b0a-0449e483757a",
+      "run_id": "97282a88-719f-4d50-aeb0-3d3547c0d1f8",
       "cross_destination_rejected": false,
       "validator_off": "valid",
       "validator_on": "valid",
@@ -312,7 +312,7 @@
     {
       "case_id": "nha-trang-foreign-poi",
       "destination_id": "nha-trang",
-      "run_id": "4aae80b0-ec70-4bf9-ae51-ac4395efb92f",
+      "run_id": "06c9d4b8-0846-4447-9041-6068c03f9754",
       "cross_destination_rejected": true,
       "validator_off": "invalid",
       "validator_on": "invalid",
@@ -339,7 +339,7 @@
       "reviewer_errors": {},
       "schema_repairs": 0,
       "has_high_findings": false,
-      "run_id": "d842ce70-e52c-4425-a557-c76ba9586756"
+      "run_id": "b98789b9-87d4-41bd-ace1-3a1700a70af3"
     },
     {
       "scenario": "unresolved_high",
@@ -355,7 +355,7 @@
       "reviewer_errors": {},
       "schema_repairs": 0,
       "has_high_findings": true,
-      "run_id": "85f2cadc-83db-4504-8bee-0c985fd02792"
+      "run_id": "7451f429-9741-4b62-95c5-864eaae0a4a0"
     },
     {
       "scenario": "reviewer_disagreement",
@@ -371,7 +371,7 @@
       "reviewer_errors": {},
       "schema_repairs": 0,
       "has_high_findings": false,
-      "run_id": "aa1fb4d9-352e-4c59-8490-bf0ab5185f54"
+      "run_id": "aa061ef5-dd5e-4905-8d1b-2380e6cb3f1b"
     },
     {
       "scenario": "timeout",
@@ -390,7 +390,7 @@
       },
       "schema_repairs": 0,
       "has_high_findings": false,
-      "run_id": "070c9213-e6cc-405a-a47f-079d7a9355aa"
+      "run_id": "81246940-cec8-4fc5-9038-bbde23bde144"
     },
     {
       "scenario": "invalid_slot_ref",
@@ -409,7 +409,7 @@
       },
       "schema_repairs": 2,
       "has_high_findings": false,
-      "run_id": "fffd69e0-a70a-41b8-82c2-ad32a81b9890"
+      "run_id": "cd27529c-7179-40c2-adac-c3ae5286dd61"
     }
   ]
 }

@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 import unittest
 from datetime import date, datetime, time
 from pathlib import Path
@@ -23,7 +22,7 @@ from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.trace.event_recorder import TraceRecorder
-from src.agentic.trace.events import TraceEvent
+from src.agentic.trace.evidence import ExecutionEvidence
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
@@ -220,7 +219,7 @@ def coordinator(runtime, adapter, planner):
     reviewer = ReviewAgent(
         LangChainReviewerGenerator(runtime, cast(AgentToolRegistry, planner)), runtime
     )
-    return PlanningReviewAgent(adapter, reviewer, planner.validator), reviewer
+    return PlanningReviewAgent(adapter, reviewer, planner.validator, runtime=runtime), reviewer
 
 
 def review_request(draft: PlanningDraft) -> ReviewRequest:
@@ -340,10 +339,16 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
         review_service = TripReviewService(session)
         review_service._trips = persistence
         model = model or ControlledReviewerModel()
-        events: list[TraceEvent] = []
+        evidence: ExecutionEvidence | None = None
+
+        def controlled_runtime(*, context, trace_sink, **_):
+            nonlocal evidence
+            evidence = ExecutionEvidence(context)
+            return make_runtime(context, trace_sink, model)
 
         async def capture(event):
-            events.append(event)
+            assert evidence is not None
+            await evidence.collect(event)
 
         path = f"/api/trips/{store.row.trip_id}"
         headers = bearer_headers(SUBJECT)
@@ -357,9 +362,7 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 f"{PLANNING_SERVICE}.create_agent_runtime",
-                side_effect=lambda *, context, trace_sink, **_: make_runtime(
-                    context, trace_sink, model
-                ),
+                side_effect=controlled_runtime,
             ),
             patch(f"{PLANNING_SERVICE}.create_planner_agent", return_value=planner),
             patch(
@@ -403,11 +406,15 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
         if snapshot.missing_reviewers or any(report.findings for report in snapshot.reports):
             self.assertTrue(result["requires_user_attention"])
         self.assertNotIn("user_id", response.json())
+        assert evidence is not None
+        events = evidence.events
         self.assertTrue(events)
         self.assertTrue(all(event.run_id == UUID(run_id) for event in events))
-        return snapshot, events
+        self.assertTrue(all(event.trip_id == snapshot.trip_id for event in events))
+        self.assertTrue(all(event.destination_id == snapshot.destination_id for event in events))
+        return snapshot, evidence
 
-    async def test_controlled_eval_and_http_evidence(self):
+    async def collect_controlled_evidence(self):
         use_synthetic_auth(self)
         fixture = json.loads(
             (ROOT / "evals/fixtures" / CONTROLLED_EVAL_FILE).read_text(encoding="utf-8")
@@ -472,9 +479,10 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
         trace = []
         for name, case_id, model, missing in api_scenarios:
             with self.subTest(scenario=name):
-                snapshot, events = await self.run_api_case(
+                snapshot, evidence = await self.run_api_case(
                     fixture, cases[case_id], model=model, repair=False
                 )
+                events = evidence.events
                 verdicts = {report.reviewer: report.verdict for report in snapshot.reports}
                 self.assertEqual(
                     set(verdicts), set(REVIEWER_NAMES) - ({missing} if missing else set())
@@ -513,20 +521,57 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertNotIn("missing-slot", snapshot.model_dump_json())
                 if name == "unresolved_high":
-                    trace = [
-                        event
-                        for event in events
-                        if event.event_type == "review_finding"
-                        or event.node in ("planning_review", "persist_itinerary")
-                    ]
+                    nodes = ("validate", "review", "revise", "finish")
                     self.assertEqual(
-                        {
-                            event.payload.round
-                            for event in trace
-                            if event.event_type == "review_finding"
-                        },
-                        {1, 2},
+                        [
+                            (event.node, event.payload.round)
+                            for event in events
+                            if event.node in nodes
+                        ],
+                        [
+                            ("validate", 1),
+                            ("review", 1),
+                            ("revise", 2),
+                            ("validate", 2),
+                            ("review", 2),
+                            ("finish", 2),
+                        ],
                     )
+                    for review_round in (1, 2):
+                        self.assertEqual(
+                            {
+                                e.node
+                                for e in events
+                                if e.event_type == "review_finding"
+                                and e.payload.round == review_round
+                            },
+                            set(REVIEWER_NAMES),
+                        )
+                    self.assertEqual(events[-1].node, "persist_itinerary")
+                    trace = evidence.export(case_id, fixture["fixture_version"])
+                    self.assertEqual(len(trace), len(events))
+                    for event in trace:
+                        self.assertEqual(
+                            set(event),
+                            {
+                                "case_id",
+                                "fixture_version",
+                                "schema_version",
+                                "synthetic",
+                                "event_id",
+                                "parent_event_id",
+                                "run_id",
+                                "trip_id",
+                                "destination_id",
+                                "event_type",
+                                "node",
+                                "timestamp",
+                                "duration_ms",
+                                "status",
+                                "code",
+                            },
+                        )
+                        self.assertGreaterEqual(event["duration_ms"], 0)
                 reviewer_errors = {
                     event.node: event.payload.code
                     for event in events
@@ -552,45 +597,39 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
                 )
 
         self.assertEqual(len(api_results), len(api_scenarios))
-        if os.environ.get("UC06_EXPORT_EVIDENCE") == "1":
-            self.export(fixture["fixture_version"], rows, summary, api_results, trace)
-
-    @staticmethod
-    def export(version, rows, summary, api_results, trace):
-        evidence = {
+        return {
             "synthetic": True,
-            "fixture_version": version,
+            "fixture_version": fixture["fixture_version"],
             "provider": "controlled",
             "model": MODEL,
             "summary": summary,
             "cases": rows,
             "api_scenarios": api_results,
-        }
-        (ROOT / "docs/reports/PS3.1.3-uc06-evidence.json").write_text(
-            json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        allowed = {"status", "action", "decision", "rule", "round", "violation_refs", "operation"}
-        redacted = [
-            {
-                "synthetic": True,
-                **event.model_dump(
-                    mode="json",
-                    exclude_none=True,
-                    include={
-                        "event_id": True,
-                        "run_id": True,
-                        "trip_id": True,
-                        "destination_id": True,
-                        "timestamp": True,
-                        "node": True,
-                        "event_type": True,
-                        "payload": allowed,
-                    },
-                ),
-            }
-            for event in trace
+        }, trace
+
+    async def test_controlled_eval_and_http_evidence(self):
+        _, trace = await self.collect_controlled_evidence()
+        published = [
+            json.loads(line)
+            for line in (ROOT / "docs/traces/PS3.1.3-uc06-controlled.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
         ]
-        (ROOT / "docs/traces/PS3.1.3-uc06-controlled.jsonl").write_text(
-            "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in redacted),
-            encoding="utf-8",
+        report = json.loads(
+            (ROOT / "docs/reports/PS3.1.3-uc06-evidence.json").read_text(encoding="utf-8")
+        )
+        scenario = next(
+            item for item in report["api_scenarios"] if item["scenario"] == "unresolved_high"
+        )
+        self.assertTrue(published)
+        for event in published:
+            self.assertEqual(set(event), set(trace[0]))
+            self.assertEqual(event["run_id"], scenario["run_id"])
+            self.assertEqual(event["case_id"], scenario["case_id"])
+            self.assertEqual(event["fixture_version"], report["fixture_version"])
+            self.assertGreaterEqual(event["duration_ms"], 0)
+        nodes = {"validate", "review", "revise", "finish", "persist_itinerary"}
+        self.assertEqual(
+            [event["node"] for event in published if event["node"] in nodes],
+            [event["node"] for event in trace if event["node"] in nodes],
         )

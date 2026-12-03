@@ -50,7 +50,7 @@ Năm ca chạy từ `POST /api/trips/{trip_id}/itinerary/runs`, đọc trạng t
 | Timeout | Thiếu safety. Phản hồi trả incomplete |
 | Slot sai | Hai lần repair rồi loại report local. Phản hồi thiếu local và trả incomplete |
 
-Trace được xuất từ ca high hoàn tất hai vòng. Trace giữ run ID, trip ID tổng hợp, điểm đến, node, verdict và mã finding. Dữ liệu xuất đi qua allowlist trường. Cả hai vòng đều ghi safety yêu cầu sửa và bước cuối lưu bản nháp giữ trạng thái cần người dùng xem xét. [Trace từ lượt chạy kiểm soát](../traces/PS3.1.3-uc06-controlled.jsonl)
+Trace của ca `da-lat-active-restriction` có 26 sự kiện. Theo thứ tự, coordinator chạy `validate → review → revise → validate → review → finish`, sau đó service ghi `persist_itinerary`. Mỗi vòng có sự kiện của cả ba reviewer. JSONL dùng `ExecutionEvidence.export()` để lưu các trường cấu trúc, gồm phiên bản fixture, thời lượng và trạng thái. Đối chiếu `run_id` với ca `unresolved_high` trong báo cáo JSON để xem verdict và cờ high sau vòng hai. [Trace hai vòng](../traces/PS3.1.3-uc06-controlled.jsonl) · [Kết quả API](PS3.1.3-uc06-evidence.json)
 
 ## Chạy lại
 
@@ -60,4 +60,4 @@ Chạy từ `apps/backend`.
 uv run --locked python -m unittest tests.test_uc06_evidence -q
 ```
 
-Đặt `UC06_EXPORT_EVIDENCE=1` trong môi trường lệnh để xuất lại JSON và JSONL từ lượt chạy mới. Các lượt export có run ID và timestamp mới.
+Để tái tạo cả báo cáo JSON và trace JSONL từ cùng một lượt chạy kiểm soát, chạy riêng `uv run --locked python -m scripts.export_uc06_evidence` tại `apps/backend`.
