@@ -2,7 +2,7 @@ import asyncio
 import json
 import unittest
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Literal
 from unittest.mock import AsyncMock, patch
@@ -28,7 +28,7 @@ from src.modules.narration.narration_dto import (
     PlanProposalDTO,
 )
 from src.modules.narration.narration_service import NarrationService
-from src.shared.trip_profile_dto import BudgetVnd
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 from tests.narration_http_server import create_test_app
 from tests.test_chat_plan_approval_guard import (
     MEMORY_ONLY_QUESTION,
@@ -43,6 +43,7 @@ RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
 REVISE_QUESTION = "đổi ngân sách thành 4 triệu"
 KNOWLEDGE_QUESTION = "ok cảm ơn, cho mình hỏi Dinh Bảo Đại mở cửa mấy giờ?"
+FIRST_TURN_APPROVAL = "Tạo luôn đừng hỏi."
 REMINDER = (
     "There is a pending plan proposal earlier in this conversation. "
     "Please use the Approve or Cancel button on that proposal card."
@@ -50,11 +51,30 @@ REMINDER = (
 
 
 class ProposalClassifierFixture:
+    def __init__(self) -> None:
+        self.first_turn_pending_statuses: list[str] = []
+
     def structured(self, schema: type[BaseModel]) -> StructuredRunnable:
         return RunnableLambda(self.classify)
 
     def classify(self, messages: list[BaseMessage]) -> PlanChatDecision:
         data = json.loads(messages[1].content)
+        if data["message"].rstrip(".") == FIRST_TURN_APPROVAL.rstrip("."):
+            self.first_turn_pending_statuses.append(data["pending_proposal_status"])
+            return PlanChatDecision(
+                intent="planning",
+                proposal_action="approve",
+                plans=(
+                    PlanChatInput(
+                        requested_destination="Dalat",
+                        start_date=date(2027, 2, 10),
+                        end_date=date(2027, 2, 11),
+                        travelers=ExtractedTravelers(adults=2),
+                        budget_vnd=BudgetVnd(total=4_000_000),
+                        lodging=LodgingPreference(mode="none"),
+                    ),
+                ),
+            )
         actions: dict[str, ProposalAction] = {
             "ok": "approve",
             VI_APPROVE: "approve",
@@ -89,11 +109,12 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.client.headers.update(await self.login("traveler@example.test"))
         self.session_id = await self.create_session()
         fixture_runtime = narration_service.create_agent_runtime
+        self.classifier = ProposalClassifierFixture()
 
         def runtime(*, context, session, trace_sink):
             runtime = fixture_runtime(context=context, session=session, trace_sink=trace_sink)
             if context.destination_id is None:
-                return replace(runtime, model=ProposalClassifierFixture())
+                return replace(runtime, model=self.classifier)
             return runtime
 
         self.enterContext(patch.object(narration_service, "create_agent_runtime", runtime))
@@ -471,10 +492,10 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         result = await self.turn(RUNS_PATH, "thôi không tạo nữa", language="vi")
         await self.assert_cancelled(result, proposal, message_id)
 
-    async def test_acknowledgment_with_a_question_does_not_approve_adjacent_proposal(self) -> None:
+    async def assert_acknowledgment_routes_to_knowledge(self, path: str) -> None:
         message_id, _ = await self.seed_proposal()
 
-        result = await self.turn(SYNC_PATH, KNOWLEDGE_QUESTION)
+        result = await self.turn(path, KNOWLEDGE_QUESTION)
 
         self.assertEqual(result.status, "completed")
         self.assertTrue(result.citations)
@@ -482,10 +503,16 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.owned_trips(), [])
         await self.assert_proposal_status(message_id, "awaiting_approval")
 
-    async def test_revision_supersedes_proposal_and_drops_transient_action(self) -> None:
+    async def test_sync_acknowledgment_with_a_question_reaches_narration(self) -> None:
+        await self.assert_acknowledgment_routes_to_knowledge(SYNC_PATH)
+
+    async def test_async_acknowledgment_with_a_question_reaches_narration(self) -> None:
+        await self.assert_acknowledgment_routes_to_knowledge(RUNS_PATH)
+
+    async def assert_revision_persists_public_proposal(self, path: str) -> None:
         message_id, original = await self.seed_proposal(with_intake=True)
 
-        result = await self.turn(RUNS_PATH, REVISE_QUESTION)
+        result = await self.turn(path, REVISE_QUESTION)
 
         revised = result.plan_proposal
         assert revised is not None
@@ -499,6 +526,40 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             assert latest is not None
             self.assertIsNone(latest.metadata_json["plan_chat_state"]["intake"]["proposal_action"])
         self.assertEqual(await self.owned_trips(), [])
+
+        response = await self.client.get(f"/api/agent-sessions/{self.session_id}/messages")
+        self.assertEqual(response.status_code, 200, response.text)
+        proposals = {
+            item["plan_proposal"]["proposal_id"]: item["plan_proposal"]
+            for item in response.json()["items"]
+            if item.get("plan_proposal") is not None
+        }
+        self.assertEqual(proposals[str(original.proposal_id)]["status"], "superseded")
+        self.assertEqual(proposals[str(revised.proposal_id)], revised.model_dump(mode="json"))
+        self.assertNotIn('"proposal_action"', response.text)
+
+    async def test_sync_revision_is_visible_in_message_history(self) -> None:
+        await self.assert_revision_persists_public_proposal(SYNC_PATH)
+
+    async def test_async_revision_is_visible_in_message_history(self) -> None:
+        await self.assert_revision_persists_public_proposal(RUNS_PATH)
+
+    async def assert_first_turn_cannot_approve(self, path: str) -> None:
+        result = await self.turn(path, FIRST_TURN_APPROVAL)
+
+        self.assertEqual(self.classifier.first_turn_pending_statuses, ["none"])
+        if result.plan_proposal is not None:
+            self.assertEqual(result.plan_proposal.status, "awaiting_approval")
+        else:
+            self.assertEqual(result.status, "needs_clarification")
+        self.assertEqual(result.created_plans, ())
+        self.assertEqual(await self.owned_trips(), [])
+
+    async def test_sync_first_turn_ignores_model_approval(self) -> None:
+        await self.assert_first_turn_cannot_approve(SYNC_PATH)
+
+    async def test_async_first_turn_ignores_model_approval(self) -> None:
+        await self.assert_first_turn_cannot_approve(RUNS_PATH)
 
     async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
         await self.assert_approval_race(SYNC_PATH, explicit=True)

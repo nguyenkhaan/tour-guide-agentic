@@ -109,7 +109,7 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
             budget_vnd=BudgetVnd(total=5_000_000),
             start_date=date(2027, 1, 10),
             end_date=date(2027, 1, 11),
-            preferred_poi_ids=[CAFE, CAFE, OTHER_DESTINATION_POI, "da-lat:poi:invented"],
+            preferred_poi_ids=[CAFE],
             lodging=LodgingPreference(mode="selected", accommodation_poi_id=ACCOMMODATION),
         )
         decision = PlanChatDecision(intent="planning", plans=(request,))
@@ -134,6 +134,24 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                 invalid, UserPreferenceSnapshot(), self.registry, "vi", 1, 1
             ).profile.lodging
         )
+
+    def test_poi_allowlist_rejects_each_invalid_entry_in_isolation(self) -> None:
+        for invalid_poi_id in (CAFE, OTHER_DESTINATION_POI, "da-lat:poi:invented"):
+            with self.subTest(invalid_poi_id=invalid_poi_id):
+                plan = PlanChatInput(
+                    requested_destination="Dalat",
+                    destination_id="da-lat",
+                    travelers=ExtractedTravelers(adults=2),
+                    budget_vnd=BudgetVnd(total=5_000_000),
+                    start_date=date(2027, 1, 10),
+                    end_date=date(2027, 1, 11),
+                    preferred_poi_ids=[CAFE, invalid_poi_id],
+                    lodging=LodgingPreference(mode="none"),
+                )
+
+                resolved = resolve_plan(plan, UserPreferenceSnapshot(), self.registry, "vi", 1, 1)
+
+                self.assertEqual(resolved.profile.preferred_poi_ids, [CAFE])
 
     async def test_lodging_is_dropped_without_a_valid_destination_catalog(self) -> None:
         request = PlanChatInput(
