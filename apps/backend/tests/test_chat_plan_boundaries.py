@@ -1,17 +1,31 @@
 import asyncio
+import os
 import unittest
+from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
+from typing import Literal
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import select
+from langchain_core.messages import BaseMessage
+from langchain_core.runnables import RunnableLambda
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.model.contract import Output, StructuredRunnable
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.trace.event_recorder import TraceSink
 from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
+from src.agentic.workflows.planning.contract import PlannerDraft
+from src.agentic.workflows.planning.graph import get_planner_resources
+from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.modules.narration import narration_service
@@ -23,8 +37,9 @@ from src.modules.narration.narration_dto import (
     PlanProposalDTO,
     PlanProposalSpecDTO,
 )
+from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse
+from tests.integration.test_rc_linked_api import ControlledPlanningModel, unavailable_provider
 from tests.narration_http_server import create_test_app
-from tests.test_planner_graph import _agent, _draft, _valid_day
 
 
 def _proposal() -> PlanProposalDTO:
@@ -154,6 +169,24 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                 )
 
 
+class _ObservedPlanningModel(ControlledPlanningModel):
+    def __init__(self, destination_id: str, *, fail_planning: bool = False) -> None:
+        super().__init__(destination_id)
+        self.fail_planning = fail_planning
+        self.calls: list[type[BaseModel]] = []
+
+    def structured(self, schema: type[Output]) -> StructuredRunnable:
+        delegate = super().structured(schema)
+
+        async def invoke(messages: Sequence[BaseMessage]) -> dict[str, object] | BaseModel:
+            self.calls.append(schema)
+            if self.fail_planning and schema is PlannerDraft:
+                raise ToolError("unavailable", "model", retryable=True)
+            return await delegate.ainvoke(messages)
+
+        return RunnableLambda(invoke)
+
+
 class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
     async def test_second_planner_outage_preserves_first_draft_and_consumes_proposal(self) -> None:
         app = create_test_app(live=True)
@@ -182,6 +215,15 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
         owner = state["owner_ids"][0]
         factory = state["factory"]
         proposal = _proposal()
+        first_plan_title = "First synthetic plan"
+        proposal = proposal.model_copy(
+            update={
+                "plans": (
+                    proposal.plans[0].model_copy(update={"title": first_plan_title}),
+                    proposal.plans[1].model_copy(update={"title": "Second synthetic plan"}),
+                )
+            }
+        )
         now = datetime.now(UTC)
         plan_state = ChatPlanState(
             proposal=proposal,
@@ -203,8 +245,25 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             )
             await database.commit()
 
-        first_planner, _, _ = _agent([_draft(_valid_day())])
-        second_planner, _, _ = _agent([ToolError("unavailable", "model", retryable=True)])
+        first_model = _ObservedPlanningModel("da-lat")
+        second_model = _ObservedPlanningModel("da-lat", fail_planning=True)
+        models = iter((first_model, second_model))
+        expected_first_calls = [PlannerDraft, *([ReviewReportResponse] * len(REVIEWER_NAMES))]
+
+        def create_runtime(
+            *,
+            context: AuthenticatedRunContext,
+            session: AsyncSession,
+            trace_sink: TraceSink | None = None,
+            purpose: Literal["default", "planning"] = "default",
+        ) -> AgentRuntime:
+            self.assertEqual(purpose, "planning")
+            model = next(models)
+            if model is second_model:
+                self.assertEqual(first_model.calls, expected_first_calls)
+                self.assertEqual(first_model.reviewers, set(REVIEWER_NAMES))
+            return model.runtime(context=context, session=session, trace_sink=trace_sink)
+
         request = NarrationRequest(
             destination_id="da-lat",
             agent_session_id=session_id,
@@ -214,28 +273,32 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             action="approve_plan",
             proposal_id=proposal.proposal_id,
         ).model_dump(mode="json")
+        trip_query = select(TripStateModel).where(
+            TripStateModel.user_id == owner,
+            TripStateModel.destination_id == "da-lat",
+        )
+        owner_trip_count = (
+            select(func.count()).select_from(TripStateModel).where(TripStateModel.user_id == owner)
+        )
+        proposal_query = (
+            select(MessageModel)
+            .join(AgentSessionModel)
+            .where(
+                MessageModel.message_id == message_id,
+                MessageModel.agent_session_id == session_id,
+                MessageModel.user_id == owner,
+                AgentSessionModel.destination_id == "da-lat",
+            )
+        )
+        get_planner_resources.cache_clear()
+        self.addCleanup(get_planner_resources.cache_clear)
         with (
             patch(
                 "src.modules.trip.trip_planning_service.create_agent_runtime",
-                return_value=first_planner._runtime,
-            ),
-            patch(
-                "src.modules.trip.trip_planning_service.create_planner_agent",
-                side_effect=[first_planner, second_planner],
-            ) as planner,
-            patch(
-                "src.modules.trip.trip_planning_service.create_planning_review_agent",
-                return_value=SimpleNamespace(
-                    coordinate=AsyncMock(
-                        return_value=SimpleNamespace(
-                            review_results=(),
-                            review_rounds_completed=0,
-                            requires_user_attention=False,
-                            unresolved_high_findings=False,
-                        )
-                    ),
-                ),
-            ),
+                side_effect=create_runtime,
+            ) as runtime,
+            patch.object(ProviderHttpClient, "request", unavailable_provider),
+            patch.dict(os.environ, {"GEMINI_API_KEY": ""}),
         ):
             started = await client.post("/api/narration/runs", json=request, headers=headers)
             self.assertEqual(started.status_code, 202)
@@ -244,32 +307,82 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             response = await client.get(
                 f"/api/narration/runs/{run_id}?destination_id=da-lat", headers=headers
             )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["status"], "completed")
+            result = response.json()["result"]
+            self.assertEqual(
+                result["answer"],
+                "Created 1/2 fully reviewed draft plans. Could not create 1/2 draft plans.",
+            )
+            self.assertEqual(result["plan_proposal"]["status"], "approved")
+            self.assertEqual(result["plan_proposal"]["proposal_id"], str(proposal.proposal_id))
+            self.assertEqual(len(result["created_plans"]), 1)
+            card = result["created_plans"][0]
+            self.assertEqual(card["title"], first_plan_title)
+            self.assertEqual(card["status"], "draft")
+            self.assertEqual(card["itinerary_confirmation"], "draft")
+            self.assertEqual(card["destination_id"], "da-lat")
+            self.assertEqual(card["validation_status"], "valid")
+            self.assertIs(card["review_complete"], True)
+            self.assertIs(card["requires_user_attention"], False)
+            self.assertIsNone(card["error_message"])
+
+            messages = await client.get(
+                f"/api/agent-sessions/{session_id}/messages?destination_id=da-lat",
+                headers=headers,
+            )
+            self.assertEqual(messages.status_code, 200)
+            assistant_turns = [
+                message
+                for message in messages.json()["items"]
+                if message["role"] == "assistant" and message["run_id"] == result["run_id"]
+            ]
+            self.assertEqual(len(assistant_turns), 1)
+            self.assertEqual(assistant_turns[0]["created_plans"], [card])
+
+            async with factory() as database:
+                trip = (await database.scalars(trip_query)).one()
+                self.assertEqual(await database.scalar(owner_trip_count), 1)
+                self.assertEqual(str(trip.trip_id), card["trip_id"])
+                self.assertEqual(trip.title, first_plan_title)
+                self.assertEqual(trip.status, "draft")
+                self.assertEqual(trip.state_json["itinerary_confirmation"], "draft")
+                self.assertGreaterEqual(trip.state_json["review_round"], 1)
+                self.assertCountEqual(
+                    [report["reviewer"] for report in trip.state_json["review_reports"]],
+                    REVIEWER_NAMES,
+                )
+                before_replay = (trip.trip_id, trip.title, trip.version, trip.state_json)
+                proposal_message = (await database.scalars(proposal_query)).one()
+                proposal_metadata_before_replay = proposal_message.metadata_json
+                self.assertEqual(
+                    proposal_metadata_before_replay["plan_chat_state"]["proposal"]["status"],
+                    "approved",
+                )
+
+            self.assertEqual(runtime.call_count, 2)
+            first_context, second_context = [
+                call.kwargs["context"] for call in runtime.call_args_list
+            ]
+            self.assertEqual(first_context.trip_id, before_replay[0])
+            self.assertIsNotNone(second_context.trip_id)
+            self.assertNotEqual(second_context.trip_id, first_context.trip_id)
+            self.assertEqual(first_model.calls, expected_first_calls)
+            self.assertEqual(second_model.calls, [PlannerDraft])
+
             replay = await client.post("/api/narration", json=request, headers=headers)
 
-        self.assertEqual(planner.call_count, 2)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["status"], "completed")
-        result = response.json()["result"]
-        self.assertEqual(
-            result["answer"], "Created 1/2 draft plans. The remaining plans could not be created."
-        )
-        self.assertEqual(result["plan_proposal"]["status"], "approved")
-        self.assertEqual(len(result["created_plans"]), 1)
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(replay.json()["created_plans"], [])
         self.assertIn("no longer active", replay.json()["answer"])
+        self.assertEqual(runtime.call_count, 2)
+        self.assertEqual(first_model.calls, expected_first_calls)
+        self.assertEqual(second_model.calls, [PlannerDraft])
         async with factory() as database:
-            trips = list(
-                await database.scalars(
-                    select(TripStateModel).where(TripStateModel.user_id == owner)
-                )
-            )
+            trip = (await database.scalars(trip_query)).one()
+            self.assertEqual(await database.scalar(owner_trip_count), 1)
             self.assertEqual(
-                [(str(trip.trip_id), trip.status) for trip in trips],
-                [
-                    (result["created_plans"][0]["trip_id"], "draft"),
-                ],
+                (trip.trip_id, trip.title, trip.version, trip.state_json), before_replay
             )
-            self.assertEqual(trips[0].state_json["itinerary_confirmation"], "draft")
-            row = await database.get(MessageModel, message_id)
-            self.assertEqual(row.metadata_json["plan_chat_state"]["proposal"]["status"], "approved")
+            proposal_message = (await database.scalars(proposal_query)).one()
+            self.assertEqual(proposal_message.metadata_json, proposal_metadata_before_replay)
