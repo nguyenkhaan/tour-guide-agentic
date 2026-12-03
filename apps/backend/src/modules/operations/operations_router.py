@@ -26,7 +26,7 @@ from src.modules.operations.operations_dto import (
     SystemConfigResponse,
     SystemConfigUpsertRequest,
 )
-from src.modules.operations.operations_service import OperationsService
+from src.modules.operations.operations_service import OperationsService, _read_eval_history
 
 router = APIRouter(prefix="/api")
 
@@ -70,7 +70,7 @@ async def eval_catalog() -> EvalCatalogResponse:
 async def start_eval_run(
     body: StartEvalRunRequest,
 ) -> EvalJobStatusResponse:
-    return OperationsService.start_eval_run(body)
+    return await OperationsService.start_eval_run(body)
 
 
 @router.get(
@@ -80,7 +80,7 @@ async def start_eval_run(
     responses=ERROR_RESPONSES,
 )
 async def list_eval_runs() -> EvalJobListResponse:
-    return OperationsService.list_eval_runs()
+    return await _read_eval_history()
 
 
 @router.get(
@@ -92,7 +92,12 @@ async def list_eval_runs() -> EvalJobListResponse:
 async def get_eval_run(
     job_id: str,
 ) -> EvalJobStatusResponse:
-    return OperationsService.get_eval_run(job_id)
+    history = await _read_eval_history(job_id)
+    if not history.items:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=404, detail="Eval run not found")
+    return history.items[0]
 
 
 @router.post(

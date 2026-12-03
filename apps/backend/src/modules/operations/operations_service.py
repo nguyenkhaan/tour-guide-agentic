@@ -1,5 +1,6 @@
 """Operations service for proposals, non-sensitive system configs, and audit access logs."""
 
+import asyncio
 import importlib
 import json
 import re
@@ -329,7 +330,7 @@ class EvalJobManager:
             )
         return EvalCatalogResponse(suites=suites)
 
-    def start_run(self, request: StartEvalRunRequest) -> EvalJobStatusResponse:
+    async def start_run(self, request: StartEvalRunRequest) -> EvalJobStatusResponse:
         if request.case_ids is not None and request.suite_id is None:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -465,10 +466,18 @@ class EvalJobManager:
                 self._jobs.pop(evicted, None)
             snapshot = self._snapshot_locked(job_id)
 
+        try:
+            await _save_eval_snapshot(snapshot)
+        except Exception:
+            with self._lock:
+                self._jobs.pop(job_id, None)
+                self._order.remove(job_id)
+            raise
+        loop = asyncio.get_running_loop()
         should_write_report = request.write_report and request.case_ids is None
         worker = threading.Thread(
             target=self._run_worker,
-            args=(job_id, execution_plan, request.mode, started_at, should_write_report),
+            args=(job_id, execution_plan, request.mode, started_at, should_write_report, loop),
             daemon=True,
             name=f"eval-job-{job_id[:8]}",
         )
@@ -561,12 +570,19 @@ class EvalJobManager:
         mode: EvalModeType,
         started_at: datetime,
         should_write_report: bool,
+        loop: asyncio.AbstractEventLoop,
     ) -> None:
+        def persist() -> None:
+            with self._lock:
+                snapshot = self._snapshot_locked(job_id)
+            asyncio.run_coroutine_threadsafe(_save_eval_snapshot(snapshot), loop).result()
+
         try:
             adapters_mod, contract_mod, metrics_mod, _registry, runner_mod = _load_eval_harness()
             with self._lock:
                 job = self._jobs[job_id]
                 job["status"] = "running"
+            persist()
 
             suite_results: list[Any] = []
             case_cursor = 0
@@ -585,6 +601,7 @@ class EvalJobManager:
                             entry["failures"] = ["preflight_failed"]
                             entry["finished_at"] = now_iso
                         self._recompute_aggregates_locked(job)
+                    persist()
                     case_cursor += len(cases)
                     suite_results.append(
                         contract_mod.SuiteResult(
@@ -612,6 +629,7 @@ class EvalJobManager:
                         job["current_case_id"] = case_id
                         job["cases"][idx]["status"] = "running"
                         job["cases"][idx]["started_at"] = case_start_iso
+                    persist()
 
                     started_perf = time.perf_counter()
                     try:
@@ -654,6 +672,7 @@ class EvalJobManager:
                         entry["failures"] = list(case_result.failures)
                         entry["finished_at"] = datetime.now(UTC).isoformat()
                         self._recompute_aggregates_locked(job)
+                    persist()
 
                 if should_write_report:
                     passed = sum(1 for r in case_results if r.status == "pass")
@@ -705,6 +724,7 @@ class EvalJobManager:
                 job["current_case_id"] = None
                 job["report_file"] = report_file
                 job["finished_at"] = datetime.now(UTC).isoformat()
+            persist()
         except Exception as error:  # noqa: BLE001
             with self._lock:
                 job = self._jobs[job_id]
@@ -713,6 +733,119 @@ class EvalJobManager:
                 job["current_case_id"] = None
                 job["error"] = type(error).__name__
                 job["finished_at"] = datetime.now(UTC).isoformat()
+            try:
+                persist()
+            except Exception:
+                pass
+
+
+async def _save_eval_snapshot(snapshot: EvalJobStatusResponse) -> None:
+    from sqlalchemy import text
+
+    from src.db import get_sessionmaker
+
+    values = snapshot.model_dump(exclude={"cases"})
+    values["job_id"] = UUID(snapshot.job_id)
+    values["requested_case_ids"] = json.dumps(snapshot.requested_case_ids)
+    for field in ("started_at", "finished_at"):
+        values[field] = datetime.fromisoformat(values[field]) if values[field] else None
+    async with get_sessionmaker()() as session:
+        await session.execute(
+            text("""INSERT INTO eval_runs
+            (job_id,status,mode,suite_id,requested_case_ids,started_at,finished_at,report_file,error,current_suite_id,current_case_id)
+            VALUES (:job_id,:status,:mode,:suite_id,CAST(:requested_case_ids AS jsonb),:started_at,:finished_at,:report_file,:error,:current_suite_id,:current_case_id)
+            ON CONFLICT (job_id) DO UPDATE SET status=EXCLUDED.status, finished_at=EXCLUDED.finished_at,
+            report_file=EXCLUDED.report_file, error=EXCLUDED.error, current_suite_id=EXCLUDED.current_suite_id,
+            current_case_id=EXCLUDED.current_case_id"""),
+            values,
+        )
+        for ordinal, case in enumerate(snapshot.cases):
+            row = case.model_dump()
+            row.update(job_id=values["job_id"], ordinal=ordinal, failures=json.dumps(case.failures))
+            for field in ("started_at", "finished_at"):
+                row[field] = datetime.fromisoformat(row[field]) if row[field] else None
+            await session.execute(
+                text("""INSERT INTO eval_run_cases
+                (job_id,ordinal,suite_id,uc,case_id,destination_id,status,tokens,cost_usd,latency_ms,run_id,failures,started_at,finished_at)
+                VALUES (:job_id,:ordinal,:suite_id,:uc,:case_id,:destination_id,:status,:tokens,:cost_usd,:latency_ms,:run_id,CAST(:failures AS jsonb),:started_at,:finished_at)
+                ON CONFLICT (job_id,ordinal) DO UPDATE SET status=EXCLUDED.status,tokens=EXCLUDED.tokens,
+                cost_usd=EXCLUDED.cost_usd,latency_ms=EXCLUDED.latency_ms,run_id=EXCLUDED.run_id,
+                failures=EXCLUDED.failures,started_at=EXCLUDED.started_at,finished_at=EXCLUDED.finished_at"""),
+                row,
+            )
+        await session.commit()
+
+
+async def _read_eval_history(job_id: str | None = None) -> EvalJobListResponse:
+    from sqlalchemy import text
+
+    from src.db import get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        params: dict[str, Any] = {}
+        where = ""
+        if job_id is not None:
+            try:
+                params["job_id"] = UUID(job_id)
+            except ValueError:
+                return EvalJobListResponse(items=[])
+            where = " WHERE job_id = :job_id"
+        runs = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT * FROM eval_runs" + where + " ORDER BY started_at DESC, job_id DESC"
+                    ),
+                    params,
+                )
+            )
+            .mappings()
+            .all()
+        )
+        if not runs:
+            return EvalJobListResponse(items=[])
+        rows = (
+            (
+                await session.execute(
+                    text("SELECT * FROM eval_run_cases" + where + " ORDER BY ordinal"), params
+                )
+            )
+            .mappings()
+            .all()
+        )
+    cases_by_job: dict[UUID, list[EvalJobCaseProgress]] = {}
+    for row in rows:
+        data = dict(row)
+        for field in ("started_at", "finished_at"):
+            data[field] = data[field].isoformat() if data[field] else None
+        cases_by_job.setdefault(data.pop("job_id"), []).append(
+            EvalJobCaseProgress(**{k: v for k, v in data.items() if k != "ordinal"})
+        )
+    items = []
+    for run in runs:
+        data = dict(run)
+        case_list = cases_by_job.get(data["job_id"], [])
+        for field in ("started_at", "finished_at"):
+            data[field] = data[field].isoformat() if data[field] else None
+        costs = [case.cost_usd for case in case_list if case.cost_usd is not None]
+        latencies = [case.latency_ms for case in case_list if case.latency_ms is not None]
+        items.append(
+            EvalJobStatusResponse(
+                **{**data, "job_id": str(data["job_id"])},
+                cases=case_list,
+                total_cases=len(case_list),
+                completed_cases=sum(
+                    c.status in ("pass", "fail", "error", "skipped") for c in case_list
+                ),
+                passed_cases=sum(c.status == "pass" for c in case_list),
+                failed_cases=sum(c.status == "fail" for c in case_list),
+                error_cases=sum(c.status == "error" for c in case_list),
+                total_tokens=sum(c.tokens or 0 for c in case_list),
+                total_cost_usd=round(sum(costs), 6) if costs else None,
+                mean_latency_ms=round(sum(latencies) / len(latencies), 3) if latencies else None,
+            )
+        )
+    return EvalJobListResponse(items=items)
 
 
 _EVAL_JOB_MANAGER = EvalJobManager()
@@ -724,8 +857,8 @@ class OperationsService:
         return _EVAL_JOB_MANAGER.list_catalog()
 
     @staticmethod
-    def start_eval_run(request: StartEvalRunRequest) -> EvalJobStatusResponse:
-        return _EVAL_JOB_MANAGER.start_run(request)
+    async def start_eval_run(request: StartEvalRunRequest) -> EvalJobStatusResponse:
+        return await _EVAL_JOB_MANAGER.start_run(request)
 
     @staticmethod
     def list_eval_runs() -> EvalJobListResponse:

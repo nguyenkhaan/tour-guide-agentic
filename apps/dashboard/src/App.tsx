@@ -101,6 +101,7 @@ export function App() {
         }
       } catch {
         window.clearInterval(timer);
+        setStatusMessage('Không cập nhật được tiến độ. Hãy kiểm tra backend và thử cập nhật lại.');
       }
     }, 1500);
 
@@ -190,7 +191,7 @@ export function App() {
             aria-controls="panel-monitor"
             onClick={() => handleTabSwitch('monitor')}
           >
-            Tiến độ &amp; Token{' '}
+            Lịch sử, tiến độ &amp; Token{' '}
             {hasRunningJob ? <span className="live-dot" aria-label="Đang chạy" /> : null}
           </button>
         </nav>

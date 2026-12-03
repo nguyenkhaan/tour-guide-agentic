@@ -75,7 +75,7 @@ export function MonitorTab({
         <div className="monitor-top">
           <div>
             <p className="section-index">03 / LIVE TELEMETRY</p>
-            <h3>Tiến độ &amp; Token tiêu thụ từng case</h3>
+            <h3>Lịch sử, tiến độ &amp; token từng case</h3>
           </div>
           <label className="inline-field run-picker">
             <span>LẦN CHẠY</span>

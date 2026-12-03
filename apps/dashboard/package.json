@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "worker:dev": "bun run build && wrangler dev",
-    "worker:deploy": "bun run build && wrangler deploy"
+    "worker:deploy": "bunx wrangler deploy --secrets-file .env"
   },
   "dependencies": {
     "react": "^19.1.0",

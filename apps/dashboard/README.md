@@ -40,4 +40,4 @@ bun run worker:deploy
 
 ## Giới hạn hiện tại
 
-Backend giữ tiến độ job trong bộ nhớ, nên restart có thể làm mất trạng thái và nhiều instance có thể không thấy cùng job. Giao diện hiện theo dõi các lần chạy eval; chưa có màn hình xem toàn bộ trace của agent production.
+Lịch sử và tiến độ eval được lưu trong PostgreSQL qua backend. Job đang chạy bị gián đoạn nếu backend restart và không tự chạy lại; bản ghi có thể vẫn hiện trạng thái đang chạy. Các báo cáo cũ chưa được nhập vào database. Giao diện hiện theo dõi các lần chạy eval; chưa có màn hình xem toàn bộ trace của agent production.
