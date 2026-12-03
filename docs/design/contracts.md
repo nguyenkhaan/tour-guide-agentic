@@ -183,6 +183,15 @@ Harness P1 là graph LangGraph `load_skill → prepare_facts → generate_result
 `POST /api/narration` dùng `NarrationRequest`, `NarrationResponse`, `NarrationProgress` và `CitationResponse` từ OpenAPI. Mobile bắt đầu lượt qua `POST /api/narration/runs` (202), đọc `NarrationRunResponse` qua `GET /api/narration/runs/{run_id}?destination_id=...`, bắt buộc JWT và owner/destination/session hợp lệ. Request hỗ trợ `language=auto|vi|en`, `preferred_language`, `poi_ids` tối đa ba, `intent=auto|knowledge` và `client_turn_id` để đọc lại cùng lượt khi response POST bị mất. Endpoint đồng bộ vẫn phục vụ caller cũ.
 
 Khi tạo kế hoạch từ chat, cả luồng đồng bộ và bất đồng bộ chỉ lưu bản nháp vượt qua validator, không thay đổi cơ chế dự phòng của biểu mẫu UC-02.
+Trong phiên hội thoại chung (`intent="auto"`, có `agent_session_id` và không gắn trip), `poi_ids` giữ ngữ cảnh hỏi đáp nhưng không khóa phân loại ý định hoặc làm mặc định điểm đến cho kế hoạch.
+Phiên chung phân loại theo ngữ nghĩa, không yêu cầu từ khóa lập kế hoạch, và kết quả lập kế hoạch trả `poi_ids` rỗng.
+`intent="knowledge"`, `poi_id` chỉ định trực tiếp hoặc phiên gắn trip vẫn khóa luồng hỏi đáp và không chấp nhận action lập kế hoạch.
+Lịch sử lưu `metadata_json.request_intent` cho mọi lượt người dùng được lưu: hỏi đáp, ghi nhận sở thích và lập kế hoạch.
+Khi mở lại, mobile khóa phiên về `knowledge` nếu lịch sử không có dấu hiệu rõ ràng của hội thoại chung hoặc lập kế hoạch, kể cả lịch sử rỗng hoặc chưa có nhãn từ phiên bản cũ.
+Backend áp dụng cùng nguyên tắc cho phiên đã có tin nhắn; phiên rỗng vẫn chấp nhận lượt `auto` đầu tiên.
+Không suy ra chế độ từ POI hay tiêu đề.
+Phản hồi lập kế hoạch cần làm rõ có `progress` chứa `stage: "clarifying"`; phản hồi thuyết minh cần làm rõ có `progress` rỗng.
+Sau phân loại, câu hỏi kiến thức chỉ được lưu vào phiên cùng điểm đến; yêu cầu lập kế hoạch vẫn có thể chọn điểm đến khác.
 `created_plans` phân biệt bản nháp đã được đánh giá đầy đủ và bản nháp cần xem xét qua các trường nullable `validation_status`, `review_complete`, `requires_user_attention` và `error_message`.
 Một đánh giá chỉ hoàn tất khi có báo cáo của đủ ba reviewer và không còn reviewer bị thiếu.
 Nếu có ít nhất một bản nháp được lưu thì kết quả là `completed`, với số lượng từng nhóm trong câu trả lời; nếu không lưu được bản nháp nào thì kết quả là `generation_failed`.

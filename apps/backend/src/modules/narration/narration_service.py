@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -24,7 +24,7 @@ from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
 from src.agentic.workflows.plan_chat.contract import ChatPlanState
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
-from src.agentic.workflows.plan_chat.nodes import planning_candidate, proposal_profile, text_action
+from src.agentic.workflows.plan_chat.nodes import proposal_profile, text_action
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -110,9 +110,7 @@ _LODGING_LABELS: dict[str, tuple[str, str]] = {
 
 
 def _general_chat(body: NarrationRequest) -> bool:
-    return bool(
-        body.intent == "auto" and body.agent_session_id and not (body.poi_id or body.poi_ids)
-    )
+    return bool(body.intent == "auto" and body.agent_session_id and not body.poi_id)
 
 
 def _public_question(body: NarrationRequest) -> tuple[PreparedMemoryInput, str | None]:
@@ -221,6 +219,15 @@ class NarrationService:
             body.agent_session_id, subject, body.destination_id, general_chat=general_chat
         )
         trip_id = session.trip_id if session is not None else None
+        if (
+            body.action is not None
+            and body.agent_session_id is not None
+            and (
+                trip_id is not None
+                or await self._knowledge_only_session(body.agent_session_id, subject)
+            )
+        ):
+            raise HTTPException(409, "Plan actions require a general chat session")
         await self._db.rollback()
         now = monotonic()
         for key, record in list(NARRATION_RUNS.items()):
@@ -388,16 +395,24 @@ class NarrationService:
             raise HTTPException(422, "POI does not belong to the destination")
         general_chat = _general_chat(body)
         if general_chat and (question is not None or body.action is not None):
-            planning = await self._plan_turn(
-                body,
-                subject,
-                question or PRIVATE_INPUT_PLACEHOLDER,
-                destinations,
-                on_progress,
-                on_plan_progress,
+            session = await self._session(
+                body.agent_session_id, subject, body.destination_id, general_chat=True
             )
-            if planning is not None:
-                return planning
+            if session is not None and session.trip_id is not None:
+                general_chat = False
+                if body.action is not None:
+                    raise HTTPException(409, "Plan actions require a general chat session")
+            else:
+                planning = await self._plan_turn(
+                    body,
+                    subject,
+                    question or PRIVATE_INPUT_PLACEHOLDER,
+                    destinations,
+                    on_progress,
+                    on_plan_progress,
+                )
+                if planning is not None:
+                    return planning
         if question is None:
             result = NarrationResponse(
                 run_id=uuid4(),
@@ -415,11 +430,20 @@ class NarrationService:
                 subject,
                 body.destination_id,
                 for_update=True,
-                general_chat=general_chat,
+                general_chat=False,
             )
             if session is not None:
                 safe_text = prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER
-                self._save_messages(session, subject, safe_text, result, {"memory_only": True})
+                request_intent = await self._knowledge_request_intent(
+                    session, subject, general_chat
+                )
+                self._save_messages(
+                    session,
+                    subject,
+                    safe_text,
+                    result,
+                    {"memory_only": True, "request_intent": request_intent},
+                )
                 try:
                     await self._db.commit()
                 except Exception:
@@ -427,7 +451,7 @@ class NarrationService:
                     raise
             return result
         session = await self._session(
-            body.agent_session_id, subject, body.destination_id, general_chat=general_chat
+            body.agent_session_id, subject, body.destination_id, general_chat=False
         )
         turns = (
             await self._recent_turns(body.agent_session_id, subject, body.destination_id)
@@ -461,7 +485,7 @@ class NarrationService:
         clarification = resolution.clarification
         if clarification:
             if body.agent_session_id is not None and trip_id is None:
-                await self._interrupt_plan_approval(body, subject, general_chat=general_chat)
+                await self._interrupt_plan_approval(body, subject)
             return NarrationResponse(
                 run_id=context.run_id,
                 destination_id=body.destination_id,
@@ -520,9 +544,12 @@ class NarrationService:
                     subject,
                     body.destination_id,
                     for_update=True,
-                    general_chat=general_chat,
+                    general_chat=False,
                 )
                 if session is not None:
+                    request_intent = await self._knowledge_request_intent(
+                        session, subject, general_chat
+                    )
                     self._save_messages(
                         session,
                         subject,
@@ -532,8 +559,8 @@ class NarrationService:
                             "poi_ids": list(resolution.poi_ids),
                             "resolved_question": resolution.question,
                             "intent": "knowledge",
+                            "request_intent": request_intent,
                         },
-                        keep_scope=general_chat,
                     )
             sink = DatabaseTraceSink(self._db, subject)
             for event in events:
@@ -544,13 +571,11 @@ class NarrationService:
             raise
         return result
 
-    async def _interrupt_plan_approval(
-        self, body: NarrationRequest, subject: str, *, general_chat: bool
-    ) -> None:
+    async def _interrupt_plan_approval(self, body: NarrationRequest, subject: str) -> None:
         session_id = body.agent_session_id
         assert session_id is not None
         await self._session(
-            session_id, subject, body.destination_id, for_update=True, general_chat=general_chat
+            session_id, subject, body.destination_id, for_update=True, general_chat=False
         )
         row, state = await self._latest_plan_state(session_id, subject)
         if (
@@ -565,6 +590,31 @@ class NarrationService:
             await self._db.commit()
         else:
             await self._db.rollback()
+
+    async def _knowledge_only_session(self, session_id: UUID, subject: str) -> bool:
+        metadata = MessageModel.metadata_json
+        messages = select(MessageModel.message_id).where(
+            MessageModel.agent_session_id == session_id, MessageModel.user_id == subject
+        )
+        general_chat = messages.where(
+            or_(
+                metadata["request_intent"].astext == "auto",
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            )
+        ).exists()
+        return await self._db.scalar(select(messages.exists() & ~general_chat)) is True
+
+    async def _knowledge_request_intent(
+        self, session: AgentSessionModel, subject: str, general_chat: bool
+    ) -> Literal["auto", "knowledge"]:
+        if (
+            general_chat
+            and getattr(session, "trip_id", None) is None
+            and not await self._knowledge_only_session(session.agent_session_id, subject)
+        ):
+            return "auto"
+        return "knowledge"
 
     async def _latest_message(self, session_id: UUID, subject: str) -> MessageModel | None:
         return await self._db.scalar(
@@ -651,7 +701,7 @@ class NarrationService:
             general_chat=True,
         )
         assert session is not None
-        if session.trip_id is not None:
+        if session.trip_id is not None or await self._knowledge_only_session(session_id, subject):
             if body.action is not None:
                 raise HTTPException(409, "Plan actions require a general chat session")
             return None
@@ -687,6 +737,7 @@ class NarrationService:
                     if candidate.status == "approved":
                         await self._db.rollback()
                         return None
+                    await progress("clarifying")
                     result = reply(
                         "There is a pending plan proposal earlier in this conversation. "
                         "Please use the Approve or Cancel button on that proposal card."
@@ -696,7 +747,12 @@ class NarrationService:
                         status="needs_clarification",
                     )
                     self._save_messages(
-                        session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                        session,
+                        subject,
+                        question,
+                        result,
+                        {"intent": "trip", "request_intent": "auto"},
+                        keep_scope=True,
                     )
                     await self._db.commit()
                     return result
@@ -723,7 +779,12 @@ class NarrationService:
                     proposal=resolved,
                 )
                 self._save_messages(
-                    session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                    session,
+                    subject,
+                    question,
+                    result,
+                    {"intent": "trip", "request_intent": "auto"},
+                    keep_scope=True,
                 )
                 await self._db.commit()
                 return result
@@ -744,14 +805,17 @@ class NarrationService:
             )
             assert session is not None
             self._save_messages(
-                session, subject, question, result, {"intent": "trip"}, keep_scope=True
+                session,
+                subject,
+                question,
+                result,
+                {"intent": "trip", "request_intent": "auto"},
+                keep_scope=True,
             )
             await self._db.commit()
             return result
 
         await self._db.rollback()
-        if previous is None and not planning_candidate(question):
-            return None
         context = AuthenticatedRunContext(
             user_id=subject, agent_session_id=session_id, trip_id=None, run_id=run_id
         )
@@ -800,6 +864,7 @@ class NarrationService:
             return None
         updated: ChatPlanState | None = None
         if intake.plan_count > 3:
+            await progress("clarifying")
             result = reply(
                 "Please choose at most 3 plans." if english else "Vui lòng chọn tối đa 3 kế hoạch.",
                 status="needs_clarification",
@@ -871,7 +936,7 @@ class NarrationService:
             subject,
             question,
             result,
-            {"intent": "trip"},
+            {"intent": "trip", "request_intent": "auto"},
             keep_scope=True,
             assistant_metadata={
                 "plan_chat_state": updated.model_dump(mode="json") if updated else None

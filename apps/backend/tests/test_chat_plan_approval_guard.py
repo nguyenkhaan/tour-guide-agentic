@@ -71,6 +71,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.session_lookup = self.enterContext(
             patch.object(self.service, "_session", return_value=self.session)
         )
+        self.enterContext(patch.object(self.service, "_knowledge_only_session", return_value=False))
         self.create_plans = self.enterContext(
             patch.object(self.service, "_create_chat_plans", return_value=((), 0))
         )
