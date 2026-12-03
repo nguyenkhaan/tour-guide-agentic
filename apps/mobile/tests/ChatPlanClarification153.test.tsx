@@ -41,13 +41,13 @@ function run(result: NarrationResponse): NarrationRunResponse {
   return { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result };
 }
 
-function mount(chatIntent: "auto" | "knowledge" = "auto") {
+function mount(chatIntent: "auto" | "knowledge" = "auto", initialHistory = priorHistory()) {
   const onNew = jest.fn();
   const api = {
     getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Da Lat" }] }),
     getDestinationPois: jest.fn().mockResolvedValue({ items: [{ poi_id: poiId, name_vi: "Ga Đà Lạt" }] }),
     getAgentSession: jest.fn().mockResolvedValue(session),
-    listSessionMessages: jest.fn().mockResolvedValue({ items: priorHistory(), has_more: false }),
+    listSessionMessages: jest.fn().mockResolvedValue({ items: initialHistory, has_more: false }),
     startNarrationRun: jest.fn().mockResolvedValue(run(clarification)),
   };
   render(<AuthProvider api={api as unknown as TourGuideApi}>
@@ -121,6 +121,23 @@ it.each(["failed", "stale"])("fails closed after a %s history reload and reconci
   expect(cancel()).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
   expect(screen.getAllByText(reply)).toHaveLength(1);
+});
+
+it("does not treat an older clarification with identical text as the new persisted turn", async () => {
+  const olderTurn: Message[] = [
+    { message_id: "older-question", agent_session_id: session.agent_session_id, role: "user",
+      content: "Can you make five plans?", created_at: stamp },
+    { message_id: "older-reply", agent_session_id: session.agent_session_id, role: "assistant",
+      content: reply, created_at: stamp, run_id: "older-clarification-run" },
+  ];
+  const { api } = mount("auto", [...olderTurn, ...priorHistory()]);
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+
+  await send();
+
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(2);
+  expect(approve()).toBeDisabled();
+  expect(cancel()).toBeDisabled();
 });
 
 it.each(["auto", "knowledge"] as const)("keeps local narration clarification and POI scope in %s chat", async (intent) => {
