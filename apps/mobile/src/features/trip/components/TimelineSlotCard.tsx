@@ -20,7 +20,7 @@ import type {
   ViolationContract
 } from "../models/itineraryContracts";
 import { formatVnd, getCategoryLabelVi } from "../models/itineraryContracts";
-import { groupByRule } from "../models/violationCopy";
+import { describeRule, groupByRule } from "../models/violationCopy";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -35,6 +35,7 @@ interface TimelineSlotCardProps {
   onReplacePoi?: (slotId: string) => void;
   onToggleComplete?: (slotId: string, completed: boolean) => void;
   isCompleted?: boolean;
+  hasRestrictionFinding?: boolean;
 }
 
 function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
@@ -97,7 +98,8 @@ export function TimelineSlotCard({
   onEdit,
   onReplacePoi,
   onToggleComplete,
-  isCompleted = false
+  isCompleted = false,
+  hasRestrictionFinding = false
 }: TimelineSlotCardProps) {
   const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const isHoursVerified =
@@ -110,7 +112,9 @@ export function TimelineSlotCard({
   const roleLabel = slot.slot_role ? LODGING_ROLE_LABELS[slot.slot_role] : undefined;
 
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
-  const hasErrors = slotViolations.some((v) => v.severity === "error");
+  const hasRestrictionViolation = slotViolations.some((v) => v.rule === "restricted_area_active");
+  const showReviewerRestriction = hasRestrictionFinding && !hasRestrictionViolation;
+  const hasErrors = slotViolations.some((v) => v.severity === "error") || hasRestrictionFinding;
 
   const verifiedAt = poi?.verified_at || null;
   const rawSource = slot.cost_source || poi?.source_url || "data/destinations";
@@ -195,7 +199,7 @@ export function TimelineSlotCard({
             >
               <Clock size={12} color={isHoursVerified ? tokens.color.muted : tokens.color.warningStrong} />
               <Text style={[styles.factText, !isHoursVerified && styles.factTextUnverified]}>
-                {isHoursVerified ? slot.opening_hours : "Chưa xác minh"}
+                {isHoursVerified ? slot.opening_hours : "Giờ mở cửa chưa xác minh"}
               </Text>
               {isHoursVerified ? <BadgeCheck size={13} color={tokens.color.successStrong} /> : null}
             </View>
@@ -248,6 +252,22 @@ export function TimelineSlotCard({
         ) : null}
 
         {/* Inline slot findings: Vietnamese rule copy only, one line per rule */}
+        {showReviewerRestriction ? (() => {
+          const { Icon, title, hint } = describeRule("restricted_area_active");
+          return (
+            <View
+              key="inline-v-reviewer-restriction"
+              style={[styles.inlineViolationBox, styles.inlineViolationError]}
+              testID={`slot-restriction-badge-${slot.slot_id}`}
+            >
+              <View style={styles.inlineViolationHeader}>
+                <Icon size={14} color={tokens.color.danger} />
+                <Text style={[styles.inlineViolationTitle, styles.textError]}>{title}</Text>
+              </View>
+              <Text style={styles.inlineViolationMessage}>{hint}</Text>
+            </View>
+          );
+        })() : null}
         {groupByRule(slotViolations).map((group) => {
           const { Icon, title, hint } = group.copy;
           const isError = group.tone === "danger";

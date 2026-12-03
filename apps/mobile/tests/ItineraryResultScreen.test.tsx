@@ -237,10 +237,18 @@ describe("AC 3: Transit Pills & Unverified Opening Hours", () => {
     expect(screen.queryByText(/Định tuyến:\s*openrouteservice/i)).toBeNull();
   });
 
-  it("renders 'Giờ mở cửa: Chưa xác minh' when opening hours are unverified", () => {
-    render(<ScreenWithDraft destinationId="da-lat" scenario="null_prices" />);
+  it("labels unverified opening hours explicitly on itinerary slots", () => {
+    const slot = getScenarioBundle("nha-trang", "valid").days[0].slots[0];
+    render(
+      <TimelineSlotCard
+        onOpenDetail={jest.fn()}
+        orderNumber={1}
+        slot={{ ...slot, opening_hours: null, opening_hours_status: "unverified" }}
+        violations={[]}
+      />
+    );
 
-    expect(screen.getAllByText(/Chưa xác minh/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Giờ mở cửa chưa xác minh")).toBeTruthy();
   });
 });
 

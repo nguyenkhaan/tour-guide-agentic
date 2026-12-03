@@ -24,6 +24,9 @@ export type DestinationRoutePathItem = components["schemas"]["DestinationRoutePa
 export type DestinationRoutePathsResponse = components["schemas"]["DestinationRoutePathsResponse"];
 export type DayWeatherDTO = components["schemas"]["DayWeatherDTO"];
 export type DestinationWeatherResponse = components["schemas"]["DestinationWeatherResponse"];
+export type DestinationRestrictionPoint = components["schemas"]["DestinationRestrictionPoint"];
+export type DestinationRestrictionSummary = components["schemas"]["DestinationRestrictionSummary"];
+export type DestinationRestrictionCatalog = components["schemas"]["DestinationRestrictionCatalogResponse"];
 export type GuideEntrySummary = components["schemas"]["GuideEntrySummary"];
 export type GuideEntryDetail = components["schemas"]["GuideEntryDetail"];
 export type GuideListResponse = components["schemas"]["GuideListResponse"];
@@ -154,6 +157,7 @@ export type TourGuideApi = {
   getDestinationPois(destinationId: string): Promise<DestinationPoiCatalog>;
   getDestinationRoutePaths(destinationId: string, legs: DestinationRouteLegInput[]): Promise<DestinationRoutePathsResponse>;
   getDestinationWeather(destinationId: string, targetDate: string): Promise<DestinationWeatherResponse>;
+  getDestinationRestrictions?: (destinationId: string) => Promise<DestinationRestrictionCatalog>;
   listGuideEntries?: (destinationId: string, query?: ListGuideQuery) => Promise<GuideListResponse>;
   getGuideEntry?: (destinationId: string, docId: string, language?: GuideLanguage) => Promise<GuideEntryDetail>;
   getTrip(tripId: string): Promise<TripResponse>;
@@ -222,6 +226,7 @@ export type TripApi = Pick<
       | "getDestinationPois"
       | "getDestinationRoutePaths"
       | "getDestinationWeather"
+      | "getDestinationRestrictions"
       | "patchItinerary"
       | "replanItinerary"
       | "startItineraryRun"
@@ -344,6 +349,13 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationWeatherResponse;
+    },
+    async getDestinationRestrictions(destinationId: string): Promise<DestinationRestrictionCatalog> {
+      const response = await client.GET("/api/destinations/{destination_id}/restrictions", {
+        params: { path: { destination_id: destinationId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as DestinationRestrictionCatalog;
     },
     async listGuideEntries(destinationId: string, query?: ListGuideQuery): Promise<GuideListResponse> {
       const response = await client.GET("/api/destinations/{destination_id}/guide", {

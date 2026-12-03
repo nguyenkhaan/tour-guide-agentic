@@ -18,9 +18,12 @@ class _Restriction(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     area_id: str
     destination_id: DestinationId
+    name: str | None = None
+    type: str | None = None
     status: str
     area_kind: str | None = None
     warning_level: str | None = None
+    warning_description: str | None = None
     published_at: datetime | None = None
     effective_from: datetime | None = None
     effective_until: datetime | None = None
@@ -83,8 +86,7 @@ class CheckRestrictedAreaTool:
         self._destinations = destinations
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    async def __call__(self, destination_id: str, poi_id: str) -> RestrictedAreaOutput:
-        poi = require_poi(self._destinations, destination_id, poi_id)
+    def list_active_areas(self, destination_id: str) -> tuple[_Restriction, ...]:
         now = self._clock()
         try:
             path = self._destinations.data_path(destination_id, "restrictions_path")
@@ -121,7 +123,8 @@ class CheckRestrictedAreaTool:
                         reviews[str(review.url)] = review
             except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, ValidationError):
                 raise ToolError("invalid_data", "check_restricted_area") from None
-        matches: list[RestrictedAreaMatch] = []
+
+        effective: list[_Restriction] = []
         for area in active_candidates:
             published_at = area.published_at
             effective_from = area.effective_from
@@ -148,6 +151,22 @@ class CheckRestrictedAreaTool:
                 for url in (area.source_url, area.geometry_source)
             ):
                 continue
+            if area.geometry_type == "circle":
+                if area.center is None or area.radius_meters is None or area.radius_meters <= 0:
+                    continue
+            elif area.geometry_type == "polygon":
+                if area.polygon is None or len(area.polygon) < 3:
+                    continue
+            else:
+                continue
+            effective.append(area)
+        return tuple(effective)
+
+    async def __call__(self, destination_id: str, poi_id: str) -> RestrictedAreaOutput:
+        poi = require_poi(self._destinations, destination_id, poi_id)
+        now = self._clock()
+        matches: list[RestrictedAreaMatch] = []
+        for area in self.list_active_areas(destination_id):
             if not _contains(area, poi.lat, poi.lon):
                 continue
             matches.append(
@@ -156,7 +175,7 @@ class CheckRestrictedAreaTool:
                     status="active",
                     warning_level=area.warning_level,
                     source_url=area.source_url,
-                    effective_until=effective_until,
+                    effective_until=area.effective_until,
                 )
             )
         return RestrictedAreaOutput(

@@ -331,6 +331,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/destinations/{destination_id}/restrictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Destination Restrictions */
+        get: operations["get_destination_restrictions_api_destinations__destination_id__restrictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/destinations/{destination_id}/route-paths": {
         parameters: {
             query?: never;
@@ -2357,6 +2374,56 @@ export interface components {
             source_id: string;
             /** Unit */
             unit?: string | null;
+        };
+        /** DestinationRestrictionCatalogResponse */
+        DestinationRestrictionCatalogResponse: {
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["DestinationRestrictionSummary"][];
+        };
+        /** DestinationRestrictionPoint */
+        DestinationRestrictionPoint: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** DestinationRestrictionSummary */
+        DestinationRestrictionSummary: {
+            /** Area Id */
+            area_id: string;
+            center?: components["schemas"]["DestinationRestrictionPoint"] | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Effective From */
+            effective_from?: string | null;
+            /** Effective Until */
+            effective_until?: string | null;
+            /**
+             * Geometry Type
+             * @enum {string}
+             */
+            geometry_type: "circle" | "polygon";
+            /** Name */
+            name: string;
+            /** Polygon */
+            polygon?: components["schemas"]["DestinationRestrictionPoint"][] | null;
+            /** Radius Meters */
+            radius_meters?: number | null;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "active";
+            /** Type */
+            type?: string | null;
+            /** Warning Description */
+            warning_description?: string | null;
+            /** Warning Level */
+            warning_level?: string | null;
         };
         /** DestinationRouteLegRequest */
         DestinationRouteLegRequest: {
@@ -6241,6 +6308,55 @@ export interface operations {
                 };
             };
             /** @description Destination catalog or database is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_destination_restrictions_api_destinations__destination_id__restrictions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationRestrictionCatalogResponse"];
+                };
+            };
+            /** @description Destination not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -356,6 +356,9 @@ pois:
   - source_id: src:nha-trang:wiki:hon-mun
     url: https://vi.wikipedia.org/wiki/H%C3%B2n_Mun
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:008:vtv-restoration-2026
+    url: https://vtv.vn/phuc-hoi-vinh-nha-trang-kiem-soat-du-lich-bao-ve-ran-san-ho-100261123220109904.htm
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices:
@@ -501,6 +504,12 @@ pois:
   - source_id: src:nha-trang:poi:013:railway-station-listing
     url: https://www.vietnamrailwaycorp.com/train-stations
     license: null
+  - source_id: src:nha-trang:poi:013:guide-station-hours
+    url: https://nhatrangguide.vn/vi/canh-dep/ga-nha-trang
+    license: null
+  - source_id: src:nha-trang:poi:013:food-station-hours
+    url: https://nhatrangfood.vn/kham-pha/cam-nang-nha-trang/ga-nha-trang/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
@@ -525,6 +534,12 @@ pois:
   - source_id: src:nha-trang:poi:014:image1
     url: https://commons.wikimedia.org/wiki/File:Doc%20Let%20beach.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:014:iigo-beach-hours
+    url: https://iigo.vn/bien-doc-let
+    license: null
+  - source_id: src:nha-trang:poi:014:newlife-beach-access
+    url: https://newlifetravel.vn/khu-du-lich-doc-let/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
@@ -548,6 +563,12 @@ pois:
   source_urls:
   - source_id: src:nha-trang:wiki:vinh-van-phong
     url: https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_V%C3%A2n_Phong
+    license: null
+  - source_id: src:nha-trang:poi:015:iigo-bay-hours
+    url: https://iigo.vn/vinh-van-phong
+    license: null
+  - source_id: src:nha-trang:poi:015:foody-bay-hours
+    url: https://www.foody.vn/khanh-hoa/vinh-van-phong
     license: null
   opening_hours: null
   opening_hours_status: unverified
@@ -573,6 +594,9 @@ pois:
   - source_id: src:nha-trang:poi:016:image1
     url: https://commons.wikimedia.org/wiki/File:Ninh%20Van%20Bay.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:016:travelguide-bay-access
+    url: https://vntravelguide.vn/en/article/vinh-ninh-van-noi-binh-yen-giua-long-dai-duong-f85
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
@@ -596,6 +620,9 @@ pois:
   source_urls:
   - source_id: src:nha-trang:wikivoyage:beaches
     url: https://en.wikivoyage.org/wiki/Nha_Trang#Beaches
+    license: null
+  - source_id: src:nha-trang:poi:017:guide-beach-hours
+    url: https://nhatrangguide.vn/vi/canh-dep/bai-dai
     license: null
   opening_hours: null
   opening_hours_status: unverified
@@ -645,9 +672,18 @@ pois:
   - source_id: src:nha-trang:poi:019:operator-price-list
     url: https://consetre.com.vn/con-se-tre-resort-bai-viet/bang-gia-dich-vu-tren-dao-con-se-tre.html
     license: null
+  - source_id: src:nha-trang:poi:019:vnpay-hours
+    url: https://vnpay.vn/dia-diem-du-lich-nha-trang-0zt1ibhw9qy
+    license: null
+  - source_id: src:nha-trang:poi:019:foody-hours
+    url: https://www.foody.vn/khanh-hoa/khu-du-lich-con-se-tre
+    license: null
   - source_id: src:nha-trang:poi:019:image1
     url: https://commons.wikimedia.org/wiki/File:Entrance%20of%20Con%20S%E1%BA%BB%20Tre%20tourist%20attraction.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:019:food-visitor-hours
+    url: https://nhatrangfood.vn/kham-pha/cam-nang-nha-trang/con-se-tre-nha-trang/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices:
@@ -769,6 +805,9 @@ pois:
   - source_id: src:nha-trang:wikivoyage:eat
     url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
     license: null
+  - source_id: src:nha-trang:poi:024:atlas-meal-hours
+    url: https://atlasofseasons.com/en/vietnam/khanh-hoa/nha-trang
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
@@ -846,6 +885,12 @@ pois:
     license: CC BY-SA 4.0
   - source_id: src:nha-trang:digitaltourism:thanh-co-dien-khanh
     url: https://dulichso.khanhhoa.gov.vn/en/article/dien-khanh-ancient-citadel-659
+    license: null
+  - source_id: src:nha-trang:poi:042:mia-citadel-access
+    url: https://v3.mia.vn/cam-nang-du-lich/du-lich-dien-khanh-khanh-hoa-20814
+    license: null
+  - source_id: src:nha-trang:poi:042:review-citadel-hours
+    url: https://reviewnhatrang.com.vn/thanh-co-dien-khanh/
     license: null
   opening_hours: null
   opening_hours_status: unverified

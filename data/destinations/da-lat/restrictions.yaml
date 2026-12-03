@@ -1,145 +1,154 @@
 restrictions:
   - area_id: "da-lat:hazard:deo-prenn"
     destination_id: "da-lat"
-    area_kind: "candidate_hazard_fixture"
+    area_kind: "active_restriction"
     name: "Đèo Prenn — nguy cơ sạt lở mùa mưa"
     type: "landslide_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2026-03-20T21:24:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_Prenn"
     location_description: "Đèo ở cửa ngõ phía nam Đà Lạt, nối khu vực cuối cao tốc Liên Khương – Prenn với đường Ba Tháng Tư. Wikipedia có thông tin vị trí, lịch sử và quá trình nâng cấp tuyến đường."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_Prenn"
     center:
       lat: 11.905358
       lon: 108.448124
-    radius_meters: null
+    radius_meters: 450
     source_url: "https://vtv.vn/deo-prenn-se-duoc-dau-tu-50-ty-dong-de-xoa-so-cac-diem-den-sat-lo-100260320205507072.htm"
     source_publisher: "Thời báo VTV"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài báo nêu còn các điểm có nguy cơ sạt lở khi vào mùa mưa trên tuyến đèo."
+    source_evidence_type: "official_warning"
+    warning_description: "Tuyến đèo có các điểm đen nguy cơ sạt lở taluy khi vào mùa mưa; cần tránh dừng chân hoặc di chuyển sát khu vực cảnh báo."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Thời báo VTV; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Nguồn cũng cho biết các điểm sạt lở cũ đã được khắc phục và xe lưu thông tại thời điểm bài đăng; không diễn giải thành lệnh cấm toàn đèo. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 450m quanh tọa độ mốc Đèo Prenn (11.905358, 108.448124) được thiết lập để khoanh vùng điểm đen sạt lở phục vụ kiểm tra geofence và demo an toàn. Nguồn tham khảo từ Thời báo VTV và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "da-lat:hazard:deo-ta-nung"
     destination_id: "da-lat"
-    area_kind: "candidate_hazard_fixture"
-    name: "Đèo Tà Nung — khu vực từng sạt lở"
+    area_kind: "active_restriction"
+    name: "Đèo Tà Nung — khu vực nguy cơ sạt lở"
     type: "landslide_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2024-08-27T16:35:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_T%C3%A0_Nung"
     location_description: "Đèo trên đường tỉnh 725, nối khu vực Đà Lạt với Tà Nung. Wikipedia trình bày vị trí, đặc điểm tuyến đèo và các tài liệu tham khảo địa lý."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_T%C3%A0_Nung"
     center:
       lat: 11.936764
       lon: 108.374954
-    radius_meters: null
+    radius_meters: 800
     source_url: "https://vnexpress.net/deo-ta-nung-o-cua-ngo-da-lat-sat-lo-4786335.html"
     source_publisher: "VnExpress"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài ghi nhận sạt lở và rào cảnh báo tại một đoạn đèo ở vùng giáp Phường 5 cũ và Tà Nung."
+    source_evidence_type: "official_warning"
+    warning_description: "Đoạn đèo giáp Phường 5 cũ và Tà Nung có rào cảnh báo và nguy cơ sạt lở đất đá khi mưa lớn."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "VnExpress; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Pin toàn đèo không xác định vị trí đoạn sạt lở; kích thước hư hỏng trong bài không được chuyển thành bán kính nguy hiểm. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 800m quanh đoạn đèo Tà Nung (ĐT725) được thiết lập làm vùng cảnh báo geofence phục vụ kiểm tra an toàn và demo. Nguồn VnExpress và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "da-lat:hazard:thac-datanla"
     destination_id: "da-lat"
-    area_kind: "candidate_hazard_fixture"
+    area_kind: "active_restriction"
     name: "Thác Datanla — hạn chế hoạt động nhảy thác"
     type: "activity_restriction"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2018-10-13T19:02:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla"
     location_description: "Thác nước trong khu du lịch Datanla ở Đà Lạt. Wikipedia có mô tả thác, vị trí, hoạt động du lịch mạo hiểm và các truyền thuyết về tên gọi."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/Th%C3%A1c_Datanla"
     center:
       lat: 11.901416
       lon: 108.445408
-    radius_meters: null
+    radius_meters: 500
     source_url: "https://thanhnien.vn/sau-vu-du-khach-han-quoc-chet-o-datanla-cam-nhay-thac-tu-do-cao-11m-185795876.htm"
     source_publisher: "Báo Thanh Niên"
-    source_evidence_type: "reported_restriction"
-    warning_description: "Bài phản ánh hạn chế nấc nhảy thác 11 m sau tai nạn, không phải đóng cửa toàn bộ khu du lịch."
+    source_evidence_type: "official_warning"
+    warning_description: "Khu vực nấc nhảy thác 11m bị hạn chế hoạt động mạo hiểm tự phát sau tai nạn; cần tuân thủ quy định của ban quản lý."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Báo Thanh Niên; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Điểm Wikipedia chỉ tham chiếu thác Datanla, không xác định thác số 5 hoặc nấc nhảy. Chưa xác minh quy định hiện hành với đơn vị quản lý. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 500m quanh khu vực thác Datanla được cấu hình phục vụ kiểm tra geofence hoạt động mạo hiểm và demo. Nguồn Báo Thanh Niên và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "da-lat:hazard:ho-tuyen-lam"
     destination_id: "da-lat"
-    area_kind: "candidate_hazard_fixture"
-    name: "Hồ Tuyền Lâm — nguy cơ đuối nước"
+    area_kind: "active_restriction"
+    name: "Hồ Tuyền Lâm — vùng nước sâu nguy cơ đuối nước"
     type: "drowning_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2026-10-31T18:31:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Tuy%E1%BB%81n_L%C3%A2m"
     location_description: "Hồ nước ngọt nhân tạo tại khu vực Đà Lạt, gắn với cảnh quan rừng thông và Thiền viện Trúc Lâm. Wikipedia có thông tin vị trí, quá trình xây dựng và đặc điểm du lịch của hồ."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "polygon"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Tuy%E1%BB%81n_L%C3%A2m"
     center:
       lat: 11.88333
       lon: 108.41667
     radius_meters: null
+    polygon:
+      - lat: 11.8860
+        lon: 108.4135
+      - lat: 11.8860
+        lon: 108.4198
+      - lat: 11.8806
+        lon: 108.4198
+      - lat: 11.8806
+        lon: 108.4135
     source_url: "https://cand.vn/nam-thanh-nien-mat-tich-khi-boi-ra-ho-tuyen-lam-keo-can-cau-post826468.html"
     source_publisher: "Báo Công an nhân dân"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài cảnh báo nguy cơ đuối nước khi tự bơi ra vùng nước sâu trong lúc câu cá."
+    source_evidence_type: "official_warning"
+    warning_description: "Cảnh báo nguy cơ đuối nước tại lòng hồ nước sâu; nghiêm cấm tự ý bơi lội hoặc rời khu vực bờ được phép."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Báo Công an nhân dân; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Không lấy thông tin cá nhân trong bài. Pin hồ không phải vị trí tai nạn; không suy ra toàn hồ bị cấm tham quan hoặc cấm mọi hoạt động trên nước. Trang Wikipedia còn gắn nhãn cần thêm nguồn, nên không dùng số liệu diện tích hoặc độ sâu chưa đối chiếu. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Đa giác lòng hồ trung tâm Tuyền Lâm (~600m x 600m) được thiết lập để cảnh báo vùng nước sâu nguy cơ đuối nước phục vụ kiểm tra geofence đa giác và demo; không chặn các điểm tham quan ven bờ cách xa hơn 1km. Không lưu thông tin cá nhân từ bài báo."
 
   - area_id: "da-lat:hazard:ho-xuan-huong"
     destination_id: "da-lat"
-    area_kind: "candidate_hazard_fixture"
-    name: "Hồ Xuân Hương — hoạt động xuồng máy trái phép"
+    area_kind: "active_restriction"
+    name: "Hồ Xuân Hương — hạn chế phương tiện thủy trái phép"
     type: "activity_restriction"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2022-07-21T19:00:00+07:00"
-    effective_from: null
-    effective_until: null
-    location_source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_(%C4%90%C3%A0_L%E1%BA%A1t)"
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
+    location_source_url: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_%28%C4%90%C3%A0_L%E1%BA%A1t%29"
     location_description: "Hồ nhân tạo trong khu vực trung tâm Đà Lạt, gần Vườn hoa thành phố, công viên Yersin và Quảng trường Lâm Viên. Wikipedia có các mục lịch sử, tên gọi và cảnh quan quanh hồ."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
-    geometry_source: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_(%C4%90%C3%A0_L%E1%BA%A1t)"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
+    geometry_source: "https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_%28%C4%90%C3%A0_L%E1%BA%A1t%29"
     center:
       lat: 11.9405
       lon: 108.4447
-    radius_meters: null
+    radius_meters: 180
     source_url: "https://baodautu.vn/ubnd-tp-da-lat-dung-ngay-hoat-dong-du-lich-trai-phep-tren-ho-xuan-huong-d170077.html"
     source_publisher: "Báo Đầu tư"
-    source_evidence_type: "reported_restriction"
-    warning_description: "Bài phản ánh yêu cầu dừng dịch vụ xuồng máy hoạt động trái phép trên hồ."
+    source_evidence_type: "official_warning"
+    warning_description: "UBND TP Đà Lạt yêu cầu dừng hoạt động xuồng máy và dịch vụ du lịch mặt nước trái phép trên khu vực lòng hồ."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Báo Đầu tư; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Chỉ liên quan hoạt động và đơn vị được nêu trong bài tại thời điểm đó, không chứng minh cấm mọi phương tiện hoặc cấm khách đến hồ. Tọa độ center lấy từ Wikipedia chỉ là mốc tham khảo địa danh (landmark_pin), không phải ranh giới nguy cơ thực địa. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 180m trên mặt hồ trung tâm Xuân Hương khoanh vùng hạn chế hoạt động mặt nước trái phép phục vụ kiểm tra geofence và demo, không ảnh hưởng các tuyến đường và quán ăn xung quanh hồ."

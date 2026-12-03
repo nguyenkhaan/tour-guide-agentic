@@ -84,6 +84,9 @@ pois:
   lat: 11.9361
   lon: 108.4367
   source_urls:
+  - source_id: src:da-lat:poi:027:frontdesk-review
+    url: https://www.agoda.com/du-parc-hotel-dalat/hotel/dalat-vn.html
+    license: null
   - source_id: src:da-lat:poi:027:official-hotel-info
     url: https://www.duparchoteldalat.com/en/gminfo/
     license: null
@@ -114,7 +117,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 927258
@@ -148,7 +151,7 @@ pois:
   - accommodation
   - hotel
   - heritage
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:028
   destination_id: da-lat
   name_vi: Dalat Edensee Lake Resort & Spa
@@ -157,6 +160,9 @@ pois:
   lat: 11.8847
   lon: 108.4172
   source_urls:
+  - source_id: src:da-lat:poi:028:frontdesk-review
+    url: https://www.booking.com/hotel/vn/dalat-eden-lake-resort-spa.html
+    license: null
   - source_id: src:da-lat:poi:028:resort-guest-directory
     url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
     license: null
@@ -181,7 +187,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 1188891
@@ -212,7 +218,7 @@ pois:
   - accommodation
   - resort
   - spa
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:029
   destination_id: da-lat
   name_vi: The Dalat Palace Heritage
@@ -221,6 +227,9 @@ pois:
   lat: 11.9381
   lon: 108.4411
   source_urls:
+  - source_id: src:da-lat:poi:029:frontdesk-review
+    url: https://www.booking.com/hotel/vn/dalat-palace.en-gb.html
+    license: null
   - source_id: src:da-lat:poi:029:official-hotel-info
     url: https://www.dalatpalacehotel.com/thong-tin-chung/
     license: null
@@ -251,7 +260,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2589398
@@ -285,7 +294,7 @@ pois:
   - accommodation
   - hotel
   - luxury
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:030
   destination_id: da-lat
   name_vi: Binh An Village
@@ -294,14 +303,14 @@ pois:
   lat: 11.8986
   lon: 108.4231
   source_urls:
+  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
+    url: https://dalat.vn/en/binhanvillageresort
+    license: null
   - source_id: src:da-lat:poi:030:official-contact
     url: https://binhanvillage.com/contact-us
     license: null
   - source_id: src:da-lat:poi:030:booking-info
     url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
-    license: null
-  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
-    url: https://dalat.vn/en/binhanvillageresort
     license: null
   - source_id: src:da-lat:poi:030:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-2192486/binh-an-village-dalat-resort/
@@ -324,7 +333,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2854878
@@ -355,7 +364,7 @@ pois:
   - accommodation
   - resort
   - lake
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:031
   destination_id: da-lat
   name_vi: Hali Hotel Đà Lạt
@@ -364,6 +373,9 @@ pois:
   lat: 11.941142
   lon: 108.43328
   source_urls:
+  - source_id: src:da-lat:poi:031:frontdesk-review
+    url: https://www.booking.com/hotel/vn/hali-da-lat-thanh-pho-da-lat.en-gb.html
+    license: null
   - source_id: src:da-lat:poi:031:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/
     license: All Rights Reserved (Proprietary)
@@ -385,7 +397,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 319346
@@ -416,7 +428,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:032
   destination_id: da-lat
   name_vi: Dream Boutique Hotel Đà Lạt
@@ -425,6 +437,9 @@ pois:
   lat: 11.939352
   lon: 108.462366
   source_urls:
+  - source_id: src:da-lat:poi:032:frontdesk-review
+    url: https://www.tiket.com/id-id/hotel/vietnam/dream-boutique-hotel-da-lat-712001733527325271
+    license: null
   - source_id: src:da-lat:poi:032:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-91252447/dream-boutique-hotel/
     license: All Rights Reserved (Proprietary)
@@ -446,7 +461,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 496333
@@ -477,7 +492,7 @@ pois:
   - accommodation
   - hotel
   - boutique
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:033
   destination_id: da-lat
   name_vi: Nature Hotel - Lê Đại Hành
@@ -486,6 +501,9 @@ pois:
   lat: 11.938567
   lon: 108.438744
   source_urls:
+  - source_id: src:da-lat:poi:033:frontdesk-review
+    url: https://www.google.com/travel/hotels/entity/ChkIm9rgpevQycBEGg0vZy8xMXg4amRtX2RqEAE?gsas=1
+    license: null
   - source_id: src:da-lat:poi:033:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-103029016/nature-hotel-le-dai-hanh/
     license: All Rights Reserved (Proprietary)
@@ -507,7 +525,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 400145
@@ -538,7 +556,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:034
   destination_id: da-lat
   name_vi: Saigon's Book Hotel Đà Lạt
@@ -547,6 +565,9 @@ pois:
   lat: 11.951243
   lon: 108.4542
   source_urls:
+  - source_id: src:da-lat:poi:034:frontdesk-review
+    url: https://dalat.vn/en/saigonbook
+    license: null
   - source_id: src:da-lat:poi:034:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-31596526/saigon-s-book-hotel-dalat/
     license: All Rights Reserved (Proprietary)
@@ -568,7 +589,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 303956
@@ -598,7 +619,7 @@ pois:
   tags:
   - accommodation
   - hotel
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:035
   destination_id: da-lat
   name_vi: Khách sạn The Western Hill
@@ -607,6 +628,9 @@ pois:
   lat: 11.94536
   lon: 108.434594
   source_urls:
+  - source_id: src:da-lat:poi:035:frontdesk-review
+    url: https://www.booking.com/hotel/vn/the-western-hill-hotel.html
+    license: null
   - source_id: src:da-lat:poi:035:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-713942/the-western-hill-dalat-hotel/
     license: All Rights Reserved (Proprietary)
@@ -628,7 +652,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 784899
@@ -659,7 +683,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:036
   destination_id: da-lat
   name_vi: Khách sạn Saphir Dalat
@@ -668,6 +692,9 @@ pois:
   lat: 11.941899
   lon: 108.434724
   source_urls:
+  - source_id: src:da-lat:poi:036:frontdesk-review
+    url: https://in.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
+    license: null
   - source_id: src:da-lat:poi:036:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
     license: All Rights Reserved (Proprietary)
@@ -689,7 +716,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 850307
@@ -720,7 +747,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:037
   destination_id: da-lat
   name_vi: Sandals Mimosa Đà Lạt
@@ -729,6 +756,9 @@ pois:
   lat: 11.946265
   lon: 108.434956
   source_urls:
+  - source_id: src:da-lat:poi:037:frontdesk-review
+    url: https://www.klook.com/hotels/detail/1966616-sandals-mimosa/
+    license: null
   - source_id: src:da-lat:poi:037:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-131300600/sandals-mimosa/
     license: All Rights Reserved (Proprietary)
@@ -750,7 +780,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 861850
@@ -781,7 +811,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:038
   destination_id: da-lat
   name_vi: Len Hotel Đà Lạt
@@ -790,6 +820,9 @@ pois:
   lat: 11.947065
   lon: 108.440448
   source_urls:
+  - source_id: src:da-lat:poi:038:frontdesk-review
+    url: https://www.agoda.com/len-s-hotel/hotel/dalat-vn.html
+    license: null
   - source_id: src:da-lat:poi:038:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-28486347/len-hotel/
     license: All Rights Reserved (Proprietary)
@@ -811,7 +844,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 908021
@@ -842,7 +875,7 @@ pois:
   - accommodation
   - hotel
   - boutique
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:039
   destination_id: da-lat
   name_vi: Grand Mercure Đà Lạt
@@ -851,6 +884,9 @@ pois:
   lat: 11.945171
   lon: 108.45944
   source_urls:
+  - source_id: src:da-lat:poi:039:frontdesk-review
+    url: https://www.booking.com/hotel/vn/mercure-da-lat-resort.html
+    license: null
   - source_id: src:da-lat:poi:039:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-80834711/grand-mercure-dalat/
     license: All Rights Reserved (Proprietary)
@@ -872,7 +908,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2550922
@@ -903,7 +939,7 @@ pois:
   - accommodation
   - hotel
   - resort
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:040
   destination_id: da-lat
   name_vi: Mo Stay Forest Resort
@@ -912,6 +948,9 @@ pois:
   lat: 11.886597
   lon: 108.408939
   source_urls:
+  - source_id: src:da-lat:poi:040:frontdesk-review
+    url: https://www.booking.com/hotel/vn/mo-stay-forest-resort-thanh-pho-da-lat.html
+    license: null
   - source_id: src:da-lat:poi:040:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-102349389/mo-stay-forest-resort/
     license: All Rights Reserved (Proprietary)
@@ -933,7 +972,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 3301194
@@ -965,7 +1004,7 @@ pois:
   - resort
   - forest
   - villa
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 
 # ===== GIÁ TRỊ ƯỚC LƯỢNG (tự điền để test, KHÔNG có nguồn; mọi trường *_status = unverified) =====
 # Áp dụng cho TẤT CẢ 15 POI dưới đây:

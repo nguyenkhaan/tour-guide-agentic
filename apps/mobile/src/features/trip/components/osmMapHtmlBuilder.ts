@@ -198,6 +198,37 @@ export function buildOsmMapHtml(
     ? ` · ${escapeHtmlText(model.attribution.routing).replace(/openrouteservice/g, '<a href="https://openrouteservice.org/" target="_blank" rel="noopener noreferrer">openrouteservice</a>')}`
     : "";
 
+  const serializedRestrictedAreas = (model.restrictedAreas ?? [])
+    .filter((area) => {
+      if (area.geometryType === "circle") {
+        return (
+          area.center != null &&
+          Number.isFinite(area.center.lat) &&
+          Number.isFinite(area.center.lon) &&
+          typeof area.radiusMeters === "number" &&
+          Number.isFinite(area.radiusMeters) &&
+          area.radiusMeters > 0
+        );
+      }
+      return (
+        area.geometryType === "polygon" &&
+        Array.isArray(area.polygon) &&
+        area.polygon.length >= 3 &&
+        area.polygon.every((pt) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon))
+      );
+    })
+    .map((area) => ({
+      areaId: area.areaId,
+      name: area.name,
+      warningLevel: area.warningLevel,
+      warningDescription: area.warningDescription,
+      geometryType: area.geometryType,
+      center: area.center ? { lat: area.center.lat, lon: area.center.lon } : null,
+      radiusMeters: area.radiusMeters,
+      polygon: area.polygon ? area.polygon.map((pt) => [pt.lat, pt.lon]) : null,
+      effectiveUntil: area.effectiveUntil
+    }));
+
   const payload = {
     destinationNameVi: model.destinationNameVi,
     activeDayNumber: model.activeDayNumber,
@@ -207,7 +238,8 @@ export function buildOsmMapHtml(
     selectedPinId: selectedPinId ?? null,
     layer: layerConfig,
     pins: verifiedPins,
-    segments: serializedSegments
+    segments: serializedSegments,
+    restrictedAreas: serializedRestrictedAreas
   };
 
   const serializedPayload = serializeForInlineScript(payload);
@@ -479,6 +511,7 @@ export function buildOsmMapHtml(
       });
       tileLayer.addTo(map);
 
+      var restrictionLayerGroup = L.layerGroup().addTo(map);
       var routeLayerGroup = L.layerGroup().addTo(map);
       var chevronLayerGroup = L.layerGroup().addTo(map);
       var pillLayerGroup = L.layerGroup().addTo(map);
@@ -590,6 +623,39 @@ export function buildOsmMapHtml(
           acc += segLens[j];
         }
         return pts[Math.floor(pts.length / 2)];
+      }
+
+      function renderRestrictedAreas() {
+        restrictionLayerGroup.clearLayers();
+        var areas = Array.isArray(payload.restrictedAreas) ? payload.restrictedAreas : [];
+        for (var i = 0; i < areas.length; i++) {
+          var area = areas[i];
+          var popupHtml =
+            '<div style="font-size:12px;line-height:1.4;max-width:220px;">' +
+              '<div style="font-weight:800;color:#B91C1C;margin-bottom:2px;">Khu vực đang hạn chế</div>' +
+              '<div style="font-weight:700;color:#0F172A;">' + escapeText(area.name) + '</div>' +
+              (area.warningDescription
+                ? '<div style="color:#475569;margin-top:3px;">' + escapeText(area.warningDescription) + '</div>'
+                : "") +
+            '</div>';
+          var shapeOptions = {
+            color: "#DC2626",
+            weight: 2,
+            dashArray: "6 4",
+            fillColor: "#EF4444",
+            fillOpacity: 0.18
+          };
+          var layer = null;
+          if (area.geometryType === "circle" && area.center && area.radiusMeters > 0) {
+            layer = L.circle([area.center.lat, area.center.lon], Object.assign({ radius: area.radiusMeters }, shapeOptions));
+          } else if (area.geometryType === "polygon" && Array.isArray(area.polygon) && area.polygon.length >= 3) {
+            layer = L.polygon(area.polygon, shapeOptions);
+          }
+          if (layer) {
+            layer.bindPopup(popupHtml);
+            layer.addTo(restrictionLayerGroup);
+          }
+        }
       }
 
       function renderRoutes() {
@@ -802,6 +868,7 @@ export function buildOsmMapHtml(
       });
 
       fitAllBounds(false);
+      renderRestrictedAreas();
       renderRoutes();
       renderPins();
       renderPills();

@@ -104,6 +104,8 @@ export function PoiDetailSheet({
   );
   const categoryVi = getCategoryLabelVi(poi.category);
   const isHoursVerified = poi.opening_hours_status === "verified" && poi.opening_hours !== null;
+  const hoursAreReception = poi.category === "accommodation" && isHoursVerified &&
+    extra.reception_hours === poi.opening_hours;
   const verifiedTicketPrices = (poi.ticket_prices ?? []).filter(
     (price) => price.price_status === "verified"
   );
@@ -227,7 +229,7 @@ export function PoiDetailSheet({
               <View style={styles.infoRow}>
                 <Clock size={16} color={tokens.color.primary} />
                 <View style={styles.infoCol}>
-                  <Text style={styles.infoLabel}>Giờ mở cửa</Text>
+                  <Text style={styles.infoLabel}>{hoursAreReception ? "Giờ lễ tân" : "Giờ mở cửa"}</Text>
                   <Text
                     style={[
                       styles.infoValue,
@@ -246,7 +248,7 @@ export function PoiDetailSheet({
                       Nhận khách cuối: {extra.last_entry_time}
                     </Text>
                   ) : null}
-                  {extra.reception_hours ? (
+                  {extra.reception_hours && !hoursAreReception ? (
                     <Text style={styles.infoSubtle}>
                       Giờ lễ tân: {extra.reception_hours}
                     </Text>

@@ -38,7 +38,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 1223519
@@ -69,7 +69,7 @@ pois:
   - accommodation
   - hotel
   - beachfront
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:027
   destination_id: nha-trang
   name_vi: Sheraton Nha Trang Hotel & Spa
@@ -78,6 +78,9 @@ pois:
   lat: 12.2458
   lon: 109.1961
   source_urls:
+  - source_id: src:nha-trang:poi:027:frontdesk-review
+    url: https://www.traveloka.com/en-en/hotel/vietnam/sheraton-nha-trang-hotel--spa-1000000326999
+    license: null
   - source_id: src:nha-trang:poi:027:official-hotel-info
     url: https://www.marriott.com/vi/hotels/nhasi-sheraton-nha-trang-hotel-and-spa/overview/
     license: null
@@ -102,7 +105,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2739452
@@ -133,7 +136,7 @@ pois:
   - accommodation
   - hotel
   - luxury
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:028
   destination_id: nha-trang
   name_vi: Citadines Bayfront Nha Trang
@@ -290,7 +293,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 688711
@@ -320,7 +323,7 @@ pois:
   tags:
   - accommodation
   - hotel
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:031
   destination_id: nha-trang
   name_vi: Khách sạn Florida Nha Trang
@@ -329,6 +332,9 @@ pois:
   lat: 12.249654
   lon: 109.190281
   source_urls:
+  - source_id: src:nha-trang:poi:031:frontdesk-review
+    url: https://www.traveloka.com/en-en/hotel/vietnam/florida-nha-trang-hotel--spa-9000000134497
+    license: null
   - source_id: src:nha-trang:poi:031:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/
     license: All Rights Reserved (Proprietary)
@@ -350,7 +356,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 346279
@@ -381,7 +387,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:032
   destination_id: nha-trang
   name_vi: Ibis Styles Nha Trang
@@ -390,6 +396,9 @@ pois:
   lat: 12.237861
   lon: 109.195085
   source_urls:
+  - source_id: src:nha-trang:poi:032:frontdesk-review
+    url: https://www.booking.com/hotel/vn/ibis-styles-nha-trang.html
+    license: null
   - source_id: src:nha-trang:poi:032:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/
     license: All Rights Reserved (Proprietary)
@@ -411,7 +420,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 557894
@@ -442,7 +451,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:033
   destination_id: nha-trang
   name_vi: The Sapphire Marina Nha Trang
@@ -451,6 +460,9 @@ pois:
   lat: 12.23884
   lon: 109.196153
   source_urls:
+  - source_id: src:nha-trang:poi:033:frontdesk-review
+    url: https://www.skyscanner.com.hk/hotels/vietnam/nha-trang-hotels/the-sapphire-marina-nha-trang/ht-218558691
+    license: null
   - source_id: src:nha-trang:poi:033:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/
     license: All Rights Reserved (Proprietary)
@@ -469,7 +481,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 496333
@@ -500,7 +512,7 @@ pois:
   - accommodation
   - hotel
   - beachfront
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:034
   destination_id: nha-trang
   name_vi: Khách sạn The Summer Nha Trang
@@ -509,6 +521,9 @@ pois:
   lat: 12.236513
   lon: 109.194013
   source_urls:
+  - source_id: src:nha-trang:poi:034:frontdesk-review
+    url: https://www.hotels.com/ho360055/the-summer-hotel-nha-trang-vietnam/
+    license: null
   - source_id: src:nha-trang:poi:034:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/
     license: All Rights Reserved (Proprietary)
@@ -527,7 +542,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 342431
@@ -558,7 +573,7 @@ pois:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:035
   destination_id: nha-trang
   name_vi: Hon Chong Retreat Hotel
@@ -631,6 +646,9 @@ pois:
   lat: 12.237544
   lon: 109.19531
   source_urls:
+  - source_id: src:nha-trang:poi:036:frontdesk-review
+    url: https://www.booking.com/hotel/vn/galina-hotel-spa.html
+    license: null
   - source_id: src:nha-trang:poi:036:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/
     license: All Rights Reserved (Proprietary)
@@ -649,7 +667,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 669473
@@ -681,7 +699,7 @@ pois:
   - hotel
   - spa
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:037
   destination_id: nha-trang
   name_vi: Vinpearl Resort Nha Trang
@@ -690,6 +708,9 @@ pois:
   lat: 12.221438
   lon: 109.246136
   source_urls:
+  - source_id: src:nha-trang:poi:037:frontdesk-review
+    url: https://vinpearl.com/en/hotels/vinpearl-resort-nha-trang/rooms
+    license: null
   - source_id: src:nha-trang:poi:037:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-993643/vinpearl-resort-nha-trang/
     license: All Rights Reserved (Proprietary)
@@ -711,7 +732,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2258509
@@ -743,7 +764,7 @@ pois:
   - resort
   - island
   - hon-tre
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:038
   destination_id: nha-trang
   name_vi: Amiana Resort and Villas Nha Trang
@@ -752,6 +773,9 @@ pois:
   lat: 12.295209
   lon: 109.233872
   source_urls:
+  - source_id: src:nha-trang:poi:038:frontdesk-review
+    url: https://www.booking.com/hotel/vn/worldhotel-amiana-nha-trang.html
+    license: null
   - source_id: src:nha-trang:poi:038:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/
     license: All Rights Reserved (Proprietary)
@@ -773,7 +797,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 3801374
@@ -805,7 +829,7 @@ pois:
   - resort
   - villa
   - beachfront
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:039
   destination_id: nha-trang
   name_vi: Villa Le Corail, A Gran Meliá Hotel
@@ -814,6 +838,9 @@ pois:
   lat: 12.302674
   lon: 109.239288
   source_urls:
+  - source_id: src:nha-trang:poi:039:frontdesk-review
+    url: https://www.booking.com/hotel/vn/villa-le-corail-a-gran-melia-hotel.en-gb.html
+    license: null
   - source_id: src:nha-trang:poi:039:tripcom
     url: https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/
     license: All Rights Reserved (Proprietary)
@@ -832,7 +859,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 6617777
@@ -864,7 +891,7 @@ pois:
   - resort
   - villa
   - beachfront
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: nha-trang:poi:040
   destination_id: nha-trang
   name_vi: Six Senses Ninh Vân Bay
@@ -873,6 +900,9 @@ pois:
   lat: 12.35894
   lon: 109.277685
   source_urls:
+  - source_id: src:nha-trang:poi:040:frontdesk-review
+    url: https://www.lastminute.com/hotels/vietnam/ninh-van/six-senses-ninh-van-bay_hid-231971
+    license: null
   - source_id: src:nha-trang:poi:040:tripcom
     url: https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/
     license: All Rights Reserved (Proprietary)
@@ -891,7 +921,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 23635468
@@ -923,7 +953,7 @@ pois:
   - resort
   - villa
   - bay
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 
 # ===== GIÁ TRỊ ƯỚC LƯỢNG (tự điền để test, KHÔNG có nguồn; mọi trường *_status = unverified) =====
 # Áp dụng cho TẤT CẢ 15 POI dưới đây:

@@ -198,6 +198,37 @@ export function buildGoogleMapHtml(
   const trimmedKey = typeof googleMapsApiKey === "string" ? googleMapsApiKey.trim() : "";
   const hasGoogleKey = trimmedKey.length > 0;
 
+  const serializedRestrictedAreas = (model.restrictedAreas ?? [])
+    .filter((area) => {
+      if (area.geometryType === "circle") {
+        return (
+          area.center != null &&
+          Number.isFinite(area.center.lat) &&
+          Number.isFinite(area.center.lon) &&
+          typeof area.radiusMeters === "number" &&
+          Number.isFinite(area.radiusMeters) &&
+          area.radiusMeters > 0
+        );
+      }
+      return (
+        area.geometryType === "polygon" &&
+        Array.isArray(area.polygon) &&
+        area.polygon.length >= 3 &&
+        area.polygon.every((pt) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon))
+      );
+    })
+    .map((area) => ({
+      areaId: area.areaId,
+      name: area.name,
+      warningLevel: area.warningLevel,
+      warningDescription: area.warningDescription,
+      geometryType: area.geometryType,
+      center: area.center ? { lat: area.center.lat, lon: area.center.lon } : null,
+      radiusMeters: area.radiusMeters,
+      polygon: area.polygon ? area.polygon.map((pt) => [pt.lat, pt.lon]) : null,
+      effectiveUntil: area.effectiveUntil
+    }));
+
   const payload = {
     destinationNameVi: model.destinationNameVi,
     activeDayNumber: model.activeDayNumber,
@@ -207,7 +238,8 @@ export function buildGoogleMapHtml(
     selectedPinId: selectedPinId ?? null,
     layer: layerConfig,
     pins: verifiedPins,
-    segments: serializedSegments
+    segments: serializedSegments,
+    restrictedAreas: serializedRestrictedAreas
   };
 
   const serializedPayload = serializeForInlineScript(payload);
@@ -593,6 +625,41 @@ export function buildGoogleMapHtml(
       function renderGoogleOverlays() {
         if (!state.googleReady || !state.gMap || !window.google || !window.google.maps) return;
         clearGoogleOverlays();
+
+        var areas = Array.isArray(payload.restrictedAreas) ? payload.restrictedAreas : [];
+        for (var r = 0; r < areas.length; r++) {
+          var area = areas[r];
+          var overlay = null;
+          if (area.geometryType === "circle" && area.center && area.radiusMeters > 0) {
+            overlay = new window.google.maps.Circle({
+              map: state.gMap,
+              center: { lat: area.center.lat, lng: area.center.lon },
+              radius: area.radiusMeters,
+              strokeColor: "#DC2626",
+              strokeOpacity: 0.9,
+              strokeWeight: 2,
+              fillColor: "#EF4444",
+              fillOpacity: 0.18
+            });
+          } else if (area.geometryType === "polygon" && Array.isArray(area.polygon) && area.polygon.length >= 3) {
+            var polyPath = [];
+            for (var vp = 0; vp < area.polygon.length; vp++) {
+              polyPath.push({ lat: area.polygon[vp][0], lng: area.polygon[vp][1] });
+            }
+            overlay = new window.google.maps.Polygon({
+              map: state.gMap,
+              paths: polyPath,
+              strokeColor: "#DC2626",
+              strokeOpacity: 0.9,
+              strokeWeight: 2,
+              fillColor: "#EF4444",
+              fillOpacity: 0.18
+            });
+          }
+          if (overlay) {
+            state.gPolylines.push(overlay);
+          }
+        }
 
         for (var s = 0; s < payload.segments.length; s++) {
           var seg = payload.segments[s];

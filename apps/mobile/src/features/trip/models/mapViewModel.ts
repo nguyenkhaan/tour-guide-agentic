@@ -90,6 +90,18 @@ export interface UnverifiedStopViewModel {
   reason: string;
 }
 
+export interface MapRestrictedAreaViewModel {
+  areaId: string;
+  name: string;
+  warningLevel: string | null;
+  warningDescription: string | null;
+  geometryType: "circle" | "polygon";
+  center: { lat: number; lon: number } | null;
+  radiusMeters: number | null;
+  polygon: Array<{ lat: number; lon: number }> | null;
+  effectiveUntil: string | null;
+}
+
 export interface MapViewModel {
   destinationId: string;
   destinationNameVi: string;
@@ -104,6 +116,7 @@ export interface MapViewModel {
   pins: MapPinViewModel[];
   segments: MapRouteSegmentViewModel[];
   unverifiedStops: UnverifiedStopViewModel[];
+  restrictedAreas?: MapRestrictedAreaViewModel[];
   attribution: {
     tiles: string;
     routing: string;
@@ -126,7 +139,8 @@ export function buildMapViewModel(
   arg3?: number | MapLayerFilter,
   arg4?: Record<string, PoiDisplayInfo> | MapLayerFilter,
   arg5?: Record<string, PoiDisplayInfo>,
-  routePathsOverride?: RoutePathsOverride
+  routePathsOverride?: RoutePathsOverride,
+  restrictedAreas?: MapRestrictedAreaViewModel[]
 ): MapViewModel {
   // Support both:
   // 1) (itinerary, selectedDayNumber, activeLayer?, poiCatalogOverride?, _unused?, routePathsOverride?)
@@ -501,6 +515,7 @@ export function buildMapViewModel(
     pins,
     segments,
     unverifiedStops,
+    restrictedAreas: restrictedAreas ?? [],
     attribution: {
       tiles: "",
       routing: [...new Set(Object.values(routePathsOverride ?? {})

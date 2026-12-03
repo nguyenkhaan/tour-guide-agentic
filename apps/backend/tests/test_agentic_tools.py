@@ -132,7 +132,9 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                 for hotel in hotels_result.items:
                     self.assertTrue(hotel.check_in_time)
                     self.assertTrue(hotel.check_out_time)
-                    self.assertTrue(hotel.reception_hours)
+                    self.assertEqual(hotel.reception_hours, "24/7")
+                    self.assertEqual(hotel.opening_hours, "24/7")
+                    self.assertEqual(hotel.opening_hours_status, "verified")
                     catalog_hotel = next(
                         poi
                         for poi in registry.list_pois(destination_id)
@@ -161,7 +163,9 @@ class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(hotel_detail.poi_id, f"{destination_id}:poi:035")
                 self.assertTrue(hotel_detail.check_in_time)
                 self.assertTrue(hotel_detail.check_out_time)
-                self.assertTrue(hotel_detail.reception_hours)
+                self.assertEqual(hotel_detail.reception_hours, "24/7")
+                self.assertEqual(hotel_detail.opening_hours, "24/7")
+                self.assertEqual(hotel_detail.opening_hours_status, "verified")
                 self.assertEqual(
                     hotel_detail.price_status,
                     next(
