@@ -43,7 +43,8 @@ const alert: TripAlert = {
 it("renders findings and exposes the alert resolve action", () => {
   const onResolve = jest.fn();
   render(<><ReviewSummary details={findReviewDetails(reviews, days)} reviews={reviews} /><TripAlertRow alert={alert} onResolve={onResolve} /></>);
-  expect(screen.getByTestId("trip-review-summary")).toBeTruthy();
+  expect(screen.getAllByText("Chưa nhận được kết quả")).toHaveLength(2);
+  expect(screen.queryByText("Đạt")).toBeNull();
   expect(screen.getByText("Có lưu ý cần xem trước khi khởi hành.")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "Đã xem" }));
   expect(onResolve).toHaveBeenCalledWith("alert-1");

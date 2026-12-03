@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, Hourglass, ShieldCheck, TriangleAlert, UserRoundSearch, Wallet, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CircleCheck, CircleHelp, ShieldCheck, TriangleAlert, UserRoundSearch, Wallet, type LucideIcon } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import type { TripReviews } from "../../../api/client/tourGuideApi";
@@ -82,9 +82,9 @@ export function HighReviewDetails({ details, onSelectSlot }: { details: readonly
   </View>;
 }
 
-type Props = { reviews: TripReviews; details: readonly ReviewDetail[]; onSelectSlot?: SelectSlot };
+type Props = { reviews: TripReviews; details: readonly ReviewDetail[]; highDetailsShownSeparately?: boolean; onSelectSlot?: SelectSlot };
 
-export function ReviewSummary({ reviews, details, onSelectSlot }: Props) {
+export function ReviewSummary({ reviews, details, highDetailsShownSeparately, onSelectSlot }: Props) {
   const missing = new Set(reviews.missing_reviewers);
   return <View style={styles.container} testID="trip-review-summary">
     <SectionHeader Icon={featureIcons.review} title={`Kết quả kiểm tra · vòng ${reviews.review_round}`} />
@@ -92,17 +92,22 @@ export function ReviewSummary({ reviews, details, onSelectSlot }: Props) {
     {reviewers.map(({ id, label, Icon }) => {
       const report = reviews.reports.find((item) => item.reviewer === id);
       const isMissing = missing.has(id) || !report;
+      const findings = details.filter((detail) => detail.reviewer === id);
+      const highCount = findings.filter((detail) => detail.severity === "high").length;
       const approved = report?.verdict === "approve";
-      const StatusIcon = isMissing ? Hourglass : approved ? CircleCheck : TriangleAlert;
+      const StatusIcon = isMissing ? CircleHelp : approved ? CircleCheck : TriangleAlert;
       const statusTone = isMissing ? "neutral" : approved ? "success" : "warning";
-      const statusLabel = isMissing ? "Chưa hoàn thành" : approved ? "Đạt" : "Cần điều chỉnh";
+      const statusLabel = isMissing ? "Chưa nhận được kết quả" : approved ? "Đạt" : "Cần điều chỉnh";
       return <View key={id} style={[styles.card, isMissing ? styles.cardMissing : !approved ? styles.cardWarn : undefined]}>
         <View style={styles.cardHeader}>
           <IconBadge Icon={Icon} size="sm" tone={statusTone === "neutral" ? "neutral" : "primary"} />
           <Text style={styles.cardTitle}>{label}</Text>
           <View style={styles.status}><StatusIcon color={toneColor(statusTone)} size={14} /><Text style={[styles.statusText, { color: toneColor(statusTone) }]}>{statusLabel}</Text></View>
         </View>
-        {details.filter((detail) => detail.reviewer === id).map((detail, index) => (
+        {highDetailsShownSeparately && highCount > 0 ? <Text style={styles.findingText}>
+          {highCount} cảnh báo ở mục “Cảnh báo mức cao” bên dưới.
+        </Text> : null}
+        {findings.filter((detail) => !highDetailsShownSeparately || detail.severity !== "high").map((detail, index) => (
           <FindingRow detail={detail} key={`${detail.slotRef}-${index}`} onSelectSlot={onSelectSlot} />
         ))}
       </View>;

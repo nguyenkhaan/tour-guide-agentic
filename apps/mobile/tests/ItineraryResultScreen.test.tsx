@@ -504,6 +504,11 @@ const highReview: TripReviews = {
   }]
 };
 
+const reviewedWithoutHigh: TripReviews = {
+  ...highReview, has_high_findings: false,
+  reports: [{ reviewer: "safety_reviewer", verdict: "request_changes", findings: [] }]
+};
+
 describe("Itinerary save navigation", () => {
   it("shows each blocked stop when validators preempt review and disables confirmation", async () => {
     const restriction = {
@@ -547,9 +552,32 @@ describe("Itinerary save navigation", () => {
     expect(selected.getByText("Khu vực đang hạn chế")).toBeTruthy();
   });
 
+  it("blocks save during loading and failure, then distinguishes missing reports after retry", async () => {
+    let failRequest!: (reason: Error) => void;
+    const pending = new Promise<TripReviews>((_, reject) => { failRequest = reject; });
+    const getTripReviews = jest.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(reviewedWithoutHigh);
+    const confirmItinerary = jest.fn();
+    renderDraftForSave(createMockTripApi({ getTripReviews, confirmItinerary }));
+    expect(screen.getByText("Đang tải kết quả kiểm tra lịch trình")).toBeTruthy();
+    expect(screen.queryByText("Chưa nhận được kết quả")).toBeNull();
+    const save = screen.getByTestId("confirm-itinerary-button");
+    expect(save).toBeDisabled();
+    fireEvent.press(save);
+    await act(async () => failRequest(new Error("Synthetic outage")));
+    expect(screen.getByText("Không thể tải kết quả kiểm tra cho lịch trình này.")).toBeTruthy();
+    expect(save).toBeDisabled();
+    fireEvent.press(save);
+    expect(confirmItinerary).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("reload-review-before-confirm"));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getAllByText("Chưa nhận được kết quả")).toHaveLength(4);
+    expect(screen.getAllByText("Cần điều chỉnh")).toHaveLength(2);
+    expect(screen.queryByText("Đạt")).toBeNull();
+  });
+
   it("blocks acknowledgement after 409 until a retry shows the current high findings", async () => {
     const unavailable = new ApiClientError("unavailable", "Synthetic outage", 503);
-    const getTripReviews = jest.fn().mockRejectedValueOnce(unavailable).mockRejectedValueOnce(unavailable)
+    const getTripReviews = jest.fn().mockResolvedValueOnce(reviewedWithoutHigh).mockRejectedValueOnce(unavailable)
       .mockResolvedValueOnce(highReview);
     const confirmItinerary = jest.fn()
       .mockRejectedValueOnce(new ApiClientError("conflict", "High review findings require explicit acknowledgement", 409))
@@ -557,9 +585,9 @@ describe("Itinerary save navigation", () => {
         itinerary_confirmation: "confirmed", itinerary: validFixture.itinerary, validation: validFixture.validation } as TripResponse);
     const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews }));
 
-    await screen.findByText(/^Một số trạng thái chưa khả dụng\./);
+    await waitFor(() => expect(screen.getByTestId("confirm-itinerary-button")).toBeEnabled());
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
-    await screen.findByText("Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận.");
+    await screen.findByText("Không thể tải kết quả kiểm tra cho lịch trình này.");
     expect(screen.queryByTestId("acknowledge-review-findings")).toBeNull();
     expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
@@ -593,13 +621,23 @@ describe("Itinerary save navigation", () => {
         ...highReview.reports[0], findings: [{ ...highReview.reports[0].findings![0], rule: "unmapped_rule" }]
       }]
     }]
-  ] as const)("blocks acknowledgement with %s", async (_, reviews) => {
+  ] as const)("blocks acknowledgement with %s", async (scenario, reviews) => {
     const confirmItinerary = jest.fn();
-    renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews: jest.fn().mockResolvedValue(reviews) }), true);
+    const { navigation } = renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews: jest.fn().mockResolvedValue(reviews) }), true);
 
-    await screen.findByText("Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận.");
+    const wrongIdentity = scenario === "a different trip" || scenario === "a different destination";
+    await screen.findByText(wrongIdentity ? "Không thể tải kết quả kiểm tra cho lịch trình này." :
+      "Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận.");
     expect(screen.queryByTestId("acknowledge-review-findings")).toBeNull();
     expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    if (!wrongIdentity) {
+      if (scenario === "a finding without readable rule copy") {
+        expect(screen.getByText("Chưa có mô tả cho cảnh báo này")).toBeTruthy();
+        expect(screen.getByText(/1 cảnh báo ở mục/)).toBeTruthy();
+      }
+      fireEvent.press(screen.getByTestId("replan-before-confirm"));
+      expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", { tripId: "trip-1", initialMode: "replan" });
+    }
     expect(confirmItinerary).not.toHaveBeenCalled();
   });
 
@@ -617,7 +655,7 @@ describe("Itinerary save navigation", () => {
 
     fireEvent.press(await screen.findByTestId("acknowledge-review-findings"));
     fireEvent(screen.UNSAFE_getByType(RefreshControl), "refresh");
-    await screen.findByText("Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận.");
+    await screen.findByText("Không thể tải kết quả kiểm tra cho lịch trình này.");
     expect(screen.queryByTestId("acknowledge-review-findings")).toBeNull();
     expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
     expect(confirmItinerary).not.toHaveBeenCalled();
@@ -665,7 +703,8 @@ describe("Itinerary save navigation", () => {
       itinerary_confirmation: "draft", itinerary: validFixture.itinerary, validation: validFixture.validation } as TripResponse;
     const getTrip = jest.fn().mockResolvedValueOnce({ ...latest, version: 2 }).mockResolvedValue(latest);
     const confirmItinerary = jest.fn().mockRejectedValue(new ApiClientError("conflict", "Trip version conflict", 409));
-    renderDraftForSave(createMockTripApi({ confirmItinerary, getTrip }));
+    renderDraftForSave(createMockTripApi({ confirmItinerary, getTrip, getTripReviews: jest.fn()
+      .mockResolvedValueOnce(reviewedWithoutHigh).mockResolvedValue({ ...reviewedWithoutHigh, version: 7 }) }));
     await act(async () => {});
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
     await waitFor(() => expect(screen.getByTestId("reload-itinerary-before-confirm")).toBeTruthy());
@@ -687,7 +726,8 @@ describe("Itinerary save navigation", () => {
       itinerary: validFixture.itinerary,
       validation: validFixture.validation
     } as TripResponse);
-    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews: jest.fn().mockResolvedValue(reviewedWithoutHigh) }));
+    await waitFor(() => expect(screen.getByTestId("confirm-itinerary-button")).toBeEnabled());
 
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 
@@ -706,7 +746,8 @@ describe("Itinerary save navigation", () => {
     const confirmItinerary = jest.fn().mockRejectedValue(
       new ApiClientError("unavailable", "Không thể lưu lịch trình.", 503)
     );
-    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary }));
+    const { dispatch } = renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews: jest.fn().mockResolvedValue(reviewedWithoutHigh) }));
+    await waitFor(() => expect(screen.getByTestId("confirm-itinerary-button")).toBeEnabled());
 
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 

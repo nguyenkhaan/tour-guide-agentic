@@ -654,10 +654,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     }
   }, [tripId, tripApi, updateDraft, draft.trip, itineraryVersion, retryReviews]);
 
+  const saveBlocked = !tripReviews || itinerary?.validation_status === "invalid" ||
+    confirming || isRefreshing || confirmConflict || needsItineraryReload || (needsAcknowledgement && !acknowledged);
+  const showHighDetails = needsAcknowledgement && !confirmConflict && !needsItineraryReload && highDetails.length > 0;
+
   const handleConfirmItinerary = useCallback(async () => {
-    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary ||
-      itinerary.validation_status === "invalid" || confirming || isRefreshing || confirmConflict ||
-      needsItineraryReload || (needsAcknowledgement && !acknowledged)) return;
+    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || saveBlocked) return;
     setConfirming(true);
     setConfirmError(null);
     try {
@@ -685,8 +687,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, confirming, isRefreshing, confirmConflict, needsItineraryReload, updateDraft,
-    draft.trip, navigation, needsAcknowledgement, acknowledged, retryReviews]);
+  }, [tripId, itinerary, tripApi, saveBlocked, updateDraft,
+    draft.trip, navigation, acknowledged, retryReviews]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -1325,9 +1327,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             <Text style={styles.saveLead}>{blockedByRestriction
               ? "Lịch trình chỉ lưu được sau khi đổi các điểm dừng trong vùng hạn chế."
               : "Hãy đọc các lưu ý và xác nhận trước khi lưu."}</Text>
-            {waitingForRestrictionFix ? restrictionReviewStatus : <SaveStats reviews={tripReviews} dayCount={days.length} />}
+            {waitingForRestrictionFix ? restrictionReviewStatus : tripReviews ? <SaveStats reviews={tripReviews} dayCount={days.length} /> :
+              loadingReviews ? <StatusRow label="Đang tải kết quả kiểm tra lịch trình" variant="info" /> :
+              !needsItineraryReload ? <View>
+                <StatusRow label="Không thể tải kết quả kiểm tra cho lịch trình này." variant="danger" />
+                {canLoadReviews ? <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews}
+                  testID="reload-review-before-confirm" variant="outline" /> : null}
+              </View> : null}
             <View style={styles.findings}>
-              {tripReviews && !waitingForRestrictionFix ? <ReviewSummary details={reviewDetails.filter((detail) => detail.severity !== "high")} onSelectSlot={jumpToSlot} reviews={tripReviews} /> : null}
+              {tripReviews && !waitingForRestrictionFix ? <ReviewSummary details={reviewDetails} highDetailsShownSeparately={showHighDetails} onSelectSlot={jumpToSlot} reviews={tripReviews} /> : null}
               <ViolationBanner defaultExpanded onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
                 plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels} validationStatus={itinerary.validation_status} violations={violations} />
             </View>
@@ -1337,7 +1345,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             ) : null}
             {needsAcknowledgement && !confirmConflict && !needsItineraryReload ? (
               <View style={styles.findings}>
-                {highDetails.length ? <HighReviewDetails details={highDetails} onSelectSlot={jumpToSlot} /> : null}
+                {showHighDetails ? <HighReviewDetails details={highDetails} onSelectSlot={jumpToSlot} /> : null}
                 {canAcknowledge ? (
                   <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
                     disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}
@@ -1346,19 +1354,22 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     <Text style={styles.ackText}>Tôi đã đọc các cảnh báo mức cao và đồng ý lưu lịch trình này.</Text>
                   </Pressable>
                 ) : (
-                  <>
-                    <StatusRow label={loadingReviews ? "Đang tải các cảnh báo mức cao" : "Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận."}
-                      variant={loadingReviews ? "info" : "danger"} />
-                    {canLoadReviews ? <AppButton label="Tải lại kết quả kiểm tra" loading={loadingReviews}
-                      onPress={retryReviews} testID="reload-review-before-confirm" variant="outline" /> : null}
-                  </>
+                  tripReviews ? <>
+                    <StatusRow label="Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận." variant="danger" />
+                    <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews}
+                      testID="reload-review-before-confirm" variant="outline" />
+                    <AppButton label="Tối ưu lại lịch" onPress={() => {
+                      if (!tripId) return;
+                      setSaveOpen(false);
+                      navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" });
+                    }} testID="replan-before-confirm" variant="outline" />
+                  </> : null
                 )}
               </View>
             ) : null}
             {(confirmConflict || needsItineraryReload) && tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing} onPress={() => void handleRefresh()} style={styles.gapTop} testID="reload-itinerary-before-confirm" variant="outline" /> : null}
             <AppButton
-              disabled={confirming || isRefreshing || confirmConflict || needsItineraryReload ||
-                itinerary.validation_status === "invalid" || (needsAcknowledgement && !acknowledged)}
+              disabled={saveBlocked}
               label="Lưu lịch trình"
               loading={confirming}
               onPress={() => void handleConfirmItinerary()}
@@ -1413,10 +1424,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 }
 
 /** Stat grid of 13-luu-lich-trinh: worst finding per reviewer plus trip length; unknown stays explicit. */
-function SaveStats({ reviews, dayCount }: { reviews: TripReviews | null; dayCount: number }) {
+function SaveStats({ reviews, dayCount }: { reviews: TripReviews; dayCount: number }) {
   const label = (key: TripReviews["reports"][number]["reviewer"]) => {
     const report = reviews?.reports.find((item) => item.reviewer === key);
-    if (!report || reviews?.missing_reviewers.includes(key)) return "Chưa có kết quả";
+    if (!report || reviews?.missing_reviewers.includes(key)) return "Chưa nhận được kết quả";
     const findings = report.findings;
     const high = findings.filter((item) => item.severity === "high").length;
     const medium = findings.filter((item) => item.severity === "medium").length;
