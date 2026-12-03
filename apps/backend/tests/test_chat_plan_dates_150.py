@@ -181,8 +181,9 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(plan.stated_duration_days)
 
     async def test_single_indexed_edit_applies_dates_without_touching_other_plan(self) -> None:
+        edit = PlanChatInput(plan_index=2, start_date=date(2027, 1, 10), end_date=date(2027, 1, 13))
         intake = await extract_plans(
-            self.runtime(PlanChatInput(plan_index=2)),
+            self.runtime(edit),
             self.registry,
             "Đổi kế hoạch 2 sang 10/01/2027 đến 13/01/2027",
             self.previous,
@@ -204,6 +205,43 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first, self.first_dated)
         self.assertEqual(plan_dates(second), plan_dates(edit))
         self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_ordinal_and_destination_edits_preserve_other_plans_dates(self) -> None:
+        first_range = (date(2026, 12, 24), date(2026, 12, 26))
+        second_range = (date(2027, 1, 9), date(2027, 1, 10))
+        first_baseline = self.first_dated.model_copy(
+            update={"start_date": first_range[0], "end_date": first_range[1]}
+        )
+        second_baseline = self.second_dated.model_copy(
+            update={"start_date": date(2027, 1, 8), "end_date": second_range[0]}
+        )
+        previous = self.previous.model_copy(update={"plans": (first_baseline, second_baseline)})
+        edit = PlanChatInput(plan_index=2, start_date=second_range[0], end_date=second_range[1])
+        for text in (
+            "Giữ nguyên kế hoạch thứ 1 từ 24/12/2026 đến 26/12/2026, còn kế hoạch thứ 2 dời một ngày.",
+            "Giữ nguyên Đà Lạt từ 24/12/2026 đến 26/12/2026, còn Nha Trang dời 1 ngày",
+        ):
+            with self.subTest(text=text):
+                intake = await extract_plans(self.runtime(edit), self.registry, text, previous)
+                first, second = intake.plans
+                self.assertEqual(first, first_baseline)
+                self.assertEqual(plan_dates(second), second_range)
+                self.assertEqual(second.stated_duration_days, 2)
+
+    async def test_single_template_with_multiple_variations_is_a_multi_plan_intake(self) -> None:
+        previous = self.previous.model_copy(update={"plans": (self.first_dated,)})
+        edit = PlanChatInput(
+            plan_index=2, start_date=date(2026, 12, 21), end_date=date(2026, 12, 23)
+        )
+        intake = await extract_plans(
+            self.runtime(edit),
+            self.registry,
+            "Giữ nguyên phương án đầu từ 20/12/2026 đến 22/12/2026, dời phương án sau một ngày",
+            previous,
+        )
+        first, second = intake.plans
+        self.assertEqual(first, self.first_dated)
+        self.assertEqual(plan_dates(second), plan_dates(edit))
 
     async def test_reversed_indexed_patches_clear_stale_duration_after_partial_date_edit(
         self,

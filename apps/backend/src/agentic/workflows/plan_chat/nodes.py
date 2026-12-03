@@ -27,9 +27,6 @@ from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 
 _CALENDAR_DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})(?!\d)")
-_PLAN_INDEX_REFERENCE = re.compile(
-    r"\b(?:ke hoach|chuyen(?: di)?|plan|trip) (?:(?:no|so) )?([1-3])\b"
-)
 
 
 def _explicit_dates(text: str) -> tuple[date, ...]:
@@ -174,9 +171,7 @@ async def extract_plans(
     segments = re.split(r"(?<!\S)[1-3][.)]\s+", text)
     distinct_segments = segments[1:] if len(segments) == len(extraction.plans) + 1 else []
     single_plan_scope = len(extraction.plans) == 1 and (
-        previous is None
-        or len(previous.plans) <= 1
-        or len(set(_PLAN_INDEX_REFERENCE.findall(source))) <= 1
+        previous is None or (previous.plan_count <= 1 and len(previous.plans) <= 1)
     )
     for index, plan in enumerate(extraction.plans):
         plan_text = distinct_segments[index] if distinct_segments else text
