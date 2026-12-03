@@ -116,6 +116,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   } | null>(null);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [reviewReloadFailed, setReviewReloadFailed] = useState(false);
   const hasMatchingDraftItinerary = Boolean(
     draft.itinerary && (!paramTripId || draft.itinerary.trip_id === paramTripId)
   );
@@ -216,6 +217,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     setAcknowledgedReview(null);
     setConfirmConflict(false);
     setConfirmError(null);
+    setReviewReloadFailed(false);
   }, [tripId, itineraryVersion]);
 
   const activeDayPlan = useMemo(
@@ -618,12 +620,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       ? shortDateRange(days[0].date, days[days.length - 1].date)
       : "";
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = useCallback(async (fromReviewMismatch = false) => {
     if (!tripId || !tripApi.getTrip) {
       setIsRefreshing(false);
       return;
     }
     setIsRefreshing(true);
+    setReviewReloadFailed(false);
     setAcknowledgedReview(null);
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
@@ -642,6 +645,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       });
       setTestState("ready");
     } catch (err) {
+      if (fromReviewMismatch && (!(err instanceof ApiClientError) ||
+        ["unavailable", "server", "conflict"].includes(err.kind))) {
+        setReviewReloadFailed(true);
+        return;
+      }
       if (err instanceof ApiClientError) {
         if (err.kind === "unauthorized") setTestState("error_unauthorized");
         else if (err.kind === "conflict") setTestState("error_conflict");
@@ -1186,6 +1194,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ) : null}
           {tripSummary?.is_stale ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
           {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
+          {!isDraft && !selectedScenario && needsItineraryReload ? (
+            <View style={styles.gapTop}>
+              <StatusRow label="Kết quả kiểm tra và lịch trình chưa khớp phiên bản." />
+              {reviewReloadFailed ? <StatusRow label="Chưa tải được lịch trình mới nhất. Hãy thử lại." variant="danger" /> : null}
+              {tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing}
+                onPress={() => void handleRefresh(true)} testID="reload-reviewed-itinerary" variant="outline" /> : null}
+            </View>
+          ) : null}
+          {!isDraft && canLoadReviews && !loadingReviews && !ownReviews && !needsItineraryReload ? (
+            <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews} variant="outline" />
+          ) : null}
           {!isDraft && tripReviews && !waitingForRestrictionFix ? <View style={styles.gapTop}><ReviewSummary details={reviewDetails} onSelectSlot={jumpToSlot} reviews={tripReviews} /></View> : null}
           {showWeatherBanner ? <View style={styles.gapTop}><WeatherAndToolBanner dayWeather={resolvedDayWeather} destinationName={destinationNameVi} routingNotice={routingNotice} weather={weatherDayInfo} /></View> : null}
 

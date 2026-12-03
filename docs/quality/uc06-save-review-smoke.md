@@ -29,3 +29,10 @@ Chạy backend và Expo web, đăng nhập bằng tài khoản thử nghiệm. T
 ```
 
 Override chỉ thay response mà trình duyệt này đọc. Sau bước 5, tắt **Sources → Overrides** và mở lại trip để xem dữ liệu backend thật.
+
+### R3 · Chuyến đã lưu có review lệch phiên bản
+
+1. Mở một chuyến **đã lưu** có report. Dùng Override content cho GET reviews, chỉ tăng `version` của response lên 1. Mở lại chuyến.
+2. Tại vị trí bảng reviewer, kiểm tra thông báo **Kết quả kiểm tra và lịch trình chưa khớp phiên bản.** cùng nút **Tải lại lịch trình mới nhất**. Các finding của bản lệch phải được ẩn.
+3. Chặn đúng URL `GET /api/trips/{trip_id}` rồi bấm nút tải lại. Kiểm tra lịch trình vẫn hiển thị cùng thông báo **Chưa tải được lịch trình mới nhất. Hãy thử lại.**
+4. Bỏ chặn URL, tắt override rồi bấm tải lại. Khi hai phiên bản khớp, bảng reviewer xuất hiện lại ngay trên màn lịch trình.

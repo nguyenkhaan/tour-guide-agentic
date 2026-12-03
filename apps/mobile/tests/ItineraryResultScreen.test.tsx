@@ -509,6 +509,35 @@ const reviewedWithoutHigh: TripReviews = {
   reports: [{ reviewer: "safety_reviewer", verdict: "request_changes", findings: [] }]
 };
 
+it("recovers a confirmed trip from mismatched review versions and retryable reload failures", async () => {
+  const current = {
+    trip_id: "trip-1", destination_id: "da-lat", version: 2, status: "planned",
+    itinerary_confirmation: "confirmed", itinerary: validFixture.itinerary, validation: validFixture.validation
+  } as TripResponse;
+  const offline = new ApiClientError("unavailable", "Synthetic outage", 503);
+  const getTrip = jest.fn().mockResolvedValueOnce(current).mockRejectedValueOnce(offline)
+    .mockResolvedValueOnce({ ...current, version: 3 });
+  const getTripReviews = jest.fn().mockResolvedValueOnce({ ...highReview, version: 3, review_round: 1 })
+    .mockRejectedValueOnce(offline).mockResolvedValueOnce({ ...highReview, version: 3, review_round: 2 });
+  renderUnseededItineraryScreen({
+    destination: mockDestinationCatalog[0],
+    trip: { trip_id: "trip-1", version: 2, destination_id: "da-lat", status: "planned" } as TripProfileResponse
+  }, createMockTripApi({ getTrip, getTripReviews }));
+
+  const reload = await screen.findByTestId("reload-reviewed-itinerary");
+  expect(screen.getByText("Kết quả kiểm tra và lịch trình chưa khớp phiên bản.")).toBeTruthy();
+  expect(screen.queryByTestId("trip-review-summary")).toBeNull();
+  fireEvent.press(reload);
+  await screen.findByText("Chưa tải được lịch trình mới nhất. Hãy thử lại.");
+  expect(screen.queryByTestId("trip-review-summary")).toBeNull();
+  fireEvent.press(screen.getByTestId("reload-reviewed-itinerary"));
+  fireEvent.press(await screen.findByRole("button", { name: "Tải lại kết quả kiểm tra" }));
+  expect(await screen.findByText("Kết quả kiểm tra · vòng 2")).toBeTruthy();
+  expect(screen.queryByTestId("reload-reviewed-itinerary")).toBeNull();
+  expect(getTrip).toHaveBeenCalledTimes(3);
+  expect(getTripReviews).toHaveBeenCalledTimes(3);
+});
+
 describe("Itinerary save navigation", () => {
   it("shows each blocked stop when validators preempt review and disables confirmation", async () => {
     const restriction = {
