@@ -29,6 +29,8 @@ Gold ghi danh sách lỗi độc lập gồm `error_id`, reviewer chịu trách 
 
 ### Chấm và báo cáo
 
+Ca hai vòng dùng lịch và gold vòng 1 để tính recall và precision cho lỗi cài sẵn. Mỗi finding được kiểm tra `slot_ref` theo lịch của chính vòng đó. Ở vòng 2, validator đối chiếu thời tiết tổng hợp với các điểm dừng đã sửa. Safety phải báo mưa mức cao đúng các slot còn phơi nhiễm và yêu cầu sửa nếu còn nguy cơ. Khi planner đã xử lý hết nguy cơ mưa, các finding khác vẫn có thể khiến lịch cần người dùng xem lại.
+
 Giữ ngưỡng hiện có trong `evals/suites.json`:
 
 - `reviewer_recall`: số lỗi gold được khớp / tổng lỗi gold có thể đánh giá, ≥ 0,75. Báo theo reviewer và destination, cùng tử số/mẫu số; case sạch không có lỗi gold không làm tăng recall.

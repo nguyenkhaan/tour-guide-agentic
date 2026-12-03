@@ -150,13 +150,14 @@
     }
   },
   "uc06-second-review-round-v1": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "synthetic": true,
     "expected": {
       "findings": [
         {
           "reviewer": "safety_reviewer",
           "slot_ref": "day1-slot1",
+          "severity": "high",
           "rules": [
             "weather_hazard_rain"
           ]
@@ -169,9 +170,7 @@
       ],
       "blocked": false,
       "orchestration": {
-        "review_rounds_completed": 2,
-        "requires_user_attention": true,
-        "unresolved_high_findings": true
+        "review_rounds_completed": 2
       }
     }
   },

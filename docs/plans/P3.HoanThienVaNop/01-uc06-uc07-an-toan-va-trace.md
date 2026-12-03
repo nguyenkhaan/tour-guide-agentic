@@ -71,7 +71,7 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 - [x] Bấm vào finding chuyển đúng ngày, cuộn tới slot theo `slot_ref` và làm nổi bật điểm dừng. Nếu slot đã bị xóa, finding hiện thông báo tại chỗ.
 - [x] Xuất trace đã che dữ liệu từ một lượt UC-06 chạy đủ hai vòng và lưu được lịch trình qua API kiểm soát.
 
-Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Lượt live ngày 03/12/2026 đạt recall 50% (6/12), dưới ngưỡng 75%. [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
+Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Lượt live ngày 03/12/2026 với scorer theo vòng đạt recall 58,33% (7/12), dưới ngưỡng 75%. [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 

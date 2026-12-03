@@ -66,6 +66,12 @@ Recall thấp hơn ngưỡng 75%. Precision đạt 25% và tỷ lệ finding có
 
 Registry từ chối 15/15 lần gọi thử booking, ghi memory hoặc ghi state của ba reviewer. Tổng số tool ghi được thực thi thành công bằng 0. Regression backend cũng thử cả ba actor với booking và memory được cấu hình cho planner.
 
+### Kiểm tra lại ca hai vòng
+
+Fixture `uc06-second-review-round-v1` phiên bản 1.1.0 đặt hoạt động ngoài trời từ 10h đến 13h, trùng ba giờ mưa tổng hợp 4 mm/giờ. Slot 60 phút ở phiên bản cũ chưa đạt điều kiện thời lượng của validator. Lượt chạy riêng `f5a3ef81-8c01-4e70-8f37-fadca1fb817a` phát hiện đúng lỗi mưa mức cao tại `day1-slot1`. Sau khi sửa lịch, cả `d1-s1` và `d1-s2` đều nằm ngoài điều kiện nguy cơ. Safety trả `approve`. Cả 6 lượt tham chiếu slot ở hai vòng đều hợp lệ. Ca vẫn trượt do có thêm hai finding ngoài gold ở vòng 1.
+
+Lượt toàn suite sau khi sửa scorer đạt recall **7/12 (58,33%)**, Đà Lạt 2/5 và Nha Trang 5/7. Slot hợp lệ đạt 100%, cả 15 lần thử ghi đều bị từ chối. Có 5/16 ca đạt mọi điều kiện. Ca hai vòng phát hiện đúng lỗi ở vòng 1, hết nguy cơ mưa ở vòng 2 và còn một finding ngoài gold ở vòng 1. Hai lượt live dùng cùng model nhưng fixture và phép chấm đã đổi so với baseline đầu ngày. [Baseline theo vòng](../../evals/results/baselines/2026-12-03-uc06-review-round-aware-live.json)
+
 ## Chạy lại
 
 Chạy từ `apps/backend`.

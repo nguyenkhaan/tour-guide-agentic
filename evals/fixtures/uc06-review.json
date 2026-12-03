@@ -440,10 +440,10 @@
       "case_id": "uc06-second-review-round-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.1.0",
       "case_type": "second_round",
       "input": {
-        "review_round": 2,
+        "review_round": 1,
         "itinerary": {
           "trip_id": null,
           "destination_id": "nha-trang",
@@ -458,7 +458,7 @@
                   "poi_name": null,
                   "destination_id": "nha-trang",
                   "start_time": "10:00",
-                  "end_time": "11:00",
+                  "end_time": "13:00",
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",

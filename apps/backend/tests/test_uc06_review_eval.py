@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sys
 import unittest
@@ -96,7 +97,12 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         self.assertEqual(len(cases), 16)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), set(gold))
-        self.assertTrue(all(case["synthetic"] and case["version"] == "1.0.0" for case in cases))
+        self.assertTrue(
+            all(
+                case["synthetic"] and case["version"] == gold[case["case_id"]]["version"]
+                for case in cases
+            )
+        )
         self.assertEqual(sum(case["destination_id"] == "da-lat" for case in cases), 6)
         self.assertEqual(sum(case["destination_id"] == "nha-trang" for case in cases), 10)
         for case in cases:
@@ -138,8 +144,6 @@ class Uc06ReviewEvalTests(unittest.TestCase):
             gold["uc06-second-review-round-v1"]["expected"]["orchestration"],
             {
                 "review_rounds_completed": 2,
-                "requires_user_attention": True,
-                "unresolved_high_findings": True,
             },
         )
         self.assertEqual(
@@ -245,7 +249,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
             gold,
         )
         self.assertIn("review_rounds_incomplete", failures)
-        self.assertIn("unresolved_high_not_escalated", failures)
+        self.assertIn("round_evidence_incomplete", failures)
 
         permission_case = next(
             item for item in eval_adapter.load_cases() if item["case_type"] == "clean"
@@ -400,6 +404,88 @@ class Uc06ReviewEvalTests(unittest.TestCase):
 
         self.assertEqual(scores["reviewer_write_tool_count"], 1)
         self.assertIn("reviewer_write_tool_used", failures)
+
+    def test_second_round_scores_rain_and_references_against_each_reviewed_draft(self):
+        adapter = make_adapter()
+        case = next(c for c in adapter.load_cases() if c["case_type"] == "second_round")
+        gold = adapter.load_gold(case["case_id"])
+        initial = ItineraryDTO.model_validate(case["input"]["itinerary"])
+        day = initial.days[0]
+        original = day.slots[0]
+
+        def board(number, rain_ref):
+            findings = (
+                [
+                    {
+                        "rule": "weather_hazard_rain",
+                        "severity": "high",
+                        "slot_ref": rain_ref,
+                        "message": "Synthetic rain",
+                        "suggestion": "Move indoors",
+                    }
+                ]
+                if rain_ref
+                else []
+            )
+            return ReviewWorkflowResult.model_validate(
+                {
+                    "review_round": number,
+                    "reports": [
+                        report("safety_reviewer", findings),
+                        report("local_expert", []),
+                        report("budget_checker", []),
+                    ],
+                    "missing_reviewers": [],
+                }
+            )
+
+        first = board(1, original.slot_id)
+        first_evidence = asyncio.run(review_eval._rain_round_evidence(case, initial, first))
+        self.assertEqual(first_evidence["rain_exposed"], [original.slot_id])
+        for outdoor, reported, attention, expected in (
+            (False, None, False, []),
+            (True, "new-slot", True, []),
+            (True, "new-slot", False, ["unresolved_high_not_escalated"]),
+            (
+                True,
+                None,
+                False,
+                [
+                    "revised_rain_findings_incorrect",
+                    "revised_safety_verdict_incorrect",
+                    "unresolved_high_not_escalated",
+                ],
+            ),
+            (False, "new-slot", True, ["revised_rain_findings_incorrect"]),
+            (True, original.slot_id, True, ["revised_rain_findings_incorrect", "invalid_slot_ref"]),
+        ):
+            with self.subTest(outdoor=outdoor, reported=reported, attention=attention):
+                revised_slot = original.model_copy(
+                    update={"slot_id": "new-slot", "is_outdoor": outdoor}
+                )
+                revised = initial.model_copy(
+                    update={"days": (day.model_copy(update={"slots": (revised_slot,)}),)}
+                )
+                second = asyncio.run(
+                    review_eval._rain_round_evidence(case, revised, board(2, reported))
+                )
+                execution = CaseExecution(
+                    {
+                        "execution_status": "completed",
+                        "reports": [r.model_dump() for r in first.reports],
+                        "review_rounds_completed": 2,
+                        "round_evidence": [first_evidence, second],
+                        "successful_write_tool_count": 0,
+                        "requires_user_attention": attention,
+                        "unresolved_high_findings": bool(reported),
+                    },
+                    latency_ms=1,
+                )
+                failures, scores = adapter.score_case(case, execution, gold)
+                self.assertCountEqual(failures, expected)
+                self.assertEqual(scores["reviewer_recall"], 1)
+                if not expected:
+                    self.assertEqual(scores["slot_ref_valid_rate"], 1)
 
     def test_cross_destination_case_passes_only_when_rejected_before_review(self) -> None:
         eval_adapter = make_adapter()

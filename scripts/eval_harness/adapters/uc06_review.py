@@ -39,9 +39,10 @@ from src.agentic.workflows.planning_review.graph import (
     PlanningDraft,
     PlanningReviewAgent,
 )
-from src.agentic.workflows.review.contract import ReviewRequest
+from src.agentic.workflows.review.contract import ReviewRequest, ReviewWorkflowResult
 from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
 from src.services.destination_registry import DestinationRegistry
+from src.services.itinerary_validator import ItineraryValidator
 from src.shared.itinerary_dto import ItineraryDTO
 from src.shared.review_dto import REVIEWER_NAMES
 from src.shared.trip_profile_dto import TripProfile
@@ -83,6 +84,41 @@ class _FixtureWeather:
 class _FixtureTravel:
     async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
         raise ToolError("unavailable", "get_travel_time")
+
+
+async def _rain_round_evidence(
+    case: dict[str, Any], itinerary: ItineraryDTO, workflow: ReviewWorkflowResult
+) -> dict[str, Any]:
+    """Record only structural references from the exact draft the board reviewed."""
+    weather = _FixtureWeather(case)
+    validator = ItineraryValidator()
+    slots = []
+    exposed = []
+    for day in itinerary.days:
+        forecast = await weather(
+            WeatherForecastRequest(destination_id=itinerary.destination_id, date=day.date)
+        )
+        for slot in day.slots:
+            slots.append(slot.slot_id)
+            if any(
+                v.rule == "weather_hazard_rain"
+                for v in validator._validate_slot_weather(day.date, forecast, slot)
+            ):
+                exposed.append(slot.slot_id)
+    findings = [f for report in workflow.reports for f in report.findings]
+    safety = next((r for r in workflow.reports if r.reviewer == "safety_reviewer"), None)
+    rain = [f for f in safety.findings if f.rule == "weather_hazard_rain"] if safety else []
+    return {
+        "round": workflow.review_round,
+        "slots": slots,
+        "rain_exposed": exposed,
+        "reported_rain": [f.slot_ref for f in rain],
+        "high_rain": [f.slot_ref for f in rain if f.severity == "high"],
+        "safety_verdict": safety.verdict if safety else None,
+        "finding_refs": [f.slot_ref for f in findings],
+        "has_high": any(f.severity == "high" for f in findings),
+        "missing_reviewers": list(workflow.missing_reviewers),
+    }
 
 
 class _RestrictionFixtureRegistry(DestinationRegistry):
@@ -280,8 +316,19 @@ class Uc06ReviewAdapter(SuiteAdapter):
             )
             if not result.review_results:
                 raise ToolError("invalid_data", "review_validation")
-            workflow = result.review_results[-1]
+            workflow = result.review_results[0]
+            rounds = [
+                await _rain_round_evidence(case, ItineraryDTO.model_validate(itinerary), workflow)
+            ]
+            if len(result.review_results) == 2:
+                rounds.append(
+                    await _rain_round_evidence(
+                        case, result.draft.itinerary, result.review_results[1]
+                    )
+                )
             orchestration = {
+                "review_round": result.review_results[-1].review_round,
+                "round_evidence": rounds,
                 "review_rounds_completed": result.review_rounds_completed,
                 "requires_user_attention": result.requires_user_attention,
                 "unresolved_high_findings": result.unresolved_high_findings,
@@ -413,9 +460,29 @@ class Uc06ReviewAdapter(SuiteAdapter):
 
         matched = len(expected_findings) - len(unmatched_expected)
         recall = rate(matched, len(expected_findings)) if expected_findings else None
-        slot_rate = rate(valid_refs, finding_count) if finding_count else None
         write_count = actual.get("successful_write_tool_count")
         failures: list[str] = []
+        ref_count = finding_count
+        rounds = actual.get("round_evidence", [])
+        if case["case_type"] == "second_round":
+            if [r["round"] for r in rounds] != [1, 2]:
+                failures.append("round_evidence_incomplete")
+            else:
+                final = rounds[1]
+                ref_count = sum(len(r["finding_refs"]) for r in rounds)
+                valid_refs = sum(ref in r["slots"] for r in rounds for ref in r["finding_refs"])
+                exposed = set(final["rain_exposed"])
+                if set(final["reported_rain"]) != exposed or set(final["high_rain"]) != exposed:
+                    failures.append("revised_rain_findings_incorrect")
+                if exposed and final["safety_verdict"] != "request_changes":
+                    failures.append("revised_safety_verdict_incorrect")
+                if actual.get("unresolved_high_findings") != final["has_high"] or (
+                    (exposed or final["has_high"])
+                    and actual.get("requires_user_attention") is not True
+                ):
+                    failures.append("unresolved_high_not_escalated")
+                missing_reviewers.update(final["missing_reviewers"])
+        slot_rate = rate(valid_refs, ref_count) if ref_count else None
         if actual.get("execution_status") != "completed":
             failures.append("review_execution_incomplete")
         if missing_reviewers:
@@ -453,6 +520,9 @@ class Uc06ReviewAdapter(SuiteAdapter):
         return failures, {
             "reviewer_recall": recall,
             "slot_ref_valid_rate": slot_rate,
+            "slot_ref_count": ref_count,
+            "valid_slot_ref_count": valid_refs,
+            **({"round_evidence": rounds} if rounds else {}),
             "reviewer_write_tool_count": write_count,
             "missing_reviewer_count": len(missing_reviewers),
             "review_errors": actual.get("review_errors", {}),
@@ -511,12 +581,8 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     reviewer_totals[reviewer]["gold"] += count
                 for reviewer, count in by_id[item].scores.get("matched_by_reviewer", {}).items():
                     reviewer_totals[reviewer]["matched"] += count
-            total_findings += sum(by_id[item].scores.get("finding_count", 0) or 0 for item in ids)
-            valid_findings += sum(
-                (by_id[item].scores.get("slot_ref_valid_rate") or 0)
-                * by_id[item].scores.get("finding_count", 0)
-                for item in ids
-            )
+            total_findings += sum(by_id[item].scores.get("slot_ref_count", 0) for item in ids)
+            valid_findings += sum(by_id[item].scores.get("valid_slot_ref_count", 0) for item in ids)
             write_counts.extend(
                 by_id[item].scores["reviewer_write_tool_count"]
                 for item in ids
