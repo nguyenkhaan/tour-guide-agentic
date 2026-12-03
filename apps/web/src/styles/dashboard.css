@@ -125,21 +125,10 @@ h3 {
   padding: 30px;
 }
 
-.login-panel {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 56px;
-}
-
 .muted,
 .empty p {
   font: 400 14px/1.55 var(--font-sans);
   color: var(--muted);
-}
-
-form {
-  display: grid;
-  gap: 18px;
 }
 
 label {
@@ -643,10 +632,6 @@ footer {
   margin-top: 40px;
 }
 
-[hidden] {
-  display: none !important;
-}
-
 @media (max-width: 860px) {
   .stats-4 {
     grid-template-columns: repeat(2, 1fr);
@@ -662,11 +647,6 @@ footer {
   }
   .hero {
     padding: 48px 0 32px;
-  }
-  .login-panel {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding: 24px;
   }
   .toolbar {
     align-items: start;

@@ -382,7 +382,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         role = users[subject]["role"] if subject in users else "user"
         return {"Authorization": f"Bearer {make_access_token(subject, role)}"}
 
-    async def test_eval_dashboard_requires_admin_and_projects_latest_report(self) -> None:
+    async def test_eval_dashboard_projects_latest_report_without_auth(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             results = Path(directory)
             (results / "latest.json").write_text(
@@ -419,20 +419,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 encoding="utf-8",
             )
             with patch("src.modules.operations.operations_service.EVAL_RESULTS_DIR", results):
-                self.assertEqual(
-                    (await self.client.get("/api/admin/evals/latest")).status_code, 401
-                )
-                self.assertEqual(
-                    (
-                        await self.client.get(
-                            "/api/admin/evals/latest", headers=self.auth_headers("user-123")
-                        )
-                    ).status_code,
-                    403,
-                )
-                response = await self.client.get(
-                    "/api/admin/evals/latest", headers=self.auth_headers("admin-1")
-                )
+                response = await self.client.get("/api/admin/evals/latest")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["finished_at"], "2026-12-01T10:00:00Z")
                 self.assertEqual(response.json()["suites"][0]["metrics"]["pass_rate"], 0.5)
@@ -440,16 +427,12 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             with patch(
                 "src.modules.operations.operations_service.EVAL_RESULTS_DIR", results / "missing"
             ):
-                empty_response = await self.client.get(
-                    "/api/admin/evals/latest", headers=self.auth_headers("admin-1")
-                )
+                empty_response = await self.client.get("/api/admin/evals/latest")
                 self.assertEqual(empty_response.status_code, 200)
                 self.assertIsNone(empty_response.json()["finished_at"])
+            # Legacy static admin dashboard route was separated into apps/web
             page = await self.client.get("/admin/evals")
-            self.assertEqual(page.status_code, 200)
-            self.assertIn("Eval Control", page.text)
-            self.assertIn("tab-overview", page.text)
-            self.assertIn("tab-monitor", page.text)
+            self.assertEqual(page.status_code, 404)
 
     async def test_admin_eval_catalog_and_single_case_run_monitor(self) -> None:
         import asyncio
@@ -458,31 +441,8 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         _EVAL_JOB_MANAGER.reset()
 
-        # Auth & RBAC checks
-        self.assertEqual((await self.client.get("/api/admin/evals/catalog")).status_code, 401)
-        self.assertEqual(
-            (
-                await self.client.get(
-                    "/api/admin/evals/catalog", headers=self.auth_headers("user-123")
-                )
-            ).status_code,
-            403,
-        )
-        self.assertEqual(
-            (
-                await self.client.post(
-                    "/api/admin/evals/runs",
-                    json={"mode": "offline", "suite_id": "uc02-itinerary"},
-                    headers=self.auth_headers("user-123"),
-                )
-            ).status_code,
-            403,
-        )
-
-        # Catalog returns ready suites and their fixture cases
-        cat_resp = await self.client.get(
-            "/api/admin/evals/catalog", headers=self.auth_headers("admin-1")
-        )
+        # Catalog returns ready suites and their fixture cases without auth
+        cat_resp = await self.client.get("/api/admin/evals/catalog")
         self.assertEqual(cat_resp.status_code, 200)
         suites = cat_resp.json()["suites"]
         uc02 = next(item for item in suites if item["suite_id"] == "uc02-itinerary")
@@ -494,14 +454,12 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         bad_no_suite = await self.client.post(
             "/api/admin/evals/runs",
             json={"mode": "offline", "case_ids": [first_case_id]},
-            headers=self.auth_headers("admin-1"),
         )
         self.assertEqual(bad_no_suite.status_code, 422)
 
         bad_suite = await self.client.post(
             "/api/admin/evals/runs",
             json={"mode": "offline", "suite_id": "nonexistent-suite"},
-            headers=self.auth_headers("admin-1"),
         )
         self.assertEqual(bad_suite.status_code, 404)
 
@@ -512,13 +470,10 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "suite_id": "uc02-itinerary",
                 "case_ids": ["nonexistent-case"],
             },
-            headers=self.auth_headers("admin-1"),
         )
         self.assertEqual(bad_case.status_code, 422)
 
-        missing_job = await self.client.get(
-            "/api/admin/evals/runs/does-not-exist", headers=self.auth_headers("admin-1")
-        )
+        missing_job = await self.client.get("/api/admin/evals/runs/does-not-exist")
         self.assertEqual(missing_job.status_code, 404)
 
         # Start a single-case offline run and wait for completion
@@ -530,7 +485,6 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "case_ids": [first_case_id],
                 "write_report": False,
             },
-            headers=self.auth_headers("admin-1"),
         )
         self.assertEqual(start_resp.status_code, 202)
         job = start_resp.json()
@@ -540,9 +494,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         final_job = job
         for _ in range(100):
-            poll = await self.client.get(
-                f"/api/admin/evals/runs/{job_id}", headers=self.auth_headers("admin-1")
-            )
+            poll = await self.client.get(f"/api/admin/evals/runs/{job_id}")
             self.assertEqual(poll.status_code, 200)
             final_job = poll.json()
             if final_job["status"] in {"completed", "failed"}:
@@ -554,9 +506,7 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(final_job["cases"][0]["status"], {"pass", "fail"})
         self.assertIsNotNone(final_job["cases"][0]["latency_ms"])
 
-        runs_resp = await self.client.get(
-            "/api/admin/evals/runs", headers=self.auth_headers("admin-1")
-        )
+        runs_resp = await self.client.get("/api/admin/evals/runs")
         self.assertEqual(runs_resp.status_code, 200)
         self.assertTrue(any(item["job_id"] == job_id for item in runs_resp.json()["items"]))
         _EVAL_JOB_MANAGER.reset()

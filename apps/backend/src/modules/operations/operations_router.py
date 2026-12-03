@@ -46,9 +46,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     response_model=EvalDashboardResponse,
     responses=ERROR_RESPONSES,
 )
-async def latest_eval_report(
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
-) -> EvalDashboardResponse:
+async def latest_eval_report() -> EvalDashboardResponse:
     return OperationsService.latest_eval_report()
 
 
@@ -58,9 +56,7 @@ async def latest_eval_report(
     response_model=EvalCatalogResponse,
     responses=ERROR_RESPONSES,
 )
-async def eval_catalog(
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
-) -> EvalCatalogResponse:
+async def eval_catalog() -> EvalCatalogResponse:
     return OperationsService.eval_catalog()
 
 
@@ -73,7 +69,6 @@ async def eval_catalog(
 )
 async def start_eval_run(
     body: StartEvalRunRequest,
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
 ) -> EvalJobStatusResponse:
     return OperationsService.start_eval_run(body)
 
@@ -84,9 +79,7 @@ async def start_eval_run(
     response_model=EvalJobListResponse,
     responses=ERROR_RESPONSES,
 )
-async def list_eval_runs(
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
-) -> EvalJobListResponse:
+async def list_eval_runs() -> EvalJobListResponse:
     return OperationsService.list_eval_runs()
 
 
@@ -98,7 +91,6 @@ async def list_eval_runs(
 )
 async def get_eval_run(
     job_id: str,
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
 ) -> EvalJobStatusResponse:
     return OperationsService.get_eval_run(job_id)
 
