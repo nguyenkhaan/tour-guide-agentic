@@ -80,6 +80,7 @@ export const ruleIcons: Record<string, LucideIcon> = {
   weather_hazard_rain: CloudRain,
   weather_hazard_thunderstorm: CloudLightning,
   restricted_area_active: ShieldAlert,
+  active_restriction: ShieldAlert,
   restricted_area_unknown: ShieldAlert,
   invalid_time_window: CalendarClock,
   slot_overlap: CalendarX,

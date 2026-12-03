@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -44,6 +45,7 @@ import type {
   ViolationContract
 } from "../models/itineraryContracts";
 import {
+  getItinerarySlotLabels,
   mergeDestinationPoiSummary,
   toDestinationId,
   tripResponseToItineraryResponse
@@ -105,7 +107,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [focusedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const timelineScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const selectedTimelineSlot = useRef<ComponentRef<typeof View>>(null);
-  const pendingReviewJump = useRef<{ itinerary: ItineraryResponse; day: number; slotId: string } | null>(null);
+  const pendingSlotJump = useRef<{
+    itinerary: ItineraryResponse; day: number; slotId: string; waitForSaveDismiss: boolean;
+  } | null>(null);
   const [selectedDetailContext, setSelectedDetailContext] = useState<{
     poi: PoiDisplayInfo;
     slotId: string | null;
@@ -164,6 +168,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
   const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  const slotLabels = useMemo(() => getItinerarySlotLabels(days), [days]);
   useEffect(() => {
     if (!selectedScenario && tripId && itinerary && itinerary.trip_id === tripId) {
       const { version } = itinerary;
@@ -192,7 +197,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const needsAcknowledgement = hasKnownHighFindings ||
     (requiredReview !== null && requiredReview.tripId === tripId && requiredReview.version === itineraryVersion);
   const canAcknowledge = needsAcknowledgement && highDetails.length > 0 &&
-    !confirmConflict && highDetails.every(({ copy, slot }) => copy && slot);
+    !confirmConflict && highDetails.every(({ copy, slotLabel }) => copy && slotLabel);
   const acknowledged = canAcknowledge && tripReviews === acknowledgedReview;
 
   useEffect(() => {
@@ -223,28 +228,35 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     ? focusedSlotId
     : null;
 
-  const scrollToReviewSlot = useCallback(() => {
-    const target = pendingReviewJump.current;
-    if (!target || target.itinerary !== itinerary || target.day !== resolvedDayNumber ||
+  const scrollToSelectedSlot = useCallback(() => {
+    const target = pendingSlotJump.current;
+    if (!target || target.waitForSaveDismiss || target.itinerary !== itinerary || target.day !== resolvedDayNumber ||
       target.slotId !== selectedSlotId) return;
     const scroll = timelineScroll.current;
     const content = scroll?.getInnerViewRef();
     if (!scroll || !content) return;
     selectedTimelineSlot.current?.measureLayout(content, (_x, y) => {
-      if (pendingReviewJump.current !== target || timelineScroll.current !== scroll) return;
-      pendingReviewJump.current = null;
+      if (pendingSlotJump.current !== target || timelineScroll.current !== scroll) return;
+      pendingSlotJump.current = null;
       scroll.scrollTo({ y: Math.max(0, y - tokens.spacing.sm), animated: true });
     }, () => {
       // If the new day's row has not laid out, its onLayout retries the jump.
     });
   }, [itinerary, resolvedDayNumber, selectedSlotId]);
 
+  const handleSaveDismiss = () => {
+    const target = pendingSlotJump.current;
+    if (!target?.waitForSaveDismiss) return;
+    target.waitForSaveDismiss = false;
+    scrollToSelectedSlot();
+  };
+
   useLayoutEffect(() => {
-    if (pendingReviewJump.current && pendingReviewJump.current.itinerary !== itinerary) {
-      pendingReviewJump.current = null;
+    if (pendingSlotJump.current && pendingSlotJump.current.itinerary !== itinerary) {
+      pendingSlotJump.current = null;
     }
-    scrollToReviewSlot();
-  }, [scrollToReviewSlot, itinerary]);
+    scrollToSelectedSlot();
+  }, [scrollToSelectedSlot, itinerary]);
 
   useEffect(() => {
     if (days.length === 0) {
@@ -260,7 +272,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [days, activeDayNumber]);
 
   useEffect(() => {
-    pendingReviewJump.current = null;
+    pendingSlotJump.current = null;
     setSelectedSlotId(null);
   }, [tripId, selectedScenario, destinationId]);
 
@@ -644,7 +656,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const handleConfirmItinerary = useCallback(async () => {
     if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary ||
-      confirming || isRefreshing || confirmConflict || needsItineraryReload || (needsAcknowledgement && !acknowledged)) return;
+      itinerary.validation_status === "invalid" || confirming || isRefreshing || confirmConflict ||
+      needsItineraryReload || (needsAcknowledgement && !acknowledged)) return;
     setConfirming(true);
     setConfirmError(null);
     try {
@@ -686,24 +699,27 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
 
   const handleSelectSlot = useCallback((slotId: string) => {
-    pendingReviewJump.current = null;
+    pendingSlotJump.current = null;
     setSelectedSlotId(slotId);
   }, []);
 
   const handleSelectDay = (day: number) => {
     if (day === resolvedDayNumber) return;
-    pendingReviewJump.current = null;
+    pendingSlotJump.current = null;
     setSelectedSlotId(null);
     setActiveDayNumber(day);
   };
 
-  const handleSelectReviewSlot = (slotId: string) => {
+  const jumpToSlot = (slotId: string) => {
     const targetDay = days.find((day) => day.slots.some((slot) => slot.slot_id === slotId));
     if (!targetDay || !itinerary) return;
+    // Web restores focus to the modal's trigger on dismissal, which can scroll the timeline again.
+    // React Native exposes onDismiss on iOS; Android can scroll while the modal closes.
+    const waitForSaveDismiss = saveOpen && (Platform.OS === "web" || Platform.OS === "ios");
+    pendingSlotJump.current = { itinerary, day: targetDay.day_number, slotId, waitForSaveDismiss };
     setSaveOpen(false);
-    pendingReviewJump.current = { itinerary, day: targetDay.day_number, slotId };
     if (targetDay.day_number === resolvedDayNumber && selectedSlotId === slotId) {
-      scrollToReviewSlot();
+      scrollToSelectedSlot();
       return;
     }
     setActiveDayNumber(targetDay.day_number);
@@ -982,6 +998,20 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     message: v.message,
     suggestion: v.suggestion ?? null
   }));
+  const blockedByRestriction = itinerary.validation_status === "invalid" &&
+    violations.some((v) => v.rule === "restricted_area_active" && v.severity === "error");
+  const waitingForRestrictionFix = blockedByRestriction && (!tripReviews || tripReviews.review_round === 0);
+  const restrictionReviewSlots = new Set(highDetails
+    .filter((detail) => detail.reviewer === "safety_reviewer" && detail.rule === "active_restriction")
+    .map((detail) => detail.slotRef));
+  const validationBanner = <ViolationBanner
+    onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
+    plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels}
+    validationStatus={itinerary.validation_status} violations={violations}
+  />;
+  const restrictionReviewStatus = <StatusRow
+    label="Cần đổi điểm dừng trước khi hội đồng kiểm tra lịch trình." variant="danger"
+  />;
 
   const isWeatherAvailable = Boolean(
     activeDayPlan && itinerary.weather_status?.[activeDayPlan.date] === "available"
@@ -1138,11 +1168,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               <View style={styles.draftIcon}><ShieldCheck color={tokens.color.lime} size={21} strokeWidth={1.9} /></View>
               <View style={styles.draftCopy}>
                 <Text style={styles.draftTitle}>Bản nháp · chưa lưu</Text>
-                <Text style={styles.draftText}>Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.</Text>
+                <Text style={styles.draftText}>{blockedByRestriction
+                  ? "Đổi các điểm dừng trong vùng hạn chế trước khi lưu."
+                  : "Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình."}</Text>
               </View>
               <ChevronRight color={tokens.color.lime} size={22} strokeWidth={1.9} />
             </Pressable>
           ) : null}
+          {blockedByRestriction ? <View style={styles.gapTop}>{validationBanner}</View> : null}
+          {waitingForRestrictionFix ? <View style={styles.gapTop}>{restrictionReviewStatus}</View> : null}
 
           {tripStatusState === "loading" || loadingReviews ? <View style={styles.gapTop}><StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /></View> : null}
           {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews) ? (
@@ -1150,7 +1184,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ) : null}
           {tripSummary?.is_stale ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
           {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
-          {!isDraft && tripReviews ? <View style={styles.gapTop}><ReviewSummary details={reviewDetails} onSelectSlot={handleSelectReviewSlot} reviews={tripReviews} /></View> : null}
+          {!isDraft && tripReviews && !waitingForRestrictionFix ? <View style={styles.gapTop}><ReviewSummary details={reviewDetails} onSelectSlot={jumpToSlot} reviews={tripReviews} /></View> : null}
           {showWeatherBanner ? <View style={styles.gapTop}><WeatherAndToolBanner dayWeather={resolvedDayWeather} destinationName={destinationNameVi} routingNotice={routingNotice} weather={weatherDayInfo} /></View> : null}
 
           {/* `.tl` timeline: time header, stop card, transit line */}
@@ -1210,11 +1244,12 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                   </View>
                   <View
                     collapsable={!isSlotSelected}
-                    onLayout={isSlotSelected ? scrollToReviewSlot : undefined}
+                    onLayout={isSlotSelected ? scrollToSelectedSlot : undefined}
                     ref={isSlotSelected ? selectedTimelineSlot : undefined}
                     testID={isSlotSelected ? "selected-timeline-slot-row" : undefined}
                   >
                     <TimelineSlotCard
+                      hasRestrictionFinding={restrictionReviewSlots.has(slot.slot_id)}
                       isCompleted={isCompleted}
                       isSelected={isSlotSelected}
                       onEdit={canEdit ? handleEditSlot : undefined}
@@ -1230,7 +1265,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             })}
           </View>
 
-          {!isDraft ? <ViolationBanner defaultExpanded={false} onSelectSlot={handleSelectSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} /> : null}
+          {!isDraft && !blockedByRestriction ? validationBanner : null}
 
           {canEdit ? (
             <>
@@ -1274,7 +1309,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       ) : null}
 
       {/* 13-luu-lich-trinh-3-nguoi-kiem-tra */}
-      <Modal animationType="slide" onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
+      <Modal animationType="slide" onDismiss={handleSaveDismiss} onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
         <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="save-itinerary-screen">
           <ScrollView contentContainerStyle={styles.scrollContent}>
             <View style={styles.topNav}>
@@ -1287,11 +1322,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               </View>
             </View>
             <Text style={styles.saveHeadline}>Kết quả kiểm tra lịch trình</Text>
-            <Text style={styles.saveLead}>Hãy đọc các lưu ý và xác nhận trước khi lưu.</Text>
-            <SaveStats reviews={tripReviews} dayCount={days.length} />
+            <Text style={styles.saveLead}>{blockedByRestriction
+              ? "Lịch trình chỉ lưu được sau khi đổi các điểm dừng trong vùng hạn chế."
+              : "Hãy đọc các lưu ý và xác nhận trước khi lưu."}</Text>
+            {waitingForRestrictionFix ? restrictionReviewStatus : <SaveStats reviews={tripReviews} dayCount={days.length} />}
             <View style={styles.findings}>
-              {tripReviews ? <ReviewSummary details={reviewDetails.filter((detail) => detail.severity !== "high")} onSelectSlot={handleSelectReviewSlot} reviews={tripReviews} /> : null}
-              <ViolationBanner defaultExpanded onSelectSlot={(slotId) => { setSaveOpen(false); handleSelectSlot(slotId); }} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} />
+              {tripReviews && !waitingForRestrictionFix ? <ReviewSummary details={reviewDetails.filter((detail) => detail.severity !== "high")} onSelectSlot={jumpToSlot} reviews={tripReviews} /> : null}
+              <ViolationBanner defaultExpanded onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
+                plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels} validationStatus={itinerary.validation_status} violations={violations} />
             </View>
             {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
             {needsItineraryReload ? (
@@ -1299,7 +1337,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             ) : null}
             {needsAcknowledgement && !confirmConflict && !needsItineraryReload ? (
               <View style={styles.findings}>
-                {highDetails.length ? <HighReviewDetails details={highDetails} onSelectSlot={handleSelectReviewSlot} /> : null}
+                {highDetails.length ? <HighReviewDetails details={highDetails} onSelectSlot={jumpToSlot} /> : null}
                 {canAcknowledge ? (
                   <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
                     disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}

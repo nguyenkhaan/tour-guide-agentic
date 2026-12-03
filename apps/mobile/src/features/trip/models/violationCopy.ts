@@ -43,7 +43,7 @@ const ruleCopy: Record<string, Omit<RuleCopy, "Icon">> = {
   active_restriction: { title: "Khu vực đang hạn chế", hint: "Chọn một điểm dừng khác hoặc kiểm tra quy định trước khi ghé" },
   child_mobility_and_rain_safety: { title: "Hoạt động ngoài trời có thể không phù hợp với trẻ nhỏ khi trời mưa", hint: "Cân nhắc hoạt động trong nhà" },
   child_steep_terrain_safety: { title: "Địa hình dốc có thể không phù hợp với trẻ nhỏ", hint: "Chọn hoạt động phù hợp hơn với khả năng di chuyển" },
-  restricted_area_active: { title: "Khu vực đang hạn chế", hint: "Không nên ghé lúc này" },
+  restricted_area_active: { title: "Khu vực đang hạn chế", hint: "Chọn một điểm dừng ngoài khu vực hạn chế" },
   restricted_area_unknown: { title: "Chưa rõ tình trạng khu vực", hint: "Nên kiểm tra trước khi đi" },
   invalid_time_window: { title: "Khung giờ chưa hợp lệ", hint: "Chỉnh lại giờ bắt đầu và kết thúc" },
   invalid_slot_time: { title: "Khung giờ chưa hợp lệ", hint: "Chỉnh lại giờ bắt đầu và kết thúc" },

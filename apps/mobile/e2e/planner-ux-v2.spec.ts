@@ -728,7 +728,53 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
       const selected = itinerary.getByTestId("selected-timeline-slot-row");
       await expect(selected.getByTestId(`slot-card-detail-press-${slotId}`)).toBeAttached();
       await expect(selected.getByTestId("timeline-slot-card")).toBeInViewport({ ratio: 0.5 });
+      await expect(selected.getByText("Khu vực đang hạn chế")).toBeVisible();
     }
+  });
+
+  test("links blocking restriction warnings to the exact stop before review", async ({ page }) => {
+    const state = createInitialState();
+    const trip = state.trips[0];
+    const restriction = {
+      rule: "restricted_area_active", severity: "error", message: "Synthetic restriction"
+    };
+    Object.assign(trip, {
+      status: "draft", itinerary_confirmation: "draft",
+      validation: {
+        ...createItineraryPayload("trip-confirmed-1", 3).validation, is_valid: false, status: "invalid",
+        violations: [
+          { ...restriction, slot_ref: "slot-day1-2" },
+          { ...restriction, slot_ref: "slot-day2-1" }
+        ]
+      }
+    });
+    await installMockApi(page, state);
+    const unreviewed: TripReviews = {
+      trip_id: "trip-confirmed-1", destination_id: "da-lat", version: 3, review_round: 0,
+      completion_status: "incomplete", has_high_findings: false,
+      missing_reviewers: ["local_expert", "budget_checker", "safety_reviewer"], reports: []
+    };
+    await page.route("**/api/trips/trip-confirmed-1/reviews", (route) => route.fulfill({ status: 200, json: unreviewed }));
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").click();
+    await page.getByTestId("plan-card-trip-confirmed-1").click();
+
+    const itinerary = page.getByTestId("itinerary-result-screen").last();
+    const banner = itinerary.getByTestId("violation-banner");
+    await expect(banner.getByRole("button", { name: /Khu vực đang hạn chế/ })).toHaveCount(2);
+    await expect(itinerary.getByText("Cần đổi điểm dừng trước khi hội đồng kiểm tra lịch trình.")).toBeVisible();
+    await banner.getByRole("button", { name: /Khu vực đang hạn chế.*Ngày 1.*14:00/ }).click();
+    const selected = itinerary.getByTestId("selected-timeline-slot-row");
+    await expect(selected.getByTestId("slot-card-detail-press-slot-day1-2")).toBeInViewport({ ratio: 0.5 });
+
+    await itinerary.getByTestId("open-save-itinerary").click();
+    const save = page.getByTestId("save-itinerary-screen");
+    await expect(save.getByTestId("trip-review-summary")).toHaveCount(0);
+    await expect(save.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    await save.getByRole("button", { name: /Khu vực đang hạn chế.*Ngày 2/ }).click();
+    await expect(save).toBeHidden();
+    await expect(selected.getByTestId("slot-card-detail-press-slot-day2-1")).toBeInViewport({ ratio: 0.5 });
+    await expect(selected.getByText("Khu vực đang hạn chế")).toBeVisible();
   });
 
   test("keeps Hỏi AI clear of timeline cards and transit pills while scrolling", async ({

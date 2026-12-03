@@ -452,7 +452,7 @@ function renderUnseededItineraryScreen(initialDraft: Partial<TripDraft>, customA
   };
 }
 
-function renderDraftForSave(customApi: TripApi, hasHighFindings = false) {
+function renderDraftForSave(customApi: TripApi, hasHighFindings = false, fixture = validFixture) {
   const dispatch = jest.fn();
   const navigation = {
     navigate: jest.fn(),
@@ -463,7 +463,7 @@ function renderDraftForSave(customApi: TripApi, hasHighFindings = false) {
     getParent: jest.fn(() => ({ dispatch }))
   };
   const draftItinerary = {
-    ...validFixture, trip_id: "trip-1", status: "draft" as const, has_high_findings: hasHighFindings
+    ...fixture, trip_id: "trip-1", status: "draft" as const, has_high_findings: hasHighFindings
   };
 
   render(
@@ -505,6 +505,48 @@ const highReview: TripReviews = {
 };
 
 describe("Itinerary save navigation", () => {
+  it("shows each blocked stop when validators preempt review and disables confirmation", async () => {
+    const restriction = {
+      rule: "restricted_area_active", severity: "error" as const,
+      message: "Synthetic restriction with internal identifiers", suggestion: "Synthetic proposal"
+    };
+    const fixture = {
+      ...validFixture,
+      validation_status: "invalid" as const,
+      validation: {
+        ...validFixture.validation, status: "invalid" as const, is_valid: false,
+        violations: [
+          { ...restriction, slot_ref: "slot-day1-1" },
+          { ...restriction, slot_ref: "slot-day2-1" },
+          { ...restriction, slot_ref: "removed-slot" }
+        ]
+      }
+    };
+    const confirmItinerary = jest.fn();
+    const getTripReviews = jest.fn().mockResolvedValue({
+      ...highReview, review_round: 0, reports: [], has_high_findings: false,
+      missing_reviewers: ["local_expert", "budget_checker", "safety_reviewer"]
+    });
+    renderDraftForSave(createMockTripApi({ confirmItinerary, getTripReviews }), false, fixture);
+
+    const save = within(await screen.findByTestId("save-itinerary-screen"));
+    expect(save.getByText("Cần đổi điểm dừng trước khi hội đồng kiểm tra lịch trình.")).toBeTruthy();
+    expect(save.queryByTestId("trip-review-summary")).toBeNull();
+    expect(save.getAllByRole("button", { name: /Khu vực đang hạn chế/ })).toHaveLength(2);
+    expect(save.getByText("Hoạt động liên quan không còn trong lịch trình này.")).toBeTruthy();
+    expect(save.queryByText(/Synthetic/)).toBeNull();
+    const confirm = save.getByTestId("confirm-itinerary-button");
+    expect(confirm).toBeDisabled();
+    fireEvent.press(confirm);
+    expect(confirmItinerary).not.toHaveBeenCalled();
+
+    fireEvent.press(save.getByRole("button", { name: /Khu vực đang hạn chế.*Ngày 2/ }));
+    expect(screen.queryByTestId("save-itinerary-screen")).toBeNull();
+    const selected = within(screen.getByTestId("selected-timeline-slot-row"));
+    expect(selected.getByTestId("slot-card-detail-press-slot-day2-1")).toBeTruthy();
+    expect(selected.getByText("Khu vực đang hạn chế")).toBeTruthy();
+  });
+
   it("blocks acknowledgement after 409 until a retry shows the current high findings", async () => {
     const unavailable = new ApiClientError("unavailable", "Synthetic outage", 503);
     const getTripReviews = jest.fn().mockRejectedValueOnce(unavailable).mockRejectedValueOnce(unavailable)

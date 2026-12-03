@@ -8,7 +8,7 @@ import type {
 import { formatVnd, getCategoryLabelVi, isPoiImageVerified } from "../models/itineraryContracts";
 import { Badge } from "../../../components/Badge";
 import { remoteImageSource } from "../../../components/remoteImageSource";
-import { groupByRule } from "../models/violationCopy";
+import { describeRule, groupByRule } from "../models/violationCopy";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -20,6 +20,7 @@ interface TimelineSlotCardProps {
   isSelected?: boolean;
   onEdit?: (slotId: string) => void;
   isCompleted?: boolean;
+  hasRestrictionFinding?: boolean;
 }
 
 function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
@@ -59,7 +60,8 @@ export function TimelineSlotCard({
   onOpenDetail,
   isSelected = false,
   onEdit,
-  isCompleted = false
+  isCompleted = false,
+  hasRestrictionFinding = false
 }: TimelineSlotCardProps) {
   const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const [imageFailed, setImageFailed] = useState(false);
@@ -70,7 +72,8 @@ export function TimelineSlotCard({
   const roleLabel = slot.slot_role ? LODGING_ROLE_LABELS[slot.slot_role] : undefined;
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasErrors = slotViolations.some((v) => v.severity === "error");
-  const accent = hasErrors ? tokens.color.red : isHoursVerified && isPriceVerified ? tokens.color.green : tokens.color.clay;
+  const accent = hasErrors || hasRestrictionFinding ? tokens.color.red : isHoursVerified && isPriceVerified ? tokens.color.green : tokens.color.clay;
+  const showRestrictionFinding = hasRestrictionFinding && !slotViolations.some((v) => v.rule === "restricted_area_active");
   const imageUrl = isPoiImageVerified(poi) && !imageFailed ? poi.imageUrl : null;
   const openDetail = () => onOpenDetail(resolvedPoi);
 
@@ -96,6 +99,7 @@ export function TimelineSlotCard({
           {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label="Giá chưa xác minh" tone="red" />}
           {!isHoursVerified ? <Badge label="Giờ mở cửa: chưa rõ" tone="neutral" /> : null}
           {groupByRule(slotViolations).map((group) => <Badge key={`v-${group.rule}`} label={group.copy.title} tone={group.tone === "danger" ? "red" : "clay"} />)}
+          {showRestrictionFinding ? <Badge label={describeRule("active_restriction").title} tone="red" /> : null}
         </View>
       </View>
       <View style={styles.photo}>

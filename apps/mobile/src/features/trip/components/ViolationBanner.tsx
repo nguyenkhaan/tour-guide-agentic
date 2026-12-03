@@ -11,6 +11,7 @@ export interface ViolationBannerProps {
   violations: ViolationContract[];
   validationStatus?: ValidationStatus;
   onSelectSlot?: (slotId: string) => void;
+  slotLabels?: ReadonlyMap<string, string>;
   defaultExpanded?: boolean;
   maxRoundsExhausted?: boolean;
   plannerRoundsExhausted?: boolean;
@@ -24,10 +25,11 @@ export function violationTitle(rule: string): string {
 
 /**
  * One compact summary row; expanding shows one line per rule (icon + Vietnamese title +
- * hint + affected count). Backend `message`/`suggestion` strings are never rendered.
+ * hint + affected count). Active restrictions link to each affected stop.
+ * Backend `message`/`suggestion` strings are never rendered.
  * Blocking (error) rules are always visible even while collapsed.
  */
-export function ViolationBanner({ violations, validationStatus, onSelectSlot, defaultExpanded = false, maxRoundsExhausted, plannerRoundsExhausted, plannerRoundsUsed }: ViolationBannerProps) {
+export function ViolationBanner({ violations, validationStatus, onSelectSlot, slotLabels, defaultExpanded = false, maxRoundsExhausted, plannerRoundsExhausted, plannerRoundsUsed }: ViolationBannerProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const isExhausted = Boolean(maxRoundsExhausted ?? plannerRoundsExhausted);
   if (!violations.length && !isExhausted) return null;
@@ -48,27 +50,37 @@ export function ViolationBanner({ violations, validationStatus, onSelectSlot, de
         <ChevronDown color={tokens.color.textSecondary} size={18} style={expanded ? styles.rotated : undefined} />
       </Pressable> : null}
       {visible.length ? <View style={styles.list} testID={expanded ? "violation-banner-list" : "violation-banner-blocking"}>
-        {visible.map((group) => <RuleRow group={group} key={group.rule} onSelectSlot={onSelectSlot} />)}
+        {visible.map((group) => group.rule === "restricted_area_active" && slotLabels && group.slotRefs.length
+          ? group.slotRefs.map((slotRef) => {
+            const slotLabel = slotLabels.get(slotRef);
+            return <RuleRow group={group} key={`${group.rule}-${slotRef}`} onSelectSlot={onSelectSlot}
+              slotLabel={slotLabel ?? "Hoạt động liên quan không còn trong lịch trình này."}
+              target={slotLabel ? slotRef : undefined} />;
+          })
+          : <RuleRow group={group} key={group.rule} onSelectSlot={onSelectSlot} target={group.slotRefs[0]} />)}
       </View> : null}
     </View>
   );
 }
 
-function RuleRow({ group, onSelectSlot }: { group: RuleGroup; onSelectSlot?: (slotId: string) => void }) {
+function RuleRow({ group, onSelectSlot, slotLabel, target }: {
+  group: RuleGroup; onSelectSlot?: (slotId: string) => void; slotLabel?: string; target?: string;
+}) {
   const { Icon, title, hint } = group.copy;
   const color = toneColor(group.tone === "danger" ? "danger" : group.tone === "warning" ? "warning" : "info");
-  const count = affectedCountLabel(group);
-  const target = group.slotRefs[0];
+  const count = slotLabel ? null : affectedCountLabel(group);
   const content = <>
     <Icon color={color} size={17} />
     <View style={styles.rowCopy}>
       <Text style={[styles.rowTitle, { color }]}>{title}{count ? <Text style={styles.count}> · {count}</Text> : null}</Text>
+      {slotLabel ? <Text style={styles.hint}>{slotLabel}</Text> : null}
       <Text style={styles.hint}>{hint}</Text>
     </View>
     {onSelectSlot && target ? <ChevronRight color={tokens.color.muted} size={16} /> : null}
   </>;
   if (onSelectSlot && target) {
-    return <Pressable accessibilityHint="Mở hoạt động liên quan" accessibilityRole="button" onPress={() => onSelectSlot(target)} style={styles.row}>{content}</Pressable>;
+    return <Pressable accessibilityHint="Mở hoạt động liên quan" accessibilityLabel={slotLabel ? `${title}. ${slotLabel}` : undefined}
+      accessibilityRole="button" onPress={() => onSelectSlot(target)} style={styles.row}>{content}</Pressable>;
   }
   return <View style={styles.row}>{content}</View>;
 }

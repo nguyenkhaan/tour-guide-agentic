@@ -6,7 +6,7 @@ import { IconBadge, toneColor } from "../../../components/IconBadge";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
-import type { DayPlanDTO } from "../models/itineraryContracts";
+import { getItinerarySlotLabels, type DayPlanDTO } from "../models/itineraryContracts";
 import { describeRule, lookupRuleCopy, severityTone } from "../models/violationCopy";
 import { styles } from "./ReviewSummary.styles";
 
@@ -22,14 +22,13 @@ const severityLabels = { high: "Mức cao", medium: "Mức trung bình", low: "M
 
 export function findReviewDetails(reviews: TripReviews | null, days: readonly DayPlanDTO[]) {
   if (!reviews) return [];
-  const slots = new Map(days.flatMap((day) => day.slots.map((slot, index) => [
-    slot.slot_id, { day: day.day_number, name: slot.poi_name || `Điểm dừng ${index + 1}`, time: slot.start_time.slice(0, 5) }
-  ] as const)));
+  const slots = getItinerarySlotLabels(days);
   return reviews.reports.flatMap((report) => report.findings.map((finding) => ({
     reviewer: report.reviewer,
     severity: finding.severity,
+    rule: finding.rule,
     copy: lookupRuleCopy(finding.rule),
-    slot: slots.get(finding.slot_ref),
+    slotLabel: slots.get(finding.slot_ref),
     slotRef: finding.slot_ref
   })));
 }
@@ -40,11 +39,11 @@ type SelectSlot = (slotId: string) => void;
 function FindingRow({ detail, showReviewer, onSelectSlot }: {
   detail: ReviewDetail; showReviewer?: boolean; onSelectSlot?: SelectSlot;
 }) {
-  const { reviewer, severity, copy, slot, slotRef } = detail;
+  const { reviewer, severity, copy, slotLabel, slotRef } = detail;
   const reviewerName = reviewers.find((item) => item.id === reviewer)?.label;
   const fallback = describeRule("");
   const label = copy?.title ?? (severity === "high" ? "Chưa có mô tả cho cảnh báo này" : fallback.title);
-  const location = slot ? `Ngày ${slot.day} · ${slot.time} · ${slot.name}` : "Hoạt động liên quan không còn trong lịch trình này.";
+  const location = slotLabel ?? "Hoạt động liên quan không còn trong lịch trình này.";
   const severityLabel = severityLabels[severity];
   const color = toneColor(severityTone(severity));
   const Icon = copy?.Icon ?? fallback.Icon;
@@ -58,7 +57,7 @@ function FindingRow({ detail, showReviewer, onSelectSlot }: {
     </View>
   </>;
 
-  return slot && onSelectSlot ? (
+  return slotLabel && onSelectSlot ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${reviewerName}. ${severityLabel}. ${location}`}
