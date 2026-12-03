@@ -156,86 +156,39 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tuple(plan_dates(plan.profile) for plan in resolved), (_FIRST, _FIRST))
         self.assertTrue(all(plan.spec is not None for plan in resolved))
 
-    async def test_numbered_clauses_apply_calendar_override_only_within_each_clause(self) -> None:
+    async def test_numbered_multi_plan_requests_preserve_model_dates(self) -> None:
         for marker in (".", ")"):
-            for second_clause, second_dates in (
-                (_SECOND_CLAUSE, _SECOND),
-                ("đi Nha Trang", _NO_DATES),
-            ):
-                with self.subTest(marker=marker, second_clause=second_clause):
+            for separator in (" ", ". ", "\n"):
+                with self.subTest(marker=marker, separator=separator):
                     intake = await extract_plans(
-                        self.runtime(self.first, self.second),
+                        self.runtime(self.first_dated, self.second_dated),
                         self.registry,
-                        f"Tạo 2 kế hoạch: 1{marker} {_FIRST_CLAUSE}\n2{marker} {second_clause}",
+                        f"Tạo 2 kế hoạch: 1{marker} {_FIRST_CLAUSE}"
+                        f"{separator}2{marker} {_SECOND_CLAUSE}",
                         None,
                     )
-                    self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, second_dates))
+                    self.assertEqual(intake.plans, (self.first_dated, self.second_dated))
 
-    async def test_numbered_clauses_ignore_embedded_label_references(self) -> None:
-        for label in (
-            "plan",
-            "trip",
-            "day",
-            "kế hoạch",
-            "chuyến",
-            "chuyến đi",
-            "ngày",
-            "người",
-            "số",
-            "thứ",
-        ):
-            with self.subTest(label=label):
-                intake = await extract_plans(
-                    self.runtime(self.first, self.second),
-                    self.registry,
-                    f"1. {label}\t1. {_FIRST_CLAUSE}\n2. {_SECOND_CLAUSE}",
-                    None,
-                )
-                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+    async def test_numbered_excluded_dates_do_not_override_model_trip_dates(self) -> None:
+        intake = await extract_plans(
+            self.runtime(self.first_dated, self.second_dated),
+            self.registry,
+            "Create two trip plans: Da Lat from 20/12/2026 to 22/12/2026 "
+            "and Nha Trang from 04/01/2027 to 05/01/2027. "
+            "Dates to avoid: 1. 13/02/2027 to 14/02/2027; 2. 20/02/2027 to 21/02/2027.",
+            None,
+        )
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+        self.assertEqual(tuple(plan.stated_duration_days for plan in intake.plans), (3, 2))
 
-    async def test_numbered_clauses_accept_structural_item_boundaries(self) -> None:
-        for text in (
-            f"Tạo 2 kế hoạch: 1. {_FIRST_CLAUSE}. 2. {_SECOND_CLAUSE}",
-            f"1. {_FIRST_CLAUSE}\n2. {_SECOND_CLAUSE}",
-            f"1) {_FIRST_CLAUSE}; 2) {_SECOND_CLAUSE}",
-        ):
-            with self.subTest(text=text):
-                intake = await extract_plans(
-                    self.runtime(self.first, self.second), self.registry, text, None
-                )
-                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
-
-    async def test_fresh_numbered_clauses_after_sentence_preface_recover_dates(self) -> None:
-        for preface, marker in (("Create two plans.", "."), ("Create two plans!", ")")):
-            with self.subTest(preface=preface, marker=marker):
-                intake = await extract_plans(
-                    self.runtime(self.first, self.second),
-                    self.registry,
-                    f"{preface} 1{marker} Visit Da Lat from 20/12/2026 to 22/12/2026. "
-                    f"2{marker} Visit Nha Trang from 04/01/2027 to 05/01/2027.",
-                    None,
-                )
-                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
-
-    async def test_numbered_overrides_require_matching_marker_and_patch_order(self) -> None:
-        first = PlanChatInput(plan_index=1)
-        second = PlanChatInput(plan_index=2)
-        for markers, edits in (
-            (("1.", "1."), (first, second)),
-            (("1.", "3."), (first, second)),
-            (("2.", "1."), (first, second)),
-            (("1.", "2)"), (first, second)),
-            (("1.", "2."), (second, first)),
-        ):
-            with self.subTest(markers=markers, edits=edits):
-                intake = await extract_plans(
-                    self.runtime(*edits),
-                    self.registry,
-                    f"{markers[0]} From 01/02/2027 to 02/02/2027\n"
-                    f"{markers[1]} From 04/02/2027 to 06/02/2027",
-                    None,
-                )
-                self.assertEqual(intake.plans, edits)
+    async def test_numbered_request_does_not_fill_dates_omitted_by_model(self) -> None:
+        intake = await extract_plans(
+            self.runtime(self.first_dated, self.second),
+            self.registry,
+            f"Tạo 2 kế hoạch. 1. {_FIRST_CLAUSE}. 2. {_SECOND_CLAUSE}",
+            None,
+        )
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
 
     async def test_single_plan_calendar_override_discards_conflicting_model_duration(self) -> None:
         intake = await extract_plans(
