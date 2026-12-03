@@ -50,8 +50,9 @@ _SHARED_DATE_REFERENCE = re.compile(
     re.IGNORECASE,
 )
 _SHARED_RANGE = re.compile(
-    rf"(?:(?P<group>\b(?:both plans|all plans|"
-    rf"(?:cả|ca)\s+(?:[23]|hai|ba)\s+(?:kế hoạch|ke hoach|chuyến|chuyen)(?:\s+(?:đều|deu))?)\b)"
+    rf"(?:(?P<group>\b(?:both plans|all plans)\b)"
+    rf"|\b(?:cả|ca)\s+(?:[23]|hai|ba)\s+(?:(?:kế hoạch|ke hoach|chuyến|chuyen|"
+    rf"lịch trình|lich trinh|plan)(?:\s+(?:đều|deu))?|(?:đều|deu))\b"
     rf"|{_SHARED_DATE_REFERENCE.pattern}|\b(?:cùng|cung)\b)"
     rf"[\s:=]*(?:(?:are|run|đi|use|on|for)\s+)?(?:(?:from|từ|tu)\s+)?"
     rf"(?P<range>{_DATE_RANGE})",
@@ -333,7 +334,7 @@ def _plan_date_sources(
             and (
                 not normalized_subject
                 or re.fullmatch(
-                    r"(?:(?:tao|lap) )?(?:[23]|hai|ba) (?:ke hoach|chuyen(?: di)?)|"
+                    r"(?:(?:tao|lap) )?(?:[23]|hai|ba) (?:ke hoach|chuyen(?: di)?|lich trinh|plan)|"
                     r"(?:(?:create|make) )?(?:[23]|two|three|both|all) plans",
                     normalized_subject,
                 )

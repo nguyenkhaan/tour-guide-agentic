@@ -452,6 +452,38 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _FIRST))
 
+    async def test_vietnamese_group_cue_variants_preserve_local_scope(self) -> None:
+        for heading, cue, expected in (
+            ("Tạo hai kế hoạch", "cả 2 đều", (_FIRST, _SECOND)),
+            ("Tạo hai chuyến", "cả hai chuyến đều", (_FIRST, _SECOND)),
+            ("Tao hai lich trinh", "ca hai deu", (_FIRST, _SECOND)),
+            ("Tao 2 plan", "ca 2 plan deu", (_FIRST, _SECOND)),
+            ("Tạo ba lịch trình", "cả ba đều", (_FIRST, _SECOND, _FIRST)),
+            ("Tạo 3 kế hoạch", "cả 3 lịch trình đều", (_FIRST, _SECOND, _FIRST)),
+            ("Tao ba chuyen", "ca ba chuyen deu", (_FIRST, _SECOND, _FIRST)),
+            ("Tao 3 ke hoach", "ca 3 deu", (_FIRST, _SECOND, _FIRST)),
+        ):
+            with self.subTest(cue=cue):
+                plans = (*self.destinations, self.destinations[0])[: len(expected)]
+                items = "\n1. Đà Lạt\n2. Nha Trang từ 04/01/2027 đến 05/01/2027"
+                if len(plans) == 3:
+                    items += "\n3. Đà Lạt"
+                intake = await extract_plans(
+                    self.runtime(*plans),
+                    self.registry,
+                    f"{heading}, {cue} từ 20/12/2026 đến 22/12/2026:{items}",
+                    None,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), expected)
+
+        intake = await extract_plans(
+            self.runtime(*self.destinations),
+            self.registry,
+            "Nhóm hai người đi Đà Lạt, cả hai đều đi từ 20/12/2026 đến 22/12/2026; Nha Trang",
+            None,
+        )
+        self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
+
     async def test_single_plan_and_single_template_variations_keep_date_override(self) -> None:
         for count in (1, 2):
             with self.subTest(count=count):
