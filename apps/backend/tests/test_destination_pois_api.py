@@ -810,6 +810,18 @@ class DestinationPoisApiTests(unittest.TestCase):
                     self.assertIsInstance(item["polygon"], list)
                     self.assertGreaterEqual(len(item["polygon"]), 3)
 
+        nearby = self.client.get(
+            "/api/destinations/da-lat/restrictions",
+            params={"poi_id": "da-lat:poi:001", "radius_m": 50},
+        )
+        self.assertEqual(nearby.status_code, 200)
+        nearby_items = nearby.json()["items"]
+        self.assertEqual(
+            {item["area_id"] for item in nearby_items},
+            {"da-lat:hazard:deo-prenn", "da-lat:hazard:thac-datanla"},
+        )
+        self.assertTrue(all(item["distance_meters"] <= 50.0 for item in nearby_items))
+
         missing = self.client.get("/api/destinations/unknown-city/restrictions")
         self.assertEqual(missing.status_code, 404)
 

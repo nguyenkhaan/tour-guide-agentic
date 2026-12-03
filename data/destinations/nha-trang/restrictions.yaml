@@ -17,7 +17,7 @@ restrictions:
     center:
       lat: 12.1690
       lon: 109.3030
-    radius_meters: 350
+    radius_meters: 75
     source_url: "https://dantri.com.vn/thoi-su/nha-trang-tam-dung-hoat-dong-du-lich-lan-de-bao-ve-ran-san-ho-nghin-nam-20220622103406526.htm"
     source_publisher: "Báo Dân trí"
     source_evidence_type: "official_warning"
@@ -45,8 +45,8 @@ restrictions:
     geometry_source: "https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng"
     center:
       lat: 12.2719
-      lon: 109.2058
-    radius_meters: 250
+      lon: 109.2063
+    radius_meters: 30
     source_url: "https://baokhanhhoa.vn/doi-song/201812/nha-trang-khoanh-vung-bai-tam-an-toan-8099025/"
     source_publisher: "Báo Khánh Hòa"
     source_evidence_type: "official_warning"
@@ -141,8 +141,8 @@ restrictions:
     geometry_source: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang"
     center:
       lat: 12.2388
-      lon: 109.1967
-    radius_meters: 120
+      lon: 109.1972
+    radius_meters: 30
     source_url: "https://www.sggp.org.vn/khanh-hoa-bat-chap-mua-bao-mot-so-nguoi-van-tam-bien-post822137.html"
     source_publisher: "Báo Sài Gòn Giải Phóng"
     source_evidence_type: "official_warning"

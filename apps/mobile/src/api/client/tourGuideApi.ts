@@ -157,7 +157,10 @@ export type TourGuideApi = {
   getDestinationPois(destinationId: string): Promise<DestinationPoiCatalog>;
   getDestinationRoutePaths(destinationId: string, legs: DestinationRouteLegInput[]): Promise<DestinationRoutePathsResponse>;
   getDestinationWeather(destinationId: string, targetDate: string): Promise<DestinationWeatherResponse>;
-  getDestinationRestrictions?: (destinationId: string) => Promise<DestinationRestrictionCatalog>;
+  getDestinationRestrictions?: (
+    destinationId: string,
+    options?: { poiId?: string; radiusM?: number }
+  ) => Promise<DestinationRestrictionCatalog>;
   listGuideEntries?: (destinationId: string, query?: ListGuideQuery) => Promise<GuideListResponse>;
   getGuideEntry?: (destinationId: string, docId: string, language?: GuideLanguage) => Promise<GuideEntryDetail>;
   getTrip(tripId: string): Promise<TripResponse>;
@@ -350,9 +353,17 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationWeatherResponse;
     },
-    async getDestinationRestrictions(destinationId: string): Promise<DestinationRestrictionCatalog> {
+    async getDestinationRestrictions(
+      destinationId: string,
+      options?: { poiId?: string; radiusM?: number }
+    ): Promise<DestinationRestrictionCatalog> {
       const response = await client.GET("/api/destinations/{destination_id}/restrictions", {
-        params: { path: { destination_id: destinationId } }
+        params: {
+          path: { destination_id: destinationId },
+          query: options?.poiId
+            ? { poi_id: options.poiId, radius_m: options.radiusM ?? 50 }
+            : undefined
+        }
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as DestinationRestrictionCatalog;

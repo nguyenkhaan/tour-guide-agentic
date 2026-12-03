@@ -1265,6 +1265,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       </Modal>
 
       <PoiDetailSheet
+        onCheckNearbyRestrictions={
+          tripApi.getDestinationRestrictions
+            ? async (poi, radiusM) => {
+                const res = await tripApi.getDestinationRestrictions!(destinationId, {
+                  poiId: poi.poi_id,
+                  radiusM
+                });
+                return res.items ?? [];
+              }
+            : undefined
+        }
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={(poi) => { handleLocateOnMapFromSheet(poi); if (mapViewModel) setMapOpen(true); }}
         onNarrate={selectedScenario ? undefined : (poi) => {

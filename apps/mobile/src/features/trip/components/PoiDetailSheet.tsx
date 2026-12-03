@@ -9,6 +9,7 @@ import {
   Landmark,
   MapPin,
   Shield,
+  ShieldAlert,
   Sparkles,
   Ticket,
   Timer,
@@ -20,6 +21,7 @@ import {
   Route,
   Volume1
 } from "lucide-react-native";
+import type { DestinationRestrictionSummary } from "../../../api/client/tourGuideApi";
 import type { PoiDisplayInfo, PoiMetadata } from "../models/itineraryContracts";
 import {
   formatAccessStatusVi,
@@ -42,6 +44,7 @@ interface PoiDetailSheetProps {
   onOpenGuide?: (poi: PoiDisplayInfo) => void;
   onAsk?: (poi: PoiDisplayInfo) => void;
   onNarrate?: (poi: PoiDisplayInfo) => void;
+  onCheckNearbyRestrictions?: (poi: PoiDisplayInfo, radiusM: number) => Promise<DestinationRestrictionSummary[]>;
 }
 
 function HeroCategoryBanner({ category }: { category: string }) {
@@ -85,15 +88,37 @@ export function PoiDetailSheet({
   onLocateOnMap,
   onOpenGuide,
   onAsk,
-  onNarrate
+  onNarrate,
+  onCheckNearbyRestrictions
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const [checkingRestrictions, setCheckingRestrictions] = useState(false);
+  const [nearbyRestrictions, setNearbyRestrictions] = useState<DestinationRestrictionSummary[] | null>(null);
+  const [restrictionError, setRestrictionError] = useState<string | null>(null);
 
   useEffect(() => {
     setImageLoadFailed(false);
+    setCheckingRestrictions(false);
+    setNearbyRestrictions(null);
+    setRestrictionError(null);
   }, [poi?.poi_id, poi?.imageUrl]);
 
   if (!poi) return null;
+
+  const handleCheckRestrictions = async () => {
+    if (!onCheckNearbyRestrictions || checkingRestrictions) return;
+    setCheckingRestrictions(true);
+    setRestrictionError(null);
+    try {
+      const items = await onCheckNearbyRestrictions(poi, 50);
+      setNearbyRestrictions(items);
+    } catch {
+      setNearbyRestrictions(null);
+      setRestrictionError("Không thể tải cảnh báo vùng hạn chế lúc này.");
+    } finally {
+      setCheckingRestrictions(false);
+    }
+  };
 
   const extra = readExtendedPoiFields(poi);
   const accessStatusLabel = formatAccessStatusVi(extra.access_status);
@@ -193,7 +218,59 @@ export function PoiDetailSheet({
             <View style={styles.secondaryActions}>
               {onLocateOnMap ? <Pressable accessibilityLabel="Định vị trên bản đồ" accessibilityRole="button" onPress={() => onLocateOnMap(poi)} style={styles.secondaryChip}><MapPin color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Định vị trên bản đồ</Text></Pressable> : null}
               {onAsk ? <Pressable accessibilityLabel="Hỏi về địa điểm này" accessibilityRole="button" onPress={() => onAsk(poi)} style={styles.secondaryChip} testID="poi-ask-btn"><Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Hỏi về địa điểm này</Text></Pressable> : null}
+              {onCheckNearbyRestrictions ? (
+                <Pressable
+                  accessibilityLabel="Kiểm tra giới hạn hoặc nguy hiểm trong bán kính 50m"
+                  accessibilityRole="button"
+                  disabled={checkingRestrictions}
+                  onPress={() => void handleCheckRestrictions()}
+                  style={[styles.secondaryChip, styles.restrictionChip]}
+                  testID="poi-check-nearby-restrictions-btn"
+                >
+                  <ShieldAlert color={tokens.color.red} size={16} strokeWidth={1.9} />
+                  <Text style={[styles.secondaryChipText, styles.restrictionChipText]}>
+                    {checkingRestrictions ? "Đang kiểm tra (50m)..." : "Giới hạn / nguy hiểm (50m)"}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
+
+            {restrictionError ? (
+              <View style={styles.restrictionCard} testID="poi-nearby-restrictions-error">
+                <Text style={styles.restrictionTitle}>{restrictionError}</Text>
+              </View>
+            ) : null}
+
+            {nearbyRestrictions !== null ? (
+              <View style={styles.restrictionCard} testID="poi-nearby-restrictions-card">
+                <View style={styles.restrictionHeader}>
+                  <ShieldAlert color={tokens.color.red} size={16} strokeWidth={1.9} />
+                  <Text style={styles.restrictionTitle}>
+                    {nearbyRestrictions.length > 0
+                      ? `Tìm thấy ${nearbyRestrictions.length} lưu ý hạn chế / nguy hiểm trong bán kính 50m`
+                      : "Không có vùng hạn chế nào trong bán kính 50m"}
+                  </Text>
+                </View>
+                {nearbyRestrictions.map((area) => (
+                  <View key={area.area_id} style={styles.restrictionItem} testID={`poi-nearby-restriction-${area.area_id}`}>
+                    <Text style={styles.restrictionItemName}>{area.name}</Text>
+                    {area.warning_description ? (
+                      <Text style={styles.restrictionItemDesc}>{area.warning_description}</Text>
+                    ) : null}
+                    <Text style={styles.restrictionItemMeta}>
+                      {area.distance_meters === 0 || area.distance_meters == null
+                        ? "Nằm trong vùng cảnh báo"
+                        : `Cách ranh giới ~${Math.round(area.distance_meters)} m`}
+                    </Text>
+                  </View>
+                ))}
+                {nearbyRestrictions.length > 0 ? (
+                  <Text style={styles.restrictionAdvisory}>
+                    Lưu ý an toàn khi tham quan — địa điểm vẫn được giữ trong lịch trình nếu bạn tuân thủ hướng dẫn.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
             {verifiedImageUrl && extra.imageCaptionVi ? <Text style={styles.imageCaptionText}>{extra.imageCaptionVi}</Text> : null}
             {verifiedImageUrl && (poi.imageSourceUrl || poi.imageLicense) ? (
@@ -460,6 +537,16 @@ const styles = StyleSheet.create({
   secondaryActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   secondaryChip: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderRadius: tokens.radius.pill, borderWidth: 1.5, flexDirection: "row", gap: 6, height: 44, paddingHorizontal: 16 },
   secondaryChipText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
+  restrictionChip: { borderColor: tokens.color.red },
+  restrictionChipText: { color: tokens.color.red },
+  restrictionCard: { backgroundColor: tokens.color.card, borderColor: tokens.color.red, borderRadius: 16, borderWidth: 1, gap: 8, padding: 14 },
+  restrictionHeader: { alignItems: "center", flexDirection: "row", gap: 8 },
+  restrictionTitle: { color: tokens.color.red, flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
+  restrictionItem: { borderTopColor: tokens.color.line, borderTopWidth: 1, gap: 3, paddingTop: 8 },
+  restrictionItemName: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 13 },
+  restrictionItemDesc: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 18 },
+  restrictionItemMeta: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: 11.5 },
+  restrictionAdvisory: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 12, fontStyle: "italic", marginTop: 2 },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",

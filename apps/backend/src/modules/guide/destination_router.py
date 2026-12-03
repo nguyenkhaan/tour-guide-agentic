@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
+from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool, _Restriction
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.contract import (
@@ -265,6 +265,8 @@ async def get_destination_weather(
 )
 async def get_destination_restrictions(
     destination_id: DestinationId,
+    poi_id: str | None = Query(default=None),
+    radius_m: float = Query(default=50.0, ge=0, le=5000),
     registry: DestinationRegistry = Depends(get_destination_registry),
 ) -> DestinationRestrictionCatalogResponse:
     try:
@@ -272,9 +274,19 @@ async def get_destination_restrictions(
     except ValueError:
         raise HTTPException(status_code=404, detail="Destination not found") from None
 
+    tool = CheckRestrictedAreaTool(registry)
+    area_pairs: list[tuple[_Restriction, float | None]]
     try:
-        active_areas = CheckRestrictedAreaTool(registry).list_active_areas(manifest.destination_id)
-    except ToolError:
+        if poi_id is not None:
+            raw_pairs = tool.list_nearby_active_areas(
+                manifest.destination_id, poi_id, radius_m=radius_m
+            )
+            area_pairs = [(area, distance_m) for area, distance_m in raw_pairs]
+        else:
+            area_pairs = [(area, None) for area in tool.list_active_areas(manifest.destination_id)]
+    except ToolError as error:
+        if error.code == "not_found":
+            raise HTTPException(status_code=404, detail="POI not found") from None
         raise HTTPException(
             status_code=503, detail="Destination restriction catalog is unavailable"
         ) from None
@@ -303,8 +315,9 @@ async def get_destination_restrictions(
             effective_from=area.effective_from,
             effective_until=area.effective_until,
             source_url=str(area.source_url),
+            distance_meters=distance_m,
         )
-        for area in active_areas
+        for area, distance_m in area_pairs
     ]
     return DestinationRestrictionCatalogResponse(
         destination_id=manifest.destination_id,

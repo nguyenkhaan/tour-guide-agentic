@@ -1138,10 +1138,10 @@ class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
             kind="add_slot",
             expected_version=5,
             day_number=1,
-            poi_id="da-lat:poi:001",
+            poi_id="da-lat:poi:007",
             start_time=time(11, 0),
             end_time=time(12, 30),
-            note="Waterfalls",
+            note="Crazy House",
         )
         with patch(
             "src.agentic.tools.get_travel_time.tool.TravelTimeTool.__call__",
@@ -1149,7 +1149,7 @@ class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
                 return_value=TravelTimeOutput(
                     destination_id="da-lat",
                     from_poi_id="da-lat:poi:003",
-                    to_poi_id="da-lat:poi:001",
+                    to_poi_id="da-lat:poi:007",
                     mode="driving",
                     minutes=15,
                     distance_meters=3200.0,
@@ -1165,7 +1165,7 @@ class ManualSlotAddRemoveTests(unittest.IsolatedAsyncioTestCase):
         day1_slots = response.candidate.days[0].slots
         self.assertEqual(len(day1_slots), 2)
         added = day1_slots[1]
-        self.assertEqual(added.poi_id, "da-lat:poi:001")
+        self.assertEqual(added.poi_id, "da-lat:poi:007")
         # 2 adults * 80_000 = 160_000
         self.assertEqual(added.cost_vnd, 160_000)
         self.assertEqual(added.travel_minutes_from_prev, 15)

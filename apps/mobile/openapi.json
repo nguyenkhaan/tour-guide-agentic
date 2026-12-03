@@ -2833,6 +2833,18 @@
             "title": "Destination Id",
             "type": "string"
           },
+          "distance_meters": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Meters"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -12180,6 +12192,34 @@
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Destination Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "poi_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Poi Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius_m",
+            "required": false,
+            "schema": {
+              "default": 50.0,
+              "maximum": 5000,
+              "minimum": 0,
+              "title": "Radius M",
+              "type": "number"
             }
           }
         ],

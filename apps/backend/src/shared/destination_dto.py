@@ -329,6 +329,7 @@ class DestinationRestrictionSummary(BaseModel):
     effective_from: datetime | None = None
     effective_until: datetime | None = None
     source_url: str = Field(min_length=1)
+    distance_meters: float | None = Field(default=None, ge=0)
 
 
 class DestinationRestrictionCatalogResponse(BaseModel):

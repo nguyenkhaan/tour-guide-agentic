@@ -17,7 +17,7 @@ restrictions:
     center:
       lat: 11.905358
       lon: 108.448124
-    radius_meters: 450
+    radius_meters: 250
     source_url: "https://vtv.vn/deo-prenn-se-duoc-dau-tu-50-ty-dong-de-xoa-so-cac-diem-den-sat-lo-100260320205507072.htm"
     source_publisher: "Thời báo VTV"
     source_evidence_type: "official_warning"
@@ -75,7 +75,7 @@ restrictions:
     center:
       lat: 11.901416
       lon: 108.445408
-    radius_meters: 500
+    radius_meters: 370
     source_url: "https://thanhnien.vn/sau-vu-du-khach-han-quoc-chet-o-datanla-cam-nhay-thac-tu-do-cao-11m-185795876.htm"
     source_publisher: "Báo Thanh Niên"
     source_evidence_type: "official_warning"
@@ -106,12 +106,12 @@ restrictions:
       lon: 108.41667
     radius_meters: null
     polygon:
-      - lat: 11.8860
+      - lat: 11.8840
         lon: 108.4135
-      - lat: 11.8860
-        lon: 108.4198
+      - lat: 11.8840
+        lon: 108.4190
       - lat: 11.8806
-        lon: 108.4198
+        lon: 108.4190
       - lat: 11.8806
         lon: 108.4135
     source_url: "https://cand.vn/nam-thanh-nien-mat-tich-khi-boi-ra-ho-tuyen-lam-keo-can-cau-post826468.html"
@@ -142,7 +142,7 @@ restrictions:
     center:
       lat: 11.9405
       lon: 108.4447
-    radius_meters: 180
+    radius_meters: 55
     source_url: "https://baodautu.vn/ubnd-tp-da-lat-dung-ngay-hoat-dong-du-lich-trai-phep-tren-ho-xuan-huong-d170077.html"
     source_publisher: "Báo Đầu tư"
     source_evidence_type: "official_warning"

@@ -478,17 +478,16 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
                 self.assertEqual(hours_error.exception.code, "invalid_data")
 
-    async def test_active_restrictions_detect_inside_and_reject_cross_destination(self):
+    async def test_active_restrictions_detect_nearby_and_reject_cross_destination(self):
         tool = CheckRestrictedAreaTool(DestinationRegistry())
-        inside_da_lat = await tool("da-lat", "da-lat:poi:001")
-        self.assertEqual(inside_da_lat.status, "active")
-        self.assertIn(
-            "da-lat:hazard:deo-prenn",
-            [area.area_id for area in inside_da_lat.matched_areas],
+        nearby_da_lat = tool.list_nearby_active_areas("da-lat", "da-lat:poi:001", radius_m=50.0)
+        self.assertEqual(
+            {area.area_id for area, _ in nearby_da_lat},
+            {"da-lat:hazard:deo-prenn", "da-lat:hazard:thac-datanla"},
         )
-        outside_da_lat = await tool("da-lat", "da-lat:poi:002")
-        self.assertEqual(outside_da_lat.status, "unknown")
-        self.assertFalse(outside_da_lat.matched_areas)
+        self.assertTrue(all(distance <= 50.0 for _, distance in nearby_da_lat))
+        outside_da_lat = tool.list_nearby_active_areas("da-lat", "da-lat:poi:002", radius_m=50.0)
+        self.assertEqual(outside_da_lat, ())
         with self.assertRaises(ToolError) as error:
             await tool("da-lat", "nha-trang:poi:001")
         self.assertEqual(error.exception.code, "not_found")
@@ -496,11 +495,10 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_each_destination_has_five_active_restrictions_with_real_geometry(self):
         destinations = DestinationRegistry()
         restriction = CheckRestrictedAreaTool(destinations)
-        expected_hits = {
+        expected_nearby_50m = {
             "da-lat": {
                 "da-lat:poi:001": "da-lat:hazard:deo-prenn",
                 "da-lat:poi:009": "da-lat:hazard:ho-xuan-huong",
-                "da-lat:poi:028": "da-lat:hazard:ho-tuyen-lam",
             },
             "nha-trang": {
                 "nha-trang:poi:005": "nha-trang:hazard:hon-chong",
@@ -508,17 +506,30 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 "nha-trang:poi:011": "nha-trang:hazard:vinh-nha-trang",
             },
         }
-        for destination_id, poi_expectations in expected_hits.items():
+        expected_clear = {
+            "da-lat": ("da-lat:poi:002", "da-lat:poi:028"),
+            "nha-trang": ("nha-trang:poi:001", "nha-trang:poi:033"),
+        }
+        for destination_id, poi_expectations in expected_nearby_50m.items():
             active_areas = restriction.list_active_areas(destination_id)
             self.assertGreaterEqual(len(active_areas), 5)
             self.assertTrue(all(a.geometry_type in {"circle", "polygon"} for a in active_areas))
             for poi_id, expected_area_id in poi_expectations.items():
-                result = await restriction(destination_id, poi_id)
-                self.assertEqual(result.status, "active", poi_id)
+                nearby = restriction.list_nearby_active_areas(destination_id, poi_id, radius_m=50.0)
                 self.assertIn(
                     expected_area_id,
-                    [area.area_id for area in result.matched_areas],
+                    [area.area_id for area, _ in nearby],
                     poi_id,
+                )
+            for safe_poi_id in expected_clear[destination_id]:
+                safe_result = await restriction(destination_id, safe_poi_id)
+                self.assertEqual(safe_result.status, "unknown", safe_poi_id)
+                self.assertEqual(
+                    restriction.list_nearby_active_areas(
+                        destination_id, safe_poi_id, radius_m=50.0
+                    ),
+                    (),
+                    safe_poi_id,
                 )
 
     async def test_landmark_pin_cannot_be_promoted_to_active_or_cross_destination(self):

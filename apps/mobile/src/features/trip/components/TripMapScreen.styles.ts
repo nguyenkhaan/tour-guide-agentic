@@ -23,6 +23,7 @@ export const styles = StyleSheet.create({
   rowTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.body },
   rowTitleActive: { color: tokens.color.green },
   rowTime: { fontSize: 9.5, marginTop: 2 },
+  restrictionNotice: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: 11.5, marginTop: 3 },
   done: { alignItems: "center", backgroundColor: tokens.color.greenSoft, borderRadius: 13, height: 26, justifyContent: "center", width: 26 },
   go: { alignItems: "center", backgroundColor: tokens.color.green, borderRadius: 12, height: 38, justifyContent: "center", width: 38 },
   unverified: { color: tokens.color.clayDark, fontFamily: tokens.font.regular, fontSize: 12, marginTop: 10 }

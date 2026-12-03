@@ -2396,6 +2396,8 @@ export interface components {
             center?: components["schemas"]["DestinationRestrictionPoint"] | null;
             /** Destination Id */
             destination_id: string;
+            /** Distance Meters */
+            distance_meters?: number | null;
             /** Effective From */
             effective_from?: string | null;
             /** Effective Until */
@@ -6324,7 +6326,10 @@ export interface operations {
     };
     get_destination_restrictions_api_destinations__destination_id__restrictions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                poi_id?: string | null;
+                radius_m?: number;
+            };
             header?: never;
             path: {
                 destination_id: string;

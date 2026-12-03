@@ -1448,13 +1448,26 @@ class RestrictionValidationTests(unittest.TestCase):
         self.assertEqual(pin_result.status, "valid")
         self.assertEqual(pin_result.violations, ())
 
-        # 3. Real restrictions.yaml active geofence blocks slots inside Deo Prenn / Thac Datanla
+        # 3. Real restrictions.yaml active geofence blocks slots inside Deo Prenn (11.9053, 108.4481)
         restrictions_path: Path = REPOSITORY_ROOT / "data/destinations/da-lat/restrictions.yaml"
         real_restrictions = yaml.safe_load(restrictions_path.read_text(encoding="utf-8"))[
             "restrictions"
         ]
-        real_validator = ItineraryValidator(restrictions=real_restrictions)
-        real_result = real_validator.validate(itinerary)
+        real_validator = ItineraryValidator(
+            restrictions=real_restrictions,
+            poi_locations={"da-lat:poi:999": (11.9053, 108.4481)},
+        )
+        deo_prenn_itinerary = ItineraryDTO(
+            destination_id="da-lat",
+            days=(
+                DayPlanDTO(
+                    day_number=1,
+                    date=date(2026, 11, 16),
+                    slots=(_make_slot("s1", poi_id="da-lat:poi:999"),),
+                ),
+            ),
+        )
+        real_result = real_validator.validate(deo_prenn_itinerary)
         self.assertFalse(real_result.is_valid)
         self.assertEqual(real_result.status, "invalid")
         self.assertTrue(
