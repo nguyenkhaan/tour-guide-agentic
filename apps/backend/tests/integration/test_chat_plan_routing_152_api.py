@@ -138,6 +138,54 @@ class ChatPlanRouting152ApiTests(unittest.IsolatedAsyncioTestCase):
         )
         return f"Help me organize a weekend in {destination} from 2099-12-20 to 2099-12-22 for 2 adults, 5 million VND, auto lodging."
 
+    async def test_both_routes_clarify_only_the_missing_destination_after_cited_qa(self):
+        question = (
+            "Help me organize a weekend from 2099-12-20 to 2099-12-22 "
+            "for 2 adults, 5 million VND, auto lodging."
+        )
+        for route in ROUTES:
+            with self.subTest(route=route):
+                session_id = await self.create_session()
+                knowledge = await self.answer(route, session_id)
+                self.assertEqual(knowledge["poi_ids"], [POI])
+                self.assertTrue(knowledge["citations"])
+
+                self.model.responses.append(
+                    PlanChatDecision(
+                        intent="planning",
+                        plans=(
+                            PlanChatInput.model_validate(
+                                {
+                                    "start_date": "2099-12-20",
+                                    "end_date": "2099-12-22",
+                                    "travelers": {"adults": 2},
+                                    "budget_vnd": {"total": 5_000_000},
+                                    "lodging": {"mode": "auto"},
+                                }
+                            ),
+                        ),
+                    )
+                )
+                clarification = await self.answer(
+                    route, session_id, question, poi_ids=knowledge["poi_ids"]
+                )
+                self.assertEqual(clarification["status"], "needs_clarification")
+                self.assertEqual(clarification["poi_ids"], [])
+                self.assertIn({"stage": "clarifying"}, clarification["progress"])
+                self.assertIsNone(clarification["plan_proposal"])
+                self.assertRegex(
+                    clarification["answer"].casefold(), r"destination|where|da lat or nha trang"
+                )
+                messages, _ = await self.persisted(session_id)
+                self.assertEqual(messages[-2].metadata_json["request_intent"], "auto")
+                intake = messages[-1].metadata_json["plan_chat_state"]["intake"]["plans"][0]
+                self.assertIsNone(intake["destination_id"])
+                self.assertEqual(intake["start_date"], "2099-12-20")
+                self.assertEqual(intake["end_date"], "2099-12-22")
+                self.assertEqual(intake["travelers"]["adults"], 2)
+                self.assertEqual(intake["budget_vnd"]["total"], 5_000_000)
+                self.assertEqual(intake["lodging"]["mode"], "auto")
+
     async def test_both_routes_discard_failed_classifier_trace_and_state(self):
         for route in ROUTES:
             for error in (
