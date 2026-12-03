@@ -18,9 +18,12 @@ class _Restriction(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     area_id: str
     destination_id: DestinationId
+    name: str | None = None
+    type: str | None = None
     status: str
     area_kind: str | None = None
     warning_level: str | None = None
+    warning_description: str | None = None
     published_at: datetime | None = None
     effective_from: datetime | None = None
     effective_until: datetime | None = None
@@ -49,17 +52,20 @@ class _SourceReview(BaseModel):
     reviewer: str | None = None
 
 
+def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    delta_lat = radians(lat2 - lat1)
+    delta_lon = radians(lon2 - lon1)
+    arc = (
+        sin(delta_lat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(delta_lon / 2) ** 2
+    )
+    return 12742000.0 * asin(sqrt(min(1.0, arc)))
+
+
 def _contains(area: _Restriction, lat: float, lon: float) -> bool:
     if area.geometry_type == "circle":
         if area.center is None or area.radius_meters is None or area.radius_meters <= 0:
             return False
-        delta_lat = radians(lat - area.center.lat)
-        delta_lon = radians(lon - area.center.lon)
-        arc = (
-            sin(delta_lat / 2) ** 2
-            + cos(radians(lat)) * cos(radians(area.center.lat)) * sin(delta_lon / 2) ** 2
-        )
-        return 12742000 * asin(sqrt(min(1.0, arc))) <= area.radius_meters
+        return _haversine_meters(lat, lon, area.center.lat, area.center.lon) <= area.radius_meters
     if area.geometry_type == "polygon":
         vertices = area.polygon
         if vertices is None or len(vertices) < 3:
@@ -78,13 +84,44 @@ def _contains(area: _Restriction, lat: float, lon: float) -> bool:
     return False
 
 
+def _distance_to_segment_meters(lat: float, lon: float, a: _Point, b: _Point) -> float:
+    cos_lat = cos(radians(lat))
+    ax, ay = (a.lon - lon) * cos_lat, a.lat - lat
+    bx, by = (b.lon - lon) * cos_lat, b.lat - lat
+    dx, dy = bx - ax, by - ay
+    denom = dx * dx + dy * dy
+    if denom <= 0:
+        return _haversine_meters(lat, lon, a.lat, a.lon)
+    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / denom))
+    proj_lat = a.lat + t * (b.lat - a.lat)
+    proj_lon = a.lon + t * (b.lon - a.lon)
+    return _haversine_meters(lat, lon, proj_lat, proj_lon)
+
+
+def _distance_to_area_meters(area: _Restriction, lat: float, lon: float) -> float | None:
+    if _contains(area, lat, lon):
+        return 0.0
+    if area.geometry_type == "circle":
+        if area.center is None or area.radius_meters is None or area.radius_meters <= 0:
+            return None
+        return max(
+            0.0, _haversine_meters(lat, lon, area.center.lat, area.center.lon) - area.radius_meters
+        )
+    if area.geometry_type == "polygon" and area.polygon and len(area.polygon) >= 3:
+        vertices = area.polygon
+        return min(
+            _distance_to_segment_meters(lat, lon, vertices[i - 1], vertices[i])
+            for i in range(len(vertices))
+        )
+    return None
+
+
 class CheckRestrictedAreaTool:
     def __init__(self, destinations: DestinationRegistry, clock=None) -> None:
         self._destinations = destinations
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    async def __call__(self, destination_id: str, poi_id: str) -> RestrictedAreaOutput:
-        poi = require_poi(self._destinations, destination_id, poi_id)
+    def list_active_areas(self, destination_id: str) -> tuple[_Restriction, ...]:
         now = self._clock()
         try:
             path = self._destinations.data_path(destination_id, "restrictions_path")
@@ -121,7 +158,8 @@ class CheckRestrictedAreaTool:
                         reviews[str(review.url)] = review
             except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, ValidationError):
                 raise ToolError("invalid_data", "check_restricted_area") from None
-        matches: list[RestrictedAreaMatch] = []
+
+        effective: list[_Restriction] = []
         for area in active_candidates:
             published_at = area.published_at
             effective_from = area.effective_from
@@ -148,6 +186,37 @@ class CheckRestrictedAreaTool:
                 for url in (area.source_url, area.geometry_source)
             ):
                 continue
+            if area.geometry_type == "circle":
+                if area.center is None or area.radius_meters is None or area.radius_meters <= 0:
+                    continue
+            elif area.geometry_type == "polygon":
+                if area.polygon is None or len(area.polygon) < 3:
+                    continue
+            else:
+                continue
+            effective.append(area)
+        return tuple(effective)
+
+    def list_nearby_active_areas(
+        self,
+        destination_id: str,
+        poi_id: str,
+        radius_m: float = 50.0,
+    ) -> tuple[tuple[_Restriction, float], ...]:
+        poi = require_poi(self._destinations, destination_id, poi_id)
+        nearby: list[tuple[_Restriction, float]] = []
+        for area in self.list_active_areas(destination_id):
+            distance = _distance_to_area_meters(area, poi.lat, poi.lon)
+            if distance is not None and distance <= radius_m:
+                nearby.append((area, round(distance, 1)))
+        nearby.sort(key=lambda item: item[1])
+        return tuple(nearby)
+
+    async def __call__(self, destination_id: str, poi_id: str) -> RestrictedAreaOutput:
+        poi = require_poi(self._destinations, destination_id, poi_id)
+        now = self._clock()
+        matches: list[RestrictedAreaMatch] = []
+        for area in self.list_active_areas(destination_id):
             if not _contains(area, poi.lat, poi.lon):
                 continue
             matches.append(
@@ -156,7 +225,7 @@ class CheckRestrictedAreaTool:
                     status="active",
                     warning_level=area.warning_level,
                     source_url=area.source_url,
-                    effective_until=effective_until,
+                    effective_until=area.effective_until,
                 )
             )
         return RestrictedAreaOutput(

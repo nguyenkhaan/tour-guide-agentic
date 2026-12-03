@@ -1432,17 +1432,50 @@ class RestrictionValidationTests(unittest.TestCase):
             [("restricted_area_unknown", "warning", "s1")],
         )
 
-        # 2. D-11 rule: candidate_hazard_fixture with landmark_pin + radius_meters=None must not act as geofence
-        restrictions_path: Path = REPOSITORY_ROOT / "data/destinations/da-lat/restrictions.yaml"
-        raw_restrictions = yaml.safe_load(restrictions_path.read_text(encoding="utf-8"))[
-            "restrictions"
-        ]
-        # Even if a bogus radius_meters were injected on a landmark_pin, it must not geofence.
-        raw_restrictions[2]["radius_meters"] = 5000
-        pin_validator = ItineraryValidator(restrictions=raw_restrictions)
+        # 2. D-11 rule: candidate_hazard_fixture with landmark_pin must not act as geofence
+        landmark_pin_record = {
+            "area_id": "da-lat:hazard:pin-only-test",
+            "destination_id": "da-lat",
+            "area_kind": "candidate_hazard_fixture",
+            "status": "unknown",
+            "geometry_type": "point",
+            "geometry_scope": "landmark_pin",
+            "center": {"lat": 11.901416, "lon": 108.445408},
+            "radius_meters": 5000,
+        }
+        pin_validator = ItineraryValidator(restrictions=[landmark_pin_record])
         pin_result = pin_validator.validate(itinerary)
         self.assertEqual(pin_result.status, "valid")
         self.assertEqual(pin_result.violations, ())
+
+        # 3. Real restrictions.yaml active geofence blocks slots inside Deo Prenn (11.9053, 108.4481)
+        restrictions_path: Path = REPOSITORY_ROOT / "data/destinations/da-lat/restrictions.yaml"
+        real_restrictions = yaml.safe_load(restrictions_path.read_text(encoding="utf-8"))[
+            "restrictions"
+        ]
+        real_validator = ItineraryValidator(
+            restrictions=real_restrictions,
+            poi_locations={"da-lat:poi:999": (11.9053, 108.4481)},
+        )
+        deo_prenn_itinerary = ItineraryDTO(
+            destination_id="da-lat",
+            days=(
+                DayPlanDTO(
+                    day_number=1,
+                    date=date(2026, 11, 16),
+                    slots=(_make_slot("s1", poi_id="da-lat:poi:999"),),
+                ),
+            ),
+        )
+        real_result = real_validator.validate(deo_prenn_itinerary)
+        self.assertFalse(real_result.is_valid)
+        self.assertEqual(real_result.status, "invalid")
+        self.assertTrue(
+            any(
+                v.rule == "restricted_area_active" and v.slot_ref == "s1"
+                for v in real_result.violations
+            )
+        )
 
     def test_ac7_cross_destination_and_invalid_effective_dates_do_not_block(self) -> None:
         validator = ItineraryValidator(

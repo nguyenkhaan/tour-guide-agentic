@@ -85,12 +85,18 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
           <ScrollView showsVerticalScrollIndicator={false}>
             {stops.map((stop, index) => {
               const active = stop.slotId === activeSlot && !stop.completed;
+              const pin = model.pins.find((item) => item.slotId === stop.slotId);
               return (
                 <Pressable accessibilityLabel={`${String(index + 1).padStart(2, "0")} ${stop.title}`} accessibilityRole="button" accessibilityState={{ selected: active }} key={stop.slotId} onLongPress={() => onOpenDetail(stop.slotId)} onPress={() => select(stop.slotId)} style={styles.row}>
                   <MonoLabel>{String(index + 1).padStart(2, "0")}</MonoLabel>
                   <View style={styles.rowCopy}>
                     <Text numberOfLines={1} style={[styles.rowTitle, active && styles.rowTitleActive]}>{stop.title}</Text>
                     <MonoLabel style={styles.rowTime}>{`${stop.startTime} — ${stop.endTime}`}</MonoLabel>
+                    {pin?.restrictionNoticeVi ? (
+                      <Text accessibilityRole="alert" style={styles.restrictionNotice} testID={`trip-map-stop-restriction-${stop.slotId}`}>
+                        {pin.restrictionNoticeVi}
+                      </Text>
+                    ) : null}
                   </View>
                   {stop.completed
                     ? <View style={styles.done}><Check color={tokens.color.green} size={16} strokeWidth={1.9} /></View>

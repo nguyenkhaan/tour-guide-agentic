@@ -20,6 +20,8 @@ function mountRenderer(html: string) {
   } };
   const tileHandlers: Record<string, Handler> = {};
   const markers: Array<{ options: { icon: { className: string } }; handlers: Record<string, Handler> }> = [];
+  const circles: Array<{ center: unknown; options: unknown; popup?: string }> = [];
+  const polygons: Array<{ points: unknown; options: unknown; popup?: string }> = [];
   const layer = () => ({ addTo: jest.fn().mockReturnThis(), clearLayers: jest.fn(), on: jest.fn() });
   const tileLayer = { ...layer(), redraw: jest.fn(), on: jest.fn((event: string, handler: Handler) => { tileHandlers[event] = handler; }) };
   const map = {
@@ -31,6 +33,16 @@ function mountRenderer(html: string) {
   const L = {
     map: () => map, tileLayer: () => tileLayer, layerGroup: layer,
     latLngBounds: jest.fn(), polyline: layer, divIcon: (options: unknown) => options,
+    circle: (center: unknown, options: unknown) => {
+      const entry: { center: unknown; options: unknown; popup?: string } = { center, options };
+      circles.push(entry);
+      return { ...layer(), bindPopup: (html: string) => { entry.popup = html; } };
+    },
+    polygon: (points: unknown, options: unknown) => {
+      const entry: { points: unknown; options: unknown; popup?: string } = { points, options };
+      polygons.push(entry);
+      return { ...layer(), bindPopup: (html: string) => { entry.popup = html; } };
+    },
     marker: (_point: unknown, options: { icon: { className: string } }) => {
       const handlers: Record<string, Handler> = {};
       markers.push({ options, handlers });
@@ -42,7 +54,7 @@ function mountRenderer(html: string) {
   const window = { addEventListener: jest.fn(), ReactNativeWebView: { postMessage }, __mapBridge: undefined as unknown as (command: unknown) => void };
   const script = html.slice(html.lastIndexOf("<script>") + "<script>".length, html.lastIndexOf("</script>"));
   new Function("L", "document", "window", script)(L, document, window);
-  return { document, tileHandlers, tileLayer, markers, window, map, postMessage };
+  return { document, tileHandlers, tileLayer, markers, circles, polygons, window, map, postMessage };
 }
 
 describe("Keyless Leaflet map", () => {
@@ -116,5 +128,50 @@ describe("Keyless Leaflet map", () => {
     runtime.tileHandlers.tileerror({ tile: firstTile });
     runtime.tileHandlers.tileunload({ tile: firstTile });
     expect(runtime.document.getElementById("tile-error").style.display).toBe("none");
+  });
+
+  it("renders active circle and polygon restricted areas on the OSM map with popups", () => {
+    const viewModel = buildMapViewModel(
+      getScenarioBundle("da-lat", "valid"),
+      mockPoiCatalog,
+      1,
+      undefined,
+      undefined,
+      undefined,
+      [
+        {
+          areaId: "da-lat:hazard:deo-prenn",
+          name: "Đèo Prenn — nguy cơ sạt lở mùa mưa",
+          warningLevel: "high",
+          warningDescription: "Nguy cơ sạt lở taluy khi mưa lớn.",
+          geometryType: "circle",
+          center: { lat: 11.905358, lon: 108.448124 },
+          radiusMeters: 450,
+          polygon: null,
+          effectiveUntil: "2027-12-31T23:59:59+07:00"
+        },
+        {
+          areaId: "da-lat:hazard:ho-tuyen-lam",
+          name: "Hồ Tuyền Lâm — vùng nước sâu",
+          warningLevel: "high",
+          warningDescription: "Cảnh báo đuối nước.",
+          geometryType: "polygon",
+          center: { lat: 11.88333, lon: 108.41667 },
+          radiusMeters: null,
+          polygon: [
+            { lat: 11.886, lon: 108.4135 },
+            { lat: 11.886, lon: 108.4198 },
+            { lat: 11.8806, lon: 108.4198 },
+            { lat: 11.8806, lon: 108.4135 }
+          ],
+          effectiveUntil: "2027-12-31T23:59:59+07:00"
+        }
+      ]
+    );
+    const runtime = mountRenderer(buildOsmMapHtml(viewModel, null, "standard"));
+    expect(runtime.circles).toHaveLength(1);
+    expect(runtime.circles[0].popup).toContain("Đèo Prenn");
+    expect(runtime.polygons).toHaveLength(1);
+    expect(runtime.polygons[0].popup).toContain("Hồ Tuyền Lâm");
   });
 });

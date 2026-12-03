@@ -303,3 +303,37 @@ class DestinationWeatherResponse(BaseModel):
 
     destination_id: DestinationId
     weather: DayWeatherDTO
+
+
+class DestinationRestrictionPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class DestinationRestrictionSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    area_id: str = Field(min_length=1)
+    destination_id: DestinationId
+    name: str = Field(min_length=1)
+    type: str | None = None
+    status: Literal["active"]
+    warning_level: str | None = None
+    warning_description: str | None = None
+    geometry_type: Literal["circle", "polygon"]
+    center: DestinationRestrictionPoint | None = None
+    radius_meters: float | None = Field(default=None, gt=0)
+    polygon: list[DestinationRestrictionPoint] | None = None
+    effective_from: datetime | None = None
+    effective_until: datetime | None = None
+    source_url: str = Field(min_length=1)
+    distance_meters: float | None = Field(default=None, ge=0)
+
+
+class DestinationRestrictionCatalogResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    destination_id: DestinationId
+    items: list[DestinationRestrictionSummary]
