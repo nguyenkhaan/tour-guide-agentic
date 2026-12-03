@@ -22,6 +22,7 @@ from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 
 ACCOMMODATION = "da-lat:poi:027"
 CAFE = "da-lat:poi:024"
+OTHER_DESTINATION_ACCOMMODATION = "nha-trang:poi:026"
 OTHER_DESTINATION_POI = "nha-trang:poi:001"
 
 
@@ -82,23 +83,35 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(intake.proposal_action, "revise")
         self.assertEqual(intake.intent, "planning")
 
-    async def test_approve_skips_preference_reads_and_plan_resolution(self) -> None:
-        read_preferences = AsyncMock(return_value=UserPreferenceSnapshot())
-        decision = PlanChatDecision(intent="planning", proposal_action="approve")
-
-        intake, resolved = await run_plan_chat(
-            self.runtime(decision),
-            self.registry,
-            "chốt kế hoạch nhé",
-            None,
-            "vi",
-            read_preferences,
-            pending_proposal_status="awaiting_approval_adjacent",
+    async def test_immediate_actions_skip_preference_reads_and_plan_resolution(self) -> None:
+        plan = PlanChatInput(requested_destination="Dalat")
+        cases = (
+            (
+                "chốt kế hoạch nhé",
+                PlanChatDecision(intent="planning", proposal_action="approve", plans=(plan,)),
+            ),
+            (
+                "bỏ qua nhé",
+                PlanChatDecision(intent="planning", proposal_action="cancel", plans=(plan,)),
+            ),
         )
+        for message, decision in cases:
+            with self.subTest(action=decision.proposal_action):
+                read_preferences = AsyncMock(return_value=UserPreferenceSnapshot())
 
-        self.assertEqual(intake.proposal_action, "approve")
-        self.assertEqual(resolved, ())
-        read_preferences.assert_not_awaited()
+                intake, resolved = await run_plan_chat(
+                    self.runtime(decision),
+                    self.registry,
+                    message,
+                    None,
+                    "vi",
+                    read_preferences,
+                    pending_proposal_status="awaiting_approval_adjacent",
+                )
+
+                self.assertEqual(intake.proposal_action, decision.proposal_action)
+                self.assertEqual(resolved, ())
+                read_preferences.assert_not_awaited()
 
     async def test_lodging_survives_and_validates_directly_against_accommodation_catalog(
         self,
@@ -126,14 +139,21 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         assert resolved.profile.lodging is not None
         self.assertEqual(resolved.profile.lodging.accommodation_poi_id, ACCOMMODATION)
 
-        invalid = intake.plans[0].model_copy(
-            update={"lodging": LodgingPreference(mode="selected", accommodation_poi_id=CAFE)}
-        )
-        self.assertIsNone(
-            resolve_plan(
-                invalid, UserPreferenceSnapshot(), self.registry, "vi", 1, 1
-            ).profile.lodging
-        )
+        for invalid_lodging_id in (CAFE, OTHER_DESTINATION_ACCOMMODATION, "da-lat:poi:invented"):
+            with self.subTest(accommodation_poi_id=invalid_lodging_id):
+                invalid = intake.plans[0].model_copy(
+                    update={
+                        "lodging": LodgingPreference(
+                            mode="selected", accommodation_poi_id=invalid_lodging_id
+                        )
+                    }
+                )
+                invalid_profile = resolve_plan(
+                    invalid, UserPreferenceSnapshot(), self.registry, "vi", 1, 1
+                ).profile
+                self.assertEqual(invalid_profile.destination_id, "da-lat")
+                self.assertEqual(invalid_profile.preferred_poi_ids, [CAFE])
+                self.assertIsNone(invalid_profile.lodging)
 
     def test_poi_allowlist_rejects_each_invalid_entry_in_isolation(self) -> None:
         for invalid_poi_id in (CAFE, OTHER_DESTINATION_POI, "da-lat:poi:invented"):
