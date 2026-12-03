@@ -188,18 +188,26 @@ class ChatPlanRouting152Tests(unittest.IsolatedAsyncioTestCase):
                 )
 
     async def test_classifier_errors_fall_back_without_saving_planning_state_or_trace(self):
-        for error in (ValueError("unavailable"), ToolError("unavailable", "test", retryable=True)):
-            with self.subTest(error=type(error)):
-                self.classifier_error = error
-                self.trace.reset_mock()
-                self.queue_narration()
-                reply = await self.answer(ROUTES[0], "What is special about its architecture?")
-                self.assertEqual(reply["citations"][0]["chunk_id"], self.hit.chunk_id)
-                _, assistant = self.db.add_all.call_args.args[0]
-                self.assertNotIn("plan_chat_state", assistant.metadata_json)
-                self.assertNotIn(
-                    "plan_chat_extract", [call.args[0].node for call in self.trace.await_args_list]
-                )
+        for route in ROUTES:
+            for error in (
+                ValueError("unavailable"),
+                ToolError("unavailable", "test", retryable=True),
+            ):
+                with self.subTest(route=route, error=type(error)):
+                    self.classifier_error = error
+                    self.trace.reset_mock()
+                    self.queue_narration()
+                    reply = await self.answer(route, "What is special about its architecture?")
+                    self.assertEqual(reply["status"], "completed")
+                    self.assertEqual(reply["citations"][0]["chunk_id"], self.hit.chunk_id)
+                    self.assertIsNone(reply["plan_proposal"])
+                    _, assistant = self.db.add_all.call_args.args[0]
+                    self.assertNotIn("plan_chat_state", assistant.metadata_json)
+                    self.assertTrue(self.trace.await_args_list)
+                    self.assertNotIn(
+                        "plan_chat_extract",
+                        [call.args[0].node for call in self.trace.await_args_list],
+                    )
 
     async def test_locks_bypass_planning_and_reject_actions_on_both_routes(self):
         for route in ROUTES:
