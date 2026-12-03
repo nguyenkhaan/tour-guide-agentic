@@ -27,7 +27,7 @@ from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 
 _CALENDAR_DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})(?!\d)")
-_FIRST_NUMBERED_CLAUSE = re.compile(r"(?:^|[\n:;,])[ \t]*(1)([.)])[ \t]+")
+_FIRST_NUMBERED_CLAUSE = re.compile(r"(?:^|[\n:;,.!?])[ \t]*(1)([.)])[ \t]+")
 
 
 def _explicit_dates(text: str) -> tuple[date, ...]:

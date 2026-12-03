@@ -205,6 +205,18 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
 
+    async def test_fresh_numbered_clauses_after_sentence_preface_recover_dates(self) -> None:
+        for preface, marker in (("Create two plans.", "."), ("Create two plans!", ")")):
+            with self.subTest(preface=preface, marker=marker):
+                intake = await extract_plans(
+                    self.runtime(self.first, self.second),
+                    self.registry,
+                    f"{preface} 1{marker} Visit Da Lat from 20/12/2026 to 22/12/2026. "
+                    f"2{marker} Visit Nha Trang from 04/01/2027 to 05/01/2027.",
+                    None,
+                )
+                self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _SECOND))
+
     async def test_numbered_overrides_require_matching_marker_and_patch_order(self) -> None:
         first = PlanChatInput(plan_index=1)
         second = PlanChatInput(plan_index=2)
