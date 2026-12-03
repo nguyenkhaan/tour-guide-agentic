@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.model.contract import Output, StructuredRunnable
@@ -215,6 +215,15 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
         owner = state["owner_ids"][0]
         factory = state["factory"]
         proposal = _proposal()
+        first_plan_title = "First synthetic plan"
+        proposal = proposal.model_copy(
+            update={
+                "plans": (
+                    proposal.plans[0].model_copy(update={"title": first_plan_title}),
+                    proposal.plans[1].model_copy(update={"title": "Second synthetic plan"}),
+                )
+            }
+        )
         now = datetime.now(UTC)
         plan_state = ChatPlanState(
             proposal=proposal,
@@ -268,8 +277,11 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             TripStateModel.user_id == owner,
             TripStateModel.destination_id == "da-lat",
         )
+        owner_trip_count = (
+            select(func.count()).select_from(TripStateModel).where(TripStateModel.user_id == owner)
+        )
         proposal_query = (
-            select(MessageModel.metadata_json)
+            select(MessageModel)
             .join(AgentSessionModel)
             .where(
                 MessageModel.message_id == message_id,
@@ -306,6 +318,7 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["plan_proposal"]["proposal_id"], str(proposal.proposal_id))
             self.assertEqual(len(result["created_plans"]), 1)
             card = result["created_plans"][0]
+            self.assertEqual(card["title"], first_plan_title)
             self.assertEqual(card["status"], "draft")
             self.assertEqual(card["itinerary_confirmation"], "draft")
             self.assertEqual(card["destination_id"], "da-lat")
@@ -329,7 +342,9 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
 
             async with factory() as database:
                 trip = (await database.scalars(trip_query)).one()
+                self.assertEqual(await database.scalar(owner_trip_count), 1)
                 self.assertEqual(str(trip.trip_id), card["trip_id"])
+                self.assertEqual(trip.title, first_plan_title)
                 self.assertEqual(trip.status, "draft")
                 self.assertEqual(trip.state_json["itinerary_confirmation"], "draft")
                 self.assertGreaterEqual(trip.state_json["review_round"], 1)
@@ -337,7 +352,13 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
                     [report["reviewer"] for report in trip.state_json["review_reports"]],
                     REVIEWER_NAMES,
                 )
-                before_replay = (trip.trip_id, trip.version, trip.state_json)
+                before_replay = (trip.trip_id, trip.title, trip.version, trip.state_json)
+                proposal_message = (await database.scalars(proposal_query)).one()
+                proposal_metadata_before_replay = proposal_message.metadata_json
+                self.assertEqual(
+                    proposal_metadata_before_replay["plan_chat_state"]["proposal"]["status"],
+                    "approved",
+                )
 
             self.assertEqual(runtime.call_count, 2)
             first_context, second_context = [
@@ -359,6 +380,9 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second_model.calls, [PlannerDraft])
         async with factory() as database:
             trip = (await database.scalars(trip_query)).one()
-            self.assertEqual((trip.trip_id, trip.version, trip.state_json), before_replay)
-            metadata = (await database.scalars(proposal_query)).one()
-            self.assertEqual(metadata["plan_chat_state"]["proposal"]["status"], "approved")
+            self.assertEqual(await database.scalar(owner_trip_count), 1)
+            self.assertEqual(
+                (trip.trip_id, trip.title, trip.version, trip.state_json), before_replay
+            )
+            proposal_message = (await database.scalars(proposal_query)).one()
+            self.assertEqual(proposal_message.metadata_json, proposal_metadata_before_replay)
