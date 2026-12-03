@@ -610,7 +610,7 @@ class NarrationService:
     ) -> Literal["auto", "knowledge"]:
         if (
             general_chat
-            and session.trip_id is None
+            and getattr(session, "trip_id", None) is None
             and not await self._knowledge_only_session(session.agent_session_id, subject)
         ):
             return "auto"
