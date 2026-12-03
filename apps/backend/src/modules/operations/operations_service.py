@@ -1,7 +1,11 @@
 """Operations service for proposals, non-sensitive system configs, and audit access logs."""
 
+import importlib
 import json
 import re
+import sys
+import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -21,12 +25,21 @@ from src.modules.operations.operations_dto import (
     AuditAccessLogResponse,
     AuditOutcomeType,
     CreateOperatorProposalRequest,
+    EvalCaseCatalogItem,
+    EvalCatalogResponse,
     EvalDashboardResponse,
+    EvalJobCaseProgress,
+    EvalJobCaseStatusType,
+    EvalJobListResponse,
+    EvalJobStatusResponse,
+    EvalModeType,
+    EvalSuiteCatalogItem,
     EvalSuiteSummary,
     OperatorProposalListResponse,
     OperatorProposalResponse,
     OperatorProposalStatusType,
     ReviewOperatorProposalRequest,
+    StartEvalRunRequest,
     SystemConfigListResponse,
     SystemConfigResponse,
     SystemConfigUpsertRequest,
@@ -34,7 +47,10 @@ from src.modules.operations.operations_dto import (
 from src.services.destination_registry import DestinationRegistry
 
 _CAMEL_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])")
-EVAL_RESULTS_DIR = Path(__file__).resolve().parents[5] / "evals" / "results"
+REPO_ROOT = Path(__file__).resolve().parents[5]
+EVAL_RESULTS_DIR = REPO_ROOT / "evals" / "results"
+EVAL_SUITES_FILE = REPO_ROOT / "evals" / "suites.json"
+EVAL_SCRIPTS_DIR = REPO_ROOT / "scripts"
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 _FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset(
@@ -154,7 +170,571 @@ def _check_value_safety(value: Any, path: str) -> str | None:
     return None
 
 
+def _load_eval_harness() -> tuple[Any, Any, Any, Any, Any]:
+    scripts_dir = str(EVAL_SCRIPTS_DIR)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    adapters_mod = importlib.import_module("eval_harness.adapters")
+    contract_mod = importlib.import_module("eval_harness.contract")
+    metrics_mod = importlib.import_module("eval_harness.metrics")
+    registry_mod = importlib.import_module("eval_harness.registry")
+    runner_mod = importlib.import_module("eval_harness.runner")
+    return adapters_mod, contract_mod, metrics_mod, registry_mod, runner_mod
+
+
+def _load_latest_report_as_job() -> EvalJobStatusResponse | None:
+    paths = list(EVAL_RESULTS_DIR.glob("*.json"))
+    if not paths:
+        return None
+    try:
+        latest_path, report = max(
+            ((path, json.loads(path.read_text(encoding="utf-8"))) for path in paths),
+            key=lambda item: datetime.fromisoformat(item[1]["finished_at"]),
+        )
+        if report.get("schema_version") != "1.0.0":
+            return None
+        cases: list[EvalJobCaseProgress] = []
+        latencies: list[float] = []
+        total_tokens = 0
+        total_cost = 0.0
+        has_cost = False
+        passed_cases = 0
+        failed_cases = 0
+        error_cases = 0
+        for suite in report.get("suites", []):
+            suite_id = str(suite["suite_id"])
+            uc = str(suite["uc"])
+            for case in suite.get("cases", []):
+                raw_status = str(case.get("status", "error"))
+                case_status: EvalJobCaseStatusType = (
+                    cast(EvalJobCaseStatusType, raw_status)
+                    if raw_status in {"pass", "fail", "error", "skipped"}
+                    else "error"
+                )
+                if case_status == "pass":
+                    passed_cases += 1
+                elif case_status == "fail":
+                    failed_cases += 1
+                elif case_status == "error":
+                    error_cases += 1
+                tokens = case.get("tokens")
+                if isinstance(tokens, int) and not isinstance(tokens, bool):
+                    total_tokens += tokens
+                else:
+                    tokens = None
+                cost = case.get("cost_usd")
+                if isinstance(cost, int | float) and not isinstance(cost, bool):
+                    total_cost += float(cost)
+                    has_cost = True
+                    cost_val: float | None = float(cost)
+                else:
+                    cost_val = None
+                latency = case.get("latency_ms")
+                latency_val: float | None
+                if isinstance(latency, int | float) and not isinstance(latency, bool):
+                    parsed_latency = float(latency)
+                    latencies.append(parsed_latency)
+                    latency_val = parsed_latency
+                else:
+                    latency_val = None
+                cases.append(
+                    EvalJobCaseProgress(
+                        suite_id=suite_id,
+                        uc=uc,
+                        case_id=str(case["case_id"]),
+                        destination_id=case.get("destination_id"),
+                        status=case_status,
+                        tokens=tokens,
+                        cost_usd=cost_val,
+                        latency_ms=latency_val,
+                        run_id=case.get("run_id"),
+                        failures=[str(item) for item in case.get("failures", [])],
+                    )
+                )
+        raw_mode = report.get("mode")
+        mode: EvalModeType = "offline" if raw_mode == "offline" else "live"
+        return EvalJobStatusResponse(
+            job_id="latest-file",
+            status="completed",
+            mode=mode,
+            suite_id=None,
+            started_at=str(report.get("started_at") or report["finished_at"]),
+            finished_at=str(report["finished_at"]),
+            total_cases=len(cases),
+            completed_cases=len(cases),
+            passed_cases=passed_cases,
+            failed_cases=failed_cases,
+            error_cases=error_cases,
+            total_tokens=total_tokens,
+            total_cost_usd=round(total_cost, 6) if has_cost else None,
+            mean_latency_ms=round(sum(latencies) / len(latencies), 3) if latencies else None,
+            report_file=latest_path.name,
+            cases=cases,
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+class EvalJobManager:
+    """In-memory background runner for admin-triggered eval suites and single cases."""
+
+    MAX_HISTORY = 20
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict[str, Any]] = {}
+        self._order: list[str] = []
+
+    def reset(self) -> None:
+        with self._lock:
+            self._jobs.clear()
+            self._order.clear()
+
+    def list_catalog(self) -> EvalCatalogResponse:
+        try:
+            document = json.loads(EVAL_SUITES_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Eval suite catalog is unavailable"
+            ) from error
+        suites: list[EvalSuiteCatalogItem] = []
+        for raw in document.get("suites", []):
+            fixture_path = REPO_ROOT / str(raw["fixture"])
+            cases: list[EvalCaseCatalogItem] = []
+            if fixture_path.exists():
+                try:
+                    fixture_doc = json.loads(fixture_path.read_text(encoding="utf-8"))
+                    for case in fixture_doc.get("cases", []):
+                        case_id = case.get("case_id")
+                        if isinstance(case_id, str) and case_id:
+                            dest = case.get("destination_id")
+                            cases.append(
+                                EvalCaseCatalogItem(
+                                    case_id=case_id,
+                                    destination_id=dest if isinstance(dest, str) else None,
+                                )
+                            )
+                except (OSError, ValueError, TypeError):
+                    cases = []
+            suites.append(
+                EvalSuiteCatalogItem(
+                    suite_id=str(raw["suite_id"]),
+                    uc=str(raw["uc"]),
+                    title=str(raw["title"]),
+                    status="ready" if raw.get("status") == "ready" else "planned",
+                    modes=[str(m) for m in raw.get("modes", [])],
+                    min_cases=int(raw.get("min_cases", 1)),
+                    cases=cases,
+                )
+            )
+        return EvalCatalogResponse(suites=suites)
+
+    def start_run(self, request: StartEvalRunRequest) -> EvalJobStatusResponse:
+        if request.case_ids is not None and request.suite_id is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "suite_id is required when case_ids is specified",
+            )
+
+        with self._lock:
+            if any(job["status"] in {"queued", "running"} for job in self._jobs.values()):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "Another eval run is already in progress",
+                )
+
+        try:
+            adapters_mod, _contract, _metrics, registry_mod, _runner = _load_eval_harness()
+            all_specs = registry_mod.load_suites(EVAL_SUITES_FILE)
+        except Exception as error:  # noqa: BLE001
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Eval harness is unavailable",
+            ) from error
+
+        selected_specs: list[Any]
+        if request.suite_id is not None:
+            matched = [s for s in all_specs if s.suite_id == request.suite_id]
+            if not matched:
+                raise HTTPException(
+                    status.HTTP_404_NOT_FOUND, f"Unknown eval suite: {request.suite_id}"
+                )
+            spec = matched[0]
+            if spec.status != "ready" or spec.adapter is None:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Suite '{spec.suite_id}' is not ready",
+                )
+            if request.mode not in spec.modes:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Suite '{spec.suite_id}' does not support mode '{request.mode}'",
+                )
+            if spec.adapter not in adapters_mod.ADAPTER_FACTORIES:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Adapter '{spec.adapter}' is not registered",
+                )
+            selected_specs = [spec]
+        else:
+            selected_specs = [
+                s
+                for s in all_specs
+                if s.status == "ready"
+                and s.adapter is not None
+                and request.mode in s.modes
+                and s.adapter in adapters_mod.ADAPTER_FACTORIES
+            ]
+            if not selected_specs:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"No ready eval suites support mode '{request.mode}'",
+                )
+
+        execution_plan: list[tuple[Any, list[dict[str, Any]]]] = []
+        case_entries: list[dict[str, Any]] = []
+        for spec in selected_specs:
+            adapter = adapters_mod.ADAPTER_FACTORIES[spec.adapter](spec, request.mode)
+            try:
+                loaded_cases = adapter.load_cases()
+            except Exception as error:  # noqa: BLE001
+                raise HTTPException(
+                    status.HTTP_503_SERVICE_UNAVAILABLE,
+                    f"Failed to load cases for suite '{spec.suite_id}'",
+                ) from error
+            if request.case_ids is not None:
+                case_by_id = {c["case_id"]: c for c in loaded_cases}
+                unknown = [cid for cid in request.case_ids if cid not in case_by_id]
+                if unknown:
+                    raise HTTPException(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        f"Unknown case_id(s) for suite '{spec.suite_id}': {', '.join(unknown)}",
+                    )
+                chosen_cases = [case_by_id[cid] for cid in request.case_ids]
+            else:
+                chosen_cases = loaded_cases
+            execution_plan.append((spec, chosen_cases))
+            for case in chosen_cases:
+                case_entries.append(
+                    {
+                        "suite_id": spec.suite_id,
+                        "uc": spec.uc,
+                        "case_id": case["case_id"],
+                        "destination_id": case.get("destination_id"),
+                        "status": "pending",
+                        "tokens": None,
+                        "cost_usd": None,
+                        "latency_ms": None,
+                        "run_id": None,
+                        "failures": [],
+                        "started_at": None,
+                        "finished_at": None,
+                    }
+                )
+
+        job_id = str(uuid4())
+        started_at = datetime.now(UTC)
+        job_state: dict[str, Any] = {
+            "job_id": job_id,
+            "status": "queued",
+            "mode": request.mode,
+            "suite_id": request.suite_id,
+            "requested_case_ids": list(request.case_ids or []),
+            "started_at": started_at.isoformat(),
+            "finished_at": None,
+            "total_cases": len(case_entries),
+            "completed_cases": 0,
+            "passed_cases": 0,
+            "failed_cases": 0,
+            "error_cases": 0,
+            "total_tokens": 0,
+            "total_cost_usd": None,
+            "mean_latency_ms": None,
+            "current_suite_id": None,
+            "current_case_id": None,
+            "report_file": None,
+            "error": None,
+            "cases": case_entries,
+        }
+
+        with self._lock:
+            self._jobs[job_id] = job_state
+            self._order.insert(0, job_id)
+            while len(self._order) > self.MAX_HISTORY:
+                evicted = self._order.pop()
+                self._jobs.pop(evicted, None)
+            snapshot = self._snapshot_locked(job_id)
+
+        should_write_report = request.write_report and request.case_ids is None
+        worker = threading.Thread(
+            target=self._run_worker,
+            args=(job_id, execution_plan, request.mode, started_at, should_write_report),
+            daemon=True,
+            name=f"eval-job-{job_id[:8]}",
+        )
+        worker.start()
+        return snapshot
+
+    def list_runs(self) -> EvalJobListResponse:
+        with self._lock:
+            items = [self._snapshot_locked(jid) for jid in self._order if jid in self._jobs]
+            known_reports = {item.report_file for item in items if item.report_file}
+        latest_file = _load_latest_report_as_job()
+        if latest_file is not None and latest_file.report_file not in known_reports:
+            items.append(latest_file)
+        return EvalJobListResponse(items=items)
+
+    def get_run(self, job_id: str) -> EvalJobStatusResponse:
+        if job_id == "latest-file":
+            latest_file = _load_latest_report_as_job()
+            if latest_file is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Eval run not found")
+            return latest_file
+        with self._lock:
+            if job_id not in self._jobs:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Eval run not found")
+            return self._snapshot_locked(job_id)
+
+    def _snapshot_locked(self, job_id: str) -> EvalJobStatusResponse:
+        job = self._jobs[job_id]
+        return EvalJobStatusResponse(
+            job_id=job["job_id"],
+            status=job["status"],
+            mode=job["mode"],
+            suite_id=job["suite_id"],
+            requested_case_ids=list(job["requested_case_ids"]),
+            started_at=job["started_at"],
+            finished_at=job["finished_at"],
+            total_cases=job["total_cases"],
+            completed_cases=job["completed_cases"],
+            passed_cases=job["passed_cases"],
+            failed_cases=job["failed_cases"],
+            error_cases=job["error_cases"],
+            total_tokens=job["total_tokens"],
+            total_cost_usd=job["total_cost_usd"],
+            mean_latency_ms=job["mean_latency_ms"],
+            current_suite_id=job["current_suite_id"],
+            current_case_id=job["current_case_id"],
+            report_file=job["report_file"],
+            error=job["error"],
+            cases=[EvalJobCaseProgress(**entry) for entry in job["cases"]],
+        )
+
+    def _recompute_aggregates_locked(self, job: dict[str, Any]) -> None:
+        completed = 0
+        passed = 0
+        failed = 0
+        errors = 0
+        tokens = 0
+        cost_sum = 0.0
+        has_cost = False
+        latencies: list[float] = []
+        for entry in job["cases"]:
+            st = entry["status"]
+            if st in {"pass", "fail", "error", "skipped"}:
+                completed += 1
+            if st == "pass":
+                passed += 1
+            elif st == "fail":
+                failed += 1
+            elif st == "error":
+                errors += 1
+            if isinstance(entry["tokens"], int):
+                tokens += entry["tokens"]
+            if isinstance(entry["cost_usd"], int | float):
+                cost_sum += float(entry["cost_usd"])
+                has_cost = True
+            if isinstance(entry["latency_ms"], int | float):
+                latencies.append(float(entry["latency_ms"]))
+        job["completed_cases"] = completed
+        job["passed_cases"] = passed
+        job["failed_cases"] = failed
+        job["error_cases"] = errors
+        job["total_tokens"] = tokens
+        job["total_cost_usd"] = round(cost_sum, 6) if has_cost else None
+        job["mean_latency_ms"] = round(sum(latencies) / len(latencies), 3) if latencies else None
+
+    def _run_worker(
+        self,
+        job_id: str,
+        execution_plan: list[tuple[Any, list[dict[str, Any]]]],
+        mode: EvalModeType,
+        started_at: datetime,
+        should_write_report: bool,
+    ) -> None:
+        try:
+            adapters_mod, contract_mod, metrics_mod, _registry, runner_mod = _load_eval_harness()
+            with self._lock:
+                job = self._jobs[job_id]
+                job["status"] = "running"
+
+            suite_results: list[Any] = []
+            case_cursor = 0
+
+            for spec, cases in execution_plan:
+                adapter = adapters_mod.ADAPTER_FACTORIES[spec.adapter](spec, mode)
+                try:
+                    adapter.preflight()
+                except ValueError:
+                    now_iso = datetime.now(UTC).isoformat()
+                    with self._lock:
+                        job = self._jobs[job_id]
+                        for offset in range(len(cases)):
+                            entry = job["cases"][case_cursor + offset]
+                            entry["status"] = "error"
+                            entry["failures"] = ["preflight_failed"]
+                            entry["finished_at"] = now_iso
+                        self._recompute_aggregates_locked(job)
+                    case_cursor += len(cases)
+                    suite_results.append(
+                        contract_mod.SuiteResult(
+                            suite_id=spec.suite_id,
+                            uc=spec.uc,
+                            title=spec.title,
+                            status="failed",
+                            reason="preflight_failed",
+                            min_cases=spec.min_cases,
+                            thresholds=spec.thresholds,
+                            threshold_failures=["preflight_failed"],
+                        )
+                    )
+                    continue
+
+                case_results: list[Any] = []
+                for case in cases:
+                    idx = case_cursor
+                    case_cursor += 1
+                    case_id = case["case_id"]
+                    case_start_iso = datetime.now(UTC).isoformat()
+                    with self._lock:
+                        job = self._jobs[job_id]
+                        job["current_suite_id"] = spec.suite_id
+                        job["current_case_id"] = case_id
+                        job["cases"][idx]["status"] = "running"
+                        job["cases"][idx]["started_at"] = case_start_iso
+
+                    started_perf = time.perf_counter()
+                    try:
+                        execution = adapter.run_case(case)
+                        gold = adapter.load_gold(case_id)
+                        failures, scores = adapter.score_case(case, execution, gold)
+                        case_result = contract_mod.CaseResult(
+                            case_id=case_id,
+                            destination_id=case.get("destination_id"),
+                            status="fail" if failures else "pass",
+                            failures=failures,
+                            latency_ms=execution.latency_ms,
+                            run_id=execution.run_id,
+                            execution_kind=execution.execution_kind,
+                            trace_event_count=execution.trace_event_count,
+                            tokens=execution.tokens,
+                            cost_usd=execution.cost_usd,
+                            error=execution.error,
+                            scores=scores,
+                        )
+                    except Exception as error:  # noqa: BLE001
+                        case_result = contract_mod.CaseResult(
+                            case_id=case_id,
+                            destination_id=case.get("destination_id"),
+                            status="error",
+                            failures=[f"exception:{type(error).__name__}"],
+                            latency_ms=round((time.perf_counter() - started_perf) * 1000, 3),
+                            error=type(error).__name__,
+                        )
+
+                    case_results.append(case_result)
+                    with self._lock:
+                        job = self._jobs[job_id]
+                        entry = job["cases"][idx]
+                        entry["status"] = case_result.status
+                        entry["tokens"] = case_result.tokens
+                        entry["cost_usd"] = case_result.cost_usd
+                        entry["latency_ms"] = case_result.latency_ms
+                        entry["run_id"] = case_result.run_id
+                        entry["failures"] = list(case_result.failures)
+                        entry["finished_at"] = datetime.now(UTC).isoformat()
+                        self._recompute_aggregates_locked(job)
+
+                if should_write_report:
+                    passed = sum(1 for r in case_results if r.status == "pass")
+                    suite_metrics: dict[str, Any] = {
+                        "case_count": len(case_results),
+                        "passed": passed,
+                        "pass_rate": metrics_mod.rate(passed, len(case_results)),
+                        "mean_latency_ms": metrics_mod.mean(r.latency_ms for r in case_results),
+                        "p95_latency_ms": metrics_mod.percentile(
+                            (r.latency_ms for r in case_results), 95
+                        ),
+                        "total_tokens": metrics_mod.total(r.tokens for r in case_results),
+                        "total_cost_usd": metrics_mod.total(r.cost_usd for r in case_results),
+                    }
+                    suite_metrics.update(adapter.summarize(case_results))
+                    threshold_failures = runner_mod._check_thresholds(spec, suite_metrics)
+                    if len(case_results) < spec.min_cases:
+                        threshold_failures.insert(
+                            0, f"Chỉ có {len(case_results)} case, cần ít nhất {spec.min_cases}"
+                        )
+                    suite_results.append(
+                        contract_mod.SuiteResult(
+                            suite_id=spec.suite_id,
+                            uc=spec.uc,
+                            title=spec.title,
+                            status="failed" if threshold_failures else "passed",
+                            reason=None,
+                            min_cases=spec.min_cases,
+                            thresholds=spec.thresholds,
+                            metrics=suite_metrics,
+                            threshold_failures=threshold_failures,
+                            cases=case_results,
+                        )
+                    )
+
+            report_file: str | None = None
+            if should_write_report and suite_results:
+                report = runner_mod.build_report(
+                    suite_results, mode, started_at, label="admin-dashboard"
+                )
+                out_path = EVAL_RESULTS_DIR / f"{started_at.strftime('%Y%m%d-%H%M%S')}-{mode}.json"
+                runner_mod.write_report(report, out_path)
+                report_file = out_path.name
+
+            with self._lock:
+                job = self._jobs[job_id]
+                job["status"] = "completed"
+                job["current_suite_id"] = None
+                job["current_case_id"] = None
+                job["report_file"] = report_file
+                job["finished_at"] = datetime.now(UTC).isoformat()
+        except Exception as error:  # noqa: BLE001
+            with self._lock:
+                job = self._jobs[job_id]
+                job["status"] = "failed"
+                job["current_suite_id"] = None
+                job["current_case_id"] = None
+                job["error"] = type(error).__name__
+                job["finished_at"] = datetime.now(UTC).isoformat()
+
+
+_EVAL_JOB_MANAGER = EvalJobManager()
+
+
 class OperationsService:
+    @staticmethod
+    def eval_catalog() -> EvalCatalogResponse:
+        return _EVAL_JOB_MANAGER.list_catalog()
+
+    @staticmethod
+    def start_eval_run(request: StartEvalRunRequest) -> EvalJobStatusResponse:
+        return _EVAL_JOB_MANAGER.start_run(request)
+
+    @staticmethod
+    def list_eval_runs() -> EvalJobListResponse:
+        return _EVAL_JOB_MANAGER.list_runs()
+
+    @staticmethod
+    def get_eval_run(job_id: str) -> EvalJobStatusResponse:
+        return _EVAL_JOB_MANAGER.get_run(job_id)
+
     @staticmethod
     def latest_eval_report() -> EvalDashboardResponse:
         paths = list(EVAL_RESULTS_DIR.glob("*.json"))

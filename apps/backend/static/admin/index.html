@@ -9,19 +9,196 @@
 </head>
 <body>
   <main class="shell">
-    <header class="masthead"><span class="mark">TGA<span class="mark-dot">.</span></span><span class="eyebrow">Agent operations / 01</span></header>
-    <section class="hero"><p class="kicker">TOUR GUIDE AGENT / QUALITY</p><h1>Eval <em>Control</em></h1><p class="intro">Theo dõi lần đánh giá mới nhất theo use case. Số liệu chỉ xuất hiện sau khi eval được chạy và ghi kết quả trên máy chủ.</p></section>
+    <header class="masthead">
+      <span class="mark">TGA<span class="mark-dot">.</span></span>
+      <span class="eyebrow">Agent operations / 01</span>
+    </header>
+    <section class="hero">
+      <p class="kicker">TOUR GUIDE AGENT / QUALITY</p>
+      <h1>Eval <em>Control</em></h1>
+      <p class="intro">Chạy trực tiếp từng case hoặc toàn bộ suite eval, đồng thời theo dõi tiến độ thực thi và lượng token tiêu thụ theo thời gian thực.</p>
+    </section>
+
     <section id="login-panel" class="panel login-panel" aria-labelledby="login-title">
-      <div><p class="section-index">01 / ACCESS</p><h2 id="login-title">Đăng nhập quản trị</h2><p class="muted">Dùng tài khoản admin của ứng dụng. Phiên đăng nhập chỉ giữ trong tab này.</p></div>
-      <form id="login-form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required></label><button type="submit">Mở dashboard <span aria-hidden="true">↗</span></button></form>
+      <div>
+        <p class="section-index">01 / ACCESS</p>
+        <h2 id="login-title">Đăng nhập quản trị</h2>
+        <p class="muted">Dùng tài khoản admin của ứng dụng. Phiên đăng nhập chỉ giữ trong tab này.</p>
+      </div>
+      <form id="login-form">
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Mở dashboard <span aria-hidden="true">↗</span></button>
+      </form>
     </section>
+
     <section id="dashboard" hidden aria-live="polite">
-      <div class="toolbar"><div><p class="section-index">02 / LATEST RUN</p><h2>Chất lượng agent</h2></div><div class="toolbar-actions"><button id="refresh" type="button" class="secondary">Cập nhật</button><button id="logout" type="button" class="secondary">Đăng xuất</button></div></div>
-      <div id="empty" class="panel empty" hidden><span class="empty-icon">∅</span><h3>Chưa có kết quả eval</h3><p>Chạy bộ eval bằng lệnh của dự án. Khi file kết quả xuất hiện trong <code>evals/results/</code>, làm mới trang này.</p></div>
-      <div id="report" hidden><div class="stats"><article class="stat"><span>CASE ĐẠT</span><strong id="passed">—</strong></article><article class="stat"><span>CASE TRƯỢT</span><strong id="failed">—</strong></article><article class="stat"><span>CHẾ ĐỘ</span><strong id="mode">—</strong></article></div><div class="run-meta"><span id="finished">—</span><span id="suite-count">—</span></div><div class="table-wrap"><table><thead><tr><th>USE CASE / SUITE</th><th>TRẠNG THÁI</th><th>ĐẠT / TRƯỢT</th><th>CHỈ SỐ CHÍNH</th></tr></thead><tbody id="suites"></tbody></table></div></div>
+      <div class="toolbar">
+        <div>
+          <p class="section-index">02 / EVAL OPERATIONS</p>
+          <h2>Chất lượng &amp; Thực thi Agent</h2>
+        </div>
+        <div class="toolbar-actions">
+          <button id="refresh" type="button" class="secondary">Cập nhật</button>
+          <button id="logout" type="button" class="secondary">Đăng xuất</button>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Eval dashboard tabs">
+        <button id="tab-overview" type="button" role="tab" class="tab active" aria-selected="true" aria-controls="panel-overview">
+          Tổng quan &amp; Chạy Eval
+        </button>
+        <button id="tab-monitor" type="button" role="tab" class="tab" aria-selected="false" aria-controls="panel-monitor">
+          Tiến độ &amp; Token <span id="live-dot" class="live-dot" hidden aria-label="Đang chạy"></span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: OVERVIEW & INTERACTIVE RUNNER -->
+      <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="panel runner-bar">
+          <div class="runner-bar-copy">
+            <p class="section-index">02A / RUNNER</p>
+            <h3>Chạy eval trực tiếp</h3>
+            <p class="muted">Chọn chế độ chạy rồi bấm chạy toàn bộ suite, từng suite, hoặc mở rộng để chạy riêng từng case.</p>
+          </div>
+          <div class="runner-controls">
+            <label class="inline-field">
+              <span>CHẾ ĐỘ</span>
+              <select id="run-mode">
+                <option value="live" selected>Live (Model thật)</option>
+                <option value="offline">Offline (Mock)</option>
+              </select>
+            </label>
+            <button id="run-all" type="button">Chạy tất cả suite (Ready)</button>
+          </div>
+        </div>
+
+        <div id="catalog-section" class="catalog-section">
+          <div class="section-head">
+            <p class="section-index">02B / SUITES &amp; CASES</p>
+            <h3>Danh sách Suite &amp; từng Case</h3>
+          </div>
+          <div id="catalog-list" class="catalog-list"></div>
+        </div>
+
+        <div class="section-head">
+          <p class="section-index">02C / LATEST SAVED REPORT</p>
+          <h3>Báo cáo mới nhất trên máy chủ</h3>
+        </div>
+        <div id="empty" class="panel empty" hidden>
+          <span class="empty-icon">∅</span>
+          <h3>Chưa có kết quả eval</h3>
+          <p>Bấm nút chạy ở trên hoặc chạy lệnh CLI của dự án. Khi file kết quả xuất hiện trong <code>evals/results/</code>, số liệu sẽ hiện ở đây.</p>
+        </div>
+        <div id="report" hidden>
+          <div class="stats">
+            <article class="stat"><span>CASE ĐẠT</span><strong id="passed">—</strong></article>
+            <article class="stat"><span>CASE TRƯỢT</span><strong id="failed">—</strong></article>
+            <article class="stat"><span>CHẾ ĐỘ</span><strong id="mode">—</strong></article>
+          </div>
+          <div class="run-meta">
+            <span id="finished">—</span>
+            <span id="suite-count">—</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>USE CASE / SUITE</th>
+                  <th>TRẠNG THÁI</th>
+                  <th>ĐẠT / TRƯỢT</th>
+                  <th>CHỈ SỐ CHÍNH</th>
+                </tr>
+              </thead>
+              <tbody id="suites"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PROGRESS & TOKEN MONITOR -->
+      <section id="panel-monitor" role="tabpanel" aria-labelledby="tab-monitor" hidden>
+        <div class="panel monitor-header">
+          <div class="monitor-top">
+            <div>
+              <p class="section-index">03 / LIVE TELEMETRY</p>
+              <h3>Tiến độ &amp; Token tiêu thụ từng case</h3>
+            </div>
+            <label class="inline-field run-picker">
+              <span>LẦN CHẠY</span>
+              <select id="run-select"></select>
+            </label>
+          </div>
+
+          <div id="monitor-empty" class="empty compact" hidden>
+            <span class="empty-icon">∅</span>
+            <h3>Chưa có phiên chạy nào</h3>
+            <p>Chuyển sang tab <strong>Tổng quan &amp; Chạy Eval</strong> và bấm chạy một case hoặc suite để theo dõi tiến độ và token tại đây.</p>
+          </div>
+
+          <div id="monitor-content" hidden>
+            <div class="progress-block">
+              <div class="progress-meta">
+                <span id="job-status-pill" class="pill">—</span>
+                <strong id="job-progress-text">0 / 0 case (0%)</strong>
+                <span id="job-current" class="muted"></span>
+              </div>
+              <progress id="job-progress" value="0" max="100"></progress>
+              <div class="progress-sub">
+                <span id="job-meta-time">—</span>
+                <span id="job-meta-report">—</span>
+              </div>
+            </div>
+
+            <div class="stats stats-4">
+              <article class="stat"><span>TỔNG TOKEN</span><strong id="mon-tokens">0</strong></article>
+              <article class="stat"><span>CHI PHÍ (USD)</span><strong id="mon-cost">—</strong></article>
+              <article class="stat"><span>ĐỘ TRỄ TB</span><strong id="mon-latency">—</strong></article>
+              <article class="stat stat-neutral"><span>ĐẠT / TRƯỢT / LỖI</span><strong id="mon-outcomes">0 / 0 / 0</strong></article>
+            </div>
+
+            <div class="filter-bar">
+              <label class="inline-field">
+                <span>LỌC SUITE</span>
+                <select id="filter-suite">
+                  <option value="all">Tất cả suite</option>
+                </select>
+              </label>
+              <label class="inline-field">
+                <span>LỌC TRẠNG THÁI</span>
+                <select id="filter-status">
+                  <option value="all">Tất cả</option>
+                  <option value="active">Đang chạy / Chờ</option>
+                  <option value="pass">Đạt</option>
+                  <option value="fail">Trượt / Lỗi</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>CASE ID</th>
+                    <th>SUITE / ĐÍCH</th>
+                    <th>TRẠNG THÁI</th>
+                    <th>TOKEN TIÊU THỤ</th>
+                    <th>CHI PHÍ</th>
+                    <th>ĐỘ TRỄ</th>
+                    <th>CHI TIẾT / LỖI</th>
+                    <th>THAO TÁC</th>
+                  </tr>
+                </thead>
+                <tbody id="monitor-cases"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
     </section>
+
     <p id="status" role="status" class="status" aria-live="polite"></p>
-    <footer><span>TOUR GUIDE AGENT</span><span>Eval evidence · Read only</span></footer>
+    <footer><span>TOUR GUIDE AGENT</span><span>Eval operations &amp; Token monitor</span></footer>
   </main>
 </body>
 </html>
