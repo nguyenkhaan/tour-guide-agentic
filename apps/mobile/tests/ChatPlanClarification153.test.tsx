@@ -1,0 +1,143 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import type { AgentSession, Message, NarrationResponse, NarrationRunResponse, TourGuideApi } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
+
+const poiId = "da-lat:poi:002";
+const proposalId = "proposal-153";
+const stamp = "2026-12-02T00:00:00Z";
+const edit = "Please make four plans instead.";
+const reply = "Please choose at most 3 plans.";
+const session: AgentSession = {
+  agent_session_id: "session-153", destination_id: "da-lat", trip_id: null,
+  kind: "place_qa", title: "General chat", status: "active", created_at: stamp, updated_at: stamp,
+};
+const clarification: NarrationResponse = {
+  run_id: "clarification-run", destination_id: "da-lat", language: "en", status: "needs_clarification",
+  answer: reply, insufficient_evidence: false, retryable: false, progress: [{ stage: "clarifying" }],
+  clarification_options: [], poi_ids: [], citations: [],
+};
+
+function priorHistory(status: NonNullable<Message["plan_proposal"]>["status"] = "awaiting_approval"): Message[] {
+  return [
+    { message_id: "prior-question", agent_session_id: session.agent_session_id, role: "user",
+      content: "Plan a weekend in Da Lat.", created_at: stamp, metadata_json: { request_intent: "auto", poi_ids: [poiId] } },
+    { message_id: "prior-proposal", agent_session_id: session.agent_session_id, role: "assistant",
+      content: "Here is your proposed weekend.", created_at: stamp,
+      plan_proposal: { proposal_id: proposalId, plan_count: 1, plans: [], status } },
+  ];
+}
+
+function persistedHistory(status: NonNullable<Message["plan_proposal"]>["status"]): Message[] {
+  return [...priorHistory(status),
+    { message_id: "edit-question", agent_session_id: session.agent_session_id, role: "user", content: edit, created_at: stamp },
+    { message_id: "edit-reply", agent_session_id: session.agent_session_id, role: "assistant", content: reply,
+      created_at: stamp, run_id: clarification.run_id },
+  ];
+}
+
+function run(result: NarrationResponse): NarrationRunResponse {
+  return { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result };
+}
+
+function mount(chatIntent: "auto" | "knowledge" = "auto") {
+  const onNew = jest.fn();
+  const api = {
+    getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Da Lat" }] }),
+    getDestinationPois: jest.fn().mockResolvedValue({ items: [{ poi_id: poiId, name_vi: "Ga Đà Lạt" }] }),
+    getAgentSession: jest.fn().mockResolvedValue(session),
+    listSessionMessages: jest.fn().mockResolvedValue({ items: priorHistory(), has_more: false }),
+    startNarrationRun: jest.fn().mockResolvedValue(run(clarification)),
+  };
+  render(<AuthProvider api={api as unknown as TourGuideApi}>
+    <NarrationConversation options={{ agentSessionId: session.agent_session_id, chatIntent }} onNew={onNew} />
+  </AuthProvider>);
+  return { api, onNew };
+}
+
+const approve = () => screen.getByTestId(`chat-plan-approve-${proposalId}`);
+const cancel = () => screen.getByTestId(`chat-plan-cancel-${proposalId}`);
+const composer = () => screen.getByLabelText("Câu hỏi về địa điểm");
+const scopedContext = "Đổi ngữ cảnh: Ga Đà Lạt · Da Lat";
+
+async function send(text = edit) {
+  await screen.findByRole("button", { name: scopedContext });
+  fireEvent.changeText(composer(), text);
+  await waitFor(() => expect(screen.getByTestId("narration-send")).toBeEnabled());
+  await act(async () => { fireEvent.press(screen.getByTestId("narration-send")); });
+}
+
+it.each(["superseded", "expired"] as const)("removes %s proposal controls after reconciling the persisted clarification", async (status) => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  api.listSessionMessages.mockResolvedValueOnce({ items: persistedHistory(status), has_more: false });
+
+  await send();
+
+  expect(api.listSessionMessages).toHaveBeenNthCalledWith(2, session.agent_session_id, { limit: 100 });
+  expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
+  expect(screen.queryByTestId(`chat-plan-cancel-${proposalId}`)).toBeNull();
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+  expect(composer()).toHaveDisplayValue("");
+  expect(screen.getByRole("button", { name: "Đổi ngữ cảnh: Khám phá · Da Lat" })).toBeVisible();
+});
+
+it("preserves actionable controls when authoritative history keeps the proposal active", async () => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  api.listSessionMessages.mockResolvedValueOnce({ items: persistedHistory("awaiting_approval"), has_more: false });
+
+  await send();
+
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(2);
+  expect(approve()).toBeEnabled();
+  expect(cancel()).toBeEnabled();
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+});
+
+it.each(["failed", "stale"])("fails closed after a %s history reload and reconciles on authoritative retry", async (result) => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  if (result === "failed") api.listSessionMessages.mockRejectedValueOnce(new Error("History unavailable"));
+
+  await send();
+
+  expect(approve()).toBeDisabled();
+  expect(cancel()).toBeDisabled();
+  await act(async () => { fireEvent.press(approve()); fireEvent.press(cancel()); });
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+
+  const retry = () => screen.getByRole("button", { name: "Tải lại lịch sử" });
+  await act(async () => { fireEvent.press(retry()); });
+  expect(approve()).toBeDisabled();
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+
+  api.listSessionMessages.mockResolvedValueOnce({ items: persistedHistory("awaiting_approval"), has_more: false });
+  await act(async () => { fireEvent.press(retry()); });
+
+  expect(approve()).toBeEnabled();
+  expect(cancel()).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+});
+
+it.each(["auto", "knowledge"] as const)("keeps local narration clarification and POI scope in %s chat", async (intent) => {
+  const { api, onNew } = mount(intent);
+  await screen.findByRole("button", { name: scopedContext });
+  api.startNarrationRun.mockResolvedValueOnce(run({ ...clarification, progress: [],
+    clarification_options: [{ poi_id: poiId, title: "Da Lat Station" }], suggested_destination_id: "nha-trang" }));
+
+  await send("Which station should I visit?");
+
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(1);
+  expect(composer()).toHaveDisplayValue("Which station should I visit?");
+  expect(screen.getByRole("button", { name: scopedContext })).toBeVisible();
+  if (intent === "auto") expect(approve()).toBeEnabled();
+  expect(screen.getAllByText(reply)).toHaveLength(1);
+  fireEvent.press(screen.getByRole("button", { name: "Mở hội thoại ở điểm đến đó" }));
+  expect(onNew).toHaveBeenCalledWith("nha-trang", "Which station should I visit?");
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Da Lat Station" })); });
+  expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({ intent, poi_ids: [poiId] }));
+});
