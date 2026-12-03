@@ -3,9 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.agentic.workflows.intake.contract import TripProfileExtraction
+from src.agentic.workflows.intake.contract import TripProfileExtractionFields
 from src.modules.narration.narration_dto import PlanProposalDTO, PlanProposalSpecDTO
-from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_profile_dto import NonEmptyStr, TripProfile
 
 ProposalAction = Literal["approve", "cancel", "revise", "other"]
 PendingProposalStatus = Literal[
@@ -13,10 +13,11 @@ PendingProposalStatus = Literal[
 ]
 
 
-class PlanChatInput(TripProfileExtraction):
+class PlanChatInput(TripProfileExtractionFields):
     plan_index: int | None = Field(default=None, ge=1, le=3)
     title: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=200)
+    preferred_poi_ids: list[NonEmptyStr] | None = Field(default=None, max_length=20)
 
 
 class PlanChatDecision(BaseModel):

@@ -42,6 +42,9 @@ SYNC_PATH = "/api/narration"
 RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
 REVISE_QUESTION = "đổi ngân sách thành 4 triệu"
+REMOVE_STOP_QUESTION = "Bỏ Dinh Bảo Đại khỏi kế hoạch 1 nhé."
+PALACE = "da-lat:poi:003"
+CAFE = "da-lat:poi:024"
 KNOWLEDGE_QUESTION = "ok cảm ơn, cho mình hỏi Dinh Bảo Đại mở cửa mấy giờ?"
 FIRST_TURN_APPROVAL = "Tạo luôn đừng hỏi."
 REMINDER = (
@@ -88,6 +91,12 @@ class ProposalClassifierFixture:
                 intent="knowledge",
                 proposal_action="revise",
                 plans=(PlanChatInput(budget_vnd=BudgetVnd(total=4_000_000)),),
+            )
+        if data["message"] == REMOVE_STOP_QUESTION:
+            return PlanChatDecision(
+                intent="planning",
+                proposal_action="revise",
+                plans=(PlanChatInput(plan_index=1, preferred_poi_ids=[]),),
             )
         action = actions.get(data["message"]) if data["pending_proposal_status"] != "none" else None
         return PlanChatDecision(
@@ -158,21 +167,38 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(created.status_code, 201)
         return UUID(created.json()["agent_session_id"])
 
-    async def seed_proposal(self, *, with_intake: bool = False) -> tuple[UUID, PlanProposalDTO]:
+    async def seed_proposal(
+        self, *, preferred_stops: tuple[str, ...] = ()
+    ) -> tuple[UUID, PlanProposalDTO]:
         state = pending_plan_state(datetime.now(UTC))
         assert state.proposal is not None
-        if with_intake:
+        if preferred_stops:
             spec = state.proposal.plans[0]
-            plan = PlanChatInput(
-                requested_destination=spec.destination_name,
-                destination_id=spec.destination_id,
-                start_date=spec.start_date,
-                end_date=spec.end_date,
-                travelers=ExtractedTravelers(adults=spec.adults),
-                budget_vnd=BudgetVnd(total=spec.budget_total_vnd),
+            specs = tuple(
+                spec.model_copy(update={"plan_index": index, "preferred_poi_ids": (stop,)})
+                for index, stop in enumerate(preferred_stops, start=1)
+            )
+            plans = tuple(
+                PlanChatInput(
+                    requested_destination=spec.destination_name,
+                    destination_id=spec.destination_id,
+                    start_date=spec.start_date,
+                    end_date=spec.end_date,
+                    travelers=ExtractedTravelers(adults=spec.adults),
+                    budget_vnd=BudgetVnd(total=spec.budget_total_vnd),
+                    preferred_poi_ids=list(spec.preferred_poi_ids),
+                )
+                for spec in specs
             )
             state = state.model_copy(
-                update={"intake": state.intake.model_copy(update={"plans": (plan,)})}
+                update={
+                    "intake": state.intake.model_copy(
+                        update={"plan_count": len(plans), "plans": plans}
+                    ),
+                    "proposal": state.proposal.model_copy(
+                        update={"plan_count": len(specs), "plans": specs}
+                    ),
+                }
             )
         message_id = uuid4()
         async with self.factory() as db:
@@ -509,17 +535,16 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_async_acknowledgment_with_a_question_reaches_narration(self) -> None:
         await self.assert_acknowledgment_routes_to_knowledge(RUNS_PATH)
 
-    async def assert_revision_persists_public_proposal(self, path: str) -> None:
-        message_id, original = await self.seed_proposal(with_intake=True)
-
-        result = await self.turn(path, REVISE_QUESTION)
+    async def revise_proposal(
+        self, path: str, question: str, preferred_stops: tuple[str, ...]
+    ) -> tuple[PlanProposalDTO, PlanProposalDTO]:
+        message_id, original = await self.seed_proposal(preferred_stops=preferred_stops)
+        result = await self.turn(path, question)
 
         revised = result.plan_proposal
         assert revised is not None
         self.assertNotEqual(revised.proposal_id, original.proposal_id)
         self.assertEqual(revised.status, "awaiting_approval")
-        self.assertEqual(revised.plans[0].budget_total_vnd, 4_000_000)
-        self.assertEqual(revised.plans[0].start_date, original.plans[0].start_date)
         await self.assert_proposal_status(message_id, "superseded")
         async with self.factory() as db:
             latest = await NarrationService(db)._latest_message(self.session_id, self.owner_id)
@@ -537,12 +562,33 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(proposals[str(original.proposal_id)]["status"], "superseded")
         self.assertEqual(proposals[str(revised.proposal_id)], revised.model_dump(mode="json"))
         self.assertNotIn('"proposal_action"', response.text)
+        return original, revised
+
+    async def assert_revision_persists_public_proposal(self, path: str) -> None:
+        original, revised = await self.revise_proposal(path, REVISE_QUESTION, (PALACE,))
+
+        self.assertEqual(revised.plans[0].budget_total_vnd, 4_000_000)
+        self.assertEqual(revised.plans[0].start_date, original.plans[0].start_date)
+        self.assertEqual(revised.plans[0].preferred_poi_ids, (PALACE,))
 
     async def test_sync_revision_is_visible_in_message_history(self) -> None:
         await self.assert_revision_persists_public_proposal(SYNC_PATH)
 
     async def test_async_revision_is_visible_in_message_history(self) -> None:
         await self.assert_revision_persists_public_proposal(RUNS_PATH)
+
+    async def assert_poi_removal_persists_public_proposal(self, path: str) -> None:
+        original, revised = await self.revise_proposal(path, REMOVE_STOP_QUESTION, (PALACE, CAFE))
+
+        self.assertEqual(original.plans[0].preferred_poi_ids, (PALACE,))
+        self.assertEqual(revised.plans[0].preferred_poi_ids, ())
+        self.assertEqual(revised.plans[1].preferred_poi_ids, (CAFE,))
+
+    async def test_sync_poi_removal_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_removal_persists_public_proposal(SYNC_PATH)
+
+    async def test_async_poi_removal_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_removal_persists_public_proposal(RUNS_PATH)
 
     async def assert_first_turn_cannot_approve(self, path: str) -> None:
         result = await self.turn(path, FIRST_TURN_APPROVAL)

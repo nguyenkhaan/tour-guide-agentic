@@ -9,6 +9,7 @@ from src.agentic.memory.planning import PlannerMemoryPolicy
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.shared.privacy import sanitize_replan_instruction
+from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.agentic.workflows.intake.nodes.validate_profile import (
     build_trip_profile,
     destination_id_for_name,
@@ -82,7 +83,8 @@ async def extract_plans(
                     "(e.g. 'ok cảm ơn, hỏi thêm...' has intent knowledge). A direct reply like "
                     "'chốt kế hoạch nhé' or 'sounds good, go ahead' confirms the proposal. "
                     "For planning, "
-                    "return only facts in the current message; the server merges unchanged fields. "
+                    "return only facts in the current message unless a field calls for a complete "
+                    "updated list; the server merges unchanged fields. "
                     "Set a one-based plan_index when the user edits a specific plan; leave it null for "
                     "shared edits. Set plan_count when the user specifies it, even if over 3, "
                     "otherwise leave it null. For variations of one trip emit one specification "
@@ -101,9 +103,12 @@ async def extract_plans(
                     "to each shared plan unless that plan specifies its own timing. "
                     "When explicit start and end calendar dates are given, return accurate start_date "
                     "and end_date values and leave stated_duration_days null if it conflicts with the "
-                    "inclusive calendar range. Use poi_catalog IDs in preferred_poi_ids only for the "
-                    "specific plan requesting those stops. Never include negated or excluded stops "
-                    "(e.g. 'đừng đi', 'trừ', 'không muốn đi'). "
+                    "inclusive calendar range. Set preferred_poi_ids to null when the current message "
+                    "does not change preferred stops. For a stop edit, return the full updated list for "
+                    "the affected plan, keeping its other prior stops unless the user changes them. "
+                    "Return [] when the user removes that plan's only preferred stop or clears all its "
+                    "preferred stops. Use only poi_catalog IDs for the relevant plan. "
+                    "Never include negated or excluded stops (e.g. 'đừng đi', 'trừ', 'không muốn đi'). "
                     "Set lodging only when the message mentions accommodation, room, hotel, or homestay: "
                     "use mode 'none' (with accommodation_poi_id null) whenever the user says they already "
                     "booked or arranged lodging or declines or skips lodging (e.g. 'tự đặt phòng rồi', "
@@ -245,11 +250,12 @@ def resolve_plan(
         else {}
     )
     selected = list(
-        dict.fromkeys(poi_id for poi_id in resolved.preferred_poi_ids if poi_id in catalog)
+        dict.fromkeys(poi_id for poi_id in (resolved.preferred_poi_ids or ()) if poi_id in catalog)
     )
     lodging_id = resolved.lodging.accommodation_poi_id if resolved.lodging else None
-    resolved = resolved.model_copy(
-        update={
+    profile_input = TripProfileExtraction.model_validate(
+        {
+            **resolved.model_dump(exclude={"plan_index", "title", "notes"}),
             "preferred_poi_ids": selected,
             "lodging": None
             if lodging_id and catalog.get(lodging_id, {}).get("category") != "accommodation"
@@ -257,10 +263,10 @@ def resolve_plan(
         }
     )
     try:
-        profile, questions = build_trip_profile(resolved)
+        profile, questions = build_trip_profile(profile_input)
     except ValueError:
         profile, questions = build_trip_profile(
-            resolved.model_copy(update={"preferred_poi_ids": [], "lodging": None})
+            profile_input.model_copy(update={"preferred_poi_ids": [], "lodging": None})
         )
     if profile.route == "unsupported":
         return ResolvedChatPlan(profile=profile)

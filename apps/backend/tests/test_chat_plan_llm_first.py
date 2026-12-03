@@ -14,7 +14,11 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.contract import ExtractedTravelers
-from src.agentic.workflows.plan_chat.contract import PlanChatDecision, PlanChatInput
+from src.agentic.workflows.plan_chat.contract import (
+    PlanChatDecision,
+    PlanChatExtraction,
+    PlanChatInput,
+)
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
 from src.agentic.workflows.plan_chat.nodes import extract_plans, resolve_plan
 from src.services.destination_registry import DestinationRegistry
@@ -205,6 +209,57 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(intake.plans[0].preferred_poi_ids, ["da-lat:poi:003"])
         self.assertEqual(intake.plans[1].preferred_poi_ids, [OTHER_DESTINATION_POI])
         self.assertNotIn("da-lat:poi:009", intake.plans[0].preferred_poi_ids)
+
+    async def test_removing_the_only_preferred_stop_clears_only_the_targeted_plan(self) -> None:
+        previous = PlanChatExtraction(
+            intent="planning",
+            plan_count=2,
+            plans=(
+                PlanChatInput(requested_destination="Da Lat", preferred_poi_ids=["da-lat:poi:003"]),
+                PlanChatInput(
+                    requested_destination="Nha Trang", preferred_poi_ids=[OTHER_DESTINATION_POI]
+                ),
+            ),
+        )
+        decision = PlanChatDecision(
+            intent="planning",
+            proposal_action="revise",
+            plans=(PlanChatInput(plan_index=1, preferred_poi_ids=[]),),
+        )
+
+        revised = await extract_plans(
+            self.runtime(decision),
+            self.registry,
+            "Kế hoạch 1 bỏ Dinh Bảo Đại nhé.",
+            previous,
+            "awaiting_approval_adjacent",
+        )
+
+        self.assertEqual(revised.plans[0].preferred_poi_ids, [])
+        self.assertEqual(revised.plans[1].preferred_poi_ids, [OTHER_DESTINATION_POI])
+
+    async def test_unrelated_revision_preserves_preferred_stops(self) -> None:
+        previous = PlanChatExtraction(
+            intent="planning", plans=(PlanChatInput(preferred_poi_ids=[CAFE]),)
+        )
+        decision = PlanChatDecision.model_validate(
+            {
+                "intent": "planning",
+                "proposal_action": "revise",
+                "plans": [{"budget_vnd": {"total": 4_000_000}, "preferred_poi_ids": None}],
+            }
+        )
+
+        revised = await extract_plans(
+            self.runtime(decision),
+            self.registry,
+            "đổi ngân sách thành 4 triệu",
+            previous,
+            "awaiting_approval_adjacent",
+        )
+
+        self.assertEqual(revised.plans[0].preferred_poi_ids, [CAFE])
+        self.assertEqual(revised.plans[0].budget_vnd.total, 4_000_000)
 
     async def test_single_token_destination_resolves_but_unspecified_stays_unresolved(self) -> None:
         named = await extract_plans(
