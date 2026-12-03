@@ -1,5 +1,7 @@
 import asyncio
+import json
 import unittest
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Literal
@@ -7,18 +9,26 @@ from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import httpx
+from langchain_core.messages import BaseMessage
+from langchain_core.runnables import RunnableLambda
+from pydantic import BaseModel
 from sqlalchemy import select, text
 
+from src.agentic.model.contract import StructuredRunnable
+from src.agentic.workflows.intake.contract import ExtractedTravelers
+from src.agentic.workflows.plan_chat.contract import PlanChatDecision, PlanChatInput, ProposalAction
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.modules.memory_proposal.memory_proposal_service import PRIVATE_INPUT_PLACEHOLDER
+from src.modules.narration import narration_service
 from src.modules.narration.narration_dto import (
     NarrationResponse,
     NarrationRunResponse,
     PlanProposalDTO,
 )
 from src.modules.narration.narration_service import NarrationService
+from src.shared.trip_profile_dto import BudgetVnd
 from tests.narration_http_server import create_test_app
 from tests.test_chat_plan_approval_guard import (
     MEMORY_ONLY_QUESTION,
@@ -31,10 +41,39 @@ from tests.test_planner_graph import _agent, _draft, _valid_day
 SYNC_PATH = "/api/narration"
 RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
+REVISE_QUESTION = "đổi ngân sách thành 4 triệu"
+KNOWLEDGE_QUESTION = "ok cảm ơn, cho mình hỏi Dinh Bảo Đại mở cửa mấy giờ?"
 REMINDER = (
     "There is a pending plan proposal earlier in this conversation. "
     "Please use the Approve or Cancel button on that proposal card."
 )
+
+
+class ProposalClassifierFixture:
+    def structured(self, schema: type[BaseModel]) -> StructuredRunnable:
+        return RunnableLambda(self.classify)
+
+    def classify(self, messages: list[BaseMessage]) -> PlanChatDecision:
+        data = json.loads(messages[1].content)
+        actions: dict[str, ProposalAction] = {
+            "ok": "approve",
+            VI_APPROVE: "approve",
+            VI_CANCEL: "cancel",
+            "sounds good, go ahead": "approve",
+            "thôi không tạo nữa": "cancel",
+            KNOWLEDGE_QUESTION: "other",
+        }
+        if data["message"] == REVISE_QUESTION:
+            return PlanChatDecision(
+                intent="knowledge",
+                proposal_action="revise",
+                plans=(PlanChatInput(budget_vnd=BudgetVnd(total=4_000_000)),),
+            )
+        action = actions.get(data["message"]) if data["pending_proposal_status"] != "none" else None
+        return PlanChatDecision(
+            intent="planning" if action in {"approve", "cancel"} else "knowledge",
+            proposal_action=action,
+        )
 
 
 class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
@@ -49,6 +88,15 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.owner_id = integration["owner_ids"][0]
         self.client.headers.update(await self.login("traveler@example.test"))
         self.session_id = await self.create_session()
+        fixture_runtime = narration_service.create_agent_runtime
+
+        def runtime(*, context, session, trace_sink):
+            runtime = fixture_runtime(context=context, session=session, trace_sink=trace_sink)
+            if context.destination_id is None:
+                return replace(runtime, model=ProposalClassifierFixture())
+            return runtime
+
+        self.enterContext(patch.object(narration_service, "create_agent_runtime", runtime))
 
         planner, _, _ = _agent([_draft(_valid_day())])
         self.plan_execution = self.enterContext(patch.object(planner, "plan", wraps=planner.plan))
@@ -89,9 +137,22 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(created.status_code, 201)
         return UUID(created.json()["agent_session_id"])
 
-    async def seed_proposal(self) -> tuple[UUID, PlanProposalDTO]:
+    async def seed_proposal(self, *, with_intake: bool = False) -> tuple[UUID, PlanProposalDTO]:
         state = pending_plan_state(datetime.now(UTC))
         assert state.proposal is not None
+        if with_intake:
+            spec = state.proposal.plans[0]
+            plan = PlanChatInput(
+                requested_destination=spec.destination_name,
+                destination_id=spec.destination_id,
+                start_date=spec.start_date,
+                end_date=spec.end_date,
+                travelers=ExtractedTravelers(adults=spec.adults),
+                budget_vnd=BudgetVnd(total=spec.budget_total_vnd),
+            )
+            state = state.model_copy(
+                update={"intake": state.intake.model_copy(update={"plans": (plan,)})}
+            )
         message_id = uuid4()
         async with self.factory() as db:
             session = await db.get(AgentSessionModel, self.session_id)
@@ -371,7 +432,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         message_id, proposal = await self.seed_proposal()
         another_session = await self.create_session()
         await self.ask_knowledge(SYNC_PATH, agent_session_id=str(another_session))
-        result = await self.turn(SYNC_PATH, "ok")
+        result = await self.turn(SYNC_PATH, "sounds good, go ahead")
         await self.assert_draft(result, proposal)
         await self.assert_proposal_status(message_id, "approved")
 
@@ -407,8 +468,37 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_adjacent_text_cancel(self) -> None:
         message_id, proposal = await self.seed_proposal()
-        result = await self.turn(RUNS_PATH, VI_CANCEL, language="vi")
+        result = await self.turn(RUNS_PATH, "thôi không tạo nữa", language="vi")
         await self.assert_cancelled(result, proposal, message_id)
+
+    async def test_acknowledgment_with_a_question_does_not_approve_adjacent_proposal(self) -> None:
+        message_id, _ = await self.seed_proposal()
+
+        result = await self.turn(SYNC_PATH, KNOWLEDGE_QUESTION)
+
+        self.assertEqual(result.status, "completed")
+        self.assertTrue(result.citations)
+        self.assertIsNone(result.plan_proposal)
+        self.assertEqual(await self.owned_trips(), [])
+        await self.assert_proposal_status(message_id, "awaiting_approval")
+
+    async def test_revision_supersedes_proposal_and_drops_transient_action(self) -> None:
+        message_id, original = await self.seed_proposal(with_intake=True)
+
+        result = await self.turn(RUNS_PATH, REVISE_QUESTION)
+
+        revised = result.plan_proposal
+        assert revised is not None
+        self.assertNotEqual(revised.proposal_id, original.proposal_id)
+        self.assertEqual(revised.status, "awaiting_approval")
+        self.assertEqual(revised.plans[0].budget_total_vnd, 4_000_000)
+        self.assertEqual(revised.plans[0].start_date, original.plans[0].start_date)
+        await self.assert_proposal_status(message_id, "superseded")
+        async with self.factory() as db:
+            latest = await NarrationService(db)._latest_message(self.session_id, self.owner_id)
+            assert latest is not None
+            self.assertIsNone(latest.metadata_json["plan_chat_state"]["intake"]["proposal_action"])
+        self.assertEqual(await self.owned_trips(), [])
 
     async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
         await self.assert_approval_race(SYNC_PATH, explicit=True)
@@ -417,7 +507,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         await self.assert_approval_race(SYNC_PATH, explicit=False)
 
     async def test_mixed_sync_async_targetless_approval_race_reaches_postgresql(self) -> None:
-        await self.assert_approval_race(RUNS_PATH, explicit=False)
+        await self.assert_approval_race(SYNC_PATH, explicit=False, winner_path=RUNS_PATH)
 
     async def test_sync_acknowledgments_without_adjacent_proposal_reach_narration(self) -> None:
         await self.assert_unrelated_acknowledgments_reach_narration(SYNC_PATH)
@@ -461,7 +551,9 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.plan_execution.await_count, planner_invocations)
         await self.assert_proposal_status(message_id, "approved")
 
-    async def assert_approval_race(self, competing_path: str, *, explicit: bool) -> None:
+    async def assert_approval_race(
+        self, competing_path: str, *, explicit: bool, winner_path: str = SYNC_PATH
+    ) -> None:
         message_id, proposal = await self.seed_proposal()
         lock_read = asyncio.Event()
         release = asyncio.Event()
@@ -476,7 +568,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
         async def hold_first_state_read(service, session_id, subject):
             state = await original_plan_state(service, session_id, subject)
-            if not lock_read.is_set():
+            if not backend_pids.empty() and not lock_read.is_set():
                 lock_read.set()
                 await release.wait()
             return state
@@ -495,23 +587,24 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(NarrationService, "_session", observe_session),
             patch.object(NarrationService, "_latest_plan_state", hold_first_state_read),
         ):
-            async with asyncio.timeout(30), asyncio.TaskGroup() as requests:
-                winner = requests.create_task(approve(SYNC_PATH))
-                await lock_read.wait()
-                winner_pid = await backend_pids.get()
-                loser = requests.create_task(approve(competing_path))
-                try:
-                    loser_pid = await backend_pids.get()
-                    self.assertNotEqual(winner_pid, loser_pid)
-                    async with self.factory() as db:
+            async with self.factory() as db, asyncio.TaskGroup() as requests:
+                await db.connection()
+                async with asyncio.timeout(30):
+                    winner = requests.create_task(approve(winner_path))
+                    await lock_read.wait()
+                    winner_pid = await backend_pids.get()
+                    loser = requests.create_task(approve(competing_path))
+                    try:
+                        loser_pid = await backend_pids.get()
+                        self.assertNotEqual(winner_pid, loser_pid)
                         while winner_pid not in await db.scalar(
                             text("SELECT pg_blocking_pids(:pid)"), {"pid": loser_pid}
                         ):
                             self.assertFalse(loser.done(), "Approval bypassed the session row lock")
                             await asyncio.sleep(0.05)
-                    self.planner.assert_not_called()
-                finally:
-                    release.set()
+                        self.planner.assert_not_called()
+                    finally:
+                        release.set()
 
         await self.assert_draft(winner.result(), proposal)
         self.assertEqual(loser.result().answer, "This proposal is no longer active.")

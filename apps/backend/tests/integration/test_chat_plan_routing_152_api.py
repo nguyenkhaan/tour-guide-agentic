@@ -128,6 +128,8 @@ class ChatPlanRouting152ApiTests(unittest.IsolatedAsyncioTestCase):
                     PlanChatInput.model_validate(
                         {
                             "requested_destination": destination,
+                            "start_date": "2099-12-20",
+                            "end_date": "2099-12-22",
                             "travelers": {"adults": 2},
                             "budget_vnd": {"total": 5_000_000},
                             "lodging": {"mode": "auto"},

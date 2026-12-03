@@ -7,6 +7,11 @@ from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.modules.narration.narration_dto import PlanProposalDTO, PlanProposalSpecDTO
 from src.shared.trip_profile_dto import TripProfile
 
+ProposalAction = Literal["approve", "cancel", "revise", "other"]
+PendingProposalStatus = Literal[
+    "none", "awaiting_approval_adjacent", "awaiting_approval_interrupted"
+]
+
 
 class PlanChatInput(TripProfileExtraction):
     plan_index: int | None = Field(default=None, ge=1, le=3)
@@ -18,6 +23,7 @@ class PlanChatDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     intent: Literal["planning", "knowledge"]
+    proposal_action: ProposalAction | None = None
     plan_count: int | None = Field(default=None, ge=1)
     plans: tuple[PlanChatInput, ...] = Field(default=(), max_length=3)
 

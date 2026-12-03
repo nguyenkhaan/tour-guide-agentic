@@ -6,6 +6,7 @@ from langgraph.graph import END, START, StateGraph
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.workflows.plan_chat.contract import (
+    PendingProposalStatus,
     PlanChatExtraction,
     PlanChatInput,
     ResolvedChatPlan,
@@ -27,13 +28,19 @@ async def run_plan_chat(
     previous: PlanChatExtraction | None,
     language: Language,
     read_preferences: Callable[[str | None], Awaitable[UserPreferenceSnapshot]],
+    pending_proposal_status: PendingProposalStatus = "none",
 ) -> tuple[PlanChatExtraction, tuple[ResolvedChatPlan, ...]]:
     async def extract(state: _State) -> _State:
-        return {**state, "extraction": await extract_plans(runtime, registry, question, previous)}
+        intake = await extract_plans(runtime, registry, question, previous, pending_proposal_status)
+        return {**state, "extraction": intake}
 
     async def resolve(state: _State) -> _State:
         intake = state["extraction"]
-        if intake.intent != "planning" or intake.plan_count > 3:
+        if (
+            intake.proposal_action in {"approve", "cancel"}
+            or intake.intent != "planning"
+            or intake.plan_count > 3
+        ):
             return state
         plans = intake.plans or (PlanChatInput(),)
         if len(plans) == 1:

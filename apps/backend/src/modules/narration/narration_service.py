@@ -22,9 +22,9 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
-from src.agentic.workflows.plan_chat.contract import ChatPlanState
+from src.agentic.workflows.plan_chat.contract import ChatPlanState, PendingProposalStatus
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
-from src.agentic.workflows.plan_chat.nodes import proposal_profile, text_action
+from src.agentic.workflows.plan_chat.nodes import proposal_profile
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -692,87 +692,41 @@ class NarrationService:
                 created_plans=cards,
             )
 
-        action = body.action or text_action(question)
-        session = await self._session(
-            session_id,
-            subject,
-            body.destination_id,
-            for_update=action is not None,
-            general_chat=True,
-        )
-        assert session is not None
-        if session.trip_id is not None or await self._knowledge_only_session(session_id, subject):
-            if body.action is not None:
-                raise HTTPException(409, "Plan actions require a general chat session")
-            return None
-        row, state = await self._latest_plan_state(session_id, subject)
-        now = datetime.now(UTC)
-        previous_id = row.message_id if row else None
-        previous = (
-            state
-            if state
-            and state.expires_at > now
-            and (state.proposal is None or state.proposal.status == "awaiting_approval")
-            else None
-        )
-        if action is not None:
-            if body.action is None:
-                candidate = state.proposal if state and state.expires_at > now else None
-                if (
-                    row is None
-                    or candidate is None
-                    or (
-                        candidate.status != "awaiting_approval"
-                        and not (action == "approve_plan" and candidate.status == "approved")
-                    )
-                ):
-                    await self._db.rollback()
-                    return None
-                latest = await self._latest_message(session_id, subject)
-                if (
-                    latest is None
-                    or latest.message_id != row.message_id
-                    or row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
-                ):
-                    if candidate.status == "approved":
-                        await self._db.rollback()
-                        return None
-                    await progress("clarifying")
-                    result = reply(
-                        "There is a pending plan proposal earlier in this conversation. "
-                        "Please use the Approve or Cancel button on that proposal card."
-                        if english
-                        else "Bạn đang có đề xuất kế hoạch chờ xác nhận trước đó. "
-                        "Vui lòng nhấn nút Đồng ý tạo kế hoạch hoặc Huỷ trực tiếp trên thẻ đề xuất.",
-                        status="needs_clarification",
-                    )
-                    self._save_messages(
-                        session,
-                        subject,
-                        question,
-                        result,
-                        {"intent": "trip", "request_intent": "auto"},
-                        keep_scope=True,
-                    )
-                    await self._db.commit()
-                    return result
-            proposal = previous.proposal if previous else None
-            if (
-                row is None
-                or state is None
-                or proposal is None
-                or (body.proposal_id is not None and body.proposal_id != proposal.proposal_id)
-            ):
-                await self._db.rollback()
-                return reply(
-                    "This proposal is no longer active."
-                    if english
-                    else "Đề xuất này không còn hiệu lực."
-                )
+        events: list[TraceEvent] = []
+
+        async def save_events() -> None:
+            sink = DatabaseTraceSink(self._db, subject)
+            for event in events:
+                await sink(event)
+
+        async def inactive() -> NarrationResponse:
+            await self._db.rollback()
+            return reply(
+                "This proposal is no longer active."
+                if english
+                else "Đề xuất này không còn hiệu lực."
+            )
+
+        async def proposal_is_adjacent(row: MessageModel) -> bool:
+            latest = await self._latest_message(session_id, subject)
+            return (
+                latest is not None
+                and latest.message_id == row.message_id
+                and not row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
+            )
+
+        async def finish_action(
+            session: AgentSessionModel,
+            row: MessageModel,
+            state: ChatPlanState,
+            proposal: PlanProposalDTO,
+            action: Literal["approve_plan", "cancel_plan"],
+        ) -> NarrationResponse:
             resolved = proposal.model_copy(
                 update={"status": "approved" if action == "approve_plan" else "cancelled"}
             )
             self._resolve_proposal(row, state, resolved)
+            await save_events()
             if action == "cancel_plan":
                 result = reply(
                     "Plan proposal cancelled." if english else "Đã huỷ đề xuất kế hoạch.",
@@ -800,12 +754,12 @@ class NarrationService:
                 cards=cards,
                 status="completed" if cards else "generation_failed",
             )
-            session = await self._session(
+            locked_session = await self._session(
                 session_id, subject, body.destination_id, for_update=True, general_chat=True
             )
-            assert session is not None
+            assert locked_session is not None
             self._save_messages(
-                session,
+                locked_session,
                 subject,
                 question,
                 result,
@@ -815,11 +769,49 @@ class NarrationService:
             await self._db.commit()
             return result
 
+        session = await self._session(
+            session_id,
+            subject,
+            body.destination_id,
+            for_update=body.action is not None,
+            general_chat=True,
+        )
+        assert session is not None
+        if session.trip_id is not None or await self._knowledge_only_session(session_id, subject):
+            if body.action is not None:
+                raise HTTPException(409, "Plan actions require a general chat session")
+            return None
+        row, state = await self._latest_plan_state(session_id, subject)
+        previous_id = row.message_id if row else None
+        previous = (
+            state
+            if state
+            and state.expires_at > datetime.now(UTC)
+            and (state.proposal is None or state.proposal.status == "awaiting_approval")
+            else None
+        )
+        proposal = previous.proposal if previous else None
+        if body.action is not None:
+            if (
+                row is None
+                or previous is None
+                or proposal is None
+                or (body.proposal_id is not None and body.proposal_id != proposal.proposal_id)
+            ):
+                return await inactive()
+            return await finish_action(session, row, previous, proposal, body.action)
+
+        pending_proposal_status: PendingProposalStatus = "none"
+        if row is not None and proposal is not None:
+            pending_proposal_status = (
+                "awaiting_approval_adjacent"
+                if await proposal_is_adjacent(row)
+                else "awaiting_approval_interrupted"
+            )
         await self._db.rollback()
         context = AuthenticatedRunContext(
             user_id=subject, agent_session_id=session_id, trip_id=None, run_id=run_id
         )
-        events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
@@ -850,6 +842,7 @@ class NarrationService:
                 previous.intake if previous else None,
                 language,
                 read_preferences,
+                pending_proposal_status=pending_proposal_status,
             )
         except (ValueError, ToolError):
             if previous is None:
@@ -860,6 +853,55 @@ class NarrationService:
                 else "Tính năng lập kế hoạch tạm thời không khả dụng.",
                 status="provider_unavailable",
             )
+        if intake.proposal_action in {"approve", "cancel"} and pending_proposal_status != "none":
+            session = await self._session(
+                session_id, subject, body.destination_id, for_update=True, general_chat=True
+            )
+            assert session is not None
+            if pending_proposal_status == "awaiting_approval_adjacent":
+                current_row, current = await self._latest_plan_state(session_id, subject)
+                current_proposal = current.proposal if current else None
+                if (
+                    current_row is None
+                    or current_row.message_id != previous_id
+                    or current is None
+                    or current_proposal is None
+                    or current_proposal.status != "awaiting_approval"
+                    or proposal is None
+                    or current_proposal.proposal_id != proposal.proposal_id
+                ):
+                    return await inactive()
+                adjacent = await proposal_is_adjacent(current_row)
+                if current.expires_at <= datetime.now(UTC):
+                    return await inactive()
+                if adjacent:
+                    action: Literal["approve_plan", "cancel_plan"] = (
+                        "approve_plan" if intake.proposal_action == "approve" else "cancel_plan"
+                    )
+                    return await finish_action(
+                        session, current_row, current, current_proposal, action
+                    )
+
+            await progress("clarifying")
+            result = reply(
+                "There is a pending plan proposal earlier in this conversation. "
+                "Please use the Approve or Cancel button on that proposal card."
+                if english
+                else "Bạn đang có đề xuất kế hoạch chờ xác nhận trước đó. "
+                "Vui lòng nhấn nút Đồng ý tạo kế hoạch hoặc Huỷ trực tiếp trên thẻ đề xuất.",
+                status="needs_clarification",
+            )
+            self._save_messages(
+                session,
+                subject,
+                question,
+                result,
+                {"intent": "trip", "request_intent": "auto"},
+                keep_scope=True,
+            )
+            await save_events()
+            await self._db.commit()
+            return result
         if intake.intent == "knowledge":
             return None
         updated: ChatPlanState | None = None
@@ -881,7 +923,8 @@ class NarrationService:
             )
         else:
             updated = ChatPlanState(
-                intake=intake, expires_at=datetime.now(UTC) + timedelta(minutes=30)
+                intake=intake.model_copy(update={"proposal_action": None}),
+                expires_at=datetime.now(UTC) + timedelta(minutes=30),
             )
             specs = tuple(plan.spec for plan in plans if plan.spec)
             if len(specs) != intake.plan_count:
@@ -942,9 +985,7 @@ class NarrationService:
                 "plan_chat_state": updated.model_dump(mode="json") if updated else None
             },
         )
-        sink = DatabaseTraceSink(self._db, subject)
-        for event in events:
-            await sink(event)
+        await save_events()
         await self._db.commit()
         return result
 
