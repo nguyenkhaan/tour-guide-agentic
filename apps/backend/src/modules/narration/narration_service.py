@@ -22,7 +22,11 @@ from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
-from src.agentic.workflows.plan_chat.contract import ChatPlanState, PendingProposalStatus
+from src.agentic.workflows.plan_chat.contract import (
+    PREFERRED_POI_LIMIT,
+    ChatPlanState,
+    PendingProposalStatus,
+)
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
 from src.agentic.workflows.plan_chat.nodes import proposal_profile
 from src.db import get_sessionmaker
@@ -905,7 +909,18 @@ class NarrationService:
         if intake.intent == "knowledge":
             return None
         updated: ChatPlanState | None = None
-        if intake.plan_count > 3:
+        limit_plan_index = intake.preferred_poi_limit_plan_index
+        if limit_plan_index is not None:
+            await progress("clarifying")
+            result = reply(
+                f"Plan {limit_plan_index} can have at most {PREFERRED_POI_LIMIT} preferred stops. "
+                "Remove at least one stop and try again."
+                if english
+                else f"Kế hoạch {limit_plan_index} chỉ có thể có tối đa {PREFERRED_POI_LIMIT} điểm ưu tiên. "
+                "Vui lòng bỏ bớt ít nhất một điểm rồi thử lại.",
+                status="needs_clarification",
+            )
+        elif intake.plan_count > 3:
             await progress("clarifying")
             result = reply(
                 "Please choose at most 3 plans." if english else "Vui lòng chọn tối đa 3 kế hoạch.",
@@ -962,7 +977,8 @@ class NarrationService:
             await self._db.rollback()
             raise HTTPException(409, "The plan proposal changed; reload the conversation")
         if (
-            current_row is not None
+            limit_plan_index is None
+            and current_row is not None
             and current
             and current.proposal
             and current.proposal.status == "awaiting_approval"
@@ -981,9 +997,11 @@ class NarrationService:
             result,
             {"intent": "trip", "request_intent": "auto"},
             keep_scope=True,
-            assistant_metadata={
-                "plan_chat_state": updated.model_dump(mode="json") if updated else None
-            },
+            assistant_metadata=(
+                {"plan_chat_state": updated.model_dump(mode="json") if updated else None}
+                if limit_plan_index is None
+                else None
+            ),
         )
         await save_events()
         await self._db.commit()

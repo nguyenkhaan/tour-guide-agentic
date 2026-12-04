@@ -15,6 +15,7 @@ from src.agentic.workflows.intake.nodes.validate_profile import (
     destination_id_for_name,
 )
 from src.agentic.workflows.plan_chat.contract import (
+    PREFERRED_POI_LIMIT,
     PendingProposalStatus,
     PlanChatDecision,
     PlanChatExtraction,
@@ -40,13 +41,16 @@ async def extract_plans(
     if previous_requirements is not None:
         for prior_plan in previous_requirements["plans"]:
             prior_plan["existing_stops_for_reference"] = prior_plan.pop("preferred_poi_ids")
+    catalog_pois = {
+        item.destination_id: registry.list_pois(item.destination_id) for item in destinations
+    }
     data = {
         "today": date.today().isoformat(),
         "destination_catalog": [
             [item.destination_id, item.name_vi, item.name_en] for item in destinations
         ],
         "poi_catalog": {
-            item.destination_id: [
+            destination_id: [
                 [
                     poi["poi_id"],
                     poi["name_vi"],
@@ -57,9 +61,9 @@ async def extract_plans(
                     ),
                     *(["accommodation"] if poi.get("category") == "accommodation" else []),
                 ]
-                for poi in registry.list_pois(item.destination_id)
+                for poi in pois
             ]
-            for item in destinations
+            for destination_id, pois in catalog_pois.items()
         },
         "pending_proposal_status": pending_proposal_status,
         "previous_user_requirements": previous_requirements,
@@ -194,12 +198,25 @@ async def extract_plans(
             )
         )
     count = extraction.plan_count or (previous.plan_count if previous else max(1, len(plans)))
-    if (
-        previous
-        and count <= 3
-        and intent == "planning"
-        and proposal_action not in {"approve", "cancel"}
-    ):
+    intake = PlanChatExtraction(intent=intent, proposal_action=proposal_action, plan_count=count)
+    if count > 3 or intent != "planning" or proposal_action in {"approve", "cancel"}:
+        return intake.model_copy(update={"plans": tuple(plans)})
+
+    catalog_ids = {
+        destination_id: {poi["poi_id"] for poi in pois}
+        for destination_id, pois in catalog_pois.items()
+    }
+    unresolved_catalog = set().union(*catalog_ids.values())
+
+    def allowed_pois(destination_id: str | None, requested_destination: str | None) -> set[str]:
+        if destination_id is not None:
+            return catalog_ids.get(destination_id, set())
+        return unresolved_catalog if requested_destination is None else set()
+
+    def stop_limit(index: int) -> PlanChatExtraction:
+        return intake.model_copy(update={"preferred_poi_limit_plan_index": index + 1})
+
+    if previous:
         indexed = {plan.plan_index: plan for plan in plans if plan.plan_index is not None}
         shared = [plan for plan in plans if plan.plan_index is None]
         merged = []
@@ -220,9 +237,22 @@ async def extract_plans(
                 exclude_defaults=True,
                 exclude={"plan_index", "preferred_poi_ids"},
             )
-            patch["preferred_poi_ids"] = _merge_preferred_pois(edit, baseline.preferred_poi_ids)
-            if edit.requested_destination is not None:
+            destination = baseline if edit.requested_destination is None else edit
+            if destination is edit:
                 patch["destination_id"] = edit.destination_id
+            base_stops = (
+                baseline.preferred_poi_ids
+                if edit.added_poi_ids or edit.removed_poi_ids or edit.preferred_poi_ids is None
+                else edit.preferred_poi_ids
+            )
+            preferred_pois = _merge_preferred_pois(
+                edit,
+                base_stops,
+                allowed_pois(destination.destination_id, destination.requested_destination),
+            )
+            if preferred_pois is not None and len(preferred_pois) > PREFERRED_POI_LIMIT:
+                return stop_limit(index)
+            patch["preferred_poi_ids"] = preferred_pois
             if (
                 edit.stated_duration_days is None
                 and baseline.stated_duration_days is not None
@@ -249,33 +279,37 @@ async def extract_plans(
             merged.append(PlanChatInput.model_validate({**baseline.model_dump(), **patch}))
         plans = merged
     else:
-        plans = [
-            plan.model_copy(
+        for index, plan in enumerate(plans):
+            preferred_pois = _merge_preferred_pois(
+                plan,
+                plan.preferred_poi_ids,
+                allowed_pois(plan.destination_id, plan.requested_destination),
+            )
+            if preferred_pois is not None and len(preferred_pois) > PREFERRED_POI_LIMIT:
+                return stop_limit(index)
+            plans[index] = plan.model_copy(
                 update={
-                    "preferred_poi_ids": _merge_preferred_pois(plan),
+                    "preferred_poi_ids": preferred_pois,
                     "added_poi_ids": [],
                     "removed_poi_ids": [],
                 }
             )
-            for plan in plans
-        ]
-    return PlanChatExtraction(
-        intent=intent, proposal_action=proposal_action, plan_count=count, plans=tuple(plans)
-    )
+    return intake.model_copy(update={"plans": tuple(plans)})
 
 
 def _merge_preferred_pois(
-    edit: PlanChatInput, baseline: list[str] | None = None
+    edit: PlanChatInput, base: list[str] | None, allowed: set[str]
 ) -> list[str] | None:
-    base = edit.preferred_poi_ids if edit.preferred_poi_ids is not None else baseline
     if base is None and not (edit.added_poi_ids or edit.removed_poi_ids):
         return None
     removed = set(edit.removed_poi_ids)
-    merged = [poi_id for poi_id in (base or ()) if poi_id not in removed]
-    for poi_id in edit.added_poi_ids:
-        if poi_id not in removed and poi_id not in merged:
-            merged.append(poi_id)
-    return merged
+    return list(
+        dict.fromkeys(
+            poi_id
+            for poi_id in (*(base or ()), *edit.added_poi_ids)
+            if poi_id in allowed and poi_id not in removed
+        )
+    )
 
 
 def resolve_plan(

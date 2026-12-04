@@ -40,6 +40,7 @@ async def run_plan_chat(
             intake.proposal_action in {"approve", "cancel"}
             or intake.intent != "planning"
             or intake.plan_count > 3
+            or intake.preferred_poi_limit_plan_index is not None
         ):
             return state
         plans = intake.plans or (PlanChatInput(),)

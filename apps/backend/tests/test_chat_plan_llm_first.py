@@ -363,6 +363,90 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(revised.plans[0].added_poi_ids, [])
                 self.assertEqual(revised.plans[0].removed_poi_ids, [])
 
+    async def test_removal_delta_takes_precedence_over_conflicting_replacement(self) -> None:
+        previous = PlanChatExtraction(
+            intent="planning",
+            plan_count=2,
+            plans=(
+                PlanChatInput(destination_id="da-lat", preferred_poi_ids=[PALACE, CAFE]),
+                PlanChatInput(
+                    destination_id="nha-trang", preferred_poi_ids=[OTHER_DESTINATION_POI]
+                ),
+            ),
+        )
+        decision = PlanChatDecision(
+            intent="planning",
+            proposal_action="revise",
+            plans=(
+                PlanChatInput(plan_index=1, preferred_poi_ids=[LAKE], removed_poi_ids=[PALACE]),
+            ),
+        )
+
+        revised = await extract_plans(
+            self.runtime(decision),
+            self.registry,
+            "Remove Bao Dai Palace from plan 1.",
+            previous,
+            "awaiting_approval_adjacent",
+        )
+
+        self.assertEqual(revised.plans[0].preferred_poi_ids, [CAFE])
+        self.assertEqual(revised.plans[1], previous.plans[1])
+
+    async def test_revision_checks_stop_limit_after_catalog_filtering_and_deduplication(
+        self,
+    ) -> None:
+        stops = [
+            poi["poi_id"] for poi in self.registry.list_pois("da-lat") if poi["poi_id"] != LAKE
+        ]
+        second_plan = PlanChatInput(
+            destination_id="nha-trang", preferred_poi_ids=[OTHER_DESTINATION_POI]
+        )
+        for baseline_size, removals, expected in (
+            (19, [], [*stops[:19], LAKE]),
+            (20, [], None),
+            (20, stops[:1], [*stops[1:20], LAKE]),
+        ):
+            with self.subTest(baseline_size=baseline_size, removals=removals):
+                previous = PlanChatExtraction(
+                    intent="planning",
+                    plan_count=2,
+                    plans=(
+                        PlanChatInput(
+                            destination_id="da-lat", preferred_poi_ids=stops[:baseline_size]
+                        ),
+                        second_plan,
+                    ),
+                )
+                decision = PlanChatDecision(
+                    intent="planning",
+                    proposal_action="revise",
+                    plans=(
+                        PlanChatInput(
+                            plan_index=1,
+                            added_poi_ids=[LAKE, LAKE, OTHER_DESTINATION_POI, "invented"],
+                            removed_poi_ids=removals,
+                        ),
+                    ),
+                )
+
+                revised = await extract_plans(
+                    self.runtime(decision),
+                    self.registry,
+                    "Add Xuan Huong Lake to plan 1.",
+                    previous,
+                    "awaiting_approval_adjacent",
+                )
+
+                if expected is None:
+                    self.assertEqual(revised.preferred_poi_limit_plan_index, 1)
+                    self.assertEqual(revised.plans, ())
+                    self.assertNotIn("preferred_poi_limit_plan_index", revised.model_dump())
+                else:
+                    self.assertIsNone(revised.preferred_poi_limit_plan_index)
+                    self.assertEqual(revised.plans[0].preferred_poi_ids, expected)
+                    self.assertEqual(revised.plans[1], second_plan)
+
     async def test_single_token_destination_resolves_but_unspecified_stays_unresolved(self) -> None:
         named = await extract_plans(
             self.runtime(

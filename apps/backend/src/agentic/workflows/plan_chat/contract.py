@@ -7,6 +7,8 @@ from src.agentic.workflows.intake.contract import TripProfileExtractionFields
 from src.modules.narration.narration_dto import PlanProposalDTO, PlanProposalSpecDTO
 from src.shared.trip_profile_dto import NonEmptyStr, TripProfile
 
+PREFERRED_POI_LIMIT = 20
+
 ProposalAction = Literal["approve", "cancel", "revise", "other"]
 PendingProposalStatus = Literal[
     "none", "awaiting_approval_adjacent", "awaiting_approval_interrupted"
@@ -38,7 +40,7 @@ class PlanChatInput(TripProfileExtractionFields):
     )
     preferred_poi_ids: list[NonEmptyStr] | None = Field(
         default=None,
-        max_length=20,
+        max_length=PREFERRED_POI_LIMIT,
         description=(
             "When previous_user_requirements is null (initial request): list all stops the user "
             "asks to visit for that plan, even if other stops are excluded in removed_poi_ids. "
@@ -59,6 +61,7 @@ class PlanChatDecision(BaseModel):
 
 class PlanChatExtraction(PlanChatDecision):
     plan_count: int = Field(default=1, ge=1)
+    preferred_poi_limit_plan_index: int | None = Field(default=None, exclude=True)
 
 
 class ChatPlanState(BaseModel):

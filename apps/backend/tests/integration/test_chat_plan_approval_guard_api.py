@@ -28,6 +28,7 @@ from src.modules.narration.narration_dto import (
     PlanProposalDTO,
 )
 from src.modules.narration.narration_service import NarrationService
+from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 from tests.narration_http_server import create_test_app
 from tests.test_chat_plan_approval_guard import (
@@ -70,12 +71,15 @@ REMINDER = (
 class ProposalClassifierFixture:
     def __init__(self) -> None:
         self.first_turn_pending_statuses: list[str] = []
+        self.revision_edits: dict[str, PlanChatInput] = {}
 
     def structured(self, schema: type[BaseModel]) -> StructuredRunnable:
         return RunnableLambda(self.classify)
 
     def classify(self, messages: list[BaseMessage]) -> PlanChatDecision:
         data = json.loads(messages[1].content)
+        if edit := self.revision_edits.get(data["message"]):
+            return PlanChatDecision(intent="planning", proposal_action="revise", plans=(edit,))
         if data["message"] == NEGATED_INITIAL_QUESTION:
             return PlanChatDecision(
                 intent="planning",
@@ -759,6 +763,88 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         )
         for transient_field in ("proposal_action", "added_poi_ids", "removed_poi_ids"):
             self.assertNotIn(f'"{transient_field}"', history.text)
+
+    async def assert_conflicting_replacement_keeps_unrelated_stops(self, path: str) -> None:
+        question = "Remove Bao Dai Palace from plan 1."
+        self.classifier.revision_edits[question] = PlanChatInput(
+            plan_index=1, preferred_poi_ids=[LAKE], removed_poi_ids=[PALACE]
+        )
+
+        original, revised = await self.revise_proposal(path, question, ((PALACE, CAFE), LAKE))
+
+        self.assertEqual(revised.plans[0].preferred_poi_ids, (CAFE,))
+        self.assertEqual(revised.plans[1].preferred_poi_ids, original.plans[1].preferred_poi_ids)
+
+    async def assert_preferred_stop_limit(self, path: str) -> None:
+        stops = tuple(
+            poi["poi_id"]
+            for poi in DestinationRegistry().list_pois(DESTINATION)
+            if poi["poi_id"] != LAKE
+        )
+        self.assertGreaterEqual(len(stops), 20)
+        add = "Add Xuan Huong Lake to plan 1."
+        swap = "Remove the first stop and add Xuan Huong Lake to plan 1."
+        self.classifier.revision_edits[add] = PlanChatInput(plan_index=1, added_poi_ids=[LAKE])
+        self.classifier.revision_edits[swap] = PlanChatInput(
+            plan_index=1, added_poi_ids=[LAKE], removed_poi_ids=[stops[0]]
+        )
+        for question, baseline_size, expected in (
+            (add, 19, (*stops[:19], LAKE)),
+            (swap, 20, (*stops[1:20], LAKE)),
+        ):
+            with self.subTest(path=path, question=question, baseline_size=baseline_size):
+                self.session_id = await self.create_session()
+                original, revised = await self.revise_proposal(
+                    path, question, (stops[:baseline_size], CAFE)
+                )
+                self.assertEqual(revised.plans[0].preferred_poi_ids, expected)
+                self.assertEqual(
+                    revised.plans[1].preferred_poi_ids, original.plans[1].preferred_poi_ids
+                )
+
+        self.session_id = await self.create_session()
+        message_id, original = await self.seed_proposal(preferred_stops=(stops[:20], CAFE))
+        result = await self.turn(path, add)
+
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertFalse(result.retryable)
+        self.assertIn("Plan 1 can have at most 20 preferred stops", result.answer or "")
+        self.assertIn("Remove at least one stop", result.answer or "")
+        self.assertIsNone(result.plan_proposal)
+        self.assertEqual(result.created_plans, ())
+        self.assertEqual(await self.owned_trips(), [])
+        await self.assert_proposal_status(message_id, "awaiting_approval")
+        async with self.factory() as db:
+            row, state = await NarrationService(db)._latest_plan_state(
+                self.session_id, self.owner_id
+            )
+            assert row is not None and state is not None
+            self.assertEqual(row.message_id, message_id)
+            self.assertEqual(state.proposal, original)
+            self.assertEqual(
+                [plan.preferred_poi_ids for plan in state.intake.plans], [list(stops[:20]), [CAFE]]
+            )
+
+        history = await self.client.get(f"/api/agent-sessions/{self.session_id}/messages")
+        self.assertEqual(history.status_code, 200, history.text)
+        messages = history.json()["items"]
+        self.assertEqual(
+            [item["plan_proposal"] for item in messages if item.get("plan_proposal")],
+            [original.model_dump(mode="json")],
+        )
+        self.assertIn(result.answer, [item["content"] for item in messages])
+
+    async def test_sync_conflicting_replacement_keeps_unrelated_stops(self) -> None:
+        await self.assert_conflicting_replacement_keeps_unrelated_stops(SYNC_PATH)
+
+    async def test_async_conflicting_replacement_keeps_unrelated_stops(self) -> None:
+        await self.assert_conflicting_replacement_keeps_unrelated_stops(RUNS_PATH)
+
+    async def test_sync_preferred_stop_limit(self) -> None:
+        await self.assert_preferred_stop_limit(SYNC_PATH)
+
+    async def test_async_preferred_stop_limit(self) -> None:
+        await self.assert_preferred_stop_limit(RUNS_PATH)
 
     async def test_sync_initial_negation_persists_public_proposal(self) -> None:
         await self.assert_initial_negation_persists_public_proposal(SYNC_PATH)
