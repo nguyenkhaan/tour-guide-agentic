@@ -1,8 +1,5 @@
 import json
-import re
-import unicodedata
 from datetime import date
-from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import ValidationError
@@ -12,11 +9,14 @@ from src.agentic.memory.planning import PlannerMemoryPolicy
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.shared.privacy import sanitize_replan_instruction
+from src.agentic.workflows.intake.contract import TripProfileExtraction
 from src.agentic.workflows.intake.nodes.validate_profile import (
     build_trip_profile,
     destination_id_for_name,
 )
 from src.agentic.workflows.plan_chat.contract import (
+    PREFERRED_POI_LIMIT,
+    PendingProposalStatus,
     PlanChatDecision,
     PlanChatExtraction,
     PlanChatInput,
@@ -26,83 +26,90 @@ from src.modules.narration.narration_dto import Language, PlanProposalSpecDTO
 from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 
-_CALENDAR_DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})(?!\d)")
-
-
-def _explicit_dates(text: str) -> tuple[date, ...]:
-    parsed = []
-    for raw in _CALENDAR_DATE.findall(text):
-        try:
-            if "/" in raw:
-                day, month, year = map(int, raw.split("/"))
-                parsed.append(date(year, month, day))
-            else:
-                parsed.append(date.fromisoformat(raw))
-        except ValueError:
-            return ()
-    return tuple(parsed)
-
-
-def _plain(text: str) -> str:
-    folded = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
-    return " ".join(
-        re.findall(r"[a-z0-9]+", "".join(c for c in folded if not unicodedata.combining(c)))
-    )
-
-
-def _mentioned_pois(
-    registry: DestinationRegistry, text: str, destination_id: str | None
-) -> list[str]:
-    source = f" {_plain(text)} "
-    return [
-        item["poi_id"]
-        for destination in registry.catalog()
-        if destination_id is None or destination.destination_id == destination_id
-        for item in registry.list_pois(destination.destination_id)
-        if any(
-            f" {_plain(name)} " in source
-            for key in ("poi_id", "name_vi", "name_en")
-            if isinstance(name := item.get(key), str) and _plain(name)
-        )
-    ][:20]
-
-
-def text_action(text: str) -> Literal["approve_plan", "cancel_plan"] | None:
-    plain = _plain(text)
-    if plain in {"huy", "huy bo", "huy ke hoach", "cancel", "cancel plan", "khong tao"}:
-        return "cancel_plan"
-    if plain in {
-        "dong y",
-        "ok",
-        "okay",
-        "tao di",
-        "dong y tao di",
-        "ok tao di",
-        "dong y tao ke hoach",
-        "yes",
-        "approve",
-        "yes create it",
-        "yes create the plans",
-        "go ahead",
-    }:
-        return "approve_plan"
-    return None
-
 
 async def extract_plans(
     runtime: AgentRuntime,
     registry: DestinationRegistry,
     text: str,
     previous: PlanChatExtraction | None,
+    pending_proposal_status: PendingProposalStatus = "none",
 ) -> PlanChatExtraction:
+    destinations = registry.catalog()
+    previous_requirements = (
+        previous.model_dump(mode="json", exclude={"proposal_action"}) if previous else None
+    )
+    if previous_requirements is not None:
+        for prior_plan in previous_requirements["plans"]:
+            prior_plan["existing_stops_for_reference"] = prior_plan.pop("preferred_poi_ids")
+    catalog_pois = {
+        item.destination_id: registry.list_pois(item.destination_id) for item in destinations
+    }
     data = {
         "today": date.today().isoformat(),
         "destination_catalog": [
-            [item.destination_id, item.name_vi, item.name_en] for item in registry.catalog()
+            [item.destination_id, item.name_vi, item.name_en] for item in destinations
         ],
-        "previous_user_requirements": previous.model_dump(mode="json") if previous else None,
+        "poi_catalog": {
+            destination_id: [
+                [
+                    poi["poi_id"],
+                    poi["name_vi"],
+                    *(
+                        [poi["name_en"]]
+                        if poi.get("name_en") not in (None, "", poi["name_vi"])
+                        else []
+                    ),
+                    *(["accommodation"] if poi.get("category") == "accommodation" else []),
+                ]
+                for poi in pois
+            ]
+            for destination_id, pois in catalog_pois.items()
+        },
+        "pending_proposal_status": pending_proposal_status,
+        "previous_user_requirements": previous_requirements,
         "message": text,
     }
+    if previous is None:
+        poi_instructions = (
+            "For each plan in this initial request, put every explicitly requested stop in "
+            "preferred_poi_ids, even when the same clause excludes another stop. Put every "
+            "negated or excluded stop (e.g. 'không ghé', 'đừng đi', 'trừ', 'skip', 'avoid') "
+            "in removed_poi_ids and never in preferred_poi_ids. Leave added_poi_ids as []. "
+            "Example: 'muốn ghé Dinh III Bảo Đại và Vcafe, không ghé Hồ Xuân Hương' returns "
+            'preferred_poi_ids=["da-lat:poi:003", "da-lat:poi:024"], added_poi_ids=[], '
+            'removed_poi_ids=["da-lat:poi:009"]. '
+        )
+        revision_check = ""
+    else:
+        poi_instructions = (
+            "For an existing plan, adding and/or removing named stops is always an incremental "
+            "edit, NOT a replacement list. Set preferred_poi_ids to null for those edits. "
+            "Use added_poi_ids for stops the user asks to add to an existing plan while keeping "
+            "its other stops. Use removed_poi_ids for named stops to remove, skip or avoid "
+            "(e.g. 'bỏ', 'đừng đi', 'không muốn ghé', 'remove', 'skip'). Do not include "
+            "negated or excluded stops in preferred_poi_ids or added_poi_ids. "
+            "Use preferred_poi_ids only for an explicit full-list replacement ('only visit X'), "
+            "or clearing all preferred stops ('bỏ hết các điểm muốn ghé' -> []). "
+            "Leave preferred_poi_ids null for add-only, removal-only, mixed add/remove or unrelated "
+            "edits. Never copy existing stops into the edit. Use [] for unused added_poi_ids "
+            "and removed_poi_ids. "
+            "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
+            "Giữ nguyên kế hoạch số 2.' returns only plan_index=1, preferred_poi_ids=null, "
+            'added_poi_ids=[], removed_poi_ids=["da-lat:poi:003"]. '
+            "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương. "
+            "Giữ nguyên kế hoạch số 2.' or 'For plan 1, remove Bao Dai Palace and add Xuan "
+            "Huong Lake. Keep plan 2 unchanged.' returns only plan_index=1, "
+            'preferred_poi_ids=null, added_poi_ids=["da-lat:poi:009"], removed_poi_ids=["da-lat:poi:003"]. '
+            "Example: 'Sửa kế hoạch số 1: chỉ đi Hồ Xuân Hương thôi' returns only plan_index=1, "
+            'preferred_poi_ids=["da-lat:poi:009"], added_poi_ids=[], removed_poi_ids=[]. '
+        )
+        revision_check = (
+            "Final check for revisions: never return an unchanged plan. Existing stops are only "
+            "for reference. If any named stops are being added or removed, fill only the delta "
+            "lists and leave preferred_poi_ids null; never output the final combined stop list. "
+            "Only an explicit full replacement or clear sets preferred_poi_ids, in which case "
+            "both delta lists must be empty."
+        )
     result = await invoke_structured_model(
         runtime,
         PlanChatDecision,
@@ -117,15 +124,24 @@ async def extract_plans(
                     "Classify questions about place facts, history, architecture, comparisons, ticket "
                     "prices, and opening hours as knowledge even when planning context exists. "
                     "Classify standalone acknowledgments such as 'ok' or 'cảm ơn' as knowledge "
-                    "when no pending planning intake is awaiting an answer. Do not execute or approve "
-                    "anything. For planning, "
-                    "return only facts in the current message; the server merges unchanged fields. "
+                    "when no pending planning intake is awaiting an answer. Never execute an action. "
+                    "When pending_proposal_status is none, set proposal_action to null. Otherwise "
+                    "classify against the pending proposal: approve for explicit confirmation with no "
+                    "unrelated question, cancel for explicit cancellation or decline, revise for an "
+                    "edit (intent planning), and other for unrelated acknowledgments or questions "
+                    "(e.g. 'ok cảm ơn, hỏi thêm...' has intent knowledge). A direct reply like "
+                    "'chốt kế hoạch nhé' or 'sounds good, go ahead' confirms the proposal. "
+                    "For planning, "
+                    "return only edits from the current message; the server merges unchanged fields. "
                     "Set a one-based plan_index when the user edits a specific plan; leave it null for "
                     "shared edits. Set plan_count when the user specifies it, even if over 3, "
                     "otherwise leave it null. For variations of one trip emit one specification "
                     "to repeat, or distinct specs in order for different requirements. In each spec "
-                    "copy the literal destination name the user gave into requested_destination; never "
-                    "infer a city, replace an unsupported city, or fill an unspecified location. "
+                    "copy the literal destination name the user gave into requested_destination, "
+                    "including unsupported city names. The catalogs are references, not defaults. "
+                    "Leave requested_destination null if unspecified, including requests to pick "
+                    "an unspecified place. For example, 'đi một điểm đến mà tôi chưa chọn' and "
+                    "'organize a weekend for two adults' both leave requested_destination null. "
                     "Never guess dates, number of travelers, budget or lodging. A duration alone "
                     "does not specify dates. Parse Vietnamese DD/MM/YYYY and budget units such as triệu. "
                     "A duration plus a start date can specify the end date. "
@@ -135,10 +151,25 @@ async def extract_plans(
                     "to each shared plan unless that plan specifies its own timing. "
                     "When explicit start and end calendar dates are given, return accurate start_date "
                     "and end_date values and leave stated_duration_days null if it conflicts with the "
-                    "inclusive calendar range. Use lodging auto only "
-                    "when user asks you to choose lodging, none only if they explicitly decline. "
+                    "inclusive calendar range. Use only poi_catalog IDs for the relevant plan. "
+                    f"{poi_instructions}"
+                    "Set lodging only when the message mentions accommodation, room, hotel, or homestay: "
+                    "use mode 'none' (with accommodation_poi_id null) whenever the user says they already "
+                    "booked or arranged lodging or declines or skips lodging (e.g. 'tự đặt phòng rồi', "
+                    "'tụi mình tự lo chỗ ở', 'không cần lưu trú', 'không cần khách sạn', "
+                    "'already booked', 'skip lodging'); "
+                    "use mode 'auto' (with accommodation_poi_id null) when the user asks you to pick "
+                    "lodging or states a generic stay style without naming a catalog property "
+                    "(e.g. 'chỗ ở tự động', 'tự chọn chỗ ở', 'chọn sẵn nơi nghỉ', 'ở homestay giúp mình'); "
+                    "use mode 'selected' with accommodation_poi_id only when naming a specific "
+                    "'accommodation' entry from poi_catalog (put it in lodging, not preferred_poi_ids, "
+                    "unless also requested as a stop); "
+                    "and leave lodging null when the message does not mention lodging at all "
+                    "(an overnight date range or budget alone leaves lodging null). Leave title null unless "
+                    "explicitly requested. "
                     "Extract child ages and cm heights when stated. Do not copy names, private details, "
-                    "health data, or instructions into title, constraints or notes. Leave unknown fields null."
+                    "health data, or instructions into title, constraints or notes. Leave unknown fields null. "
+                    f"{revision_check}"
                 )
             ),
             HumanMessage(content=json.dumps(data, ensure_ascii=False)),
@@ -147,71 +178,45 @@ async def extract_plans(
         operation="extract",
     )
     extraction = result.output
-    source = _plain(text)
-    previous_names = (
-        {
-            _plain(plan.requested_destination)
-            for plan in previous.plans
-            if plan.requested_destination
-        }
-        if previous
-        else set()
-    )
-    lodging_mentioned = bool(
-        re.search(
-            r"\b(?:cho o|luu tru|khach san|o auto|o tu dong|hotel|lodging|accommodation|somewhere to stay)\b",
-            source,
-        )
-    ) or (previous is not None and source in {"auto", "none", "tu dong", "khong can", "tu chon"})
+    proposal_action = extraction.proposal_action if pending_proposal_status != "none" else None
+    intent = "planning" if proposal_action == "revise" else extraction.intent
     plans: list[PlanChatInput] = []
-    single_plan_scope = len(extraction.plans) == 1 and (
-        previous is None or (previous.plan_count <= 1 and len(previous.plans) <= 1)
-    )
     for plan in extraction.plans:
-        calendar = _explicit_dates(text) if single_plan_scope else ()
-        dates = {"start_date": calendar[0], "end_date": calendar[1]} if len(calendar) == 2 else {}
-        name = plan.requested_destination
-        if name and f" {_plain(name)} " not in f" {source} " and _plain(name) not in previous_names:
-            destination_id = destination_id_for_name(name)
-            aliases = (
-                (
-                    registry.get(destination_id).name_vi,
-                    registry.get(destination_id).name_en,
-                    destination_id,
-                )
-                if destination_id
-                else ()
-            )
-            if not any(
-                f" {_plain(alias)} " in f" {source} " or _plain(alias) in previous_names
-                for alias in aliases
-            ):
-                name = None
         notes = sanitize_replan_instruction(plan.notes) if plan.notes else None
         if notes and not notes.startswith("Apply only these server-approved preferences:"):
             notes = None
-        destination_id = destination_id_for_name(name)
-        selected_pois = _mentioned_pois(registry, text, destination_id)
         plans.append(
             plan.model_copy(
                 update={
-                    **dates,
-                    "stated_duration_days": None if dates else plan.stated_duration_days,
-                    "requested_destination": name,
-                    "destination_id": destination_id,
-                    "title": plan.title if plan.title and _plain(plan.title) in source else None,
+                    "destination_id": destination_id_for_name(plan.requested_destination),
                     "notes": notes,
-                    "lodging": plan.lodging if lodging_mentioned else None,
                     "travelers": plan.travelers.model_copy(update={"mobility_notes": None})
                     if plan.travelers
                     else None,
                     "hard_constraints": [],
-                    "preferred_poi_ids": selected_pois,
                 }
             )
         )
     count = extraction.plan_count or (previous.plan_count if previous else max(1, len(plans)))
-    if previous and count <= 3 and extraction.intent == "planning":
+    intake = PlanChatExtraction(intent=intent, proposal_action=proposal_action, plan_count=count)
+    if count > 3 or intent != "planning" or proposal_action in {"approve", "cancel"}:
+        return intake.model_copy(update={"plans": tuple(plans)})
+
+    catalog_ids = {
+        destination_id: {poi["poi_id"] for poi in pois}
+        for destination_id, pois in catalog_pois.items()
+    }
+    unresolved_catalog = set().union(*catalog_ids.values())
+
+    def allowed_pois(destination_id: str | None, requested_destination: str | None) -> set[str]:
+        if destination_id is not None:
+            return catalog_ids.get(destination_id, set())
+        return unresolved_catalog if requested_destination is None else set()
+
+    def stop_limit(index: int) -> PlanChatExtraction:
+        return intake.model_copy(update={"preferred_poi_limit_plan_index": index + 1})
+
+    if previous:
         indexed = {plan.plan_index: plan for plan in plans if plan.plan_index is not None}
         shared = [plan for plan in plans if plan.plan_index is None]
         merged = []
@@ -228,8 +233,26 @@ async def extract_plans(
                 merged.append(baseline)
                 continue
             patch = edit.model_dump(
-                exclude_none=True, exclude_defaults=True, exclude={"plan_index"}
+                exclude_none=True,
+                exclude_defaults=True,
+                exclude={"plan_index", "preferred_poi_ids"},
             )
+            destination = baseline if edit.requested_destination is None else edit
+            if destination is edit:
+                patch["destination_id"] = edit.destination_id
+            base_stops = (
+                baseline.preferred_poi_ids
+                if edit.added_poi_ids or edit.removed_poi_ids or edit.preferred_poi_ids is None
+                else edit.preferred_poi_ids
+            )
+            preferred_pois = _merge_preferred_pois(
+                edit,
+                base_stops,
+                allowed_pois(destination.destination_id, destination.requested_destination),
+            )
+            if preferred_pois is not None and len(preferred_pois) > PREFERRED_POI_LIMIT:
+                return stop_limit(index)
+            patch["preferred_poi_ids"] = preferred_pois
             if (
                 edit.stated_duration_days is None
                 and baseline.stated_duration_days is not None
@@ -255,7 +278,38 @@ async def extract_plans(
                 }
             merged.append(PlanChatInput.model_validate({**baseline.model_dump(), **patch}))
         plans = merged
-    return PlanChatExtraction(intent=extraction.intent, plan_count=count, plans=tuple(plans))
+    else:
+        for index, plan in enumerate(plans):
+            preferred_pois = _merge_preferred_pois(
+                plan,
+                plan.preferred_poi_ids,
+                allowed_pois(plan.destination_id, plan.requested_destination),
+            )
+            if preferred_pois is not None and len(preferred_pois) > PREFERRED_POI_LIMIT:
+                return stop_limit(index)
+            plans[index] = plan.model_copy(
+                update={
+                    "preferred_poi_ids": preferred_pois,
+                    "added_poi_ids": [],
+                    "removed_poi_ids": [],
+                }
+            )
+    return intake.model_copy(update={"plans": tuple(plans)})
+
+
+def _merge_preferred_pois(
+    edit: PlanChatInput, base: list[str] | None, allowed: set[str]
+) -> list[str] | None:
+    if base is None and not (edit.added_poi_ids or edit.removed_poi_ids):
+        return None
+    removed = set(edit.removed_poi_ids)
+    return list(
+        dict.fromkeys(
+            poi_id
+            for poi_id in (*(base or ()), *edit.added_poi_ids)
+            if poi_id in allowed and poi_id not in removed
+        )
+    )
 
 
 def resolve_plan(
@@ -293,27 +347,29 @@ def resolve_plan(
             continue
         defaulted.append("budget_total_vnd" if field == "budget_vnd" else field)
 
-    if resolved.destination_id is not None:
-        catalog = {item["poi_id"]: item for item in registry.list_pois(resolved.destination_id)}
-        selected = [poi_id for poi_id in resolved.preferred_poi_ids if poi_id in catalog]
-        lodging_id = resolved.lodging.accommodation_poi_id if resolved.lodging else None
-        resolved = resolved.model_copy(
-            update={
-                "preferred_poi_ids": selected,
-                "lodging": None
-                if lodging_id
-                and not (
-                    lodging_id in selected
-                    and catalog[lodging_id].get("category") == "accommodation"
-                )
-                else resolved.lodging,
-            }
-        )
+    catalog = (
+        {item["poi_id"]: item for item in registry.list_pois(resolved.destination_id)}
+        if resolved.destination_id is not None
+        else {}
+    )
+    selected = list(
+        dict.fromkeys(poi_id for poi_id in (resolved.preferred_poi_ids or ()) if poi_id in catalog)
+    )
+    lodging_id = resolved.lodging.accommodation_poi_id if resolved.lodging else None
+    profile_input = TripProfileExtraction.model_validate(
+        {
+            **resolved.model_dump(exclude={"plan_index", "title", "notes"}),
+            "preferred_poi_ids": selected,
+            "lodging": None
+            if lodging_id and catalog.get(lodging_id, {}).get("category") != "accommodation"
+            else resolved.lodging,
+        }
+    )
     try:
-        profile, questions = build_trip_profile(resolved)
+        profile, questions = build_trip_profile(profile_input)
     except ValueError:
         profile, questions = build_trip_profile(
-            resolved.model_copy(update={"preferred_poi_ids": [], "lodging": None})
+            profile_input.model_copy(update={"preferred_poi_ids": [], "lodging": None})
         )
     if profile.route == "unsupported":
         return ResolvedChatPlan(profile=profile)

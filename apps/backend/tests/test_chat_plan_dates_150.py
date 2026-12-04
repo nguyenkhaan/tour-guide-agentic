@@ -1,6 +1,5 @@
 import unittest
 from datetime import date
-from unittest.mock import patch
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables import RunnableLambda
@@ -13,7 +12,6 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.contract import ExtractedTravelers
-from src.agentic.workflows.plan_chat import nodes
 from src.agentic.workflows.plan_chat.contract import (
     PlanChatDecision,
     PlanChatExtraction,
@@ -142,9 +140,9 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(intake.plans, (self.first_dated, second))
 
-    async def test_single_template_calendar_override_repeats_in_workflow(self) -> None:
+    async def test_single_template_repeats_structured_dates_in_workflow(self) -> None:
         intake, resolved = await run_plan_chat(
-            self.runtime(self.ready(self.first), count=2),
+            self.runtime(self.ready(self.first_dated), count=2),
             self.registry,
             f"Tạo 2 phương án {_FIRST_CLAUSE} cho 2 người, ngân sách 5 triệu, ở auto",
             None,
@@ -190,7 +188,7 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(tuple(map(plan_dates, intake.plans)), (_FIRST, _NO_DATES))
 
-    async def test_single_plan_calendar_override_discards_conflicting_model_duration(self) -> None:
+    async def test_single_plan_keeps_structured_dates_without_regex_override(self) -> None:
         intake = await extract_plans(
             self.runtime(self.first_dated.model_copy(update={"stated_duration_days": 2})),
             self.registry,
@@ -198,8 +196,8 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
             None,
         )
         (plan,) = intake.plans
-        self.assertEqual(plan_dates(plan), (_SECOND[0], date(2027, 1, 6)))
-        self.assertIsNone(plan.stated_duration_days)
+        self.assertEqual(plan_dates(plan), _FIRST)
+        self.assertEqual(plan.stated_duration_days, 2)
 
     async def test_single_indexed_edit_applies_dates_without_touching_other_plan(self) -> None:
         edit = PlanChatInput(plan_index=2, start_date=date(2027, 1, 10), end_date=date(2027, 1, 13))
@@ -246,15 +244,13 @@ class ChatPlanDateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_two_sentence_ending_plan_references_are_not_numbered_clauses(self) -> None:
         edit = PlanChatInput(plan_index=2, start_date=date(2027, 1, 5), end_date=date(2027, 1, 6))
-        with patch.object(nodes, "_explicit_dates", wraps=nodes._explicit_dates) as parse_dates:
-            intake = await extract_plans(
-                self.runtime(PlanChatInput(plan_index=1), edit),
-                self.registry,
-                "Do not change plan 1. It runs from 20/12/2026 to 22/12/2026. "
-                "Change plan 2. Move it to 05/01/2027.",
-                self.previous,
-            )
-        parse_dates.assert_not_called()
+        intake = await extract_plans(
+            self.runtime(PlanChatInput(plan_index=1), edit),
+            self.registry,
+            "Do not change plan 1. It runs from 20/12/2026 to 22/12/2026. "
+            "Change plan 2. Move it to 05/01/2027.",
+            self.previous,
+        )
         first, second = intake.plans
         self.assertEqual(first, self.first_dated)
         self.assertEqual(plan_dates(second), plan_dates(edit))

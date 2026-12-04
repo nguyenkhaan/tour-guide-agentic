@@ -1,12 +1,16 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 from typing import Literal
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, AsyncMock, Mock, patch
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
+from src.agentic.workflows.plan_chat.contract import (
+    ChatPlanState,
+    PlanChatExtraction,
+    ProposalAction,
+)
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.modules.memory_proposal.memory_proposal_service import PRIVATE_INPUT_PLACEHOLDER
@@ -75,6 +79,22 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.create_plans = self.enterContext(
             patch.object(self.service, "_create_chat_plans", return_value=((), 0))
         )
+        self.plan_chat = self.enterContext(
+            patch.object(
+                narration_service,
+                "run_plan_chat",
+                new=AsyncMock(return_value=(PlanChatExtraction(intent="knowledge"), ())),
+            )
+        )
+
+    def classify(
+        self,
+        action: ProposalAction | None,
+        *,
+        intent: Literal["planning", "knowledge"] = "planning",
+    ) -> None:
+        extraction = PlanChatExtraction(intent=intent, proposal_action=action)
+        self.plan_chat.return_value = (extraction, ())
 
     def assistant_message(self, metadata: dict) -> MessageModel:
         return MessageModel(message_id=uuid4(), role="assistant", metadata_json=metadata)
@@ -113,13 +133,29 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             None,
         )
         assert response is not None
-        self.session_lookup.assert_awaited_with(
-            self.session.agent_session_id,
-            self.subject,
-            "da-lat",
-            for_update=True,
-            general_chat=True,
-        )
+        if action is not None:
+            self.session_lookup.assert_awaited_with(
+                self.session.agent_session_id,
+                self.subject,
+                "da-lat",
+                for_update=True,
+                general_chat=True,
+            )
+        else:
+            self.session_lookup.assert_any_await(
+                self.session.agent_session_id,
+                self.subject,
+                "da-lat",
+                for_update=False,
+                general_chat=True,
+            )
+            self.session_lookup.assert_any_await(
+                self.session.agent_session_id,
+                self.subject,
+                "da-lat",
+                for_update=True,
+                general_chat=True,
+            )
         return response
 
     def assert_resolved(self, result: NarrationResponse, status: str) -> None:
@@ -131,13 +167,89 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_adjacent_text_approval(self) -> None:
-        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+        self.db.scalar.side_effect = [self.proposal_row] * 4
+
+        async def classify_after_rollback(*args, **kwargs):
+            self.db.rollback.assert_awaited_once()
+            self.assertEqual(
+                [call.kwargs["for_update"] for call in self.session_lookup.await_args_list],
+                [False],
+            )
+            return PlanChatExtraction(intent="planning", proposal_action="approve"), ()
+
+        self.plan_chat.side_effect = classify_after_rollback
         self.assert_resolved(await self.turn(VI_APPROVE, language="vi"), "approved")
         self.create_plans.assert_awaited_once()
+        self.db.rollback.assert_awaited_once()
+        self.plan_chat.assert_awaited_once_with(
+            ANY,
+            ANY,
+            VI_APPROVE,
+            self.state.intake,
+            "vi",
+            ANY,
+            pending_proposal_status="awaiting_approval_adjacent",
+        )
 
     async def test_adjacent_text_cancel(self) -> None:
-        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+        self.classify("cancel")
+        self.db.scalar.side_effect = [self.proposal_row] * 4
         self.assert_resolved(await self.turn(VI_CANCEL, language="vi"), "cancelled")
+        self.create_plans.assert_not_awaited()
+
+    async def test_post_llm_lock_recheck_prevents_double_execution(self) -> None:
+        consumed_state = self.state.model_copy(
+            update={"proposal": self.proposal.model_copy(update={"status": "approved"})}
+        )
+        consumed_row = MessageModel(
+            message_id=self.proposal_row.message_id,
+            role="assistant",
+            metadata_json={"plan_chat_state": consumed_state.model_dump(mode="json")},
+        )
+        self.classify("approve")
+        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row, consumed_row]
+
+        result = await self.turn(VI_APPROVE, language="vi")
+
+        self.assertEqual(result.answer, "Đề xuất này không còn hiệu lực.")
+        self.assertEqual(result.created_plans, ())
+        self.create_plans.assert_not_awaited()
+        self.assertEqual(self.db.rollback.await_count, 2)
+
+    async def test_knowledge_turn_during_classification_interrupts_approval(self) -> None:
+        self.classify("approve")
+        self.db.scalar.side_effect = [
+            self.proposal_row,
+            self.proposal_row,
+            self.proposal_row,
+            self.assistant_message({"intent": "knowledge"}),
+        ]
+
+        result = await self.turn(VI_APPROVE)
+
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertIsNone(result.plan_proposal)
+        self.create_plans.assert_not_awaited()
+
+    async def test_proposal_can_expire_during_classification(self) -> None:
+        expired = self.state.model_copy(update={"expires_at": self.now - timedelta(seconds=1)})
+        expired_row = MessageModel(
+            message_id=self.proposal_row.message_id,
+            role="assistant",
+            metadata_json={"plan_chat_state": expired.model_dump(mode="json")},
+        )
+        self.classify("approve")
+        self.db.scalar.side_effect = [
+            self.proposal_row,
+            self.proposal_row,
+            expired_row,
+            expired_row,
+        ]
+
+        result = await self.turn(VI_APPROVE)
+
+        self.assertEqual(result.answer, "This proposal is no longer active.")
+        self.assertIsNone(result.plan_proposal)
         self.create_plans.assert_not_awaited()
 
     async def test_non_adjacent_text_saves_reminder_without_reactivating_proposal(self) -> None:
@@ -149,6 +261,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(question=question):
                 latest = self.assistant_message(context)
                 for text in (question, "ok"):
+                    self.classify("cancel" if text == VI_CANCEL else "approve")
                     self.db.scalar.side_effect = [self.proposal_row, latest]
                     result = await self.turn(text, language=language)
                     self.assertEqual(result.status, "needs_clarification")
@@ -198,6 +311,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+        self.classify("approve")
         self.assertEqual((await self.turn("ok")).status, "needs_clarification")
         self.create_plans.assert_not_awaited()
 
@@ -209,19 +323,22 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(user_message.content, PRIVATE_INPUT_PLACEHOLDER)
         self.assertTrue(user_message.metadata_json["memory_only"])
 
+        self.classify("approve")
         self.db.scalar.side_effect = [self.proposal_row, user_message]
         self.assertEqual((await self.turn("ok")).status, "needs_clarification")
         self.create_plans.assert_not_awaited()
 
-    async def test_late_approval_of_still_adjacent_consumed_proposal_is_inactive(self) -> None:
+    async def test_action_is_ignored_when_no_pending_proposal_exists(self) -> None:
         approved = self.proposal.model_copy(update={"status": "approved"})
         self.service._resolve_proposal(self.proposal_row, self.state, approved)
-        self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
+        self.classify("approve", intent="knowledge")
+        self.db.scalar.side_effect = [self.proposal_row]
 
-        result = await self.turn("ok")
+        response = await self.service._plan_turn(
+            self.request("ok"), self.subject, "ok", DestinationRegistry(), None, None
+        )
 
-        self.assertEqual(result.answer, "This proposal is no longer active.")
-        self.assertEqual(result.created_plans, ())
+        self.assertIsNone(response)
         self.db.rollback.assert_awaited_once()
         self.db.add_all.assert_not_called()
         self.create_plans.assert_not_awaited()
@@ -238,6 +355,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.service._resolve_proposal(self.proposal_row, self.state, approved)
         for rows in ([None], [intake_row], [self.proposal_row, self.assistant_message({})]):
             with self.subTest(rows=rows):
+                self.classify("other", intent="knowledge")
                 self.db.scalar.side_effect = rows
                 response = await self.service._plan_turn(
                     self.request("ok"), self.subject, "ok", DestinationRegistry(), None, None
@@ -252,6 +370,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             await self.turn("Approve this plan", action="approve_plan"), "approved"
         )
         self.create_plans.assert_awaited_once()
+        self.plan_chat.assert_not_awaited()
 
     async def test_explicit_cancel_does_not_need_adjacent_assistant_lookup(self) -> None:
         self.db.scalar.side_effect = [self.proposal_row]
