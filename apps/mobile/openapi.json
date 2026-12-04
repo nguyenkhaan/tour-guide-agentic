@@ -11471,11 +11471,6 @@
             "description": "Service Unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Eval Catalog",
         "tags": [
           "admin"
@@ -11557,11 +11552,6 @@
             "description": "Service Unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Latest Eval Report",
         "tags": [
           "admin"
@@ -11643,11 +11633,6 @@
             "description": "Service Unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "List Eval Runs",
         "tags": [
           "admin"
@@ -11737,11 +11722,6 @@
             "description": "Service Unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Start Eval Run",
         "tags": [
           "admin"
@@ -11834,11 +11814,6 @@
             "description": "Service Unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Get Eval Run",
         "tags": [
           "admin"
