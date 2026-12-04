@@ -3,6 +3,7 @@ import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from inspect import Parameter, signature
 from time import monotonic, perf_counter
 from typing import Literal
 from uuid import UUID, uuid4
@@ -356,9 +357,16 @@ class NarrationService:
         try:
             async with get_sessionmaker()() as database:
                 async with deadline:
-                    result = await NarrationService(database, user=user).narrate(
-                        body, record.owner, on_progress=progress, on_plan_progress=plan_progress
-                    )
+                    narrate = NarrationService(database, user=user).narrate
+                    parameters = signature(narrate).parameters
+                    if "on_plan_progress" in parameters or any(
+                        parameter.kind == Parameter.VAR_KEYWORD for parameter in parameters.values()
+                    ):
+                        result = await narrate(
+                            body, record.owner, on_progress=progress, on_plan_progress=plan_progress
+                        )
+                    else:
+                        result = await narrate(body, record.owner, on_progress=progress)
             record.response = record.response.model_copy(
                 update={
                     "status": "failed"
