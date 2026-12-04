@@ -402,12 +402,15 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         second_plan = PlanChatInput(
             destination_id="nha-trang", preferred_poi_ids=[OTHER_DESTINATION_POI]
         )
-        for baseline_size, removals, expected in (
-            (19, [], [*stops[:19], LAKE]),
-            (20, [], None),
-            (20, stops[:1], [*stops[1:20], LAKE]),
+        for baseline_size, addition, removals, expected in (
+            (19, LAKE, [], [*stops[:19], LAKE]),
+            (20, LAKE, [], None),
+            (20, LAKE, stops[:1], [*stops[1:20], LAKE]),
+            (20, stops[0], [], stops[:20]),
+            (20, OTHER_DESTINATION_POI, [], stops[:20]),
+            (20, "invented", [], stops[:20]),
         ):
-            with self.subTest(baseline_size=baseline_size, removals=removals):
+            with self.subTest(baseline_size=baseline_size, addition=addition, removals=removals):
                 previous = PlanChatExtraction(
                     intent="planning",
                     plan_count=2,
@@ -424,7 +427,7 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                     plans=(
                         PlanChatInput(
                             plan_index=1,
-                            added_poi_ids=[LAKE, LAKE, OTHER_DESTINATION_POI, "invented"],
+                            added_poi_ids=[addition],
                             removed_poi_ids=removals,
                         ),
                     ),
@@ -433,7 +436,7 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                 revised = await extract_plans(
                     self.runtime(decision),
                     self.registry,
-                    "Add Xuan Huong Lake to plan 1.",
+                    "Update the preferred stops on plan 1.",
                     previous,
                     "awaiting_approval_adjacent",
                 )

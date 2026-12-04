@@ -804,6 +804,9 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.session_id = await self.create_session()
         message_id, original = await self.seed_proposal(preferred_stops=(stops[:20], CAFE))
+        history_path = f"/api/agent-sessions/{self.session_id}/messages"
+        history_before = await self.client.get(history_path)
+        self.assertEqual(history_before.status_code, 200, history_before.text)
         result = await self.turn(path, add)
 
         self.assertEqual(result.status, "needs_clarification")
@@ -825,14 +828,19 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                 [plan.preferred_poi_ids for plan in state.intake.plans], [list(stops[:20]), [CAFE]]
             )
 
-        history = await self.client.get(f"/api/agent-sessions/{self.session_id}/messages")
+        history = await self.client.get(history_path)
         self.assertEqual(history.status_code, 200, history.text)
         messages = history.json()["items"]
         self.assertEqual(
             [item["plan_proposal"] for item in messages if item.get("plan_proposal")],
             [original.model_dump(mode="json")],
         )
-        self.assertIn(result.answer, [item["content"] for item in messages])
+        self.assertEqual(
+            [item["message_id"] for item in messages],
+            [item["message_id"] for item in history_before.json()["items"]],
+            "An overflowing edit must not append any conversation messages",
+        )
+        self.assertEqual(history.json(), history_before.json())
 
     async def test_sync_conflicting_replacement_keeps_unrelated_stops(self) -> None:
         await self.assert_conflicting_replacement_keeps_unrelated_stops(SYNC_PATH)
