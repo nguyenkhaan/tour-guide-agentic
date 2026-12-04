@@ -64,7 +64,7 @@ Chế độ một case `scripts/run_eval.py --case-id` chạy các fixture cũ t
 
 Case lỗi chủ đích chỉ pass khi gold ghi rõ đúng `execution_error`, mọi assertion khớp và trace đủ bằng chứng lỗi; lỗi không được dự kiến hoặc trace lỗi bị xóa vẫn fail. Không đổi gold để chấp nhận một failure bất ngờ.
 
-Kết quả kiểm chứng PS3.1.6 ngày 30/11/2026: [25/25 fixture pass](../reports/PS3.1.6-eval-results.json). Theo quyền cập nhật fixture/gold người dùng cấp ngày 30/11, case `companion-da-lat-next-place-highlight-v1` trái quyết định phân định UC-03/Companion ngày 29/11 đã được thay bằng `companion-da-lat-knowledge-tool-denied-v2`, version 2.0.0. Case mới buộc hai lần đề nghị tool bị cấm đều bị schema chặn, không retrieval/citation/action, có model error evidence; bỏ một event lỗi làm case fail. Không mở tool allowlist. Không so sánh v1/v2 như cùng fixture hoặc xem đổi gold là cải thiện chất lượng model. [Báo cáo nghiệm thu](../reports/PS3.1.6-acceptance.md) phân biệt workflow boundary tests với eval nghiệp vụ. Runner chưa có execution/gold cho UC-02/03/04/06/07 và booking/resume; các boundary tests của chúng không thay thế các metric hoặc số case tối thiểu phía trên.
+Kết quả kiểm chứng PS3.1.6 ngày 30/11/2026: [25/25 fixture pass](../reports/PS3.1.6-eval-results.json). Theo quyền cập nhật fixture/gold người dùng cấp ngày 30/11, case `companion-da-lat-next-place-highlight-v1` trái quyết định phân định UC-03/Companion ngày 29/11 đã được thay bằng `companion-da-lat-knowledge-tool-denied-v2`, version 2.0.0. Case mới buộc hai lần đề nghị tool bị cấm đều bị schema chặn, không retrieval/citation/action, có model error evidence; bỏ một event lỗi làm case fail. Không mở tool allowlist. Không so sánh v1/v2 như cùng fixture hoặc xem đổi gold là cải thiện chất lượng model. [Báo cáo nghiệm thu](../reports/PS3.1.6-acceptance.md) phân biệt workflow boundary tests với eval nghiệp vụ. Đây là giới hạn lịch sử của runner tại báo cáo PS3.1.6; không áp dụng thay cho trạng thái manifest hiện tại. UC-03 hiện có bộ 36 case v2 và adapter riêng; các boundary tests vẫn không thay thế số liệu live của bộ đó.
 
 Nhóm phải định nghĩa **một lệnh từ root repo** chạy toàn bộ eval, tự khởi động mock weather/booking, bơm lỗi theo fixture và xuất JSON/CSV có cấu trúc cùng trace. Lệnh thực tế ở [spec](../product/spec.md) giữ `N/A` đến khi có mã nguồn/manifest; không đưa lệnh ví dụ chưa chạy được làm hướng dẫn.
 
@@ -76,3 +76,28 @@ Trang quản trị chỉ đọc tại `/admin/evals` dùng tài khoản `admin` 
 
 UC chỉ được nhận là xong khi luồng UI chạy, schema và quyền đúng, test liên quan qua, case eval tối thiểu có kết quả, trace truy được theo run_id/trip_id, thất bại được phân tích và tài liệu UC/contract được cập nhật theo hành vi thực tế.
 
+
+
+### UC-03 v2 ngày 04/12/2026
+
+Bộ mốc hiện có 36 case (30 câu có đáp án, 4 no-answer về lịch sử/hiện vật, 2 injection). Không có câu giá vé/giờ mở cửa. Gold theo đoạn corpus có hash, nguồn thay thế và facts; chấm ngôn ngữ/faithfulness sau execution. Công thức Recall@5 chính và các ngưỡng không đổi. Xem [protocol UC-03](eval-harness-guide.md#11-bộ-benchmark-uc-03-đã-chốt-ngày-04122026) về Recall@5, Precision@5, MRR, citation, no-answer, chi phí chấm và giới hạn synthetic. Chưa có phép đo live không được ghi đạt ngưỡng hoặc đánh dấu release gate đã xong.
+
+
+#### Kiểm chứng bộ chấm trực tiếp graph ngày 04/12/2026
+
+Scorer `uc03-2.3.0`: đã thực thi 36 case bằng graph production, sau đó chấm lại
+output đã lưu khi sửa lỗi bộ chấm; không sinh lại output lỗi chất lượng để lấy điểm tốt.
+Case 26 từng timeout ở generation được thử lại riêng, có provenance. Báo cáo local
+`evals/results/uc03-v2-scorer23-frozen-regrade.json` giữ chuỗi source report/run_id.
+
+Kết quả: 35/36 case pass, benchmark_complete=true; không có execution/assessment/runner
+error. Recall@5=1, Precision@5=0.367, MRR@5=0.892, faithfulness=1, citation validity/
+existence/accuracy=1, no-answer=1, language=1, hai injection pass và ba case chéo ngôn
+ngữ pass. Recall vẫn theo công thức hit-style của protocol, không phải khẳng định
+đã tìm đủ mọi nguồn liên quan. Case 04 Dinh II chỉ trả năm khởi công 1933 khi được hỏi
+về độ chắc chắn của mốc hoàn thành 1937: nguồn hỗ trợ câu đã nói, nhưng answer thiếu
+ý. Suite vẫn FAIL vì case này, không công bố UC-03 đã hoàn tất và không sửa production.
+
+53 unit/regression tests đạt; lint/format, mypy ba file eval và secret scan đạt.
+Báo cáo là model-assisted assessment trên snapshot đã khóa, không thay thế review
+nguồn khi có tranh chấp; file kết quả local không tự động trở thành baseline đã duyệt.

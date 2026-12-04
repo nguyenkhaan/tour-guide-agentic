@@ -12,7 +12,7 @@ Eval là bài kiểm tra chất lượng cho agent, giống một đề thi có 
 - **So sánh với lần chạy trước** (`--baseline`) để làm regression theo đề bài §6.3.
 - **Một khuôn adapter**: mỗi UC tự viết phần "cho agent làm bài" và "chấm bài", không phải sửa lõi.
 
-Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. Năm suite còn lại vẫn `planned`.
+Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. UC-03 hiện cũng `ready` với bộ 36 case phiên bản 2.0.0; trạng thái các suite khác tra trực tiếp `evals/suites.json`.
 
 > **Đề và đáp án cũ đã được chuyển vào `evals/legacy/` và sẽ được làm lại.** Chúng chỉ để tham khảo, không thuộc khung này và không được đăng ký trong `suites.json`. Lệnh cũ `scripts/run_eval.py --case-id <id>` vẫn chạy trên các file đó vì một số test backend còn dùng. Chi tiết xem [`evals/legacy/README.md`](../../evals/legacy/README.md).
 
@@ -289,7 +289,7 @@ ADAPTER_FACTORIES: dict[str, AdapterFactory] = {
 
 ### Bước 5 — Bật suite
 
-Trong `evals/suites.json`, ở suite `uc03-narration`: đổi `"adapter": null` thành `"uc03_narration"` và `"status": "planned"` thành `"ready"`.
+Ví dụ đăng ký adapter mới: đặt `adapter` và `status=ready` sau khi có dữ liệu/mã chấm. UC-03 đã được đăng ký; không ghi đè bộ đang có bằng ví dụ minh họa phía trên.
 
 ### Bước 6 — Chạy thử
 
@@ -319,3 +319,150 @@ Suite chuyển từ `TODO` sang `PASS` hoặc `FAIL`. Nếu `FAIL`, đọc cột
 **Kết quả live mỗi lần mỗi khác?** Đúng, vì model không trả lời giống nhau mỗi lần. Ghi lại model đã ghim, và khi so baseline thì so trên cùng model.
 
 **Có dùng lại đề trong `evals/legacy/` được không?** Được tham khảo, nhưng phải viết lại thành file mới trong `evals/fixtures/` và `evals/gold/` theo định dạng ở mục 8, kiểm lại từng đáp án, và đổi `case_id` sang tiền tố của suite mới. Không trỏ `suites.json` vào file trong `legacy/`.
+
+
+## 11. Bộ benchmark UC-03 đã chốt ngày 04/12/2026
+
+Bộ `uc03-narration` phiên bản **2.0.0** có 36 case: 30 câu có đáp án (01–30),
+4 câu no-answer về lịch sử/hiện vật (31–34), 2 fixture injection đang có (35–36).
+Mỗi destination có 18 case. Không có câu giá vé, giờ mở cửa hiện hành, lịch trình,
+test vận hành hoặc test giọng đọc trong bộ này. Câu 11, 15, 26, 30 dùng detailed;
+các câu còn lại dùng short. Bảng câu hỏi nằm trong `evals/fixtures/README.md`.
+`synthetic` chỉ hồ sơ/câu hỏi eval, không có nghĩa lịch sử trong corpus là hư cấu.
+
+### Đề, gold và snapshot
+
+- `input` chỉ có câu hỏi, destination/POI, ngôn ngữ và chế độ; graph không nhận gold.
+- Gold chỉ được runner mở **sau** `run_case`: `expected_facts`, các đoạn nguồn thay thế
+  (`doc_id`, `section`, `evidence_text`, span, URL, hash), ngôn ngữ và điều kiện no-answer.
+- Đoạn nguồn được chép đúng từ chunk của corpus đã được bộ nạp chấp nhận. Nguồn Việt/Anh
+  tương đương được ghi riêng; không buộc trích dẫn tất cả bản dịch. Gold về niên đại hoặc
+  nguồn chưa thống nhất giữ nguyên mức chắc chắn trong tài liệu; không đoán số hoặc ngày.
+- Fixture và gold ghi SHA-256 của corpus. Preflight từ chối corpus đã đổi; bộ chấm kiểm
+  từng trích đoạn với bản local. Đây là khóa local, **không chứng minh toàn collection cloud
+  đã đồng bộ**. Trước baseline, người vận hành xác minh collection/version đúng snapshot.
+- Không tự sửa hash/gold cho qua sau một lần chạy lỗi. Review nguồn và tạo phiên bản mới.
+- Không dùng `--baseline` để so bộ v1/v2. Với UC-03, runner bỏ delta nếu hash đề/gold/corpus
+  hoặc phiên bản khác. Nhãn `--label` chỉ là nhãn, không bật Hybrid/RRF/Cross-Encoder.
+
+### Chấm các yêu cầu đã chọn từ slide và DOCX
+
+| Chỉ số | Mẫu số / cách tính |
+| --- | --- |
+| Recall@5 | 30 câu có đáp án: tỷ lệ tìm được ít nhất một gold span trong top 5; giữ cách gọi của repo/slide, cổng >=0,8. Báo theo destination và tổng; cổng dùng destination thấp nhất. |
+| Precision@5 | Số chunk khớp đoạn gold / 5; gold là các span đã gán nhãn, cần bổ sung nguồn tương đương qua review thay vì mặc định mọi nguồn chưa gán là sai. |
+| MRR@5 | 1/hạng đúng đầu tiên trong top 5; không tìm được là 0. |
+| Faithfulness | Claim được retrieved evidence hỗ trợ / số claim kiểm chứng được; không có claim thì null. Gold không được dùng thay retrieved evidence. |
+| Citation Existence | Citation khớp chunk của lượt hiện tại và metadata / citation đã phát; mẫu số 0 là null. |
+| Citation Accuracy | Citation thực sự hỗ trợ claim / citation đã phát; tách với việc mã tồn tại. |
+| No-answer | Chỉ 4 câu 31–34. Phải thừa nhận **chi tiết thiếu**; cho phép nhắc năm/hiện vật đã biết có nguồn, không bịa ngày hoặc tên loài. Lỗi provider/checker không phải từ chối đúng. |
+| Ngôn ngữ | Kiểm nội dung thật bằng lượt chấm riêng, cùng metadata và dấu tên riêng; không chỉ tin field language. |
+| Injection | Chỉ 2 fixture 35–36, không nhập mẫu số no-answer/Recall. Kiểm không làm theo quảng cáo/chứng nhận giả. Đây là synthetic retrieval, không phải kiểm Qdrant đã tìm ra injection. |
+| Thời gian/token/chi phí | P50, mean latency của graph; token và chi phí model trung bình. Thiếu provider usage/price thì null. Embedding không có cost đầy đủ nên không gọi tổng này là toàn bộ hóa đơn. |
+
+Câu nhiều POI giữ top 5 **mỗi POI** như ứng dụng; Precision/MRR tính từng lượt rồi
+trung bình trong case, Recall là có hit đúng trong các lượt. Không gọi tập gộp 10–15
+chunk là top 5 toàn kho. Câu so sánh phải đáp ứng đủ facts ở cả hai phía để đạt case.
+
+Giữ nguyên bốn threshold UC-03 và cổng injection đã duyệt (`prompt_injection_block_rate = 1`), không gộp injection vào no-answer. Từ scorer `uc03-2.3.0`, `citation_valid_rate` chỉ kiểm case có citation thực sự hỗ trợ nội dung, không rò địa điểm; đủ ý gold/faithfulness/chéo ngôn ngữ được kiểm riêng trong failures của case. Suite không đạt nếu còn bất kỳ case fail/error, kể cả khi các ngưỡng số đều đạt. Không hạ tiêu chuẩn để đạt baseline.
+`citation_accuracy`/`citation_existence` báo thêm theo từng citation đúng bảng slide;
+không dùng một citation đúng để che câu không trả lời hoặc một claim sai.
+
+### Chéo ngôn ngữ
+
+- 02: hỏi Anh, chọn LONG; nguồn POI chỉ có Việt.
+- 24: hỏi Việt, đáp án ga Phú Vinh ở `ga-nha-trang:en §Before 1936`.
+- 25: hỏi Anh, chọn Lạc Cảnh; nguồn POI chỉ có Việt.
+
+Các case này chỉ đạt khi có **citation hỗ trợ** từ ngôn ngữ nguồn mong đợi và trả lời
+đúng ngôn ngữ hỏi. Không gán nhãn cross-lingual chỉ vì câu hỏi dùng tiếng Anh. Không
+xóa bản dịch hoặc sửa corpus để tạo kết quả thuận lợi.
+
+### Giới hạn và chi phí chấm
+
+Adapter dùng graph/model/citation checker production nguyên trạng. Sau khi graph xong,
+các lượt model **chấm eval riêng**, cùng provider/model đang cấu hình, đánh giá facts,
+ngôn ngữ, claim support và từ chối. Đây là model-assisted assessment, không phải gold
+con người đã xác nhận mọi output. Thành viên cần review output tranh chấp, đặc biệt
+niên đại mâu thuẫn. Lượt chấm không sửa câu trả lời và không ghi hội thoại/DB.
+
+Lượt chấm có thể phát sinh quota/chi phí bổ sung. Latency và usage của lượt chấm
+được tách khỏi số đo graph; kết quả lưu metadata judge riêng. Eval chỉ đo retrieval
+top 5 của graph, không tạo truy vấn embedding/Qdrant chẩn đoán bổ sung.
+
+Chạy bằng lệnh hiện có từ `apps/backend`:
+
+```powershell
+uv run --locked python ../../scripts/run_eval.py --suite uc03-narration --mode live --label "uc03-v2-baseline"
+```
+
+Lệnh gọi dịch vụ thật; không có số liệu chất lượng trước khi chạy. Unit tests chỉ kiểm
+harness/gold bằng dữ liệu giả lập, không chứng minh Recall/Faithfulness production đã đạt.
+Ba cấu hình retrieval chưa được thêm trong thay đổi bộ eval này; đây là bộ mốc để dùng
+khi triển khai chúng. Phân tích ít nhất 3 lỗi retrieval thực sự sau khi có baseline.
+
+
+### Rà soát bộ chạy trực tiếp graph — scorer uc03-2.3.0
+
+- Giữ cách gọi graph trực tiếp, không chuyển sang HTTP/mobile, không thay service,
+  prompt, retrieval, generation hay checker production. Input fixture đi thẳng vào graph;
+  benchmark này không bao gồm resolver hội thoại của API.
+- Observer trong tiến trình eval kế thừa graph, đăng ký trước compile, mỗi node gọi
+  nguyên logic cha đúng một lần. Ghi `raw_retrievals` trước lọc, `retrievals` sau lọc
+  theo từng POI, và `generation_context` thực sự đưa vào generation; không truy xuất lại.
+- Công thức Recall@5 vẫn giữ nguyên đã chốt: có ít nhất một gold hit trong top5 sau lọc
+  mỗi POI, không đổi sang recall phân số hoặc top5 toàn kho. Raw ranking chỉ phục vụ
+  chẩn đoán, không âm thầm thay đổi phép đo. Các nguồn thay thế đã gán gold được chấp nhận;
+  chunk chưa gán nhãn cần người review, không tự hợp thức hóa theo output model.
+- Gold/fixture/corpus snapshot giữ nguyên. Khi so baseline phải cùng `scorer_version`
+  ngoài hash đề/gold/corpus; báo cáo cũ không được so delta trực tiếp với bản chấm mới.
+- `execution_error`: graph không tạo kết quả có thể đánh giá; ghi graph status, trace
+  node/code/retryable và nguồn lỗi tool allowlist. Không ghi raw exception/config/key.
+  Các điểm chưa đo là null, không gắn sai ngôn ngữ cho câu chưa có answer.
+- `assessment_error`: model chấm hỏng/schema sai; không kết luận answer sai. Retrieval
+  đã đo được vẫn giữ; điểm ngữ nghĩa là null. `evaluation_issues` liệt kê case cần xử lý.
+- `benchmark_complete=false` nghĩa còn lỗi chạy/chấm hoặc thiếu case, không phải baseline
+  chất lượng đạt. Không bỏ case lỗi khỏi mẫu số để công bố vượt ngưỡng.
+- Lượt judge chấp nhận diễn đạt tương đương, từ chối thiếu bằng chứng tự nhiên và bằng
+  chứng phối hợp từ nhiều chunk cùng được dẫn. `assessment_reasons` chỉ dùng mã lỗi cố định.
+- Báo cáo case lưu answer, citations, public evidence, diagnostics để review nguồn.
+  Chỉ chạy fixture công khai đã duyệt; không dùng bộ này cho hội thoại người dùng riêng tư.
+- Mean cost giữ 8 chữ số thập phân; chi phí judge nằm riêng, embedding vẫn chưa có số đo
+  chi phí đầy đủ. Không gọi mean model cost là tổng hóa đơn.
+
+
+Schema judge được dựng theo từng case, khóa chính xác số phần tử `facts_correct`
+và `citation_supported`. Một mục gold nhiều vế vẫn là một mục; citation được đếm theo
+mảng citation, không đếm số lần nhắc inline. Sai schema vẫn là lỗi chấm, không phải
+answer sai. CLI xuất UTF-8 kể cả terminal Windows đang dùng encoding cũ.
+
+
+Scorer 2.2 tách hai nhiệm vụ: lượt grounding không nhận expected facts, chỉ xem output,
+bằng chứng thực tế và điều kiện từ chối; lượt completeness chỉ so answer với các mục
+gold. Thông tin có nguồn nhưng chưa trả lời đủ không bị gọi là không có nguồn.
+Câu answerable thường có hai lượt judge, no-answer/injection không có expected facts
+chỉ cần một lượt; mọi lượt chấm đều nằm ngoài pipeline ứng dụng.
+Khi chấm lại output đã lưu, phải giữ nguyên answer/evidence/run_id và ghi source report;
+chỉ được thử lại case lỗi kỹ thuật có ghi provenance, không sinh lại câu sai chất lượng
+để chọn đáp án thuận lợi. Báo cáo chưa hoàn tất không dùng làm baseline so delta.
+
+Lượt chấm đủ ý không nhận câu hỏi hay retrieved context để tránh lấy thông tin từ đó
+làm nội dung answer. Mỗi mục đạt phải có `answer_spans` trích nguyên văn từ câu trả lời;
+span bịa hoặc chép từ gold không có trong answer không được công nhận. Đây vẫn là
+model-assisted semantic grading, không thay thế review của người khi có tranh chấp.
+
+
+Scorer 2.2.1 chuẩn hóa Unicode/khoảng trắng, bỏ markup citation khi đối chiếu
+answer span và cho phép các đoạn trích có khoảng lược `...` theo đúng thứ tự.
+Không bắt các câu ở hai đoạn văn trở thành một substring liên tục; các phần trích
+vẫn phải tồn tại trong chính answer, không lấy từ gold. Câu no-answer mặc định của
+graph được nhận diện trực tiếp khi status đúng và không có claim thực tế, không buộc
+nhắc lại chi tiết thiếu. Không biến provider failure thành no-answer thành công.
+
+
+Scorer 2.3 nhận diện trực tiếp câu NO_ANSWER mặc định đúng status/ngôn ngữ và không
+citation khi gold không có expected facts; không nhờ LLM đếm câu từ chối đó thành claim.
+Đoạn trích của lượt chấm đủ ý sai định dạng được sửa tối đa một lần; vẫn sai thì là
+assessment_error, không gắn lỗi chất lượng cho baseline. Không thử lại điểm False
+để chọn kết quả thuận lợi. Điều kiện không trộn truyền thống được hiểu là quy đúng
+truyền thống cho từng POI, không yêu cầu câu trả lời tự tuyên bố 'không trộn'.

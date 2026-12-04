@@ -55,3 +55,8 @@ UI dùng job API polling để xem các node thực tế, chỉ hiện kết qu�
 ## 4. Xử lý Lỗi & Phụ thuộc
 
 - Khi Qdrant Cloud cluster bị tạm dừng (suspend), lỗi mạng hoặc Gemini Embedding trả về `429 Too Many Requests`, hệ thống thực hiện retry tối đa 1 lần (timeout 10 giây); nếu vẫn lỗi thì trả trạng thái `unavailable` / `503` mà không bao giờ tự bịa câu trả lời thuyết minh từ kiến thức nội tại của LLM.
+
+
+## Bộ eval UC-03 phiên bản 2.0.0
+
+Bộ 36 câu/case theo yêu cầu người dùng ngày 04/12/2026: 30 kiến thức có đáp án, 4 thiếu chi tiết lịch sử/hiện vật, 2 fixture injection; ba case kiểm nguồn chéo ngôn ngữ. Không đưa giờ mở cửa/giá vé hiện hành hoặc lịch trình vào bộ này. Graph, embedding, chunking, prompt và citation checker production không đổi. [Danh sách câu](../../evals/fixtures/README.md#uc-03-phiên-bản-200) và [protocol chấm](../quality/eval-harness-guide.md#11-bộ-benchmark-uc-03-đã-chốt-ngày-04122026). Có bộ đề/mã chấm không đồng nghĩa đã đạt các ngưỡng; release gate cần số liệu live và phân tích ít nhất ba lỗi retrieval.
