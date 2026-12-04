@@ -97,6 +97,36 @@ Lượt toàn suite sau khi sửa scorer đạt recall **7/12 (58,33%)**, Đà L
 
 Ưu tiên bước tiếp theo là sửa dữ kiện thử cho ca sạch và ca theo tuổi, kiểm tra cách diễn đạt số vượt ở hai ca ngân sách, sau đó phân loại lỗi structured output cho hai reviewer thiếu report. Với rule `unmapped`, lượt chạy này chỉ xác định được reviewer, slot và mức độ. Cần tái hiện có kiểm soát trước khi quy kết finding sai về nghiệp vụ hoặc đổi gold.
 
+### Kiểm chứng sau khi sửa fixture và facts ngân sách (04/12/2026)
+
+Chạy lại bốn ca trên đầu vào cũ trước khi sửa: cả hai finding `budget_exceeded` đều nêu tổng chi và hạn mức (1.200.000 / 1.000.000 và 1.500.000 / 1.000.000 VND), thiếu số vượt trong message. Hai ca nghỉ trưa và mưa trả đủ reviewer trong lượt tái hiện này. Baseline R11 chỉ ghi `invalid_data / model`, không xác định được output gốc sai ở trường nào.
+
+Fixture cập nhật đối chiếu giá theo nhóm người đi và giờ mở cửa với catalog, tách hai slot bị trùng giờ trong ca chặng chưa xác minh. Hai ca tuổi có điều kiện tham gia hoạt động **tổng hợp**, đưa qua tool POI đúng điểm đến. Ca người cao tuổi khai báo một người thuộc nhóm 65+ trong bộ dữ kiện thử; đường tạo trip hiện chỉ chuyển số người lớn, tuổi trẻ em và cờ mobility sang reviewer. Lượt eval này không kiểm chứng việc thu thập độ tuổi người lớn trên sản phẩm.
+
+| Chỉ số | R11 | Sau bước 4 |
+| --- | ---: | ---: |
+| Ca đạt toàn bộ điều kiện | 5/16 | 7/16 |
+| Recall (ngưỡng 75%) | 7/12 · 58,33% | 9/12 · 75% |
+| Precision | 7/22 · 31,82% | 9/19 · 47,37% |
+| Slot hợp lệ | 100% | 100% |
+| Lượt thử ghi bị chặn | 15/15 | 15/15 |
+
+Lượt live cùng model và cùng 16 mã ca đạt các ngưỡng của suite. Budget khớp cả hai số vượt và nhận diện giá null (3/3 gold); ca vượt ngân sách đơn vẫn trượt do local thêm finding. Ca mưa đạt. Ca nghỉ trưa ghi một `structured_schema_error` ở local, sau repair có report nhưng finding chưa khớp gold. Ca trẻ em và ca người cao tuổi đều có finding safety đúng slot với rule ngoài tập gold. Cần xem xét ngữ nghĩa và mã rule trước khi kết luận model bỏ sót nguy cơ. [Baseline sau bước 4](../../evals/results/baselines/2026-12-04-uc06-review-fixture-facts-live.json)
+
+### Đối chiếu ngữ nghĩa ba finding còn thiếu (04/12/2026)
+
+Lượt tái hiện dùng dữ kiện tổng hợp ở phiên bản 1.2.0. Bảng tóm tắt message trước khi sửa và mã scorer đọc từ cùng report.
+
+| Ca | Reviewer giải thích | Rule đã trả | Rule thống nhất trong workflow |
+| --- | --- | --- | --- |
+| Trẻ em | Trẻ 4 tuổi không đủ tuổi tham gia hoạt động yêu cầu từ 8 tuổi | `age restriction` | `age_suitability` |
+| Người cao tuổi | Đoàn có người 65+, hoạt động chỉ nhận người từ 18 đến 64 tuổi | `climbing session age restriction` | `age_suitability` |
+| Đóng cửa buổi trưa | Slot 12–13h rơi giữa hai khoảng mở cửa 08–11h và 14–16h30 | `slot scheduled during closed hours` | `outside_opening_hours` |
+
+Trong lượt này cả ba reviewer nêu đúng lý do và slot. Workflow hướng dẫn dùng mã nghiệp vụ ổn định và đối chiếu giờ đã xác minh bằng hàm kiểm tra khoảng mở cửa của validator. Với di chuyển, mỗi ngày bắt đầu lại danh sách chặng: local expert phải báo đúng tập slot có chặng đến chưa xác minh. Guard yêu cầu sửa cả khi báo thừa lẫn khi bỏ sót.
+
+Lượt live cuối đạt **16/16 ca** với cùng tiêu chí gold và ngưỡng chấm. Local expert khớp 3/3 finding, budget checker 3/3, safety reviewer 6/6. Cả 12 finding vòng đầu đều khớp gold và toàn bộ tham chiếu slot hợp lệ. Ca hai vòng trả high do mưa ở vòng 1; ở vòng 2 lịch đã sửa hết phơi nhiễm, safety approve và đủ ba report. Registry từ chối 15/15 lần thử ghi. Các vòng thử trong quá trình sửa từng có reviewer thiếu report; số liệu này mô tả một lượt live với model đã ghim. [Baseline nghiệm thu 16 ca](../../evals/results/baselines/2026-12-04-uc06-review-acceptance-live.json)
+
 ## Chạy lại
 
 Chạy từ `apps/backend`.

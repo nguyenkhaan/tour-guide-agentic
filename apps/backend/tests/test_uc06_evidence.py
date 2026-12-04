@@ -177,7 +177,7 @@ class ControlledReviewerModel:
 
     def structured(self, schema: type[Output]) -> StructuredRunnable:
         async def invoke(messages):
-            assert schema is ReviewReportResponse
+            assert issubclass(schema, ReviewReportResponse)
             prompt = json.loads(messages[1].content)
             reviewer = prompt["reviewer"]
             if reviewer == self.timeout_reviewer:

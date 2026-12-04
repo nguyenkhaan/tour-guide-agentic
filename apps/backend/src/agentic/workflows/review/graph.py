@@ -15,9 +15,14 @@ from src.agentic.state.review import validate_finding_slot_refs
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.review.contract import (
+    BudgetReviewReport,
+    LocalReviewReport,
+    LocalTravelReport,
+    ModelReviewReport,
     ReviewerError,
     ReviewerGenerator,
     ReviewerPromptInput,
+    SafetyReviewReport,
 )
 from src.agentic.workflows.review.contract import (
     ReviewRequest as ReviewRequest,
@@ -29,6 +34,8 @@ from src.agentic.workflows.review.facts import collect_facts, compact_facts, rev
 from src.agentic.workflows.review.validation import (
     TRAVEL_UNVERIFIED_RULE,
     ReviewFactError,
+    ReviewTravelError,
+    merge_repeated_fact_findings,
     required_fact_findings,
     unverified_travel_slots,
     validate_fact_verdict,
@@ -53,11 +60,24 @@ class _State(TypedDict):
 
 
 _ROLE_INSTRUCTIONS: dict[ReviewerName, str] = {
-    "local_expert": "Check local plausibility and travel facts only when source-backed facts support them.",
-    "budget_checker": "Check total cost and missing prices. A null price is unverified, never zero.",
+    "local_expert": (
+        "Check local plausibility and travel facts. Use outside_opening_hours for a visit conflicting "
+        "with verified hours. An unavailable optional knowledge lookup alone is not a schedule defect. "
+        "The first stop of each day has no incoming leg. Report unverified inbound travel only for "
+        "the listed required_travel_findings slots, using travel_time_unverified. An empty list "
+        "means there is no travel warning. Report a closure only if verified hours conflict with the visit."
+    ),
+    "budget_checker": (
+        "Review verified group slot costs against the trip budget. A catalog ticket is a unit fare, "
+        "not a separate expense. A null slot price is unverified, never zero. When known costs "
+        "exceed the limit, include the exact known_overage_vnd in the finding message in VND."
+    ),
     "safety_reviewer": (
         "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts. "
-        "Use active_restriction only when required_fact_findings lists it for that slot. "
+        "Use age_suitability when a traveler's age conflicts with a documented activity age limit. "
+        "Explain the actual limit and the affected traveler in the message. Age alone is not a hazard. "
+        "Use active_restriction, weather_hazard_rain and weather_hazard_thunderstorm only on slots "
+        "where required_fact_findings verifies that specific rule on the current draft. "
         "A restriction status of unknown means no active restriction was verified. Keep that uncertainty "
         "and only add a finding if separate evidence supports a specific concern for the slot."
     ),
@@ -161,9 +181,13 @@ class LangChainReviewerGenerator:
             unverified_travel_slots(request.itinerary, facts) if reviewer == "local_expert" else ()
         )
         required_facts = required_fact_findings(reviewer, request.itinerary, facts)
-        if required_facts:
-            facts["required_fact_findings"] = [asdict(item) for item in required_facts]
-        if required_travel:
+        schemas: dict[ReviewerName, type[ModelReviewReport[Any]]] = {
+            "local_expert": LocalTravelReport if required_travel else LocalReviewReport,
+            "budget_checker": BudgetReviewReport,
+            "safety_reviewer": SafetyReviewReport,
+        }
+        facts["required_fact_findings"] = [asdict(item) for item in required_facts]
+        if reviewer == "local_expert":
             facts["required_travel_findings"] = {
                 "rule": TRAVEL_UNVERIFIED_RULE,
                 "slot_refs": required_travel,
@@ -194,13 +218,14 @@ class LangChainReviewerGenerator:
                     "Every finding must reference an existing slot_id. "
                     "request_changes requires at least one finding; approve requires no findings. "
                     "Missing evidence must remain unverified; never infer safety or a zero cost. "
-                    "For local_expert, required_travel_findings requires request_changes and one "
-                    "travel_time_unverified finding for each listed slot. Do not claim the route "
-                    "is infeasible or invent a duration merely because routing is unverified. "
-                    "required_fact_findings requires request_changes and a finding with the exact rule "
-                    "and slot_ref for every entry; high=true requires severity high. Missing prices "
+                    "If the lists of required findings are empty, approve with findings=[] unless you "
+                    "can identify a concrete itinerary defect from separate evidence within your role. "
+                    "For each entry in required_fact_findings report its exact rule and slot_ref; "
+                    "high=true requires severity high. Missing prices "
                     "and unverified mobility are uncertainty, not invented measurements or diagnoses. "
-                    f"Your role is {reviewer}. {_ROLE_INSTRUCTIONS[reviewer]}"
+                    f"Your role is {reviewer}. {_ROLE_INSTRUCTIONS[reviewer]} "
+                    f'For a draft with no supported defects in your remit, return {{"reviewer":"{reviewer}",'
+                    '"verdict":"approve","findings":[]}.'
                 )
             ),
             HumanMessage(content=prompt.model_dump_json()),
@@ -223,9 +248,14 @@ class LangChainReviewerGenerator:
         for attempt in range(3):
             try:
                 call = await invoke_structured_model(
-                    self._runtime, ReviewReportResponse, messages, node=reviewer, operation="review"
+                    self._runtime,
+                    schemas[reviewer],
+                    messages,
+                    node=reviewer,
+                    operation="review",
+                    round_number=request.review_round,
                 )
-                report = call.output
+                report = call.output.public_report()
                 if report.reviewer != reviewer:
                     raise ToolError("invalid_data", "reviewer_identity")
                 if (report.verdict == "request_changes") != bool(report.findings):
@@ -237,7 +267,7 @@ class LangChainReviewerGenerator:
                 try:
                     validate_travel_verdict(report, required_travel)
                     validate_fact_verdict(report, required_facts)
-                except ToolError as evidence_error:
+                except (ReviewFactError, ReviewTravelError) as evidence_error:
                     await self._runtime.trace.record(
                         node=reviewer,
                         event_type="guardrail",
@@ -248,13 +278,13 @@ class LangChainReviewerGenerator:
                             "rule": evidence_error.source,
                             "violation_refs": (evidence_error.slot_ref,)
                             if isinstance(evidence_error, ReviewFactError)
-                            else tuple(required_travel),
+                            else evidence_error.slot_refs,
                             "round": request.review_round,
                             "code": "invalid_data",
                         },
                     )
                     raise
-                return report
+                return merge_repeated_fact_findings(report, required_facts, required_travel)
             except ToolError as error:
                 if error.code != "invalid_data" or attempt == 2:
                     raise
@@ -275,10 +305,27 @@ class LangChainReviewerGenerator:
                         content=(
                             "Repair the report: use the required JSON schema and assigned reviewer. "
                             "Use existing slot_id values only. request_changes needs findings; approve needs none."
+                            " Each finding requires slot_ref, severity (low, medium or high), rule, "
+                            "message and suggestion. Return one JSON object with reviewer, verdict and findings."
                         )
-                        + " Required travel findings (data): "
+                        + " Rejection and required evidence for this draft (empty slot_refs means no unverified leg): "
                         + json.dumps(
                             {
+                                "rejection": error.source
+                                if error.source
+                                in {
+                                    "review_fact_evidence",
+                                    "review_travel_evidence",
+                                    "review_slot_ref",
+                                    "review_verdict",
+                                    "reviewer_identity",
+                                }
+                                else "invalid_report",
+                                "conflicting_slots": error.slot_refs
+                                if isinstance(error, ReviewTravelError)
+                                else (error.slot_ref,)
+                                if isinstance(error, ReviewFactError)
+                                else (),
                                 "rule": TRAVEL_UNVERIFIED_RULE,
                                 "slot_refs": required_travel,
                                 "required_fact_findings": [asdict(item) for item in required_facts],

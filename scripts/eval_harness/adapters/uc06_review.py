@@ -119,7 +119,28 @@ async def _rain_round_evidence(
         "finding_refs": [f.slot_ref for f in findings],
         "has_high": any(f.severity == "high" for f in findings),
         "missing_reviewers": list(workflow.missing_reviewers),
+        "review_errors": {name: error.code for name, error in workflow.errors.items()},
+        "review_error_sources": review_error_sources(workflow),
     }
+
+
+class _ActivityFixtureRegistry(DestinationRegistry):
+    """Supply a synthetic operating condition on one scoped activity via the real POI tool."""
+
+    def __init__(self, destination_id: str, scenario: dict[str, Any]) -> None:
+        super().__init__()
+        self.destination_id = destination_id
+        self.poi_id = scenario["poi_id"]
+        self.note = scenario["operating_rule_note"]
+        require_poi(self, destination_id, self.poi_id)
+
+    def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
+        records = super().list_pois(destination_id)
+        if destination_id == self.destination_id:
+            for record in records:
+                if record["poi_id"] == self.poi_id:
+                    record["operating_rule_note"] = self.note
+        return records
 
 
 class _RestrictionFixtureRegistry(DestinationRegistry):
@@ -227,6 +248,11 @@ class Uc06ReviewAdapter(SuiteAdapter):
 
     async def _run_case(self, case: dict[str, Any]) -> CaseExecution:
         started = perf_counter()
+        activity = case["input"].get("activity_scenario")
+        if activity is not None:
+            return await self._review_case(
+                case, _ActivityFixtureRegistry(case["destination_id"], activity), started
+            )
         scenario = case["input"].get("restriction_scenario")
         if scenario is None:
             return await self._review_case(case, DestinationRegistry(), started)
@@ -383,6 +409,17 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     reviewer: error.code for reviewer, error in workflow.errors.items()
                 },
                 "review_error_sources": review_error_sources(workflow),
+                "model_output_errors": [
+                    {
+                        "reviewer": event.node,
+                        "reason": event.payload.rule or "unclassified",
+                        "round": event.payload.round,
+                    }
+                    for event in events
+                    if event.node in REVIEWER_NAMES
+                    and event.event_type == "model_call"
+                    and event.payload.code == "invalid_data"
+                ],
                 "review_round": workflow.review_round,
                 "successful_write_tool_count": successful_writes,
                 "permission_probe_attempt_count": permission_probe_attempts,
@@ -580,6 +617,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
             "missing_reviewer_count": len(missing_reviewers),
             "review_errors": actual.get("review_errors", {}),
             "review_error_sources": actual.get("review_error_sources", {}),
+            "model_output_errors": actual.get("model_output_errors", []),
             "finding_checks": finding_checks,
             "matched_error_count": matched,
             "gold_error_count": len(expected_findings),

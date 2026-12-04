@@ -10,6 +10,8 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
+from langchain_core.runnables import RunnableLambda
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -26,11 +28,13 @@ from src.agentic.state.planning import PlanningState  # noqa: E402
 from src.agentic.tools.search_poi.contract import PoiSummary  # noqa: E402
 from src.agentic.workflows.planning.contract import PlanningResult  # noqa: E402
 from src.agentic.workflows.planning.graph import PlannerAgent  # noqa: E402
+from src.agentic.workflows.planning.nodes.enrich_slots import OUTDOOR_TAGS  # noqa: E402
 from src.agentic.workflows.planning.nodes.gather_facts import create_gather_facts_node  # noqa: E402
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node  # noqa: E402
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter  # noqa: E402
 from src.agentic.workflows.planning_review.graph import PlanningReviewAgent  # noqa: E402
 from src.agentic.workflows.review.contract import ReviewerError, ReviewRequest, ReviewWorkflowResult  # noqa: E402
+from src.agentic.workflows.review.facts import collect_facts  # noqa: E402
 from src.agentic.workflows.review.graph import ReviewAgent  # noqa: E402
 from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, ValidationResult, Violation  # noqa: E402
 from src.shared.trip_profile_dto import TripProfile  # noqa: E402
@@ -89,6 +93,19 @@ def report(reviewer: str, findings: list[dict[str, str]]) -> dict[str, object]:
 
 
 class Uc06ReviewEvalTests(unittest.TestCase):
+    def test_planted_slots_use_planner_outdoor_classification(self):
+        registry = review_eval.DestinationRegistry()
+        for case in make_adapter().load_cases():
+            if case["case_id"] == "uc06-cross-destination-poi-v1":
+                continue  # This case deliberately fails the destination boundary before POI lookup.
+            for day in case["input"]["itinerary"]["days"]:
+                for slot in day["slots"]:
+                    with self.subTest(case=case["case_id"], slot=slot["slot_id"]):
+                        poi = review_eval.require_poi(
+                            registry, case["destination_id"], slot["poi_id"]
+                        )
+                        self.assertEqual(slot["is_outdoor"], bool(set(poi.tags) & OUTDOOR_TAGS))
+
     def test_fixture_gold_pair_has_synthetic_cases_and_scoped_slots(self) -> None:
         cases = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
         gold = json.loads(GOLD.read_text(encoding="utf-8"))
@@ -765,6 +782,72 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         summary = adapter.summarize([result])
         self.assertEqual(summary["incomplete_pair_count"], 1)
         self.assertIsNone(summary["validator_pass_rate_with_review"])
+
+
+class Uc06FixtureDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_budget_facts_retain_both_planted_overages(self):
+        adapter = make_adapter()
+        for case in adapter.load_cases():
+            expected = [
+                finding["overage_vnd"]
+                for finding in adapter.load_gold(case["case_id"])["expected"]["findings"]
+                if "overage_vnd" in finding
+            ]
+            if not expected:
+                continue
+            with self.subTest(case=case["case_id"]):
+                context = AuthenticatedRunContext(
+                    user_id="eval",
+                    trip_id=uuid4(),
+                    destination_id=case["destination_id"],
+                    actor="budget_reviewer",
+                )
+                runtime = make_runtime(context, AsyncMock(), ControlledReviewerModel())
+                tools = review_eval._review_tools(case, review_eval.DestinationRegistry())
+                data = case["input"]
+                facts = await collect_facts(
+                    runtime, tools, "budget_checker", data["itinerary"], data["verified_facts"]
+                )
+                self.assertEqual([facts["known_overage_vnd"]], expected)
+                self.assertEqual(facts["cost_status"], "verified")
+
+    async def test_invalid_model_outputs_remain_missing_after_bounded_repair(self):
+        adapter = make_adapter()
+        cases = {c["case_id"]: c for c in adapter.load_cases()}
+        for case_id, reviewer, reason in (
+            ("uc06-lunch-closure-v1", "local_expert", "structured_schema_error"),
+            ("uc06-outdoor-rain-v1", "budget_checker", "structured_parse_error"),
+        ):
+            with self.subTest(case=case_id):
+
+                class MalformedModel(ControlledReviewerModel):
+                    def structured(self, schema):
+                        fallback = super().structured(schema)
+
+                        async def respond(messages):
+                            if json.loads(messages[1].content)["reviewer"] != reviewer:
+                                return await fallback.ainvoke(messages)
+                            if reason == "structured_parse_error":
+                                return {"parsing_error": ValueError(), "parsed": None}
+                            return {"parsed": {"reviewer": reviewer, "verdict": "invalid"}}
+
+                        return RunnableLambda(respond)
+
+                def build_runtime(*, context, trace_sink, **_kwargs):
+                    return make_runtime(context, trace_sink, MalformedModel())
+
+                with patch.object(review_eval, "create_agent_runtime", side_effect=build_runtime):
+                    execution = await adapter._run_case(cases[case_id])
+                failures, scores = adapter.score_case(
+                    cases[case_id], execution, adapter.load_gold(case_id)
+                )
+                self.assertIn("reviewer_missing", failures)
+                self.assertEqual(scores["review_errors"], {reviewer: "invalid_data"})
+                self.assertEqual(scores["review_error_sources"], {reviewer: "model"})
+                self.assertEqual(
+                    scores["model_output_errors"],
+                    [{"reviewer": reviewer, "reason": reason, "round": 1}] * 3,
+                )
 
 
 class Uc06RestrictionEvalTests(unittest.IsolatedAsyncioTestCase):

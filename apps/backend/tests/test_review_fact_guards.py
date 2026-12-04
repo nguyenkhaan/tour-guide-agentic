@@ -245,7 +245,10 @@ class FactGuardTests(unittest.TestCase):
         required = required_fact_findings("safety_reviewer", schedule, facts)
         self.assertIn("weather_hazard_thunderstorm", [item.rule for item in required])
         schedule["days"][0]["slots"][0]["is_outdoor"] = False
-        self.assertEqual(required_fact_findings("safety_reviewer", schedule, facts), ())
+        revised = required_fact_findings("safety_reviewer", schedule, facts)
+        self.assertEqual(revised, ())
+        with self.assertRaises(ReviewFactError):
+            validate_fact_verdict(report("safety_reviewer", required), revised)
 
 
 class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):

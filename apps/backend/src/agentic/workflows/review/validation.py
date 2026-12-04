@@ -1,16 +1,25 @@
 """Deterministic report checks against backend facts, independent of model instructions."""
 
 from dataclasses import dataclass
+from datetime import date, time
 from typing import Any
 
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.shared.contract import ToolError
-from src.services.itinerary_validator import ItineraryValidator
+from src.services.itinerary_validator import ItineraryValidator, is_within_opening_hours
 from src.shared.itinerary_dto import SlotDTO
-from src.shared.review_dto import ReviewReportResponse
+from src.shared.review_dto import ReviewFindingResponse, ReviewReportResponse
 
 TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
 ACTIVE_RESTRICTION_RULE = "active_restriction"
+FACT_RULE_OWNERS = {
+    "outside_opening_hours": "local_expert",
+    "cost_unverified": "budget_checker",
+    "budget_exceeded": "budget_checker",
+    ACTIVE_RESTRICTION_RULE: "safety_reviewer",
+    "weather_hazard_rain": "safety_reviewer",
+    "weather_hazard_thunderstorm": "safety_reviewer",
+}
 
 
 class ReviewFactError(ToolError):
@@ -26,12 +35,31 @@ class RequiredFinding:
     high: bool = False
 
 
+def within_verified_hours(
+    day: dict[str, Any], slot: dict[str, Any], poi: dict[str, Any]
+) -> bool | None:
+    if poi.get("opening_hours_status") != "verified" or not poi.get("opening_hours"):
+        return None
+    if not slot.get("start_time") or not slot.get("end_time"):
+        return None
+    return is_within_opening_hours(
+        poi["opening_hours"],
+        date.fromisoformat(day["date"]),
+        time.fromisoformat(slot["start_time"]),
+        time.fromisoformat(slot["end_time"]),
+    )
+
+
 def required_fact_findings(
     reviewer: str, itinerary: dict[str, Any], facts: dict[str, Any]
 ) -> tuple[RequiredFinding, ...]:
     required: list[RequiredFinding] = []
     slots = {slot["slot_id"]: (day, slot) for day in itinerary["days"] for slot in day["slots"]}
-    if reviewer == "budget_checker":
+    if reviewer == "local_expert":
+        for item in facts["slots"]:
+            if item.get("within_verified_opening_hours") is False:
+                required.append(RequiredFinding("outside_opening_hours", item["slot_id"]))
+    elif reviewer == "budget_checker":
         known = []
         for item in facts["slots"]:
             cost = item.get("cost_vnd")
@@ -71,13 +99,13 @@ def required_fact_findings(
 def validate_fact_verdict(
     report: ReviewReportResponse, required: tuple[RequiredFinding, ...]
 ) -> None:
-    if report.reviewer == "safety_reviewer":
-        restricted_slots = {
-            item.slot_ref for item in required if item.rule == ACTIVE_RESTRICTION_RULE
-        }
-        for finding in report.findings:
-            if finding.rule == ACTIVE_RESTRICTION_RULE and finding.slot_ref not in restricted_slots:
-                raise ReviewFactError(finding.slot_ref)
+    verified = {(item.rule, item.slot_ref) for item in required}
+    for finding in report.findings:
+        if finding.rule == TRAVEL_UNVERIFIED_RULE and report.reviewer != "local_expert":
+            raise ReviewFactError(finding.slot_ref)
+        owner = FACT_RULE_OWNERS.get(finding.rule)
+        if owner and (owner != report.reviewer or (finding.rule, finding.slot_ref) not in verified):
+            raise ReviewFactError(finding.slot_ref)
     for expected in required:
         if report.verdict != "request_changes" or not any(
             finding.rule == expected.rule
@@ -109,11 +137,40 @@ def unverified_travel_slots(itinerary: dict[str, Any], facts: dict[str, Any]) ->
     return tuple(required)
 
 
+class ReviewTravelError(ToolError):
+    def __init__(self, refs: set[str]) -> None:
+        super().__init__("invalid_data", "review_travel_evidence")
+        self.slot_refs = tuple(sorted(refs))
+
+
 def validate_travel_verdict(report: ReviewReportResponse, required: tuple[str, ...]) -> None:
-    if report.reviewer != "local_expert" or not required:
+    if report.reviewer != "local_expert":
         return
     covered = {
         finding.slot_ref for finding in report.findings if finding.rule == TRAVEL_UNVERIFIED_RULE
     }
-    if report.verdict != "request_changes" or not set(required).issubset(covered):
-        raise ToolError("invalid_data", "review_travel_evidence")
+    mismatches = set(required) ^ covered
+    if mismatches or (required and report.verdict != "request_changes"):
+        raise ReviewTravelError(mismatches or set(required))
+
+
+def merge_repeated_fact_findings(
+    report: ReviewReportResponse, facts: tuple[RequiredFinding, ...], travel: tuple[str, ...]
+) -> ReviewReportResponse:
+    """One verified defect per rule and slot. Keep the strongest finding and its advice."""
+    known = {(item.rule, item.slot_ref) for item in facts}
+    known.update((TRAVEL_UNVERIFIED_RULE, ref) for ref in travel)
+    severity = {"low": 0, "medium": 1, "high": 2}
+    positions: dict[tuple[str, str], int] = {}
+    findings: list[ReviewFindingResponse] = []
+    for item in report.findings:
+        key = (item.rule, item.slot_ref)
+        if key in positions:
+            index = positions[key]
+            if severity[item.severity] > severity[findings[index].severity]:
+                findings[index] = item
+        else:
+            if key in known:
+                positions[key] = len(findings)
+            findings.append(item)
+    return report.model_copy(update={"findings": tuple(findings)})

@@ -74,7 +74,7 @@ class ControlledPlanningModel:
                         )
                     ]
                 )
-            elif schema is ReviewReportResponse:
+            elif issubclass(schema, ReviewReportResponse):
                 reviewer = next(
                     name
                     for name in REVIEWER_NAMES

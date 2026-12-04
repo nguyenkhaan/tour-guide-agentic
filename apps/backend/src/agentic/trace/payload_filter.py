@@ -43,7 +43,7 @@ TRACE_RULES = frozenset(
     weather_hazard_rain weather_hazard_thunderstorm restricted_area_active restricted_area_unknown
     invalid_time_window slot_overlap travel_time_unverified insufficient_travel_time
     walking_distance_unverified pace_time_exceeded pace_distance_exceeded budget_exceeded
-    budget_incomplete cost_unverified active_restriction mobility_unverified
+    budget_incomplete cost_unverified active_restriction mobility_unverified age_suitability
     memory_preference_confirmation_required memory_constraint_conflict
     memory_walking_limit_exceeded memory_constraint_unverified day_out_of_range duplicate_day
     invalid_slot_time poi_not_found completed_slot_modified day_without_stops
