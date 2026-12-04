@@ -18,6 +18,7 @@ class PlanChatInput(TripProfileExtractionFields):
     title: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=200)
     preferred_poi_ids: list[NonEmptyStr] | None = Field(default=None, max_length=20)
+    removed_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20, exclude=True)
 
 
 class PlanChatDecision(BaseModel):

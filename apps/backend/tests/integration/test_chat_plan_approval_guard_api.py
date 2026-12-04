@@ -43,6 +43,9 @@ RUNS_PATH = "/api/narration/runs"
 DESTINATION = "da-lat"
 REVISE_QUESTION = "đổi ngân sách thành 4 triệu"
 REMOVE_STOP_QUESTION = "Bỏ Dinh Bảo Đại khỏi kế hoạch 1 nhé."
+SUBTRACT_STOP_QUESTION = (
+    "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. Giữ nguyên kế hoạch số 2."
+)
 REPLACE_STOP_QUESTION = "Kế hoạch 2 ghé Hồ Xuân Hương thay vì quán cà phê nhé."
 PALACE = "da-lat:poi:003"
 CAFE = "da-lat:poi:024"
@@ -99,6 +102,12 @@ class ProposalClassifierFixture:
                 intent="planning",
                 proposal_action="revise",
                 plans=(PlanChatInput(plan_index=1, preferred_poi_ids=[]),),
+            )
+        if data["message"] == SUBTRACT_STOP_QUESTION:
+            return PlanChatDecision(
+                intent="planning",
+                proposal_action="revise",
+                plans=(PlanChatInput(plan_index=1, removed_poi_ids=[PALACE]),),
             )
         if data["message"] == REPLACE_STOP_QUESTION:
             return PlanChatDecision(
@@ -176,15 +185,20 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         return UUID(created.json()["agent_session_id"])
 
     async def seed_proposal(
-        self, *, preferred_stops: tuple[str, ...] = ()
+        self, *, preferred_stops: tuple[str | tuple[str, ...], ...] = ()
     ) -> tuple[UUID, PlanProposalDTO]:
         state = pending_plan_state(datetime.now(UTC))
         assert state.proposal is not None
         if preferred_stops:
             spec = state.proposal.plans[0]
             specs = tuple(
-                spec.model_copy(update={"plan_index": index, "preferred_poi_ids": (stop,)})
-                for index, stop in enumerate(preferred_stops, start=1)
+                spec.model_copy(
+                    update={
+                        "plan_index": index,
+                        "preferred_poi_ids": (stops,) if isinstance(stops, str) else stops,
+                    }
+                )
+                for index, stops in enumerate(preferred_stops, start=1)
             )
             plans = tuple(
                 PlanChatInput(
@@ -544,7 +558,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         await self.assert_acknowledgment_routes_to_knowledge(RUNS_PATH)
 
     async def revise_proposal(
-        self, path: str, question: str, preferred_stops: tuple[str, ...]
+        self, path: str, question: str, preferred_stops: tuple[str | tuple[str, ...], ...]
     ) -> tuple[PlanProposalDTO, PlanProposalDTO]:
         message_id, original = await self.seed_proposal(preferred_stops=preferred_stops)
         result = await self.turn(path, question)
@@ -557,7 +571,10 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         async with self.factory() as db:
             latest = await NarrationService(db)._latest_message(self.session_id, self.owner_id)
             assert latest is not None
-            self.assertIsNone(latest.metadata_json["plan_chat_state"]["intake"]["proposal_action"])
+            persisted_intake = latest.metadata_json["plan_chat_state"]["intake"]
+            self.assertIsNone(persisted_intake["proposal_action"])
+            for persisted_plan in persisted_intake["plans"]:
+                self.assertNotIn("removed_poi_ids", persisted_plan)
         self.assertEqual(await self.owned_trips(), [])
 
         response = await self.client.get(f"/api/agent-sessions/{self.session_id}/messages")
@@ -570,6 +587,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(proposals[str(original.proposal_id)]["status"], "superseded")
         self.assertEqual(proposals[str(revised.proposal_id)], revised.model_dump(mode="json"))
         self.assertNotIn('"proposal_action"', response.text)
+        self.assertNotIn('"removed_poi_ids"', response.text)
         return original, revised
 
     async def assert_revision_persists_public_proposal(self, path: str) -> None:
@@ -597,6 +615,24 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_poi_removal_is_visible_in_message_history(self) -> None:
         await self.assert_poi_removal_persists_public_proposal(RUNS_PATH)
+
+    async def assert_poi_subtraction_persists_public_proposal(
+        self, path: str, remaining_stops: tuple[str, ...]
+    ) -> None:
+        preferred_stops = (PALACE, *remaining_stops)
+        original, revised = await self.revise_proposal(
+            path, SUBTRACT_STOP_QUESTION, (preferred_stops, LAKE)
+        )
+
+        self.assertEqual(original.plans[0].preferred_poi_ids, preferred_stops)
+        self.assertEqual(revised.plans[0].preferred_poi_ids, remaining_stops)
+        self.assertEqual(revised.plans[1].preferred_poi_ids, (LAKE,))
+
+    async def test_sync_poi_subtraction_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_subtraction_persists_public_proposal(SYNC_PATH, ())
+
+    async def test_async_poi_subtraction_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_subtraction_persists_public_proposal(RUNS_PATH, (CAFE,))
 
     async def assert_poi_replacement_persists_public_proposal(self, path: str) -> None:
         original, revised = await self.revise_proposal(path, REPLACE_STOP_QUESTION, (PALACE, CAFE))

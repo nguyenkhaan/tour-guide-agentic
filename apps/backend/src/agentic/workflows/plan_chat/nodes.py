@@ -103,12 +103,18 @@ async def extract_plans(
                     "to each shared plan unless that plan specifies its own timing. "
                     "When explicit start and end calendar dates are given, return accurate start_date "
                     "and end_date values and leave stated_duration_days null if it conflicts with the "
-                    "inclusive calendar range. Set preferred_poi_ids to null when the current message "
-                    "does not change preferred stops. For a stop edit, return the full updated list for "
-                    "the affected plan, keeping its other prior stops unless the user changes them. "
-                    "Return [] when the user removes that plan's only preferred stop or clears all its "
-                    "preferred stops. Use only poi_catalog IDs for the relevant plan. "
-                    "Never include negated or excluded stops (e.g. 'đừng đi', 'trừ', 'không muốn đi'). "
+                    "inclusive calendar range. For each plan, put stops the user explicitly wants to "
+                    "remove, skip or avoid (e.g. 'bỏ', 'đừng đi', 'không muốn ghé', 'remove', 'skip') "
+                    "in removed_poi_ids. Never include negated or excluded stops in preferred_poi_ids. "
+                    "The server applies removals. "
+                    "For removal-only or unrelated edits, leave preferred_poi_ids null. Never return the "
+                    "remaining prior stops or other catalog stops as a complement for a removal. "
+                    "Return preferred_poi_ids=[] only for an explicit clear-all request (e.g. 'bỏ hết "
+                    "các điểm muốn ghé'); use a nonempty list only for explicit requests to visit, "
+                    "add or replace stops. Use only poi_catalog IDs for the relevant plan. "
+                    "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
+                    "Giữ nguyên kế hoạch số 2.' returns only plan_index=1, preferred_poi_ids=null, "
+                    'removed_poi_ids=["da-lat:poi:003"] for the POI edit. '
                     "Set lodging only when the message mentions accommodation, room, hotel, or homestay: "
                     "use mode 'none' (with accommodation_poi_id null) whenever the user says they already "
                     "booked or arranged lodging or declines or skips lodging (e.g. 'tự đặt phòng rồi', "
@@ -175,8 +181,16 @@ async def extract_plans(
                 merged.append(baseline)
                 continue
             patch = edit.model_dump(
-                exclude_none=True, exclude_defaults=True, exclude={"plan_index"}
+                exclude_none=True,
+                exclude_defaults=True,
+                exclude={"plan_index", "preferred_poi_ids"},
             )
+            preferred_poi_ids = (
+                baseline.preferred_poi_ids
+                if edit.preferred_poi_ids is None
+                else edit.preferred_poi_ids
+            )
+            patch["preferred_poi_ids"] = _subtract_pois(preferred_poi_ids, edit.removed_poi_ids)
             if edit.requested_destination is not None:
                 patch["destination_id"] = edit.destination_id
             if (
@@ -204,9 +218,32 @@ async def extract_plans(
                 }
             merged.append(PlanChatInput.model_validate({**baseline.model_dump(), **patch}))
         plans = merged
+    else:
+        plans = [
+            plan.model_copy(
+                update={
+                    "preferred_poi_ids": _subtract_pois(
+                        plan.preferred_poi_ids, plan.removed_poi_ids
+                    ),
+                    "removed_poi_ids": [],
+                }
+            )
+            if plan.removed_poi_ids
+            else plan
+            for plan in plans
+        ]
     return PlanChatExtraction(
         intent=intent, proposal_action=proposal_action, plan_count=count, plans=tuple(plans)
     )
+
+
+def _subtract_pois(
+    preferred_poi_ids: list[str] | None, removed_poi_ids: list[str]
+) -> list[str] | None:
+    if preferred_poi_ids is None or not removed_poi_ids:
+        return preferred_poi_ids
+    removed = set(removed_poi_ids)
+    return [poi_id for poi_id in preferred_poi_ids if poi_id not in removed]
 
 
 def resolve_plan(

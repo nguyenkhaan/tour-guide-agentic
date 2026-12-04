@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.model.contract import StructuredRunnable
+from src.agentic.model.structured_output import strict_json_schema
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
@@ -26,6 +27,7 @@ from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 
 ACCOMMODATION = "da-lat:poi:027"
 CAFE = "da-lat:poi:024"
+PALACE = "da-lat:poi:003"
 OTHER_DESTINATION_ACCOMMODATION = "nha-trang:poi:026"
 OTHER_DESTINATION_POI = "nha-trang:poi:001"
 
@@ -260,6 +262,66 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(revised.plans[0].preferred_poi_ids, [CAFE])
         self.assertEqual(revised.plans[0].budget_vnd.total, 4_000_000)
+
+    def test_poi_removals_are_in_the_model_schema_but_not_serialized(self) -> None:
+        plan_schema = strict_json_schema(PlanChatDecision)["$defs"]["PlanChatInput"]
+        self.assertIn("removed_poi_ids", plan_schema["required"])
+        self.assertEqual(PlanChatInput.model_validate({}).removed_poi_ids, [])
+        plan = PlanChatInput(removed_poi_ids=[PALACE])
+        self.assertNotIn("removed_poi_ids", plan.model_dump(mode="json"))
+
+    async def test_first_turn_applies_removals_to_positive_stops(self) -> None:
+        decision = PlanChatDecision(
+            intent="planning",
+            plans=(PlanChatInput(preferred_poi_ids=[PALACE, CAFE], removed_poi_ids=[PALACE]),),
+        )
+
+        intake = await extract_plans(
+            self.runtime(decision), self.registry, "Ghé quán cà phê, đừng đi Dinh Bảo Đại.", None
+        )
+
+        self.assertEqual(intake.plans[0].preferred_poi_ids, [CAFE])
+        self.assertEqual(intake.plans[0].removed_poi_ids, [])
+
+    async def test_revision_subtracts_only_from_the_target_plans_preferred_stops(self) -> None:
+        for baseline, replacement, expected in (
+            ([PALACE], None, []),
+            ([PALACE, CAFE], None, [CAFE]),
+            ([PALACE], [CAFE, PALACE], [CAFE]),
+        ):
+            with self.subTest(baseline=baseline, replacement=replacement):
+                previous = PlanChatExtraction(
+                    intent="planning",
+                    plan_count=2,
+                    plans=(
+                        PlanChatInput(preferred_poi_ids=baseline),
+                        PlanChatInput(preferred_poi_ids=[OTHER_DESTINATION_POI]),
+                    ),
+                )
+                decision = PlanChatDecision(
+                    intent="planning",
+                    proposal_action="revise",
+                    plans=(
+                        PlanChatInput(
+                            plan_index=1,
+                            preferred_poi_ids=replacement,
+                            removed_poi_ids=[PALACE],
+                        ),
+                    ),
+                )
+
+                revised = await extract_plans(
+                    self.runtime(decision),
+                    self.registry,
+                    "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
+                    "Giữ nguyên kế hoạch số 2.",
+                    previous,
+                    "awaiting_approval_adjacent",
+                )
+
+                self.assertEqual(revised.plans[0].preferred_poi_ids, expected)
+                self.assertEqual(revised.plans[1], previous.plans[1])
+                self.assertEqual(revised.plans[0].removed_poi_ids, [])
 
     async def test_single_token_destination_resolves_but_unspecified_stays_unresolved(self) -> None:
         named = await extract_plans(
