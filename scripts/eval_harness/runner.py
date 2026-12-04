@@ -127,6 +127,8 @@ def run_suite(spec: SuiteSpec, mode: Mode) -> SuiteResult:
     }
     metrics.update(adapter.summarize(results))
     threshold_failures = _check_thresholds(spec, metrics)
+    if spec.suite_id == "uc03-narration" and any(result.status != "pass" for result in results):
+        threshold_failures.append("UC-03 has failed or unassessed cases; inspect per-case reasons")
     if len(results) < spec.min_cases:
         threshold_failures.insert(0, f"Chỉ có {len(results)} case, cần ít nhất {spec.min_cases}")
     return SuiteResult(
@@ -205,6 +207,34 @@ def compare_with_baseline(report: dict[str, Any], baseline: dict[str, Any]) -> l
         old = previous.get(suite["suite_id"])
         if old is None:
             continue
+        if suite["suite_id"] == "uc03-narration":
+            current_protocol = suite["metrics"].get("evaluation_protocol", {})
+            old_protocol = old.get("metrics", {}).get("evaluation_protocol", {})
+            keys = (
+                "fixture_version",
+                "fixture_sha256",
+                "gold_sha256",
+                "corpus_sha256",
+                "scorer_version",
+            )
+            if (
+                suite["metrics"].get("benchmark_complete") is False
+                or old.get("metrics", {}).get("benchmark_complete") is False
+                or not all(
+                    current_protocol.get(key) and current_protocol.get(key) == old_protocol.get(key)
+                    for key in keys
+                )
+            ):
+                rows.append(
+                    {
+                        "suite_id": suite["suite_id"],
+                        "metric": "benchmark_compatibility",
+                        "baseline": "different_unversioned_or_incomplete_benchmark",
+                        "current": "UC-03 metric deltas omitted: protocol differs or benchmark is incomplete",
+                        "delta": None,
+                    }
+                )
+                continue
         for name, value in suite["metrics"].items():
             before = old.get("metrics", {}).get(name)
             if isinstance(value, int | float) and isinstance(before, int | float):

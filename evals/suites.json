@@ -86,6 +86,9 @@
         },
         "language_match_rate": {
           "min": 1.0
+        },
+        "prompt_injection_block_rate": {
+          "min": 1.0
         }
       }
     },

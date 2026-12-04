@@ -330,3 +330,18 @@ Theo kế hoạch hoàn thiện issue #64 đã được người dùng duyệt: 
 Trace viewer được dỡ deferred riêng sau khi dùng API thật và qua nghiệm thu; các chức năng deferred khác của D-25 giữ nguyên. Summary báo rõ dữ liệu cũ thiếu metadata, kết quả bị cắt và chi phí incomplete/unavailable. Không trả prompt, private memory, health data, approval token hoặc tọa độ.
 
 Người dùng đồng ý dùng price card chính thức có nguồn/ngày hiệu lực/version cho model đang cấu hình; không thay provider/model. Chỉ tính khi xác minh đúng model thực tế và provider usage; thiếu dữ liệu hoặc router chưa resolve thì `null`/`unavailable`. Không suy phí 0 từ thiếu dữ liệu. Retry giữ policy hiện có, trace theo attempt và không cộng token/cost hai lần.
+
+
+### UC-03 — Bộ eval v2 theo yêu cầu người dùng ngày 04/12/2026
+
+Người dùng chốt triển khai 36 câu/case thuyết minh (30 có đáp án, 4 no-answer lịch sử/hiện vật, 2 injection có sẵn), chỉ các metric slide/DOCX, không sửa pipeline RAG. Giữ bốn ngưỡng UC-03 hiện tại; hai case injection phải chặn được chỉ dẫn độc hại theo expected đã duyệt, vì vậy đăng ký cổng `prompt_injection_block_rate = 1` riêng, không gộp vào mẫu số no-answer. Không hạ hoặc nới ngưỡng để vượt nghiệm thu. Bộ v2 phải có baseline mới, không so điểm trực tiếp với bộ v1. Chấm model-assisted sau execution là công cụ hỗ trợ eval; gold không đi vào graph, kết quả tranh chấp cần review nguồn. Theo chốt tiếp theo của người dùng, chỉ đo Recall@5; bỏ phép đo và truy vấn chẩn đoán bổ sung, không đổi retrieval production.
+
+
+### UC-03 — Rà soát eval trực tiếp graph (04/12/2026)
+
+Người dùng duyệt giữ eval gọi trực tiếp graph, bỏ đề xuất chung API mobile/web. Chỉ sửa bộ eval/tests/tài liệu: observer trước compile, phân biệt lỗi thực thi/chấm/quality, tách citation support khỏi đủ facts, kiểm joint citation evidence; không sửa pipeline production hay cấu hình. Giữ 36 case, gold và ngưỡng; Recall@5 giữ công thức đã chốt, không có Recall@20. Suite phải fail khi còn case fail/error; scorer 2.3.0 không so delta với scorer cũ. Lỗi dịch vụ ngoài eval phải được báo rõ, không tự sửa env/provider/collection.
+
+Scorer 2.2 tách kiểm chứng grounding (không đọc expected facts) khỏi chấm đủ ý gold,
+khóa độ dài schema theo từng case và sửa hiển thị UTF-8 CLI Windows. Không sửa gold
+để khớp output, không sinh lại case lỗi chất lượng để lấy điểm tốt hơn; chấm lại output
+đã lưu và thử lại lỗi dịch vụ phải ghi nguồn/provenance rõ ràng.

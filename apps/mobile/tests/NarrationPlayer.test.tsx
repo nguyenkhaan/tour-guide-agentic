@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, Modal, type AppStateStatus } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
 import * as Speech from "expo-speech";
 import { NarrationPlayer } from "../src/features/guide/components/NarrationPlayer";
@@ -11,11 +11,94 @@ const originalAppState = AppState.currentState;
 beforeEach(() => {
   AppState.currentState = "active";
   jest.clearAllMocks();
+  jest.mocked(Speech.speak).mockImplementation((_text, options) => { options?.onStart?.(); });
   jest.mocked(Speech.stop).mockResolvedValue(undefined);
   jest.mocked(Speech.getAvailableVoicesAsync).mockResolvedValue([{ identifier: "vi-one", name: "Giọng Việt", language: "vi-VN", quality: "Default" as Speech.VoiceQuality }, { identifier: "en-one", name: "English voice", language: "en-US", quality: "Default" as Speech.VoiceQuality }]);
 });
 afterEach(() => { cleanup(); jest.restoreAllMocks(); AppState.currentState = originalAppState; });
 const lastOptions = () => jest.mocked(Speech.speak).mock.calls.at(-1)![1]!;
+
+it("applies settings, closes the dialog and resumes without generating new content", async () => {
+  const changed = jest.fn();
+  render(<NarrationPlayer answer={answer} language="vi" onPreferencesChange={changed} />);
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  await screen.findByText("Giọng Việt");
+  fireEvent.press(screen.getByLabelText("Tốc độ 1.5x"));
+  fireEvent.press(screen.getByText("Giọng Việt"));
+  expect(screen.getByText("Cấu hình: 1.5x · Giọng Việt · vi-VN")).toBeTruthy();
+  fireEvent.press(screen.getByText("Áp dụng và nghe tiếp"));
+  expect(screen.queryByText("Xong")).toBeNull();
+  await waitFor(() => expect(lastOptions()).toEqual(expect.objectContaining({ rate: 1.5, voice: "vi-one" })));
+  expect(changed).toHaveBeenLastCalledWith(1.5, "vi-one");
+});
+
+it("waits for engine start before reporting playback and ignores start after pause", async () => {
+  jest.mocked(Speech.speak).mockImplementation(() => undefined);
+  render(<NarrationPlayer answer={answer} language="vi" autoPlay />);
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
+  expect(screen.getByText("Đang chuẩn bị")).toBeTruthy();
+  const old = lastOptions();
+  fireEvent.press(screen.getByLabelText("Dừng chuẩn bị thuyết minh"));
+  act(() => { old.onStart?.(); });
+  expect(screen.getByText("Tạm dừng")).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(2));
+  act(() => { lastOptions().onStart?.(); });
+  expect(screen.getByText("Đang đọc")).toBeTruthy();
+});
+
+it("does not play after being paused while loading voices", async () => {
+  render(<NarrationPlayer answer={answer} language="vi" />);
+  await act(async () => { await Promise.resolve(); });
+  let resolve!: (voices: Speech.Voice[]) => void;
+  jest.mocked(Speech.getAvailableVoicesAsync).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
+  await waitFor(() => expect(resolve).toBeDefined());
+  fireEvent.press(screen.getByLabelText("Dừng chuẩn bị thuyết minh"));
+  await act(async () => { resolve([{ identifier: "vi-one", name: "Giọng Việt", language: "vi-VN", quality: "Default" as Speech.VoiceQuality }]); });
+  expect(Speech.speak).not.toHaveBeenCalled();
+});
+
+it("shows voice loading failure inside settings and recovers on reload", async () => {
+  jest.mocked(Speech.getAvailableVoicesAsync).mockRejectedValueOnce(new Error("unavailable"));
+  render(<NarrationPlayer answer={answer} language="vi" />);
+  await screen.findByRole("alert");
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  expect(screen.getByRole("alert").props.children).toContain("Chưa tải được danh sách");
+  expect(screen.queryByText("Thiết bị chưa cung cấp giọng Tiếng Việt.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Áp dụng và nghe tiếp" }).props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(screen.getByText("Tải lại danh sách giọng"));
+  await screen.findByText("Giọng Việt");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("requires an explicit replacement when the selected voice disappears", async () => {
+  render(<NarrationPlayer answer={answer} language="vi" initialVoice="vi-removed" />);
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  await screen.findByText("Giọng Việt");
+  expect(screen.getByRole("alert").props.children).toContain("không còn khả dụng");
+  fireEvent.press(screen.getByText("Tự chọn giọng đúng ngôn ngữ"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.press(screen.getByText("Áp dụng và nghe tiếp"));
+  await waitFor(() => expect(lastOptions().voice).toBe("vi-one"));
+});
+
+it("resumes the current chunk when the engine does not report word boundaries", async () => {
+  const text = "Một đoạn thuyết minh dài. ".repeat(30).trim();
+  render(<NarrationPlayer answer={text} language="vi" autoPlay />);
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
+  const first = lastOptions();
+  const end = speechChunk(text, 0).end;
+  act(() => { (first.onDone as () => void)(); });
+  const progress = screen.getByLabelText("Tiến độ đọc nội dung").props.accessibilityValue.now;
+  expect(progress).toBe(Math.floor(end / text.length * 100));
+  act(() => { (first.onDone as () => void)(); first.onStart?.(); });
+  expect(Speech.speak).toHaveBeenCalledTimes(2);
+  fireEvent.press(screen.getByLabelText("Tạm dừng thuyết minh"));
+  fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(3));
+  expect(jest.mocked(Speech.speak).mock.calls.at(-1)![0]).toBe(speechChunk(text, end).text);
+});
 
 it("cleans citation markers and URLs only in the spoken copy", () => {
   expect(narrationSpeechText(answer + " https://example.com/history")).toBe("Ga Đà Lạt hoàn thành năm 1938. \n\nKiến trúc có ba mái nhọn.");
@@ -96,8 +179,44 @@ it("loads real matching voices and applies chosen rate/voice without changing th
   expect(screen.queryByText("English voice")).toBeNull();
   fireEvent.press(screen.getByLabelText("Tốc độ 1.25x"));
   fireEvent.press(screen.getByText("Giọng Việt"));
+  fireEvent.press(screen.getByText("Xong"));
+  expect(screen.queryByLabelText("Tốc độ 1.25x")).toBeNull();
+  expect(screen.getByText("1.25x · Giọng Việt")).toBeTruthy();
   fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
   await waitFor(() => expect(Speech.speak).toHaveBeenCalledWith("Lịch sử đã kiểm chứng.", expect.objectContaining({ rate: 1.25, voice: "vi-one" })));
+});
+
+it("closes settings using the backdrop or Android back without losing selections", async () => {
+  const view = render(<NarrationPlayer answer={answer} language="vi" />);
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  await screen.findByText("Giọng Việt");
+  fireEvent.press(screen.getByLabelText("Tốc độ 1.5x"));
+  fireEvent.press(screen.getByLabelText("Đóng cấu hình giọng đọc"));
+  expect(screen.queryByText("Xong")).toBeNull();
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  expect(screen.getByLabelText("Tốc độ 1.5x").props.accessibilityState.selected).toBe(true);
+  fireEvent(view.UNSAFE_getByType(Modal), "requestClose");
+  expect(screen.queryByText("Xong")).toBeNull();
+  fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
+  await waitFor(() => expect(lastOptions().rate).toBe(1.5));
+});
+
+it("updates the selected voice immediately and resumes with the new settings", async () => {
+  jest.mocked(Speech.getAvailableVoicesAsync).mockResolvedValue([
+    { identifier: "vi-one", name: "Giọng Việt", language: "vi-VN", quality: "Default" as Speech.VoiceQuality },
+    { identifier: "vi-two", name: "Giọng Việt khác", language: "vi-VN", quality: "Default" as Speech.VoiceQuality }
+  ]);
+  render(<NarrationPlayer answer={answer} language="vi" autoPlay />);
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
+  act(() => { (lastOptions().onBoundary as (event: { charIndex: number }) => void)({ charIndex: 10 }); });
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  fireEvent.press(screen.getByText("Giọng Việt khác"));
+  fireEvent.press(screen.getByLabelText("Tốc độ 0.75x"));
+  fireEvent.press(screen.getByText("Xong"));
+  expect(screen.getByText("0.75x · Giọng Việt khác")).toBeTruthy();
+  expect(Speech.speak).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenLastCalledWith(narrationSpeechText(answer).slice(10), expect.objectContaining({ rate: 0.75, voice: "vi-two" })));
 });
 
 it("replays from the beginning and finishes all chunks", async () => {
@@ -129,7 +248,7 @@ it("stops on navigation blur, background and unmount", async () => {
   await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
   const before = jest.mocked(Speech.stop).mock.calls.length;
   act(() => blur()); act(() => background("background")); view.unmount();
-  expect(jest.mocked(Speech.stop).mock.calls.length).toBeGreaterThanOrEqual(before + 3);
+  await waitFor(() => expect(jest.mocked(Speech.stop).mock.calls.length).toBeGreaterThanOrEqual(before + 3));
 });
 
 
@@ -159,6 +278,7 @@ it("refreshes late voices and plays only when a matching voice exists", async ()
   jest.mocked(Speech.getAvailableVoicesAsync).mockResolvedValue([{ identifier: "vi-late", name: "Giọng Việt mới", language: "vi-VN", quality: "Default" as Speech.VoiceQuality }]);
   fireEvent.press(screen.getByText("Tải lại danh sách giọng"));
   await screen.findByText("Giọng Việt mới");
+  fireEvent.press(screen.getByText("Xong"));
   fireEvent.press(screen.getByLabelText("Nghe thuyết minh"));
   await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
   expect(lastOptions().voice).toBe("vi-late");
