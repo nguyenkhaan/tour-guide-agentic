@@ -15,6 +15,7 @@ export type CatalogPoi = {
   lon: number;
   opening_hours: string | null;
   opening_hours_status: "verified" | "unverified";
+  reception_hours?: string | null;
   ticket_price_vnd: number | null;
   price_status: "verified" | "unverified";
   avg_visit_minutes: number | null;
@@ -653,8 +654,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.9467,
     "lon": 108.4239,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -663,10 +664,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "resort",
       "villa"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Da_Lat#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, villa."
+    "source_url": "https://anamandara-resort.com/vi/resort-policy/",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-11-20",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, villa.",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:027": {
     "poi_id": "da-lat:poi:027",
@@ -676,8 +678,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.9361,
     "lon": 108.4367,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -686,10 +688,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "heritage"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Da_Lat#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, heritage."
+    "source_url": "https://www.agoda.com/du-parc-hotel-dalat/hotel/dalat-vn.html",
+    "license": "All Rights Reserved (Proprietary)",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, heritage.",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:028": {
     "poi_id": "da-lat:poi:028",
@@ -699,8 +702,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.8847,
     "lon": 108.4172,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -709,10 +712,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "resort",
       "spa"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Da_Lat#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, spa."
+    "source_url": "https://www.booking.com/hotel/vn/dalat-eden-lake-resort-spa.html",
+    "license": "All Rights Reserved (Proprietary)",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, spa.",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:029": {
     "poi_id": "da-lat:poi:029",
@@ -722,8 +726,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.9381,
     "lon": 108.4411,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -732,10 +736,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "luxury"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Da_Lat#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, luxury."
+    "source_url": "https://www.booking.com/hotel/vn/dalat-palace.en-gb.html",
+    "license": "All Rights Reserved (Proprietary)",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, luxury.",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:030": {
     "poi_id": "da-lat:poi:030",
@@ -745,8 +750,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.8986,
     "lon": 108.4231,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -755,10 +760,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "resort",
       "lake"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Da_Lat#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, lake."
+    "source_url": "https://dalat.vn/en/binhanvillageresort",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, resort, lake.",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:031": {
     "poi_id": "da-lat:poi:031",
@@ -768,8 +774,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.941142,
     "lon": 108.43328,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -778,9 +784,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/",
+    "source_url": "https://www.booking.com/hotel/vn/hali-da-lat-thanh-pho-da-lat.en-gb.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:032": {
     "poi_id": "da-lat:poi:032",
@@ -790,8 +797,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.939352,
     "lon": 108.462366,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -800,9 +807,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "boutique"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-91252447/dream-boutique-hotel/",
+    "source_url": "https://www.tiket.com/id-id/hotel/vietnam/dream-boutique-hotel-da-lat-712001733527325271",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:033": {
     "poi_id": "da-lat:poi:033",
@@ -812,8 +820,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.938567,
     "lon": 108.438744,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -822,9 +830,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-103029016/nature-hotel-le-dai-hanh/",
+    "source_url": "https://www.google.com/travel/hotels/entity/ChkIm9rgpevQycBEGg0vZy8xMXg4amRtX2RqEAE?gsas=1",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:034": {
     "poi_id": "da-lat:poi:034",
@@ -834,8 +843,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.951243,
     "lon": 108.4542,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -843,9 +852,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "accommodation",
       "hotel"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-31596526/saigon-s-book-hotel-dalat/",
+    "source_url": "https://dalat.vn/en/saigonbook",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:035": {
     "poi_id": "da-lat:poi:035",
@@ -855,8 +865,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.94536,
     "lon": 108.434594,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -865,9 +875,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-713942/the-western-hill-dalat-hotel/",
+    "source_url": "https://www.booking.com/hotel/vn/the-western-hill-hotel.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:036": {
     "poi_id": "da-lat:poi:036",
@@ -877,8 +888,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.941899,
     "lon": 108.434724,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -887,9 +898,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/",
+    "source_url": "https://in.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:037": {
     "poi_id": "da-lat:poi:037",
@@ -899,8 +911,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.946265,
     "lon": 108.434956,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -909,9 +921,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-131300600/sandals-mimosa/",
+    "source_url": "https://www.klook.com/hotels/detail/1966616-sandals-mimosa/",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:038": {
     "poi_id": "da-lat:poi:038",
@@ -921,8 +934,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.947065,
     "lon": 108.440448,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -931,9 +944,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "boutique"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-28486347/len-hotel/",
+    "source_url": "https://www.agoda.com/len-s-hotel/hotel/dalat-vn.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:039": {
     "poi_id": "da-lat:poi:039",
@@ -943,8 +957,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.945171,
     "lon": 108.45944,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -953,9 +967,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "resort"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-80834711/grand-mercure-dalat/",
+    "source_url": "https://www.booking.com/hotel/vn/mercure-da-lat-resort.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "da-lat:poi:040": {
     "poi_id": "da-lat:poi:040",
@@ -965,8 +980,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 11.886597,
     "lon": 108.408939,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -976,9 +991,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "forest",
       "villa"
     ],
-    "source_url": "https://vn.trip.com/hotels/dalat-hotel-detail-102349389/mo-stay-forest-resort/",
+    "source_url": "https://www.booking.com/hotel/vn/mo-stay-forest-resort-thanh-pho-da-lat.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:001": {
     "poi_id": "nha-trang:poi:001",
@@ -1575,8 +1591,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.2406,
     "lon": 109.1964,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1585,10 +1601,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "beachfront"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, beachfront."
+    "source_url": "https://www.booking.com/hotel/vn/novotel-nhatrang.html",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, beachfront.",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:027": {
     "poi_id": "nha-trang:poi:027",
@@ -1598,8 +1615,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.2458,
     "lon": 109.1961,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1608,10 +1625,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "luxury"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, luxury."
+    "source_url": "https://www.traveloka.com/en-en/hotel/vietnam/sheraton-nha-trang-hotel--spa-1000000326999",
+    "license": "All Rights Reserved (Proprietary)",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, luxury.",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:028": {
     "poi_id": "nha-trang:poi:028",
@@ -1621,8 +1639,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.2372,
     "lon": 109.1969,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1631,10 +1649,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "apartment"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, apartment."
+    "source_url": "https://www.booking.com/hotel/vn/citadines-bayfront-nha-trang-nha-trang.html",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-11-20",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel, apartment.",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:029": {
     "poi_id": "nha-trang:poi:029",
@@ -1644,8 +1663,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.2417,
     "lon": 109.1961,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1653,10 +1672,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "accommodation",
       "hotel"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel."
+    "source_url": "https://www.booking.com/hotel/vn/nha-trang-lodge.html",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-11-20",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel.",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:030": {
     "poi_id": "nha-trang:poi:030",
@@ -1666,8 +1686,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.2433,
     "lon": 109.1947,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1675,10 +1695,11 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "accommodation",
       "hotel"
     ],
-    "source_url": "https://en.wikivoyage.org/wiki/Nha_Trang#Sleep",
-    "license": "CC BY-SA 4.0",
-    "verified_at": "2026-11-01",
-    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel."
+    "source_url": "https://www.booking.com/hotel/vn/vien-dong-nha-trang.vi.html",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-12-02",
+    "highlight_note": "Điểm nổi bật theo gợi ý AI: đặc trưng accommodation, hotel.",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:031": {
     "poi_id": "nha-trang:poi:031",
@@ -1688,8 +1709,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.249654,
     "lon": 109.190281,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1698,9 +1719,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-40619239/florida-hotel/",
+    "source_url": "https://www.traveloka.com/en-en/hotel/vietnam/florida-nha-trang-hotel--spa-9000000134497",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:032": {
     "poi_id": "nha-trang:poi:032",
@@ -1710,8 +1732,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.237861,
     "lon": 109.195085,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1720,9 +1742,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-8917456/ibis-styles-nha-trang/",
+    "source_url": "https://www.booking.com/hotel/vn/ibis-styles-nha-trang.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:033": {
     "poi_id": "nha-trang:poi:033",
@@ -1732,8 +1755,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.23884,
     "lon": 109.196153,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1742,9 +1765,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "beachfront"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-94130740/the-sapphire-marina-nha-trang/",
+    "source_url": "https://www.skyscanner.com.hk/hotels/vietnam/nha-trang-hotels/the-sapphire-marina-nha-trang/ht-218558691",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:034": {
     "poi_id": "nha-trang:poi:034",
@@ -1754,8 +1778,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.236513,
     "lon": 109.194013,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1764,9 +1788,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-707307/the-summer-hotel/",
+    "source_url": "https://www.hotels.com/ho360055/the-summer-hotel-nha-trang-vietnam/",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:035": {
     "poi_id": "nha-trang:poi:035",
@@ -1776,8 +1801,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.275732,
     "lon": 109.201719,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1786,9 +1811,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "hotel",
       "hon-chong"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-23239091/hon-chong-retreat-hotel/",
-    "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "source_url": "https://www.booking.com/hotel/vn/volga-nha-trang.html",
+    "license": "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.",
+    "verified_at": "2026-11-20",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:036": {
     "poi_id": "nha-trang:poi:036",
@@ -1798,8 +1824,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.237544,
     "lon": 109.19531,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1809,9 +1835,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "spa",
       "city-center"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-1579727/galina-hotel-and-spa-nha-trang/",
+    "source_url": "https://www.booking.com/hotel/vn/galina-hotel-spa.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:037": {
     "poi_id": "nha-trang:poi:037",
@@ -1821,8 +1848,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.221438,
     "lon": 109.246136,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1832,9 +1859,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "island",
       "hon-tre"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-993643/vinpearl-resort-nha-trang/",
+    "source_url": "https://vinpearl.com/en/hotels/vinpearl-resort-nha-trang/rooms",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:038": {
     "poi_id": "nha-trang:poi:038",
@@ -1844,8 +1872,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.295209,
     "lon": 109.233872,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1855,9 +1883,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "villa",
       "beachfront"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-713847/amiana-resort-and-villas-nha-trang/",
+    "source_url": "https://www.booking.com/hotel/vn/worldhotel-amiana-nha-trang.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:039": {
     "poi_id": "nha-trang:poi:039",
@@ -1867,8 +1896,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.302674,
     "lon": 109.239288,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1878,9 +1907,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "villa",
       "beachfront"
     ],
-    "source_url": "https://vn.trip.com/hotels/nha-trang-hotel-detail-109042766/villa-le-corail-a-gran-melia-hotel/",
+    "source_url": "https://www.booking.com/hotel/vn/villa-le-corail-a-gran-melia-hotel.en-gb.html",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   },
   "nha-trang:poi:040": {
     "poi_id": "nha-trang:poi:040",
@@ -1890,8 +1920,8 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
     "category": "accommodation",
     "lat": 12.35894,
     "lon": 109.277685,
-    "opening_hours": null,
-    "opening_hours_status": "unverified",
+    "opening_hours": "24/7",
+    "opening_hours_status": "verified",
     "ticket_price_vnd": null,
     "price_status": "unverified",
     "avg_visit_minutes": null,
@@ -1901,9 +1931,10 @@ export const POI_CATALOG: Record<string, CatalogPoi> = {
       "villa",
       "bay"
     ],
-    "source_url": "https://vn.trip.com/hotels/ninh-hoa-hotel-detail-993651/six-senses-ninh-van-bay/",
+    "source_url": "https://www.lastminute.com/hotels/vietnam/ninh-van/six-senses-ninh-van-bay_hid-231971",
     "license": "All Rights Reserved (Proprietary)",
-    "verified_at": "2026-11-20"
+    "verified_at": "2026-12-02",
+    "reception_hours": "24/7"
   }
 };
 

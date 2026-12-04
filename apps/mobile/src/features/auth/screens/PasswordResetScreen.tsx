@@ -49,7 +49,7 @@ const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthStackParamList, "PasswordReset">) {
   const { api } = useAuth();
-  const [step, setStep] = useState<0 | 1>(0);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -91,12 +91,37 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
     }
   };
 
-  /** 04-xac-minh-mat-khau-moi: the code and the new password are entered together; verify, then reset. */
-  const submit = async () => {
-    if (step === 0) return sendCode();
+  const verifyOtp = async () => {
     setError("");
-    if (!resetToken && !/^[0-9]{6}$/.test(otp)) {
+    if (!/^[0-9]{6}$/.test(otp)) {
       setError("Nhập đầy đủ 6 chữ số.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { reset_token: token } = await api.verifyPasswordReset({ email, otp });
+      setResetToken(token);
+      setOtp("");
+      setPassword("");
+      setConfirmation("");
+      setStep(2);
+    } catch (cause) {
+      const unauthorized = asApiClientError(cause).kind === "unauthorized";
+      setError(
+        unauthorized
+          ? "Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới."
+          : "Không thể xác minh mã lúc này. Vui lòng thử lại."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmPassword = async () => {
+    setError("");
+    if (!resetToken) {
+      setStep(1);
+      setError("Phiên xác minh đã hết hạn. Hãy nhập mã mới.");
       return;
     }
     if (password.length < 8 || password.length > 256 || !password.trim()) {
@@ -108,33 +133,32 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
       return;
     }
     setLoading(true);
-    let phase: "verify" | "confirm" = resetToken ? "confirm" : "verify";
     try {
-      let token = resetToken;
-      if (!token) {
-        token = (await api.verifyPasswordReset({ email, otp })).reset_token;
-        setResetToken(token);
-        setOtp("");
-        phase = "confirm";
-      }
-      await api.confirmPasswordReset({ email, reset_token: token, password });
+      await api.confirmPasswordReset({ email, reset_token: resetToken, password });
       setResetToken("");
       setPassword("");
       setConfirmation("");
       navigation.reset({ index: 0, routes: [{ name: "Login", params: { passwordResetSuccess: true } }] });
     } catch (cause) {
       const unauthorized = asApiClientError(cause).kind === "unauthorized";
-      if (unauthorized && phase === "confirm") setResetToken("");
+      if (unauthorized) {
+        setResetToken("");
+        setStep(1);
+      }
       setError(
         unauthorized
-          ? phase === "verify"
-            ? "Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới."
-            : "Phiên xác minh đã hết hạn. Hãy nhập mã mới."
+          ? "Phiên xác minh đã hết hạn. Hãy nhập mã mới."
           : "Không thể hoàn tất yêu cầu. Vui lòng thử lại."
       );
     } finally {
       setLoading(false);
     }
+  };
+
+  const submit = async () => {
+    if (step === 0) return sendCode();
+    if (step === 1) return verifyOtp();
+    return confirmPassword();
   };
 
   const restart = () => {
@@ -272,24 +296,25 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
     );
   }
 
-  const ready = (Boolean(resetToken) || otp.length === 6) && password.length >= 8 && confirmation.length > 0;
-  return (
-    <AppScreen style={styles.ivoryScreen}>
-      <StatusBar style="dark" />
-      <View style={styles.stepsHeader}>
-        <BackButton label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
-        <View style={styles.progressWrap}>
-          <StepProgressBar currentStep={2} totalSteps={3} />
+  if (step === 1) {
+    const otpReady = otp.length === 6;
+    return (
+      <AppScreen style={styles.ivoryScreen}>
+        <StatusBar style="dark" />
+        <View style={styles.stepsHeader}>
+          <BackButton label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
+          <View style={styles.progressWrap}>
+            <StepProgressBar currentStep={2} totalSteps={3} />
+          </View>
+          <MonoLabel color={tokens.color.ink}>2 / 3</MonoLabel>
         </View>
-        <MonoLabel color={tokens.color.ink}>2 / 3</MonoLabel>
-      </View>
 
-      <Text style={styles.ivoryEmailLine}>Mã đã gửi tới {email}</Text>
-      <Text accessibilityRole="header" style={styles.ivoryTitle}>
-        <Text style={styles.ivoryTitleBold}>Xác minh</Text> email
-      </Text>
+        <Text style={styles.ivoryEmailLine}>Mã đã gửi tới {email}</Text>
+        <Text accessibilityRole="header" style={styles.ivoryTitle}>
+          <Text style={styles.ivoryTitleBold}>Xác minh</Text> email
+        </Text>
+        <Text style={styles.resendNote}>{description}</Text>
 
-      {resetToken ? <Text style={styles.resendNote}>Mã đã được xác minh. Hãy đặt mật khẩu mới.</Text> : (
         <View style={styles.otpContainer}>
           <View pointerEvents="none" style={styles.otpRow}>
             {OTP_SLOTS.map((index) => {
@@ -314,17 +339,54 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
             value={otp}
           />
         </View>
-      )}
 
-      <View style={styles.resendRow}>
-        <Text style={styles.resendNote}>Chưa nhận được? </Text>
-        <Pressable accessibilityRole="button" disabled={loading || seconds > 0} hitSlop={8} onPress={() => void sendCode()}>
-          <Text style={[styles.resendLink, (loading || seconds > 0) && styles.resendLinkDisabled]}>Gửi lại mã</Text>
+        <View style={styles.resendRow}>
+          <Text style={styles.resendNote}>Chưa nhận được? </Text>
+          <Pressable accessibilityRole="button" disabled={loading || seconds > 0} hitSlop={8} onPress={() => void sendCode()}>
+            <Text style={[styles.resendLink, (loading || seconds > 0) && styles.resendLinkDisabled]}>Gửi lại mã</Text>
+          </Pressable>
+          {seconds > 0 ? <><Text style={styles.resendNote}> · </Text><MonoLabel>{`00:${String(seconds).padStart(2, "0")}`}</MonoLabel></> : null}
+        </View>
+
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.ivoryError}>
+            {error}
+          </Text>
+        ) : null}
+
+        <AppButton
+          disabled={loading}
+          label={action}
+          loading={loading}
+          onPress={() => void submit()}
+          style={[styles.submitButton, !otpReady && styles.submitButtonIdle]}
+          variant="primary"
+        />
+        <Pressable accessibilityRole="button" disabled={loading} hitSlop={8} onPress={restart} style={styles.changeEmail}>
+          <Text style={styles.changeEmailText}>Thay đổi email</Text>
         </Pressable>
-        {seconds > 0 ? <><Text style={styles.resendNote}> · </Text><MonoLabel>{`00:${String(seconds).padStart(2, "0")}`}</MonoLabel></> : null}
+      </AppScreen>
+    );
+  }
+
+  const ready = password.length >= 8 && confirmation.length > 0;
+  return (
+    <AppScreen style={styles.ivoryScreen}>
+      <StatusBar style="dark" />
+      <View style={styles.stepsHeader}>
+        <BackButton label="Quay lại nhập mã" onPress={() => { setError(""); setStep(1); }} />
+        <View style={styles.progressWrap}>
+          <StepProgressBar currentStep={3} totalSteps={3} />
+        </View>
+        <MonoLabel color={tokens.color.ink}>3 / 3</MonoLabel>
       </View>
 
-      <Text style={styles.sectionTitle}>Đặt mật khẩu mới</Text>
+      <Text style={styles.ivoryEmailLine}>{email}</Text>
+      <Text accessibilityRole="header" style={styles.ivoryTitle}>
+        <Text style={styles.ivoryTitleBold}>Đặt mật khẩu</Text> mới
+      </Text>
+      <Text style={styles.resendNote}>{description}</Text>
+
       <View style={styles.formSection}>
         <TextField
           autoCapitalize="none"
@@ -357,7 +419,7 @@ export function PasswordResetScreen({ navigation }: NativeStackScreenProps<AuthS
           </Text>
         ) : null}
 
-        <AppButton label="Đổi mật khẩu" loading={loading} onPress={() => void submit()} style={[styles.submitButton, !ready && styles.submitButtonIdle]} variant="primary" />
+        <AppButton label={action} loading={loading} onPress={() => void submit()} style={[styles.submitButton, !ready && styles.submitButtonIdle]} variant="primary" />
         <Pressable accessibilityRole="button" disabled={loading} hitSlop={8} onPress={restart} style={styles.changeEmail}>
           <Text style={styles.changeEmailText}>Thay đổi email</Text>
         </Pressable>

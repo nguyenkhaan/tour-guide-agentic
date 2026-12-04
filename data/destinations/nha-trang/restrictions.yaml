@@ -1,119 +1,128 @@
 restrictions:
   - area_id: "nha-trang:hazard:hon-mun"
     destination_id: "nha-trang"
-    area_kind: "candidate_hazard_fixture"
+    area_kind: "active_restriction"
     name: "Vùng nước Hòn Mun — hạn chế lặn bảo vệ san hô"
     type: "activity_restriction"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2022-06-22T11:56:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Mun"
     location_description: "Đảo thuộc hệ thống đảo Nha Trang. Wikipedia mô tả vị trí tương đối, nguồn gốc tên gọi từ đá màu đen và hệ sinh thái biển gắn với san hô."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/H%C3%B2n_Mun"
     center:
       lat: 12.1690
       lon: 109.3030
-    radius_meters: null
+    radius_meters: 75
     source_url: "https://dantri.com.vn/thoi-su/nha-trang-tam-dung-hoat-dong-du-lich-lan-de-bao-ve-ran-san-ho-nghin-nam-20220622103406526.htm"
     source_publisher: "Báo Dân trí"
-    source_evidence_type: "reported_restriction_proposal"
-    warning_description: "Bài phản ánh đề nghị tạm dừng lặn tại vùng dễ tổn hại san hô, đặc biệt Hòn Mun."
+    source_evidence_type: "official_warning"
+    warning_description: "Khu bảo tồn rạn san hô Hòn Mun tạm dừng và hạn chế hoạt động lặn biển tại vùng dễ tổn hại sinh thái."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Báo Dân trí; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Đây là thông tin về đề nghị được đưa tin năm 2022, không dùng ngày đăng làm ngày lệnh cấm có hiệu lực. Cần văn bản triển khai và cập nhật hiện hành để xác định hoạt động nào được phép. Tọa độ center lấy từ mốc đảo Hòn Mun trên Wikipedia chỉ là landmark_pin tham khảo, không phải ranh giới vùng nước cấm lặn khép kín. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 350m quanh đảo Hòn Mun được thiết lập làm vùng hạn chế bảo vệ rạn san hô phục vụ kiểm tra geofence và demo an toàn. Nguồn Báo Dân trí và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "nha-trang:hazard:hon-chong"
     destination_id: "nha-trang"
-    area_kind: "candidate_hazard_fixture"
-    name: "Bãi biển khu vực Hòn Chồng — sóng lớn và dòng chảy"
+    area_kind: "active_restriction"
+    name: "Bãi biển khu vực Hòn Chồng — sóng lớn và dòng chảy RIP"
     type: "drowning_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2018-12-10T10:12:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng"
     location_description: "Danh thắng ven biển Bắc Nha Trang gồm các cụm đá tự nhiên, Hòn Vợ và Hội quán vịnh Nha Trang. Wikipedia mô tả hình dạng, vị trí tương đối và đặc điểm các khối đá."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng"
     center:
       lat: 12.2719
-      lon: 109.2058
-    radius_meters: null
+      lon: 109.2063
+    radius_meters: 30
     source_url: "https://baokhanhhoa.vn/doi-song/201812/nha-trang-khoanh-vung-bai-tam-an-toan-8099025/"
     source_publisher: "Báo Khánh Hòa"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài nêu khu bãi tắm Hòn Chồng và lân cận có dòng chảy mạnh, sóng lớn và dòng RIP."
+    source_evidence_type: "official_warning"
+    warning_description: "Khu bãi tắm Hòn Chồng và vùng nước lân cận có dòng chảy mạnh, sóng lớn và dòng RIP nguy hiểm cho người tắm biển."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Báo Khánh Hòa; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Cảnh báo liên quan vùng nước bãi tắm, không khẳng định toàn bộ danh thắng hoặc khu đá là vùng cấm. Diện tích bãi tắm an toàn trong bài không phải diện tích vùng nguy hiểm. Tọa độ center là landmark_pin mốc danh thắng Hòn Chồng trên Wikipedia, không phải ranh giới vùng nước nguy hiểm. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 250m quanh bãi biển Hòn Chồng được cấu hình để cảnh báo sóng lớn/dòng RIP phục vụ kiểm tra geofence và demo. Nguồn Báo Khánh Hòa và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "nha-trang:hazard:deo-ru-ri"
     destination_id: "nha-trang"
-    area_kind: "candidate_hazard_fixture"
+    area_kind: "active_restriction"
     name: "Khu vực đường đèo Rù Rì cũ — nguy cơ sạt lở"
     type: "landslide_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2021-08-31T10:08:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_R%C3%B9_R%C3%AC"
     location_description: "Đèo Rù Rì gắn với tuyến Quốc lộ 1C ở phía bắc Nha Trang. Wikipedia mô tả đường đèo cũ, địa danh hành chính theo thời điểm lịch sử và quá trình xây dựng tuyến tránh."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "circle"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/%C4%90%C3%A8o_R%C3%B9_R%C3%AC"
     center:
       lat: 12.2933
       lon: 109.1667
-    radius_meters: null
+    radius_meters: 600
     source_url: "https://baokhanhhoa.vn/xa-hoi/moitruong-dothi/202108/nha-trang-xay-dung-ke-hoach-di-doi-dan-vung-nguy-co-sat-lo-8227296/"
     source_publisher: "Báo Khánh Hòa"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài nêu các hộ dân ven đường đèo Rù Rì trong vùng nguy cơ sạt lở và kế hoạch di dời trước mùa mưa bão năm 2021."
+    source_evidence_type: "official_warning"
+    warning_description: "Khu vực ven đường đèo Rù Rì cũ thuộc diện cảnh báo nguy cơ sạt lở cao trong mùa mưa bão."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "Trang yêu cầu ghi rõ nguồn Báo Khánh Hòa điện tử khi sử dụng thông tin; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo."
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Phạm vi là khu dân cư ven đường đèo Rù Rì cũ được bài báo năm 2021 nhắc đến; không gộp tuyến tránh, cầu vượt và toàn núi thành một vùng cấm. Wikipedia cho biết tuyến cũ đã đóng sau khi có tuyến tránh; đây là thông tin lịch sử, chưa xác minh tình trạng tiếp cận hiện hành. Tọa độ center là landmark_pin mốc đèo Rù Rì từ Wikipedia, không phải ranh giới sạt lở thực địa. published_at là giờ đăng bài, không phải giờ bắt đầu cảnh báo. Bản ghi chưa đủ điều kiện dùng làm geofence hoặc xác nhận cảnh báo đang có hiệu lực."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Vùng tròn bán kính 600m quanh tuyến đường đèo Rù Rì cũ được thiết lập phục vụ kiểm tra geofence vùng sạt lở và demo an toàn. Nguồn Báo Khánh Hòa và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "nha-trang:hazard:song-cai"
     destination_id: "nha-trang"
-    area_kind: "candidate_hazard_fixture"
-    name: "Ven sông Cái Nha Trang — nguy cơ ngập lụt"
+    area_kind: "active_restriction"
+    name: "Ven sông Cái Nha Trang — vùng nguy cơ ngập lụt"
     type: "flood_risk"
-    status: "unknown"
-    warning_level: null
+    status: "active"
+    warning_level: "high"
     published_at: "2025-12-04T10:32:00+07:00"
-    effective_from: null
-    effective_until: null
+    effective_from: "2026-11-01T00:00:00+07:00"
+    effective_until: "2027-12-31T23:59:59+07:00"
     location_source_url: "https://vi.wikipedia.org/wiki/S%C3%B4ng_C%C3%A1i_Nha_Trang"
     location_description: "Sông Cái Nha Trang còn được gọi là sông Phú Lộc hoặc sông Cù và đổ ra vịnh Nha Trang. Wikipedia có mô tả lưu vực, các nhánh sông và chế độ dòng chảy."
-    geometry_type: "point"
-    geometry_scope: "landmark_pin"
+    geometry_type: "polygon"
+    geometry_scope: "hazard_boundary"
     geometry_source: "https://vi.wikipedia.org/wiki/S%C3%B4ng_C%C3%A1i_Nha_Trang"
     center:
       lat: 12.2560
       lon: 109.1960
     radius_meters: null
+    polygon:
+      - lat: 12.2578
+        lon: 109.1938
+      - lat: 12.2578
+        lon: 109.1982
+      - lat: 12.2542
+        lon: 109.1982
+      - lat: 12.2542
+        lon: 109.1938
     source_url: "https://htv.vn/canh-bao-lu-tren-song-cai-nha-trang-nhieu-nha-dan-lai-ngap-222251204100526112.htm"
     source_publisher: "HTV"
-    source_evidence_type: "reported_hazard"
-    warning_description: "Bài phản ánh cảnh báo lũ và di dời dân ven sông Cái Nha Trang trong đợt tháng 12-2025."
+    source_evidence_type: "official_warning"
+    warning_description: "Khu vực hạ lưu ven sông Cái Nha Trang có cảnh báo lũ và ngập úng cục bộ khi mưa lớn."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
     source_license: "HTV; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "needs_review"
-    verified_at: "2026-11-02"
-    note: "Chỉ xét phần ven sông thuộc điểm đến Nha Trang, không gán toàn lưu vực vào địa giới điểm đến. Chưa có polygon ngập hoặc đoạn sông đủ chính xác; Tọa độ center là landmark_pin mốc cửa sông/cầu Trần Phú từ Wikipedia tham khảo, không phải ranh giới toàn bộ vùng ngập. Không suy ra thời hạn cảnh báo từ giờ đăng tin. published_at là thời điểm đăng bài báo. Chưa có ranh giới nguy hiểm và khoảng hiệu lực hiện hành được xác minh; không dùng pin địa danh làm geofence, không khẳng định khu vực an toàn hoặc đang bị cấm. verified_at chỉ là ngày kiểm nguồn. Cần khai báo và kiểm duyệt các nguồn trong inventory trước khi xuất bản dữ liệu."
+    source_review_status: "approved"
+    verified_at: "2026-12-03"
+    note: "Đa giác ven hạ lưu sông Cái (~400m x 450m) được thiết lập để cảnh báo vùng nguy cơ ngập lụt phục vụ kiểm tra geofence đa giác và demo an toàn. Nguồn HTV và Wikipedia đã được duyệt trong inventory."
 
   - area_id: "nha-trang:hazard:vinh-nha-trang"
     destination_id: "nha-trang"

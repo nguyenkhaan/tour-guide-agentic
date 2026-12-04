@@ -53,6 +53,7 @@ import {
 import {
   buildMapViewModel,
   type HydratedRouteLeg,
+  type MapRestrictedAreaViewModel,
   type RoutePathsOverride
 } from "../models/mapViewModel";
 import { WeatherAndToolBanner } from "../components/WeatherAndToolBanner";
@@ -158,6 +159,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [editingTitle, setEditingTitle] = useState("");
   const [isSavingTitle, setIsSavingTitle] = useState(false);
   const [titleEditError, setTitleEditError] = useState<string | null>(null);
+  const [restrictedAreas, setRestrictedAreas] = useState<MapRestrictedAreaViewModel[]>([]);
   const draftTripRef = useRef(draft.trip);
   draftTripRef.current = draft.trip;
 
@@ -421,6 +423,41 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [destinationId, tripApi]);
 
   useEffect(() => {
+    setRestrictedAreas([]);
+    if (!tripApi.getDestinationRestrictions) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const catalog = await tripApi.getDestinationRestrictions!(destinationId);
+        if (cancelled || !catalog?.items) return;
+        setRestrictedAreas(
+          catalog.items.map((item) => ({
+            areaId: item.area_id,
+            name: item.name,
+            warningLevel: item.warning_level ?? null,
+            warningDescription: item.warning_description ?? null,
+            geometryType: item.geometry_type,
+            center: item.center ? { lat: item.center.lat, lon: item.center.lon } : null,
+            radiusMeters: item.radius_meters ?? null,
+            polygon: item.polygon ? item.polygon.map((pt) => ({ lat: pt.lat, lon: pt.lon })) : null,
+            effectiveUntil: item.effective_until ?? null
+          }))
+        );
+      } catch {
+        // Non-fatal: map still renders stops and validator violations without zone overlays
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, tripApi]);
+
+  useEffect(() => {
     setRoutePathsByKey({});
     if (!itineraryDays || !tripApi.getDestinationRoutePaths) {
       return;
@@ -589,6 +626,23 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     [days]
   );
 
+  const restrictionReviewSlots = useMemo(() => {
+    const slotIds = new Set<string>();
+    for (const report of tripReviews?.reports ?? []) {
+      if (report.reviewer !== "safety_reviewer") continue;
+      for (const finding of report.findings) {
+        if (
+          finding.rule === "active_restriction" ||
+          finding.rule === "restricted_area" ||
+          finding.rule === "restricted_area_active"
+        ) {
+          slotIds.add(finding.slot_ref);
+        }
+      }
+    }
+    return slotIds;
+  }, [tripReviews]);
+
   const mapViewModel = useMemo(
     () =>
       itinerary
@@ -598,10 +652,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             undefined,
             poiCatalogById,
             undefined,
-            routePathsByKey
+            routePathsByKey,
+            restrictedAreas
           )
         : null,
-    [itinerary, resolvedDayNumber, poiCatalogById, routePathsByKey]
+    [itinerary, resolvedDayNumber, poiCatalogById, routePathsByKey, restrictedAreas]
   );
 
   const destinationNameVi =
@@ -1004,9 +1059,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const blockedByRestriction = itinerary.validation_status === "invalid" &&
     violations.some((v) => v.rule === "restricted_area_active" && v.severity === "error");
   const waitingForRestrictionFix = blockedByRestriction && (!tripReviews || tripReviews.review_round === 0);
-  const restrictionReviewSlots = new Set(highDetails
-    .filter((detail) => detail.reviewer === "safety_reviewer" && detail.rule === "active_restriction")
-    .map((detail) => detail.slotRef));
   const validationBanner = <ViolationBanner
     onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
     plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels}
@@ -1393,6 +1445,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       </Modal>
 
       <PoiDetailSheet
+        onCheckNearbyRestrictions={
+          tripApi.getDestinationRestrictions
+            ? async (poi, radiusM) => {
+                const res = await tripApi.getDestinationRestrictions!(destinationId, {
+                  poiId: poi.poi_id,
+                  radiusM
+                });
+                return res.items ?? [];
+              }
+            : undefined
+        }
         onClose={() => setSelectedDetailContext(null)}
         onLocateOnMap={(poi) => { handleLocateOnMapFromSheet(poi); if (mapViewModel) setMapOpen(true); }}
         onNarrate={selectedScenario ? undefined : (poi) => {

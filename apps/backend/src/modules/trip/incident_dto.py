@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -40,6 +41,7 @@ class IncidentOption(BaseModel):
     validation: ValidationResult
     cost_delta_vnd: int | None
     requires_booking_change: bool
+    weather_status: dict[date, Literal["available", "unavailable"]] = Field(default_factory=dict)
 
 
 class IncidentDecisionResponse(BaseModel):

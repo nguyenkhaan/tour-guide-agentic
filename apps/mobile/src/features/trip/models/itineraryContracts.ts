@@ -205,7 +205,7 @@ export function mergeDestinationPoiSummary(
     category: item.category || fallback?.category || "sightseeing",
     lat: item.lat,
     lon: item.lon,
-    opening_hours: item.opening_hours ?? fallback?.opening_hours ?? null,
+    opening_hours: item.opening_hours_status === "verified" ? item.opening_hours ?? null : null,
     opening_hours_status: item.opening_hours_status,
     opening_hours_scope: item.opening_hours_scope ?? null,
     last_entry_time: item.last_entry_time ?? null,

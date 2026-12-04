@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/evals/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eval Catalog */
+        get: operations["eval_catalog_api_admin_evals_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/evals/latest": {
         parameters: {
             query?: never;
@@ -64,6 +81,41 @@ export interface paths {
         };
         /** Latest Eval Report */
         get: operations["latest_eval_report_api_admin_evals_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/evals/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Eval Runs */
+        get: operations["list_eval_runs_api_admin_evals_runs_get"];
+        put?: never;
+        /** Start Eval Run */
+        post: operations["start_eval_run_api_admin_evals_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/evals/runs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Eval Run */
+        get: operations["get_eval_run_api_admin_evals_runs__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -323,6 +375,23 @@ export interface paths {
         };
         /** Get Destination Pois */
         get: operations["get_destination_pois_api_destinations__destination_id__pois_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/destinations/{destination_id}/restrictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Destination Restrictions */
+        get: operations["get_destination_restrictions_api_destinations__destination_id__restrictions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2358,6 +2427,58 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /** DestinationRestrictionCatalogResponse */
+        DestinationRestrictionCatalogResponse: {
+            /** Destination Id */
+            destination_id: string;
+            /** Items */
+            items: components["schemas"]["DestinationRestrictionSummary"][];
+        };
+        /** DestinationRestrictionPoint */
+        DestinationRestrictionPoint: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** DestinationRestrictionSummary */
+        DestinationRestrictionSummary: {
+            /** Area Id */
+            area_id: string;
+            center?: components["schemas"]["DestinationRestrictionPoint"] | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Distance Meters */
+            distance_meters?: number | null;
+            /** Effective From */
+            effective_from?: string | null;
+            /** Effective Until */
+            effective_until?: string | null;
+            /**
+             * Geometry Type
+             * @enum {string}
+             */
+            geometry_type: "circle" | "polygon";
+            /** Name */
+            name: string;
+            /** Polygon */
+            polygon?: components["schemas"]["DestinationRestrictionPoint"][] | null;
+            /** Radius Meters */
+            radius_meters?: number | null;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "active";
+            /** Type */
+            type?: string | null;
+            /** Warning Description */
+            warning_description?: string | null;
+            /** Warning Level */
+            warning_level?: string | null;
+        };
         /** DestinationRouteLegRequest */
         DestinationRouteLegRequest: {
             /** From Poi Id */
@@ -2480,6 +2601,18 @@ export interface components {
              */
             timestamp: string;
         };
+        /** EvalCaseCatalogItem */
+        EvalCaseCatalogItem: {
+            /** Case Id */
+            case_id: string;
+            /** Destination Id */
+            destination_id?: string | null;
+        };
+        /** EvalCatalogResponse */
+        EvalCatalogResponse: {
+            /** Suites */
+            suites?: components["schemas"]["EvalSuiteCatalogItem"][];
+        };
         /** EvalDashboardResponse */
         EvalDashboardResponse: {
             /**
@@ -2498,6 +2631,128 @@ export interface components {
             mode?: string | null;
             /** Suites */
             suites?: components["schemas"]["EvalSuiteSummary"][];
+        };
+        /** EvalJobCaseProgress */
+        EvalJobCaseProgress: {
+            /** Case Id */
+            case_id: string;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Destination Id */
+            destination_id?: string | null;
+            /** Failures */
+            failures?: string[];
+            /** Finished At */
+            finished_at?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "pass" | "fail" | "error" | "skipped";
+            /** Suite Id */
+            suite_id: string;
+            /** Tokens */
+            tokens?: number | null;
+            /** Uc */
+            uc: string;
+        };
+        /** EvalJobListResponse */
+        EvalJobListResponse: {
+            /** Items */
+            items?: components["schemas"]["EvalJobStatusResponse"][];
+        };
+        /** EvalJobStatusResponse */
+        EvalJobStatusResponse: {
+            /** Cases */
+            cases?: components["schemas"]["EvalJobCaseProgress"][];
+            /**
+             * Completed Cases
+             * @default 0
+             */
+            completed_cases: number;
+            /** Current Case Id */
+            current_case_id?: string | null;
+            /** Current Suite Id */
+            current_suite_id?: string | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Error Cases
+             * @default 0
+             */
+            error_cases: number;
+            /**
+             * Failed Cases
+             * @default 0
+             */
+            failed_cases: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Job Id */
+            job_id: string;
+            /** Mean Latency Ms */
+            mean_latency_ms?: number | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "offline" | "live";
+            /**
+             * Passed Cases
+             * @default 0
+             */
+            passed_cases: number;
+            /** Report File */
+            report_file?: string | null;
+            /** Requested Case Ids */
+            requested_case_ids?: string[];
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "failed";
+            /** Suite Id */
+            suite_id?: string | null;
+            /**
+             * Total Cases
+             * @default 0
+             */
+            total_cases: number;
+            /** Total Cost Usd */
+            total_cost_usd?: number | null;
+            /**
+             * Total Tokens
+             * @default 0
+             */
+            total_tokens: number;
+        };
+        /** EvalSuiteCatalogItem */
+        EvalSuiteCatalogItem: {
+            /** Cases */
+            cases?: components["schemas"]["EvalCaseCatalogItem"][];
+            /** Min Cases */
+            min_cases: number;
+            /** Modes */
+            modes?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "planned";
+            /** Suite Id */
+            suite_id: string;
+            /** Title */
+            title: string;
+            /** Uc */
+            uc: string;
         };
         /** EvalSuiteSummary */
         EvalSuiteSummary: {
@@ -2711,6 +2966,10 @@ export interface components {
             /** Requires Booking Change */
             requires_booking_change: boolean;
             validation: components["schemas"]["ValidationResult"];
+            /** Weather Status */
+            weather_status?: {
+                [key: string]: "available" | "unavailable";
+            };
         };
         /** IssueApprovalRequest */
         IssueApprovalRequest: {
@@ -3947,6 +4206,24 @@ export interface components {
             /** Walking Distance M From Prev */
             walking_distance_m_from_prev?: number | null;
         };
+        /** StartEvalRunRequest */
+        StartEvalRunRequest: {
+            /** Case Ids */
+            case_ids?: string[] | null;
+            /**
+             * Mode
+             * @default live
+             * @enum {string}
+             */
+            mode: "offline" | "live";
+            /** Suite Id */
+            suite_id?: string | null;
+            /**
+             * Write Report
+             * @default true
+             */
+            write_report: boolean;
+        };
         /** SystemConfigListResponse */
         SystemConfigListResponse: {
             /** Items */
@@ -4975,6 +5252,80 @@ export interface operations {
             };
         };
     };
+    eval_catalog_api_admin_evals_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCatalogResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     latest_eval_report_api_admin_evals_latest_get: {
         parameters: {
             query?: never;
@@ -4991,6 +5342,234 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalDashboardResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_eval_runs_api_admin_evals_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalJobListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_eval_run_api_admin_evals_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartEvalRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalJobStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_eval_run_api_admin_evals_runs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalJobStatusResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -6220,6 +6799,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DestinationPoiCatalogResponse"];
+                };
+            };
+            /** @description Destination not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Destination catalog is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_destination_restrictions_api_destinations__destination_id__restrictions_get: {
+        parameters: {
+            query?: {
+                poi_id?: string | null;
+                radius_m?: number;
+            };
+            header?: never;
+            path: {
+                destination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationRestrictionCatalogResponse"];
                 };
             };
             /** @description Destination not found */

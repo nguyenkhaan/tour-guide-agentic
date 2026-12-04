@@ -306,10 +306,16 @@ async def replan_itinerary(
 async def report_incident(
     trip_id: UUID,
     payload: ReportIncidentRequest,
+    request: Request,
     current_user: CurrentUser,
     service: TripPlanningServiceDep,
-) -> IncidentDecisionResponse:
-    return await IncidentService(service.db, service).report(current_user.user_id, trip_id, payload)
+) -> IncidentDecisionResponse | Response:
+    result = await run_until_disconnected(
+        request, IncidentService(service.db, service).report(current_user.user_id, trip_id, payload)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_CLOSED_REQUEST)
+    return result
 
 
 @router.get(

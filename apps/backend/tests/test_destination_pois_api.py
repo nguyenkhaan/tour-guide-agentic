@@ -323,6 +323,53 @@ class DestinationPoiDtoTests(unittest.TestCase):
 
 
 class DestinationRegistryListPoisTests(unittest.TestCase):
+    def test_reviewed_hotel_front_desks_are_published_as_24_7(self) -> None:
+        registry = DestinationRegistry()
+        reviewed = {
+            *(f"da-lat:poi:{index:03d}" for index in range(27, 41)),
+            *(
+                f"nha-trang:poi:{index:03d}"
+                for index in (26, 27, 30, 31, 32, 33, 34, 36, 37, 38, 39, 40)
+            ),
+        }
+        inventory = {
+            item["source_id"]: item
+            for item in yaml.safe_load(
+                (REPOSITORY_ROOT / "data/sources/inventory.yaml").read_text(encoding="utf-8")
+            )["sources"]
+        }
+        for destination_id in ("da-lat", "nha-trang"):
+            for hotel in registry.list_pois(destination_id):
+                if hotel["poi_id"] not in reviewed:
+                    continue
+                reviewed.remove(hotel["poi_id"])
+                self.assertEqual(hotel["opening_hours"], "24/7", hotel["poi_id"])
+                self.assertEqual(hotel["reception_hours"], "24/7", hotel["poi_id"])
+                self.assertEqual(hotel["opening_hours_status"], "verified", hotel["poi_id"])
+                matching_sources = [
+                    inventory[src["source_id"]]
+                    for src in hotel["source_urls"]
+                    if src["source_id"] in inventory
+                    and inventory[src["source_id"]]["status"] == "approved"
+                    and inventory[src["source_id"]].get("reviewer") == "nhanhoaitran"
+                    and {"opening_hours", "reception_hours"}
+                    <= set(inventory[src["source_id"]].get("extracted_fields") or ())
+                ]
+                self.assertTrue(matching_sources, hotel["poi_id"])
+        self.assertFalse(reviewed, f"Missing reviewed hotels: {reviewed}")
+
+    def test_unresolved_nha_trang_hours_remain_unverified(self) -> None:
+        unresolved = {
+            f"nha-trang:poi:{index:03d}" for index in (8, 11, 13, 14, 15, 16, 17, 19, 24, 42)
+        }
+        for poi in DestinationRegistry().list_pois("nha-trang"):
+            if poi["poi_id"] not in unresolved:
+                continue
+            unresolved.remove(poi["poi_id"])
+            self.assertIsNone(poi["opening_hours"], poi["poi_id"])
+            self.assertEqual(poi["opening_hours_status"], "unverified", poi["poi_id"])
+        self.assertFalse(unresolved, f"Missing POIs: {unresolved}")
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -366,23 +413,13 @@ class DestinationRegistryListPoisTests(unittest.TestCase):
                 for hotel in hotels:
                     self.assertTrue(hotel.get("check_in_time"))
                     self.assertTrue(hotel.get("check_out_time"))
-                    self.assertTrue(hotel.get("reception_hours"))
+                    self.assertEqual(hotel.get("reception_hours"), "24/7")
+                    self.assertEqual(hotel.get("opening_hours"), "24/7")
                     self.assertEqual(
                         hotel.get("price_status"),
                         "verified" if hotel["poi_id"] == "nha-trang:poi:029" else "unverified",
                     )
-                    self.assertEqual(
-                        hotel.get("opening_hours_status"),
-                        "verified"
-                        if hotel["poi_id"]
-                        in {
-                            "da-lat:poi:026",
-                            "nha-trang:poi:028",
-                            "nha-trang:poi:029",
-                            "nha-trang:poi:035",
-                        }
-                        else "unverified",
-                    )
+                    self.assertEqual(hotel.get("opening_hours_status"), "verified")
                     self.assertEqual(hotel.get("star_rating_status"), "unverified")
 
                 for poi in pois:
@@ -533,24 +570,14 @@ class DestinationPoisApiTests(unittest.TestCase):
                 for hotel in hotels:
                     self.assertIsNotNone(hotel.check_in_time)
                     self.assertIsNotNone(hotel.check_out_time)
-                    self.assertIsNotNone(hotel.reception_hours)
+                    self.assertEqual(hotel.reception_hours, "24/7")
+                    self.assertEqual(hotel.opening_hours, "24/7")
                     self.assertEqual(hotel.star_rating_status, "unverified")
                     self.assertEqual(
                         hotel.price_status,
                         "verified" if hotel.poi_id == "nha-trang:poi:029" else "unverified",
                     )
-                    self.assertEqual(
-                        hotel.opening_hours_status,
-                        "verified"
-                        if hotel.poi_id
-                        in {
-                            "da-lat:poi:026",
-                            "nha-trang:poi:028",
-                            "nha-trang:poi:029",
-                            "nha-trang:poi:035",
-                        }
-                        else "unverified",
-                    )
+                    self.assertEqual(hotel.opening_hours_status, "verified")
 
                 for item in catalog.items:
                     self.assertEqual(item.destination_id, destination_id)
@@ -761,6 +788,42 @@ class DestinationPoisApiTests(unittest.TestCase):
             "price_tier_source_id",
         ):
             self.assertIn(field_name, poi_schema)
+
+    def test_get_destination_restrictions_returns_active_geometries_per_destination(self) -> None:
+        for destination_id in ("da-lat", "nha-trang"):
+            response = self.client.get(f"/api/destinations/{destination_id}/restrictions")
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["destination_id"], destination_id)
+            items = payload["items"]
+            self.assertGreaterEqual(len(items), 5)
+            self.assertTrue(all(item["destination_id"] == destination_id for item in items))
+            self.assertTrue(all(item["status"] == "active" for item in items))
+            geometry_types = {item["geometry_type"] for item in items}
+            self.assertIn("circle", geometry_types)
+            self.assertIn("polygon", geometry_types)
+            for item in items:
+                if item["geometry_type"] == "circle":
+                    self.assertIsNotNone(item["center"])
+                    self.assertGreater(item["radius_meters"], 0)
+                else:
+                    self.assertIsInstance(item["polygon"], list)
+                    self.assertGreaterEqual(len(item["polygon"]), 3)
+
+        nearby = self.client.get(
+            "/api/destinations/da-lat/restrictions",
+            params={"poi_id": "da-lat:poi:001", "radius_m": 50},
+        )
+        self.assertEqual(nearby.status_code, 200)
+        nearby_items = nearby.json()["items"]
+        self.assertEqual(
+            {item["area_id"] for item in nearby_items},
+            {"da-lat:hazard:deo-prenn", "da-lat:hazard:thac-datanla"},
+        )
+        self.assertTrue(all(item["distance_meters"] <= 50.0 for item in nearby_items))
+
+        missing = self.client.get("/api/destinations/unknown-city/restrictions")
+        self.assertEqual(missing.status_code, 404)
 
 
 if __name__ == "__main__":

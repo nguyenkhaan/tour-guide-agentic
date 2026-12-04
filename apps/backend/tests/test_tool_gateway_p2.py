@@ -21,7 +21,6 @@ from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastRequest
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
 from src.agentic.tools.registry import AgentToolRegistry
-from src.agentic.tools.search_poi.contract import SearchPoiRequest
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
@@ -479,24 +478,59 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
                 self.assertEqual(hours_error.exception.code, "invalid_data")
 
-    async def test_unverified_restrictions_never_block(self):
-        result = await CheckRestrictedAreaTool(DestinationRegistry())("da-lat", "da-lat:poi:001")
-        self.assertEqual(result.status, "unknown")
-        self.assertFalse(result.matched_areas)
+    async def test_active_restrictions_detect_nearby_and_reject_cross_destination(self):
+        tool = CheckRestrictedAreaTool(DestinationRegistry())
+        nearby_da_lat = tool.list_nearby_active_areas("da-lat", "da-lat:poi:001", radius_m=50.0)
+        self.assertEqual(
+            {area.area_id for area, _ in nearby_da_lat},
+            {"da-lat:hazard:deo-prenn", "da-lat:hazard:thac-datanla"},
+        )
+        self.assertTrue(all(distance <= 50.0 for _, distance in nearby_da_lat))
+        outside_da_lat = tool.list_nearby_active_areas("da-lat", "da-lat:poi:002", radius_m=50.0)
+        self.assertEqual(outside_da_lat, ())
         with self.assertRaises(ToolError) as error:
-            await CheckRestrictedAreaTool(DestinationRegistry())("da-lat", "nha-trang:poi:001")
+            await tool("da-lat", "nha-trang:poi:001")
         self.assertEqual(error.exception.code, "not_found")
 
-    async def test_all_current_pois_remain_unknown_without_verified_hazard_geometry(self):
+    async def test_each_destination_has_five_active_restrictions_with_real_geometry(self):
         destinations = DestinationRegistry()
-        search = PoiSearchTool(destinations)
         restriction = CheckRestrictedAreaTool(destinations)
-        for destination_id in ("da-lat", "nha-trang"):
-            pois = await search(SearchPoiRequest(destination_id=destination_id, limit=30))
-            for poi in pois.items:
-                result = await restriction(destination_id, poi.poi_id)
-                self.assertEqual(result.status, "unknown")
-                self.assertFalse(result.matched_areas)
+        expected_nearby_50m = {
+            "da-lat": {
+                "da-lat:poi:001": "da-lat:hazard:deo-prenn",
+                "da-lat:poi:009": "da-lat:hazard:ho-xuan-huong",
+            },
+            "nha-trang": {
+                "nha-trang:poi:005": "nha-trang:hazard:hon-chong",
+                "nha-trang:poi:008": "nha-trang:hazard:hon-mun",
+                "nha-trang:poi:011": "nha-trang:hazard:vinh-nha-trang",
+            },
+        }
+        expected_clear = {
+            "da-lat": ("da-lat:poi:002", "da-lat:poi:028"),
+            "nha-trang": ("nha-trang:poi:001", "nha-trang:poi:033"),
+        }
+        for destination_id, poi_expectations in expected_nearby_50m.items():
+            active_areas = restriction.list_active_areas(destination_id)
+            self.assertGreaterEqual(len(active_areas), 5)
+            self.assertTrue(all(a.geometry_type in {"circle", "polygon"} for a in active_areas))
+            for poi_id, expected_area_id in poi_expectations.items():
+                nearby = restriction.list_nearby_active_areas(destination_id, poi_id, radius_m=50.0)
+                self.assertIn(
+                    expected_area_id,
+                    [area.area_id for area, _ in nearby],
+                    poi_id,
+                )
+            for safe_poi_id in expected_clear[destination_id]:
+                safe_result = await restriction(destination_id, safe_poi_id)
+                self.assertEqual(safe_result.status, "unknown", safe_poi_id)
+                self.assertEqual(
+                    restriction.list_nearby_active_areas(
+                        destination_id, safe_poi_id, radius_m=50.0
+                    ),
+                    (),
+                    safe_poi_id,
+                )
 
     async def test_landmark_pin_cannot_be_promoted_to_active_or_cross_destination(self):
         destinations = DestinationRegistry()
@@ -513,12 +547,16 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 return real_data_path(destination_id, field)
 
             with patch.object(destinations, "data_path", side_effect=path_for):
-                original["restrictions"][0]["status"] = "active"
-                fixture.write_text(yaml.safe_dump(original), encoding="utf-8")
+                pin_only = dict(original["restrictions"][0])
+                pin_only["geometry_type"] = "point"
+                pin_only["geometry_scope"] = "landmark_pin"
+                pin_only["radius_meters"] = None
+                pin_only["status"] = "active"
+                fixture.write_text(yaml.safe_dump({"restrictions": [pin_only]}), encoding="utf-8")
                 result = await CheckRestrictedAreaTool(destinations)("da-lat", "da-lat:poi:001")
                 self.assertEqual(result.status, "unknown")
-                original["restrictions"][0]["destination_id"] = "nha-trang"
-                fixture.write_text(yaml.safe_dump(original), encoding="utf-8")
+                pin_only["destination_id"] = "nha-trang"
+                fixture.write_text(yaml.safe_dump({"restrictions": [pin_only]}), encoding="utf-8")
                 with self.assertRaises(ToolError) as error:
                     await CheckRestrictedAreaTool(destinations)("da-lat", "da-lat:poi:001")
                 self.assertEqual(error.exception.code, "invalid_data")
