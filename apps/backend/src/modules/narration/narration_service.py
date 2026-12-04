@@ -976,9 +976,12 @@ class NarrationService:
         if (current_row.message_id if current_row else None) != previous_id or current != state:
             await self._db.rollback()
             raise HTTPException(409, "The plan proposal changed; reload the conversation")
+        if limit_plan_index is not None:
+            await save_events()
+            await self._db.commit()
+            return result
         if (
-            limit_plan_index is None
-            and current_row is not None
+            current_row is not None
             and current
             and current.proposal
             and current.proposal.status == "awaiting_approval"
@@ -997,11 +1000,9 @@ class NarrationService:
             result,
             {"intent": "trip", "request_intent": "auto"},
             keep_scope=True,
-            assistant_metadata=(
-                {"plan_chat_state": updated.model_dump(mode="json") if updated else None}
-                if limit_plan_index is None
-                else None
-            ),
+            assistant_metadata={
+                "plan_chat_state": updated.model_dump(mode="json") if updated else None
+            },
         )
         await save_events()
         await self._db.commit()
