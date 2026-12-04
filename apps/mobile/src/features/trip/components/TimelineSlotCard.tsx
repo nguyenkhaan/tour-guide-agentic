@@ -20,6 +20,7 @@ interface TimelineSlotCardProps {
   isSelected?: boolean;
   onEdit?: (slotId: string) => void;
   isCompleted?: boolean;
+  hasRestrictionFinding?: boolean;
 }
 
 function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
@@ -59,7 +60,8 @@ export function TimelineSlotCard({
   onOpenDetail,
   isSelected = false,
   onEdit,
-  isCompleted = false
+  isCompleted = false,
+  hasRestrictionFinding = false
 }: TimelineSlotCardProps) {
   const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const [imageFailed, setImageFailed] = useState(false);
@@ -69,7 +71,8 @@ export function TimelineSlotCard({
   const categoryVi = getCategoryLabelVi(poi?.category || "sightseeing");
   const roleLabel = slot.slot_role ? LODGING_ROLE_LABELS[slot.slot_role] : undefined;
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
-  const hasErrors = slotViolations.some((v) => v.severity === "error");
+  const hasRestrictionViolation = slotViolations.some((v) => v.rule === "restricted_area_active");
+  const hasErrors = slotViolations.some((v) => v.severity === "error") || hasRestrictionFinding;
   const accent = hasErrors ? tokens.color.red : isHoursVerified && isPriceVerified ? tokens.color.green : tokens.color.clay;
   const imageUrl = isPoiImageVerified(poi) && !imageFailed ? poi.imageUrl : null;
   const openDetail = () => onOpenDetail(resolvedPoi);
@@ -95,6 +98,9 @@ export function TimelineSlotCard({
           {isHoursVerified && isPriceVerified ? <Badge label="Có nguồn" tone="green" /> : null}
           {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label="Giá chưa xác minh" tone="red" />}
           {!isHoursVerified ? <Badge label="Giờ mở cửa: chưa rõ" tone="neutral" /> : null}
+          {hasRestrictionFinding && !hasRestrictionViolation ? (
+            <Badge label="Khu vực đang hạn chế" testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
+          ) : null}
           {groupByRule(slotViolations).map((group) => <Badge key={`v-${group.rule}`} label={group.copy.title} tone={group.tone === "danger" ? "red" : "clay"} />)}
         </View>
       </View>
@@ -114,6 +120,7 @@ const styles = StyleSheet.create({
   poiTitleCompleted: { color: tokens.color.muted, textDecorationLine: "line-through" },
   note: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, lineHeight: 18.1, marginBottom: 10, marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  photo: { backgroundColor: tokens.color.photoFallback, width: 92 },
-  image: { height: "100%", width: "100%" }
+  // The photo fills the card's height like the mock's background image; it must never size the card.
+  photo: { backgroundColor: tokens.color.photoFallback, flexShrink: 0, overflow: "hidden", width: 92 },
+  image: { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }
 });

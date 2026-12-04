@@ -455,12 +455,12 @@ class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTest
         self.addCleanup(travel_patch.stop)
 
     async def test_add_slot_before_existing_slot_recomputes_next_slot_travel_leg(self) -> None:
-        # Insert da-lat:poi:001 at 07:30-08:30 before d1-s1 (da-lat:poi:003 at 09:00-10:30)
+        # Insert da-lat:poi:002 at 07:30-08:30 before d1-s1 (da-lat:poi:003 at 09:00-10:30)
         body = trip_dto.AddSlotItineraryRequest(
             kind="add_slot",
             expected_version=5,
             day_number=1,
-            poi_id="da-lat:poi:001",
+            poi_id="da-lat:poi:002",
             start_time=time(7, 30),
             end_time=time(8, 30),
         )
@@ -489,14 +489,14 @@ class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTest
         self.assertTrue(response.applied)
         self.assertEqual(response.version, 6)
         day1_slots = response.candidate.days[0].slots
-        self.assertEqual([s.poi_id for s in day1_slots], ["da-lat:poi:001", "da-lat:poi:003"])
+        self.assertEqual([s.poi_id for s in day1_slots], ["da-lat:poi:002", "da-lat:poi:003"])
         self.assertEqual(day1_slots[0].travel_minutes_from_prev, 0)
         self.assertEqual(day1_slots[1].travel_minutes_from_prev, 12)
         self.assertEqual(len(travel_calls), 1)
-        self.assertEqual(travel_calls[0].from_poi_id, "da-lat:poi:001")
+        self.assertEqual(travel_calls[0].from_poi_id, "da-lat:poi:002")
         self.assertEqual(travel_calls[0].to_poi_id, "da-lat:poi:003")
 
-        # Now remove the first slot (da-lat:poi:001) and verify the remaining slot resets travel to 0
+        # Now remove the first slot (da-lat:poi:002) and verify the remaining slot resets travel to 0
         self.row.version = 6
         self.row.state_json = {
             **self.state,
@@ -556,7 +556,7 @@ class ManualSlotAddRemoveAdjacentLegsAndGuardsTests(unittest.IsolatedAsyncioTest
             expected_version=5,
             slot_id="d1-s1",
             day_number=1,
-            poi_id="da-lat:poi:001",
+            poi_id="da-lat:poi:002",
             start_time=time(11, 0),
             end_time=time(12, 30),
         )

@@ -140,12 +140,12 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel 
   // 27-thuyet-minh: ink player with a lime play button and a lime waveform that fills as it reads.
   return <View style={styles.section} testID="narration-player">
     {settings ? <View style={styles.settings}>
-      <Text style={styles.caption}>Tốc độ đọc</Text><View style={styles.rates}>{[0.75, 1, 1.25, 1.5].map((value) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Tốc độ ${value}x`} accessibilityState={{ selected: value === rate }} onPress={() => { pause(); setRate(value); }} style={[styles.rate, value === rate && styles.selected]}><Text style={styles.link}>{value.toFixed(value === 1 ? 1 : 2).replace(/0$/, value === 1 ? "0" : "")}x</Text></Pressable>)}</View>
+      <Text style={styles.caption}>Tốc độ đọc</Text><View style={styles.rates}>{[0.75, 1, 1.25, 1.5].map((value) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Tốc độ ${value}x`} accessibilityState={{ selected: value === rate }} onPress={() => { pause(); setRate(value); }} style={[styles.rate, value === rate && styles.selected]}><Text style={[styles.link, value === rate && styles.selectedText]}>{value.toFixed(value === 1 ? 1 : 2).replace(/0$/, value === 1 ? "0" : "")}x</Text></Pressable>)}</View>
       <Text style={styles.caption}>Giọng {language === "vi" ? "Tiếng Việt" : "English"} trên thiết bị</Text>
       {voicesLoading ? <Text style={styles.caption}>Đang tải giọng đọc…</Text> : null}
       {!voicesLoading && !voices.length ? <Text style={styles.caption}>Thiết bị chưa cung cấp giọng {language === "vi" ? "Tiếng Việt" : "English"}.</Text> : null}
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: !voice, disabled: voicesLoading || !voices.length }} disabled={voicesLoading || !voices.length} onPress={() => { pause(); setVoice(undefined); }} style={[styles.voice, !voice && styles.selected]}><Text style={styles.link}>Tự chọn giọng đúng ngôn ngữ</Text></Pressable>
-      {voices.map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.identifier === voice }} key={item.identifier} onPress={() => { pause(); setVoice(item.identifier); }} style={[styles.voice, item.identifier === voice && styles.selected]}><Text style={styles.link}>{item.name}</Text></Pressable>)}
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: !voice, disabled: voicesLoading || !voices.length }} disabled={voicesLoading || !voices.length} onPress={() => { pause(); setVoice(undefined); }} style={[styles.voice, !voice && styles.selected]}><Text style={[styles.link, !voice && styles.selectedText]}>Tự chọn giọng đúng ngôn ngữ</Text></Pressable>
+      {voices.map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.identifier === voice }} key={item.identifier} onPress={() => { pause(); setVoice(item.identifier); }} style={[styles.voice, item.identifier === voice && styles.selected]}><Text style={[styles.link, item.identifier === voice && styles.selectedText]}>{item.name}</Text></Pressable>)}
       <Pressable accessibilityRole="button" onPress={() => { void loadVoices().catch(() => setError("Chưa tải được giọng đọc. Hãy thử lại.")); }} style={styles.voice}><Text style={styles.link}>Tải lại danh sách giọng</Text></Pressable>
     </View> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -183,6 +183,7 @@ const styles = StyleSheet.create({
   rate: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderRadius: tokens.radius.pill, borderWidth: 1.5, justifyContent: "center", minHeight: 40, paddingHorizontal: 16 },
   voice: { backgroundColor: tokens.color.bg, borderRadius: 14, minHeight: 44, justifyContent: "center", padding: 12 },
   selected: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
+  selectedText: { color: tokens.color.white },
   link: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
   player: { backgroundColor: tokens.color.ink, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, ...tokens.shadow.floating },

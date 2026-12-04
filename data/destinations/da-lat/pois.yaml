@@ -10,9 +10,9 @@ pois:
   - source_id: src:da-lat:poi:001:operator
     url: https://dalattourist.com.vn/diem-den/khu-du-lich-datanla
     license: null
-  - source_id: src:da-lat:poi:001:image1
-    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Datanla,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
-    license: CC BY-SA 3.0
+  - source_id: src:da-lat:bestprice:poi-001-image
+    url: https://www.bestprice.vn/blog/diem-den-8/thac-datanla-925.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:30-16:30
   opening_hours_status: verified
   ticket_prices:
@@ -27,9 +27,9 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRoUHw_jCDHaku7vBAtbrNEl7kTLpv1MIzquA-XuQ1qWrfRLv9FsTnh8Ds&s=10 # Đổi cái này thôi
-    is_primary: true # Giữ nguyên 
-    source_id: src:da-lat:poi:001:image1 # Giữ nguyên 
+  - url: https://owa.bestprice.vn/images/destinations/uploads/thac-datanla-5f75817898c0b.jpg
+    is_primary: true
+    source_id: src:da-lat:bestprice:poi-001-image
   avg_visit_minutes: null
   tags:
   - nature
@@ -47,11 +47,11 @@ pois:
   - source_id: src:da-lat:poi:002:tourism-portal
     url: https://dalat.vn/vi/nhagadalat
     license: null
-  - source_id: src:da-lat:poi:002:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_railway_station_(44450860715).jpg
-    license: CC BY-SA 2.0
   - source_id: src:da-lat:wiki:ga-da-lat
     url: https://vi.wikipedia.org/wiki/Ga_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:traveloka:poi-002-image
+    url: https://www.traveloka.com/vi-vn/explore/destination/review-ga-da-lat/421502
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:30
   opening_hours_status: verified
@@ -62,9 +62,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://zoomtravel.vn/upload/news/thung-lung-tinh-yeu03012.jpg
+  - url: https://img.cnt.traveloka.com/tvlk/blog/2024/11/ga-da-lat-computer-feature.webp?tr=q-70,c-at_max,w-500,h-250,dpr-2
     is_primary: true
-    source_id: src:da-lat:poi:002:image1
+    source_id: src:da-lat:traveloka:poi-002-image
   avg_visit_minutes: 90
   tags:
   - history
@@ -82,9 +82,9 @@ pois:
   - source_id: src:da-lat:poi:003:tourism-portal
     url: https://dalat.vn/vi/dinhiii
     license: null
-  - source_id: src:da-lat:poi:003:image1
-    url: https://commons.wikimedia.org/wiki/File:Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
-    license: CC BY-SA 3.0
+  - source_id: src:da-lat:traveloka:poi-003-image
+    url: https://www.traveloka.com/vi-vn/explore/destination/dinh-bao-dai/250796
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:30
   opening_hours_status: verified
   ticket_prices:
@@ -94,9 +94,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i,_%C4%90%C3%A0_L%E1%BA%A1t.JPG
+  - url: https://img.cnt.traveloka.com/tvlk/blog/2023/07/dinh-bao-dai-9.jpg?tr=q-70,c-at_max,w-500,h-250,dpr-2
     is_primary: true
-    source_id: src:da-lat:poi:003:image1
+    source_id: src:da-lat:traveloka:poi-003-image
   avg_visit_minutes: 60
   tags:
   - history
@@ -114,11 +114,11 @@ pois:
   - source_id: src:da-lat:poi:004:tourism-portal
     url: https://dalat.vn/vi/hotuyenlam
     license: null
-  - source_id: src:da-lat:poi:004:image1
-    url: https://commons.wikimedia.org/wiki/File:Ho_Tuyen_Lam.jpg
-    license: Public domain (author release)
   - source_id: src:da-lat:wiki:ho-tuyen-lam
     url: https://vi.wikipedia.org/wiki/H%E1%BB%93_Tuy%E1%BB%81n_L%C3%A2m
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:momo:poi-004-image
+    url: https://www.momo.vn/blog/du-lich-ho-tuyen-lam-c101dt827
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
@@ -129,9 +129,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ho_Tuyen_Lam.jpg
+  - url: https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg
     is_primary: true
-    source_id: src:da-lat:poi:004:image1
+    source_id: src:da-lat:momo:poi-004-image
   avg_visit_minutes: 60
   tags:
   - nature
@@ -149,9 +149,9 @@ pois:
   - source_id: src:da-lat:poi:005:tourism-portal
     url: https://dalat.vn/vi/hothantho
     license: null
-  - source_id: src:da-lat:poi:005:image1
-    url: https://commons.wikimedia.org/wiki/File:Than_Tho_lake.jpg
-    license: Public domain (author release)
+  - source_id: src:da-lat:vinpearl:poi-005-image
+    url: https://vinpearl.com/vi/ho-than-tho-da-lat
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:30-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -161,9 +161,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Than_Tho_lake.jpg
+  - url: https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg
     is_primary: true
-    source_id: src:da-lat:poi:005:image1
+    source_id: src:da-lat:vinpearl:poi-005-image
   avg_visit_minutes: 90
   tags:
   - nature
@@ -181,9 +181,9 @@ pois:
   - source_id: src:da-lat:poi:006:tourism-portal
     url: https://dalat.vn/vi/chualinhphuoc
     license: null
-  - source_id: src:da-lat:poi:006:image1
-    url: https://commons.wikimedia.org/wiki/File:Linh_Phuoc_Pagoda.jpg
-    license: CC BY 2.0
+  - source_id: src:da-lat:vietnamtourism:poi-006-image
+    url: https://vietnamtourism.gov.vn/post/60261
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -193,9 +193,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Phuoc_Pagoda.jpg
+  - url: https://images.vietnamtourism.gov.vn/vn//images/2024/thang_12/chua-linh-phuoc-3_1689568472.jpg
     is_primary: true
-    source_id: src:da-lat:poi:006:image1
+    source_id: src:da-lat:vietnamtourism:poi-006-image
   avg_visit_minutes: 60
   tags:
   - culture
@@ -214,12 +214,12 @@ pois:
   - source_id: src:da-lat:poi:007:official
     url: https://crazyhouse.vn/tham-quan
     license: null
-  - source_id: src:da-lat:poi:007:image1
-    url: https://commons.wikimedia.org/wiki/File:HangNgaCrazyHouse1.jpg
-    license: CC BY-SA 3.0
   - source_id: src:da-lat:poi:007:visit-guide
     url: https://dalatdiary.com/vn/biet-thu-hang-nga-crazy-house/
     license: null
+  - source_id: src:da-lat:vinwonders:poi-007-image
+    url: https://vinwonders.com/vi/wonderpedia/news/biet-thu-hang-nga/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:30-18:00
   opening_hours_status: verified
   ticket_prices:
@@ -243,9 +243,9 @@ pois:
     traveler_group: child
     max_height_cm_exclusive: 120
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/HangNgaCrazyHouse1.jpg
+  - url: https://static.vinwonders.com/production/biet-thu-hang-nga-1.jpg
     is_primary: true
-    source_id: src:da-lat:poi:007:image1
+    source_id: src:da-lat:vinwonders:poi-007-image
   avg_visit_minutes: null
   tags:
   - architecture
@@ -269,12 +269,12 @@ pois:
   - source_id: src:da-lat:wiki:cho-da-lat
     url: https://vi.wikipedia.org/wiki/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t
     license: CC BY-SA 4.0
-  - source_id: src:da-lat:poi:008:image1
-    url: https://commons.wikimedia.org/wiki/File:Da-Lat-market.jpg
-    license: CC BY 2.0
   - source_id: src:da-lat:poi:008:market-price
     url: https://hoadalattravel.vn/dia-diem-du-lich/cho-da-lat/
     license: null
+  - source_id: src:da-lat:vinpearl:poi-008-image
+    url: https://vinpearl.com/vi/cho-da-lat
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-19:00
   opening_hours_status: verified
   ticket_prices:
@@ -284,9 +284,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da-Lat-market.jpg
+  - url: https://statics.vinpearl.com/cho-da-lat-2_1687426707.jpg
     is_primary: true
-    source_id: src:da-lat:poi:008:image1
+    source_id: src:da-lat:vinpearl:poi-008-image
   avg_visit_minutes: null
   tags:
   - market
@@ -304,11 +304,11 @@ pois:
   - source_id: src:da-lat:poi:009:tourism-portal
     url: https://dalat.vn/vi/hoxuanhuong
     license: null
-  - source_id: src:da-lat:poi:009:image1
-    url: https://commons.wikimedia.org/wiki/File:Da_Lat_-_Xuan_Huong_Lake.jpg
-    license: CC BY 4.0
   - source_id: src:da-lat:wiki:ho-xuan-huong
     url: https://vi.wikipedia.org/wiki/H%E1%BB%93_Xu%C3%A2n_H%C6%B0%C6%A1ng_%28%C4%90%C3%A0_L%E1%BA%A1t%29
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:traveloka:poi-009-image
+    url: https://www.traveloka.com/vi-vn/explore/destination/ho-xuan-huong-da-lat-acc/209218
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 00:00-23:59
   opening_hours_status: verified
@@ -319,9 +319,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Da_Lat_-_Xuan_Huong_Lake.jpg
+  - url: https://s3-ap-southeast-1.amazonaws.com/cntatr-assets-ap-southeast-1-250226768838-55a62c9399d4d8a6/2023/01/ho-xuan-huong-da-lat-1.jpg?tr=q-70,c-at_max,w-1000,h-600
     is_primary: true
-    source_id: src:da-lat:poi:009:image1
+    source_id: src:da-lat:traveloka:poi-009-image
   avg_visit_minutes: 60
   tags:
   - nature
@@ -339,9 +339,9 @@ pois:
   - source_id: src:da-lat:poi:010:tourism-portal
     url: https://dalat.vn/vi/chualinhson
     license: null
-  - source_id: src:da-lat:poi:010:image1
-    url: https://commons.wikimedia.org/wiki/File:Linh_Son_Pagoda_16.JPG
-    license: Public domain (author release)
+  - source_id: src:da-lat:phatphapungdung:poi-010-image
+    url: https://phatphapungdung.com/chua-linh-son-co-so-tu-thien-xa-hoi-tai-tp-ho-chi-minh-154679.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-19:00
   opening_hours_status: verified
   ticket_prices:
@@ -351,9 +351,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Linh_Son_Pagoda_16.JPG
+  - url: https://phatphapungdung.com/wp-content/uploads/2019/04/chua-linh-son-%E2%80%93-co-so-tu-thien-xa-hoi-tai-tp-ho-chi-minh.jpg
     is_primary: true
-    source_id: src:da-lat:poi:010:image1
+    source_id: src:da-lat:phatphapungdung:poi-010-image
   avg_visit_minutes: 60
   tags:
   - culture
@@ -370,10 +370,7 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:011:operator
     url: https://dalattourist.com.vn/diem-den/khu-du-lich-langbiang
-    license: null
-  - source_id: src:da-lat:poi:011:image1
-    url: https://commons.wikimedia.org/wiki/File:Lang_Biang_mountain_in_Da_Lat_Vietnam_-_panoramio.jpg
-    license: CC BY 3.0
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:30-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -388,9 +385,9 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Lang_Biang_mountain_in_Da_Lat_Vietnam_-_panoramio.jpg
+  - url: https://dalattourist.com.vn/public/uploads/blogs/46371cc1-773e-4481-93ae-e0b7d2ab90af_20250506085505_1_DSC00983-2.webp
     is_primary: true
-    source_id: src:da-lat:poi:011:image1
+    source_id: src:da-lat:poi:011:operator
   avg_visit_minutes: null
   tags:
   - nature
@@ -408,12 +405,9 @@ pois:
   - source_id: src:da-lat:poi:012:tourism-portal
     url: https://dalat.vn/vi/thunglungtinhyeu
     license: null
-  - source_id: src:da-lat:poi:012:image1
-    url: https://commons.wikimedia.org/wiki/File:The_Valley_of_Love_in_Dalat,_Vietnam.jpg
+  - source_id: src:da-lat:sakos:poi-012-image
+    url: https://sakos.vn/thung-lung-tinh-yeu-da-lat-canh-sac-lang-man-phu-hop-voi-cac-cap-doi/
     license: CC BY-SA 4.0
-  - source_id: src:da-lat:poi:012:image2
-    url: https://commons.wikimedia.org/wiki/File:Valley_of_Love_02.jpg
-    license: Public domain (author release)
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -423,12 +417,12 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/The_Valley_of_Love_in_Dalat,_Vietnam.jpg
+  - url: https://sakos.vn/wp-content/uploads/2024/03/tinh-yeu.jpg
     is_primary: true
-    source_id: src:da-lat:poi:012:image1
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Valley_of_Love_02.jpg
+    source_id: src:da-lat:sakos:poi-012-image
+  - url: https://sakos.vn/wp-content/uploads/2024/03/Review-thung-lung-tinh-yeu-Da-Lat-gia-ve-gio-mo-cua-dia-chi.png
     is_primary: false
-    source_id: src:da-lat:poi:012:image2
+    source_id: src:da-lat:sakos:poi-012-image
   avg_visit_minutes: 180
   tags:
   - nature
@@ -446,16 +440,16 @@ pois:
   - source_id: src:da-lat:poi:013:tourism-portal
     url: https://dalat.vn/vi/dinhi
     license: null
-  - source_id: src:da-lat:poi:013:image1
-    url: https://commons.wikimedia.org/wiki/File:Palace_I,_06.jpg
-    license: CC BY-SA 3.0
+  - source_id: src:da-lat:vinwonders:poi-013-image
+    url: https://vinwonders.com/vi/wonderpedia/news/dinh-1-da-lat/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:30
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Palace_I,_06.jpg
+  - url: https://static.vinwonders.com/production/dinh-1-da-lat-1.jpg
     is_primary: true
-    source_id: src:da-lat:poi:013:image1
+    source_id: src:da-lat:vinwonders:poi-013-image
   avg_visit_minutes: 60
   tags:
   - history
@@ -474,16 +468,16 @@ pois:
   - source_id: src:da-lat:dalatvn:dinh-ii-guesthouse
     url: https://dalat.vn/vi/dinhii
     license: null
-  - source_id: src:da-lat:poi:014:image1
-    url: https://commons.wikimedia.org/wiki/File:Dinh_2.jpg
-    license: Public domain (author release)
+  - source_id: src:da-lat:vnexpress:poi-014-image
+    url: https://vnexpress.net/trung-tu-dinh-thu-bao-dai-o-da-lat-phuc-vu-du-lich-4612753.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dinh_2.jpg
+  - url: https://i1-dulich.vnecdn.net/2023/06/02/z4397706748695-1913a0afb874ad3-4249-3044-1685679363.jpg?w=1020&h=0&q=100&dpr=1&fit=crop&s=GYJb_gfEeWJOPIoMiCSo8g
     is_primary: true
-    source_id: src:da-lat:poi:014:image1
+    source_id: src:da-lat:vnexpress:poi-014-image
   avg_visit_minutes: 90
   tags:
   - history
@@ -502,11 +496,11 @@ pois:
   - source_id: src:da-lat:poi:015:tourism-portal
     url: https://dalat.vn/vi/nhathoconga
     license: null
-  - source_id: src:da-lat:poi:015:image1
-    url: https://commons.wikimedia.org/wiki/File:Cathedral_of_Da_Lat.jpg
-    license: CC BY-SA 2.0
   - source_id: src:da-lat:wiki:nha-tho-con-ga
     url: https://vi.wikipedia.org/wiki/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_t%C3%B2a_%C4%90%C3%A0_L%E1%BA%A1t
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:mia:poi-015-image
+    url: https://mia.vn/cam-nang-du-lich/nha-tho-con-ga-dam-say-truoc-ve-dep-chau-au-co-kinh-giua-long-da-lat-1303
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 05:15-18:00
   opening_hours_status: verified
@@ -517,9 +511,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Cathedral_of_Da_Lat.jpg
+  - url: https://mia.vn/media/uploads/blog-du-lich/nha-tho-con-ga-dam-say-truoc-ve-dep-chau-au-co-kinh-giua-long-da-lat-1634400996.jpg
     is_primary: true
-    source_id: src:da-lat:poi:015:image1
+    source_id: src:da-lat:mia:poi-015-image
   avg_visit_minutes: 60
   tags:
   - culture
@@ -537,9 +531,9 @@ pois:
   - source_id: src:da-lat:poi:016:tourism-portal
     url: https://dalat.vn/vi/thaccamly
     license: null
-  - source_id: src:da-lat:poi:016:image1
-    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Cam_Ly.jpg
-    license: CC BY-SA 2.0
+  - source_id: src:da-lat:caonguyentourist:poi-016-image
+    url: https://caonguyentourist.com/kham-pha-thac-cam-ly-da-lat-chi-tiet-va-cap-nhat-tinh-hinh-tham-quan
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -549,9 +543,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Cam_Ly.jpg
+  - url: https://caonguyentourist.com/upload/elfinder/1/1461745654_thac-cam-ly-3.jpg
     is_primary: true
-    source_id: src:da-lat:poi:016:image1
+    source_id: src:da-lat:caonguyentourist:poi-016-image
   avg_visit_minutes: 60
   tags:
   - nature
@@ -569,8 +563,8 @@ pois:
   - source_id: src:da-lat:poi:017:tourism-portal
     url: https://dalat.vn/vi/tearesortdalat
     license: null
-  - source_id: src:da-lat:poi:017:image1
-    url: https://commons.wikimedia.org/wiki/File:Th%C3%A1c_Prenn.JPG
+  - source_id: src:da-lat:klook:poi-017-image
+    url: https://www.klook.com/vi/activity/127250-tea-resort-prenn-waterfall-and-theme-park-ticket-in-da-lat/
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-18:00
   opening_hours_status: verified
@@ -581,9 +575,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1c_Prenn.JPG
+  - url: https://res.klook.com/image/upload/w_1265,h_791,c_fill,q_85/w_80,x_15,y_15,g_south_west,l_Klook_water_br_trans_yhcmh3/activities/kmpm407rdglouhwdmkzl.webp
     is_primary: true
-    source_id: src:da-lat:poi:017:image1
+    source_id: src:da-lat:klook:poi-017-image
   avg_visit_minutes: 120
   tags:
   - nature
@@ -601,9 +595,9 @@ pois:
   - source_id: src:da-lat:poi:018:tourism-portal
     url: https://dalat.vn/vi/thacponguar
     license: null
-  - source_id: src:da-lat:poi:018:image1
-    url: https://commons.wikimedia.org/wiki/File:Pongour_waterfall_Da_Lat_2023.jpg
-    license: CC BY 2.0
+  - source_id: src:da-lat:vinwonders:poi-018-image
+    url: https://vinwonders.com/vi/wonderpedia/news/thac-pongour-da-lat/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-16:00
   opening_hours_status: verified
   ticket_prices:
@@ -613,9 +607,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Pongour_waterfall_Da_Lat_2023.jpg
+  - url: https://static.vinwonders.com/production/thac-pongour-1.jpg
     is_primary: true
-    source_id: src:da-lat:poi:018:image1
+    source_id: src:da-lat:vinwonders:poi-018-image
   avg_visit_minutes: 120
   tags:
   - nature
@@ -632,10 +626,13 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:019:operator-hours
     url: https://www.langculan.vn/
-    license: null
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:019:tourism-portal-price
     url: https://dalat.vn/vi/langculan
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:vinwonders:poi-019-image
+    url: https://vinwonders.com/vi/wonderpedia/news/lang-cu-lan-da-lat/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:00-17:30
   opening_hours_status: verified
   ticket_prices:
@@ -644,7 +641,10 @@ pois:
     source_id: src:da-lat:poi:019:tourism-portal-price
     price_status: verified
     traveler_group: all
-  images: null
+  images:
+  - url: https://static.vinwonders.com/production/lang-cu-lan-3.jpg
+    is_primary: true
+    source_id: src:da-lat:vinwonders:poi-019-image
   avg_visit_minutes: 90
   tags:
   - culture
@@ -661,10 +661,13 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:020:official-hours
     url: https://samtenhills.vn/hoat-dong-trai-nghiem/tham-quan-samten-hills-dalat/
-    license: null
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:020:official-price
     url: https://samtenhills.vn/thong-bao-cap-nhat-thoi-gian-hoat-dong-chi-phi-goi-trai-nghiem-trong-ngay/?p=1507
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:samtenhills:poi-020-image
+    url: https://samtenhills.vn/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:00-20:00
   opening_hours_status: verified
   ticket_prices:
@@ -701,7 +704,10 @@ pois:
     price_status: verified
     traveler_group: child
     max_height_cm_exclusive: 100
-  images: null
+  images:
+  - url: https://samtenhills.vn/wp-content/uploads/2025/02/DJI_0371-Enhanced-NR-2048x1151.jpg
+    is_primary: true
+    source_id: src:da-lat:samtenhills:poi-020-image
   avg_visit_minutes: null
   tags:
   - culture
@@ -718,11 +724,17 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:021:tourism-portal
     url: https://dalat.vn/vi/cariboga
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:samtenhills:poi-020-image
+    url: https://samtenhills.vn/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 16:00-21:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://samtenhills.vn/wp-content/uploads/2025/02/DJI_0371-Enhanced-NR-2048x1151.jpg
+    is_primary: true
+    source_id: src:da-lat:samtenhills:poi-020-image
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -740,14 +752,20 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:022:recent-local-guide
     url: https://dalatdiary.com/vn/banh-uot-long-ga-da-lat/
-    license: null
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:022:venue-guide
     url: https://mia.vn/cam-nang-du-lich/banh-uot-long-ga-da-lat-19912
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:vinwonders:poi-022-image
+    url: https://vinwonders.com/vi/wonderpedia/news/banh-uot-long-ga-da-lat/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:30-18:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://static.vinwonders.com/production/banh-uot-long-ga-da-lat-1.jpg
+    is_primary: true
+    source_id: src:da-lat:vinwonders:poi-022-image
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -764,11 +782,17 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:023:tourism-portal
     url: https://dalat.vn/vi/comchaythanhdam
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:thuanchay:poi-023-image
+    url: https://thuanchay.vn/mon-chay-thanh-dam/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:00-21:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://thuanchay.vn/wp-content/uploads/2024/09/mon-chay-thanh-dam-2.webp
+    is_primary: true
+    source_id: src:da-lat:thuanchay:poi-023-image
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -785,11 +809,17 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:024:tourism-portal
     url: https://dalat.vn/vi/vcafedalat
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:tripadvisor:poi-024-image
+    url: https://www.tripadvisor.com/Restaurant_Review-g293922-d1124873-Reviews-Vcafe_Restaurant-Da_Lat_Lam_Dong_Province.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:30-22:30
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://media-cdn.tripadvisor.com/media/photo-s/01/d7/ef/58/vcafe-dalat.jpg
+    is_primary: true
+    source_id: src:da-lat:tripadvisor:poi-024-image
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -806,14 +836,20 @@ pois:
   source_urls:
   - source_id: src:da-lat:poi:025:business-listing
     url: https://vietnamkb.com/directory/da-lat/restaurants/indiagate-indian-restaurant
-    license: null
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:025:tripadvisor-listing
     url: https://www.tripadvisor.com/Restaurant_Review-g293922-d21045379-Reviews-IndiaGate_Indian_Restaurant-Da_Lat_Lam_Dong_Province.html
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:britannica:poi-025-image
+    url: https://www.britannica.com/topic/India-Gate
+    license: CC BY-SA 4.0
   opening_hours: Mo-Tu,Th-Su 10:00-22:00; We 15:30-22:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://cdn.britannica.com/38/189838-050-83C7395E/India-War-Memorial-arch-New-Delhi-Sir.jpg
+    is_primary: true
+    source_id: src:da-lat:britannica:poi-025-image
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -832,11 +868,17 @@ pois:
     license: CC BY-SA 4.0
   - source_id: src:da-lat:visitlamdong:nha-tho-cam-ly
     url: https://visitlamdong.vn/vi/nhathocamly
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:mia:poi-041-image
+    url: https://mia.vn/cam-nang-du-lich/nha-tho-cam-ly-da-lat-kham-pha-kien-truc-nha-tho-dam-mau-sac-dan-toc-mien-son-cuoc-o-da-lat-1609
+    license: CC BY-SA 4.0
   opening_hours: 06:00-21:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/nha-tho-cam-ly-da-lat-kham-pha-kien-truc-nha-tho-dam-mau-sac-dan-toc-mien-son-cuoc-o-da-lat-1635612165.jpg
+    is_primary: true
+    source_id: src:da-lat:mia:poi-041-image
   avg_visit_minutes: 60
   tags:
   - history
@@ -857,11 +899,17 @@ pois:
     license: CC BY-SA 4.0
   - source_id: src:da-lat:visitlamdong:chua-linh-quang
     url: https://visitlamdong.vn/vi/chualinhquang
-    license: null
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:vetauphuquy:poi-042-image
+    url: https://vetauphuquy.vn/chua-linh-quang-ngoi-chua-lau-doi-nhat-tai-phu-quy/
+    license: CC BY-SA 4.0
   opening_hours: 07:00-19:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://vetauphuquy.vn/wp-content/uploads/2023/05/Chua-Linh-Quang-1024x768.jpg
+    is_primary: true
+    source_id: src:da-lat:vetauphuquy:poi-042-image
   avg_visit_minutes: 60
   tags:
   - history

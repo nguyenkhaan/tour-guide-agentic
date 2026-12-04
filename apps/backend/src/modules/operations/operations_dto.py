@@ -29,6 +29,110 @@ class EvalDashboardResponse(BaseModel):
     suites: list[EvalSuiteSummary] = Field(default_factory=list)
 
 
+EvalModeType = Literal["offline", "live"]
+EvalJobStatusType = Literal["queued", "running", "completed", "failed"]
+EvalJobCaseStatusType = Literal["pending", "running", "pass", "fail", "error", "skipped"]
+
+
+class EvalCaseCatalogItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    case_id: str
+    destination_id: str | None = None
+
+
+class EvalSuiteCatalogItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    suite_id: str
+    uc: str
+    title: str
+    status: Literal["ready", "planned"]
+    modes: list[str] = Field(default_factory=list)
+    min_cases: int = Field(ge=0)
+    cases: list[EvalCaseCatalogItem] = Field(default_factory=list)
+
+
+class EvalCatalogResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    suites: list[EvalSuiteCatalogItem] = Field(default_factory=list)
+
+
+class StartEvalRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: EvalModeType = "live"
+    suite_id: str | None = Field(default=None, min_length=1, max_length=64)
+    case_ids: list[str] | None = None
+    write_report: bool = True
+
+    @field_validator("suite_id")
+    @classmethod
+    def validate_suite_id(cls, value: str | None) -> str | None:
+        if value is not None:
+            validate_non_blank(value, "suite_id")
+        return value
+
+    @field_validator("case_ids")
+    @classmethod
+    def validate_case_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None:
+            if not value:
+                raise ValueError("case_ids must not be empty when provided")
+            for item in value:
+                validate_non_blank(item, "case_ids")
+        return value
+
+
+class EvalJobCaseProgress(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    suite_id: str
+    uc: str
+    case_id: str
+    destination_id: str | None = None
+    status: EvalJobCaseStatusType
+    tokens: int | None = None
+    cost_usd: float | None = None
+    latency_ms: float | None = None
+    run_id: str | None = None
+    failures: list[str] = Field(default_factory=list)
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class EvalJobStatusResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    job_id: str
+    status: EvalJobStatusType
+    mode: EvalModeType
+    suite_id: str | None = None
+    requested_case_ids: list[str] = Field(default_factory=list)
+    started_at: str
+    finished_at: str | None = None
+    total_cases: int = 0
+    completed_cases: int = 0
+    passed_cases: int = 0
+    failed_cases: int = 0
+    error_cases: int = 0
+    total_tokens: int = 0
+    total_cost_usd: float | None = None
+    mean_latency_ms: float | None = None
+    current_suite_id: str | None = None
+    current_case_id: str | None = None
+    report_file: str | None = None
+    error: str | None = None
+    cases: list[EvalJobCaseProgress] = Field(default_factory=list)
+
+
+class EvalJobListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[EvalJobStatusResponse] = Field(default_factory=list)
+
+
 class CreateOperatorProposalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

@@ -13,16 +13,20 @@ from src.modules.operations.operations_dependency import get_operations_service
 from src.modules.operations.operations_dto import (
     AuditAccessLogListResponse,
     CreateOperatorProposalRequest,
+    EvalCatalogResponse,
     EvalDashboardResponse,
+    EvalJobListResponse,
+    EvalJobStatusResponse,
     OperatorProposalListResponse,
     OperatorProposalResponse,
     OperatorProposalStatusType,
     ReviewOperatorProposalRequest,
+    StartEvalRunRequest,
     SystemConfigListResponse,
     SystemConfigResponse,
     SystemConfigUpsertRequest,
 )
-from src.modules.operations.operations_service import OperationsService
+from src.modules.operations.operations_service import OperationsService, _read_eval_history
 
 router = APIRouter(prefix="/api")
 
@@ -42,10 +46,58 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     response_model=EvalDashboardResponse,
     responses=ERROR_RESPONSES,
 )
-async def latest_eval_report(
-    _current_user: Annotated[AuthenticatedUser, Depends(role_middleware(UserRole.ADMIN))],
-) -> EvalDashboardResponse:
+async def latest_eval_report() -> EvalDashboardResponse:
     return OperationsService.latest_eval_report()
+
+
+@router.get(
+    "/admin/evals/catalog",
+    tags=["admin"],
+    response_model=EvalCatalogResponse,
+    responses=ERROR_RESPONSES,
+)
+async def eval_catalog() -> EvalCatalogResponse:
+    return OperationsService.eval_catalog()
+
+
+@router.post(
+    "/admin/evals/runs",
+    tags=["admin"],
+    response_model=EvalJobStatusResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=ERROR_RESPONSES,
+)
+async def start_eval_run(
+    body: StartEvalRunRequest,
+) -> EvalJobStatusResponse:
+    return await OperationsService.start_eval_run(body)
+
+
+@router.get(
+    "/admin/evals/runs",
+    tags=["admin"],
+    response_model=EvalJobListResponse,
+    responses=ERROR_RESPONSES,
+)
+async def list_eval_runs() -> EvalJobListResponse:
+    return await _read_eval_history()
+
+
+@router.get(
+    "/admin/evals/runs/{job_id}",
+    tags=["admin"],
+    response_model=EvalJobStatusResponse,
+    responses=ERROR_RESPONSES,
+)
+async def get_eval_run(
+    job_id: str,
+) -> EvalJobStatusResponse:
+    history = await _read_eval_history(job_id)
+    if not history.items:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=404, detail="Eval run not found")
+    return history.items[0]
 
 
 @router.post(

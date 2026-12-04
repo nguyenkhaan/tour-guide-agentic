@@ -1,12 +1,10 @@
 import socket
 from datetime import UTC, datetime
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -118,17 +116,3 @@ app.include_router(narration_router)
 app.include_router(guide_router)
 app.include_router(community_router)
 app.include_router(operations_router)
-
-ADMIN_ASSETS = Path(__file__).resolve().parents[1] / "static" / "admin"
-app.mount("/admin/assets", StaticFiles(directory=ADMIN_ASSETS), name="admin-assets")
-
-
-@app.get("/admin/evals", include_in_schema=False)
-async def admin_evals_page() -> FileResponse:
-    return FileResponse(
-        ADMIN_ASSETS / "index.html",
-        headers={
-            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'",
-            "Cache-Control": "no-store",
-        },
-    )

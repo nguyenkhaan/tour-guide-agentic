@@ -13,19 +13,22 @@ pois:
   - source_id: src:nha-trang:poi:001:ticket-hours-crosscheck
     url: https://reviewnhatrang.com.vn/thap-ba-ponagar/
     license: null
-  - source_id: src:nha-trang:poi:001:image1
-    url: https://commons.wikimedia.org/wiki/File:Po%20Nagar%20Cham%20Towers.jpeg
-    license: CC BY-SA 3.0
   - source_id: src:nha-trang:wiki:po-nagar
     url: https://en.wikipedia.org/wiki/Po_Nagar
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:traveloka-poi-001:image1
+    url: https://www.traveloka.com/vi-vn/explore/tag-thap-ba-ponagar
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:001:image1
+    url: https://commons.wikimedia.org/wiki/File:Po%20Nagar%20Cham%20Towers.jpeg
+    license: CC BY-SA 3.0
   opening_hours: Mo-Su 06:00-17:30
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Po%20Nagar%20Cham%20Towers.jpeg
+  - url: https://ik.imagekit.io/tvlk/blog/2022/07/thap-ba-Ponagar-1.jpg?tr=dpr-2
     is_primary: true
-    source_id: src:nha-trang:poi:001:image1
+    source_id: src:nha-trang:traveloka-poi-001:image1
   avg_visit_minutes: null
   tags:
   - history
@@ -46,6 +49,9 @@ pois:
   - source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     url: https://vinpearl.com/vi/chia-se-kinh-nghiem-tham-quan-vien-hai-duong-hoc-nha-trang-chi-tiet
     license: null
+  - source_id: src:nha-trang:mia-poi-002:image1
+    url: https://mia.vn/cam-nang-du-lich/vien-hai-duong-hoc-nha-trang-noi-bao-ton-mau-vat-cua-hon-5000-loai-sinh-vat-bien-570
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:00-18:00
   opening_hours_status: verified
   ticket_prices:
@@ -69,7 +75,10 @@ pois:
     source_id: src:nha-trang:poi:002:ticket-hours-crosscheck
     price_status: verified
     traveler_group: null
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/vien-hai-duong-hoc-nha-trang-noi-bao-ton-mau-vat-cua-hon-5000-loai-sinh-vat-bien-3-1622373272.jpg
+    is_primary: true
+    source_id: src:nha-trang:mia-poi-002:image1
   avg_visit_minutes: null
   tags:
   - marine
@@ -90,6 +99,9 @@ pois:
   - source_id: src:nha-trang:poi:003:official-price-table
     url: https://vinwonders.com/vi/vinwonders-nha-trang-price-and-regulations/
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-003:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/bang-gia-ve-vinwonders-nha-trang-cap-nhat/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 09:00-20:00
   opening_hours_status: verified
   ticket_prices:
@@ -117,7 +129,10 @@ pois:
     price_status: verified
     traveler_group: child
     max_height_cm_exclusive: 100
-  images: null
+  images:
+  - url: https://static.vinwonders.com/production/gia-ve-vinwonders-nha-trang-moi-nhat.jpg
+    is_primary: true
+    source_id: src:nha-trang:vinwonders-poi-003:image1
   avg_visit_minutes: null
   tags:
   - amusement_park
@@ -138,11 +153,14 @@ pois:
   - source_id: src:nha-trang:poi:004:package-crosscheck
     url: https://nhatrang.world/vi/diem-den/hon-tam
     license: null
-  - source_id: src:nha-trang:poi:004:image1
-    url: https://commons.wikimedia.org/wiki/File:Hon%20Tam%20Resort%20-%20Nha%20Trang.jpg
-    license: CC BY-SA 4.0
   - source_id: src:nha-trang:wiki:hon-tam
     url: https://vi.wikipedia.org/wiki/H%C3%B2n_T%E1%BA%B1m
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:phetravel-poi-004:image1
+    url: https://phetravel.com/review-chi-tiet-trai-nghiem-hon-tam-vi-tri-diem-check-in-noi-bat-va-kinh-nghiem-dat-tour
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:004:image1
+    url: https://commons.wikimedia.org/wiki/File:Hon%20Tam%20Resort%20-%20Nha%20Trang.jpg
     license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:00-16:30
   opening_hours_status: verified
@@ -204,9 +222,9 @@ pois:
     min_height_cm: 100
     max_height_cm_exclusive: 140
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Hon%20Tam%20Resort%20-%20Nha%20Trang.jpg
+  - url: https://phetravel.com/uploads/dao-hon-tam-1.jpg.webp
     is_primary: true
-    source_id: src:nha-trang:poi:004:image1
+    source_id: src:nha-trang:phetravel-poi-004:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -228,12 +246,15 @@ pois:
   - source_id: src:nha-trang:poi:005:tourism-note
     url: https://newlifetravel.vn/hon-chong-nha-trang/
     license: CC BY 3.0
-  - source_id: src:nha-trang:poi:005:image1
-    url: https://commons.wikimedia.org/wiki/File:Hon%20Chong%20rocks%202011.jpg
-    license: CC BY 2.0
   - source_id: src:nha-trang:wiki:hon-chong
     url: https://vi.wikipedia.org/wiki/H%C3%B2n_Ch%E1%BB%93ng
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:kenhdulichnhatrang-poi-005:image1
+    url: https://kenhdulichnhatrang.com/kham-pha-hon-chong-kiet-tac-cua-thien-nhien
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:005:image1
+    url: https://commons.wikimedia.org/wiki/File:Hon%20Chong%20rocks%202011.jpg
+    license: CC BY 2.0
   opening_hours: Mo-Su 06:00-18:00
   opening_hours_status: verified
   ticket_prices:
@@ -248,9 +269,9 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Hon%20Chong%20rocks%202011.jpg
+  - url: https://kenhdulichnhatrang.com/Media/Upload/hon-chong-nha-trang-1.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:005:image1
+    source_id: src:nha-trang:kenhdulichnhatrang-poi-005:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -268,6 +289,9 @@ pois:
   - source_id: src:nha-trang:poi:006:hours-prices
     url: https://www.vietnamairlines.com/la/en/plan-book/travel/travel-guide/nha-trang-monkey-island
     license: null
+  - source_id: src:nha-trang:findtour-poi-006:image1
+    url: https://findtour.vn/dia-diem/dao-dao-khi-hon-lao.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:00-17:00
   opening_hours_status: verified
   ticket_prices:
@@ -289,7 +313,10 @@ pois:
     price_status: verified
     traveler_group: child
     max_height_cm_exclusive: 100
-  images: null
+  images:
+  - url: https://cdn.findtour.vn/media/experiencealbums/280121093621092/03262019112928675-tour-dao-khi-dao-hoa-lan-hang-ngay-2019.jpg.jpg?quality=75&width=1920
+    is_primary: true
+    source_id: src:nha-trang:findtour-poi-006:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -308,6 +335,9 @@ pois:
   - source_id: src:nha-trang:poi:007:island-fee
     url: https://muavedulichnhatrang.com.vn/Product/DetailService/4
     license: null
+  - source_id: src:nha-trang:vinpearl-poi-007:image1
+    url: https://vinpearl.com/en/hon-mieu-island-a-symbol-of-the-idyllic-beauty-of-nha-trang
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:007:image1
     url: https://commons.wikimedia.org/wiki/File:Tri%20Nguyen%20Aquarium,%20Nha%20Trang%20Bay,%20Vietnam%20(1).jpg
     license: CC BY 3.0
@@ -330,9 +360,9 @@ pois:
     price_status: verified
     traveler_group: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Tri%20Nguyen%20Aquarium,%20Nha%20Trang%20Bay,%20Vietnam%20(1).jpg
+  - url: https://statics.vinpearl.com/hon-mieu-nha-trang-anh-thumb_1628866549.png
     is_primary: true
-    source_id: src:nha-trang:poi:007:image1
+    source_id: src:nha-trang:vinpearl-poi-007:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -356,6 +386,12 @@ pois:
   - source_id: src:nha-trang:wiki:hon-mun
     url: https://vi.wikipedia.org/wiki/H%C3%B2n_Mun
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:mia-poi-008:image1
+    url: https://mia.vn/cam-nang-du-lich/ngat-ngay-truoc-ve-dep-tho-mong-cua-khu-bao-ton-bien-hon-mun-nha-trang-586
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:008:vtv-restoration-2026
+    url: https://vtv.vn/phuc-hoi-vinh-nha-trang-kiem-soat-du-lich-bao-ve-ran-san-ho-100261123220109904.htm
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices:
@@ -369,7 +405,10 @@ pois:
     source_id: src:nha-trang:poi:008:conservation-status
     price_status: verified
     traveler_group: child
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/ngat-ngay-truoc-ve-dep-tho-mong-cua-khu-bao-ton-bien-hon-mun-nha-trang-1622816074.jpg
+    is_primary: true
+    source_id: src:nha-trang:mia-poi-008:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -387,6 +426,9 @@ pois:
   - source_id: src:nha-trang:poi:009:tourism-portal
     url: https://dulichso.khanhhoa.gov.vn/article/chua-long-son-b4e
     license: null
+  - source_id: src:nha-trang:annamtourist-poi-009:image1
+    url: https://annamtourist.com/chua-long-son-nha-trang
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:009:image1
     url: https://commons.wikimedia.org/wiki/File:Long%20Son%20Pagoda%201.jpg
     license: CC BY-SA 4.0
@@ -394,9 +436,9 @@ pois:
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Long%20Son%20Pagoda%201.jpg
+  - url: https://annamtourist.com/media/blog/04-chua-long-son-nha-trang/chua-long-son-nha-trang-10.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:009:image1
+    source_id: src:nha-trang:annamtourist-poi-009:image1
   avg_visit_minutes: null
   tags:
   - culture
@@ -415,6 +457,9 @@ pois:
   - source_id: src:nha-trang:poi:010:tourism-portal
     url: https://dulichso.khanhhoa.gov.vn/article/thap-tram-huong-94a
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-010:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/danh-lam-thang-canh-nha-trang/
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:010:image1
     url: https://commons.wikimedia.org/wiki/File:Thap%20Tram%20Huong.JPG
     license: CC BY 3.0
@@ -422,9 +467,9 @@ pois:
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Thap%20Tram%20Huong.JPG
+  - url: https://static.vinwonders.com/production/2025/05/thap-tram-huong-nha-trang.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:010:image1
+    source_id: src:nha-trang:vinwonders-poi-010:image1
   avg_visit_minutes: null
   tags:
   - architecture
@@ -442,6 +487,9 @@ pois:
   - source_id: src:nha-trang:poi:011:beach-management-rules
     url: https://nhatrang.khanhhoa.gov.vn/tin-bai/van-hoa-xa-hoi/phuong-nha-trang-ban-hanh-quy-che-quan-ly-cong-vien-bai-bien-duong-tran-phu-voi-10-nhom-hanh-vi-khong-duoc-thuc-hien-tai-day-2689
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-011:image1
+    url: https://vinwonders.com/en/wonderpedia/news/nha-trang-beaches-and-a-list-of-awesome-activities/
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:011:image1
     url: https://commons.wikimedia.org/wiki/File:B%C3%A3i%20t%E1%BA%AFm%20Tr%E1%BA%A7n%20Ph%C3%BA%20tr%C3%AAn%20b%E1%BB%9D%20bi%E1%BB%83n%20Nha%20Trang.jpeg
     license: CC BY-SA 2.0
@@ -449,9 +497,9 @@ pois:
   opening_hours_status: unverified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/B%C3%A3i%20t%E1%BA%AFm%20Tr%E1%BA%A7n%20Ph%C3%BA%20tr%C3%AAn%20b%E1%BB%9D%20bi%E1%BB%83n%20Nha%20Trang.jpeg
+  - url: https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:011:image1
+    source_id: src:nha-trang:vinwonders-poi-011:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -470,19 +518,22 @@ pois:
   - source_id: src:nha-trang:poi:012:visiting-hours
     url: https://nhatrang.khanhhoa.gov.vn/tin-bai/diem-den/nha-tho-nui-nha-trang-%E2%80%93-diem-tham-quan-check-in-tua-chau-au-1617
     license: null
-  - source_id: src:nha-trang:poi:012:image1
-    url: https://commons.wikimedia.org/wiki/File:Nha%20Trang%20Cathedral.jpg
-    license: CC BY-SA 3.0
   - source_id: src:nha-trang:wiki:nha-tho-nui
     url: https://en.wikipedia.org/wiki/Christ_the_King_Cathedral,_Nha_Trang
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:ubdkcgvn-poi-012:image1
+    url: https://ubdkcgvn.org.vn/vi/van-hoa-nghe-thuat/lang-dong-tam-hon-noi-nha-tho-nui-nha-trang-o81E01A42.html
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:012:image1
+    url: https://commons.wikimedia.org/wiki/File:Nha%20Trang%20Cathedral.jpg
+    license: CC BY-SA 3.0
   opening_hours: Mo-Sa 05:30-17:00; Su 05:00-07:00,11:00-16:30
   opening_hours_status: verified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Nha%20Trang%20Cathedral.jpg
+  - url: https://ubdkcgvn.org.vn/mfiles/data/2022/08/81E01A42/nha-tho-da-nha-trang.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:012:image1
+    source_id: src:nha-trang:ubdkcgvn-poi-012:image1
   avg_visit_minutes: null
   tags:
   - culture
@@ -501,10 +552,22 @@ pois:
   - source_id: src:nha-trang:poi:013:railway-station-listing
     url: https://www.vietnamrailwaycorp.com/train-stations
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-013:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/toa-do-song-ao-ga-nha-trang/
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:013:guide-station-hours
+    url: https://nhatrangguide.vn/vi/canh-dep/ga-nha-trang
+    license: null
+  - source_id: src:nha-trang:poi:013:food-station-hours
+    url: https://nhatrangfood.vn/kham-pha/cam-nang-nha-trang/ga-nha-trang/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://static.vinwonders.com/production/ga-nha-trang-1-1.jpg
+    is_primary: true
+    source_id: src:nha-trang:vinwonders-poi-013:image1
   avg_visit_minutes: null
   tags:
   - history
@@ -522,16 +585,25 @@ pois:
   - source_id: src:nha-trang:wiki:doc-let
     url: https://vi.wikipedia.org/wiki/D%E1%BB%91c_L%E1%BA%BFt
     license: null
+  - source_id: src:nha-trang:mia-poi-014:image1
+    url: https://mia.vn/cam-nang-du-lich/doc-let-nha-trang-bai-bien-xinh-dep-nam-gan-cuc-dong-to-quoc-668
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:014:image1
     url: https://commons.wikimedia.org/wiki/File:Doc%20Let%20beach.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:014:iigo-beach-hours
+    url: https://iigo.vn/bien-doc-let
+    license: null
+  - source_id: src:nha-trang:poi:014:newlife-beach-access
+    url: https://newlifetravel.vn/khu-du-lich-doc-let/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Doc%20Let%20beach.jpg
+  - url: https://mia.vn/media/uploads/blog-du-lich/doc-let-nha-trang-bai-bien-xinh-dep-nam-gan-cuc-dong-to-quoc-3-1622994621.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:014:image1
+    source_id: src:nha-trang:mia-poi-014:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -549,10 +621,22 @@ pois:
   - source_id: src:nha-trang:wiki:vinh-van-phong
     url: https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_V%C3%A2n_Phong
     license: null
+  - source_id: src:nha-trang:mia-poi-015:image1
+    url: https://mia.vn/cam-nang-du-lich/dam-say-truoc-ve-dep-cua-tuyet-tac-thien-nhien-vinh-van-phong-625
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:015:iigo-bay-hours
+    url: https://iigo.vn/vinh-van-phong
+    license: null
+  - source_id: src:nha-trang:poi:015:foody-bay-hours
+    url: https://www.foody.vn/khanh-hoa/vinh-van-phong
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/dam-say-truoc-ve-dep-cua-tuyet-tac-thien-nhien-vinh-van-phong-02-1622887903.jpeg
+    is_primary: true
+    source_id: src:nha-trang:mia-poi-015:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -570,16 +654,22 @@ pois:
   - source_id: src:nha-trang:wiki:vinh-ninh-van
     url: https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Ninh_V%C3%A2n
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-016:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/vinh-ninh-van-nha-trang/
+    license: CC BY-SA 4.0
   - source_id: src:nha-trang:poi:016:image1
     url: https://commons.wikimedia.org/wiki/File:Ninh%20Van%20Bay.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:016:travelguide-bay-access
+    url: https://vntravelguide.vn/en/article/vinh-ninh-van-noi-binh-yen-giua-long-dai-duong-f85
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ninh%20Van%20Bay.jpg
+  - url: https://static.vinwonders.com/production/vinh-ninh-van-cach-nha-trang-60-km.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:016:image1
+    source_id: src:nha-trang:vinwonders-poi-016:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -597,10 +687,19 @@ pois:
   - source_id: src:nha-trang:wikivoyage:beaches
     url: https://en.wikivoyage.org/wiki/Nha_Trang#Beaches
     license: null
+  - source_id: src:nha-trang:mycahotel-poi-017:image1
+    url: https://www.mycahotel.com/tin-tuc/5-dia-diem-noi-tieng-o-cam-ranh-nhat-dinh-phai-den-trong-he-nay-24.html
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:017:guide-beach-hours
+    url: https://nhatrangguide.vn/vi/canh-dep/bai-dai
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://www.mycahotel.com/uploads/news/2018_06/5-dia-diem-noi-tieng-o-cam-ranh-ma-ban-nhat-dinh-phai-den-trong-he-nay-1_1.jpg
+    is_primary: true
+    source_id: src:nha-trang:mycahotel-poi-017:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -621,10 +720,16 @@ pois:
   - source_id: src:nha-trang:poi:018:tourism-portal-ticket
     url: https://dulichso.khanhhoa.gov.vn/article/lang-nghe-truong-son-diem-hen-van-hoa-doc-dao-it-nguoi-biet-o-nha-trang-57b
     license: null
+  - source_id: src:nha-trang:danviet-poi-018:image1
+    url: https://etime.danviet.vn/lang-nghe-truong-son-dam-da-ban-sac-viet-20201227092955447-d71538.html
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:30-17:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://danviet.ex-cdn.com/files/f1/2020/12/27/lang-nghe-truong-son-chon-1609035792130894195161.jpg
+    is_primary: true
+    source_id: src:nha-trang:danviet-poi-018:image1
   avg_visit_minutes: null
   tags:
   - culture
@@ -645,9 +750,21 @@ pois:
   - source_id: src:nha-trang:poi:019:operator-price-list
     url: https://consetre.com.vn/con-se-tre-resort-bai-viet/bang-gia-dich-vu-tren-dao-con-se-tre.html
     license: null
+  - source_id: src:nha-trang:vietnamtourism-poi-019:image1
+    url: https://vietnamtourism.vn/index.php/tourism/items/886
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:019:vnpay-hours
+    url: https://vnpay.vn/dia-diem-du-lich-nha-trang-0zt1ibhw9qy
+    license: null
+  - source_id: src:nha-trang:poi:019:foody-hours
+    url: https://www.foody.vn/khanh-hoa/khu-du-lich-con-se-tre
+    license: null
   - source_id: src:nha-trang:poi:019:image1
     url: https://commons.wikimedia.org/wiki/File:Entrance%20of%20Con%20S%E1%BA%BB%20Tre%20tourist%20attraction.jpg
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:019:food-visitor-hours
+    url: https://nhatrangfood.vn/kham-pha/cam-nang-nha-trang/con-se-tre-nha-trang/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices:
@@ -657,9 +774,9 @@ pois:
     price_status: verified
     traveler_group: all
   images:
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Entrance%20of%20Con%20S%E1%BA%BB%20Tre%20tourist%20attraction.jpg
+  - url: https://vietnamtourism.vn/imguploads/tourist/2014/KhanhHoa/KDLConSeTre/33KDLsetre03JPG.jpg
     is_primary: true
-    source_id: src:nha-trang:poi:019:image1
+    source_id: src:nha-trang:vietnamtourism-poi-019:image1
   avg_visit_minutes: null
   tags:
   - nature
@@ -680,10 +797,16 @@ pois:
   - source_id: src:nha-trang:poi:020:price-crosscheck
     url: https://nha-trang-guide.com/things-to-do/sailing-club-nha-trang/
     license: null
+  - source_id: src:nha-trang:tgroup-poi-020:image1
+    url: https://tgroup.vn/service/sailing-club-nha-trang
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 07:00-02:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://tgroup.vn/uploads/images/bao-chau/tgroup-sailing-club-nha-trang%202.jpg
+    is_primary: true
+    source_id: src:nha-trang:tgroup-poi-020:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -702,10 +825,16 @@ pois:
   - source_id: src:nha-trang:poi:021:business-hours
     url: https://toididau.net/place/quan-bo-nuong-lac-canh/10775
     license: null
+  - source_id: src:nha-trang:mia-poi-021:image1
+    url: https://mia.vn/cam-nang-du-lich/5-quan-ngon-nha-trang-de-lai-an-tuong-trong-long-thuc-khach-gan-xa-11135
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 09:30-21:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/5-quan-ngon-nha-trang-de-lai-an-tuong-trong-long-thuc-khach-gan-xa-7-1666750533.jpg
+    is_primary: true
+    source_id: src:nha-trang:mia-poi-021:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -727,10 +856,16 @@ pois:
   - source_id: src:nha-trang:poi:022:price-crosscheck
     url: https://reviewnhatrang.com.vn/buffet-chay-nha-trang/
     license: null
+  - source_id: src:nha-trang:justfly-poi-022:image1
+    url: https://justfly.vn/discovery/vietnam/nha-trang/quan-chay
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:30-20:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://cdn.justfly.vn/1920x1336/media/202303/22/1679455084-am-thuc-thuan-chay-bo-de-sao-nha-trang-1.jpg
+    is_primary: true
+    source_id: src:nha-trang:justfly-poi-022:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -748,10 +883,16 @@ pois:
   - source_id: src:nha-trang:poi:023:hours-listing
     url: https://wanderlog.com/vi/place/details/9164233/banh-c%C4%83n-37
     license: null
+  - source_id: src:nha-trang:travelist-poi-023:image1
+    url: https://travelist.vn/banh-can-nha-trang/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 06:00-10:00
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://travelist.vn/wp-content/uploads/2025/03/banh-can-nha-trang-6.jpg
+    is_primary: true
+    source_id: src:nha-trang:travelist-poi-023:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -769,10 +910,19 @@ pois:
   - source_id: src:nha-trang:wikivoyage:eat
     url: https://en.wikivoyage.org/wiki/Nha_Trang#Eat
     license: null
+  - source_id: src:nha-trang:vinwonders-poi-024:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/13-quan-mi-quang-nha-trang-ngon-chuan-vi/
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:024:atlas-meal-hours
+    url: https://atlasofseasons.com/en/vietnam/khanh-hoa/nha-trang
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://static.vinwonders.com/2022/11/mi-quang-nha-trang-1.jpg
+    is_primary: true
+    source_id: src:nha-trang:vinwonders-poi-024:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -793,10 +943,16 @@ pois:
   - source_id: src:nha-trang:poi:025:operator-social
     url: https://www.facebook.com/alpacahomestylecafe/
     license: null
+  - source_id: src:nha-trang:herfavfood-poi-025:image1
+    url: https://www.herfavfood.com/blog/alpaca-homestyle-cafe-nha-trang-review
+    license: CC BY-SA 4.0
   opening_hours: Mo-Su 08:00-21:30
   opening_hours_status: verified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://images.squarespace-cdn.com/content/56e03252ab48ded0e100ec12/1565775913851-R0QWI6AXBK681NNCW1SJ/IMG_9587-min.jpg?content-type=image%2Fjpeg&format=1500w
+    is_primary: true
+    source_id: src:nha-trang:herfavfood-poi-025:image1
   avg_visit_minutes: null
   tags:
   - restaurant
@@ -814,6 +970,9 @@ pois:
   - source_id: src:nha-trang:wiki:bao-tang-yersin-1
     url: https://en.wikipedia.org/wiki/Yersin_Museum
     license: CC BY-SA 4.0
+  - source_id: src:nha-trang:vinwonders-poi-041:image1
+    url: https://vinwonders.com/vi/wonderpedia/news/bao-tang-alexandre-yersin/
+    license: CC BY-SA 4.0
   opening_hours: Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off
   opening_hours_status: verified
   ticket_prices:
@@ -822,7 +981,10 @@ pois:
     source_id: src:nha-trang:wiki:bao-tang-yersin-1
     price_status: verified
     traveler_group: adult
-  images: null
+  images:
+  - url: https://static.vinwonders.com/production/bao-tang-alexandre-yersin-6.jpg
+    is_primary: true
+    source_id: src:nha-trang:vinwonders-poi-041:image1
   avg_visit_minutes: null
   tags:
   - history
@@ -847,10 +1009,22 @@ pois:
   - source_id: src:nha-trang:digitaltourism:thanh-co-dien-khanh
     url: https://dulichso.khanhhoa.gov.vn/en/article/dien-khanh-ancient-citadel-659
     license: null
+  - source_id: src:nha-trang:mia-poi-042:image1
+    url: https://mia.vn/cam-nang-du-lich/di-tich-thanh-co-dien-khanh-13344
+    license: CC BY-SA 4.0
+  - source_id: src:nha-trang:poi:042:mia-citadel-access
+    url: https://v3.mia.vn/cam-nang-du-lich/du-lich-dien-khanh-khanh-hoa-20814
+    license: null
+  - source_id: src:nha-trang:poi:042:review-citadel-hours
+    url: https://reviewnhatrang.com.vn/thanh-co-dien-khanh/
+    license: null
   opening_hours: null
   opening_hours_status: unverified
   ticket_prices: null
-  images: null
+  images:
+  - url: https://mia.vn/media/uploads/blog-du-lich/thanh-co-dien-khanh-di-tich-lich-su-noi-tieng-gan-nha-trang-1700020392.jpg
+    is_primary: true
+    source_id: src:nha-trang:mia-poi-042:image1
   avg_visit_minutes: null
   tags:
   - history

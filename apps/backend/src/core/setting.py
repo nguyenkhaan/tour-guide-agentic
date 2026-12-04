@@ -129,7 +129,7 @@ JWT_ALGORITHM: str = get_env_var("JWT_ALGORITHM", "HS256")
 # CORS
 CORS_ALLOWED_ORIGINS: tuple[str, ...] = get_csv_env(
     "CORS_ALLOWED_ORIGINS",
-    "http://localhost:8081,http://localhost:19006",
+    "http://localhost:8081,http://localhost:19006,http://localhost:5173,http://127.0.0.1:5173",
 )
 # Database
 DATABASE_URL: str | None = os.getenv("DATABASE_URL") or None
@@ -210,7 +210,8 @@ def get_settings() -> Settings:
         refresh_secret=os.getenv("REFRESH_SECRET") or None,
         jwt_algorithm=get_env_var("JWT_ALGORITHM", "HS256"),
         cors_allowed_origins=get_csv_env(
-            "CORS_ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:19006"
+            "CORS_ALLOWED_ORIGINS",
+            "http://localhost:8081,http://localhost:19006,http://localhost:5173,http://127.0.0.1:5173",
         ),
         database_url=os.getenv("DATABASE_URL") or None,
         test_database_url=os.getenv("TEST_DATABASE_URL") or None,

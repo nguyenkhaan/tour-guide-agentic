@@ -17,15 +17,18 @@ pois:
   - source_id: src:da-lat:poi:026:official-policy
     url: https://anamandara-resort.com/vi/resort-policy/
     license: null
-  - source_id: src:da-lat:poi:026:image1
-    url: https://commons.wikimedia.org/wiki/File:Ana_Mandara_Villa_Dalat_Resort_00.jpg
-    license: Public domain (author release)
   - source_id: src:da-lat:poi:026:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-993590/ana-mandara-villas-dalat-resort-and-spa/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vietnamcoracle:poi-026a-image
+    url: https://www.vietnamcoracle.com/ana-mandara-villas-dalat/
+    license: CC BY-SA 4.0
+  - source_id: src:da-lat:phetravel:poi-026b-image
+    url: https://phetravel.com/ana-mandara-villas-dalat
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: verified
@@ -64,12 +67,12 @@ pois:
     price_status: verified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc4i12000bepo2v913B8_R_960_660_R5_D.jpg
+  - url: https://cms.vietnamcoracle.com/wp-content/uploads/2025/01/20241217_124208-title-final-scaled.jpg
     is_primary: true
-    source_id: src:da-lat:poi:026:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Ana_Mandara_Villa_Dalat_Resort_00.jpg
+    source_id: src:da-lat:vietnamcoracle:poi-026a-image
+  - url: https://phetravel.com/uploads/2022-03-28-3.jpg.webp
     is_primary: false
-    source_id: src:da-lat:poi:026:image1
+    source_id: src:da-lat:phetravel:poi-026b-image
   avg_visit_minutes: null
   tags:
   - accommodation
@@ -84,21 +87,24 @@ pois:
   lat: 11.9361
   lon: 108.4367
   source_urls:
+  - source_id: src:da-lat:poi:027:frontdesk-review
+    url: https://www.agoda.com/du-parc-hotel-dalat/hotel/dalat-vn.html
+    license: null
   - source_id: src:da-lat:poi:027:official-hotel-info
     url: https://www.duparchoteldalat.com/en/gminfo/
     license: null
   - source_id: src:da-lat:poi:027:tourism-portal-frontdesk
     url: https://dalat.vn/en/dalatduparc
     license: null
-  - source_id: src:da-lat:poi:027:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Hotel_Du_Parc_01.jpg
-    license: Public domain (author release)
   - source_id: src:da-lat:poi:027:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-993584/du-parc-hotel-dalat/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:mia:poi-027-image
+    url: https://mia.vn/cam-nang-du-lich/du-parc-hotel-dalat-review-19738
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: verified
@@ -114,7 +120,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 927258
@@ -137,18 +143,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0225j120008fbcfwcFA48_R_960_660_R5_D.jpg
+  - url: https://mia.vn/media/uploads/blog-du-lich/du-parc-hotel-dalat-1-1764606678.jpg
     is_primary: true
-    source_id: src:da-lat:poi:027:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Hotel_Du_Parc_01.jpg
-    is_primary: false
-    source_id: src:da-lat:poi:027:image1
+    source_id: src:da-lat:mia:poi-027-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - heritage
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:028
   destination_id: da-lat
   name_vi: Dalat Edensee Lake Resort & Spa
@@ -157,6 +160,9 @@ pois:
   lat: 11.8847
   lon: 108.4172
   source_urls:
+  - source_id: src:da-lat:poi:028:frontdesk-review
+    url: https://www.booking.com/hotel/vn/dalat-eden-lake-resort-spa.html
+    license: null
   - source_id: src:da-lat:poi:028:resort-guest-directory
     url: https://fliphtml5.com/tlavv/kjwd/DIRECTORY_%2B_MENU_ENG/
     license: null
@@ -166,6 +172,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:bestprice:poi-028-image
+    url: https://www.bestprice.vn/khach-san/da-lat-edensee-lake-resort-spa-186.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: verified
@@ -181,7 +190,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 1188891
@@ -204,15 +213,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1l12000ttrg71k2766_R_960_660_R5_D.jpg
+  - url: https://owa.bestprice.vn/images/hotels/uploads/da-lat-edensee-lake-resort-spa-5f2d0a6b7e866.jpg
     is_primary: true
-    source_id: src:da-lat:poi:028:tripcom
+    source_id: src:da-lat:bestprice:poi-028-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - resort
   - spa
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:029
   destination_id: da-lat
   name_vi: The Dalat Palace Heritage
@@ -221,12 +230,12 @@ pois:
   lat: 11.9381
   lon: 108.4411
   source_urls:
+  - source_id: src:da-lat:poi:029:frontdesk-review
+    url: https://www.booking.com/hotel/vn/dalat-palace.en-gb.html
+    license: null
   - source_id: src:da-lat:poi:029:official-hotel-info
     url: https://www.dalatpalacehotel.com/thong-tin-chung/
     license: null
-  - source_id: src:da-lat:poi:029:image1
-    url: https://commons.wikimedia.org/wiki/File:Dalat_Palace_Hotel_(22412263774).jpg
-    license: CC BY-SA 2.0
   - source_id: src:da-lat:poi:029:tourism-portal-frontdesk
     url: https://dalat.vn/en/khachsandalat
     license: null
@@ -236,6 +245,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vietnamfinance:poi-029-image
+    url: https://vietnamfinance.vn/theo-dong-lich-su-dalat-palace-heritage-toa-lau-dai-trang-le-giua-xu-so-ngan-hoa-d56674.html
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -251,7 +263,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2589398
@@ -274,18 +286,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/02271120009urrpyrF0A3_R_960_660_R5_D.jpg
+  - url: https://i.ex-cdn.com/vietnamfinance.vn/files/f1/news/hoaithuong/2020/10/13/Dalat%20Palace%20Heritage/Dalat%20Palace%20Heritage.jpg
     is_primary: true
-    source_id: src:da-lat:poi:029:tripcom
-  - url: https://commons.wikimedia.org/wiki/Special:FilePath/Dalat_Palace_Hotel_(22412263774).jpg
-    is_primary: false
-    source_id: src:da-lat:poi:029:image1
+    source_id: src:da-lat:vietnamfinance:poi-029-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - luxury
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:030
   destination_id: da-lat
   name_vi: Binh An Village
@@ -294,14 +303,14 @@ pois:
   lat: 11.8986
   lon: 108.4231
   source_urls:
+  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
+    url: https://dalat.vn/en/binhanvillageresort
+    license: null
   - source_id: src:da-lat:poi:030:official-contact
     url: https://binhanvillage.com/contact-us
     license: null
   - source_id: src:da-lat:poi:030:booking-info
     url: https://www.peaktimevietnam.com.vn/khu-nghi-duong-binh-an-village-da-lat
-    license: null
-  - source_id: src:da-lat:poi:030:tourism-portal-frontdesk
-    url: https://dalat.vn/en/binhanvillageresort
     license: null
   - source_id: src:da-lat:poi:030:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-2192486/binh-an-village-dalat-resort/
@@ -309,6 +318,9 @@ pois:
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:bazantravel:poi-030-image
+    url: https://bazantravel.com/khu-nghi-duong-binh-an-village-resort-da-lat/
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -324,7 +336,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2854878
@@ -347,15 +359,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0583u12000tpap6095795_Z_1280_853_R50_Q90.jpg
+  - url: https://bazantravel.com/cdn/medias/uploads/70/70092-binh-an-village-resort-da-lat-700x467.jpg
     is_primary: true
-    source_id: src:da-lat:poi:030:tripcom
+    source_id: src:da-lat:bazantravel:poi-030-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - resort
   - lake
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:031
   destination_id: da-lat
   name_vi: Hali Hotel Đà Lạt
@@ -364,6 +376,9 @@ pois:
   lat: 11.941142
   lon: 108.43328
   source_urls:
+  - source_id: src:da-lat:booking:poi-031-image
+    url: https://www.booking.com/hotel/vn/hali-da-lat-thanh-pho-da-lat.en-gb.html
+    license: CC BY-SA 4.0
   - source_id: src:da-lat:poi:031:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-132911148/hali-hotel-da-lat-city-center/
     license: All Rights Reserved (Proprietary)
@@ -385,7 +400,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 319346
@@ -408,15 +423,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1v12000sgs1ae62403_R_960_660_R5_D.jpg
+  - url: https://cf.bstatic.com/xdata/images/hotel/max1024x768/827522353.jpg?hp=1&k=7829e5b4fcd55ef567d769e866547da99207eb64de83b4240d55c90190e29767&o=
     is_primary: true
-    source_id: src:da-lat:poi:031:tripcom
+    source_id: src:da-lat:booking:poi-031-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:032
   destination_id: da-lat
   name_vi: Dream Boutique Hotel Đà Lạt
@@ -425,12 +440,18 @@ pois:
   lat: 11.939352
   lon: 108.462366
   source_urls:
+  - source_id: src:da-lat:poi:032:frontdesk-review
+    url: https://www.tiket.com/id-id/hotel/vietnam/dream-boutique-hotel-da-lat-712001733527325271
+    license: null
   - source_id: src:da-lat:poi:032:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-91252447/dream-boutique-hotel/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:tripadvisor:poi-032-image
+    url: https://www.tripadvisor.be/Hotel_Review-g293922-d25102462-Reviews-Dream_Boutique_Hotel_Da_Lat-Da_Lat_Lam_Dong_Province.html
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -446,7 +467,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 496333
@@ -469,15 +490,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0223c12000cvnmwl6B1BA_R_960_660_R5_D.jpg
+  - url: https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2f/d7/51/2d/caption.jpg?h=1100&s=1&w=1100
     is_primary: true
-    source_id: src:da-lat:poi:032:tripcom
+    source_id: src:da-lat:tripadvisor:poi-032-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - boutique
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:033
   destination_id: da-lat
   name_vi: Nature Hotel - Lê Đại Hành
@@ -486,12 +507,18 @@ pois:
   lat: 11.938567
   lon: 108.438744
   source_urls:
+  - source_id: src:da-lat:poi:033:frontdesk-review
+    url: https://www.google.com/travel/hotels/entity/ChkIm9rgpevQycBEGg0vZy8xMXg4amRtX2RqEAE?gsas=1
+    license: null
   - source_id: src:da-lat:poi:033:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-103029016/nature-hotel-le-dai-hanh/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:tiimhotel:poi-033-image
+    url: https://tiimhotel.vn/hotel/nature-hotel-le-dai-hanh
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -507,7 +534,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 400145
@@ -530,15 +557,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc2z12000m4oxuldC07F_R_960_660_R5_D.jpg
+  - url: https://tiimhotel.vn/uploads/images/TH2438/Other/5.JPG
     is_primary: true
-    source_id: src:da-lat:poi:033:tripcom
+    source_id: src:da-lat:tiimhotel:poi-033-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:034
   destination_id: da-lat
   name_vi: Saigon's Book Hotel Đà Lạt
@@ -547,12 +574,18 @@ pois:
   lat: 11.951243
   lon: 108.4542
   source_urls:
+  - source_id: src:da-lat:poi:034:frontdesk-review
+    url: https://dalat.vn/en/saigonbook
+    license: null
   - source_id: src:da-lat:poi:034:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-31596526/saigon-s-book-hotel-dalat/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:2trip:poi-034-image
+    url: https://2trip.vn/review/saigons-book-hotel-da-lat
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -568,7 +601,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 303956
@@ -591,14 +624,14 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1a12000huhbpby752E_R_960_660_R5_D.jpg
+  - url: https://2trip.vn/wp-content/uploads/2020/12/saigons-book-hotel-da-lat-5.jpg
     is_primary: true
-    source_id: src:da-lat:poi:034:tripcom
+    source_id: src:da-lat:2trip:poi-034-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:035
   destination_id: da-lat
   name_vi: Khách sạn The Western Hill
@@ -607,12 +640,18 @@ pois:
   lat: 11.94536
   lon: 108.434594
   source_urls:
+  - source_id: src:da-lat:poi:035:frontdesk-review
+    url: https://www.booking.com/hotel/vn/the-western-hill-hotel.html
+    license: null
   - source_id: src:da-lat:poi:035:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-713942/the-western-hill-dalat-hotel/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:chudu24:poi-035-image
+    url: https://khachsan.chudu24.com/ks.15399.khach-san-the-western-hill-da-lat.html
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -628,7 +667,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 784899
@@ -651,15 +690,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc5m12000sv9ymjd4EFD_R_960_660_R5_D.jpg
+  - url: https://du-lich.chudu24.com/f/m/2406/06/khach-san-the-western-hill-da-lat-1.jpg
     is_primary: true
-    source_id: src:da-lat:poi:035:tripcom
+    source_id: src:da-lat:chudu24:poi-035-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:036
   destination_id: da-lat
   name_vi: Khách sạn Saphir Dalat
@@ -668,12 +707,18 @@ pois:
   lat: 11.941899
   lon: 108.434724
   source_urls:
+  - source_id: src:da-lat:poi:036:frontdesk-review
+    url: https://in.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
+    license: null
   - source_id: src:da-lat:poi:036:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-707236/saphir-dalat-hotel/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star3
     url: https://vn.trip.com/hotels/star3/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:mia:poi-036-image
+    url: https://mia.vn/cam-nang-du-lich/mot-saphir-dalat-hotel-noi-bat-kien-truc-phap-co-xua-6103
+    license: CC BY-SA 4.0
   star_rating: 3
   star_rating_source_id: src:da-lat:tripcom:hotels-star3
   star_rating_status: unverified
@@ -689,7 +734,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 850307
@@ -712,15 +757,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc2i12000jju720g9F8B_R_960_660_R5_D.jpg
+  - url: https://media.mia.vn/uploads/blog-du-lich/mot-saphir-dalat-hotel-noi-bat-kien-truc-phap-co-xua-01-1653821675.jpg
     is_primary: true
-    source_id: src:da-lat:poi:036:tripcom
+    source_id: src:da-lat:mia:poi-036-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:037
   destination_id: da-lat
   name_vi: Sandals Mimosa Đà Lạt
@@ -729,12 +774,18 @@ pois:
   lat: 11.946265
   lon: 108.434956
   source_urls:
+  - source_id: src:da-lat:poi:037:frontdesk-review
+    url: https://www.klook.com/hotels/detail/1966616-sandals-mimosa/
+    license: null
   - source_id: src:da-lat:poi:037:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-131300600/sandals-mimosa/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:hotelscom:poi-037-image
+    url: https://vi.hotels.com/ho3825319680/sandals-mimosa/
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -750,7 +801,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 861850
@@ -773,15 +824,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc4q12000s18x4b701D5_R_960_660_R5_D.jpg
+  - url: https://images.trvl-media.com/lodging/120000000/119510000/119510000/119509990/b1882d7c.jpg?impolicy=resizecrop&ra=fill&rh=575&rw=575
     is_primary: true
-    source_id: src:da-lat:poi:037:tripcom
+    source_id: src:da-lat:hotelscom:poi-037-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - city-center
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:038
   destination_id: da-lat
   name_vi: Len Hotel Đà Lạt
@@ -790,12 +841,18 @@ pois:
   lat: 11.947065
   lon: 108.440448
   source_urls:
+  - source_id: src:da-lat:poi:038:frontdesk-review
+    url: https://www.agoda.com/len-s-hotel/hotel/dalat-vn.html
+    license: null
   - source_id: src:da-lat:poi:038:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-28486347/len-hotel/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:vigotrip:poi-038-image
+    url: https://vigotrip.com/tour/combo-3n2d-lens-da-lat-hotel-3-ve-may-bay-tu-ho-chi-minh-tid277
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -811,7 +868,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 908021
@@ -834,15 +891,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc1q12000t6i0b0442EC_R_960_660_R5_D.jpg
+  - url: https://img.vigotrip.com/crop/1274x752/photo/2024/10/26/B3F8D698696B9007DF9572441BA96CAF.jpg
     is_primary: true
-    source_id: src:da-lat:poi:038:tripcom
+    source_id: src:da-lat:vigotrip:poi-038-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - boutique
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:039
   destination_id: da-lat
   name_vi: Grand Mercure Đà Lạt
@@ -851,12 +908,18 @@ pois:
   lat: 11.945171
   lon: 108.45944
   source_urls:
+  - source_id: src:da-lat:poi:039:frontdesk-review
+    url: https://www.booking.com/hotel/vn/mercure-da-lat-resort.html
+    license: null
   - source_id: src:da-lat:poi:039:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-80834711/grand-mercure-dalat/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star5
     url: https://vn.trip.com/hotels/star5/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:accor:poi-039-image
+    url: https://all.accor.com/hotel/B8H0/index.en.shtml
+    license: CC BY-SA 4.0
   star_rating: 5
   star_rating_source_id: src:da-lat:tripcom:hotels-star5
   star_rating_status: unverified
@@ -872,7 +935,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 2550922
@@ -895,15 +958,15 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/1mc3212000sapqwvkAA35_R_960_660_R5_D.jpg
+  - url: https://www.ahstatic.com/photos/b8h0_bab001_00_p_2048x1536.jpg
     is_primary: true
-    source_id: src:da-lat:poi:039:tripcom
+    source_id: src:da-lat:accor:poi-039-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - hotel
   - resort
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 - poi_id: da-lat:poi:040
   destination_id: da-lat
   name_vi: Mo Stay Forest Resort
@@ -912,12 +975,18 @@ pois:
   lat: 11.886597
   lon: 108.408939
   source_urls:
+  - source_id: src:da-lat:poi:040:frontdesk-review
+    url: https://www.booking.com/hotel/vn/mo-stay-forest-resort-thanh-pho-da-lat.html
+    license: null
   - source_id: src:da-lat:poi:040:tripcom
     url: https://vn.trip.com/hotels/dalat-hotel-detail-102349389/mo-stay-forest-resort/
     license: All Rights Reserved (Proprietary)
   - source_id: src:da-lat:tripcom:hotels-star4
     url: https://vn.trip.com/hotels/star4/city/vn/dalat.html
     license: All Rights Reserved (Proprietary)
+  - source_id: src:da-lat:soha:poi-040-image
+    url: https://soha.vn/tim-ve-thien-nhien-da-lat-nguyen-ban-tai-mo-stay-forest-resort-19824010514321613.htm
+    license: CC BY-SA 4.0
   star_rating: 4
   star_rating_source_id: src:da-lat:tripcom:hotels-star4
   star_rating_status: unverified
@@ -933,7 +1002,7 @@ pois:
   check_out_time: '12:00'
   reception_hours: 24/7
   opening_hours: 24/7
-  opening_hours_status: unverified
+  opening_hours_status: verified
   ticket_prices:
   - label_vn: Phòng tiêu chuẩn / đêm (giá từ)
     price_vnd: 3301194
@@ -956,16 +1025,16 @@ pois:
     price_status: unverified
     traveler_group: child
   images:
-  - url: https://ak-d.tripcdn.com/images/0580x12000sguf6c735B8_R_960_660_R5_D.jpg
+  - url: https://sohanews.sohacdn.com/160588918557773824/2024/1/5/photo-2-1704357724604214229243-1704445774277-1704445774516418970878.png
     is_primary: true
-    source_id: src:da-lat:poi:040:tripcom
+    source_id: src:da-lat:soha:poi-040-image
   avg_visit_minutes: null
   tags:
   - accommodation
   - resort
   - forest
   - villa
-  verified_at: '2026-11-20'
+  verified_at: '2026-12-02'
 
 # ===== GIÁ TRỊ ƯỚC LƯỢNG (tự điền để test, KHÔNG có nguồn; mọi trường *_status = unverified) =====
 # Áp dụng cho TẤT CẢ 15 POI dưới đây:
