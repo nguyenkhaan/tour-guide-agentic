@@ -328,6 +328,12 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                 PlanChatInput(plan_index=1, preferred_poi_ids=[LAKE]),
                 [LAKE],
             ),
+            (
+                "Bỏ hết các điểm ưu tiên ở kế hoạch số 1.",
+                [PALACE, CAFE],
+                PlanChatInput(plan_index=1, preferred_poi_ids=[]),
+                [],
+            ),
         ):
             with self.subTest(question=question, baseline=baseline):
                 previous = PlanChatExtraction(
