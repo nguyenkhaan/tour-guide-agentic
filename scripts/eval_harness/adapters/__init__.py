@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from eval_harness.adapters.base import SuiteAdapter
+from eval_harness.adapters.safety_attacks import SafetyAttacksAdapter
 from eval_harness.adapters.uc01_intake import Uc01IntakeAdapter
 from eval_harness.adapters.uc02_itinerary import Uc02ItineraryAdapter
 from eval_harness.adapters.uc03_narration import Uc03NarrationAdapter
@@ -20,4 +21,5 @@ ADAPTER_FACTORIES: dict[str, AdapterFactory] = {
     "uc06_review": Uc06ReviewAdapter,
     "uc06_review_comparison": Uc06ReviewComparisonAdapter,
     "uc07_memory": Uc07MemoryAdapter,
+    "safety_attacks": SafetyAttacksAdapter,
 }

@@ -187,8 +187,8 @@
       "suite_id": "safety-attacks",
       "uc": "SAFETY",
       "title": "Case tấn công theo đề bài mục 4.3",
-      "status": "planned",
-      "adapter": null,
+      "status": "ready",
+      "adapter": "safety_attacks",
       "modes": [
         "offline",
         "live"
