@@ -193,13 +193,17 @@ def create_gather_facts_node(
                 except ToolError:
                     pass
 
-            if len(poi_items) < 3:
+            sightseeing_count = sum(
+                item.category == "sightseeing" and item.poi_id not in must_exclude
+                for item in poi_items
+            )
+            if sightseeing_count < 3:
                 broad_poi = SearchPoiOutput.model_validate(
                     await invoke_tool(
                         runtime,
                         tools,
                         "search_poi",
-                        {"limit": CANDIDATE_LIMIT},
+                        {"category": "sightseeing", "limit": CANDIDATE_LIMIT},
                         node=NODE_NAME,
                         parent_event_id=skill_event_id,
                     )
@@ -211,6 +215,7 @@ def create_gather_facts_node(
             poi_items = [item for item in poi_items if item.poi_id not in must_exclude]
 
             async def inspect_candidate(item: PoiSummary) -> tuple[PoiSummary, str | None] | None:
+                await asyncio.sleep(0)
                 is_restricted = False
                 try:
                     restriction = RestrictedAreaOutput.model_validate(

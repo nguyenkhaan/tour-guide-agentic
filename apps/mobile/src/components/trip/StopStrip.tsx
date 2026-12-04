@@ -5,6 +5,7 @@ import { MonoLabel } from "../MonoLabel";
 import { styles } from "./StopStrip.styles";
 
 type Slot = NonNullable<TripResponse["itinerary"]>["days"][number]["slots"][number];
+export type StopPreview = { slot_id: string; poi_name?: string | null; completed?: boolean };
 
 const LODGING_ROLES = new Set(["lodging_checkin", "lodging_luggage_dropoff", "lodging_departure", "lodging_return", "lodging_checkout"]);
 
@@ -29,23 +30,29 @@ export function stopCode(name: string | null | undefined): string {
 }
 
 /** Stop strip (`dải điểm dừng`): up to four stops, filled dots for completed or the next stop. */
-export function StopStrip({ trip, max = 4 }: { trip: Pick<TripResponse, "itinerary" | "completed_slot_ids">; max?: number }) {
-  const stops = tripStops(trip).slice(0, max);
+export function StopStrip({ trip, previewStops, max = 4 }: {
+  trip?: Pick<TripResponse, "itinerary" | "completed_slot_ids">;
+  previewStops?: ReadonlyArray<StopPreview>;
+  max?: number;
+}) {
+  const completed = new Set(trip?.completed_slot_ids ?? []);
+  const stops = trip
+    ? tripStops(trip).slice(0, max).map((slot) => ({ ...slot, completed: completed.has(slot.slot_id) }))
+    : (previewStops ?? []).slice(0, max);
   if (!stops.length) return null;
-  const completed = new Set(trip.completed_slot_ids ?? []);
-  const anyCompleted = stops.some((slot) => completed.has(slot.slot_id));
+  const anyCompleted = stops.some((slot) => slot.completed);
   return (
     <View accessibilityLabel={`Điểm dừng: ${stops.map((slot) => slot.poi_name ?? "chưa có tên").join(", ")}`} style={styles.row}>
       {stops.map((slot, index) => {
         const last = index === stops.length - 1;
-        const filled = anyCompleted ? completed.has(slot.slot_id) : index === 0;
+        const filled = anyCompleted ? slot.completed : index === 0;
         return (
-          <View key={slot.slot_id} style={[styles.stop, last && styles.last]}>
+          <View key={slot.slot_id} style={[styles.stop, last ? styles.last : styles.stopGrow]}>
             <View style={styles.line}>
               <View style={[styles.dot, filled && styles.dotOn]} />
               {last ? null : <View style={styles.dash} />}
             </View>
-            <MonoLabel style={styles.code}>{stopCode(slot.poi_name)}</MonoLabel>
+            <MonoLabel numberOfLines={1} style={styles.code}>{stopCode(slot.poi_name)}</MonoLabel>
           </View>
         );
       })}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BookOpen, Inbox, MessageSquare, Plus, Sparkles } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { CommonActions } from "@react-navigation/native";
 
 import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type { AgentSession } from "../../../api/client/tourGuideApi";
@@ -86,6 +87,17 @@ export function AgentSessionsScreen({ navigation }: Props) {
     };
   }, [load, navigation]);
 
+  const openChat = (params: NonNullable<RootStackParamList["NarrationChat"]>, fresh = false) => {
+    const tabs = navigation.getParent?.();
+    const state = tabs?.getState();
+    if (tabs && state?.routeNames.includes("SessionsTab") && state.routes[state.index]?.name !== "SessionsTab") {
+      tabs.dispatch(CommonActions.navigate({ name: "SessionsTab", params: { screen: "NarrationChat", params, initial: false } }));
+      return;
+    }
+    if (fresh) navigation.push("NarrationChat", params);
+    else navigation.navigate("NarrationChat", params);
+  };
+
   const openSession = (session: AgentSession) => {
     if (session.kind === "trip_companion" && session.status === "archived") {
       // The companion screen always shows the trip's active conversation.
@@ -100,10 +112,10 @@ export function AgentSessionsScreen({ navigation }: Props) {
       navigation.navigate("TripAssistant", { tripId: session.trip_id, destinationId: session.destination_id, agentSessionId: session.agent_session_id });
       return;
     }
-    navigation.navigate("NarrationChat", { agentSessionId: session.agent_session_id, title: session.title ?? "Hỏi đáp địa điểm", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
+    openChat({ chatIntent: session.trip_id ? "knowledge" : "auto", agentSessionId: session.agent_session_id, title: session.title ?? "Trợ lý du lịch", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
   };
 
-  const create = () => navigation.push("NarrationChat", {});
+  const create = () => openChat({ chatIntent: "auto" }, true);
 
   const setStatus = async (session: AgentSession, status: Filter) => {
     setActionError(null);

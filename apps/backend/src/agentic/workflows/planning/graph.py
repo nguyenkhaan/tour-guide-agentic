@@ -267,13 +267,11 @@ def build_planner_agent(
     graph.add_node(
         "draft_itinerary", traced("draft_itinerary", create_draft_itinerary_node(runtime))
     )
-    graph.add_node(
-        "enrich_slots",
-        traced("enrich_slots", create_enrich_slots_node(runtime, tools, destinations)),
-    )
+    enrich_slots = create_enrich_slots_node(runtime, tools, destinations)
+    graph.add_node("enrich_slots", traced("enrich_slots", enrich_slots))
     graph.add_node(
         "validate_draft",
-        traced("validate_draft", create_validate_draft_node(destinations, runtime)),
+        traced("validate_draft", create_validate_draft_node(destinations, runtime, enrich_slots)),
     )
     graph.add_edge(START, "load_skill")
     graph.add_edge("load_skill", "gather_facts")

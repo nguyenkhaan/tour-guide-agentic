@@ -89,6 +89,19 @@ class NarrationHttpBoundaryTests(unittest.IsolatedAsyncioTestCase):
             {"narration_retrieve", "narration_generate", "narration_check"},
         )
 
+    async def test_auto_and_knowledge_place_questions_preserve_verified_citations(self):
+        for intent in ("auto", "knowledge"):
+            with self.subTest(intent=intent):
+                _, job = await self.run_case(intent=intent)
+                answer = job["result"]
+                self.assertEqual(answer["status"], "completed")
+                self.assertTrue(answer["citations"])
+                self.assertTrue(
+                    all(item["source_type"] == "knowledge" for item in answer["citations"])
+                )
+                self.assertIsNone(answer.get("plan_proposal"))
+                self.assertFalse(answer.get("created_plans"))
+
     async def test_faults_and_foreign_evidence_never_publish_unverified_answer(self):
         for case, expected in (
             ("qdrant_timeout", "provider_unavailable"),

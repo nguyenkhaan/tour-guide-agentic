@@ -1,5 +1,6 @@
 import json
 import unittest
+from collections import deque
 from contextlib import asynccontextmanager
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -25,6 +26,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
+from src.agentic.workflows.plan_chat.contract import PlanChatDecision
 from src.app import app
 from src.db import get_db
 from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
@@ -69,13 +71,21 @@ def draft_fixture(*chunk_ids: str) -> NarrationDraft:
 
 class FakeModel:
     def __init__(self, responses):
-        self.responses = iter(responses)
+        self.responses = deque(responses)
         self.calls = []
+        self.classifier_error: Exception | None = None
 
     def structured(self, schema):
         async def invoke(messages):
             self.calls.append((schema, json.loads(messages[1].content)))
-            value = next(self.responses)
+            if schema is PlanChatDecision and self.classifier_error is not None:
+                raise self.classifier_error
+            value = (
+                PlanChatDecision(intent="knowledge")
+                if schema is PlanChatDecision
+                and (not self.responses or not isinstance(self.responses[0], PlanChatDecision))
+                else self.responses.popleft()
+            )
             if isinstance(value, Exception):
                 raise value
             raw = AIMessage(

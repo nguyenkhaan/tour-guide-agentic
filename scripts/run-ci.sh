@@ -38,6 +38,7 @@ uv run --locked python -m unittest tests.test_review_fact_guards
 uv run --locked python -m unittest tests.test_memory_dtos
 uv run --locked python -m unittest tests.test_memory_api
 uv run --locked python -m unittest tests.test_memory_proposals
+uv run --locked python -m unittest tests.test_chat_plan_llm_first tests.test_chat_plan_creation tests.test_chat_plan_approval_guard tests.test_chat_plan_dates_150 tests.test_chat_plan_localization_155 tests.test_chat_plan_review_outcome_151 tests.test_chat_plan_routing_152 tests.test_chat_plan_boundaries.ChatPlanTimingTests
 uv run --locked python -m unittest tests.test_planner_memory_context
 uv run --locked python -m unittest tests.test_memory_trip_only
 uv run --locked python -m unittest tests.test_memory_tools
@@ -52,6 +53,7 @@ uv run --locked python -m unittest tests.test_operational_scripts tests.test_pla
 if [ "$RUN_INTEGRATION" = true ]; then
     echo "-> Backend Database Integration Tests..."
     uv run --locked python -m scripts.run_required_tests discover -s tests/integration -t . -p "test_*.py" -v
+    uv run --locked python -m unittest tests.test_chat_plan_boundaries.ChatPlanPartialFailureTests -v
 fi
 
 echo "=== [3/3] Kiểm tra Mobile ==="

@@ -306,7 +306,9 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_private_memory_only_turn_saves_placeholder_without_invoking_rag(self):
         body = self.body.model_copy(update={"question": "Tôi mắc vảy nến"})
-        session = SimpleNamespace(agent_session_id=body.agent_session_id)
+        session = SimpleNamespace(
+            agent_session_id=body.agent_session_id, updated_at=datetime.now(UTC)
+        )
         with (
             patch.object(self.service, "_session", new=AsyncMock(return_value=session)),
             patch("src.modules.narration.narration_service.create_agent_runtime") as runtime,

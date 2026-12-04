@@ -22,6 +22,7 @@ class PlanningState(TypedDict):
     trip_id: UUID
     round: int
     feedback: list[str]
+    enrichment_feedback: NotRequired[list[str]]
     facts_reused: NotRequired[bool]
     skill_version: NotRequired[str]
     skill_event_id: NotRequired[UUID]

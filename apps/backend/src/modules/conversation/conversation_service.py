@@ -9,12 +9,14 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select
+from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import and_, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.workflows.plan_chat.contract import PLAN_APPROVAL_INTERRUPTED, ChatPlanState
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -45,8 +47,15 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
     prepare_memory_input,
 )
+from src.modules.narration.narration_dto import (
+    PlanBoardCardDTO,
+    PlanProposalDTO,
+    plan_board_preview,
+)
 from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import ItineraryDTO
 from src.shared.trip_profile_dto import get_enabled_destination_ids
+from src.shared.trip_state_dto import TripState
 
 _REDACTED = "[REDACTED]"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
@@ -650,11 +659,90 @@ class ConversationService:
             if has_more and page_rows
             else None
         )
+        messages = [self._to_message_response(row) for row in page_rows]
+        await self._hydrate_created_plans(messages, subject)
         return MessagePageResponse(
-            items=[self._to_message_response(row) for row in page_rows],
+            items=messages,
             next_cursor=next_cursor,
             has_more=has_more,
         )
+
+    async def _hydrate_created_plans(self, messages: list[MessageResponse], subject: str) -> None:
+        keys = {
+            (card.trip_id, card.destination_id)
+            for message in messages
+            for card in message.created_plans
+        }
+        if not keys:
+            return
+        rows = await self.db.scalars(
+            select(TripStateModel).where(
+                TripStateModel.user_id == subject,
+                TripStateModel.deleted_at.is_(None),
+                tuple_(TripStateModel.trip_id, TripStateModel.destination_id).in_(keys),
+            )
+        )
+        trips = {(row.trip_id, row.destination_id): row for row in rows}
+        for index, message in enumerate(messages):
+            if not message.created_plans:
+                continue
+            cards = []
+            for card in message.created_plans:
+                trip = trips.get((card.trip_id, card.destination_id))
+                if trip is None:
+                    cards.append(
+                        card.model_copy(
+                            update={
+                                "is_deleted": True,
+                                "title": None,
+                                "budget_total_vnd": None,
+                                "start_date": None,
+                                "end_date": None,
+                                **plan_board_preview(None),
+                            }
+                        )
+                    )
+                    continue
+                try:
+                    state = TripState.model_validate(trip.state_json)
+                except ValidationError:
+                    state = TripState()
+                itinerary = None
+                if state.itinerary is not None:
+                    try:
+                        itinerary = ItineraryDTO.model_validate(
+                            state.itinerary.get("itinerary", state.itinerary)
+                        )
+                    except ValidationError:
+                        pass
+                cards.append(
+                    PlanBoardCardDTO.model_validate(
+                        {
+                            **card.model_dump(),
+                            "title": trip.title,
+                            "status": trip.status,
+                            "requested_destination": trip.requested_destination,
+                            "start_date": trip.start_date,
+                            "end_date": trip.end_date,
+                            "created_at": trip.created_at,
+                            "is_deleted": False,
+                            "budget_total_vnd": state.profile.budget_vnd.total
+                            if state.profile
+                            else None,
+                            "itinerary_confirmation": state.itinerary_confirmation,
+                            **plan_board_preview(itinerary, state.completed_slot_ids),
+                        }
+                    )
+                )
+            messages[index] = message.model_copy(
+                update={
+                    "created_plans": tuple(cards),
+                    "metadata_json": {
+                        **message.metadata_json,
+                        "created_plans": [card.model_dump(mode="json") for card in cards],
+                    },
+                }
+            )
 
     async def _get_owned_session(
         self, agent_session_id: UUID, subject: str, *, kind: str | None = None
@@ -759,13 +847,38 @@ class ConversationService:
     @staticmethod
     def _to_message_response(row: MessageModel) -> MessageResponse:
         role: MessageRole = row.role  # type: ignore[assignment]
+        metadata = dict(row.metadata_json or {})
+        metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
+        raw_state = metadata.pop("plan_chat_state", None)
+        raw_cards = metadata.pop("created_plans", ())
+        raw_proposal = metadata.pop("plan_proposal", None)
+        proposal = None
+        cards: tuple[PlanBoardCardDTO, ...] = ()
+        if role == "assistant":
+            try:
+                cards = TypeAdapter(tuple[PlanBoardCardDTO, ...]).validate_python(raw_cards)
+            except ValidationError:
+                pass
+            try:
+                if raw_proposal is not None:
+                    proposal = PlanProposalDTO.model_validate(raw_proposal)
+                    if proposal.status == "awaiting_approval" and raw_state is not None:
+                        state = ChatPlanState.model_validate(raw_state)
+                        if state.expires_at <= datetime.now(UTC):
+                            proposal = proposal.model_copy(update={"status": "expired"})
+            except ValidationError:
+                proposal = None
+        if proposal:
+            metadata["plan_proposal"] = proposal.model_dump(mode="json")
         return MessageResponse(
             message_id=row.message_id,
             agent_session_id=row.agent_session_id,
             role=role,
             content=row.content,
             citations_json=list(row.citations_json or []),
-            metadata_json=dict(row.metadata_json or {}),
+            metadata_json=metadata,
+            plan_proposal=proposal,
+            created_plans=cards,
             run_id=row.run_id,
             created_at=row.created_at,
         )

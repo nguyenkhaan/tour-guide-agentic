@@ -247,7 +247,7 @@ def create_enrich_slots_node(
             destination_id=profile.destination_id or "",
             days=tuple(days),
         )
-        return {"itinerary": itinerary, "feedback": feedback}
+        return {"itinerary": itinerary, "enrichment_feedback": feedback}
 
     return enrich_slots
 

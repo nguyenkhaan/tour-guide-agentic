@@ -28,7 +28,7 @@ async def narrate(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> NarrationResponse:
-    return await NarrationService(db).narrate(body, current_user.user_id)
+    return await NarrationService(db, user=current_user).narrate(body, current_user.user_id)
 
 
 @router.post(

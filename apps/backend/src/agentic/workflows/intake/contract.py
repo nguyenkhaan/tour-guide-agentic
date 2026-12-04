@@ -41,7 +41,7 @@ class ExtractedTravelers(BaseModel):
         return value
 
 
-class TripProfileExtraction(BaseModel):
+class TripProfileExtractionFields(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     lodging: LodgingPreference | None = None
@@ -58,7 +58,6 @@ class TripProfileExtraction(BaseModel):
     transport: TransportMode | None = None
     language: TripLanguage | None = None
     hard_constraints: list[NonEmptyStr] = Field(default_factory=list)
-    preferred_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
 
     @field_validator("requested_destination")
     @classmethod
@@ -66,6 +65,10 @@ class TripProfileExtraction(BaseModel):
         if value is not None:
             validate_non_blank(value, "requested_destination")
         return value
+
+
+class TripProfileExtraction(TripProfileExtractionFields):
+    preferred_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20)
 
 
 class TripProfilePromptInput(BaseModel):

@@ -1038,13 +1038,13 @@ class ItineraryValidator:
                     elif slot.slot_role == "lodging_checkin" and slot.start_time < verified_time:
                         emit(
                             "lodging_checkin_before_verified_time",
-                            "Check-in starts before the verified check-in time.",
+                            f"Check-in must start at or after {verified_time:%H:%M} local time.",
                             slot,
                         )
                     elif slot.slot_role == "lodging_checkout" and slot.end_time > verified_time:
                         emit(
                             "lodging_checkout_after_verified_time",
-                            "Check-out ends after the verified check-out time.",
+                            f"Check-out must end by {verified_time:%H:%M} local time.",
                             slot,
                         )
 
@@ -1098,13 +1098,21 @@ class ItineraryValidator:
                 and slots[-1].poi_id in hotels
                 and slots[-1].slot_role in {"lodging_return", "lodging_checkin"}
             ):
-                emit("lodging_missing_return", "Each overnight day must end at the accommodation.")
+                emit(
+                    "lodging_missing_return",
+                    f"Day {day_number} must end with lodging_return or lodging_checkin "
+                    "at the accommodation.",
+                )
             if day_number > 1 and not (
                 slots
                 and slots[0].poi_id in hotels
                 and slots[0].slot_role in {"lodging_departure", "lodging_checkout"}
             ):
-                emit("lodging_missing_departure", "Each later day must start at the accommodation.")
+                role = "lodging_checkout" if day_number == duration else "lodging_departure"
+                emit(
+                    "lodging_missing_departure",
+                    f"Day {day_number} should start at the accommodation with {role}.",
+                )
             if day_number == duration:
                 checkouts = [
                     index
@@ -1112,7 +1120,10 @@ class ItineraryValidator:
                     if slot.poi_id in hotels and slot.slot_role == "lodging_checkout"
                 ]
                 if not checkouts:
-                    emit("lodging_missing_checkout", "The final day requires check-out.")
+                    emit(
+                        "lodging_missing_checkout",
+                        f"Day {day_number} requires lodging_checkout at the accommodation.",
+                    )
                 elif any(
                     slot.slot_role in {"lodging_return", "lodging_departure"}
                     for slot in slots[min(checkouts) + 1 :]

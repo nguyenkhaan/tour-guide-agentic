@@ -116,6 +116,14 @@ function SessionsStack() {
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
     <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
     <Stack.Screen name="MemoryList" component={MemoryListScreen} />
+    <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
+    <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
+    <Stack.Screen name="Booking" component={BookingScreen} />
+    <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
+    <Stack.Screen name="TripProfileSummary" component={TripProfileSummaryScreen} />
+    <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
+    <Stack.Screen name="TraceSummary" component={TraceSummaryScreen} />
+    <Stack.Screen name="PlansList" component={PlansListScreen} />
   </Stack.Navigator>;
 }
 

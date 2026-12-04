@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.modules.narration.narration_dto import PlanBoardCardDTO, PlanProposalDTO
 from src.shared.memory_dto import MemoryProposalResultResponse
 from src.shared.trip_profile_dto import NonEmptyStr, validate_non_blank
 
@@ -51,6 +52,8 @@ class MessageResponse(BaseModel):
     run_id: str | None = Field(default=None, max_length=128)
     created_at: datetime
     memory_suggestion: MemoryProposalResultResponse | None = None
+    plan_proposal: PlanProposalDTO | None = None
+    created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
 
     @field_validator("content")
     @classmethod

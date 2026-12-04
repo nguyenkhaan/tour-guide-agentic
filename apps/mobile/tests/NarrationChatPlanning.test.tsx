@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
+
+const sessionId = "87db5652-dfb6-4be5-8a30-45663ac0ebab";
+const proposalId = "e5541224-93e8-4e36-b4ec-f7bd01353f25";
+const stamp = "2026-12-02T00:00:00Z";
+const tripId = "40e7c239-6a92-4d66-9acb-6d1cbff0ed9a";
+const summary = "Đà Lạt 20–22/12/2026, 2 người lớn, 5.000.000 ₫, chỗ ở tự động.";
+const proposal = {
+  proposal_id: proposalId,
+  status: "awaiting_approval",
+  plan_count: 1,
+  plans: [{
+    plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt", adults: 2,
+    start_date: "2026-12-20", end_date: "2026-12-22", budget_total_vnd: 5_000_000,
+    lodging_mode: "auto", pace: "relaxed", defaulted_fields: ["pace"], overridden_fields: ["budget_total_vnd"]
+  }]
+};
+
+function result(answer: string, details: Record<string, unknown> = {}) {
+  return {
+    run_id: tripId, destination_id: "da-lat", status: "completed", current_stage: "responding",
+    progress: [{ stage: "responding" }],
+    result: {
+      run_id: tripId, destination_id: "da-lat", language: "vi", status: "completed", answer,
+      citations: [], poi_ids: [], clarification_options: [], insufficient_evidence: false,
+      retryable: false, progress: [{ stage: "responding" }], ...details
+    }
+  };
+}
+
+function mount(chatIntent: "auto" | "knowledge") {
+  const session = {
+    agent_session_id: sessionId, destination_id: "da-lat", trip_id: null, kind: "place_qa",
+    title: "Hỏi đáp", status: "active", created_at: stamp, updated_at: stamp
+  };
+  const api = {
+    getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat" }] }),
+    getDestinationPois: jest.fn().mockResolvedValue({ items: [] }),
+    createAgentSession: jest.fn().mockResolvedValue(session),
+    getAgentSession: jest.fn().mockResolvedValue(session),
+    listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false, next_cursor: null }),
+    startNarrationRun: jest.fn().mockResolvedValue(result(summary, { plan_proposal: proposal })),
+    getNarrationRun: jest.fn()
+  };
+  const messages: Array<Record<string, unknown>> = [];
+  api.listSessionMessages.mockImplementation(async () => ({ items: messages.slice(), has_more: false, next_cursor: null }));
+  function respond(answer: string, fields: Record<string, unknown>) {
+    api.startNarrationRun.mockImplementationOnce(async () => {
+      const messageId = `message-${messages.length + 1}`;
+      messages.push({
+        message_id: messageId, agent_session_id: sessionId, role: "assistant", content: answer,
+        created_at: stamp, citations_json: [], metadata_json: fields, ...fields
+      });
+      return result(answer, fields);
+    });
+  }
+  const options = { destinationId: "da-lat" as const, chatIntent };
+  render(<AuthProvider api={api as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={jest.fn()} /></AuthProvider>);
+  return { api, respond };
+}
+
+async function send() {
+  fireEvent.changeText(await screen.findByLabelText(/Câu hỏi|Tin nhắn/i), "Lập kế hoạch đi Đà Lạt");
+  const sendButton = screen.getByTestId("narration-send");
+  await waitFor(() => expect(sendButton.props.accessibilityState.disabled).toBe(false));
+  await act(async () => { fireEvent.press(sendButton); });
+}
+
+it.each([
+  ["Đồng ý tạo kế hoạch", "approve", "approve_plan", "approved"],
+  ["Huỷ", "cancel", "cancel_plan", "cancelled"]
+])("sends the bound proposal action when pressing %s and prevents duplicates", async (label, control, action, status) => {
+  const { api, respond } = mount("auto");
+  respond(summary, { plan_proposal: proposal });
+  respond("Đã xử lý kế hoạch", { plan_proposal: { ...proposal, status } });
+  await send();
+  expect(api.startNarrationRun).toHaveBeenNthCalledWith(1, expect.objectContaining({ intent: "auto" }));
+  expect(await screen.findByText(summary)).toBeVisible();
+  const button = await screen.findByRole("button", { name: label });
+  expect(button).toHaveProp("testID", `chat-plan-${control}-${proposalId}`);
+  await act(async () => { fireEvent.press(button); });
+  await screen.findByText("Đã xử lý kế hoạch");
+  expect(api.startNarrationRun).toHaveBeenNthCalledWith(2, expect.objectContaining({ action, proposal_id: proposalId, intent: "auto" }));
+  for (const prefix of ["approve", "cancel"]) {
+    const resolved = screen.queryByTestId(`chat-plan-${prefix}-${proposalId}`);
+    if (resolved) {
+      expect(resolved).toBeDisabled();
+      fireEvent.press(resolved);
+    }
+  }
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(2);
+});
+
+it("locks place Q&A to knowledge and never renders proposal controls", async () => {
+  const { api, respond } = mount("knowledge");
+  respond("Câu trả lời về Đà Lạt", { plan_proposal: proposal });
+  await send();
+  await screen.findByText("Câu trả lời về Đà Lạt");
+  expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ intent: "knowledge" }));
+  expect(screen.queryByTestId(`chat-plan-approve-${proposalId}`)).toBeNull();
+  expect(screen.queryByTestId(`chat-plan-cancel-${proposalId}`)).toBeNull();
+});
+
+it("shows draft, confirmed and deleted boards without chat rename or selection controls", async () => {
+  const { respond } = mount("auto");
+  const card = { trip_id: tripId, title: "Kế hoạch bên hồ", destination_id: "da-lat", created_at: stamp, budget_total_vnd: 5_000_000 };
+  respond("Các kế hoạch của bạn", {
+    created_plans: [
+      { ...card, status: "draft", itinerary_confirmation: "draft" },
+      { ...card, trip_id: sessionId, title: "Kế hoạch đã xác nhận", status: "planned", itinerary_confirmation: "confirmed" },
+      { ...card, trip_id: proposalId, status: "draft", is_deleted: true }
+    ]
+  });
+  await send();
+  expect(await screen.findByText("Các kế hoạch của bạn")).toBeVisible();
+  expect(await screen.findByTestId(`chat-plan-card-${tripId}`)).toHaveAccessibleName(/Mở kế hoạch/);
+  expect(screen.getByTestId(`chat-plan-card-${sessionId}`)).toBeEnabled();
+  expect(screen.getByText("Nháp")).toBeVisible();
+  expect(screen.getByText("Đã lên lịch")).toBeVisible();
+  expect(screen.getByText("Kế hoạch đã bị xoá")).toBeVisible();
+  expect(screen.getByTestId(`chat-plan-card-${proposalId}`)).toBeDisabled();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Đổi tên/ })).toBeNull();
+});
+
+it("keeps the completed board visible alongside a partial planning failure", async () => {
+  const { respond } = mount("auto");
+  const failure = "Đã tạo kế hoạch 1. Không thể tạo kế hoạch 2 vì dịch vụ tạm thời gián đoạn.";
+  respond(failure, { created_plans: [{
+    trip_id: tripId, title: "Kế hoạch 1", destination_id: "da-lat", status: "draft",
+    itinerary_confirmation: "draft", created_at: stamp, budget_total_vnd: 5_000_000
+  }] });
+  await send();
+  expect(await screen.findByText(failure)).toBeVisible();
+  expect(await screen.findByTestId(`chat-plan-card-${tripId}`)).toBeEnabled();
+  expect(screen.getAllByTestId(/^chat-plan-card-/)).toHaveLength(1);
+});

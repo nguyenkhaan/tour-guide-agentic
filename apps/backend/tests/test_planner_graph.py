@@ -126,9 +126,11 @@ class _Travel:
     def __init__(self, error: ToolError | None = None) -> None:
         self.error = error
         self.calls = 0
+        self.requests: list[TravelTimeRequest] = []
 
     async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
         self.calls += 1
+        self.requests.append(request)
         if self.error is not None:
             raise self.error
         return TravelTimeOutput(
@@ -149,6 +151,7 @@ def _agent(
     *,
     travel_error: ToolError | None = None,
     real_weather: bool = False,
+    destinations: DestinationRegistry | None = None,
 ) -> tuple[Any, _Model, list[TraceEvent]]:
     context = AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
     events: list[TraceEvent] = []
@@ -164,7 +167,7 @@ def _agent(
         model_provider="fake",
         model_name="fake-planner",
     )
-    destinations = DestinationRegistry()
+    destinations = destinations or DestinationRegistry()
     weather: Any = (
         WeatherForecastTool(
             destinations, ProviderHttpClient(httpx.MockTransport(lambda r: httpx.Response(500)))
@@ -188,7 +191,138 @@ def _slot_ids(result: Any) -> list[str]:
     return [slot.poi_id for day in result.itinerary.days for slot in day.slots]
 
 
+class _SundayClosure(DestinationRegistry):
+    def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
+        return [
+            {
+                **poi,
+                "opening_hours": "Mo-Sa 16:00-21:00; Su off",
+                "opening_hours_status": "verified",
+            }
+            if poi["poi_id"] == "da-lat:poi:021"
+            else poi
+            for poi in super().list_pois(destination_id)
+        ]
+
+
 class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_repairs_opening_window_and_travel_together_on_one_day_trip(self) -> None:
+        stops = [
+            _stop("da-lat:poi:001", (14, 45), (15, 50)),
+            _stop("da-lat:poi:021", (15, 55), (16, 55)),
+        ]
+        agent, _, _ = _agent([_draft(stops)])
+        result = await agent.plan(
+            _profile().model_copy(update={"end_date": START}), trip_id=uuid4()
+        )
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 1)
+        first, second = result.itinerary.days[0].slots
+        self.assertEqual(
+            (first.end_time, second.start_time, second.end_time),
+            (time(15, 50), time(16, 5), time(17, 5)),
+        )
+
+    async def test_prunes_closed_optional_stop_and_re_enriches_new_leg_on_final_round(self) -> None:
+        stops = [
+            _stop("da-lat:poi:001", (8, 30), (10, 0)),
+            _stop("da-lat:poi:021", (10, 5), (11, 0)),
+            _stop("da-lat:poi:003", (11, 5), (12, 0)),
+        ]
+        for required in ((), ("da-lat:poi:021",)):
+            with self.subTest(required=required):
+                agent, model, _ = _agent([_draft(stops)], destinations=_SundayClosure())
+                result = await agent.plan(
+                    _profile().model_copy(update={"end_date": START}),
+                    trip_id=uuid4(),
+                    must_include_poi_ids=required,
+                )
+                self.assertEqual(result.planner_rounds, 4)
+                self.assertEqual(result.validation.is_valid, not required)
+                self.assertIn(
+                    "Verified windows for 2026-12-20: closed all day", model.all_content()
+                )
+                new_leg = ("da-lat:poi:001", "da-lat:poi:003")
+                fetched_legs = [
+                    (request.from_poi_id, request.to_poi_id)
+                    for request in agent.travel_fake.requests
+                ]
+                self.assertEqual(fetched_legs.count(new_leg), 0 if required else 1)
+                if not required:
+                    self.assertEqual(_slot_ids(result), list(new_leg))
+                    self.assertEqual(result.itinerary.days[0].slots[1].travel_minutes_from_prev, 15)
+
+    async def test_compacts_unverified_stop_to_respect_lodging_checkout_time(self) -> None:
+        hotel = "da-lat:poi:026"
+
+        class _UnverifiedHours(DestinationRegistry):
+            def list_pois(self, destination_id: str) -> list[dict[str, Any]]:
+                return [
+                    {**poi, "opening_hours": None, "opening_hours_status": "unverified"}
+                    if poi["poi_id"] == "da-lat:poi:001"
+                    else poi
+                    for poi in super().list_pois(destination_id)
+                ]
+
+        arrival = [
+            _stop(hotel, (14, 0), (14, 30)).model_copy(update={"role": "lodging_checkin"}),
+            _stop("da-lat:poi:001", (14, 45), (15, 45)),
+            _stop(hotel, (17, 0), (17, 30)).model_copy(update={"role": "lodging_return"}),
+        ]
+        checkout = [
+            _stop(hotel, (8, 0), (8, 15)).model_copy(update={"role": "lodging_departure"}),
+            _stop("da-lat:poi:001", (9, 30), (11, 45)),
+            _stop(hotel, (11, 50), (12, 15)).model_copy(update={"role": "lodging_checkout"}),
+        ]
+        agent, _, _ = _agent([_draft(arrival, checkout)], destinations=_UnverifiedHours())
+        profile = _profile().model_copy(
+            update={"end_date": START + timedelta(days=1), "lodging": None}
+        )
+
+        result = await agent.plan(profile, trip_id=uuid4())
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 1)
+        day2_checkout = result.itinerary.days[1].slots[-1]
+        self.assertLessEqual(day2_checkout.end_time, time(12, 0))
+
+    async def test_no_interests_still_supplies_sightseeing_candidates(self) -> None:
+        agent, model, _ = _agent([_draft(*[_valid_day()] * 3)])
+        profile = _profile().model_copy(update={"interests": []})
+
+        await agent.plan(profile, trip_id=uuid4())
+
+        candidates = json.loads(model.inputs[0][-1].content)["candidates"]
+        self.assertGreaterEqual(sum(item["category"] == "sightseeing" for item in candidates), 3)
+
+    async def test_lodging_draft_repairs_verified_travel_gap_without_changing_stops(self) -> None:
+        hotel = "da-lat:poi:026"
+        arrival = [
+            _stop(hotel, (14, 0), (14, 30)).model_copy(update={"role": "lodging_checkin"}),
+            _stop("da-lat:poi:001", (14, 30), (15, 30)),
+            _stop(hotel, (17, 0), (17, 30)).model_copy(update={"role": "lodging_return"}),
+        ]
+        checkout = [
+            _stop(hotel, (8, 0), (8, 30)).model_copy(update={"role": "lodging_checkout"}),
+            _stop("da-lat:poi:001", (9, 0), (10, 0)),
+        ]
+        agent, _, _ = _agent([_draft(arrival, checkout)])
+        profile = _profile().model_copy(
+            update={"end_date": START + timedelta(days=1), "lodging": None}
+        )
+
+        result = await agent.plan(profile, trip_id=uuid4())
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 1)
+        corrected = result.itinerary.days[0].slots[1]
+        self.assertEqual(
+            (corrected.poi_id, corrected.start_time, corrected.end_time),
+            ("da-lat:poi:001", time(14, 45), time(15, 45)),
+        )
+        self.assertEqual(result.itinerary.days[0].slots[-1].start_time, time(17, 0))
+
     async def test_valid_first_draft_finishes_in_one_round(self) -> None:
         agent, _, events = _agent([_draft(_valid_day(), _valid_day(), _valid_day())])
 
@@ -231,15 +365,51 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.planner_rounds, 2)
         self.assertIn("slot_overlap", str(model.inputs[1][-1].content))
 
+    async def test_repair_uses_latest_violations_and_verified_travel_gap(self) -> None:
+        early = [_stop("da-lat:poi:021", (12, 30), (13, 30))]
+        short_gap = [
+            _stop("da-lat:poi:001", (8, 30), (10, 0)),
+            _stop("da-lat:poi:003", (10, 5), (11, 0)),
+        ]
+        agent, model, _ = _agent(
+            [
+                _draft(early, _overlapping_day(), _valid_day()),
+                _draft(short_gap, _overlapping_day(), _valid_day()),
+                _draft(*[_valid_day()] * 3),
+            ]
+        )
+
+        result = await agent.plan(_profile(), trip_id=uuid4())
+
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual(result.planner_rounds, 3)
+        first_repair = json.loads(model.inputs[1][-1].content)
+        self.assertTrue(any("outside_opening_hours" in item for item in first_repair["feedback"]))
+        second_repair = json.loads(model.inputs[2][-1].content)
+        self.assertNotIn("outside_opening_hours", " ".join(second_repair["feedback"]))
+        self.assertTrue(
+            any(
+                "insufficient_travel_time d1-s2" in item and "Leave at least 15 minutes" in item
+                for item in second_repair["feedback"]
+            )
+        )
+        self.assertEqual(second_repair["previous_slots"]["d1-s2"]["travel_minutes_from_prev"], 15)
+
     async def test_evening_only_venue_feedback_includes_opening_interval_and_previous_visit(self):
         early = [_stop("da-lat:poi:021", (12, 30), (13, 30))]
         evening = [_stop("da-lat:poi:021", (17, 0), (18, 0))]
-        agent, model, _ = _agent([_draft(*[early] * 3), _draft(*[evening] * 3)])
+        agent, model, _ = _agent([_draft(early, _overlapping_day(), early), _draft(*[evening] * 3)])
         result = await agent.plan(_profile(), trip_id=uuid4())
         self.assertEqual(result.planner_rounds, 2)
         self.assertTrue(result.validation.is_valid)
         payload = json.loads(model.inputs[1][-1].content)
-        self.assertTrue(any("outside_opening_hours" in item for item in payload["feedback"]))
+        self.assertTrue(
+            any(
+                "outside_opening_hours" in item
+                and "Verified windows for 2026-12-20: 16:00-21:00" in item
+                for item in payload["feedback"]
+            )
+        )
         venue = next(item for item in payload["candidates"] if item["poi_id"] == "da-lat:poi:021")
         self.assertEqual(venue["opening_hours"], "Mo-Su 16:00-21:00")
         self.assertEqual(payload["previous_draft"]["days"][0]["stops"][0]["start_time"], "12:30:00")
@@ -250,7 +420,7 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         repaired = [_stop("da-lat:poi:021", (17, 0), (18, 0))]
         agent, model, _ = _agent(
             [
-                _draft(invalid, _valid_day(), _valid_day()),
+                _draft(invalid, _overlapping_day(), _valid_day()),
                 _draft(repaired, _valid_day(), _valid_day()),
             ]
         )

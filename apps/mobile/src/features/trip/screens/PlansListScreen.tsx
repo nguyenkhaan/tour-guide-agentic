@@ -6,12 +6,11 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   useWindowDimensions,
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Check, ListFilter, Map as MapIcon, MoreHorizontal, Plus, Trash2, X } from "lucide-react-native";
+import { ListFilter, Map as MapIcon, Plus, Trash2 } from "lucide-react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { TourGuideApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -23,13 +22,11 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
-import { Badge } from "../../../components/Badge";
 import { ChoiceChip } from "../../../components/FormControls";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { StopStrip, tripStopSummary } from "../../../components/trip/StopStrip";
-import { VerifiedImage } from "../../../components/VerifiedImage";
 import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { normalizeSearch } from "../../guide/guideCatalog";
+import { PlanBoardCard, readTripBudgetVnd, tripDisplayTitle } from "../components/PlanBoardCard";
 import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlansListScreen.styles";
 
@@ -56,32 +53,6 @@ const DESTINATION_FILTER_OPTIONS: Array<{ id: DestinationFilter; label: string }
 ];
 
 
-
-function destinationLabel(trip: TripResponse): string {
-  if (trip.requested_destination) return trip.requested_destination;
-  if (trip.destination_id === "da-lat") return "Đà Lạt";
-  if (trip.destination_id === "nha-trang") return "Nha Trang";
-  return trip.destination_id || "Chưa chọn điểm đến";
-}
-
-function tripDisplayTitle(trip: TripResponse): string {
-  return trip.title || `Chuyến đi ${destinationLabel(trip)}`;
-}
-
-function isDraftPlan(trip: TripResponse): boolean {
-  if (trip.itinerary_confirmation === "confirmed") return false;
-  if (trip.status === "completed" || trip.status === "cancelled") return false;
-  return trip.itinerary_confirmation === "draft" || trip.status === "draft";
-}
-
-
-function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
-  if (!profile || typeof profile !== "object") return null;
-  const budget = (profile as Record<string, unknown>).budget_vnd;
-  if (!budget || typeof budget !== "object") return null;
-  const total = (budget as Record<string, unknown>).total;
-  return typeof total === "number" && Number.isFinite(total) && total > 0 ? total : null;
-}
 
 const PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
@@ -362,113 +333,38 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     }
   }, [draft.trip, editingTitle, savingTitleTripId, updateDraft, updateTripTitleApi]);
 
-  const renderTripCard = ({ item: trip }: { item: TripResponse }) => {
-    const draftBadge = isDraftPlan(trip);
-    const budgetVnd = readTripBudgetVnd(trip.profile);
-    const displayTitle = tripDisplayTitle(trip);
-    const isSelected = selectedIds.includes(trip.trip_id);
-    const isEditingTitle = !selectionMode && editingTripId === trip.trip_id;
-    const isSavingTitle = savingTitleTripId === trip.trip_id;
-    return (
-      <View
-        key={trip.trip_id}
-        style={[
-          styles.card,
-          { borderLeftColor: draftBadge || trip.status === "cancelled" ? tokens.color.line : tokens.color.green },
-          isTablet && styles.cardTablet,
-          isSelected && styles.cardSelected
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          onLongPress={() => enterSelectionMode(trip.trip_id)}
-          onPress={() => {
-            if (selectionMode) {
-              toggleSelectedTrip(trip.trip_id);
-              return;
-            }
-            if (isEditingTitle) {
-              return;
-            }
-            navigation.navigate("ItineraryResult", { tripId: trip.trip_id });
-          }}
-          style={({ pressed }) => [styles.cardMainPress, pressed && styles.cardPressed]}
-          testID={`plan-card-${trip.trip_id}`}
-        >
-          {/* 16-danh-sach-ke-hoach: 150px photo, status badge, "more" button, title + mono dates, stop strip */}
-          <View style={styles.cardCover}>
-            <VerifiedImage category={covers[trip.destination_id ?? ""]?.category} fallbackLabel={destinationLabel(trip)} fill image={covers[trip.destination_id ?? ""]?.image} />
-            <Badge label={draftBadge ? "Bản nháp" : statusLabel(trip.status)} style={styles.coverBadge} tone={draftBadge ? "neutral" : trip.status === "cancelled" ? "neutral" : "lime"} />
-            {selectionMode ? (
-              <Pressable
-                accessibilityLabel={`Chọn ${displayTitle}`}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isSelected }}
-                hitSlop={8}
-                onPress={() => toggleSelectedTrip(trip.trip_id)}
-                style={[styles.checkbox, isSelected && styles.checkboxChecked]}
-                testID={`plan-card-checkbox-${trip.trip_id}`}
-              >
-                {isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
-              </Pressable>
-            ) : !isEditingTitle ? (
-              <Pressable
-                accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`}
-                accessibilityRole="button"
-                onPress={(event) => {
-                  event?.stopPropagation?.();
-                  setEditingTripId(trip.trip_id);
-                  setEditingTitle(displayTitle);
-                  setTitleEditError(null);
-                }}
-                style={styles.moreButton}
-                testID={`plan-title-edit-btn-${trip.trip_id}`}
-              >
-                <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={styles.cardBody}>
-            <View style={styles.cardTitleRow}>
-              {isEditingTitle ? (
-                <>
-                  <TextInput
-                    accessibilityLabel="Tên kế hoạch"
-                    autoFocus
-                    editable={!isSavingTitle}
-                    maxLength={255}
-                    onChangeText={(value) => {
-                      setEditingTitle(value);
-                      if (titleEditError) setTitleEditError(null);
-                    }}
-                    onSubmitEditing={() => void handleSaveTripTitle(trip)}
-                    returnKeyType="done"
-                    style={styles.titleInput}
-                    testID={`plan-title-input-${trip.trip_id}`}
-                    value={editingTitle}
-                  />
-                  <Pressable accessibilityLabel="Hủy đổi tên" accessibilityRole="button" disabled={isSavingTitle} onPress={(event) => { event?.stopPropagation?.(); cancelTitleEdit(); }} style={styles.titleIconBtn} testID={`plan-title-cancel-btn-${trip.trip_id}`}>
-                    <X color={tokens.color.muted} size={16} strokeWidth={2.2} />
-                  </Pressable>
-                  <Pressable accessibilityLabel="Lưu tên kế hoạch" accessibilityRole="button" disabled={isSavingTitle} onPress={(event) => { event?.stopPropagation?.(); void handleSaveTripTitle(trip); }} style={[styles.titleIconBtn, styles.titleSaveBtn]} testID={`plan-title-save-btn-${trip.trip_id}`}>
-                    {isSavingTitle ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
-                  </Pressable>
-                </>
-              ) : (
-                <>
-                  <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
-                  <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
-                </>
-              )}
-            </View>
-            {isEditingTitle && titleEditError ? <Text style={styles.titleEditError}>{titleEditError}</Text> : null}
-            <MonoLabel style={styles.cardMeta}>{`${tripStopSummary(trip) ?? (draftBadge ? "Bản nháp" : destinationLabel(trip))} · ${budgetVnd !== null ? `${budgetVnd.toLocaleString("vi-VN")} ₫` : "ngân sách chưa xác minh"}`}</MonoLabel>
-            <StopStrip trip={trip} />
-          </View>
-        </Pressable>
-      </View>
-    );
-  };
+  const renderTripCard = ({ item: trip }: { item: TripResponse }) => (
+    <PlanBoardCard
+      trip={{ ...trip, budget_total_vnd: readTripBudgetVnd(trip.profile) }}
+      cover={covers[trip.destination_id ?? ""]}
+      onOpen={() => navigation.navigate("ItineraryResult", { tripId: trip.trip_id })}
+      list={{
+        isTablet,
+        selectionMode,
+        isSelected: selectedIds.includes(trip.trip_id),
+        onSelect: () => toggleSelectedTrip(trip.trip_id),
+        onLongPress: () => enterSelectionMode(trip.trip_id),
+        onRename: (title) => {
+          setEditingTripId(trip.trip_id);
+          setEditingTitle(title);
+          setTitleEditError(null);
+        },
+        stopSummary: tripStopSummary(trip),
+        stopStrip: <StopStrip trip={trip} />,
+        edit: !selectionMode && editingTripId === trip.trip_id ? {
+          title: editingTitle,
+          isSaving: savingTitleTripId === trip.trip_id,
+          error: titleEditError,
+          onChangeTitle: (value) => {
+            setEditingTitle(value);
+            if (titleEditError) setTitleEditError(null);
+          },
+          onSave: () => void handleSaveTripTitle(trip),
+          onCancel: cancelTitleEdit
+        } : undefined
+      }}
+    />
+  );
 
   const renderBody = () => {
     if (listState === "loading") {
@@ -616,7 +512,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       {loadingMore ? <ActivityIndicator color={tokens.color.primary} /> : null}
       {loadMoreError ? (
         <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={styles.loadMoreRetry} testID="plans-load-more-retry">
-          <Text style={styles.cardOpenText}>Chưa tải thêm được · Thử lại</Text>
+          <Text style={styles.loadMoreRetryText}>Chưa tải thêm được · Thử lại</Text>
         </Pressable>
       ) : null}
       {!nextCursor && !loadingMore && trips.length > PAGE_SIZE ? <Text style={styles.listEnd}>Đã hiển thị tất cả {trips.length} kế hoạch</Text> : null}
@@ -708,21 +604,4 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       ) : null}
     </AppScreen>
   );
-}
-
-
-function statusLabel(status: TripResponse["status"]): string {
-  if (status === "in_progress") return "Đang đi";
-  if (status === "completed") return "Hoàn thành";
-  if (status === "cancelled") return "Đã huỷ";
-  return "Sắp khởi hành";
-}
-
-/** `12–14 Thg 12`; `Chưa chọn ngày` when the trip has no dates yet. */
-function shortDateRangeVi(start: string | null | undefined, end: string | null | undefined): string {
-  if (!start) return "Chưa chọn ngày";
-  const [, sm, sd] = start.split("-");
-  if (!end || end === start) return `${Number(sd)} Thg ${Number(sm)}`;
-  const [, em, ed] = end.split("-");
-  return sm === em ? `${Number(sd)}–${Number(ed)} Thg ${Number(sm)}` : `${Number(sd)} Thg ${Number(sm)} – ${Number(ed)} Thg ${Number(em)}`;
 }
