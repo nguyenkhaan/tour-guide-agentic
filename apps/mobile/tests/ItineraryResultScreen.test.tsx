@@ -935,6 +935,27 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     expect(api.getTrip).not.toHaveBeenCalled();
   });
 
+  it("shows exactly one restriction badge on the affected card with or without a matching validator error", () => {
+    const [affected, other] = getScenarioBundle().days[0].slots;
+    const restriction = {
+      rule: "restricted_area_active", severity: "error" as const, slot_ref: affected.slot_id,
+      message: "Synthetic restriction", suggestion: null
+    };
+    const cards = (withValidator: boolean) => [affected, other].map((slot, index) => (
+      <TimelineSlotCard key={slot.slot_id} slot={slot} orderNumber={index + 1} onOpenDetail={jest.fn()}
+        violations={withValidator ? [restriction] : []} hasRestrictionFinding={slot === affected} />
+    ));
+    const { rerender } = render(<>{cards(false)}</>);
+    const checkBadges = () => {
+      const contents = (slot: SlotContract) => within(screen.getByTestId(`slot-card-detail-press-${slot.slot_id}`));
+      expect(contents(affected).getAllByText("Khu vực đang hạn chế")).toHaveLength(1);
+      expect(contents(other).queryByText("Khu vực đang hạn chế")).toBeNull();
+    };
+    checkBadges();
+    rerender(<>{cards(true)}</>);
+    checkBadges();
+  });
+
   it("never renders 'Miễn phí (0 VNĐ)' or numeric price when price_status is unverified", () => {
     const unverifiedZeroSlot: SlotContract = {
       slot_id: "slot-unverified-zero",

@@ -6,6 +6,11 @@ from time import perf_counter
 from typing import Any, cast
 from uuid import uuid4
 
+from eval_harness.adapters.base import SuiteAdapter
+from eval_harness.adapters.uc02_itinerary import _Registry, _Travel, _Weather
+from eval_harness.adapters.uc06_review import review_error_sources
+from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
+from eval_harness.metrics import mean, rate
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.skills.registry import SkillRegistry
@@ -18,11 +23,6 @@ from src.agentic.workflows.planning_review.graph import PlanningReviewAgent
 from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
 from src.shared.itinerary_dto import ValidationResult
 from src.shared.trip_profile_dto import TripProfile
-
-from eval_harness.adapters.base import SuiteAdapter
-from eval_harness.adapters.uc02_itinerary import _Registry, _Travel, _Weather
-from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
-from eval_harness.metrics import mean, rate
 
 
 class Uc06ReviewComparisonAdapter(SuiteAdapter):
@@ -108,6 +108,9 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
                     }
                     if latest_review
                     else {},
+                    "review_error_sources": review_error_sources(latest_review)
+                    if latest_review
+                    else {},
                     "requires_user_attention": reviewed.requires_user_attention,
                     "unresolved_high_findings": reviewed.unresolved_high_findings,
                 },
@@ -152,6 +155,7 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
             "review_rounds": with_review["review_rounds"],
             "missing_reviewers": with_review["missing_reviewers"],
             "review_errors": with_review["review_errors"],
+            "review_error_sources": with_review.get("review_error_sources", {}),
             "validation_status_without_review": without_review["validation_status"],
             "validation_status_with_review": with_review["validation_status"],
         }

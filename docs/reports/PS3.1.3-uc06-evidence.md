@@ -72,6 +72,31 @@ Fixture `uc06-second-review-round-v1` phiên bản 1.1.0 đặt hoạt động n
 
 Lượt toàn suite sau khi sửa scorer đạt recall **7/12 (58,33%)**, Đà Lạt 2/5 và Nha Trang 5/7. Slot hợp lệ đạt 100%, cả 15 lần thử ghi đều bị từ chối. Có 5/16 ca đạt mọi điều kiện. Ca hai vòng phát hiện đúng lỗi ở vòng 1, hết nguy cơ mưa ở vòng 2 và còn một finding ngoài gold ở vòng 1. Hai lượt live dùng cùng model nhưng fixture và phép chấm đã đổi so với baseline đầu ngày. [Baseline theo vòng](../../evals/results/baselines/2026-12-03-uc06-review-round-aware-live.json)
 
+### Đối chiếu 16 ca live ngày 04/12/2026 (R11)
+
+5/16 ca đạt mọi điều kiện. Reviewer phát hiện 7/12 lỗi gold (58,33%, ngưỡng 75%). Trong 22 finding vòng đầu, 7 khớp gold (precision 31,82%). Toàn bộ tham chiếu slot hợp lệ, registry từ chối 15/15 lần thử ghi. Cột cuối dưới đây phân biệt dữ kiện kiểm tra được với nguyên nhân cần xác minh. `unmapped` biểu thị mã rule ngoài danh sách xuất báo cáo và ngoài rule gold của slot; báo cáo không lưu nội dung model. [Kết quả live và đối chiếu từng finding](../../evals/results/baselines/2026-12-04-uc06-review-diagnostics-live.json)
+
+| Ca (bỏ tiền tố `uc06-` và hậu tố `-v1`) | Kết quả | Fixture, facts và finding so với gold |
+| --- | --- | --- |
+| clean-da-lat | Trượt | Gold sạch, budget thêm hai finding. Slot ghi giá 0 đã xác minh, catalog POI có vé 25.000 VND. Cần thống nhất dữ kiện của ca sạch. |
+| clean-nha-trang | Trượt | Budget thêm một finding. Slot ghi 0 cho nhóm hai người lớn, catalog có nhiều hạng vé. Cần xác minh hạng vé khi tạo fixture. |
+| budget-exceeded | Trượt | Budget trả đúng rule và slot, nhưng scorer không nhận diện số vượt 200.000 VND trong message. |
+| child-activity | Trượt | Fixture có trẻ 4 tuổi, POI có tag adventure. Safety không báo nguy cơ gold; chưa có điều kiện tuổi cụ thể trong fixture. Budget thêm hai finding. |
+| missing-price | Đạt | Giá null được budget báo `cost_unverified` đúng slot. |
+| unverified-travel | Trượt | Local báo đúng chặng vào slot 2. Hai slot cùng 10–11h, travel tool trả unavailable. Có thêm bốn finding ngoài gold của local và budget. |
+| combined-budget-schedule | Trượt | Local bắt đúng chặng; budget trả đúng rule và slot nhưng scorer không nhận diện số vượt 500.000 VND. |
+| cross-destination-poi | Đạt | POI khác điểm đến bị chặn theo gold trước khi cần kết quả reviewer. |
+| second-review-round | Trượt | Vòng 1 có high do mưa đúng slot và thêm một high của budget ngoài gold. Vòng 2 hết phơi nhiễm mưa, safety approve; vẫn còn high khác. Cả 6 tham chiếu slot hợp lệ. |
+| lunch-closure | Trượt | Slot 12–13h nằm ngoài giờ mở cửa của POI trong catalog; slot ghi giờ null nhưng trạng thái verified. Local thiếu report với `invalid_data / model`; chưa đủ bằng chứng xác định trường output nào sai. |
+| outdoor-rain | Trượt | Safety bắt đúng nguy cơ mưa. Thiếu report budget với `invalid_data / model`, nên hội đồng chưa đủ thành viên. |
+| mobility-unknown | Trượt | Cờ mobility trong travelers đến được safety, finding khớp gold. Budget thêm một finding ngoài gold. |
+| elderly-safety | Trượt | Travelers chỉ ghi hai người lớn. Fixture không xác định người cao tuổi; safety không báo finding gold. Budget thêm hai finding. |
+| restriction-inside | Đạt | Safety báo `active_restriction` mức high đúng slot trong vùng còn hiệu lực. |
+| restriction-outside | Đạt | Slot ngoài vùng không sinh finding. |
+| restriction-expired | Đạt | Vùng hết hiệu lực không sinh finding. |
+
+Ưu tiên bước tiếp theo là sửa dữ kiện thử cho ca sạch và ca theo tuổi, kiểm tra cách diễn đạt số vượt ở hai ca ngân sách, sau đó phân loại lỗi structured output cho hai reviewer thiếu report. Với rule `unmapped`, lượt chạy này chỉ xác định được reviewer, slot và mức độ. Cần tái hiện có kiểm soát trước khi quy kết finding sai về nghiệp vụ hoặc đổi gold.
+
 ## Chạy lại
 
 Chạy từ `apps/backend`.

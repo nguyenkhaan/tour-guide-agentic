@@ -13,6 +13,12 @@ TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
 ACTIVE_RESTRICTION_RULE = "active_restriction"
 
 
+class ReviewFactError(ToolError):
+    def __init__(self, slot_ref: str) -> None:
+        super().__init__("invalid_data", "review_fact_evidence")
+        self.slot_ref = slot_ref
+
+
 @dataclass(frozen=True)
 class RequiredFinding:
     rule: str
@@ -69,11 +75,9 @@ def validate_fact_verdict(
         restricted_slots = {
             item.slot_ref for item in required if item.rule == ACTIVE_RESTRICTION_RULE
         }
-        if any(
-            finding.rule == ACTIVE_RESTRICTION_RULE and finding.slot_ref not in restricted_slots
-            for finding in report.findings
-        ):
-            raise ToolError("invalid_data", "review_fact_evidence")
+        for finding in report.findings:
+            if finding.rule == ACTIVE_RESTRICTION_RULE and finding.slot_ref not in restricted_slots:
+                raise ReviewFactError(finding.slot_ref)
     for expected in required:
         if report.verdict != "request_changes" or not any(
             finding.rule == expected.rule
@@ -81,7 +85,7 @@ def validate_fact_verdict(
             and (not expected.high or finding.severity == "high")
             for finding in report.findings
         ):
-            raise ToolError("invalid_data", "review_fact_evidence")
+            raise ReviewFactError(expected.slot_ref)
 
 
 def unverified_travel_slots(itinerary: dict[str, Any], facts: dict[str, Any]) -> tuple[str, ...]:

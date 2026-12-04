@@ -37,6 +37,7 @@ from src.modules.trip.trip_dependency import get_trip_planning_service, get_trip
 from src.modules.trip.trip_planning_service import ItineraryRunStore, TripPlanningService
 from src.modules.trip.trip_review_service import TripReviewService
 from src.modules.trip.trip_service import TripService
+from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
 from src.shared.itinerary_dto import DayPlanDTO, ItineraryDTO, SlotDTO
 from src.shared.review_dto import REVIEWER_NAMES, ReviewReportResponse, ReviewStatusResponse
@@ -84,7 +85,11 @@ class FixturePlanner:
             ref = f"s{index}"
             destination = self.destination
             if self.case.get("foreign_stop") == index:
-                destination = "nha-trang" if destination == "da-lat" else "da-lat"
+                destination = next(
+                    d.destination_id
+                    for d in DestinationRegistry().catalog()
+                    if d.destination_id != self.destination
+                )
             if self.repair and any(f"cost_unverified at {ref}:" in item for item in feedback):
                 cost = base_costs[index - 1]
             minutes = 0 if index == 1 else leg
@@ -446,7 +451,7 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
             )
         summary = {
             destination: score([row for row in rows if row["destination_id"] == destination])
-            for destination in ("da-lat", "nha-trang")
+            for destination in sorted({row["destination_id"] for row in rows})
         }
         summary["total"] = score(rows)
         for result in summary.values():

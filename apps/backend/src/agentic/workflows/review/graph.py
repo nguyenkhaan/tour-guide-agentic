@@ -28,6 +28,7 @@ from src.agentic.workflows.review.contract import (
 from src.agentic.workflows.review.facts import collect_facts, compact_facts, review_tools
 from src.agentic.workflows.review.validation import (
     TRAVEL_UNVERIFIED_RULE,
+    ReviewFactError,
     required_fact_findings,
     unverified_travel_slots,
     validate_fact_verdict,
@@ -245,11 +246,9 @@ class LangChainReviewerGenerator:
                         metadata={
                             "decision": "rejected",
                             "rule": evidence_error.source,
-                            "violation_refs": tuple(
-                                dict.fromkeys(
-                                    (*required_travel, *(item.slot_ref for item in required_facts))
-                                )
-                            ),
+                            "violation_refs": (evidence_error.slot_ref,)
+                            if isinstance(evidence_error, ReviewFactError)
+                            else tuple(required_travel),
                             "round": request.review_round,
                             "code": "invalid_data",
                         },

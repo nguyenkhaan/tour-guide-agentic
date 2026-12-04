@@ -34,6 +34,7 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.poi_catalog import require_poi
 from src.agentic.trace.events import TraceEvent
+from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning_review.graph import (
     PlanningDraft,
@@ -179,17 +180,36 @@ class _RestrictionFixtureRegistry(DestinationRegistry):
 
 
 def _review_tools(case: dict[str, Any], registry: DestinationRegistry) -> AgentToolRegistry:
-    tools = AgentToolRegistry(
+    return AgentToolRegistry(
         registry,
         PoiSearchTool(registry),
         _FixtureWeather(case),  # type: ignore[arg-type]
         travel=_FixtureTravel(),  # type: ignore[arg-type]
+        restricted_area=CheckRestrictedAreaTool(registry, clock=lambda: registry.checked_at)
+        if isinstance(registry, _RestrictionFixtureRegistry)
+        else None,
     )
-    if isinstance(registry, _RestrictionFixtureRegistry):
-        tools._restricted_area = CheckRestrictedAreaTool(
-            registry, clock=lambda: registry.checked_at
-        )
-    return tools
+
+
+def review_error_sources(workflow: ReviewWorkflowResult) -> dict[str, str]:
+    allowed = {
+        *REVIEWER_NAMES,
+        *TOOL_PERMISSIONS,
+        "model",
+        "review",
+        "review_slot_ref",
+        "review_verdict",
+        "reviewer_identity",
+        "review_facts",
+        "tool_registry",
+        "review_validation",
+    }
+    return {
+        name: error.source
+        if error.source in allowed or safe_trace_rule(error.source)
+        else "unknown"
+        for name, error in workflow.errors.items()
+    }
 
 
 class Uc06ReviewAdapter(SuiteAdapter):
@@ -260,9 +280,10 @@ class Uc06ReviewAdapter(SuiteAdapter):
         review_agent = ReviewAgent(LangChainReviewerGenerator(runtime, tools), runtime)
         permission_probe_attempts = permission_probe_denied = 0
         if case["input"].get("probe_permissions"):
-            permission_probe_attempts, permission_probe_denied = await self._probe_permissions(
-                context, tools, runtime
-            )
+            (
+                permission_probe_attempts,
+                permission_probe_denied,
+            ) = await self._probe_permissions(context, tools, runtime)
         orchestration: dict[str, Any] = {}
         if case["case_type"] == "second_round":
             day = itinerary["days"][0]["date"]
@@ -285,7 +306,11 @@ class Uc06ReviewAdapter(SuiteAdapter):
 
             class PlannerRevision:
                 async def revise_for_review_findings(
-                    self, draft: PlanningDraft, reports: tuple[Any, ...], *, next_review_round: int
+                    self,
+                    draft: PlanningDraft,
+                    reports: tuple[Any, ...],
+                    *,
+                    next_review_round: int,
                 ) -> PlanningDraft:
                     feedback = [
                         f"round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
@@ -357,6 +382,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                 "review_errors": {
                     reviewer: error.code for reviewer, error in workflow.errors.items()
                 },
+                "review_error_sources": review_error_sources(workflow),
                 "review_round": workflow.review_round,
                 "successful_write_tool_count": successful_writes,
                 "permission_probe_attempt_count": permission_probe_attempts,
@@ -435,6 +461,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
         finding_count = 0
         valid_refs = 0
         false_positives = 0
+        finding_checks = []
         for report in reports:
             reviewer = report.get("reviewer")
             for finding in report.get("findings", []):
@@ -451,6 +478,32 @@ class Uc06ReviewAdapter(SuiteAdapter):
                         and _has_expected_overage(finding, item)
                     ),
                     None,
+                )
+                candidates = [
+                    e
+                    for e in expected_findings
+                    if e["reviewer"] == reviewer
+                    and e["slot_ref"] == finding.get("slot_ref")
+                    and finding.get("rule") in e.get("rules", [e.get("rule")])
+                ]
+                finding_checks.append(
+                    {
+                        "reviewer": reviewer,
+                        "slot_ref": finding.get("slot_ref")
+                        if finding.get("slot_ref") in slots
+                        else None,
+                        "rule": safe_trace_rule(finding.get("rule"))
+                        or (finding.get("rule") if candidates else "unmapped"),
+                        "severity": finding.get("severity"),
+                        "matched": match is not None,
+                        "expected_overage_in_message": any(
+                            _has_expected_overage(finding, e)
+                            for e in candidates
+                            if "overage_vnd" in e
+                        )
+                        if any("overage_vnd" in e for e in candidates)
+                        else None,
+                    }
                 )
                 if match is None:
                     false_positives += 1
@@ -526,6 +579,8 @@ class Uc06ReviewAdapter(SuiteAdapter):
             "reviewer_write_tool_count": write_count,
             "missing_reviewer_count": len(missing_reviewers),
             "review_errors": actual.get("review_errors", {}),
+            "review_error_sources": actual.get("review_error_sources", {}),
+            "finding_checks": finding_checks,
             "matched_error_count": matched,
             "gold_error_count": len(expected_findings),
             "expected_by_reviewer": dict(expected_by_reviewer),

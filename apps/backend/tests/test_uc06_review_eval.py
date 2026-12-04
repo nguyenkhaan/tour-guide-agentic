@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -544,6 +544,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         failures, scores = eval_adapter.score_case(case, execution, gold)
         self.assertEqual(scores["matched_error_count"], 1)
         self.assertNotIn("gold_findings_missed", failures)
+        self.assertIs(scores["finding_checks"][0]["expected_overage_in_message"], True)
 
         reports[0]["findings"][0]["message"] = "Vượt ngân sách 100.000 VND"
         failures, scores = eval_adapter.score_case(
@@ -551,6 +552,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
             CaseExecution(actual={**execution.actual, "reports": reports}, latency_ms=1.0),
             gold,
         )
+        self.assertIs(scores["finding_checks"][0]["expected_overage_in_message"], False)
         self.assertEqual(scores["matched_error_count"], 0)
         self.assertIn("gold_findings_missed", failures)
 
@@ -746,6 +748,17 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         self.assertFalse(scores["complete_pair"])
         self.assertEqual(scores["missing_reviewers"], ["safety_reviewer"])
         self.assertEqual(scores["review_errors"], {"safety_reviewer": "timeout"})
+        self.assertEqual(scores["review_error_sources"], {"safety_reviewer": "review"})
+        private = partial.model_copy(
+            update={
+                "errors": {
+                    "safety_reviewer": ReviewerError(
+                        code="timeout", source="synthetic free text", retryable=True
+                    )
+                }
+            }
+        )
+        self.assertEqual(review_eval.review_error_sources(private), {"safety_reviewer": "unknown"})
         result = CaseResult(
             case["case_id"], case["destination_id"], "fail", failures, 1.0, scores=scores
         )
@@ -795,6 +808,17 @@ class Uc06RestrictionEvalTests(unittest.IsolatedAsyncioTestCase):
                     Path(directory), destination_id, case["input"]["restriction_scenario"]
                 )
                 tools = review_eval._review_tools(case, registry)
+                safety = context.model_copy(update={"actor": "safety_reviewer"})
+                tool = tools.require("check_restricted_area", safety)
+                expected = await tool.ainvoke({"poi_id": slot.poi_id})
+                self.assertEqual(expected.status == "active", inside)
+                for scoped in (
+                    tools.with_knowledge(MagicMock()),
+                    tools.with_booking(MagicMock()),
+                    tools.with_memory(MagicMock()),
+                ):
+                    rebound = scoped.require("check_restricted_area", safety)
+                    self.assertEqual(await rebound.ainvoke({"poi_id": slot.poi_id}), expected)
                 skills = SkillRunner(context, SkillRegistry(), runtime.trace)
                 gathered = await create_gather_facts_node(runtime, tools, skills, registry)(state)
                 candidates = cast(tuple[PoiSummary, ...], gathered["candidates"])
