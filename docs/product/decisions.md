@@ -272,8 +272,10 @@ Backend giải quyết tên POI và tham chiếu nối tiếp từ catalog cùng
 Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm nhận diện ảnh. STT/TTS được bổ sung theo yêu cầu người dùng trong các cập nhật 29/11 bên dưới.
 
 Ngày 02/12/2026, tab **Hội thoại → Cuộc trò chuyện mới** dùng `intent="auto"` để phân luồng câu hỏi kiến thức và yêu cầu tạo tối đa ba kế hoạch qua `PlanChatGraph`.
+Ô **Hỏi bất cứ điều gì về chuyến đi…** trên màn hình chính mở trực tiếp cùng chế độ `intent="auto"`; lối tắt món ăn và lối tắt thời tiết khi chưa có chuyến đi phù hợp giữ `intent="knowledge"`.
 Trợ lý đọc sở thích đã lưu theo đúng người dùng, để yêu cầu rõ ràng ghi đè giá trị mặc định, hỏi thông tin còn thiếu rồi xin xác nhận từng đề xuất trước khi gọi `TripPlanningService`.
 Đề xuất gắn với phiên và chỉ dùng một lần; kết quả là các kế hoạch nháp riêng, hiển thị trong hội thoại và mở được lịch trình.
+Thẻ kế hoạch trong hội thoại dùng chung bố cục và dải điểm dừng với danh sách Kế hoạch, nhưng không có điều khiển chọn hoặc đổi tên.
 Các lối vào từ Guide/POI dùng `intent="knowledge"`; `NarrationGraph`, nguồn trích dẫn và `TripCompanionGraph` không thay đổi.
 
 ## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
@@ -303,6 +305,9 @@ Theo yêu cầu sửa lỗi tạo plan: runtime gợi ý POI, planner và replan
 ### UC-02 — catalog không chặn polling replan (29/11/2026)
 
 Catalog POI và inventory nguồn dùng cache parse YAML công khai, tối đa 32 phiên bản file; key gồm đường dẫn tuyệt đối, mtime_ns, ctime_ns và kích thước. Mỗi lượt đọc lấy bản sao, tiếp tục normalize/validate như cũ; file đổi hoặc YAML lỗi không được dùng nội dung cũ. Không cache danh tính, dữ liệu chuyến đi hay kết quả provider. Mục tiêu giảm parse đồng bộ lặp lại làm event loop chậm trong gather/enrich/review. Hủy timer polling phải giải phóng promise đang chờ để không treo luồng khi hủy màn hình. Các lựa chọn replan được giữ nguyên khi tiếp tục GET cùng run_id.
+
+`check_restricted_area` dùng cùng dấu phiên bản file và thêm `destination_id` vào khóa cache cho dữ liệu vùng hạn chế và kiểm duyệt nguồn đã xác thực.
+Cửa sổ hiệu lực cảnh báo luôn được kiểm lại theo thời gian hiện tại; cache không lưu kết quả kiểm tra hiệu lực.
 
 ### Phân định UC-03 và companion — chốt ngày 29/11/2026
 

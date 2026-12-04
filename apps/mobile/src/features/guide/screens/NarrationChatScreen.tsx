@@ -338,27 +338,36 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     .filter((card) => !card.is_deleted && card.destination_id !== destination).map((card) => card.destination_id) : [];
   const covers = useDestinationCovers(api, coverIds);
   const currentCover = pois.find((poi) => Boolean(poi.primary_image?.image_url));
-  const renderPlanning = ({ plan_proposal: proposal, created_plans: cards }: PlanningFields) => {
-    if (chatIntent !== "auto") return null;
-    const disabled = locked || archived || Boolean(proposal && (proposal.status !== "awaiting_approval" || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id)));
-    return <>
-      {proposal?.status === "awaiting_approval" ? <View style={styles.row}>
+  const renderProposal = (proposal: PlanningFields["plan_proposal"]) => {
+    if (chatIntent !== "auto" || proposal?.status !== "awaiting_approval") return null;
+    const disabled = locked || archived || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id);
+    return <View style={styles.row}>
         <AppButton label="Đồng ý tạo kế hoạch" fullWidth={false} disabled={disabled} testID={`chat-plan-approve-${proposal.proposal_id}`}
           onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })} />
         <AppButton label="Huỷ" variant="outline" fullWidth={false} disabled={disabled} testID={`chat-plan-cancel-${proposal.proposal_id}`}
           onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })} />
-      </View> : null}
-      {cards?.map((card) => <PlanBoardCard key={card.trip_id} trip={card}
+      </View>;
+  };
+  const renderCreatedPlans = (cards: PlanningFields["created_plans"]) => chatIntent === "auto"
+    ? cards?.map((card) => <PlanBoardCard key={card.trip_id} trip={card}
         destinationName={destinations.find((item) => item.destination_id === card.destination_id)?.name_vi}
         cover={card.destination_id === destination && currentCover?.primary_image
           ? { image: currentCover.primary_image, category: currentCover.category ?? null }
           : covers[card.destination_id]}
-        onOpen={() => onOpenPlan?.(card.trip_id)} />)}
-    </>;
-  };
+        onOpen={() => onOpenPlan?.(card.trip_id)} />) : null;
+  const renderAssistantTurn = (content: string, citations: ReturnType<typeof narrationCitations>, planning: PlanningFields, key?: string) => (
+    <View key={key} style={styles.assistantTurn}>
+      <View style={[bubbles.bubble, bubbles.assistantBubble]}>
+        <Text selectable style={bubbles.assistantText}>{content}</Text>
+        <NarrationSourceButton citations={citations} />
+        {renderProposal(planning.plan_proposal)}
+      </View>
+      {renderCreatedPlans(planning.created_plans)}
+    </View>
+  );
   const renderMessage = (message: Message) => message.role === "user"
     ? <View key={message.message_id} style={[bubbles.bubble, bubbles.userBubble]}><Text selectable style={bubbles.userText}>{message.content}</Text></View>
-    : <View key={message.message_id} style={[bubbles.bubble, bubbles.assistantBubble]}><Text selectable style={bubbles.assistantText}>{message.content}</Text><NarrationSourceButton citations={narrationCitations(message.citations_json)} />{renderPlanning(message)}</View>;
+    : renderAssistantTurn(message.content, narrationCitations(message.citations_json), message, message.message_id);
   const contextPhoto = selected[0]?.primary_image ?? null;
   const clarification = lastTurn?.result.status === "needs_clarification" ? lastTurn.result : null;
   const suggestedDestination = onNew ? clarification?.suggested_destination_id : null;
@@ -381,7 +390,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(renderMessage)}
       {!locked && !archived && messages.some((message) => message.role === "assistant" && narrationCitations(message.citations_json).length) ? <View style={styles.row}><ChoiceChip label="Chi tiết hơn" selected={false} onPress={() => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); }} /></View> : null}
       {pendingQuestion && busy ? <View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{pendingQuestion}</Text></View> : null}
-      {lastTurn?.result.answer ? <><View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{lastTurn.question}</Text></View><View style={[bubbles.bubble, bubbles.assistantBubble]}><Text selectable style={bubbles.assistantText}>{lastTurn.result.answer}</Text><NarrationSourceButton citations={narrationCitations(lastTurn.result.citations)} />{renderPlanning(lastTurn.result)}</View></> : null}
+      {lastTurn?.result.answer ? <><View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{lastTurn.question}</Text></View>{renderAssistantTurn(lastTurn.result.answer, narrationCitations(lastTurn.result.citations), lastTurn.result)}</> : null}
       {lastTurn && (clarification?.clarification_options?.length || suggestedDestination) ? <View style={styles.row}>{clarification?.clarification_options?.map((item) => <ChoiceChip key={item.poi_id} label={item.title} selected={false} onPress={() => { if (busy) return; choosePoi(item.poi_id); void send(lastTurn.question, [item.poi_id], mode); }} />)}{suggestedDestination && onNew ? <AppButton label="Mở hội thoại ở điểm đến đó" onPress={() => onNew(suggestedDestination, lastTurn.question)} /> : null}</View> : null}
       {busy ? <View accessibilityLiveRegion="polite"><TypingBubble label={stage ? stageLabels[stage] : "Đang gửi câu hỏi…"} />{planProgress ? <Text style={styles.caption}>Đang tạo kế hoạch {planProgress.plan_index}/{planProgress.plan_count}…</Text> : null}</View> : null}
       {historyError ? <View style={styles.panel}><Text style={styles.error}>Chưa tải lại được lịch sử. Không cần gửi lại câu hỏi đã trả lời.</Text><AppButton label="Tải lại lịch sử" variant="outline" disabled={locked || loading || historyRetrying} onPress={() => void retryHistory()} /></View> : null}

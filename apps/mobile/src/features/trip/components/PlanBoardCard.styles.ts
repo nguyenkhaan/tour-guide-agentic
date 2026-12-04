@@ -20,9 +20,5 @@ export const styles = StyleSheet.create({
   titleSaveBtn: { backgroundColor: tokens.color.ink },
   titleEditError: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: tokens.type.caption },
   cardTablet: { flex: 1 },
-  chatCardCover: { height: 108 },
-  chatTitleRow: { alignItems: "flex-start", flexDirection: "column", gap: 4 },
-  chatOpenHint: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: 8 },
-  chatOpenText: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13 },
   deletedCard: { borderLeftColor: tokens.color.line, padding: tokens.spacing.md }
 });

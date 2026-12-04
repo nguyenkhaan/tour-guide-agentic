@@ -6595,6 +6595,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "day_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Count"
+          },
           "destination_id": {
             "maxLength": 64,
             "minLength": 1,
@@ -6644,6 +6655,14 @@
               }
             ],
             "title": "Itinerary Confirmation"
+          },
+          "preview_stops": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanBoardStopPreviewDTO"
+            },
+            "title": "Preview Stops",
+            "type": "array"
           },
           "requested_destination": {
             "anyOf": [
@@ -6701,6 +6720,17 @@
             "title": "Status",
             "type": "string"
           },
+          "stop_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Count"
+          },
           "title": {
             "anyOf": [
               {
@@ -6741,6 +6771,36 @@
           "created_at"
         ],
         "title": "PlanBoardCardDTO",
+        "type": "object"
+      },
+      "PlanBoardStopPreviewDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "default": false,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "poi_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Name"
+          },
+          "slot_id": {
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id"
+        ],
+        "title": "PlanBoardStopPreviewDTO",
         "type": "object"
       },
       "PlanProgressDTO": {

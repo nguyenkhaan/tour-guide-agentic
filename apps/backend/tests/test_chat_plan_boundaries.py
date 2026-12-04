@@ -28,11 +28,14 @@ from src.agentic.workflows.planning.graph import get_planner_resources
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
+from src.modules.conversation.conversation_service import ConversationService
+from src.modules.conversation.message_dto import MessageResponse
 from src.modules.narration import narration_service
 from src.modules.narration.narration_dto import (
     NarrationRequest,
     NarrationResponse,
     NarrationRunResponse,
+    PlanBoardCardDTO,
     PlanProgressDTO,
     PlanProposalDTO,
     PlanProposalSpecDTO,
@@ -63,6 +66,76 @@ def _proposal() -> PlanProposalDTO:
             for index in (1, 2)
         ),
     )
+
+
+class ChatPlanPreviewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_history_replaces_snapshot_preview_from_current_itinerary(self) -> None:
+        now = datetime.now(UTC)
+        card = PlanBoardCardDTO(
+            trip_id=uuid4(), destination_id="da-lat", status="draft", created_at=now
+        )
+        messages = [
+            MessageResponse(
+                message_id=uuid4(),
+                agent_session_id=uuid4(),
+                role="assistant",
+                content="Draft created.",
+                created_at=now,
+                created_plans=(card,),
+            )
+        ]
+        day = {
+            "day_number": 1,
+            "date": now.date().isoformat(),
+            "slots": [
+                {
+                    "slot_id": f"slot-{index}",
+                    "poi_id": "da-lat:poi:001",
+                    "poi_name": f"Stop {index}",
+                    "destination_id": "da-lat",
+                    "slot_role": "lodging_checkout" if index == 0 else "activity",
+                    "start_time": "10:00:00",
+                    "end_time": "11:00:00",
+                }
+                for index in range(6)
+            ],
+        }
+        trip = TripStateModel(
+            trip_id=card.trip_id,
+            destination_id=card.destination_id,
+            status="planned",
+            created_at=now,
+            state_json={
+                "itinerary": {"itinerary": {"destination_id": "da-lat", "days": [day]}},
+                "completed_slot_ids": ["slot-2"],
+            },
+        )
+        database = AsyncMock()
+        database.scalars.return_value = [trip]
+        service = ConversationService(database)
+
+        await service._hydrate_created_plans(messages, "owner")
+
+        hydrated = messages[0].created_plans[0]
+        self.assertEqual((hydrated.day_count, hydrated.stop_count), (1, 5))
+        self.assertEqual(
+            [stop.slot_id for stop in hydrated.preview_stops], [f"slot-{i}" for i in range(1, 5)]
+        )
+        self.assertEqual(
+            [stop.completed for stop in hydrated.preview_stops], [False, True, False, False]
+        )
+        self.assertEqual(
+            messages[0].metadata_json["created_plans"], [hydrated.model_dump(mode="json")]
+        )
+
+        database.scalars.return_value = []
+        await service._hydrate_created_plans(messages, "owner")
+        unavailable = messages[0].created_plans[0]
+        self.assertTrue(unavailable.is_deleted)
+        self.assertEqual(
+            (unavailable.day_count, unavailable.stop_count, unavailable.preview_stops),
+            (None, None, ()),
+        )
 
 
 class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
@@ -326,6 +399,10 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(card["review_complete"], True)
             self.assertIs(card["requires_user_attention"], False)
             self.assertIsNone(card["error_message"])
+            self.assertEqual(card["day_count"], 1)
+            self.assertGreater(card["stop_count"], 0)
+            self.assertEqual(len(card["preview_stops"]), min(4, card["stop_count"]))
+            self.assertTrue(all(not stop["completed"] for stop in card["preview_stops"]))
 
             messages = await client.get(
                 f"/api/agent-sessions/{session_id}/messages?destination_id=da-lat",

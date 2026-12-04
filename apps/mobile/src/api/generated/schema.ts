@@ -3771,6 +3771,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Day Count */
+            day_count?: number | null;
             /** Destination Id */
             destination_id: string;
             /** End Date */
@@ -3784,6 +3786,11 @@ export interface components {
             is_deleted: boolean;
             /** Itinerary Confirmation */
             itinerary_confirmation?: ("draft" | "confirmed") | null;
+            /**
+             * Preview Stops
+             * @default []
+             */
+            preview_stops: components["schemas"]["PlanBoardStopPreviewDTO"][];
             /** Requested Destination */
             requested_destination?: string | null;
             /** Requires User Attention */
@@ -3797,6 +3804,8 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "planned" | "in_progress" | "completed" | "cancelled";
+            /** Stop Count */
+            stop_count?: number | null;
             /** Title */
             title?: string | null;
             /**
@@ -3806,6 +3815,18 @@ export interface components {
             trip_id: string;
             /** Validation Status */
             validation_status?: ("valid" | "warning" | "invalid") | null;
+        };
+        /** PlanBoardStopPreviewDTO */
+        PlanBoardStopPreviewDTO: {
+            /**
+             * Completed
+             * @default false
+             */
+            completed: boolean;
+            /** Poi Name */
+            poi_name?: string | null;
+            /** Slot Id */
+            slot_id: string;
         };
         /** PlanProgressDTO */
         PlanProgressDTO: {

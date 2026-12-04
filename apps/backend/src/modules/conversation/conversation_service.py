@@ -47,8 +47,13 @@ from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
     prepare_memory_input,
 )
-from src.modules.narration.narration_dto import PlanBoardCardDTO, PlanProposalDTO
+from src.modules.narration.narration_dto import (
+    PlanBoardCardDTO,
+    PlanProposalDTO,
+    plan_board_preview,
+)
 from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import ItineraryDTO
 from src.shared.trip_profile_dto import get_enabled_destination_ids
 from src.shared.trip_state_dto import TripState
 
@@ -693,6 +698,7 @@ class ConversationService:
                                 "budget_total_vnd": None,
                                 "start_date": None,
                                 "end_date": None,
+                                **plan_board_preview(None),
                             }
                         )
                     )
@@ -701,6 +707,14 @@ class ConversationService:
                     state = TripState.model_validate(trip.state_json)
                 except ValidationError:
                     state = TripState()
+                itinerary = None
+                if state.itinerary is not None:
+                    try:
+                        itinerary = ItineraryDTO.model_validate(
+                            state.itinerary.get("itinerary", state.itinerary)
+                        )
+                    except ValidationError:
+                        pass
                 cards.append(
                     PlanBoardCardDTO.model_validate(
                         {
@@ -716,6 +730,7 @@ class ConversationService:
                             if state.profile
                             else None,
                             "itinerary_confirmation": state.itinerary_confirmation,
+                            **plan_board_preview(itinerary, state.completed_slot_ids),
                         }
                     )
                 )

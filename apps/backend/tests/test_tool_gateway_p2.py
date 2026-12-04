@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 from unittest.mock import patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -561,6 +562,23 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     await CheckRestrictedAreaTool(destinations)("da-lat", "da-lat:poi:001")
                 self.assertEqual(error.exception.code, "invalid_data")
 
+    async def test_restriction_checks_reuse_yaml_across_dalat_pois(self):
+        destinations = DestinationRegistry()
+        destination_id = "da-lat"
+        pois = destinations.list_pois(destination_id)
+        self.assertGreater(len(pois), 1)
+        restrictions = CheckRestrictedAreaTool(destinations)
+        restrictions.list_active_areas(destination_id)
+
+        with patch.object(yaml, "safe_load", wraps=yaml.safe_load) as read_yaml:
+            started = perf_counter()
+            for poi in pois:
+                await restrictions(destination_id, poi["poi_id"])
+            elapsed = perf_counter() - started
+
+        read_yaml.assert_not_called()
+        self.assertLess(elapsed, 1, f"{len(pois)} restriction checks took {elapsed:.3f}s")
+
     async def test_approved_official_circle_only_blocks_while_effective(self):
         now = datetime(2026, 11, 12, tzinfo=UTC)
         destinations = DestinationRegistry()
@@ -613,22 +631,20 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 restriction_path.write_text(
                     yaml.safe_dump({"restrictions": [area]}), encoding="utf-8"
                 )
-                result = await CheckRestrictedAreaTool(destinations, clock=lambda: now)(
-                    "da-lat", "da-lat:poi:001"
-                )
+                current = now
+                restrictions = CheckRestrictedAreaTool(destinations, clock=lambda: current)
+                result = await restrictions("da-lat", "da-lat:poi:001")
                 self.assertEqual(result.status, "active")
                 self.assertEqual(result.matched_areas[0].area_id, area["area_id"])
-                expired = await CheckRestrictedAreaTool(
-                    destinations, clock=lambda: now + timedelta(days=2)
-                )("da-lat", "da-lat:poi:001")
+                current = now + timedelta(days=2)
+                expired = await restrictions("da-lat", "da-lat:poi:001")
                 self.assertEqual(expired.status, "unknown")
+                current = now
                 area["geometry_scope"] = "landmark_pin"
                 restriction_path.write_text(
                     yaml.safe_dump({"restrictions": [area]}), encoding="utf-8"
                 )
-                pin = await CheckRestrictedAreaTool(destinations, clock=lambda: now)(
-                    "da-lat", "da-lat:poi:001"
-                )
+                pin = await restrictions("da-lat", "da-lat:poi:001")
                 self.assertEqual(pin.status, "unknown")
                 area["geometry_scope"] = "hazard_boundary"
                 area["geometry_type"] = "polygon"
@@ -643,15 +659,11 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 restriction_path.write_text(
                     yaml.safe_dump({"restrictions": [area]}), encoding="utf-8"
                 )
-                polygon = await CheckRestrictedAreaTool(destinations, clock=lambda: now)(
-                    "da-lat", "da-lat:poi:001"
-                )
+                polygon = await restrictions("da-lat", "da-lat:poi:001")
                 self.assertEqual(polygon.status, "active")
                 inventory["sources"][-1]["status"] = "needs_review"
                 inventory_path.write_text(yaml.safe_dump(inventory), encoding="utf-8")
-                unreviewed = await CheckRestrictedAreaTool(destinations, clock=lambda: now)(
-                    "da-lat", "da-lat:poi:001"
-                )
+                unreviewed = await restrictions("da-lat", "da-lat:poi:001")
                 self.assertEqual(unreviewed.status, "unknown")
 
     async def test_routing_success_cache_stale_and_cross_destination(self):

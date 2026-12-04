@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { Check, ChevronRight, MoreHorizontal, X } from "lucide-react-native";
+import { Check, MoreHorizontal, X } from "lucide-react-native";
 
 import type { TripResponse } from "../../../api/client/tourGuideApi";
 import { Badge } from "../../../components/Badge";
 import { MonoLabel } from "../../../components/MonoLabel";
+import { StopStrip, type StopPreview } from "../../../components/trip/StopStrip";
 import type { DestinationCover } from "../../../components/trip/useDestinationCovers";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { tokens } from "../../../theme/tokens";
@@ -22,6 +23,9 @@ export interface PlanBoardCardData {
   status: TripResponse["status"];
   itinerary_confirmation?: "draft" | "confirmed" | null;
   budget_total_vnd?: number | null;
+  day_count?: number | null;
+  stop_count?: number | null;
+  preview_stops?: ReadonlyArray<StopPreview> | null;
   created_at: string;
   is_deleted?: boolean;
 }
@@ -69,11 +73,6 @@ function shortDateRangeVi(start: string | null | undefined, end: string | null |
     : `${Number(startDay)} Thg ${Number(startMonth)} – ${Number(endDay)} Thg ${Number(endMonth)}`;
 }
 
-function formatCreatedAtVi(value: string): string {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "Ngày tạo chưa xác minh" : `Tạo ngày ${parsed.toLocaleDateString("vi-VN")}`;
-}
-
 export function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
   if (!profile || typeof profile !== "object") return null;
   const budget = (profile as Record<string, unknown>).budget_vnd;
@@ -97,6 +96,9 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
   const displayTitle = tripDisplayTitle(trip, destinationName);
   const destination = destinationLabel(trip, destinationName);
   const budget = trip.budget_total_vnd == null ? "ngân sách chưa xác minh" : `${trip.budget_total_vnd.toLocaleString("vi-VN")} ₫`;
+  const stopSummary = list?.stopSummary ?? (trip.day_count && trip.stop_count != null
+    ? `${trip.day_count} ngày · ${trip.stop_count} điểm dừng`
+    : null) ?? (list && draft ? "Bản nháp" : destination);
   const edit = list?.edit;
   const testID = `${list ? "plan-card" : "chat-plan-card"}-${trip.trip_id}`;
 
@@ -118,7 +120,7 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
         if (list?.selectionMode) list.onSelect();
         else if (!edit) onOpen();
       }} style={({ pressed }) => pressed && styles.cardPressed} testID={testID}>
-      <View style={[styles.cardCover, !list && styles.chatCardCover]}>
+      <View style={styles.cardCover}>
         <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
         <Badge label={status} style={styles.coverBadge} tone={neutralStatus ? "neutral" : "lime"} />
         {list?.selectionMode ? <Pressable accessibilityLabel={`Chọn ${displayTitle}`} accessibilityRole="checkbox"
@@ -132,7 +134,7 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
         </Pressable> : null}
       </View>
       <View style={styles.cardBody}>
-        <View style={[styles.cardTitleRow, !list && styles.chatTitleRow]}>
+        <View style={styles.cardTitleRow}>
           {edit ? <>
             <TextInput accessibilityLabel="Tên kế hoạch" autoFocus editable={!edit.isSaving} maxLength={255}
               onChangeText={edit.onChangeTitle} onSubmitEditing={edit.onSave} returnKeyType="done"
@@ -148,19 +150,13 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
               {edit.isSaving ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
             </Pressable>
           </> : <>
-            <Text numberOfLines={list ? 1 : 2} style={styles.cardTitle}>{displayTitle}</Text>
+            <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
             <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
           </>}
         </View>
         {edit?.error ? <Text style={styles.titleEditError}>{edit.error}</Text> : null}
-        <MonoLabel style={styles.cardMeta}>{`${list?.stopSummary ?? (list && draft ? "Bản nháp" : destination)} · ${budget}`}</MonoLabel>
-        {list ? list.stopStrip : <>
-          <MonoLabel style={styles.cardMeta}>{formatCreatedAtVi(trip.created_at)}</MonoLabel>
-          <View style={styles.chatOpenHint}>
-            <Text style={styles.chatOpenText}>{draft ? "Tiếp tục" : "Xem lịch trình"}</Text>
-            <ChevronRight color={tokens.color.green} size={16} />
-          </View>
-        </>}
+        <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
+        {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
       </View>
     </Pressable>
   </View>;

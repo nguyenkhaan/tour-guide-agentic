@@ -1,11 +1,13 @@
+from collections.abc import Iterable
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
 
 from src.agentic.tools.retrieve_knowledge.contract import PoiId
 from src.shared.destination_dto import DestinationId
+from src.shared.itinerary_dto import LODGING_ROLES, ItineraryDTO
 from src.shared.memory_dto import MemoryProposalResultResponse
 
 Language = Literal["vi", "en"]
@@ -67,6 +69,43 @@ class PlanProposalDTO(BaseModel):
     plans: tuple[PlanProposalSpecDTO, ...] = Field(min_length=1, max_length=3)
 
 
+class PlanBoardStopPreviewDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slot_id: str
+    poi_name: str | None = None
+    completed: bool = False
+
+
+class _PlanBoardPreview(TypedDict):
+    day_count: int | None
+    stop_count: int | None
+    preview_stops: tuple[PlanBoardStopPreviewDTO, ...]
+
+
+def plan_board_preview(
+    itinerary: ItineraryDTO | None, completed_slot_ids: Iterable[str] = ()
+) -> _PlanBoardPreview:
+    if itinerary is None:
+        return {"day_count": None, "stop_count": None, "preview_stops": ()}
+    stops = [
+        slot for day in itinerary.days for slot in day.slots if slot.slot_role not in LODGING_ROLES
+    ]
+    completed = set(completed_slot_ids)
+    return {
+        "day_count": len(itinerary.days),
+        "stop_count": len(stops),
+        "preview_stops": tuple(
+            PlanBoardStopPreviewDTO(
+                slot_id=slot.slot_id,
+                poi_name=slot.poi_name,
+                completed=slot.slot_id in completed,
+            )
+            for slot in stops[:4]
+        ),
+    }
+
+
 class PlanBoardCardDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -79,6 +118,9 @@ class PlanBoardCardDTO(BaseModel):
     status: Literal["draft", "planned", "in_progress", "completed", "cancelled"]
     itinerary_confirmation: Literal["draft", "confirmed"] | None = None
     budget_total_vnd: int | None = None
+    day_count: int | None = None
+    stop_count: int | None = None
+    preview_stops: tuple[PlanBoardStopPreviewDTO, ...] = ()
     created_at: datetime
     is_deleted: bool = False
     error_message: str | None = None

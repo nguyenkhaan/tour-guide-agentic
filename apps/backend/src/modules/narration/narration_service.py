@@ -52,6 +52,7 @@ from src.modules.narration.narration_dto import (
     PlanBoardCardDTO,
     PlanProgressDTO,
     PlanProposalDTO,
+    plan_board_preview,
 )
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
@@ -1116,6 +1117,7 @@ class NarrationService:
                             review_complete=itinerary.review_complete,
                             requires_user_attention=needs_attention,
                             error_message=error_message,
+                            **plan_board_preview(itinerary.itinerary),
                         )
                     )
                     await self._db.rollback()

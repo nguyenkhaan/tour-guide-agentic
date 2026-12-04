@@ -215,6 +215,7 @@ def create_gather_facts_node(
             poi_items = [item for item in poi_items if item.poi_id not in must_exclude]
 
             async def inspect_candidate(item: PoiSummary) -> tuple[PoiSummary, str | None] | None:
+                await asyncio.sleep(0)
                 is_restricted = False
                 try:
                     restriction = RestrictedAreaOutput.model_validate(

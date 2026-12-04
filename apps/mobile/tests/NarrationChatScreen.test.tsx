@@ -49,6 +49,25 @@ async function ask(text = "Ga Đà Lạt hoàn thành năm nào?") {
 
 async function scope() { fireEvent.press(await screen.findByLabelText(/^Đổi ngữ cảnh:/)); }
 
+it("shows saved plan metrics and the shared stop strip without plans-list controls", async () => {
+  const api = apiFixture();
+  api.listSessionMessages.mockResolvedValue({ items: [{
+    ...message,
+    created_plans: [{
+      trip_id: "draft-trip", destination_id: "da-lat", title: "Chuyến đi thử",
+      status: "draft", created_at: session.created_at, day_count: 2, stop_count: 3,
+      preview_stops: [{ slot_id: "visit-1", poi_name: "Ga Đà Lạt", completed: true }]
+    }]
+  }], has_more: false, next_cursor: null });
+  show(api, { destinationId: "da-lat", agentSessionId: "session-1", chatIntent: "auto" });
+
+  expect(await screen.findByTestId("chat-plan-card-draft-trip")).toBeTruthy();
+  expect(screen.getByText(/2 ngày · 3 điểm dừng/)).toBeTruthy();
+  expect(screen.getByLabelText("Điểm dừng: Ga Đà Lạt")).toBeTruthy();
+  expect(screen.queryByLabelText(/Đổi tên kế hoạch/)).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+});
+
 it("puts the composer first, creates a session on first send and opens only server sources", async () => {
   const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   const api = show();
