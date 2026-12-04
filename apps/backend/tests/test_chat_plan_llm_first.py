@@ -1,6 +1,6 @@
 import json
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 from langchain_core.messages import BaseMessage
@@ -16,6 +16,7 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.contract import ExtractedTravelers
 from src.agentic.workflows.plan_chat.contract import (
+    ChatPlanState,
     PlanChatDecision,
     PlanChatExtraction,
     PlanChatInput,
@@ -27,6 +28,7 @@ from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference
 
 ACCOMMODATION = "da-lat:poi:027"
 CAFE = "da-lat:poi:024"
+LAKE = "da-lat:poi:009"
 PALACE = "da-lat:poi:003"
 OTHER_DESTINATION_ACCOMMODATION = "nha-trang:poi:026"
 OTHER_DESTINATION_POI = "nha-trang:poi:001"
@@ -232,7 +234,7 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         revised = await extract_plans(
             self.runtime(decision),
             self.registry,
-            "Kế hoạch 1 bỏ Dinh Bảo Đại nhé.",
+            "Kế hoạch 1 bỏ hết các điểm muốn ghé nhé.",
             previous,
             "awaiting_approval_adjacent",
         )
@@ -263,33 +265,71 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(revised.plans[0].preferred_poi_ids, [CAFE])
         self.assertEqual(revised.plans[0].budget_vnd.total, 4_000_000)
 
-    def test_poi_removals_are_in_the_model_schema_but_not_serialized(self) -> None:
+    def test_poi_deltas_are_in_the_model_schema_but_not_serialized(self) -> None:
         plan_schema = strict_json_schema(PlanChatDecision)["$defs"]["PlanChatInput"]
-        self.assertIn("removed_poi_ids", plan_schema["required"])
-        self.assertEqual(PlanChatInput.model_validate({}).removed_poi_ids, [])
-        plan = PlanChatInput(removed_poi_ids=[PALACE])
-        self.assertNotIn("removed_poi_ids", plan.model_dump(mode="json"))
+        state = ChatPlanState(
+            intake=PlanChatExtraction(
+                intent="planning",
+                plans=(PlanChatInput(added_poi_ids=[LAKE], removed_poi_ids=[PALACE]),),
+            ),
+            expires_at=datetime.now(UTC),
+        )
+        serialized = state.model_dump(mode="json")
+        restored = ChatPlanState.model_validate(serialized)
+        for field in ("added_poi_ids", "removed_poi_ids"):
+            with self.subTest(field=field):
+                self.assertIn(field, plan_schema["required"])
+                self.assertNotIn(field, serialized["intake"]["plans"][0])
+                self.assertEqual(getattr(restored.intake.plans[0], field), [])
 
-    async def test_first_turn_applies_removals_to_positive_stops(self) -> None:
+    async def test_first_turn_combines_positive_stops_before_removals(self) -> None:
         decision = PlanChatDecision(
             intent="planning",
-            plans=(PlanChatInput(preferred_poi_ids=[PALACE, CAFE], removed_poi_ids=[PALACE]),),
+            plans=(
+                PlanChatInput(
+                    preferred_poi_ids=[PALACE, CAFE],
+                    added_poi_ids=[CAFE, LAKE, PALACE],
+                    removed_poi_ids=[PALACE],
+                ),
+            ),
         )
 
         intake = await extract_plans(
-            self.runtime(decision), self.registry, "Ghé quán cà phê, đừng đi Dinh Bảo Đại.", None
+            self.runtime(decision),
+            self.registry,
+            "Ghé quán cà phê và Hồ Xuân Hương, đừng đi Dinh Bảo Đại.",
+            None,
         )
 
-        self.assertEqual(intake.plans[0].preferred_poi_ids, [CAFE])
+        self.assertEqual(intake.plans[0].preferred_poi_ids, [CAFE, LAKE])
+        self.assertEqual(intake.plans[0].added_poi_ids, [])
         self.assertEqual(intake.plans[0].removed_poi_ids, [])
 
-    async def test_revision_subtracts_only_from_the_target_plans_preferred_stops(self) -> None:
-        for baseline, replacement, expected in (
-            ([PALACE], None, []),
-            ([PALACE, CAFE], None, [CAFE]),
-            ([PALACE], [CAFE, PALACE], [CAFE]),
+    async def test_poi_revisions_only_change_the_target_plan(self) -> None:
+        remove = "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé."
+        for question, baseline, edit, expected in (
+            (remove, [PALACE], PlanChatInput(plan_index=1, removed_poi_ids=[PALACE]), []),
+            (remove, [PALACE, CAFE], PlanChatInput(plan_index=1, removed_poi_ids=[PALACE]), [CAFE]),
+            (
+                "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương.",
+                [PALACE, CAFE],
+                PlanChatInput(plan_index=1, added_poi_ids=[LAKE], removed_poi_ids=[PALACE]),
+                [CAFE, LAKE],
+            ),
+            (
+                "Kế hoạch số 1 ghé thêm Hồ Xuân Hương.",
+                [PALACE, CAFE],
+                PlanChatInput(plan_index=1, added_poi_ids=[LAKE]),
+                [PALACE, CAFE, LAKE],
+            ),
+            (
+                "Sửa kế hoạch số 1: chỉ đi Hồ Xuân Hương thôi.",
+                [PALACE, CAFE],
+                PlanChatInput(plan_index=1, preferred_poi_ids=[LAKE]),
+                [LAKE],
+            ),
         ):
-            with self.subTest(baseline=baseline, replacement=replacement):
+            with self.subTest(question=question, baseline=baseline):
                 previous = PlanChatExtraction(
                     intent="planning",
                     plan_count=2,
@@ -301,26 +341,20 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
                 decision = PlanChatDecision(
                     intent="planning",
                     proposal_action="revise",
-                    plans=(
-                        PlanChatInput(
-                            plan_index=1,
-                            preferred_poi_ids=replacement,
-                            removed_poi_ids=[PALACE],
-                        ),
-                    ),
+                    plans=(edit,),
                 )
 
                 revised = await extract_plans(
                     self.runtime(decision),
                     self.registry,
-                    "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
-                    "Giữ nguyên kế hoạch số 2.",
+                    f"{question} Giữ nguyên kế hoạch số 2.",
                     previous,
                     "awaiting_approval_adjacent",
                 )
 
                 self.assertEqual(revised.plans[0].preferred_poi_ids, expected)
                 self.assertEqual(revised.plans[1], previous.plans[1])
+                self.assertEqual(revised.plans[0].added_poi_ids, [])
                 self.assertEqual(revised.plans[0].removed_poi_ids, [])
 
     async def test_single_token_destination_resolves_but_unspecified_stays_unresolved(self) -> None:
@@ -385,7 +419,10 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["pending_proposal_status"], "awaiting_approval_interrupted")
         self.assertIn("da-lat", data["poi_catalog"])
         self.assertIn(ACCOMMODATION, [row[0] for row in data["poi_catalog"]["da-lat"]])
-        self.assertIn("Never include negated or excluded stops", prompt)
+        self.assertIn("negated or excluded stops in preferred_poi_ids or added_poi_ids", prompt)
+        self.assertIn("preferred_poi_ids=null, added_poi_ids=[]", prompt)
+        self.assertIn('preferred_poi_ids=null, added_poi_ids=["da-lat:poi:009"]', prompt)
+        self.assertIn('preferred_poi_ids=["da-lat:poi:009"], added_poi_ids=[]', prompt)
         self.assertIn("Leave requested_destination null if unspecified", prompt)
         self.assertIn("tự đặt phòng rồi", prompt)
         self.assertIn("không cần lưu trú", prompt)

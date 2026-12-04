@@ -46,6 +46,9 @@ REMOVE_STOP_QUESTION = "Bỏ Dinh Bảo Đại khỏi kế hoạch 1 nhé."
 SUBTRACT_STOP_QUESTION = (
     "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. Giữ nguyên kế hoạch số 2."
 )
+MIXED_STOP_QUESTION = (
+    "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương. Giữ nguyên kế hoạch số 2."
+)
 REPLACE_STOP_QUESTION = "Kế hoạch 2 ghé Hồ Xuân Hương thay vì quán cà phê nhé."
 PALACE = "da-lat:poi:003"
 CAFE = "da-lat:poi:024"
@@ -108,6 +111,14 @@ class ProposalClassifierFixture:
                 intent="planning",
                 proposal_action="revise",
                 plans=(PlanChatInput(plan_index=1, removed_poi_ids=[PALACE]),),
+            )
+        if data["message"] == MIXED_STOP_QUESTION:
+            return PlanChatDecision(
+                intent="planning",
+                proposal_action="revise",
+                plans=(
+                    PlanChatInput(plan_index=1, added_poi_ids=[LAKE], removed_poi_ids=[PALACE]),
+                ),
             )
         if data["message"] == REPLACE_STOP_QUESTION:
             return PlanChatDecision(
@@ -255,6 +266,8 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                 **overrides,
             },
         )
+        self.assertNotIn('"added_poi_ids"', response.text)
+        self.assertNotIn('"removed_poi_ids"', response.text)
         if path == SYNC_PATH:
             self.assertEqual(response.status_code, 200, response.text)
             return NarrationResponse.model_validate(response.json())
@@ -269,6 +282,8 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
                 run = NarrationRunResponse.model_validate(poll.json())
                 if run.status != "running":
                     self.assertEqual(run.status, "completed")
+                    self.assertNotIn('"added_poi_ids"', poll.text)
+                    self.assertNotIn('"removed_poi_ids"', poll.text)
                     assert run.result is not None
                     return run.result
                 await asyncio.sleep(0.25)
@@ -574,6 +589,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
             persisted_intake = latest.metadata_json["plan_chat_state"]["intake"]
             self.assertIsNone(persisted_intake["proposal_action"])
             for persisted_plan in persisted_intake["plans"]:
+                self.assertNotIn("added_poi_ids", persisted_plan)
                 self.assertNotIn("removed_poi_ids", persisted_plan)
         self.assertEqual(await self.owned_trips(), [])
 
@@ -587,6 +603,7 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(proposals[str(original.proposal_id)]["status"], "superseded")
         self.assertEqual(proposals[str(revised.proposal_id)], revised.model_dump(mode="json"))
         self.assertNotIn('"proposal_action"', response.text)
+        self.assertNotIn('"added_poi_ids"', response.text)
         self.assertNotIn('"removed_poi_ids"', response.text)
         return original, revised
 
@@ -639,6 +656,21 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_sole_poi_subtraction_is_visible_in_message_history(self) -> None:
         await self.assert_poi_subtraction_persists_public_proposal(RUNS_PATH, ())
+
+    async def assert_mixed_poi_revision_persists_public_proposal(self, path: str) -> None:
+        original, revised = await self.revise_proposal(
+            path, MIXED_STOP_QUESTION, ((PALACE, CAFE), PALACE)
+        )
+
+        self.assertEqual(original.plans[0].preferred_poi_ids, (PALACE, CAFE))
+        self.assertEqual(revised.plans[0].preferred_poi_ids, (CAFE, LAKE))
+        self.assertEqual(revised.plans[1].preferred_poi_ids, original.plans[1].preferred_poi_ids)
+
+    async def test_sync_mixed_poi_revision_is_visible_in_message_history(self) -> None:
+        await self.assert_mixed_poi_revision_persists_public_proposal(SYNC_PATH)
+
+    async def test_async_mixed_poi_revision_is_visible_in_message_history(self) -> None:
+        await self.assert_mixed_poi_revision_persists_public_proposal(RUNS_PATH)
 
     async def assert_poi_replacement_persists_public_proposal(self, path: str) -> None:
         original, revised = await self.revise_proposal(path, REPLACE_STOP_QUESTION, (PALACE, CAFE))

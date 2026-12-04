@@ -17,8 +17,27 @@ class PlanChatInput(TripProfileExtractionFields):
     plan_index: int | None = Field(default=None, ge=1, le=3)
     title: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=200)
-    preferred_poi_ids: list[NonEmptyStr] | None = Field(default=None, max_length=20)
-    removed_poi_ids: list[NonEmptyStr] = Field(default_factory=list, max_length=20, exclude=True)
+    added_poi_ids: list[NonEmptyStr] = Field(
+        default_factory=list,
+        max_length=20,
+        exclude=True,
+        description="New stops explicitly added to an existing plan, not stops already in it.",
+    )
+    removed_poi_ids: list[NonEmptyStr] = Field(
+        default_factory=list,
+        max_length=20,
+        exclude=True,
+        description="Named stops to remove, skip or avoid, not the remaining stops.",
+    )
+    preferred_poi_ids: list[NonEmptyStr] | None = Field(
+        default=None,
+        max_length=20,
+        description=(
+            "Initial preferences or an explicitly requested full replacement ([] to clear all). "
+            "For any incremental revision, including add and remove together, this MUST be null; "
+            "use added_poi_ids and removed_poi_ids instead. Do not copy prior preferences here."
+        ),
+    )
 
 
 class PlanChatDecision(BaseModel):
