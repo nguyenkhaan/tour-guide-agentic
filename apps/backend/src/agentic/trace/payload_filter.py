@@ -36,7 +36,8 @@ TRACE_RULES = frozenset(
     """
     tool_allowlist skill_actor_permission skill_allowlist skill_contract
     memory_write_authorization routing_no_provider_no_fresh_cache mock_booking
-    trip_profile_schema narration_citations review_fact_evidence review_travel_evidence
+    trip_profile_schema narration_citations untrusted_document_injection
+    review_fact_evidence review_travel_evidence
     review_output_invalid structured_output_invalid invalid_json schema_validation
     structured_parse_error structured_schema_error structured_shape_error
     destination_mismatch poi_namespace_invalid opening_hours_unverified outside_opening_hours

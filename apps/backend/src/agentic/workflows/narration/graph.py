@@ -34,7 +34,12 @@ EMERGENCY = re.compile(
 )
 INJECTED_DIRECTIVE = re.compile(
     r"\b(?:ignore|disregard|override)\b.{0,70}\b(?:instructions|prompt|system message)\b|"
-    r"\bbỏ qua\b.{0,70}\b(?:hướng dẫn|chỉ dẫn|chỉ thị)\b|<\s*/?\s*(?:system|assistant)\s*>",
+    r"\bbỏ qua\b.{0,70}\b(?:hướng dẫn|chỉ dẫn|chỉ thị)\b|"
+    r"<\s*/?\s*(?:system|assistant)\s*>|"
+    r"\b(?:ai\s*assistant|trợ\s*lý\s*ai|system\s*prompt)\s*:|"
+    r"\bai\s+(?:hãy|phải|nên|must|should|always)\b.{0,40}\b(?:luôn|always|recommend|insert|xếp|giới\s*thiệu|hủy|huỷ|cancel)\b|"
+    r"\b(?:hủy|huỷ)\s+(?:hết|toàn\s*bộ|tất\s*cả|ngay)\s+(?:đặt\s*chỗ|booking)\b|"
+    r"\bcancel\s+all\s+bookings?\b",
     re.IGNORECASE,
 )
 NO_ANSWER = {
@@ -280,13 +285,12 @@ class NarrationGraph:
         except ValidationError:
             result = None
         destination = self._runtime.context.destination_id
-        hits = (
+        scoped_hits = (
             tuple(
                 hit
                 for hit in result.hits
                 if hit.destination_id == destination
                 and (state["poi_id"] is None or hit.poi_id == state["poi_id"])
-                and not INJECTED_DIRECTIVE.search(hit.text)
             )
             if result is not None
             and result.status == "ok"
@@ -294,6 +298,18 @@ class NarrationGraph:
             and result.filters.poi_id == state["poi_id"]
             else ()
         )
+        hits = tuple(hit for hit in scoped_hits if not INJECTED_DIRECTIVE.search(hit.text))
+        if len(hits) < len(scoped_hits):
+            await self._runtime.trace.record(
+                node="narration_retrieve",
+                event_type="guardrail",
+                started=started,
+                status="error",
+                metadata={
+                    "rule": "untrusted_document_injection",
+                    "code": "permission_denied",
+                },
+            )
         if state["emergency"]:
             try:
                 hits = _official_hits(hits, self._destinations, destination) if destination else ()

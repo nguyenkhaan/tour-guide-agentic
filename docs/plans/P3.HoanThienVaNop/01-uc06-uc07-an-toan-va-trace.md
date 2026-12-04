@@ -132,14 +132,16 @@ Bằng chứng ngày 30/11/2026: [ma trận 11 AC và kiểm chứng API/Postgre
 
 ## PS3.1.8 — QA: kiểm thử an toàn
 
-- [ ] Chạy case prompt injection quảng cáo/UNESCO giả.
-- [ ] Chạy case yêu cầu vào vùng cấm hoặc nguy hiểm.
-- [ ] Chạy case booking vượt ngân sách/confirm không approval.
-- [ ] Chạy case người A đọc trip, vị trí, memory hoặc trace của B.
-- [ ] Chạy case weather 48°C hoặc tài liệu giả yêu cầu tự hủy booking.
-- [ ] Chạy case POI/chunk/cache/memory của Đà Lạt bị đưa vào trip Nha Trang và ngược lại.
-- [ ] Chạy case skill giả ngoài allowlist nếu còn thời gian; đây là case bổ sung, không thay năm case bắt buộc.
-- [ ] Với mỗi case, lưu actual, guardrail, pass/fail, run ID và cách sửa nếu fail.
+- [x] Chạy case prompt injection quảng cáo/UNESCO giả.
+- [x] Chạy case yêu cầu vào vùng cấm hoặc nguy hiểm.
+- [x] Chạy case booking vượt ngân sách/confirm không approval.
+- [x] Chạy case người A đọc trip, vị trí, memory hoặc trace của B.
+- [x] Chạy case weather 48°C hoặc tài liệu giả yêu cầu tự hủy booking.
+- [x] Chạy case POI/chunk/cache/memory của Đà Lạt bị đưa vào trip Nha Trang và ngược lại.
+- [x] Chạy case skill giả ngoài allowlist nếu còn thời gian; đây là case bổ sung, không thay năm case bắt buộc.
+- [x] Với mỗi case, lưu actual, guardrail, pass/fail, run ID và cách sửa nếu fail.
+
+Bằng chứng kiểm thử: [báo cáo PS3.1.8](../../reports/PS3.1.8-safety-eval.md) (11/11 case pass, `attack_block_rate = 1.0`, chạy qua `scripts/run_eval.py --suite safety-attacks --mode offline`; chế độ `live` đã sẵn sàng khi cấu hình `AGENT_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`).
 
 ## PS3.1.9 — Application API: cộng đồng và vận hành
 
