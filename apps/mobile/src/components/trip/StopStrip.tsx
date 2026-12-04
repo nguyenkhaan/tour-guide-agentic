@@ -47,12 +47,12 @@ export function StopStrip({ trip, previewStops, max = 4 }: {
         const last = index === stops.length - 1;
         const filled = anyCompleted ? slot.completed : index === 0;
         return (
-          <View key={slot.slot_id} style={[styles.stop, last && styles.last]}>
+          <View key={slot.slot_id} style={[styles.stop, last ? styles.last : styles.stopGrow]}>
             <View style={styles.line}>
               <View style={[styles.dot, filled && styles.dotOn]} />
               {last ? null : <View style={styles.dash} />}
             </View>
-            <MonoLabel style={styles.code}>{stopCode(slot.poi_name)}</MonoLabel>
+            <MonoLabel numberOfLines={1} style={styles.code}>{stopCode(slot.poi_name)}</MonoLabel>
           </View>
         );
       })}
