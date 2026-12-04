@@ -634,6 +634,12 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_async_poi_subtraction_is_visible_in_message_history(self) -> None:
         await self.assert_poi_subtraction_persists_public_proposal(RUNS_PATH, (CAFE,))
 
+    async def test_sync_partial_poi_subtraction_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_subtraction_persists_public_proposal(SYNC_PATH, (CAFE,))
+
+    async def test_async_sole_poi_subtraction_is_visible_in_message_history(self) -> None:
+        await self.assert_poi_subtraction_persists_public_proposal(RUNS_PATH, ())
+
     async def assert_poi_replacement_persists_public_proposal(self, path: str) -> None:
         original, revised = await self.revise_proposal(path, REPLACE_STOP_QUESTION, (PALACE, CAFE))
 
