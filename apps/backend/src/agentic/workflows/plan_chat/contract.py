@@ -21,21 +21,29 @@ class PlanChatInput(TripProfileExtractionFields):
         default_factory=list,
         max_length=20,
         exclude=True,
-        description="New stops explicitly added to an existing plan, not stops already in it.",
+        description=(
+            "Follow-up edits only (when previous_user_requirements is not null): new stops "
+            "explicitly added to an existing plan while keeping its other stops. "
+            "Leave [] on initial requests."
+        ),
     )
     removed_poi_ids: list[NonEmptyStr] = Field(
         default_factory=list,
         max_length=20,
         exclude=True,
-        description="Named stops to remove, skip or avoid, not the remaining stops.",
+        description=(
+            "Named stops the user explicitly asks to remove, skip, or avoid "
+            "(e.g. 'bỏ', 'đừng đi', 'không ghé')."
+        ),
     )
     preferred_poi_ids: list[NonEmptyStr] | None = Field(
         default=None,
         max_length=20,
         description=(
-            "Initial preferences or an explicitly requested full replacement ([] to clear all). "
-            "For any incremental revision, including add and remove together, this MUST be null; "
-            "use added_poi_ids and removed_poi_ids instead. Do not copy prior preferences here."
+            "When previous_user_requirements is null (initial request): list all stops the user "
+            "asks to visit for that plan, even if other stops are excluded in removed_poi_ids. "
+            "When previous_user_requirements is not null (follow-up): leave null for incremental "
+            "add/remove or unrelated edits; set only for an explicit full replacement or [] to clear all."
         ),
     )
 

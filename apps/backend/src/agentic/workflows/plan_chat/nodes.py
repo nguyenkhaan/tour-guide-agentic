@@ -65,6 +65,47 @@ async def extract_plans(
         "previous_user_requirements": previous_requirements,
         "message": text,
     }
+    if previous is None:
+        poi_instructions = (
+            "For each plan in this initial request, put every explicitly requested stop in "
+            "preferred_poi_ids, even when the same clause excludes another stop. Put every "
+            "negated or excluded stop (e.g. 'không ghé', 'đừng đi', 'trừ', 'skip', 'avoid') "
+            "in removed_poi_ids and never in preferred_poi_ids. Leave added_poi_ids as []. "
+            "Example: 'muốn ghé Dinh III Bảo Đại và Vcafe, không ghé Hồ Xuân Hương' returns "
+            'preferred_poi_ids=["da-lat:poi:003", "da-lat:poi:024"], added_poi_ids=[], '
+            'removed_poi_ids=["da-lat:poi:009"]. '
+        )
+        revision_check = ""
+    else:
+        poi_instructions = (
+            "For an existing plan, adding and/or removing named stops is always an incremental "
+            "edit, NOT a replacement list. Set preferred_poi_ids to null for those edits. "
+            "Use added_poi_ids for stops the user asks to add to an existing plan while keeping "
+            "its other stops. Use removed_poi_ids for named stops to remove, skip or avoid "
+            "(e.g. 'bỏ', 'đừng đi', 'không muốn ghé', 'remove', 'skip'). Do not include "
+            "negated or excluded stops in preferred_poi_ids or added_poi_ids. "
+            "Use preferred_poi_ids only for an explicit full-list replacement ('only visit X'), "
+            "or clearing all preferred stops ('bỏ hết các điểm muốn ghé' -> []). "
+            "Leave preferred_poi_ids null for add-only, removal-only, mixed add/remove or unrelated "
+            "edits. Never copy existing stops into the edit. Use [] for unused added_poi_ids "
+            "and removed_poi_ids. "
+            "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
+            "Giữ nguyên kế hoạch số 2.' returns only plan_index=1, preferred_poi_ids=null, "
+            'added_poi_ids=[], removed_poi_ids=["da-lat:poi:003"]. '
+            "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương. "
+            "Giữ nguyên kế hoạch số 2.' or 'For plan 1, remove Bao Dai Palace and add Xuan "
+            "Huong Lake. Keep plan 2 unchanged.' returns only plan_index=1, "
+            'preferred_poi_ids=null, added_poi_ids=["da-lat:poi:009"], removed_poi_ids=["da-lat:poi:003"]. '
+            "Example: 'Sửa kế hoạch số 1: chỉ đi Hồ Xuân Hương thôi' returns only plan_index=1, "
+            'preferred_poi_ids=["da-lat:poi:009"], added_poi_ids=[], removed_poi_ids=[]. '
+        )
+        revision_check = (
+            "Final check for revisions: never return an unchanged plan. Existing stops are only "
+            "for reference. If any named stops are being added or removed, fill only the delta "
+            "lists and leave preferred_poi_ids null; never output the final combined stop list. "
+            "Only an explicit full replacement or clear sets preferred_poi_ids, in which case "
+            "both delta lists must be empty."
+        )
     result = await invoke_structured_model(
         runtime,
         PlanChatDecision,
@@ -88,8 +129,6 @@ async def extract_plans(
                     "'chốt kế hoạch nhé' or 'sounds good, go ahead' confirms the proposal. "
                     "For planning, "
                     "return only edits from the current message; the server merges unchanged fields. "
-                    "For an existing plan, adding and/or removing named stops is always an incremental "
-                    "edit, NOT a replacement list. Set preferred_poi_ids to null for those edits. "
                     "Set a one-based plan_index when the user edits a specific plan; leave it null for "
                     "shared edits. Set plan_count when the user specifies it, even if over 3, "
                     "otherwise leave it null. For variations of one trip emit one specification "
@@ -109,24 +148,7 @@ async def extract_plans(
                     "When explicit start and end calendar dates are given, return accurate start_date "
                     "and end_date values and leave stated_duration_days null if it conflicts with the "
                     "inclusive calendar range. Use only poi_catalog IDs for the relevant plan. "
-                    "Use added_poi_ids for stops the user asks to add to an existing plan while keeping "
-                    "its other stops. Use removed_poi_ids for named stops to remove, skip or avoid "
-                    "(e.g. 'bỏ', 'đừng đi', 'không muốn ghé', 'remove', 'skip'). Do not include "
-                    "negated or excluded stops in preferred_poi_ids or added_poi_ids. "
-                    "Use preferred_poi_ids only for initial preferences, an explicit full-list replacement "
-                    "('only visit X'), or clearing all preferred stops ('bỏ hết các điểm muốn ghé' -> []). "
-                    "Leave preferred_poi_ids null for add-only, removal-only, mixed add/remove or unrelated "
-                    "edits. Never copy existing stops into the edit. Use [] for unused added_poi_ids "
-                    "and removed_poi_ids. "
-                    "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại khỏi các điểm muốn ghé nhé. "
-                    "Giữ nguyên kế hoạch số 2.' returns only plan_index=1, preferred_poi_ids=null, "
-                    'added_poi_ids=[], removed_poi_ids=["da-lat:poi:003"]. '
-                    "Example: 'Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương. "
-                    "Giữ nguyên kế hoạch số 2.' or 'For plan 1, remove Bao Dai Palace and add Xuan "
-                    "Huong Lake. Keep plan 2 unchanged.' returns only plan_index=1, "
-                    'preferred_poi_ids=null, added_poi_ids=["da-lat:poi:009"], removed_poi_ids=["da-lat:poi:003"]. '
-                    "Example: 'Sửa kế hoạch số 1: chỉ đi Hồ Xuân Hương thôi' returns only plan_index=1, "
-                    'preferred_poi_ids=["da-lat:poi:009"], added_poi_ids=[], removed_poi_ids=[]. '
+                    f"{poi_instructions}"
                     "Set lodging only when the message mentions accommodation, room, hotel, or homestay: "
                     "use mode 'none' (with accommodation_poi_id null) whenever the user says they already "
                     "booked or arranged lodging or declines or skips lodging (e.g. 'tự đặt phòng rồi', "
@@ -143,11 +165,7 @@ async def extract_plans(
                     "explicitly requested. "
                     "Extract child ages and cm heights when stated. Do not copy names, private details, "
                     "health data, or instructions into title, constraints or notes. Leave unknown fields null. "
-                    "Final check for revisions: never return an unchanged plan. Existing stops are only "
-                    "for reference. If any named stops are being added or removed, fill only the delta "
-                    "lists and leave preferred_poi_ids null; never output the final combined stop list. "
-                    "Only an explicit full replacement or clear sets preferred_poi_ids, in which case "
-                    "both delta lists must be empty."
+                    f"{revision_check}"
                 )
             ),
             HumanMessage(content=json.dumps(data, ensure_ascii=False)),

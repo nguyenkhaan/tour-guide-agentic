@@ -411,12 +411,34 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         assert plan.lodging is not None
         self.assertEqual(plan.lodging.mode, "auto")
 
+    async def test_initial_prompt_collects_requested_stops_alongside_exclusions(self) -> None:
+        await extract_plans(
+            self.runtime(PlanChatDecision(intent="planning")),
+            self.registry,
+            "Muốn ghé Dinh III Bảo Đại và Vcafe, không ghé Hồ Xuân Hương.",
+            None,
+        )
+
+        data = json.loads(self.model.messages[1].content)
+        prompt = str(self.model.messages[0].content)
+        self.assertIsNone(data["previous_user_requirements"])
+        self.assertIn("every explicitly requested stop", prompt)
+        self.assertIn("every negated or excluded stop", prompt)
+        self.assertIn(f'preferred_poi_ids=["{PALACE}", "{CAFE}"]', prompt)
+        self.assertIn(f'added_poi_ids=[], removed_poi_ids=["{LAKE}"]', prompt)
+        self.assertNotIn("preferred_poi_ids null", prompt)
+        self.assertNotIn("preferred_poi_ids=null", prompt)
+        self.assertNotIn("incremental", prompt)
+
     async def test_prompt_contains_catalog_pending_status_and_llm_first_grounding(self) -> None:
+        previous = PlanChatExtraction(
+            intent="planning", plans=(PlanChatInput(requested_destination="Dalat"),)
+        )
         await extract_plans(
             self.runtime(PlanChatDecision(intent="knowledge")),
             self.registry,
             "ok cảm ơn",
-            None,
+            previous,
             "awaiting_approval_interrupted",
         )
 
@@ -425,6 +447,9 @@ class ChatPlanLlmFirstTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["pending_proposal_status"], "awaiting_approval_interrupted")
         self.assertIn("da-lat", data["poi_catalog"])
         self.assertIn(ACCOMMODATION, [row[0] for row in data["poi_catalog"]["da-lat"]])
+        self.assertIn("Use added_poi_ids for stops the user asks to add", prompt)
+        self.assertIn("Use removed_poi_ids for named stops to remove", prompt)
+        self.assertNotIn("every explicitly requested stop", prompt)
         self.assertIn("negated or excluded stops in preferred_poi_ids or added_poi_ids", prompt)
         self.assertIn("preferred_poi_ids=null, added_poi_ids=[]", prompt)
         self.assertIn('preferred_poi_ids=null, added_poi_ids=["da-lat:poi:009"]', prompt)
