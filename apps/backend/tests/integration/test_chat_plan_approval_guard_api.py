@@ -49,10 +49,16 @@ SUBTRACT_STOP_QUESTION = (
 MIXED_STOP_QUESTION = (
     "Sửa kế hoạch số 1: bỏ Dinh Bảo Đại và thêm Hồ Xuân Hương. Giữ nguyên kế hoạch số 2."
 )
+NEGATED_INITIAL_QUESTION = (
+    "Lập hai kế hoạch cho 2 người lớn, mỗi chuyến 4 triệu, mình tự đặt phòng rồi. "
+    "1. Dalat ngày 10-11/02/2027: ghé Dinh III Bảo Đại và Vcafe, không ghé Hồ Xuân Hương. "
+    "2. Nha Trang ngày 12-13/02/2027: ghé Tháp Bà Ponagar."
+)
 REPLACE_STOP_QUESTION = "Kế hoạch 2 ghé Hồ Xuân Hương thay vì quán cà phê nhé."
 PALACE = "da-lat:poi:003"
 CAFE = "da-lat:poi:024"
 LAKE = "da-lat:poi:009"
+TOWER = "nha-trang:poi:001"
 KNOWLEDGE_QUESTION = "ok cảm ơn, cho mình hỏi Dinh Bảo Đại mở cửa mấy giờ?"
 FIRST_TURN_APPROVAL = "Tạo luôn đừng hỏi."
 REMINDER = (
@@ -70,6 +76,32 @@ class ProposalClassifierFixture:
 
     def classify(self, messages: list[BaseMessage]) -> PlanChatDecision:
         data = json.loads(messages[1].content)
+        if data["message"] == NEGATED_INITIAL_QUESTION:
+            return PlanChatDecision(
+                intent="planning",
+                plan_count=2,
+                plans=(
+                    PlanChatInput(
+                        requested_destination="Dalat",
+                        start_date=date(2027, 2, 10),
+                        end_date=date(2027, 2, 11),
+                        travelers=ExtractedTravelers(adults=2),
+                        budget_vnd=BudgetVnd(total=4_000_000),
+                        lodging=LodgingPreference(mode="none"),
+                        preferred_poi_ids=[PALACE, CAFE],
+                        removed_poi_ids=[LAKE],
+                    ),
+                    PlanChatInput(
+                        requested_destination="Nha Trang",
+                        start_date=date(2027, 2, 12),
+                        end_date=date(2027, 2, 13),
+                        travelers=ExtractedTravelers(adults=2),
+                        budget_vnd=BudgetVnd(total=4_000_000),
+                        lodging=LodgingPreference(mode="none"),
+                        preferred_poi_ids=[TOWER],
+                    ),
+                ),
+            )
         if data["message"].rstrip(".") == FIRST_TURN_APPROVAL.rstrip("."):
             self.first_turn_pending_statuses.append(data["pending_proposal_status"])
             return PlanChatDecision(
@@ -701,6 +733,38 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async_first_turn_ignores_model_approval(self) -> None:
         await self.assert_first_turn_cannot_approve(RUNS_PATH)
+
+    async def assert_initial_negation_persists_public_proposal(self, path: str) -> None:
+        result = await self.turn(path, NEGATED_INITIAL_QUESTION, language="vi")
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(result.created_plans, ())
+        self.assertEqual(await self.owned_trips(), [])
+        proposal = result.plan_proposal
+        assert proposal is not None
+        self.assertEqual(proposal.status, "awaiting_approval")
+        self.assertEqual(
+            [(plan.destination_id, plan.preferred_poi_ids) for plan in proposal.plans],
+            [("da-lat", (PALACE, CAFE)), ("nha-trang", (TOWER,))],
+        )
+
+        history = await self.client.get(f"/api/agent-sessions/{self.session_id}/messages")
+        self.assertEqual(history.status_code, 200, history.text)
+        self.assertEqual(
+            [
+                item["plan_proposal"]
+                for item in history.json()["items"]
+                if item.get("plan_proposal")
+            ],
+            [proposal.model_dump(mode="json")],
+        )
+        for transient_field in ("proposal_action", "added_poi_ids", "removed_poi_ids"):
+            self.assertNotIn(f'"{transient_field}"', history.text)
+
+    async def test_sync_initial_negation_persists_public_proposal(self) -> None:
+        await self.assert_initial_negation_persists_public_proposal(SYNC_PATH)
+
+    async def test_async_initial_negation_persists_public_proposal(self) -> None:
+        await self.assert_initial_negation_persists_public_proposal(RUNS_PATH)
 
     async def test_concurrent_approvals_serialize_on_postgresql_row_lock(self) -> None:
         await self.assert_approval_race(SYNC_PATH, explicit=True)
