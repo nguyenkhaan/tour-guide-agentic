@@ -5965,6 +5965,17 @@
             "title": "Language",
             "type": "string"
           },
+          "persisted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persisted"
+          },
           "plan_proposal": {
             "anyOf": [
               {

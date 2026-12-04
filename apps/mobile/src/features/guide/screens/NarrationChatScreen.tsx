@@ -219,9 +219,14 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
+    const transientClarification = response.status === "needs_clarification" && response.persisted === false;
     const planningClarification = response.status === "needs_clarification" && chatIntent === "auto" &&
-      Boolean(response.progress?.some((step) => step.stage === "clarifying"));
+      !transientClarification && (response.persisted === true || Boolean(response.progress?.some((step) => step.stage === "clarifying")));
     if (response.status === "needs_clarification" && !planningClarification) {
+      if (transientClarification) {
+        setQuestion("");
+        setSession({ ...current, destination_id: destination });
+      }
       setLastTurn({ question: text, result: response }); return;
     }
     if (planningClarification) {

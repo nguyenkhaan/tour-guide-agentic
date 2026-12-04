@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { assertDomGeometry, assertTouchTarget44, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
 import { checkVoiceDraft, installVoiceFixture } from "./support/voiceInput";
 
 test("contextual assistant: consent, follow-up, comparison, real job stages, failure and history", async ({ page }, testInfo) => {
@@ -118,4 +119,76 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
   await expect(restoredAnswer).toBeVisible();
   expect(creates).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test("transient preferred-stop overflow leaves the existing proposal actionable", async ({ page }, testInfo) => {
+  const stamp = "2026-12-02T00:00:00Z";
+  const session = {
+    agent_session_id: "87db5652-dfb5-4be5-8a30-45663ac0ebab", destination_id: "da-lat",
+    trip_id: null, kind: "place_qa", status: "active", title: "Kế hoạch Đà Lạt",
+    created_at: stamp, updated_at: stamp,
+  };
+  const proposalId = "e5541224-93e7-4e36-b4ec-f7bd01353f25";
+  const question = "Thêm Hồ Xuân Hương vào kế hoạch 1.";
+  const overflow = "Kế hoạch 1 chỉ có thể có tối đa 20 điểm ưu tiên. Vui lòng bỏ bớt ít nhất một điểm rồi thử lại.";
+  const proposal = {
+    proposal_id: proposalId, plan_count: 1, status: "awaiting_approval",
+    plans: [{ plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt",
+      start_date: "2026-12-20", end_date: "2026-12-22", adults: 2, budget_total_vnd: 5_000_000, lodging_mode: "auto" }],
+  };
+  let historyReads = 0;
+  await installMockApi(page, createInitialState());
+  await page.route("**/api/agent-sessions**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/messages")) {
+      historyReads++;
+      await route.fulfill({ json: { items: [{
+        message_id: "prior-proposal", agent_session_id: session.agent_session_id, role: "assistant",
+        content: "Đây là đề xuất cho chuyến đi Đà Lạt.", created_at: stamp, plan_proposal: proposal,
+      }], has_more: false } });
+    } else {
+      await route.fulfill({ json: path.endsWith(session.agent_session_id) ? session : { items: [session], has_more: false } });
+    }
+  });
+  await page.route("**/api/narration/runs", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON();
+    const isApproval = body.action === "approve_plan";
+    const result = {
+      run_id: isApproval ? "approval-run" : "overflow-run", destination_id: "da-lat",
+      language: "vi", status: isApproval ? "completed" : "needs_clarification",
+      answer: isApproval ? "Đã xác nhận đề xuất." : overflow, citations: [],
+      insufficient_evidence: false, retryable: false, persisted: isApproval ? null : false,
+      progress: isApproval ? [] : [{ stage: "clarifying" }],
+    };
+    await route.fulfill({ status: 202, json: { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result } });
+  });
+
+  await loginThroughUi(page);
+  await page.getByTestId("bottom-tab-sessions").tap();
+  await page.getByText(session.title, { exact: true }).tap();
+  const approve = page.getByTestId(`chat-plan-approve-${proposalId}`);
+  const cancel = page.getByTestId(`chat-plan-cancel-${proposalId}`);
+  await expect(approve).toBeEnabled();
+  const readsBefore = historyReads;
+  const composer = page.getByLabel("Câu hỏi về địa điểm", { exact: true });
+  await composer.fill(question);
+  await page.getByTestId("narration-send").tap();
+
+  await expect(page.getByText(overflow, { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Tải lại lịch sử" })).toHaveCount(0);
+  await expect(approve).toBeEnabled();
+  await expect(cancel).toBeEnabled();
+  expect(historyReads).toBe(readsBefore);
+  await assertDomGeometry(page);
+  await assertTouchTarget44(approve, "Approve proposal");
+  await assertTouchTarget44(cancel, "Cancel proposal");
+  const evidence = process.env.PIPELINE_SCREENSHOT_DIR;
+  const file = `preferred-stop-overflow-${testInfo.project.name}.png`;
+  await page.screenshot({ path: evidence ? `${evidence}/${file}` : testInfo.outputPath(file) });
+
+  const approval = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/narration/runs");
+  await approve.tap();
+  expect((await approval).postDataJSON()).toMatchObject({ action: "approve_plan", proposal_id: proposalId });
 });

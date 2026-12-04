@@ -190,9 +190,11 @@ Lịch sử lưu `metadata_json.request_intent` cho mọi lượt người dùng
 Khi mở lại, mobile khóa phiên về `knowledge` nếu lịch sử không có dấu hiệu rõ ràng của hội thoại chung hoặc lập kế hoạch, kể cả lịch sử rỗng hoặc chưa có nhãn từ phiên bản cũ.
 Backend áp dụng cùng nguyên tắc cho phiên đã có tin nhắn; phiên rỗng vẫn chấp nhận lượt `auto` đầu tiên.
 Không suy ra chế độ từ POI hay tiêu đề.
-Phản hồi lập kế hoạch cần làm rõ có `progress` chứa `stage: "clarifying"`; phản hồi thuyết minh cần làm rõ có `progress` rỗng.
+Phản hồi lập kế hoạch cần làm rõ có `progress` chứa `stage: "clarifying"` và dùng `persisted` để báo lượt có được lưu vào lịch sử hay không; tiến độ không xác định việc lưu.
+Phản hồi thuyết minh cần làm rõ có `progress` rỗng và `persisted` không được thiết lập.
 Khi sửa một kế hoạch, thao tác thêm hoặc bỏ điểm ưu tiên áp dụng trên danh sách hiện tại và được ưu tiên nếu bộ trích xuất đồng thời trả danh sách thay thế.
-Nếu sau khi đối chiếu catalog và loại bỏ điểm trùng mà một kế hoạch vẫn vượt giới hạn 20 điểm ưu tiên, cả hai luồng trả `needs_clarification` với `retryable=false`, giữ nguyên đề xuất hiện tại và lịch sử hội thoại, không lưu lượt bị từ chối.
+Nếu sau khi đối chiếu catalog và loại bỏ điểm trùng mà một kế hoạch vẫn vượt giới hạn 20 điểm ưu tiên, cả hai luồng trả `needs_clarification` với `retryable=false` và `persisted=false`, giữ nguyên đề xuất hiện tại và lịch sử hội thoại, không lưu lượt bị từ chối.
+Lượt bị từ chối làm gián đoạn xác nhận bằng văn bản không kèm mã đề xuất; người dùng vẫn có thể xác nhận hoặc hủy bằng nút trên thẻ đề xuất.
 Sau phân loại, câu hỏi kiến thức chỉ được lưu vào phiên cùng điểm đến; yêu cầu lập kế hoạch vẫn có thể chọn điểm đến khác.
 `created_plans` phân biệt bản nháp đã được đánh giá đầy đủ và bản nháp cần xem xét qua các trường nullable `validation_status`, `review_complete`, `requires_user_attention` và `error_message`.
 Một đánh giá chỉ hoàn tất khi có báo cáo của đủ ba reviewer và không còn reviewer bị thiếu.

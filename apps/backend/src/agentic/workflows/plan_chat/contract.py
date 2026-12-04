@@ -8,6 +8,7 @@ from src.modules.narration.narration_dto import PlanProposalDTO, PlanProposalSpe
 from src.shared.trip_profile_dto import NonEmptyStr, TripProfile
 
 PREFERRED_POI_LIMIT = 20
+PLAN_APPROVAL_INTERRUPTED = "plan_approval_interrupted"
 
 ProposalAction = Literal["approve", "cancel", "revise", "other"]
 PendingProposalStatus = Literal[

@@ -41,17 +41,18 @@ function run(result: NarrationResponse): NarrationRunResponse {
   return { run_id: result.run_id, destination_id: "da-lat", status: "completed", progress: [], result };
 }
 
-function mount(chatIntent: "auto" | "knowledge" = "auto", initialHistory = priorHistory()) {
+function mount(chatIntent: "auto" | "knowledge" = "auto", initialHistory: Message[] | null = priorHistory()) {
   const onNew = jest.fn();
   const api = {
     getDestinations: jest.fn().mockResolvedValue({ items: [{ destination_id: "da-lat", name_vi: "Da Lat" }] }),
     getDestinationPois: jest.fn().mockResolvedValue({ items: [{ poi_id: poiId, name_vi: "Ga Đà Lạt" }] }),
     getAgentSession: jest.fn().mockResolvedValue(session),
-    listSessionMessages: jest.fn().mockResolvedValue({ items: initialHistory, has_more: false }),
+    createAgentSession: jest.fn().mockResolvedValue(session),
+    listSessionMessages: jest.fn().mockResolvedValue({ items: initialHistory ?? [], has_more: false }),
     startNarrationRun: jest.fn().mockResolvedValue(run(clarification)),
   };
   render(<AuthProvider api={api as unknown as TourGuideApi}>
-    <NarrationConversation options={{ agentSessionId: session.agent_session_id, chatIntent }} onNew={onNew} />
+    <NarrationConversation options={{ agentSessionId: initialHistory ? session.agent_session_id : undefined, chatIntent }} onNew={onNew} />
   </AuthProvider>);
   return { api, onNew };
 }
@@ -61,6 +62,9 @@ const cancel = () => screen.getByTestId(`chat-plan-cancel-${proposalId}`);
 const composer = () => screen.getByLabelText("Câu hỏi về địa điểm");
 const retryHistory = () => screen.getByRole("button", { name: "Tải lại lịch sử" });
 const scopedContext = "Đổi ngữ cảnh: Ga Đà Lạt · Da Lat";
+const overflowQuestion = "Add Xuan Huong Lake to plan 1.";
+const overflowReply = "Plan 1 can have at most 20 preferred stops. Remove at least one stop and try again.";
+const overflow = { ...clarification, answer: overflowReply, persisted: false };
 
 async function send(text = edit) {
   fireEvent.changeText(await screen.findByLabelText("Câu hỏi về địa điểm"), text);
@@ -77,6 +81,41 @@ function deferredHistory() {
   });
   return { promise, resolve, reject };
 }
+
+it("keeps the active proposal actionable after a transient stop overflow", async () => {
+  const { api } = mount();
+  expect(await screen.findByTestId(`chat-plan-approve-${proposalId}`)).toBeEnabled();
+  api.startNarrationRun.mockResolvedValueOnce(run(overflow));
+
+  await send(overflowQuestion);
+
+  expect(await screen.findByText(overflowReply)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(1);
+  expect(approve()).toBeEnabled();
+  expect(cancel()).toBeEnabled();
+
+  api.startNarrationRun.mockResolvedValueOnce(run({ ...clarification, status: "completed", answer: "Approved." }));
+  await act(async () => { fireEvent.press(approve()); });
+  expect(api.startNarrationRun).toHaveBeenLastCalledWith(expect.objectContaining({
+    action: "approve_plan", proposal_id: proposalId,
+  }));
+});
+
+it("shows an initial transient stop overflow and clears the composer for the next turn", async () => {
+  const { api } = mount("auto", null);
+  api.startNarrationRun.mockResolvedValueOnce(run(overflow));
+
+  await send("Plan a weekend in Da Lat with 21 preferred stops.");
+
+  expect(await screen.findByText(overflowReply)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Tải lại lịch sử" })).toBeNull();
+  expect(api.listSessionMessages).not.toHaveBeenCalled();
+  expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ intent: "auto" }));
+  expect(composer()).toHaveDisplayValue("");
+  fireEvent.changeText(composer(), "Remove one preferred stop.");
+  expect(screen.getByTestId("narration-send")).toBeEnabled();
+});
 
 it.each(["superseded", "expired"] as const)("removes %s proposal controls after reconciling the persisted clarification", async (status) => {
   const { api } = mount();

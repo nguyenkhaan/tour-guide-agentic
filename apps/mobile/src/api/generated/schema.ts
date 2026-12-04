@@ -3546,6 +3546,8 @@ export interface components {
              * @enum {string}
              */
             language: "vi" | "en";
+            /** Persisted */
+            persisted?: boolean | null;
             plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
              * Poi Ids

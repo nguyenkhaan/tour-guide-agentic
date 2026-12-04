@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.workflows.plan_chat.contract import ChatPlanState
+from src.agentic.workflows.plan_chat.contract import PLAN_APPROVAL_INTERRUPTED, ChatPlanState
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -848,6 +848,7 @@ class ConversationService:
     def _to_message_response(row: MessageModel) -> MessageResponse:
         role: MessageRole = row.role  # type: ignore[assignment]
         metadata = dict(row.metadata_json or {})
+        metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
         raw_state = metadata.pop("plan_chat_state", None)
         raw_cards = metadata.pop("created_plans", ())
         raw_proposal = metadata.pop("plan_proposal", None)

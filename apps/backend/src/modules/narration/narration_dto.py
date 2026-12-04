@@ -191,6 +191,7 @@ class NarrationResponse(BaseModel):
     insufficient_evidence: bool
     retryable: bool
     progress: tuple[NarrationProgress, ...]
+    persisted: bool | None = None
     poi_ids: tuple[PoiId, ...] = ()
     clarification_options: tuple[NarrationPoiOption, ...] = ()
     suggested_destination_id: DestinationId | None = None

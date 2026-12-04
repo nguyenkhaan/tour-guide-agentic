@@ -854,6 +854,36 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_async_preferred_stop_limit(self) -> None:
         await self.assert_preferred_stop_limit(RUNS_PATH)
 
+    async def assert_preferred_stop_overflow_interrupts_approval(self, path: str) -> None:
+        stops = tuple(
+            poi["poi_id"]
+            for poi in DestinationRegistry().list_pois(DESTINATION)
+            if poi["poi_id"] != LAKE
+        )[:20]
+        self.assertEqual(len(stops), 20)
+        question = "Add Xuan Huong Lake to plan 1."
+        self.classifier.revision_edits[question] = PlanChatInput(plan_index=1, added_poi_ids=[LAKE])
+        message_id, original = await self.seed_proposal(preferred_stops=(stops,))
+
+        overflow = await self.turn(path, question)
+        self.assertEqual(overflow.status, "needs_clarification")
+        self.assertIn("at most 20 preferred stops", overflow.answer or "")
+        reminder = await self.turn(path, "ok")
+        await self.assert_blocked(reminder, message_id)
+        self.assertIs(overflow.persisted, False)
+        self.assertIs(reminder.persisted, True)
+
+        approved = await self.turn(
+            path, "Use proposal card", action="approve_plan", proposal_id=str(original.proposal_id)
+        )
+        await self.assert_draft(approved, original)
+
+    async def test_sync_preferred_stop_overflow_interrupts_approval(self) -> None:
+        await self.assert_preferred_stop_overflow_interrupts_approval(SYNC_PATH)
+
+    async def test_async_preferred_stop_overflow_interrupts_approval(self) -> None:
+        await self.assert_preferred_stop_overflow_interrupts_approval(RUNS_PATH)
+
     async def test_sync_initial_negation_persists_public_proposal(self) -> None:
         await self.assert_initial_negation_persists_public_proposal(SYNC_PATH)
 

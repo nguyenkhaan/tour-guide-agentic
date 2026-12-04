@@ -24,6 +24,7 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
 from src.agentic.workflows.plan_chat.contract import (
+    PLAN_APPROVAL_INTERRUPTED,
     PREFERRED_POI_LIMIT,
     ChatPlanState,
     PendingProposalStatus,
@@ -77,7 +78,6 @@ class NarrationRun:
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
 PlanProgressSink = Callable[[PlanProgressDTO], Awaitable[None]]
-_PLAN_APPROVAL_INTERRUPTED = "plan_approval_interrupted"
 
 _BUDGET_INCLUDE_LABELS: dict[str, tuple[str, str]] = {
     "stay": ("Lưu trú", "Lodging"),
@@ -591,18 +591,26 @@ class NarrationService:
             session_id, subject, body.destination_id, for_update=True, general_chat=False
         )
         row, state = await self._latest_plan_state(session_id, subject)
+        if self._mark_plan_approval_interrupted(row, state):
+            await self._db.commit()
+        else:
+            await self._db.rollback()
+
+    @staticmethod
+    def _mark_plan_approval_interrupted(
+        row: MessageModel | None, state: ChatPlanState | None
+    ) -> bool:
         if (
             row is not None
             and state is not None
             and state.proposal is not None
             and state.proposal.status in {"awaiting_approval", "approved"}
             and state.expires_at > datetime.now(UTC)
-            and not row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
+            and not row.metadata_json.get(PLAN_APPROVAL_INTERRUPTED)
         ):
-            row.metadata_json = {**row.metadata_json, _PLAN_APPROVAL_INTERRUPTED: True}
-            await self._db.commit()
-        else:
-            await self._db.rollback()
+            row.metadata_json = {**row.metadata_json, PLAN_APPROVAL_INTERRUPTED: True}
+            return True
+        return False
 
     async def _knowledge_only_session(self, session_id: UUID, subject: str) -> bool:
         metadata = MessageModel.metadata_json
@@ -690,6 +698,7 @@ class NarrationService:
             status: NarrationStatus = "completed",
             proposal: PlanProposalDTO | None = None,
             cards: tuple[PlanBoardCardDTO, ...] = (),
+            persisted: bool | None = None,
         ) -> NarrationResponse:
             return NarrationResponse(
                 run_id=run_id,
@@ -701,6 +710,7 @@ class NarrationService:
                 insufficient_evidence=False,
                 retryable=status == "provider_unavailable",
                 progress=tuple(stages),
+                persisted=persisted,
                 plan_proposal=proposal,
                 created_plans=cards,
             )
@@ -717,7 +727,8 @@ class NarrationService:
             return reply(
                 "This proposal is no longer active."
                 if english
-                else "Đề xuất này không còn hiệu lực."
+                else "Đề xuất này không còn hiệu lực.",
+                persisted=False,
             )
 
         async def proposal_is_adjacent(row: MessageModel) -> bool:
@@ -725,7 +736,7 @@ class NarrationService:
             return (
                 latest is not None
                 and latest.message_id == row.message_id
-                and not row.metadata_json.get(_PLAN_APPROVAL_INTERRUPTED)
+                and not row.metadata_json.get(PLAN_APPROVAL_INTERRUPTED)
             )
 
         async def finish_action(
@@ -903,6 +914,7 @@ class NarrationService:
                 else "Bạn đang có đề xuất kế hoạch chờ xác nhận trước đó. "
                 "Vui lòng nhấn nút Đồng ý tạo kế hoạch hoặc Huỷ trực tiếp trên thẻ đề xuất.",
                 status="needs_clarification",
+                persisted=True,
             )
             self._save_messages(
                 session,
@@ -928,12 +940,14 @@ class NarrationService:
                 else f"Kế hoạch {limit_plan_index} chỉ có thể có tối đa {PREFERRED_POI_LIMIT} điểm ưu tiên. "
                 "Vui lòng bỏ bớt ít nhất một điểm rồi thử lại.",
                 status="needs_clarification",
+                persisted=False,
             )
         elif intake.plan_count > 3:
             await progress("clarifying")
             result = reply(
                 "Please choose at most 3 plans." if english else "Vui lòng chọn tối đa 3 kế hoạch.",
                 status="needs_clarification",
+                persisted=True,
             )
         elif any(plan.profile.route == "unsupported" for plan in plans):
             names = ", ".join(
@@ -963,7 +977,7 @@ class NarrationService:
                     for index, plan in enumerate(plans, start=1)
                     if plan.spec is None
                 ]
-                result = reply("\n\n".join(prompts), status="needs_clarification")
+                result = reply("\n\n".join(prompts), status="needs_clarification", persisted=True)
             else:
                 await progress("proposing_plan")
                 proposal = PlanProposalDTO(
@@ -986,6 +1000,7 @@ class NarrationService:
             await self._db.rollback()
             raise HTTPException(409, "The plan proposal changed; reload the conversation")
         if limit_plan_index is not None:
+            self._mark_plan_approval_interrupted(current_row, current)
             await save_events()
             await self._db.commit()
             return result
