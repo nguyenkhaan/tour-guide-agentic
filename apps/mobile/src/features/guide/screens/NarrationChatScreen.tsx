@@ -398,12 +398,36 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const renderProposal = (proposal: PlanningFields["plan_proposal"]) => {
     if (chatIntent !== "auto" || proposal?.status !== "awaiting_approval") return null;
     const disabled = locked || archived || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id);
-    return <View style={styles.row}>
-        <AppButton label="Đồng ý tạo kế hoạch" fullWidth={false} disabled={disabled} testID={`chat-plan-approve-${proposal.proposal_id}`}
-          onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })} />
-        <AppButton label="Huỷ" variant="outline" fullWidth={false} disabled={disabled} testID={`chat-plan-cancel-${proposal.proposal_id}`}
-          onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })} />
-      </View>;
+    return (
+      <View style={styles.proposalActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đồng ý tạo kế hoạch"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          testID={`chat-plan-approve-${proposal.proposal_id}`}
+          onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })}
+          style={({ pressed }) => [styles.proposalAction, pressed && styles.proposalActionPressed]}
+        >
+          <View style={[styles.proposalPill, styles.proposalApprove, disabled && styles.proposalApproveDisabled]}>
+            <Text numberOfLines={1} style={[styles.proposalActionText, styles.proposalApproveText]}>Đồng ý tạo kế hoạch</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Huỷ"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          testID={`chat-plan-cancel-${proposal.proposal_id}`}
+          onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })}
+          style={({ pressed }) => [styles.proposalAction, pressed && styles.proposalActionPressed, disabled && styles.proposalCancelDisabled]}
+        >
+          <View style={[styles.proposalPill, styles.proposalCancel]}>
+            <Text numberOfLines={1} style={styles.proposalActionText}>Huỷ</Text>
+          </View>
+        </Pressable>
+      </View>
+    );
   };
   const renderCreatedPlans = (cards: PlanningFields["created_plans"]) => chatIntent === "auto"
     ? cards?.map((card) => <PlanBoardCard key={card.trip_id} trip={card}

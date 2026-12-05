@@ -143,6 +143,7 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
   });
 
   const saveState = async (name: string) => {
+    await page.evaluate(async () => { await document.fonts.ready; });
     await assertDomGeometry(page);
     const evidence = process.env.PIPELINE_SCREENSHOT_DIR;
     const file = `${name}-${testInfo.project.name}.png`;
@@ -157,10 +158,21 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
   await page.getByTestId("narration-send").tap();
   await expect.poll(() => submitted[0]).toEqual(expect.objectContaining({ question, intent: "auto", agent_session_id: sessionId }));
   const approve = page.getByRole("button", { name: "Đồng ý tạo kế hoạch", exact: true });
+  const cancel = page.getByRole("button", { name: "Huỷ", exact: true });
   await expect(approve).toHaveAttribute("data-testid", `chat-plan-approve-${proposalId}`);
-  await expect(page.getByRole("button", { name: "Huỷ", exact: true })).toHaveAttribute("data-testid", `chat-plan-cancel-${proposalId}`);
+  await expect(cancel).toHaveAttribute("data-testid", `chat-plan-cancel-${proposalId}`);
   await expect(page.getByText(summary, { exact: true })).toBeVisible();
   await expect(page.getByTestId(`chat-plan-card-${trip.trip_id}`)).toHaveCount(0);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await assertTouchTarget44(approve, "Approve proposal");
+  await assertTouchTarget44(cancel, "Cancel proposal");
+  const [approveBox, cancelBox] = await Promise.all([approve.boundingBox(), cancel.boundingBox()]);
+  expect(approveBox).not.toBeNull();
+  expect(cancelBox).not.toBeNull();
+  if (approveBox && cancelBox) {
+    expect(Math.abs(approveBox.y - cancelBox.y), "Proposal actions share one row").toBeLessThanOrEqual(4);
+    expect(approveBox.x + approveBox.width, "Proposal actions do not overlap").toBeLessThanOrEqual(cancelBox.x);
+  }
   if (!interruptApproval) await saveState("01-proposal");
 
   await approve.tap();
@@ -188,7 +200,9 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
     return;
   }
   await expect(progress).toBeVisible();
-  await expect(progress.getByTestId("chat-plan-bg-cancel")).toBeVisible();
+  const backgroundCancel = progress.getByTestId("chat-plan-bg-cancel");
+  await expect(backgroundCancel).toHaveAccessibleName("Huỷ tạo kế hoạch");
+  await assertTouchTarget44(backgroundCancel, "Cancel background planning");
   await composer.fill(concurrentQuestion);
   await expect(page.getByTestId("narration-send")).toBeEnabled();
   await saveState("02-background-composer");
@@ -196,7 +210,8 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
   await expect(page.getByText(concurrentAnswer)).toBeVisible();
   phase = "ready";
   const earlyOpen = page.getByTestId(`chat-plan-bg-open-${trip.trip_id}`);
-  await expect(earlyOpen).toBeVisible();
+  await expect(earlyOpen).toHaveAccessibleName("Mở kế hoạch");
+  await assertTouchTarget44(earlyOpen, "Open early draft");
   await saveState("03-early-draft");
   await earlyOpen.tap();
   const itinerary = page.getByTestId("itinerary-result-screen").filter({ visible: true });
