@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyl
 import { labelStyles, sizeLabelStyles, sizeStyles, styles, variantStyles } from "./AppButton.styles";
 import { tokens } from "../theme/tokens";
 
-export type ButtonVariant = "primary" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger";
-export type ButtonSize = "md" | "sm";
+export type ButtonVariant = "primary" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger" | "text";
+export type ButtonSize = "md" | "sm" | "compact" | "chip";
 
 type AppButtonProps = {
   label: string;
@@ -42,8 +42,16 @@ export function AppButton({
 }: AppButtonProps) {
   const inactive = disabled || loading;
   const isSolid = solidVariants.has(variant);
+  const compact = size === "compact" || size === "chip";
   const iconColor = inactive && isSolid ? tokens.color.white : labelStyles[variant].color;
-  const iconSize = size === "sm" ? 16 : 18;
+  const iconSize = size === "md" ? 18 : 16;
+  const surface = [
+    styles.button,
+    sizeStyles[size],
+    variantStyles[variant],
+    compact && (variant === "outline" ? styles.compactOutline : styles.compactBorderless),
+    inactive && isSolid && styles.solidDisabled
+  ];
 
   return (
     <Pressable
@@ -53,17 +61,15 @@ export function AppButton({
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button,
-        sizeStyles[size],
-        variantStyles[variant],
+        compact ? styles.compactTarget : surface,
         fullWidth && styles.fullWidth,
-        inactive && (isSolid ? styles.solidDisabled : styles.disabled),
-        pressed && !inactive && styles.pressed,
+        inactive && !isSolid && styles.disabled,
+        pressed && !inactive && (compact ? styles.compactPressed : styles.pressed),
         style
       ]}
       testID={testID}
     >
-      <View style={styles.content}>
+      <View style={[styles.content, compact && surface, compact && fullWidth && styles.fullWidth]}>
         {loading ? (
           <ActivityIndicator color={iconColor} />
         ) : Icon ? (
@@ -72,7 +78,7 @@ export function AppButton({
           </View>
         ) : null}
         <Text
-          numberOfLines={2}
+          numberOfLines={compact ? 1 : 2}
           style={[
             styles.label,
             sizeLabelStyles[size],

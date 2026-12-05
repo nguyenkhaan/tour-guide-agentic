@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { assertDomGeometry, assertTouchTarget44, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
 
@@ -25,6 +25,18 @@ const proposal = {
 };
 
 const interruption = "Xác nhận kế hoạch bị gián đoạn. Chưa tạo bản nháp.";
+
+async function assertCompactAction(button: Locator, label: string, height: number) {
+  await assertTouchTarget44(button, label);
+  const text = button.getByText(label, { exact: true });
+  await expect(text).toBeVisible();
+  const { surfaceHeight, clipped } = await text.evaluate((element) => ({
+    surfaceHeight: element.parentElement?.getBoundingClientRect().height,
+    clipped: element.scrollWidth > element.clientWidth
+  }));
+  expect(surfaceHeight, `${label} visual height`).toBe(height);
+  expect(clipped, `${label} fits on one line`).toBe(false);
+}
 
 async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptApproval: boolean) {
   const state = createInitialState();
@@ -164,8 +176,8 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
   await expect(page.getByText(summary, { exact: true })).toBeVisible();
   await expect(page.getByTestId(`chat-plan-card-${trip.trip_id}`)).toHaveCount(0);
   await page.evaluate(async () => { await document.fonts.ready; });
-  await assertTouchTarget44(approve, "Approve proposal");
-  await assertTouchTarget44(cancel, "Cancel proposal");
+  await assertCompactAction(approve, "Đồng ý tạo kế hoạch", 36);
+  await assertCompactAction(cancel, "Huỷ", 36);
   const [approveBox, cancelBox] = await Promise.all([approve.boundingBox(), cancel.boundingBox()]);
   expect(approveBox).not.toBeNull();
   expect(cancelBox).not.toBeNull();
@@ -189,7 +201,7 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
     await composer.fill(concurrentQuestion);
     await expect(page.getByTestId("narration-send")).toBeEnabled();
     const dismiss = progress.getByRole("button", { name: "Đóng", exact: true });
-    await assertTouchTarget44(dismiss, "Dismiss approval interruption");
+    await assertCompactAction(dismiss, "Đóng", 30);
     await saveState("06-approval-interrupted-reopen");
     await dismiss.tap();
     await expect(progress).toHaveCount(0);
@@ -200,9 +212,11 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
     return;
   }
   await expect(progress).toBeVisible();
+  await expect(approve).toBeDisabled();
+  await expect(cancel).toBeDisabled();
   const backgroundCancel = progress.getByTestId("chat-plan-bg-cancel");
   await expect(backgroundCancel).toHaveAccessibleName("Huỷ tạo kế hoạch");
-  await assertTouchTarget44(backgroundCancel, "Cancel background planning");
+  await assertCompactAction(backgroundCancel, "Huỷ", 30);
   await composer.fill(concurrentQuestion);
   await expect(page.getByTestId("narration-send")).toBeEnabled();
   await saveState("02-background-composer");
@@ -211,7 +225,7 @@ async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptAp
   phase = "ready";
   const earlyOpen = page.getByTestId(`chat-plan-bg-open-${trip.trip_id}`);
   await expect(earlyOpen).toHaveAccessibleName("Mở kế hoạch");
-  await assertTouchTarget44(earlyOpen, "Open early draft");
+  await assertCompactAction(earlyOpen, "Mở", 30);
   await saveState("03-early-draft");
   await earlyOpen.tap();
   const itinerary = page.getByTestId("itinerary-result-screen").filter({ visible: true });

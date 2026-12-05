@@ -400,32 +400,25 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     const disabled = locked || archived || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id);
     return (
       <View style={styles.proposalActions}>
-        <Pressable
-          accessibilityRole="button"
+        <AppButton
+          label="Đồng ý tạo kế hoạch"
           accessibilityLabel="Đồng ý tạo kế hoạch"
-          accessibilityState={{ disabled }}
+          size="compact"
+          fullWidth={false}
           disabled={disabled}
           testID={`chat-plan-approve-${proposal.proposal_id}`}
           onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })}
-          style={({ pressed }) => [styles.proposalAction, pressed && styles.proposalActionPressed]}
-        >
-          <View style={[styles.proposalPill, styles.proposalApprove, disabled && styles.proposalApproveDisabled]}>
-            <Text numberOfLines={1} style={[styles.proposalActionText, styles.proposalApproveText]}>Đồng ý tạo kế hoạch</Text>
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
+        />
+        <AppButton
+          label="Huỷ"
           accessibilityLabel="Huỷ"
-          accessibilityState={{ disabled }}
+          size="compact"
+          variant="outline"
+          fullWidth={false}
           disabled={disabled}
           testID={`chat-plan-cancel-${proposal.proposal_id}`}
           onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })}
-          style={({ pressed }) => [styles.proposalAction, pressed && styles.proposalActionPressed, disabled && styles.proposalCancelDisabled]}
-        >
-          <View style={[styles.proposalPill, styles.proposalCancel]}>
-            <Text numberOfLines={1} style={styles.proposalActionText}>Huỷ</Text>
-          </View>
-        </Pressable>
+        />
       </View>
     );
   };
