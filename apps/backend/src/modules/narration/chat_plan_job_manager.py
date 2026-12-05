@@ -536,9 +536,12 @@ class ChatPlanJobManager:
         status: ChatPlanJobStatus = (
             "cancelled" if cancelled else "completed" if job.view.created_plans else "failed"
         )
-        summary = _outcome_answer(job.view, language, status, timed_out=timed_out and not cancelled)
+        summary: str | None = None
         message_id = None
         if not cancelled or job.view.created_plans:
+            summary = _outcome_answer(
+                job.view, language, status, timed_out=timed_out and not cancelled
+            )
             message_id = await self._deliver(job, proposal, language, run_id, factory, summary)
             if message_id is None:
                 if job.view.created_plans:
