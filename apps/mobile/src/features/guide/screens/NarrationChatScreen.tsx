@@ -350,8 +350,12 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     historyRetryEpoch.current = epoch;
     setHistoryRetrying(true);
     try {
-      await history(session.agent_session_id, epoch);
-      if (isCurrentHistory(epoch) && !pendingPlanningClarification.current) setLastTurn(null);
+      const items = await history(session.agent_session_id, epoch);
+      if (items && isCurrentHistory(epoch)) {
+        setLastTurn((turn) => turn && turn.result.persisted !== false && items.some((item) =>
+          item.role === "assistant" && item.run_id === turn.result.run_id &&
+          item.metadata_json?.background_plan_delivery !== true) ? null : turn);
+      }
     } catch {
       if (isCurrentHistory(epoch)) setHistoryError(true);
     } finally {

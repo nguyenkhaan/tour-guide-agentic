@@ -52,17 +52,18 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   const concurrentAnswer = "Nhà ga hoàn thành năm 1938.";
   const completion = "Kế hoạch đã được tạo.";
   const cards = [card, { ...card, trip_id: deletedTripId, is_deleted: true }];
-  let phase: "planning" | "ready" | "completed" = "planning";
+  let phase: "planning" | "ready" | "delivering" | "completed" = "planning";
+  const settled = () => phase === "delivering" || phase === "completed";
   const job = () => ({
     job_id: jobId, agent_session_id: sessionId, proposal_id: proposalId, status: phase === "completed" ? "completed" : "running",
-    plan_count: 2, completed_count: phase === "completed" ? 2 : phase === "ready" ? 1 : 0, failed_count: 0,
+    plan_count: 2, completed_count: settled() ? 2 : phase === "ready" ? 1 : 0, failed_count: 0,
     created_at: stamp, updated_at: stamp,
     result_message_id: phase === "completed" ? deliveryId : null,
     summary_answer: phase === "completed" ? completion : null,
-    created_plans: phase === "completed" ? cards : phase === "ready" ? [card] : [],
+    created_plans: settled() ? cards : phase === "ready" ? [card] : [],
     items: [
       { plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt", title: trip.title, status: phase === "planning" ? "planning_itinerary" : "completed", card: phase === "planning" ? null : card },
-      { plan_index: 2, destination_id: "da-lat", destination_name: "Đà Lạt", title: "Kế hoạch thứ hai", status: phase === "completed" ? "completed" : "reviewing_itinerary" },
+      { plan_index: 2, destination_id: "da-lat", destination_name: "Đà Lạt", title: "Kế hoạch thứ hai", status: settled() ? "completed" : "reviewing_itinerary" },
     ],
   });
   const addMessage = (id: string, answer: string, fields: Record<string, unknown>) => {
@@ -153,6 +154,7 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   await expect.poll(() => submitted[1]).toEqual(expect.objectContaining({ action: "approve_plan", proposal_id: proposalId, intent: "auto" }));
   const progress = page.getByTestId("chat-plan-bg-progress");
   await expect(progress).toBeVisible();
+  await expect(progress.getByTestId("chat-plan-bg-cancel")).toBeVisible();
   await composer.fill(concurrentQuestion);
   await expect(page.getByTestId("narration-send")).toBeEnabled();
   await saveState("02-background-composer");
@@ -168,6 +170,10 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   expect(tripReads).toContain(`/api/trips/${trip.trip_id}`);
   await itinerary.getByRole("button", { name: "Quay lại", exact: true }).tap();
   await expect(progress).toBeVisible();
+  phase = "delivering";
+  await expect(progress.getByText("Đang lưu kết quả")).toBeVisible();
+  await expect(progress.getByTestId("chat-plan-bg-cancel")).toHaveCount(0);
+  await saveState("03b-saving-result");
   phase = "completed";
   const board = page.getByTestId(`chat-plan-card-${trip.trip_id}`);
   await expect(progress).toHaveCount(0);

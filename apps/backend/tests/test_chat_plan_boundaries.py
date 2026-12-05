@@ -444,6 +444,46 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(job["created_plans"]), 1)
                 self.assertEqual(deliveries[0]["created_plans"], job["created_plans"])
 
+    async def test_cancellation_cutoff_is_reached_before_terminal_delivery(self):
+        session_id, proposal = await self.seed()
+        delivering, finish_delivery = asyncio.Event(), asyncio.Event()
+        persist = chat_plan_job_manager.ChatPlanJobManager._persist_delivery
+
+        async def gate_delivery(*args):
+            delivering.set()
+            await finish_delivery.wait()
+            return await persist(*args)
+
+        with (
+            patch.object(
+                chat_plan_job_manager.ChatPlanJobManager,
+                "_persist_delivery",
+                staticmethod(gate_delivery),
+            ),
+            self.assertNoLogs(chat_plan_job_manager.__name__, level="WARNING"),
+        ):
+            job_id = await self.approve(session_id, proposal)
+            try:
+                async with asyncio.timeout(5):
+                    await delivering.wait()
+                    snapshot = await self.client.get(f"/api/narration/plan-jobs/{job_id}")
+                    self.assertEqual(snapshot.status_code, 200)
+                    self.assertEqual(snapshot.json()["status"], "running")
+                    self.assertEqual(
+                        [item["status"] for item in snapshot.json()["items"]], ["completed"]
+                    )
+                    cancel = await self.client.post(f"/api/narration/plan-jobs/{job_id}/cancel")
+                    self.assertEqual(cancel.status_code, 200)
+                    self.assertEqual(cancel.json(), snapshot.json())
+            finally:
+                finish_delivery.set()
+            terminal = await self.terminal(job_id)
+        self.assertEqual(terminal["status"], "completed")
+        deliveries = await self.deliveries(session_id, job_id)
+        self.assertEqual(
+            [entry["message_id"] for entry in deliveries], [terminal["result_message_id"]]
+        )
+
     async def test_shutdown_rejects_detached_approval_while_another_job_drains(self):
         first_session, first = await self.seed()
         second_session, second = await self.seed()
@@ -521,7 +561,7 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     await shutdown
         self.assertEqual((await self.terminal(existing))["status"], "cancelled")
 
-    async def test_shutdown_settles_reserved_approval_without_starting_planning(self):
+    async def assert_shutdown_settles_approval(self, outcome):
         session_id, proposal = await self.seed()
         committing, acknowledge = asyncio.Event(), asyncio.Event()
         commit = AsyncSession.commit
@@ -531,12 +571,26 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 isinstance(row, MessageModel) and row.metadata_json.get("plan_job_id")
                 for row in db.new
             ):
+                if outcome != "normal":
+                    await commit(db)
                 committing.set()
-                await acknowledge.wait()
+                if outcome == "timeout":
+                    await asyncio.Event().wait()
+                else:
+                    await acknowledge.wait()
+                if outcome == "lost_acknowledgement":
+                    raise ConnectionError("Synthetic lost approval acknowledgement")
             await commit(db)
 
         manager = chat_plan_job_manager.CHAT_PLAN_JOBS
-        with patch.object(AsyncSession, "commit", gate_approval):
+        with (
+            patch.object(AsyncSession, "commit", gate_approval),
+            patch.object(
+                chat_plan_job_manager,
+                "_APPROVAL_STEP_TIMEOUT_SECONDS",
+                0.5 if outcome == "timeout" else 10,
+            ),
+        ):
             async with asyncio.timeout(15), asyncio.TaskGroup() as tasks:
                 approval = tasks.create_task(self.approve(session_id, proposal))
                 try:
@@ -546,9 +600,59 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(shutdown.done())
                 finally:
                     acknowledge.set()
-        job = await self.terminal(approval.result())
+        job_id = approval.result()
+        job = await self.terminal(job_id)
         self.assertEqual(job["status"], "cancelled")
         self.assertEqual(self.model.calls, [])
+        async with self.factory() as database:
+            acknowledgements = (
+                await database.scalars(
+                    select(MessageModel).where(
+                        MessageModel.user_id == self.owner,
+                        MessageModel.agent_session_id == session_id,
+                        MessageModel.metadata_json.contains({"plan_job_id": job_id}),
+                    )
+                )
+            ).all()
+        self.assertEqual(len(acknowledgements), 1)
+        self.assertEqual(acknowledgements[0].metadata_json["plan_proposal"]["status"], "approved")
+
+    async def test_shutdown_settles_reserved_approval_without_starting_planning(self):
+        await self.assert_shutdown_settles_approval("normal")
+
+    async def test_shutdown_reconciles_committed_approval_after_lost_acknowledgement(self):
+        await self.assert_shutdown_settles_approval("lost_acknowledgement")
+
+    async def test_shutdown_reconciles_committed_approval_after_commit_deadline(self):
+        await self.assert_shutdown_settles_approval("timeout")
+
+    async def test_approval_commit_deadline_releases_confirmed_rollback(self):
+        session_id, proposal = await self.seed()
+        commit = AsyncSession.commit
+        reserved_id = None
+
+        async def lost_commit(db):
+            nonlocal reserved_id
+            for row in db.new:
+                if isinstance(row, MessageModel) and row.metadata_json.get("plan_job_id"):
+                    reserved_id = row.metadata_json["plan_job_id"]
+                    await db.flush()
+                    await asyncio.Event().wait()
+            await commit(db)
+
+        with (
+            patch.object(AsyncSession, "commit", lost_commit),
+            patch.object(chat_plan_job_manager, "_APPROVAL_STEP_TIMEOUT_SECONDS", 0.5),
+            self.assertRaises(TimeoutError),
+        ):
+            await self.approve(session_id, proposal)
+
+        self.assertIsNotNone(reserved_id)
+        unreadable = await self.client.get(f"/api/narration/plan-jobs/{reserved_id}")
+        self.assertEqual(unreadable.status_code, 404)
+        job_id = await self.approve(session_id, proposal)
+        self.assertNotEqual(job_id, reserved_id)
+        self.assertEqual((await self.terminal(job_id))["status"], "completed")
 
 
 class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):

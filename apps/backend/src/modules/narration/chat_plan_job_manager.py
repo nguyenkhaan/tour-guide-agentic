@@ -32,7 +32,10 @@ from src.shared.itinerary_dto import ItineraryResponse
 logger = logging.getLogger(__name__)
 _EXECUTION_TIMEOUT_SECONDS = 600
 _DATABASE_STEP_TIMEOUT_SECONDS = 10
+_APPROVAL_STEP_TIMEOUT_SECONDS = 10
+_APPROVAL_CHECK_ATTEMPTS = 2
 _DELIVERY_RETRY_DELAYS = (0, 0.25, 1)
+_PENDING_ITEMS = frozenset({"queued", "planning_itinerary", "reviewing_itinerary"})
 
 
 class ChatPlanCapacityError(HTTPException):
@@ -83,6 +86,7 @@ class _Job:
     supervisor: asyncio.Task[None] | None = None
     terminal_at: float | None = None
     reservation_settled: asyncio.Event = field(default_factory=asyncio.Event)
+    cancel_requested: bool = False
 
 
 class ChatPlanJobManager:
@@ -151,6 +155,74 @@ class ChatPlanJobManager:
     def release(self, job_id: UUID) -> None:
         self._jobs.pop(job_id).reservation_settled.set()
 
+    async def commit_approval(
+        self,
+        job_id: UUID,
+        proposal: PlanProposalDTO,
+        language: Language,
+        run_id: UUID,
+        db: AsyncSession,
+        factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        job = self._jobs[job_id]
+        try:
+            try:
+                async with asyncio.timeout(_APPROVAL_STEP_TIMEOUT_SECONDS):
+                    await db.commit()
+            except (Exception, asyncio.CancelledError) as error:
+                committed = await self._reconcile_approval(db, factory, job, run_id)
+                if committed is False:
+                    self.release(job_id)
+                if committed is not True:
+                    raise
+                self.start(job_id, proposal, language, run_id, factory)
+                if isinstance(error, asyncio.CancelledError):
+                    raise
+            else:
+                self.start(job_id, proposal, language, run_id, factory)
+        finally:
+            job.reservation_settled.set()
+
+    @staticmethod
+    async def _reconcile_approval(
+        db: AsyncSession,
+        factory: async_sessionmaker[AsyncSession],
+        job: _Job,
+        run_id: UUID,
+    ) -> bool | None:
+        try:
+            async with asyncio.timeout(_APPROVAL_STEP_TIMEOUT_SECONDS):
+                await db.rollback()
+        except Exception as error:
+            logger.warning("Background plan approval cleanup failed (%s)", type(error).__name__)
+        for _ in range(_APPROVAL_CHECK_ATTEMPTS):
+            try:
+                async with asyncio.timeout(_APPROVAL_STEP_TIMEOUT_SECONDS), factory() as fresh:
+                    # Reacquire the approval lock before treating a missing acknowledgement as rollback.
+                    await fresh.scalar(
+                        select(AgentSessionModel.agent_session_id)
+                        .where(
+                            AgentSessionModel.agent_session_id == job.view.agent_session_id,
+                            AgentSessionModel.user_id == job.owner,
+                        )
+                        .with_for_update()
+                    )
+                    acknowledgement = await fresh.scalar(
+                        select(MessageModel.message_id).where(
+                            MessageModel.agent_session_id == job.view.agent_session_id,
+                            MessageModel.user_id == job.owner,
+                            MessageModel.role == "assistant",
+                            MessageModel.run_id == str(run_id),
+                            MessageModel.metadata_json.contains(
+                                {"plan_job_id": str(job.view.job_id)}
+                            ),
+                        )
+                    )
+                    return acknowledgement is not None
+            except Exception as error:
+                logger.warning("Background plan approval check failed (%s)", type(error).__name__)
+        return None
+
     def start(
         self,
         job_id: UUID,
@@ -194,6 +266,11 @@ class ChatPlanJobManager:
 
     async def cancel(self, owner: str, job_id: UUID) -> ChatPlanJobDTO:
         job = self._owned(owner, job_id)
+        if job.view.status != "running" or not any(
+            item.status in _PENDING_ITEMS for item in job.view.items
+        ):
+            return job.view
+        job.cancel_requested = True
         self._cancel(job)
         if job.supervisor:
             await asyncio.shield(job.supervisor)
@@ -204,7 +281,13 @@ class ChatPlanJobManager:
         jobs = tuple(job for job in self._jobs.values() if job.view.status == "running")
         for job in jobs:
             self._cancel(job)
-        await asyncio.gather(*(job.reservation_settled.wait() for job in jobs))
+        try:
+            async with asyncio.timeout(
+                (_APPROVAL_CHECK_ATTEMPTS + 2) * _APPROVAL_STEP_TIMEOUT_SECONDS
+            ):
+                await asyncio.gather(*(job.reservation_settled.wait() for job in jobs))
+        except TimeoutError:
+            logger.warning("Background plan approval settlement exceeded the shutdown deadline")
         await asyncio.gather(*(job.supervisor for job in jobs if job.supervisor))
 
     def clear(self) -> None:
@@ -401,9 +484,9 @@ class ChatPlanJobManager:
         if timed_out:
             self._cancel(job)
         await asyncio.gather(worker, return_exceptions=True)
-        cancelled = worker.cancelled() and not timed_out
+        cancelled = job.cancel_requested or (worker.cancelled() and not timed_out)
         for item in job.view.items:
-            if item.status in {"queued", "planning_itinerary", "reviewing_itinerary"}:
+            if item.status in _PENDING_ITEMS:
                 self._update_item(
                     job,
                     item.plan_index,
@@ -413,13 +496,13 @@ class ChatPlanJobManager:
                         if language == "en"
                         else "Đã hết thời gian tạo kế hoạch."
                     )
-                    if timed_out
+                    if timed_out and not cancelled
                     else None,
                 )
         status: ChatPlanJobStatus = (
             "cancelled" if cancelled else "completed" if job.view.created_plans else "failed"
         )
-        summary = _outcome_answer(job.view, language, status, timed_out=timed_out)
+        summary = _outcome_answer(job.view, language, status, timed_out=timed_out and not cancelled)
         message_id = None
         if not cancelled or job.view.created_plans:
             message_id = await self._deliver(job, proposal, language, run_id, factory, summary)

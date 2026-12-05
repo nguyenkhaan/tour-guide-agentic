@@ -59,7 +59,11 @@ Chosen option: **"Option A - Decoupled In-Process `ChatPlanJobManager` + Destina
 - Terminal assistant messages persisted by `ChatPlanJobManager` MUST set `metadata_json["background_plan_delivery"] = True`, MUST NOT write `"plan_chat_state"`, and MUST be skipped by `proposal_is_adjacent` checks so background delivery never breaks natural-language confirmation of a newer concurrent proposal.
 - All `/api/narration/plan-jobs/*` and `/api/narration/sessions/{id}/plan-jobs` endpoints MUST derive `user_id` strictly from JWT `sub` and return HTTP `404` on cross-user or unknown IDs (anti-leak).
 - FastAPI lifespan shutdown MUST cancel active `ChatPlanJob` tasks cleanly; mobile MUST NOT auto-retry `POST /api/narration/runs` (`approve_plan`) when a polled `job_id` returns `404`.
-- Shutdown closes job admission before draining workers and waits for in-flight approval reservations to start as cancelled jobs or roll back.
+- Shutdown closes job admission before draining workers and bounds the time spent settling in-flight approvals.
+  A fresh transaction reconciles ambiguous commits using the owner, session and reserved job ID after taking the approval lock.
+  Confirmed approvals start as cancelled jobs during shutdown; only confirmed rollbacks release their reservations.
 - Cancellation can interrupt planning and review, but waits for the bounded draft commit and card publication step.
+  Once every item is settled, the dock shows that the result is being saved instead of offering Cancel.
+  A stale Cancel request returns the current snapshot without interrupting delivery, and clients keep polling until history is ready to reconcile.
 - Terminal delivery uses one stable message ID per job and retries ambiguous writes before declaring the result undelivered.
   If delivery cannot be confirmed, the progress banner explains the failure and keeps saved drafts openable from the dock or Plans.

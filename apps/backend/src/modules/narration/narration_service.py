@@ -808,10 +808,10 @@ class NarrationService:
                 await self._db.commit()
                 return result
             factory = get_sessionmaker()
+            await save_events()
             job = CHAT_PLAN_JOBS.reserve(subject, session_id, resolved)
             try:
                 self._resolve_proposal(row, state, resolved)
-                await save_events()
                 result = reply(
                     "I’ll create your draft plans in the background."
                     if english
@@ -829,11 +829,12 @@ class NarrationService:
                     keep_scope=True,
                     assistant_metadata={"plan_job_id": str(job.job_id)},
                 )
-                await self._db.commit()
-            except BaseException:
+            except Exception:
                 CHAT_PLAN_JOBS.release(job.job_id)
                 raise
-            CHAT_PLAN_JOBS.start(job.job_id, resolved, language, run_id, factory)
+            await CHAT_PLAN_JOBS.commit_approval(
+                job.job_id, resolved, language, run_id, self._db, factory
+            )
             return result
 
         session = await self._session(

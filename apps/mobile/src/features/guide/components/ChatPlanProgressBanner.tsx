@@ -22,13 +22,16 @@ export function ChatPlanProgressBanner({ job, cancelling, cancelFailed, onCancel
   onCancel: () => void;
   onOpen?: (tripId: string) => void;
 }) {
+  const cancellable = job.status === "running" && job.items.some(({ status }) =>
+    status === "queued" || status === "planning_itinerary" || status === "reviewing_itinerary");
   return (
     <View accessible role="status" accessibilityLabel="Tiến trình tạo kế hoạch nền" testID="chat-plan-bg-progress" style={styles.panel}>
       <View style={styles.heading}>
         <Text style={styles.title}>
-          {job.status === "running" ? `Đang tạo kế hoạch (${job.completed_count}/${job.plan_count})` : job.summary_answer}
+          {cancellable ? `Đang tạo kế hoạch (${job.completed_count}/${job.plan_count})` :
+            job.status === "running" ? "Đang lưu kết quả" : job.summary_answer}
         </Text>
-        {job.status === "running" && <AppButton label="Huỷ" accessibilityLabel="Huỷ tạo kế hoạch" size="sm" variant="ghost" fullWidth={false} disabled={cancelling} style={styles.action} testID="chat-plan-bg-cancel" onPress={onCancel} />}
+        {cancellable && <AppButton label="Huỷ" accessibilityLabel="Huỷ tạo kế hoạch" size="sm" variant="ghost" fullWidth={false} disabled={cancelling} style={styles.action} testID="chat-plan-bg-cancel" onPress={onCancel} />}
       </View>
       {job.items.map((item) => {
         const [label, tone] = stages[item.status];
@@ -43,7 +46,7 @@ export function ChatPlanProgressBanner({ job, cancelling, cancelFailed, onCancel
           </View>
         );
       })}
-      {cancelFailed && <StatusRow label="Chưa thể huỷ tạo kế hoạch. Vui lòng thử lại." variant="warning" />}
+      {cancellable && cancelFailed && <StatusRow label="Chưa thể huỷ tạo kế hoạch. Vui lòng thử lại." variant="warning" />}
     </View>
   );
 }

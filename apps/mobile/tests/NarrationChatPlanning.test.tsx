@@ -71,7 +71,9 @@ async function send() {
   await act(async () => { fireEvent.press(sendButton); });
 }
 
-it.each(["synthetic-delivery", null])("retries failed terminal history and renders each card once (%s)", async (resultMessageId) => {
+it.each([
+  ["synthetic-delivery", false], [null, false], ["synthetic-delivery", true],
+] as const)("retries terminal history without duplicate cards (%s, manual: %s)", async (resultMessageId, manual) => {
   const { api, respond, messages } = mount("auto");
   const secondTripId = "9a1dd6cb-0371-452b-a99f-3fc88be2ddcb";
   const plans = [
@@ -98,22 +100,53 @@ it.each(["synthetic-delivery", null])("retries failed terminal history and rende
   await act(async () => { fireEvent.press(await screen.findByRole("button", { name: "Đồng ý tạo kế hoạch" })); });
   expect(await screen.findByText("Background planning started")).toBeVisible();
   expect(await screen.findByTestId("chat-plan-bg-progress")).toBeVisible();
+  expect(screen.getByTestId("chat-plan-bg-cancel")).toBeVisible();
+
+  api.getChatPlanJob.mockResolvedValue({ ...completed, status: "running", result_message_id: null });
+  expect(await screen.findByText("Đang lưu kết quả")).toBeVisible();
+  expect(screen.queryByTestId("chat-plan-bg-cancel")).toBeNull();
 
   const historyCalls = api.listSessionMessages.mock.calls.length;
   api.listSessionMessages.mockRejectedValueOnce(new Error("Synthetic history failure"));
+  if (manual) {
+    api.listSessionMessages.mockRejectedValueOnce(new Error("Synthetic history failure"))
+      .mockRejectedValueOnce(new Error("Synthetic history failure"));
+  }
+  api.getChatPlanJob.mockResolvedValue(completed);
+  const clarifyQuestion = "Ga mở cửa lúc mấy giờ?";
+  const clarifyAnswer = "Bạn đang hỏi ga nào?";
+  const clarifyOption = "Ga Đà Lạt";
+  if (manual) {
+    await screen.findByRole("button", { name: "Tải lại lịch sử" }, { timeout: 5000 });
+    expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + 3);
+    api.startNarrationRun.mockResolvedValueOnce(result(clarifyAnswer, {
+      status: "needs_clarification", persisted: false,
+      clarification_options: [{ poi_id: "da-lat:poi:002", title: clarifyOption }],
+    }));
+    fireEvent.changeText(screen.getByLabelText(/Câu hỏi|Tin nhắn/i), clarifyQuestion);
+    await act(async () => { fireEvent.press(screen.getByTestId("narration-send")); });
+    expect(await screen.findByText(clarifyAnswer)).toBeVisible();
+  }
   messages.push({
     message_id: "synthetic-delivery", agent_session_id: sessionId, role: "assistant", content: "Created two drafts.",
     created_at: stamp, citations_json: [], created_plans: cards,
     metadata_json: { background_plan_delivery: true, plan_job_id: running.job_id }
   });
-  api.getChatPlanJob.mockResolvedValue(completed);
+  if (manual) {
+    const retry = screen.getByRole("button", { name: "Tải lại lịch sử" });
+    expect(retry).toBeEnabled();
+    await act(async () => { fireEvent.press(retry); });
+    expect(screen.getByText(clarifyQuestion)).toBeVisible();
+    expect(screen.getByText(clarifyAnswer)).toBeVisible();
+    expect(screen.getByText(clarifyOption)).toBeVisible();
+  }
 
   await screen.findByTestId(`chat-plan-card-${tripId}`, {}, { timeout: 5000 });
-  expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + 2);
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + (manual ? 4 : 2));
   expect(screen.getAllByTestId(`chat-plan-card-${tripId}`)).toHaveLength(1);
   expect(screen.getAllByTestId(`chat-plan-card-${secondTripId}`)).toHaveLength(1);
   expect(screen.queryByTestId("chat-plan-bg-progress")).toBeNull();
-  expect(api.startNarrationRun).toHaveBeenCalledTimes(2);
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(manual ? 3 : 2);
 }, 10_000);
 
 it.each([
