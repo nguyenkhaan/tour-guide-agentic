@@ -332,8 +332,8 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
             await db.commit()
         return session_id, proposal
 
-    async def approve(self, session_id, proposal):
-        response = await self.client.post(
+    async def approval_response(self, session_id, proposal):
+        return await self.client.post(
             "/api/narration",
             json={
                 "destination_id": "da-lat",
@@ -345,6 +345,9 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 "proposal_id": str(proposal.proposal_id),
             },
         )
+
+    async def approve(self, session_id, proposal):
+        response = await self.approval_response(session_id, proposal)
         self.assertEqual(response.status_code, 200)
         return response.json()["plan_job"]["job_id"]
 
@@ -643,10 +646,10 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(AsyncSession, "commit", lost_commit),
             patch.object(chat_plan_job_manager, "_APPROVAL_STEP_TIMEOUT_SECONDS", 0.5),
-            self.assertRaises(TimeoutError),
         ):
-            await self.approve(session_id, proposal)
+            response = await self.approval_response(session_id, proposal)
 
+        self.assertEqual(response.status_code, 503)
         self.assertIsNotNone(reserved_id)
         unreadable = await self.client.get(f"/api/narration/plan-jobs/{reserved_id}")
         self.assertEqual(unreadable.status_code, 404)
