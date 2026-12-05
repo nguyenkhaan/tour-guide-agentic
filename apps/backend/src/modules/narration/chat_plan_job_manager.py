@@ -173,10 +173,11 @@ class ChatPlanJobManager:
                 committed = await self._reconcile_approval(db, factory, job, run_id)
                 if committed is False:
                     self.release(job_id)
-                if committed is not True:
-                    raise
-                self.start(job_id, proposal, language, run_id, factory)
-                if isinstance(error, asyncio.CancelledError):
+                else:
+                    self.start(
+                        job_id, proposal, language, run_id, factory, cancel=committed is None
+                    )
+                if committed is not True or isinstance(error, asyncio.CancelledError):
                     raise
             else:
                 self.start(job_id, proposal, language, run_id, factory)
@@ -230,6 +231,8 @@ class ChatPlanJobManager:
         language: Language,
         run_id: UUID,
         sessionmaker: async_sessionmaker[AsyncSession],
+        *,
+        cancel: bool = False,
     ) -> None:
         job = self._jobs[job_id]
         factory = self._sessionmaker if self._sessionmaker is not None else sessionmaker
@@ -237,7 +240,7 @@ class ChatPlanJobManager:
         job.supervisor = asyncio.create_task(
             self._finalize(job, job.worker, proposal, language, run_id, factory)
         )
-        if not self._accepting:
+        if cancel or not self._accepting:
             self._cancel(job)
         job.reservation_settled.set()
 

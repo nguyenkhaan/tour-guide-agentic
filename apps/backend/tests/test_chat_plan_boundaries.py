@@ -657,6 +657,35 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(job_id, reserved_id)
         self.assertEqual((await self.terminal(job_id))["status"], "completed")
 
+    async def test_unknown_approval_outcome_does_not_run_or_lose_job(self):
+        session_id, proposal = await self.seed()
+        commit = AsyncSession.commit
+        reserved_id = None
+
+        async def lose_acknowledgement(db):
+            nonlocal reserved_id
+            for row in db.new:
+                if isinstance(row, MessageModel) and row.metadata_json.get("plan_job_id"):
+                    reserved_id = row.metadata_json["plan_job_id"]
+                    await commit(db)
+                    raise TimeoutError
+            await commit(db)
+
+        with (
+            patch.object(AsyncSession, "commit", lose_acknowledgement),
+            patch.object(
+                chat_plan_job_manager.ChatPlanJobManager,
+                "_reconcile_approval",
+                AsyncMock(return_value=None),
+            ),
+        ):
+            response = await self.approval_response(session_id, proposal)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIsNotNone(reserved_id)
+        self.assertEqual((await self.terminal(reserved_id))["status"], "cancelled")
+        self.assertEqual(self.model.calls, [])
+
 
 class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
     async def test_second_planner_outage_preserves_first_draft_and_consumes_proposal(self) -> None:

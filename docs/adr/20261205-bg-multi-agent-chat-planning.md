@@ -62,6 +62,7 @@ Chosen option: **"Option A - Decoupled In-Process `ChatPlanJobManager` + Destina
 - Shutdown closes job admission before draining workers and bounds the time spent settling in-flight approvals.
   A fresh transaction reconciles ambiguous commits using the owner, session and reserved job ID after taking the approval lock.
   Confirmed approvals start as cancelled jobs during shutdown; only confirmed rollbacks release their reservations.
+  If bounded reconciliation cannot determine the outcome, the reservation remains readable as a cancelled job and no planning runs.
 - Cancellation can interrupt planning and review, but waits for the bounded draft commit and card publication step.
   Once every item is settled, the dock shows that the result is being saved instead of offering Cancel.
   A stale Cancel request returns the current snapshot without interrupting delivery, and clients keep polling until history is ready to reconcile.
