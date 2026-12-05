@@ -357,11 +357,24 @@ class ChatPlanApprovalGuardApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status, "completed")
         self.assertEqual(result.plan_proposal.proposal_id, proposal.proposal_id)
         self.assertEqual(result.plan_proposal.status, "approved")
-        self.assertEqual(len(result.created_plans), 1)
+        self.assertEqual(result.created_plans, ())
+        assert result.plan_job is not None
+        async with asyncio.timeout(30):
+            while True:
+                response = await self.client.get(
+                    f"/api/narration/plan-jobs/{result.plan_job.job_id}"
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                job = response.json()
+                if job["status"] != "running":
+                    break
+                await asyncio.sleep(0.05)
+        self.assertEqual(job["status"], "completed", job)
+        self.assertEqual(len(job["created_plans"]), 1)
         trips = await self.owned_trips()
         self.assertEqual(
             [(trip.trip_id, trip.status) for trip in trips],
-            [(result.created_plans[0].trip_id, "draft")],
+            [(UUID(job["created_plans"][0]["trip_id"]), "draft")],
         )
         self.assertEqual(trips[0].destination_id, DESTINATION)
         self.assertEqual(trips[0].state_json["itinerary_confirmation"], "draft")

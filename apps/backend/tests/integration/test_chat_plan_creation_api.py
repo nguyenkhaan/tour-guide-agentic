@@ -103,6 +103,22 @@ class ChatPlanningApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.owned_trips(), [], "A proposal cannot create trips")
         return proposal
 
+    async def finish_plan_job(self, run):
+        self.assertEqual(run["status"], "completed")
+        self.assertEqual(run["result"]["created_plans"], [])
+        job_id = run["result"]["plan_job"]["job_id"]
+        async with asyncio.timeout(620):
+            while True:
+                response = await self.client.get(
+                    f"/api/narration/plan-jobs/{job_id}", headers=self.owner_headers
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                job = response.json()
+                if job["status"] != "running":
+                    self.assertEqual(job["status"], "completed", job)
+                    return job
+                await asyncio.sleep(0.05)
+
     async def test_sync_and_async_validate_the_same_single_invalid_field(self):
         for path in ("/api/narration", "/api/narration/runs"):
             with self.subTest(path=path):
@@ -149,14 +165,8 @@ class ChatPlanningApiTests(unittest.IsolatedAsyncioTestCase):
             action="approve_plan",
             proposal_id=proposal["proposal_id"],
         )
-        job = await self.finish(launch)
-        self.assertEqual(job["status"], "completed")
-        self.assertTrue(
-            {"planning_itinerary", "reviewing_itinerary"}.issubset(
-                {item["stage"] for item in job["progress"]}
-            )
-        )
-        cards = job["result"]["created_plans"]
+        job = await self.finish_plan_job(await self.finish(launch))
+        cards = job["created_plans"]
         self.assertEqual(len(cards), 1)
         self.assertEqual(cards[0]["status"], "draft")
         self.assertEqual(cards[0]["itinerary_confirmation"], "draft")
@@ -299,8 +309,10 @@ class ChatPlanningApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [plan["destination_id"] for plan in proposal["plans"]], ["da-lat", "nha-trang"]
         )
-        job = await self.finish(await self.submit("/api/narration/runs", "Đồng ý, tạo đi."))
-        cards = job["result"]["created_plans"]
+        job = await self.finish_plan_job(
+            await self.finish(await self.submit("/api/narration/runs", "Đồng ý, tạo đi."))
+        )
+        cards = job["created_plans"]
         self.assertEqual([card["destination_id"] for card in cards], ["da-lat", "nha-trang"])
         self.assertTrue(all(card["itinerary_confirmation"] == "draft" for card in cards))
         self.assertEqual(len({card["trip_id"] for card in cards}), 2)
@@ -316,8 +328,10 @@ class ChatPlanningApiTests(unittest.IsolatedAsyncioTestCase):
         proposal = await self.proposal(question)
         self.assertEqual(proposal["plan_count"], 3)
         self.assertEqual([plan["destination_id"] for plan in proposal["plans"]], ["da-lat"] * 3)
-        job = await self.finish(await self.submit("/api/narration/runs", "Đồng ý, tạo đi."))
-        cards = job["result"]["created_plans"]
+        job = await self.finish_plan_job(
+            await self.finish(await self.submit("/api/narration/runs", "Đồng ý, tạo đi."))
+        )
+        cards = job["created_plans"]
         self.assertEqual(len(cards), 3)
         rows = await self.owned_trips()
         self.assertEqual({str(row.trip_id) for row in rows}, {card["trip_id"] for card in cards})

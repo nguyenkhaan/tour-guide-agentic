@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -30,7 +30,6 @@ from src.agentic.workflows.plan_chat.contract import (
     PendingProposalStatus,
 )
 from src.agentic.workflows.plan_chat.graph import run_plan_chat
-from src.agentic.workflows.plan_chat.nodes import proposal_profile
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -42,8 +41,11 @@ from src.modules.memory_proposal.memory_proposal_service import (
     PreparedMemoryInput,
     prepare_memory_input,
 )
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS, ChatPlanCapacityError
 from src.modules.narration.narration_dependency import NarrationConfigurationError, narration_graph
 from src.modules.narration.narration_dto import (
+    ChatPlanJobDTO,
+    ChatPlanJobListResponse,
     NarrationProgress,
     NarrationRequest,
     NarrationResponse,
@@ -53,10 +55,7 @@ from src.modules.narration.narration_dto import (
     PlanBoardCardDTO,
     PlanProgressDTO,
     PlanProposalDTO,
-    plan_board_preview,
 )
-from src.modules.trip.trip_planning_service import TripPlanningService
-from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.services.narration_context import NarrationTurn, resolve_narration
 
@@ -74,6 +73,7 @@ class NarrationRun:
     touched: float = field(default_factory=monotonic)
     task: asyncio.Task | None = None
     proposer_jti: str | None = None
+    plan_capacity_rejected: bool = False
 
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
@@ -249,6 +249,8 @@ class NarrationService:
             ):
                 if previous.fingerprint != fingerprint:
                     raise HTTPException(409, "Turn identifier already used for another question")
+                if previous.plan_capacity_rejected:
+                    raise ChatPlanCapacityError()
                 return self._run_view(previous)
         active = [
             record for record in NARRATION_RUNS.values() if record.response.status == "running"
@@ -290,7 +292,14 @@ class NarrationService:
         safe_body = body.model_copy(
             update={"question": question or prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER}
         )
-        record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
+        if body.action == "approve_plan":
+            try:
+                await self._execute_run(record, safe_body, self._user, propagate_http_error=True)
+            except BaseException:
+                del NARRATION_RUNS[run_id]
+                raise
+        else:
+            record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
         if (
             self._user
             and self._user.user_id == subject
@@ -301,6 +310,20 @@ class NarrationService:
             record.proposer_jti = self._user.jti
             record.response = record.response.model_copy(update={"memory_suggestion": suggestion})
         return self._run_view(record)
+
+    async def list_session_plan_jobs(
+        self, session_id: UUID, subject: str
+    ) -> ChatPlanJobListResponse:
+        session = await self._db.scalar(
+            select(AgentSessionModel.agent_session_id).where(
+                AgentSessionModel.agent_session_id == session_id,
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.kind == "place_qa",
+            )
+        )
+        if session is None:
+            raise HTTPException(404, "Agent session not found")
+        return ChatPlanJobListResponse(items=CHAT_PLAN_JOBS.list_for_session(subject, session_id))
 
     async def get_run(self, run_id: UUID, subject: str, destination: str) -> NarrationRunResponse:
         record = NARRATION_RUNS.get(run_id)
@@ -314,6 +337,8 @@ class NarrationService:
         await self._session(
             record.session_id, subject, destination, general_chat=record.general_chat
         )
+        if record.plan_capacity_rejected:
+            raise ChatPlanCapacityError()
         return self._run_view(record)
 
     def _run_view(self, record: NarrationRun) -> NarrationRunResponse:
@@ -334,15 +359,16 @@ class NarrationService:
 
     @staticmethod
     async def _execute_run(
-        record: NarrationRun, body: NarrationRequest, user: AuthenticatedUser | None = None
+        record: NarrationRun,
+        body: NarrationRequest,
+        user: AuthenticatedUser | None = None,
+        *,
+        propagate_http_error: bool = False,
     ) -> None:
         deadline = asyncio.timeout(180)
 
         async def progress(stage: NarrationStage) -> None:
             record.touched = monotonic()
-            if stage == "planning_itinerary" and record.ttl != 1200:
-                record.ttl = 1200
-                deadline.reschedule(None)
             if record.response.current_stage != stage or not record.response.progress:
                 record.response = record.response.model_copy(
                     update={
@@ -376,12 +402,22 @@ class NarrationService:
                     "result": result,
                     "plan_proposal": result.plan_proposal,
                     "created_plans": result.created_plans,
+                    "plan_job": result.plan_job,
                     "current_stage": "responding",
                 }
             )
         except asyncio.CancelledError:
             record.response = record.response.model_copy(update={"status": "cancelled"})
             raise
+        except ChatPlanCapacityError:
+            if propagate_http_error:
+                raise
+            record.plan_capacity_rejected = True
+            record.response = record.response.model_copy(update={"status": "failed"})
+        except HTTPException:
+            if propagate_http_error:
+                raise
+            record.response = record.response.model_copy(update={"status": "failed"})
         except Exception:
             record.response = record.response.model_copy(update={"status": "failed"})
         finally:
@@ -643,6 +679,9 @@ class NarrationService:
             .where(
                 MessageModel.agent_session_id == session_id,
                 MessageModel.user_id == subject,
+                MessageModel.metadata_json.contains({"background_plan_delivery": True}).is_not(
+                    true()
+                ),
             )
             .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
             .limit(1)
@@ -699,6 +738,7 @@ class NarrationService:
             proposal: PlanProposalDTO | None = None,
             cards: tuple[PlanBoardCardDTO, ...] = (),
             persisted: bool | None = None,
+            plan_job: ChatPlanJobDTO | None = None,
         ) -> NarrationResponse:
             return NarrationResponse(
                 run_id=run_id,
@@ -713,6 +753,7 @@ class NarrationService:
                 persisted=persisted,
                 plan_proposal=proposal,
                 created_plans=cards,
+                plan_job=plan_job,
             )
 
         events: list[TraceEvent] = []
@@ -749,9 +790,9 @@ class NarrationService:
             resolved = proposal.model_copy(
                 update={"status": "approved" if action == "approve_plan" else "cancelled"}
             )
-            self._resolve_proposal(row, state, resolved)
-            await save_events()
             if action == "cancel_plan":
+                self._resolve_proposal(row, state, resolved)
+                await save_events()
                 result = reply(
                     "Plan proposal cancelled." if english else "Đã huỷ đề xuất kế hoạch.",
                     proposal=resolved,
@@ -766,31 +807,33 @@ class NarrationService:
                 )
                 await self._db.commit()
                 return result
-            await self._db.commit()
-            cards, validation_failed = await self._create_chat_plans(
-                subject, resolved, language, progress, on_plan_progress
-            )
-            result = reply(
-                self._chat_plan_outcome_answer(
-                    cards, validation_failed, resolved.plan_count, language
-                ),
-                proposal=resolved,
-                cards=cards,
-                status="completed" if cards else "generation_failed",
-            )
-            locked_session = await self._session(
-                session_id, subject, body.destination_id, for_update=True, general_chat=True
-            )
-            assert locked_session is not None
-            self._save_messages(
-                locked_session,
-                subject,
-                question,
-                result,
-                {"intent": "trip", "request_intent": "auto"},
-                keep_scope=True,
-            )
-            await self._db.commit()
+            factory = get_sessionmaker()
+            job = CHAT_PLAN_JOBS.reserve(subject, session_id, resolved)
+            try:
+                self._resolve_proposal(row, state, resolved)
+                await save_events()
+                result = reply(
+                    "I’ll create your draft plans in the background."
+                    if english
+                    else "Mình sẽ tạo kế hoạch nháp trong nền.",
+                    proposal=resolved,
+                    plan_job=job,
+                    persisted=True,
+                )
+                self._save_messages(
+                    session,
+                    subject,
+                    question,
+                    result,
+                    {"intent": "trip", "request_intent": "auto"},
+                    keep_scope=True,
+                    assistant_metadata={"plan_job_id": str(job.job_id)},
+                )
+                await self._db.commit()
+            except BaseException:
+                CHAT_PLAN_JOBS.release(job.job_id)
+                raise
+            CHAT_PLAN_JOBS.start(job.job_id, resolved, language, run_id, factory)
             return result
 
         session = await self._session(
@@ -1043,155 +1086,6 @@ class NarrationService:
             ),
             "plan_proposal": proposal.model_dump(mode="json"),
         }
-
-    async def _create_chat_plans(
-        self,
-        subject: str,
-        proposal: PlanProposalDTO,
-        language: Literal["vi", "en"],
-        progress: ProgressSink,
-        on_plan_progress: PlanProgressSink | None,
-    ) -> tuple[tuple[PlanBoardCardDTO, ...], int]:
-        cards: list[PlanBoardCardDTO] = []
-        validation_failed = 0
-        exclusions: dict[str, set[str]] = {}
-
-        async def reviewing() -> None:
-            await progress("reviewing_itinerary")
-
-        try:
-            async with asyncio.timeout(600):
-                for plan in proposal.plans:
-                    if on_plan_progress:
-                        await on_plan_progress(
-                            PlanProgressDTO(
-                                plan_index=plan.plan_index, plan_count=proposal.plan_count
-                            )
-                        )
-                    await progress("planning_itinerary")
-                    visited = exclusions.setdefault(plan.destination_id, set())
-                    try:
-                        itinerary = await TripPlanningService(self._db).create_draft_plan_for_chat(
-                            subject,
-                            proposal_profile(plan, language),
-                            title=plan.title or plan.destination_name,
-                            feedback=[item for item in (plan.variation_focus, plan.notes) if item],
-                            must_exclude_poi_ids=tuple(sorted(visited)),
-                            on_review=reviewing,
-                        )
-                    except HTTPException as error:
-                        await self._db.rollback()
-                        if error.status_code == 422:
-                            validation_failed += 1
-                            continue
-                        break
-                    except (ToolError, ValueError):
-                        await self._db.rollback()
-                        break
-                    if itinerary.validation_status == "invalid":
-                        validation_failed += 1
-                        await self._db.rollback()
-                        continue
-                    needs_attention = (
-                        not itinerary.review_complete
-                        or itinerary.requires_user_attention
-                        or itinerary.has_high_findings
-                    )
-                    error_message = None
-                    if not itinerary.review_complete:
-                        error_message = (
-                            "The review is incomplete. Check this draft before confirming."
-                            if language == "en"
-                            else "Đánh giá chưa hoàn tất. Hãy kiểm tra bản nháp trước khi xác nhận."
-                        )
-                    elif needs_attention:
-                        error_message = (
-                            "Review findings need your attention before confirmation."
-                            if language == "en"
-                            else "Cần xem xét kết quả đánh giá trước khi xác nhận."
-                        )
-                    visited.update(
-                        slot.poi_id
-                        for day in itinerary.itinerary.days
-                        for slot in day.slots
-                        if slot.poi_id and not (slot.slot_role or "").startswith("lodging_")
-                    )
-                    row = await TripService(self._db).get_trip(subject, itinerary.trip_id)
-                    cards.append(
-                        PlanBoardCardDTO(
-                            trip_id=row.trip_id,
-                            title=row.title,
-                            destination_id=plan.destination_id,
-                            start_date=row.start_date,
-                            end_date=row.end_date,
-                            status="draft",
-                            itinerary_confirmation="draft",
-                            budget_total_vnd=plan.budget_total_vnd,
-                            created_at=row.created_at,
-                            validation_status=itinerary.validation_status,
-                            review_complete=itinerary.review_complete,
-                            requires_user_attention=needs_attention,
-                            error_message=error_message,
-                            **plan_board_preview(itinerary.itinerary),
-                        )
-                    )
-                    await self._db.rollback()
-        except TimeoutError:
-            await self._db.rollback()
-        except asyncio.CancelledError:
-            await self._db.rollback()
-            if not cards:
-                raise
-        return tuple(cards), validation_failed
-
-    @staticmethod
-    def _chat_plan_outcome_answer(
-        cards: tuple[PlanBoardCardDTO, ...],
-        validation_failed: int,
-        total: int,
-        language: Literal["vi", "en"],
-    ) -> str:
-        if not cards and not validation_failed:
-            return (
-                f"Could not create {total}/{total} draft plans. Please try again later."
-                if language == "en"
-                else f"Không thể tạo {total}/{total} kế hoạch nháp. Vui lòng thử lại sau."
-            )
-        attention = sum(card.requires_user_attention is True for card in cards)
-        reviewed = len(cards) - attention
-        failed = total - len(cards)
-        if language == "en":
-            if reviewed == total:
-                return f"Created {reviewed}/{total} draft plans."
-            parts = [f"Created {reviewed}/{total} fully reviewed draft plans."] if cards else []
-            if attention:
-                parts.append(
-                    "1 draft needs your attention before confirmation."
-                    if attention == 1
-                    else f"{attention} drafts need your attention before confirmation."
-                )
-            if failed:
-                parts.append(f"Could not create {failed}/{total} draft plans.")
-            if validation_failed:
-                draft_label = "draft" if validation_failed == 1 else "drafts"
-                parts.append(f"{validation_failed} {draft_label} did not pass validation.")
-        else:
-            if reviewed == total:
-                return f"Đã tạo {reviewed}/{total} kế hoạch nháp."
-            parts = (
-                [f"Đã tạo {reviewed}/{total} kế hoạch nháp đã được đánh giá đầy đủ."]
-                if cards
-                else []
-            )
-            if attention:
-                parts.append(f"{attention} kế hoạch nháp cần bạn xem xét trước khi xác nhận.")
-            if failed:
-                parts.append(f"Không thể tạo {failed}/{total} kế hoạch nháp.")
-            if validation_failed:
-                parts.append(
-                    f"{validation_failed} kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ."
-                )
-        return " ".join(parts)
 
     async def _recent_turns(
         self, session_id: UUID | None, subject: str, destination_id: str

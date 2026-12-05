@@ -9,6 +9,7 @@ export type ButtonSize = "md" | "sm";
 
 type AppButtonProps = {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -27,6 +28,7 @@ const solidVariants = new Set<ButtonVariant>(["primary", "lime", "green"]);
 
 export function AppButton({
   label,
+  accessibilityLabel,
   onPress,
   variant = "primary",
   size = "md",
@@ -45,6 +47,7 @@ export function AppButton({
 
   return (
     <Pressable
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}

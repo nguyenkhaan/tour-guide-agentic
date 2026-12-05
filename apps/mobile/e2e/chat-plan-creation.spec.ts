@@ -7,6 +7,9 @@ const sessionId = "87db5652-dfb6-4be5-8a30-45663ac0ebab";
 const proposalId = "e5541224-93e8-4e36-b4ec-f7bd01353f25";
 const intakeRunId = "57608284-34df-4a14-8b6c-ec3b54763049";
 const approvalRunId = "40e7c239-6a92-4d66-9acb-6d1cbff0ed9a";
+const concurrentRunId = "910e2e20-0263-4e1d-9b24-75b0ed23c00b";
+const jobId = "46266e50-445d-498e-91a5-f364b10f7df6";
+const deliveryId = "22bc1f25-9464-4f95-a3fb-fda27b0f9803";
 const deletedTripId = "82d4b2a0-3624-4fe1-a7f7-5f65885d54e3";
 const question = "Lập kế hoạch đi Đà Lạt từ 20/12/2026 đến 22/12/2026 cho 2 người, ngân sách 5 triệu, ở auto";
 const summary = "Đà Lạt, 20–22/12/2026, 2 người lớn, 5.000.000 ₫, chỗ ở tự động.";
@@ -44,8 +47,30 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
     citations: [], poi_ids: [], clarification_options: [], insufficient_evidence: false,
     retryable: false, progress: [{ stage: "responding" }], ...fields
   });
-  let finishPlanning: () => void = () => {};
-  const planningReleased = new Promise<void>((resolve) => { finishPlanning = resolve; });
+  const acknowledgement = "Đã bắt đầu tạo kế hoạch nháp.";
+  const concurrentQuestion = "Nhà ga Đà Lạt hoàn thành khi nào?";
+  const concurrentAnswer = "Nhà ga hoàn thành năm 1938.";
+  const completion = "Kế hoạch đã được tạo.";
+  const cards = [card, { ...card, trip_id: deletedTripId, is_deleted: true }];
+  let phase: "planning" | "ready" | "completed" = "planning";
+  const job = () => ({
+    job_id: jobId, agent_session_id: sessionId, proposal_id: proposalId, status: phase === "completed" ? "completed" : "running",
+    plan_count: 2, completed_count: phase === "completed" ? 2 : phase === "ready" ? 1 : 0, failed_count: 0,
+    created_at: stamp, updated_at: stamp,
+    result_message_id: phase === "completed" ? deliveryId : null,
+    summary_answer: phase === "completed" ? completion : null,
+    created_plans: phase === "completed" ? cards : phase === "ready" ? [card] : [],
+    items: [
+      { plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt", title: trip.title, status: phase === "planning" ? "planning_itinerary" : "completed", card: phase === "planning" ? null : card },
+      { plan_index: 2, destination_id: "da-lat", destination_name: "Đà Lạt", title: "Kế hoạch thứ hai", status: phase === "completed" ? "completed" : "reviewing_itinerary" },
+    ],
+  });
+  const addMessage = (id: string, answer: string, fields: Record<string, unknown>) => {
+    if (!messages.some((message) => message.message_id === id)) messages.push({
+      message_id: id, run_id: id, agent_session_id: sessionId, role: "assistant", created_at: stamp,
+      content: answer, citations_json: [], metadata_json: { request_intent: "auto", ...fields }, ...fields
+    });
+  };
   const tripReads: string[] = [];
   await installMockApi(page, state);
   await page.route("**/api/trips/*", async (route) => {
@@ -64,6 +89,14 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
       await route.fulfill({ json: { items: submitted.length ? [session] : [], has_more: false, next_cursor: null } });
     }
   });
+  await page.route("**/api/narration/sessions/*/plan-jobs", async (route) => {
+    if (phase === "completed") addMessage(deliveryId, completion, { background_plan_delivery: true, plan_job_id: jobId, created_plans: cards });
+    await route.fulfill({ json: { items: submitted.some((turn) => turn.action === "approve_plan") ? [job()] : [] } });
+  });
+  await page.route(`**/api/narration/plan-jobs/${jobId}`, async (route) => {
+    if (phase === "completed") addMessage(deliveryId, completion, { background_plan_delivery: true, plan_job_id: jobId, created_plans: cards });
+    await route.fulfill({ json: job() });
+  });
   await page.route("**/api/narration/runs**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -71,26 +104,24 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
       const body: Record<string, unknown> = request.postDataJSON();
       submitted.push(body);
       const approved = body.action === "approve_plan";
+      if (approved) {
+        const fields = { plan_job: job(), plan_proposal: { ...proposal, status: "approved" } };
+        addMessage(approvalRunId, acknowledgement, { plan_job_id: jobId, plan_proposal: fields.plan_proposal });
+        await route.fulfill({ status: 202, json: { run_id: approvalRunId, status: "completed", ...fields, result: result(approvalRunId, acknowledgement, fields) } });
+        return;
+      }
       await route.fulfill({ status: 202, json: {
-        run_id: approved ? approvalRunId : intakeRunId, destination_id: "da-lat", status: "running",
-        current_stage: approved ? "planning_itinerary" : "proposing_plan",
+        run_id: body.question === concurrentQuestion ? concurrentRunId : intakeRunId, destination_id: "da-lat", status: "running",
+        current_stage: "resolving",
         progress: [], result: null
       } });
       return;
     }
-    const runId = path.endsWith(approvalRunId) ? approvalRunId : intakeRunId;
-    const approved = runId === approvalRunId;
-    if (approved) await planningReleased;
-    const fields = approved
-      ? { created_plans: [card, { ...card, trip_id: deletedTripId, is_deleted: true }] }
-      : { plan_proposal: proposal };
-    const answer = approved ? "Kế hoạch đã được tạo." : summary;
-    if (!messages.some((message) => message.message_id === runId)) {
-      messages.push({
-        message_id: runId, agent_session_id: sessionId, role: "assistant", created_at: stamp,
-        content: answer, citations_json: [], metadata_json: fields, ...fields
-      });
-    }
+    const concurrent = path.endsWith(concurrentRunId);
+    const runId = concurrent ? concurrentRunId : intakeRunId;
+    const fields = concurrent ? {} : { plan_proposal: proposal };
+    const answer = concurrent ? concurrentAnswer : summary;
+    addMessage(runId, answer, fields);
     await route.fulfill({ json: {
       run_id: runId, destination_id: "da-lat", status: "completed", current_stage: "responding",
       progress: [{ stage: "responding" }], result: result(runId, answer, fields)
@@ -118,32 +149,41 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   await expect(page.getByTestId(`chat-plan-card-${trip.trip_id}`)).toHaveCount(0);
   await saveState("01-proposal");
 
-  await page.clock.install();
-  try {
-    await approve.tap();
-    await expect.poll(() => submitted[1]).toEqual(expect.objectContaining({ action: "approve_plan", proposal_id: proposalId, intent: "auto" }));
-    await expect(page.getByText(/Đang lập lịch trình|Đang tạo kế hoạch/)).toBeVisible();
-    await page.clock.fastForward(200_000);
-    await expect(page.getByText(/Đang lập lịch trình|Đang tạo kế hoạch/)).toBeVisible();
-    await saveState("03-planning");
-  } finally {
-    finishPlanning();
-    await page.clock.runFor(1_000);
-  }
+  await approve.tap();
+  await expect.poll(() => submitted[1]).toEqual(expect.objectContaining({ action: "approve_plan", proposal_id: proposalId, intent: "auto" }));
+  const progress = page.getByTestId("chat-plan-bg-progress");
+  await expect(progress).toBeVisible();
+  await composer.fill(concurrentQuestion);
+  await expect(page.getByTestId("narration-send")).toBeEnabled();
+  await saveState("02-background-composer");
+  await page.getByTestId("narration-send").tap();
+  await expect(page.getByText(concurrentAnswer)).toBeVisible();
+  phase = "ready";
+  const earlyOpen = page.getByTestId(`chat-plan-bg-open-${trip.trip_id}`);
+  await expect(earlyOpen).toBeVisible();
+  await saveState("03-early-draft");
+  await earlyOpen.tap();
+  const itinerary = page.getByTestId("itinerary-result-screen").filter({ visible: true });
+  await expect(itinerary).toBeVisible();
+  expect(tripReads).toContain(`/api/trips/${trip.trip_id}`);
+  await itinerary.getByRole("button", { name: "Quay lại", exact: true }).tap();
+  await expect(progress).toBeVisible();
+  phase = "completed";
   const board = page.getByTestId(`chat-plan-card-${trip.trip_id}`);
+  await expect(progress).toHaveCount(0);
+  await expect(board).toHaveCount(1);
   await expect(board).toHaveAccessibleName(/Mở kế hoạch/);
   await expect(board.getByText("Nháp", { exact: true })).toBeVisible();
   await expect(page.getByTestId(`chat-plan-card-${deletedTripId}`)).toBeDisabled();
   await expect(page.getByText("Kế hoạch đã bị xoá", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Đổi tên/ })).toHaveCount(0);
-  await saveState("02-boards");
+  await saveState("04-boards");
   await board.tap();
-  const itinerary = page.getByTestId("itinerary-result-screen").filter({ visible: true });
   await expect(itinerary).toBeVisible();
   expect(tripReads).toContain(`/api/trips/${trip.trip_id}`);
-  await saveState("04-draft-itinerary");
+  await saveState("05-draft-itinerary");
   await itinerary.getByRole("button", { name: "Quay lại", exact: true }).tap();
   await expect(board).toBeVisible();
-  expect(submitted).toHaveLength(2);
+  expect(submitted).toHaveLength(3);
 });

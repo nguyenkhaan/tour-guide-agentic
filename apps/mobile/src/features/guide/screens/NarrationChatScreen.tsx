@@ -4,8 +4,7 @@ import { Archive, History, LocateFixed, MapPin, MoreHorizontal, RefreshCw, Searc
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { AgentSession, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
-import { AGENT_REQUEST_TIMEOUT_MS } from "../../../config/environment";
+import type { AgentSession, ChatPlanJob, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { Badge } from "../../../components/Badge";
 import { ChoiceChip } from "../../../components/FormControls";
@@ -26,7 +25,9 @@ import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDi
 import { TypingBubble } from "../../conversation/components/ChatParts";
 import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
+import { ChatPlanInterruption, ChatPlanProgressBanner } from "../components/ChatPlanProgressBanner";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
+import { useChatPlanJobs } from "../hooks/useChatPlanJobs";
 import { nearbyPoiIds } from "../narrationLocation";
 import { styles } from "./NarrationChatScreen.styles";
 
@@ -64,7 +65,14 @@ function awaitingProposalIds(items: Message[]) {
 
 export function NarrationChatScreen({ route, navigation }: Props) {
   const root = !navigation.canGoBack?.();
+  const [focused, setFocused] = useState(() => navigation.isFocused?.() ?? true);
+  useEffect(() => {
+    const focus = navigation.addListener?.("focus", () => setFocused(true));
+    const blur = navigation.addListener?.("blur", () => setFocused(false));
+    return () => { focus?.(); blur?.(); };
+  }, [navigation]);
   return <NarrationConversation key={route.key} options={route.params ?? {}}
+    focused={focused}
     onBack={root ? undefined : () => navigation.goBack()}
     onHistory={() => navigation.navigate("AgentSessions")}
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion, chatIntent: route.params?.chatIntent })}
@@ -78,9 +86,9 @@ export function TripNarrationScreen({ route, navigation }: NativeStackScreenProp
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion })} />;
 }
 
-export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenPlan, footer }: {
+export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenPlan, footer, focused = true }: {
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
-  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode;
+  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode; focused?: boolean;
 }) {
   const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
   const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
@@ -134,6 +142,14 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const transcript = useRef<ComponentRef<typeof ScrollView>>(null);
   const followBottom = useRef(true);
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
+  const jobSessionId = chatIntent === "auto" && !tripId ? session?.agent_session_id : undefined;
+  const background = useChatPlanJobs(api, jobSessionId, focused);
+  const terminalJob = background.jobs.find((job) => job.agent_session_id === jobSessionId && job.status !== "running" && (job.status !== "cancelled" || job.completed_count > 0));
+  const hasDelivery = (job: ChatPlanJob) => messages.some((message) =>
+    (job.result_message_id && message.message_id === job.result_message_id) ||
+    (message.metadata_json?.background_plan_delivery === true && message.metadata_json?.plan_job_id === job.job_id));
+  const pendingDelivery = terminalJob && !hasDelivery(terminalJob) ? terminalJob : undefined;
+  const displayedJob = background.active ?? pendingDelivery;
   useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
 
   const beginHistoryScope = useCallback(() => {
@@ -167,6 +183,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     setHistoryError(stale);
     return items;
   }, [api, isCurrentHistory]);
+
+  useEffect(() => {
+    if (!focused || loading || busy || !pendingDelivery || !jobSessionId || !pendingDelivery.result_message_id) return;
+    void history(jobSessionId, historyEpoch.current).catch(() => undefined);
+  }, [busy, focused, history, jobSessionId, loading, pendingDelivery]);
 
   useEffect(() => {
     let active = true;
@@ -217,6 +238,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const finish = async (response: NarrationResponse, text: string, current: AgentSession, epoch: number) => {
     preferredLanguage.current = response.language;
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
+    if (response.plan_job) {
+      background.track(response.plan_job);
+      setBusy(false);
+      sending.current = false;
+    }
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
     const transientClarification = response.status === "needs_clarification" && response.persisted === false;
@@ -268,8 +294,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       let run = activeRun.current ? await api.getNarrationRun(activeRun.current.id, activeRun.current.destination) : await api.startNarrationRun(submitted);
       if (!isCurrentHistory(epoch)) return;
       activeRun.current = { id: run.run_id, destination: submitted.destination_id };
-      const startedAt = Date.now();
-      let deadline = startedAt + (submitted.action === "approve_plan" ? AGENT_REQUEST_TIMEOUT_MS : 195_000);
+      const deadline = Date.now() + 195_000;
       while (isCurrentHistory(epoch)) {
         if (run.memory_suggestion && offeredRun.current !== run.run_id) {
           offeredRun.current = run.run_id;
@@ -277,9 +302,6 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
         }
         setStage(run.current_stage ?? null);
         setPlanProgress(run.plan_progress ?? null);
-        if (submitted.intent === "auto" && (run.current_stage === "planning_itinerary" || run.current_stage === "reviewing_itinerary")) {
-          deadline = startedAt + AGENT_REQUEST_TIMEOUT_MS;
-        }
         if (run.status !== "running") break;
         if (Date.now() > deadline) throw new Error("Polling deadline exceeded");
         await new Promise((resolve) => setTimeout(resolve, 650));
@@ -290,13 +312,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       if (!run.result) { activeRun.current = null; pendingRequest.current = null; throw new Error("Run failed or expired"); }
       const resolvedId = submitted.proposal_id ?? (run.result.plan_proposal?.status !== "awaiting_approval" ? run.result.plan_proposal?.proposal_id : undefined);
       if (resolvedId) setResolvedProposalIds((previous) => new Set([...previous, resolvedId]));
-      await finish(run.result, submitted.question, current, epoch);
+      await finish(run.plan_job && !run.result.plan_job ? { ...run.result, plan_job: run.plan_job } : run.result, submitted.question, current, epoch);
     } catch (caught) {
       if (isCurrentHistory(epoch)) {
-        if (asApiClientError(caught).status === 404) { activeRun.current = null; pendingRequest.current = null; }
+        if ([404, 409].includes(asApiClientError(caught).status ?? 0)) { activeRun.current = null; pendingRequest.current = null; setPendingQuestion(""); }
         setError(errorCopy(caught));
       }
-    } finally { sending.current = false; if (alive.current) setBusy(false); }
+    } finally { if (isCurrentHistory(epoch)) { sending.current = false; setBusy(false); } }
   };
 
   const retryHistory = async () => {
@@ -402,6 +424,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={initializationFailed ? "Thử kết nối lại" : activeRun.current ? "Kiểm tra lượt đang xử lý" : "Thử lại câu hỏi"} disabled={busy} variant="outline" onPress={() => initializationFailed ? setAttempt((value) => value + 1) : void send()} /></View> : null}
     </ScrollView>
     {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={styles.restore} /> : <View style={styles.composerWrap}>
+      {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
+      {displayedJob && <ChatPlanProgressBanner job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed} onCancel={() => void background.cancel()} onOpen={onOpenPlan} />}
       {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
       {voice.error ? <Text accessibilityRole="alert" style={styles.error}>{voice.error}</Text> : null}
       {question.length > 400 ? <Text style={styles.caption}>{question.length}/500</Text> : null}

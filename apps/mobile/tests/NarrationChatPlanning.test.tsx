@@ -75,7 +75,10 @@ it.each([
 ])("sends the bound proposal action when pressing %s and prevents duplicates", async (label, control, action, status) => {
   const { api, respond } = mount("auto");
   respond(summary, { plan_proposal: proposal });
-  respond("Đã xử lý kế hoạch", { plan_proposal: { ...proposal, status } });
+  const planJob = { job_id: "synthetic-job", agent_session_id: sessionId, proposal_id: proposalId,
+    status: "running", plan_count: 1, completed_count: 0, failed_count: 0, created_at: stamp, updated_at: stamp,
+    items: [{ plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt", title: "Kế hoạch", status: "queued" }] };
+  respond("Đã xử lý kế hoạch", { plan_proposal: { ...proposal, status }, ...(action === "approve_plan" ? { plan_job: planJob } : {}) });
   await send();
   expect(api.startNarrationRun).toHaveBeenNthCalledWith(1, expect.objectContaining({ intent: "auto" }));
   expect(await screen.findByText(summary)).toBeVisible();
@@ -83,6 +86,7 @@ it.each([
   expect(button).toHaveProp("testID", `chat-plan-${control}-${proposalId}`);
   await act(async () => { fireEvent.press(button); });
   await screen.findByText("Đã xử lý kế hoạch");
+  if (action === "approve_plan") expect(await screen.findByTestId("chat-plan-bg-progress")).toBeVisible();
   expect(api.startNarrationRun).toHaveBeenNthCalledWith(2, expect.objectContaining({ action, proposal_id: proposalId, intent: "auto" }));
   for (const prefix of ["approve", "cancel"]) {
     const resolved = screen.queryByTestId(`chat-plan-${prefix}-${proposalId}`);

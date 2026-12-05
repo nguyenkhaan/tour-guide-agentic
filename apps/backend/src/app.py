@@ -1,4 +1,6 @@
 import socket
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
@@ -21,6 +23,7 @@ from src.modules.media.media_router import router as media_router
 from src.modules.memory.memory_router import router as memory_router
 from src.modules.memory_proposal.memory_proposal_router import router as memory_proposal_router
 from src.modules.mocks.mock_router import router as mock_router
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS
 from src.modules.narration.narration_router import router as narration_router
 from src.modules.operations.operations_router import router as operations_router
 from src.modules.profile.profile_router import router as profile_router
@@ -86,7 +89,17 @@ def register_exception_handlers(application: FastAPI) -> None:
 
 
 settings = get_settings()
-app = FastAPI(title="Tour Guide Agent API", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        await CHAT_PLAN_JOBS.shutdown()
+
+
+app = FastAPI(title="Tour Guide Agent API", version="0.1.0", lifespan=lifespan)
 register_exception_handlers(app)
 
 

@@ -30,13 +30,12 @@ from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.modules.conversation.conversation_service import ConversationService
 from src.modules.conversation.message_dto import MessageResponse
-from src.modules.narration import narration_service
+from src.modules.narration import chat_plan_job_manager, narration_service
 from src.modules.narration.narration_dto import (
     NarrationRequest,
     NarrationResponse,
     NarrationRunResponse,
     PlanBoardCardDTO,
-    PlanProgressDTO,
     PlanProposalDTO,
     PlanProposalSpecDTO,
 )
@@ -177,18 +176,15 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                 async def session():
                     yield database
 
-                async def narrate(service, _body, owner, *, on_progress, on_plan_progress):
+                async def narrate(service, _body, owner, *, on_progress):
                     await on_progress("resolving")
                     self.assertEqual((record.touched, record.ttl), (10.0, 900))
                     if planning:
                         clock.return_value = 15.0
-                        await on_plan_progress(PlanProgressDTO(plan_index=1, plan_count=2))
+                        await on_progress("planning_itinerary")
                         self.assertEqual(record.touched, 15.0)
-                        clock.return_value = 20.0
-                        await service._create_chat_plans(
-                            owner, proposal, "en", on_progress, on_plan_progress
-                        )
-                    self.assertEqual(record.ttl, 1200 if planning else 900)
+                        self.assertIsNotNone(timeouts[0][1].when())
+                    self.assertEqual(record.ttl, 900)
                     clock.return_value = record.touched + record.ttl
                     self.assertEqual(
                         (await service.get_run(run_id, owner, "da-lat")).status, "running"
@@ -209,16 +205,6 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                         progress=(),
                     )
 
-                async def fail_at_planner(_owner, _profile, **kwargs):
-                    self.assertEqual((record.touched, record.ttl), (20.0, 1200))
-                    self.assertEqual(record.response.plan_progress.plan_index, 1)
-                    self.assertIsNone(timeouts[0][1].when())
-                    self.assertIsNotNone(timeouts[1][1].when())
-                    clock.return_value = 30.0
-                    await kwargs["on_review"]()
-                    self.assertEqual(record.touched, 30.0)
-                    raise ToolError("unavailable", "model", retryable=True)
-
                 with (
                     patch.dict(narration_service.NARRATION_RUNS, {run_id: record}),
                     patch.object(narration_service, "monotonic", new=clock),
@@ -228,18 +214,46 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                         narration_service.NarrationService, "_session", new_callable=AsyncMock
                     ),
                     patch.object(narration_service.NarrationService, "narrate", new=narrate),
-                    patch.object(
-                        narration_service.TripPlanningService,
-                        "create_draft_plan_for_chat",
-                        side_effect=fail_at_planner,
-                    ),
                 ):
                     await narration_service.NarrationService._execute_run(record, body)
 
                 self.assertEqual(record.response.status, "completed")
-                self.assertEqual(
-                    [delay for delay, _scope in timeouts], [180, 600] if planning else [180]
-                )
+                self.assertEqual([delay for delay, _scope in timeouts], [180])
+
+    async def test_job_timeout_and_terminal_retention_are_independent(self) -> None:
+        entered = asyncio.Event()
+
+        async def execute(*_arguments):
+            entered.set()
+            await asyncio.Event().wait()
+
+        @asynccontextmanager
+        async def session():
+            yield AsyncMock()
+
+        manager = chat_plan_job_manager.ChatPlanJobManager(plan_executor=execute)
+        proposal = _proposal()
+        reserved = manager.reserve("owner", uuid4(), proposal)
+        with (
+            patch.object(chat_plan_job_manager, "_EXECUTION_TIMEOUT_SECONDS", 0.01),
+            patch.object(manager, "_persist_delivery", return_value=uuid4()),
+        ):
+            manager.start(reserved.job_id, proposal, "en", uuid4(), session)
+            async with asyncio.timeout(5):
+                await entered.wait()
+                while (job := manager.get("owner", reserved.job_id)).status == "running":
+                    await asyncio.sleep(0)
+        self.assertEqual(job.status, "failed")
+        self.assertEqual(job.failed_count, proposal.plan_count)
+        self.assertIn("timed out", job.summary_answer or "")
+        with patch.object(
+            chat_plan_job_manager,
+            "monotonic",
+            return_value=chat_plan_job_manager.monotonic() + 1201,
+        ):
+            with self.assertRaises(HTTPException) as expired:
+                manager.get("owner", reserved.job_id)
+        self.assertEqual(expired.exception.status_code, 404)
 
 
 class _ObservedPlanningModel(ControlledPlanningModel):
@@ -376,21 +390,31 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             started = await client.post("/api/narration/runs", json=request, headers=headers)
             self.assertEqual(started.status_code, 202)
             run_id = UUID(started.json()["run_id"])
-            await narration_service.NARRATION_RUNS[run_id].task
             response = await client.get(
                 f"/api/narration/runs/{run_id}?destination_id=da-lat", headers=headers
             )
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["status"], "completed")
             result = response.json()["result"]
+            self.assertEqual(result["created_plans"], [])
+            async with asyncio.timeout(30):
+                while True:
+                    polled = await client.get(
+                        f"/api/narration/plan-jobs/{result['plan_job']['job_id']}", headers=headers
+                    )
+                    self.assertEqual(polled.status_code, 200)
+                    delivery = polled.json()
+                    if delivery["status"] != "running":
+                        break
+                    await asyncio.sleep(0.05)
             self.assertEqual(
-                result["answer"],
+                delivery["summary_answer"],
                 "Created 1/2 fully reviewed draft plans. Could not create 1/2 draft plans.",
             )
             self.assertEqual(result["plan_proposal"]["status"], "approved")
             self.assertEqual(result["plan_proposal"]["proposal_id"], str(proposal.proposal_id))
-            self.assertEqual(len(result["created_plans"]), 1)
-            card = result["created_plans"][0]
+            self.assertEqual(len(delivery["created_plans"]), 1)
+            card = delivery["created_plans"][0]
             self.assertEqual(card["title"], first_plan_title)
             self.assertEqual(card["status"], "draft")
             self.assertEqual(card["itinerary_confirmation"], "draft")
@@ -412,7 +436,7 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             assistant_turns = [
                 message
                 for message in messages.json()["items"]
-                if message["role"] == "assistant" and message["run_id"] == result["run_id"]
+                if message["message_id"] == delivery["result_message_id"]
             ]
             self.assertEqual(len(assistant_turns), 1)
             self.assertEqual(assistant_turns[0]["created_plans"], [card])
