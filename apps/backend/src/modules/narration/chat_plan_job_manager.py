@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -31,6 +31,8 @@ from src.shared.itinerary_dto import ItineraryResponse
 
 logger = logging.getLogger(__name__)
 _EXECUTION_TIMEOUT_SECONDS = 600
+_DATABASE_STEP_TIMEOUT_SECONDS = 10
+_DELIVERY_RETRY_DELAYS = (0, 0.25, 1)
 
 
 class ChatPlanCapacityError(HTTPException):
@@ -38,6 +40,7 @@ class ChatPlanCapacityError(HTTPException):
         super().__init__(409, "Background planning capacity is temporarily unavailable")
 
 
+DraftPublisher = Callable[[ItineraryResponse], Awaitable[None]]
 PlanExecutor = Callable[
     [
         AsyncSession,
@@ -46,8 +49,9 @@ PlanExecutor = Callable[
         Language,
         tuple[str, ...],
         Callable[[], Awaitable[None]],
+        DraftPublisher,
     ],
-    Awaitable[ItineraryResponse],
+    Awaitable[None],
 ]
 
 
@@ -58,14 +62,16 @@ async def execute_plan(
     language: Language,
     exclusions: tuple[str, ...],
     on_review: Callable[[], Awaitable[None]],
-) -> ItineraryResponse:
-    return await TripPlanningService(db).create_draft_plan_for_chat(
+    publish_draft: DraftPublisher,
+) -> None:
+    await TripPlanningService(db).create_draft_plan_for_chat(
         owner,
         proposal_profile(plan, language),
         title=plan.title or plan.destination_name,
         feedback=[value for value in (plan.variation_focus, plan.notes) if value],
         must_exclude_poi_ids=exclusions,
         on_review=on_review,
+        publish_draft=publish_draft,
     )
 
 
@@ -76,6 +82,7 @@ class _Job:
     worker: asyncio.Task[None] | None = None
     supervisor: asyncio.Task[None] | None = None
     terminal_at: float | None = None
+    reservation_settled: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 class ChatPlanJobManager:
@@ -87,6 +94,10 @@ class ChatPlanJobManager:
         self._sessionmaker = sessionmaker
         self._execute = plan_executor
         self._jobs: dict[UUID, _Job] = {}
+        self._accepting = True
+
+    def open_admission(self) -> None:
+        self._accepting = True
 
     def _prune(self) -> None:
         now = monotonic()
@@ -101,6 +112,8 @@ class ChatPlanJobManager:
                 del self._jobs[job_id]
 
     def reserve(self, owner: str, session_id: UUID, proposal: PlanProposalDTO) -> ChatPlanJobDTO:
+        if not self._accepting:
+            raise ChatPlanCapacityError()
         self._prune()
         active = [job for job in self._jobs.values() if job.view.status == "running"]
         owned = [job for job in active if job.owner == owner]
@@ -136,7 +149,7 @@ class ChatPlanJobManager:
         return view
 
     def release(self, job_id: UUID) -> None:
-        del self._jobs[job_id]
+        self._jobs.pop(job_id).reservation_settled.set()
 
     def start(
         self,
@@ -152,6 +165,9 @@ class ChatPlanJobManager:
         job.supervisor = asyncio.create_task(
             self._finalize(job, job.worker, proposal, language, run_id, factory)
         )
+        if not self._accepting:
+            self._cancel(job)
+        job.reservation_settled.set()
 
     def _owned(self, owner: str, job_id: UUID) -> _Job:
         self._prune()
@@ -184,17 +200,16 @@ class ChatPlanJobManager:
         return job.view
 
     async def shutdown(self) -> None:
-        jobs = [
-            job
-            for job in self._jobs.values()
-            if job.supervisor is not None and not job.supervisor.done()
-        ]
+        self._accepting = False
+        jobs = tuple(job for job in self._jobs.values() if job.view.status == "running")
         for job in jobs:
             self._cancel(job)
+        await asyncio.gather(*(job.reservation_settled.wait() for job in jobs))
         await asyncio.gather(*(job.supervisor for job in jobs if job.supervisor))
 
     def clear(self) -> None:
         self._jobs.clear()
+        self.open_admission()
 
     @staticmethod
     def _update_item(
@@ -252,24 +267,18 @@ class ChatPlanJobManager:
             self._update_item(job, plan.plan_index, "planning_itinerary")
             try:
                 async with factory() as db:
-                    itinerary = await self._execute(
+                    publish = partial(
+                        self._publish_draft, job, plan, language, db, factory, visited
+                    )
+                    await self._execute(
                         db,
                         job.owner,
                         plan,
                         language,
                         tuple(sorted(visited)),
                         partial(reviewing, plan.plan_index),
+                        publish,
                     )
-                    if itinerary.validation_status == "invalid":
-                        raise HTTPException(422, "Generated itinerary failed validation")
-                    hydration = asyncio.create_task(
-                        self._record_card(job, plan, language, db, itinerary, visited)
-                    )
-                    try:
-                        await asyncio.shield(hydration)
-                    except asyncio.CancelledError:
-                        await hydration
-                        raise
             except Exception as error:
                 invalid = isinstance(error, HTTPException) and error.status_code == 422
                 if not invalid:
@@ -284,6 +293,43 @@ class ChatPlanJobManager:
                     )
                 )
                 self._update_item(job, plan.plan_index, "failed", error=reason)
+
+    async def _publish_draft(
+        self,
+        job: _Job,
+        plan: PlanProposalSpecDTO,
+        language: Language,
+        db: AsyncSession,
+        factory: async_sessionmaker[AsyncSession],
+        visited: set[str],
+        itinerary: ItineraryResponse,
+    ) -> None:
+        if itinerary.validation_status == "invalid":
+            raise HTTPException(422, "Generated itinerary failed validation")
+
+        async def commit_and_record() -> None:
+            try:
+                async with asyncio.timeout(_DATABASE_STEP_TIMEOUT_SECONDS):
+                    await db.commit()
+                    await self._record_card(job, plan, language, db, itinerary, visited)
+            except Exception:
+                async with (
+                    asyncio.timeout(_DATABASE_STEP_TIMEOUT_SECONDS),
+                    factory() as recovery_db,
+                ):
+                    await self._record_card(job, plan, language, recovery_db, itinerary, visited)
+
+        publication = asyncio.create_task(commit_and_record())
+        try:
+            await asyncio.shield(publication)
+        except asyncio.CancelledError:
+            try:
+                await publication
+            except Exception as error:
+                logger.warning(
+                    "Cancelled draft publication could not be confirmed (%s)", type(error).__name__
+                )
+            raise
 
     async def _record_card(
         self,
@@ -375,13 +421,21 @@ class ChatPlanJobManager:
         )
         summary = _outcome_answer(job.view, language, status, timed_out=timed_out)
         message_id = None
-        try:
-            if not cancelled or job.view.created_plans:
-                message_id = await self._persist_delivery(
-                    job, proposal, language, run_id, factory, summary
-                )
-        except Exception as error:
-            logger.warning("Background plan delivery could not be saved (%s)", type(error).__name__)
+        if not cancelled or job.view.created_plans:
+            message_id = await self._deliver(job, proposal, language, run_id, factory, summary)
+            if message_id is None:
+                if job.view.created_plans:
+                    summary += (
+                        " Could not save this result in chat. Open your drafts here or in Plans."
+                        if language == "en"
+                        else " Chưa lưu được kết quả vào chat. Hãy mở bản nháp ở đây hoặc trong Kế hoạch."
+                    )
+                else:
+                    summary += (
+                        " Could not save this result in chat."
+                        if language == "en"
+                        else " Chưa lưu được kết quả vào chat."
+                    )
         job.view = job.view.model_copy(
             update={
                 "status": status,
@@ -392,6 +446,52 @@ class ChatPlanJobManager:
         )
         job.terminal_at = monotonic()
         self._prune()
+
+    async def _deliver(
+        self,
+        job: _Job,
+        proposal: PlanProposalDTO,
+        language: Language,
+        run_id: UUID,
+        factory: async_sessionmaker[AsyncSession],
+        summary: str,
+    ) -> UUID | None:
+        for delay in _DELIVERY_RETRY_DELAYS:
+            await asyncio.sleep(delay)
+            try:
+                async with asyncio.timeout(_DATABASE_STEP_TIMEOUT_SECONDS):
+                    return await self._persist_delivery(
+                        job, proposal, language, run_id, factory, summary
+                    )
+            except Exception as error:
+                logger.warning(
+                    "Background plan delivery could not be saved (%s)", type(error).__name__
+                )
+        try:
+            async with asyncio.timeout(_DATABASE_STEP_TIMEOUT_SECONDS), factory() as db:
+                return await self._delivery_id(db, job)
+        except Exception as error:
+            logger.warning(
+                "Background plan delivery could not be checked (%s)", type(error).__name__
+            )
+            return None
+
+    @staticmethod
+    async def _delivery_id(db: AsyncSession, job: _Job) -> UUID | None:
+        return await db.scalar(
+            select(MessageModel.message_id).where(
+                MessageModel.message_id == job.view.job_id,
+                MessageModel.agent_session_id == job.view.agent_session_id,
+                MessageModel.user_id == job.owner,
+                MessageModel.role == "assistant",
+                MessageModel.metadata_json.contains(
+                    {
+                        "background_plan_delivery": True,
+                        "plan_job_id": str(job.view.job_id),
+                    }
+                ),
+            )
+        )
 
     @staticmethod
     async def _persist_delivery(
@@ -415,11 +515,14 @@ class ChatPlanJobManager:
             )
             if session is None:
                 return None
+            existing_id = await ChatPlanJobManager._delivery_id(db, job)
+            if existing_id is not None:
+                return existing_id
             now = datetime.now(UTC)
             if session.updated_at is not None:
                 now = max(now, session.updated_at + timedelta(microseconds=1))
             session.updated_at = now
-            message_id = uuid4()
+            message_id = job.view.job_id
             db.add(
                 MessageModel(
                     message_id=message_id,

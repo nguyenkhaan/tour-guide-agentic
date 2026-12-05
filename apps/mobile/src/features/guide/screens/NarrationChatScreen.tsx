@@ -58,6 +58,13 @@ function hasPersistedTurn(items: Message[], response: NarrationResponse, priorMe
   ));
 }
 
+function hasJobDelivery(items: Message[], job: ChatPlanJob) {
+  return items.some((message) => message.role === "assistant" && (
+    message.message_id === job.result_message_id ||
+    (message.metadata_json?.background_plan_delivery === true && message.metadata_json?.plan_job_id === job.job_id)
+  ));
+}
+
 function awaitingProposalIds(items: Message[]) {
   return new Set(items.flatMap(({ plan_proposal: proposal }) =>
     proposal?.status === "awaiting_approval" ? [proposal.proposal_id] : []));
@@ -144,11 +151,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
   const jobSessionId = chatIntent === "auto" && !tripId ? session?.agent_session_id : undefined;
   const background = useChatPlanJobs(api, jobSessionId, focused);
-  const terminalJob = background.jobs.find((job) => job.agent_session_id === jobSessionId && job.status !== "running" && (job.status !== "cancelled" || job.completed_count > 0));
-  const hasDelivery = (job: ChatPlanJob) => messages.some((message) =>
-    (job.result_message_id && message.message_id === job.result_message_id) ||
-    (message.metadata_json?.background_plan_delivery === true && message.metadata_json?.plan_job_id === job.job_id));
-  const pendingDelivery = terminalJob && !hasDelivery(terminalJob) ? terminalJob : undefined;
+  const pendingDelivery = background.jobs.find((job) => job.agent_session_id === jobSessionId && job.status !== "running" &&
+    (job.status !== "cancelled" || job.completed_count > 0) && !hasJobDelivery(messages, job));
   const displayedJob = background.active ?? pendingDelivery;
   useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
 
@@ -185,9 +189,28 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   }, [api, isCurrentHistory]);
 
   useEffect(() => {
-    if (!focused || loading || busy || !pendingDelivery || !jobSessionId || !pendingDelivery.result_message_id) return;
-    void history(jobSessionId, historyEpoch.current).catch(() => undefined);
-  }, [busy, focused, history, jobSessionId, loading, pendingDelivery]);
+    if (!focused || loading || busy || historyRetrying || !pendingDelivery || !jobSessionId) return;
+    const epoch = historyEpoch.current;
+    let current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function refresh(id: string, job: ChatPlanJob, attempt: number) {
+      if (!current || !isCurrentHistory(epoch)) return;
+      try {
+        const items = await history(id, epoch);
+        if (!items || hasJobDelivery(items, job)) return;
+      } catch {
+        if (!current || !isCurrentHistory(epoch)) return;
+      }
+      if (!current || !isCurrentHistory(epoch)) return;
+      if (attempt < 2) {
+        timer = setTimeout(() => void refresh(id, job, attempt + 1), 500 * 2 ** attempt);
+      } else if (job.result_message_id) {
+        setHistoryError(true);
+      }
+    }
+    void refresh(jobSessionId, pendingDelivery, 0);
+    return () => { current = false; clearTimeout(timer); };
+  }, [busy, focused, history, historyRetrying, isCurrentHistory, jobSessionId, loading, pendingDelivery]);
 
   useEffect(() => {
     let active = true;

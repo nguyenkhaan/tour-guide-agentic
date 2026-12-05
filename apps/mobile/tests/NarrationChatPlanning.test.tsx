@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import type { ChatPlanJob } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
 
@@ -43,7 +44,8 @@ function mount(chatIntent: "auto" | "knowledge") {
     getAgentSession: jest.fn().mockResolvedValue(session),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false, next_cursor: null }),
     startNarrationRun: jest.fn().mockResolvedValue(result(summary, { plan_proposal: proposal })),
-    getNarrationRun: jest.fn()
+    getNarrationRun: jest.fn(),
+    getChatPlanJob: jest.fn().mockImplementation(() => new Promise(() => undefined))
   };
   const messages: Array<Record<string, unknown>> = [];
   api.listSessionMessages.mockImplementation(async () => ({ items: messages.slice(), has_more: false, next_cursor: null }));
@@ -59,7 +61,7 @@ function mount(chatIntent: "auto" | "knowledge") {
   }
   const options = { destinationId: "da-lat" as const, chatIntent };
   render(<AuthProvider api={api as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={jest.fn()} /></AuthProvider>);
-  return { api, respond };
+  return { api, respond, messages };
 }
 
 async function send() {
@@ -68,6 +70,51 @@ async function send() {
   await waitFor(() => expect(sendButton.props.accessibilityState.disabled).toBe(false));
   await act(async () => { fireEvent.press(sendButton); });
 }
+
+it.each(["synthetic-delivery", null])("retries failed terminal history and renders each card once (%s)", async (resultMessageId) => {
+  const { api, respond, messages } = mount("auto");
+  const secondTripId = "9a1dd6cb-0371-452b-a99f-3fc88be2ddcb";
+  const plans = [
+    { plan_index: 1, destination_id: "da-lat", destination_name: "Da Lat", title: "Draft one" },
+    { plan_index: 2, destination_id: "nha-trang", destination_name: "Nha Trang", title: "Draft two" }
+  ];
+  const running: ChatPlanJob = {
+    job_id: "synthetic-job", agent_session_id: sessionId, proposal_id: proposalId, status: "running",
+    plan_count: 2, completed_count: 0, failed_count: 0, created_at: stamp, updated_at: stamp,
+    items: plans.map((plan) => ({ ...plan, status: "planning_itinerary" }))
+  };
+  const cards = [tripId, secondTripId].map((id, index) => ({
+    ...plans[index], trip_id: id, status: "draft" as const, itinerary_confirmation: "draft" as const, created_at: stamp,
+    budget_total_vnd: 5_000_000, is_deleted: false, preview_stops: []
+  }));
+  const completed: ChatPlanJob = {
+    ...running, status: "completed", completed_count: 2, result_message_id: resultMessageId,
+    created_plans: cards, summary_answer: "Created two drafts.",
+    items: plans.map((plan, index) => ({ ...plan, status: "completed", card: cards[index] }))
+  };
+  respond(summary, { plan_proposal: proposal });
+  respond("Background planning started", { plan_proposal: { ...proposal, status: "approved" }, plan_job: running });
+  await send();
+  await act(async () => { fireEvent.press(await screen.findByRole("button", { name: "Đồng ý tạo kế hoạch" })); });
+  expect(await screen.findByText("Background planning started")).toBeVisible();
+  expect(await screen.findByTestId("chat-plan-bg-progress")).toBeVisible();
+
+  const historyCalls = api.listSessionMessages.mock.calls.length;
+  api.listSessionMessages.mockRejectedValueOnce(new Error("Synthetic history failure"));
+  messages.push({
+    message_id: "synthetic-delivery", agent_session_id: sessionId, role: "assistant", content: "Created two drafts.",
+    created_at: stamp, citations_json: [], created_plans: cards,
+    metadata_json: { background_plan_delivery: true, plan_job_id: running.job_id }
+  });
+  api.getChatPlanJob.mockResolvedValue(completed);
+
+  await screen.findByTestId(`chat-plan-card-${tripId}`, {}, { timeout: 5000 });
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + 2);
+  expect(screen.getAllByTestId(`chat-plan-card-${tripId}`)).toHaveLength(1);
+  expect(screen.getAllByTestId(`chat-plan-card-${secondTripId}`)).toHaveLength(1);
+  expect(screen.queryByTestId("chat-plan-bg-progress")).toBeNull();
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(2);
+}, 10_000);
 
 it.each([
   ["Đồng ý tạo kế hoạch", "approve", "approve_plan", "approved"],

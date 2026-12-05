@@ -278,11 +278,12 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
         attempted: list[int] = []
         database.__aenter__.return_value = database
 
-        async def draft_outcome(*args: object, **kwargs: object) -> ItineraryResponse:
+        async def draft_outcome(*args, publish_draft, **kwargs) -> ItineraryResponse:
             attempted.append(len(attempted) + 1)
             outcome = outcomes[attempted[-1] - 1]
             if isinstance(outcome, Exception):
                 raise outcome
+            await publish_draft(outcome)
             return outcome
 
         with (

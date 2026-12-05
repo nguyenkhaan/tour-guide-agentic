@@ -93,6 +93,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    CHAT_PLAN_JOBS.open_admission()
     try:
         yield
     finally:
