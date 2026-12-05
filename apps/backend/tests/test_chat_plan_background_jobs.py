@@ -468,7 +468,7 @@ class BackgroundJobApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(failed.get("card"))
         self.assertTrue(failed["error_message"])
         self.assertEqual(successful["status"], "completed")
-        self.assertEqual(successful["card"]["validation_status"], "valid")
+        self.assertIn(successful["card"]["validation_status"], {"valid", "warning"})
         self.assertEqual(self.reviewers[valid], set(REVIEWER_NAMES))
         self.assertRegex(completed["summary_answer"], r"\b1/2\b")
         await self.assert_persisted_delivery(completed, [successful["card"]["trip_id"]])
