@@ -370,6 +370,74 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
             and message["metadata_json"].get("plan_job_id") == job_id
         ]
 
+    async def test_global_capacity_does_not_consume_approval(self) -> None:
+        session_id, proposal = await self.seed()
+        manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+        occupied = []
+        try:
+            for _ in range(16):
+                reservation = manager.reserve(str(uuid4()), uuid4(), _proposal(), "en")
+                occupied.append(reservation.job_id)
+
+            rejected = await self.approval_response(session_id, proposal)
+            self.assertEqual(rejected.status_code, 409, rejected.text)
+            self.assertEqual(set(rejected.json()), {"path", "timestamp", "detail"})
+            async with self.factory() as db:
+                row = await db.get(MessageModel, proposal.proposal_id)
+                self.assertEqual(
+                    row.metadata_json["plan_chat_state"]["proposal"]["status"], "awaiting_approval"
+                )
+        finally:
+            for job_id in occupied:
+                manager.release(job_id)
+
+        accepted_job_id = await self.approve(session_id, proposal)
+        self.assertEqual((await self.terminal(accepted_job_id))["status"], "completed")
+
+    async def test_explicit_cancellation_without_drafts_has_no_interruption_summary(self) -> None:
+        session_id, proposal = await self.seed()
+        planner_started = asyncio.Event()
+        blocked: asyncio.Future[BaseModel] = asyncio.get_running_loop().create_future()
+        structured = self.model.structured
+
+        def block_planner(schema: type[Output]) -> StructuredRunnable:
+            if schema is not PlannerDraft:
+                return structured(schema)
+
+            async def invoke(_messages: Sequence[BaseMessage]) -> BaseModel:
+                planner_started.set()
+                return await blocked
+
+            return RunnableLambda(invoke)
+
+        with patch.object(self.model, "structured", side_effect=block_planner):
+            async with asyncio.timeout(15):
+                job_id = await self.approve(session_id, proposal)
+                await planner_started.wait()
+                result = await self.client.post(f"/api/narration/plan-jobs/{job_id}/cancel")
+                self.assertEqual(result.status_code, 200, result.text)
+
+        job = await self.terminal(job_id)
+        self.assertEqual(job["status"], "cancelled")
+        self.assertEqual(job["completed_count"], 0)
+        self.assertEqual(job["created_plans"], [])
+        self.assertEqual(await self.deliveries(session_id, job_id), [])
+        self.assertIsNone(job["summary_answer"])
+
+    async def test_all_unavailable_plans_report_a_failed_job(self) -> None:
+        session_id, proposal = await self.seed()
+        self.model.fail_planning = True
+
+        job = await self.terminal(await self.approve(session_id, proposal))
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["completed_count"], 0)
+        self.assertEqual(job["failed_count"], 1)
+        self.assertEqual(job["created_plans"], [])
+        self.assertEqual(job["items"][0]["status"], "failed")
+        self.assertTrue(job["items"][0]["error_message"].strip())
+        self.assertTrue(job["summary_answer"].strip())
+
     async def test_cancel_waits_for_card_when_draft_commit_acknowledgement_is_delayed(self):
         session_id, proposal = await self.seed()
         committed = asyncio.Event()
